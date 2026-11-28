@@ -3,17 +3,24 @@
 
 export type Vec3 = { x: number; y: number; z: number }
 
-/** 정적 상자: 점프대(기울인 상자), 착지대, 지름길(코스를 벗어나 건너뛰는 점프대·착지대) */
+/**
+ * 정적 상자: 점프대(기울인 상자), 착지대, 지름길(코스를 벗어나 건너뛰는 점프대·착지대),
+ * 건물·바위(도로 옆에 늘어서 벽이 되는 상자, 부딪힌다), 땅(평지 코스 밑)
+ */
 export type CourseBox = {
-  kind: 'ramp' | 'platform' | 'shortcut'
+  kind: 'ramp' | 'platform' | 'shortcut' | 'building' | 'rock' | 'ground'
   center: Vec3
   half: Vec3
   /** 적용 순서: yaw(y축) → pitch(x축) → roll(z축), 상자 로컬 기준 */
   rot: { pitch: number; yaw: number; roll: number }
 }
 
+/** 그림 분위기(장면이 고른다): 네온 고가 도시, 네온 시가지, 해 질 녘 해안 산길, 낮 사막 협곡 */
+export type CourseTheme = 'neon-sky' | 'neon-street' | 'coast' | 'canyon'
+
 export type Course = {
   id: string
+  theme: CourseTheme
   /** 출발 → 도착 중심선, 2~6m 간격 */
   centerline: Vec3[]
   /** 점마다 도로 폭 (m) */
@@ -28,4 +35,6 @@ export type Course = {
   start: { pos: Vec3; yaw: number }
   /** 벽이 없는 중심선 인덱스 구간 [from, to] (지름길 출입구) */
   openWalls?: [number, number][]
+  /** 도로 가장자리 낮은 벽. false면 없다(건물·바위 상자가 벽). 기본 true */
+  walls?: boolean
 }

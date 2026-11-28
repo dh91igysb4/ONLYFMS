@@ -78,3 +78,8 @@ test('progressAt falls back to a global search far from the hint', () => {
   expect(r.index).toBe(k)
   expect(r.s).toBeCloseTo(arcLength(c)[k], 5)
 })
+
+test('walls: false builds no edge walls (buildings or rocks are the walls)', () => {
+  const r = buildRoad({ ...c, walls: false })
+  expect(r.walls.indices.length).toBe(0)
+})

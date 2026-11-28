@@ -55,7 +55,7 @@ export function buildRoad(c: Course): Mesh & { walls: Mesh } {
   // 벽: 가장자리마다 세로 띠. 열린 구간은 건너뛴다.
   const wp: number[] = []
   const wi: number[] = []
-  for (const side of [0, 1] as const) {
+  for (const side of c.walls === false ? [] : ([0, 1] as const)) {
     for (let i = 0; i < n - 1; i++) {
       if (isOpen(c, i) || isOpen(c, i + 1)) continue
       const a = edges[i][side]
