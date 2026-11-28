@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   view: null as unknown as Record<string, unknown>,
   stepped: [] as number[],
   matchOpts: null as unknown as Record<string, unknown> | null,
+  carColors: [] as string[],
+  oppColors: [] as (string | null)[],
 }))
 const baseSnap = (): Snap => ({
   tick: -180, countdown: 3, progress: 0, finishTicks: null,
@@ -36,7 +38,11 @@ vi.mock('./race.ts', () => ({
 vi.mock('./render/scene.ts', () => ({
   createScene: () => {
     if (h.sceneFail) throw new Error('webgl')
-    return { draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {} }
+    return {
+      draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {},
+      setCarColor: (c: string) => { h.carColors.push(c) },
+      setOpponentColor: (c: string | null) => { h.oppColors.push(c) },
+    }
   },
 }))
 vi.mock('./match.ts', () => ({
@@ -47,12 +53,13 @@ vi.mock('./match.ts', () => ({
 }))
 
 import { RacerGame } from './RacerGame.tsx'
+import { CAR_COLORS } from './constants.ts'
 import type { RealtimeResult } from '../ui.ts'
 import type { RealtimeLink } from '../../platform/duel/realtime/peer.ts'
 
 function matchViewOf(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    phase: 'waiting', stale: false, snap: baseSnap(), opponent: null, rank: null, oppProgress: null, heard: false, myFinish: undefined, oppFinish: undefined,
+    phase: 'waiting', stale: false, snap: baseSnap(), opponent: null, rank: null, oppProgress: null, oppColor: null, heard: false, myFinish: undefined, oppFinish: undefined,
     alpha: 0, ...over,
   }
 }
@@ -81,6 +88,9 @@ beforeEach(() => {
   h.view = matchViewOf()
   h.stepped = []
   h.matchOpts = null
+  h.carColors = []
+  h.oppColors = []
+  localStorage.clear()
   onExit.mockReset()
   frames = []
   now = 0
@@ -285,6 +295,23 @@ describe('match mode', () => {
     r.unmount()
   })
 
+  test('my saved color goes into the session; the opponent color from hello paints the opponent; picker only before the start', async () => {
+    localStorage.setItem('racer.carColor', '3')
+    const r = mountMatch()
+    await loaded()
+    expect(h.matchOpts).toMatchObject({ color: 3 })
+    expect(h.carColors.at(-1)).toBe(CAR_COLORS[3].hex)
+    expect(screen.getByRole('button', { name: `차 색 ${CAR_COLORS[1].name}` })).toBeTruthy()
+    h.view = matchViewOf({ phase: 'countdown', heard: true, oppColor: 5, snap: { ...baseSnap(), countdown: 2 } })
+    await frame()
+    expect(h.oppColors.at(-1)).toBe(CAR_COLORS[5].hex)
+    h.view = matchViewOf({ phase: 'racing', heard: true, oppColor: 5, snap: { ...baseSnap(), countdown: null, tick: 100 } })
+    await frame()
+    expect(screen.queryByRole('button', { name: `차 색 ${CAR_COLORS[1].name}` })).toBeNull()
+    expect(screen.getByText('차 모델: Black Snow (CC BY 4.0)')).toBeTruthy()
+    r.unmount()
+  })
+
   test('relay link shows 연결이 느려요', async () => {
     linkStatus = 'relay'
     mountMatch()
@@ -348,4 +375,21 @@ describe('match mode', () => {
     expect(r.container.querySelector('.dr-touch')).toBeNull()
     expect(screen.queryByRole('button', { name: '가속' })).toBeNull()
   })
+})
+
+// ---------------------------------------------------------------- 차 색·원작자 표기
+test('practice: the color picker paints my car and remembers the choice; the model credit is shown', async () => {
+  const r = mount()
+  await loaded()
+  expect(screen.getByText('차 모델: Black Snow (CC BY 4.0)')).toBeTruthy()
+  expect(h.carColors.at(-1)).toBe(CAR_COLORS[0].hex)
+  fireEvent.click(screen.getByRole('button', { name: `차 색 ${CAR_COLORS[2].name}` }))
+  expect(h.carColors.at(-1)).toBe(CAR_COLORS[2].hex)
+  expect(screen.getByRole('button', { name: `차 색 ${CAR_COLORS[2].name}` }).getAttribute('aria-pressed')).toBe('true')
+  r.unmount()
+  // 다시 열면 고른 색으로
+  h.carColors = []
+  mount()
+  await loaded()
+  expect(h.carColors.at(-1)).toBe(CAR_COLORS[2].hex)
 })

@@ -21,10 +21,15 @@ const SEND_EVERY = Math.round(TICK_HZ / NET_HZ)
 const LIMIT_TICKS = COUNTDOWN_TICKS + RACE_SECONDS * TICK_HZ
 /** hello·finish(꼭 닿아야 하는 드문 메시지)를 되풀이해 보내는 간격(ms) */
 const URGENT_EVERY_MS = 500
+/** 출발 뒤에도 hello(차 색)를 되풀이하는 간격(ms): 늦게 들어온 상대도 내 색을 알게 */
+const HELLO_LATE_EVERY_MS = 2000
 /** 그리기 보정: 새 패킷으로 위치가 바뀌면 그 차이를 틱마다 이만큼 남기며 줄인다(약 0.1초에 1/3) */
 const GLIDE_KEEP = 0.85
 /** 이보다 크게 바뀌면(복귀 등 순간이동) 미끄러지지 않고 바로 옮긴다(m) */
 const GLIDE_SNAP = 5
+/** 상대 앞바퀴 각 어림: 축거(m)와 최대 각(rad) */
+const WHEELBASE_VIS = 2.6
+const STEER_VIS_MAX = 0.5
 /** 출발 칸: 중심선에서 옆으로 */
 const GRID_SIDE = 3
 
@@ -40,10 +45,15 @@ export type MatchOpts = {
   startAt: number
   link: LinkLike
   report(r: RacerReport): void
+  /** 내 차 색(CAR_COLORS 번호). hello로 상대에게 알린다 */
+  color: number
   /** 시험용: 코스와 로직 버전 */
   course?: string | Course
   version?: number
 }
+
+/** 그릴 상대 차: 자세와 바퀴 어림(앞 방향 속도, 앞바퀴 각 왼쪽 +) */
+export type OppView = { pose: Pose; prev: Pose; fresh: boolean; speed: number; steer: number }
 
 export type MatchPhase = 'waiting' | 'countdown' | 'racing' | 'done' | 'version_mismatch'
 
@@ -55,6 +65,9 @@ export type MatchSession = {
   unsub: () => void
   /** 상대가 알려 준 로직 버전(모르면 null) */
   peerVersion: number | null
+  /** 상대가 알려 준 차 색(모르면 null) */
+  peerColor: number | null
+  lastLateHello: number
   /** 상대에게서 무엇이든 받았는지 */
   heard: boolean
   /** 상대 완주 틱. undefined = 아직 모름, null = 미완주 */
@@ -70,7 +83,7 @@ export type MatchSession = {
   stale: boolean
   lastSlot: number
   lastUrgent: number
-  oppView: { pose: Pose; prev: Pose; fresh: boolean } | null
+  oppView: OppView | null
   /** 서버 시각이 지금 틱과 다음 틱 사이 어디쯤인지(그리기 보간, 0..1) */
   alpha: number
   /** 그리기 전용: 그린 위치 - 실제 유령 위치(패킷 보정 때 생겨 줄어든다) */
@@ -96,7 +109,7 @@ export function createMatch(R: Rapier, opts: MatchOpts): MatchSession {
   race.prevPose = { pos: s0.pos, quat: s0.quat }
   const s: MatchSession = {
     race, opp: createOpponent(race.pw), opts, version: opts.version ?? logic.version, unsub: () => {},
-    peerVersion: null, heard: false, oppFinish: undefined, myFinish: undefined, doneAt: null, reported: false,
+    peerVersion: null, peerColor: null, lastLateHello: -Infinity, heard: false, oppFinish: undefined, myFinish: undefined, doneAt: null, reported: false,
     mismatch: false, stale: false, lastSlot: -1, lastUrgent: -Infinity, oppView: null, alpha: 0, glide: { x: 0, y: 0, z: 0 }, glideFor: null, oppHint: 0,
   }
   s.unsub = opts.link.onMessage((d) => onPacket(s, d))
@@ -111,6 +124,7 @@ function onPacket(s: MatchSession, d: ArrayBuffer): void {
   else if (p.kind === 'finish') s.oppFinish = p.ticks
   else if (p.kind === 'hello') {
     s.peerVersion = p.version
+    s.peerColor = p.color
     // 출발 전에만 막는다(달리는 중에 끊지 않는다). 둘 다 멈추고 무효로 보고한다(최종 리뷰 I2).
     // 버전은 오르기만 하므로 낮은 쪽이 옛 화면(새로고침할 쪽)이다
     if (p.version !== s.version && s.race.elapsed <= COUNTDOWN_TICKS && !s.mismatch && s.myFinish === undefined) {
@@ -145,7 +159,7 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
     // 멈춘 쪽도 버전을 계속 알려 상대가 멈추게 한다
     if (serverNow - s.lastUrgent >= URGENT_EVERY_MS) {
       s.lastUrgent = serverNow
-      s.opts.link.send(encode({ kind: 'hello', version: s.version }), true)
+      s.opts.link.send(encode({ kind: 'hello', version: s.version, color: s.opts.color }), true)
     }
     return
   }
@@ -175,8 +189,13 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
   if (serverNow - s.lastUrgent >= URGENT_EVERY_MS) {
     s.lastUrgent = serverNow
     // 출발 전에는 버전을, 끝난 뒤에는 완주 기록을 되풀이해 알린다(재전송 없는 전송이라)
-    if (race.elapsed <= COUNTDOWN_TICKS) s.opts.link.send(encode({ kind: 'hello', version: s.version }), true)
+    if (race.elapsed <= COUNTDOWN_TICKS) s.opts.link.send(encode({ kind: 'hello', version: s.version, color: s.opts.color }), true)
     if (s.myFinish !== undefined) s.opts.link.send(encode({ kind: 'finish', ticks: s.myFinish }), true)
+  }
+
+  if (race.elapsed > COUNTDOWN_TICKS && serverNow - s.lastLateHello >= HELLO_LATE_EVERY_MS) {
+    s.lastLateHello = serverNow
+    s.opts.link.send(encode({ kind: 'hello', version: s.version, color: s.opts.color }), true)
   }
 
   if (!s.reported && s.myFinish !== undefined) {
@@ -212,7 +231,14 @@ function placeIt(s: MatchSession): void {
   s.glideFor = packet
   const pose: Pose = { pos: { x: raw.x + g.x, y: raw.y + g.y, z: raw.z + g.z }, quat: p.pose.quat }
   const prev = s.oppView?.pose ?? pose
-  s.oppView = { pose, prev, fresh: p.fresh }
+  // 바퀴 어림: 앞 방향 속도, 앞바퀴 각 = atan(yaw 각속도 × 축거 / 속도)
+  const q = p.pose.quat
+  const fx = 2 * (q.x * q.z + q.w * q.y)
+  const fz = 1 - 2 * (q.x * q.x + q.y * q.y)
+  const speed = s.opp.vel.x * fx + s.opp.vel.z * fz
+  const w = s.opp.latest?.p.yawRate ?? 0
+  const steer = Math.max(-STEER_VIS_MAX, Math.min(STEER_VIS_MAX, Math.atan((w * WHEELBASE_VIS) / Math.max(3, Math.abs(speed)))))
+  s.oppView = { pose, prev, fresh: p.fresh, speed, steer }
 }
 
 export type MatchView = {
@@ -220,7 +246,7 @@ export type MatchView = {
   /** version_mismatch일 때 내 화면이 옛 버전인지 */
   stale: boolean
   snap: RaceSnapshot
-  opponent: { pose: Pose; prev: Pose; fresh: boolean } | null
+  opponent: OppView | null
   /** 그리기 전용 순위(진행도 비교). 상대 소식이 없으면 null */
   rank: 1 | 2 | null
   heard: boolean
@@ -229,6 +255,8 @@ export type MatchView = {
   alpha: number
   /** 그리기 전용 상대 진행도(0..1, 진행 막대). 소식이 없으면 null, 상대가 도착했으면 1 */
   oppProgress: number | null
+  /** 상대 차 색(CAR_COLORS 번호, 모르면 null) */
+  oppColor: number | null
 }
 
 export function matchView(s: MatchSession): MatchView {
@@ -240,7 +268,7 @@ export function matchView(s: MatchSession): MatchView {
   else if (snap.countdown !== null) phase = 'countdown'
   else phase = 'racing'
   const oppProgress = oppProgressOf(s)
-  return { phase, stale: s.stale, snap, opponent: s.oppView, oppProgress, rank: rankOf(s, snap, oppProgress), heard: s.heard, myFinish: s.myFinish, oppFinish: s.oppFinish, alpha: s.alpha }
+  return { phase, stale: s.stale, snap, opponent: s.oppView, oppProgress, oppColor: s.peerColor, rank: rankOf(s, snap, oppProgress), heard: s.heard, myFinish: s.myFinish, oppFinish: s.oppFinish, alpha: s.alpha }
 }
 
 function oppProgressOf(s: MatchSession): number | null {

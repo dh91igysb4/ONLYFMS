@@ -57,3 +57,17 @@ export const HIT_PUSH_OUT = 0.04
 export const SPIN_HIT_SPEED = 5
 /** 옆면을 세게 맞았을 때 더하는 yaw 각속도(rad/s) — 시험판 */
 export const SPIN_KICK = 3.2
+
+// ---- 차 색(그래픽 개선 2026-11-29). 각자 고르고 hello로 상대에게 번호를 알린다. 색은 3D 장면 안에서만 쓴다
+export const CAR_COLORS = [
+  { id: 'red', name: '빨강', hex: '#d7263d' },
+  { id: 'blue', name: '파랑', hex: '#1f5bd8' },
+  { id: 'yellow', name: '노랑', hex: '#f2c230' },
+  { id: 'green', name: '초록', hex: '#1f9e5a' },
+  { id: 'white', name: '하양', hex: '#e8ecf2' },
+  { id: 'black', name: '검정', hex: '#1b1d22' },
+  { id: 'orange', name: '주황', hex: '#f0721e' },
+  { id: 'purple', name: '보라', hex: '#7a3fd1' },
+] as const
+/** 상대 색을 아직 모를 때 */
+export const OPP_COLOR_UNKNOWN = '#8a93a6'

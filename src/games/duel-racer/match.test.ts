@@ -29,12 +29,12 @@ function links(): [LinkLike & { sent: string[] }, LinkLike & { sent: string[] }]
   return [mk(0), mk(1)]
 }
 
-function duo(o: { course?: ReturnType<typeof flatCourse>; versions?: [number, number] } = {}) {
+function duo(o: { course?: ReturnType<typeof flatCourse>; versions?: [number, number]; colors?: [number, number] } = {}) {
   const [la, lb] = links()
   const reports: [RacerReport[], RacerReport[]] = [[], []]
   const course = o.course ?? flatCourse()
-  const a = createMatch(R, { mySeat: 0, startAt: START, link: la, report: (r) => reports[0].push(r), course, version: o.versions?.[0] })
-  const b = createMatch(R, { mySeat: 1, startAt: START, link: lb, report: (r) => reports[1].push(r), course, version: o.versions?.[1] })
+  const a = createMatch(R, { mySeat: 0, startAt: START, link: la, report: (r) => reports[0].push(r), course, version: o.versions?.[0], color: o.colors?.[0] ?? 0 })
+  const b = createMatch(R, { mySeat: 1, startAt: START, link: lb, report: (r) => reports[1].push(r), course, version: o.versions?.[1], color: o.colors?.[1] ?? 0 })
   return { a, b, la, lb, reports }
 }
 
@@ -124,7 +124,7 @@ test('opponent never finishing → reports once at the finish with opp null', ()
 test('opening long after the race ended is a DNF without simulating the whole race', () => {
   const [l] = links()
   const reports: RacerReport[] = []
-  const s = createMatch(R, { mySeat: 0, startAt: START, link: l, report: (r) => reports.push(r), course: flatCourse() })
+  const s = createMatch(R, { mySeat: 0, startAt: START, link: l, report: (r) => reports.push(r), course: flatCourse(), color: 0 })
   const t0 = performance.now()
   stepMatch(s, START + (RACE_SECONDS + 40) * 1000, NO_CONTROLS)
   expect(performance.now() - t0).toBeLessThan(500)
@@ -153,7 +153,7 @@ test('version mismatch in hello stops both sides before the start and reports ab
 
 test('drawn opponent glides to a corrected position instead of jumping; big jumps (respawn) snap', () => {
   const [la, lb] = links()
-  const a = createMatch(R, { mySeat: 0, startAt: START, link: la, report: () => {}, course: flatCourse() })
+  const a = createMatch(R, { mySeat: 0, startAt: START, link: la, report: () => {}, course: flatCourse(), color: 0 })
   let seq = 0
   const at = (z: number) => encode({ kind: 'state', tick: ++seq, pos: { x: 20, y: 1, z }, quat: { x: 0, y: 0, z: 0, w: 1 }, vel: { x: 0, y: 0, z: 0 }, yawRate: 0, nitro: false })
   let t = START + 1000
@@ -172,5 +172,34 @@ test('drawn opponent glides to a corrected position instead of jumping; big jump
   lb.send(at(300)) // 복귀 같은 큰 순간이동
   tick()
   expect(matchView(a).opponent!.pose.pos.z).toBeCloseTo(300, 3)
+  disposeMatch(a)
+})
+
+test('the opponent car color arrives in hello, also for someone who joins after the start', () => {
+  const { a, b } = duo({ colors: [2, 6] })
+  expect(matchView(a).oppColor).toBeNull()
+  run([a, b], START - 2000, START - 1000, [], 50)
+  expect(matchView(a).oppColor).toBe(6)
+  expect(matchView(b).oppColor).toBe(2)
+  // 출발 뒤 새로 연 화면(c)도 몇 초 안에 상대 색을 받는다
+  const [lc, ld] = links()
+  const c = createMatch(R, { mySeat: 0, startAt: START, link: lc, report: () => {}, course: flatCourse(), color: 1 })
+  const d = createMatch(R, { mySeat: 1, startAt: START, link: ld, report: () => {}, course: flatCourse(), color: 4 })
+  stepMatch(d, START + 30_000, NO_CONTROLS) // d는 이미 달리는 중
+  run([c, d], START + 30_000, START + 33_000, [], 100)
+  expect(matchView(c).oppColor).toBe(4)
+  for (const x of [a, b, c, d]) disposeMatch(x)
+})
+
+test('opponent wheel hints: forward speed and a left steer for a left (positive yaw) turn', () => {
+  const [la, lb] = links()
+  const a = createMatch(R, { mySeat: 0, startAt: START, link: la, report: () => {}, course: flatCourse(), color: 0 })
+  stepMatch(a, START + 1000, NO_CONTROLS)
+  lb.send(encode({ kind: 'state', tick: 1, pos: { x: 20, y: 1, z: 100 }, quat: { x: 0, y: 0, z: 0, w: 1 }, vel: { x: 0, y: 0, z: 30 }, yawRate: 0.8, nitro: false }))
+  stepMatch(a, START + 1000 + 1000 / 60, NO_CONTROLS)
+  const o = matchView(a).opponent!
+  expect(o.speed).toBeGreaterThan(25)
+  expect(o.steer).toBeGreaterThan(0.02)
+  expect(o.steer).toBeLessThanOrEqual(0.5)
   disposeMatch(a)
 })
