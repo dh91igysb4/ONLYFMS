@@ -411,3 +411,20 @@ test('practice: the map picker restarts the race on the chosen map and remembers
   await loaded()
   expect(h.courses).toEqual(['canyon'])
 })
+
+test('speed lines fade in with speed and get stronger with nitro', async () => {
+  const r = mount()
+  await loaded()
+  const lines = r.container.querySelector('.dr-speedlines') as HTMLElement
+  expect(lines).not.toBeNull()
+  h.snap = { ...baseSnap(), tick: 100, countdown: null, car: { ...baseSnap().car, speed: 10 } }
+  await frame()
+  expect(Number(lines.style.opacity || '0')).toBe(0)
+  h.snap = { ...baseSnap(), tick: 200, countdown: null, car: { ...baseSnap().car, speed: 48 } }
+  await frame()
+  const fast = Number(lines.style.opacity)
+  expect(fast).toBeGreaterThan(0.3)
+  h.snap = { ...baseSnap(), tick: 300, countdown: null, car: { ...baseSnap().car, speed: 48 }, nitro: { gauge: 0.5, burning: true } }
+  await frame()
+  expect(Number(lines.style.opacity)).toBeGreaterThan(fast)
+})

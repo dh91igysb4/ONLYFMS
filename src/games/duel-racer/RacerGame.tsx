@@ -109,6 +109,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
   const [touch] = useState(isTouchDevice)
   const raceRef = useRef<{ mod: RaceMod; race: Race } | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
+  const linesRef = useRef<HTMLDivElement | null>(null)
   const chooseCourse = useCallback((id: CourseId) => {
     savePracticeCourse(id)
     setBest(null)
@@ -175,6 +176,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
         mod.advance(r.race, ms, controlsFrom(keys.current, airborne, airKeys.current))
         const snap = mod.snapshot(r.race)
         scene?.draw(snap, r.race.acc ?? 0)
+        if (linesRef.current) linesRef.current.style.opacity = String(speedLineOpacity(snap))
         if (snap.finishTicks !== null && !finished) {
           finished = true
           setBest((b) => (b === null ? snap.finishTicks : Math.min(b, snap.finishTicks!)))
@@ -214,6 +216,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
     <div className={touch ? 'dr dr-touch' : 'dr'}>
       <div className="dr-stage">
         <canvas ref={canvasRef} className="dr-canvas" aria-label="레이스 화면" />
+        <div ref={linesRef} className="dr-speedlines" aria-hidden="true" />
         {phase === 'loading' && <p className="dr-overlay" role="status">불러오는 중…</p>}
         {phase === 'error' && (
           <div className="dr-overlay" role="alert">
@@ -257,6 +260,13 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
       {!touch && <p className="dr-help">방향키·WASD 운전 · 공중에서 A/D 방향, W/S 기울기 · Shift 니트로(안 쓰면 잠시 뒤 저절로 참) · R 복귀 · Esc 나가기</p>}
     </div>
   )
+}
+
+/** 속도선 진하기: 28m/s부터 차오르고 니트로면 더 진하다 */
+function speedLineOpacity(snap: RaceSnapshot): number {
+  const v = Math.abs(Number(snap.car.speed))
+  const base = Math.max(0, Math.min(1, (v - 28) / 22)) * 0.55
+  return base > 0 ? Math.min(0.95, base + (snap.nitro.burning ? 0.35 : 0)) : 0
 }
 
 /** 차 모델 원작자 표기(CC BY 4.0, scripts/racer-car/build_car.py) */
@@ -396,6 +406,7 @@ function MatchGame(props: MatchProps) {
   const [touch] = useState(isTouchDevice)
   const sessionRef = useRef<{ mod: MatchMod; race: RaceMod; s: MatchSession } | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
+  const linesRef = useRef<HTMLDivElement | null>(null)
   const [color, setColorRaw] = useCarColor(sceneRef)
   // 출발 전에 색을 바꾸면 다음 hello부터 새 색을 알린다
   const setColor = useCallback((i: number) => {
@@ -471,6 +482,7 @@ function MatchGame(props: MatchProps) {
         }
         scene?.setOpponent(view.opponent, view.alpha)
         scene?.draw(view.snap, view.alpha)
+        if (linesRef.current) linesRef.current.style.opacity = String(speedLineOpacity(view.snap))
         if (t - lastHud >= HUD_MS || view.phase !== before.phase) {
           lastHud = t
           setHud({ view, link: link.status() })
@@ -503,6 +515,8 @@ function MatchGame(props: MatchProps) {
     <div className={full ? 'dr dr-touch' : 'dr'}>
       <div className="dr-stage">
         <canvas ref={canvasRef} className="dr-canvas" aria-label="레이스 화면" />
+        <div ref={linesRef} className="dr-speedlines" aria-hidden="true" />
+        <div ref={linesRef} className="dr-speedlines" aria-hidden="true" />
         {phase === 'loading' && <p className="dr-overlay" role="status">불러오는 중…</p>}
         {phase === 'error' && (
           <div className="dr-overlay" role="alert">
