@@ -76,6 +76,16 @@ test('steering right responds on the next tick (angVel.y < 0)', () => {
   expect(carState(car).angVel.y).toBeLessThan(0)
 })
 
+test('car state reports the front wheel steering angle (for drawing): right steer is negative', () => {
+  const { w, car } = setup(flatCourse())
+  settle(w, car)
+  run(w, car, GAS, 0.5)
+  tick(w, car, { ...GAS, steer: 1 })
+  expect(carState(car).steer).toBeLessThan(-0.05)
+  tick(w, car, GAS)
+  expect(Math.abs(carState(car).steer)).toBeLessThan(0.02)
+})
+
 test('does not roll over at full steer and top speed', () => {
   const { w, car } = setup(flatCourse())
   settle(w, car)

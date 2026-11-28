@@ -24,6 +24,8 @@ export type CarState = {
   /** 수평 속도와 차 앞 방향 사이 각 (도, 느리면 0) */
   slipDeg: number
   up: Vec3
+  /** 앞바퀴 조향각(rad, 그리기용). 오른쪽이 음수(y축 오른손 회전) */
+  steer: number
 }
 
 export type Car = {
@@ -188,6 +190,7 @@ export function carState(car: Car): CarState {
     grounded: contacts(car) >= 2,
     slipDeg,
     up,
+    steer: car.vc.wheelSteering(0) ?? 0,
   }
 }
 

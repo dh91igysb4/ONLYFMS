@@ -30,3 +30,44 @@ export const NITRO_BURN_PER_SEC = 0.25
 /** 레이스 최대 시간 (s) = manifest duel.realtime.raceSeconds */
 export const RACE_SECONDS = 180
 export const COURSE_IDS = ['neon-1'] as const
+
+// ---- 온라인 대국(2단계, 설계 §6·§7)
+/** 대국 시작(참가) 뒤 출발까지(초) */
+export const START_DELAY_SEC = 5
+/** 경주 끝 뒤 결과 보고를 기다리는 시간(초) */
+export const REPORT_GRACE_SEC = 60
+/** 대국 마감(초) = 출발 지연 + 경주 + 보고 유예. manifest turnSeconds의 하나뿐인 선택지 */
+export const MATCH_SECONDS = START_DELAY_SEC + RACE_SECONDS + REPORT_GRACE_SEC
+/**
+ * 내 상태를 보내는 횟수(초당, 설계 §6.5). 매 틱 보낸다: 직접 연결은 46~50바이트×60이라 초당 3KB 남짓이고,
+ * 대체 경로는 플랫폼이 초당 10번으로 줄여 최신 것만 보낸다(사용자 요청 2026-11-29, 처음 20)
+ */
+export const NET_HZ = TICK_HZ
+/** 상대 유령 몸체를 키우는 폭(m). 맞는 쪽도 접촉을 느끼게(때린 쪽은 자기 세계에서 먼저 튕겨 나간다) — 시험판 */
+export const GHOST_MARGIN = 0.35
+/** 상대 상태를 앞으로 외삽하는 최대 시간(ms, 설계 §6.5) */
+export const GHOST_EXTRAP_MAX_MS = 250
+/** 상대 소식이 이보다 오래 없으면 유령을 반투명으로, 충돌 없이(틱 = 1초) */
+export const GHOST_STALE_TICKS = TICK_HZ
+/** 같은 질량 충돌의 반발 계수 — 시험판 */
+export const HIT_RESTITUTION = 0.35
+/** 겹친 동안 매 틱 밀어내는 거리(m) — 시험판 */
+export const HIT_PUSH_OUT = 0.04
+/** 옆면을 이보다 빠르게(m/s) 맞으면 돈다 — 시험판 */
+export const SPIN_HIT_SPEED = 5
+/** 옆면을 세게 맞았을 때 더하는 yaw 각속도(rad/s) — 시험판 */
+export const SPIN_KICK = 3.2
+
+// ---- 차 색(그래픽 개선 2026-11-29). 각자 고르고 hello로 상대에게 번호를 알린다. 색은 3D 장면 안에서만 쓴다
+export const CAR_COLORS = [
+  { id: 'red', name: '빨강', hex: '#d7263d' },
+  { id: 'blue', name: '파랑', hex: '#1f5bd8' },
+  { id: 'yellow', name: '노랑', hex: '#f2c230' },
+  { id: 'green', name: '초록', hex: '#1f9e5a' },
+  { id: 'white', name: '하양', hex: '#e8ecf2' },
+  { id: 'black', name: '검정', hex: '#1b1d22' },
+  { id: 'orange', name: '주황', hex: '#f0721e' },
+  { id: 'purple', name: '보라', hex: '#7a3fd1' },
+] as const
+/** 상대 색을 아직 모를 때 */
+export const OPP_COLOR_UNKNOWN = '#8a93a6'
