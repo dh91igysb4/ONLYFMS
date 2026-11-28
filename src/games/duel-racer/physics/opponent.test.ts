@@ -20,8 +20,8 @@ function setup(): { race: Race; opp: Opponent } {
   advance(race, 30 * TICK_MS, NO_CONTROLS) // 바닥에 내려앉게
   return { race, opp: createOpponent(race.pw) }
 }
-const pkt = (tick: number, pos: StatePacket['pos'], vel: StatePacket['vel']): StatePacket =>
-  ({ kind: 'state', tick, pos, quat: Q0, vel, nitro: false })
+const pkt = (tick: number, pos: StatePacket['pos'], vel: StatePacket['vel'], yawRate = 0): StatePacket =>
+  ({ kind: 'state', tick, pos, quat: Q0, vel, yawRate, nitro: false })
 
 /** 상대를 놓고 한 틱 돌린 뒤 충돌을 푼다 */
 function stepWith(race: Race, opp: Opponent, tick: number) {
@@ -77,6 +77,24 @@ test('extrapolation counts from when the packet arrived (not the sender tick) an
   // 늦게 온 옛 패킷은 무시한다(순서 없는 전송)
   receiveState(opp, pkt(50, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 0 }), 41)
   expect(placeOpponent(opp, 41)!.pose.pos.x).toBe(50)
+})
+
+test('a turning opponent is extrapolated along the curve (yaw rate), not in a straight line', () => {
+  const { opp } = setup()
+  const w = 1.5 // rad/s, +y 오른손 회전: +z가 +x 쪽으로 돈다
+  receiveState(opp, pkt(10, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 30 }, w), 10)
+  const p = placeOpponent(opp, 15)! // (15 - 10 + 1) = 6틱 = 0.1초
+  const t = 6 / TICK_HZ
+  const ex = 30 * (1 - Math.cos(w * t)) / w
+  const ez = 30 * Math.sin(w * t) / w
+  expect(p.pose.pos.x).toBeCloseTo(ex, 4)
+  expect(p.pose.pos.z).toBeCloseTo(ez, 4)
+  expect(p.pose.pos.x).toBeGreaterThan(0.1) // 곧게 갔다면 0
+  // 자세도 같은 만큼 돈다(y축 회전 quat)
+  expect(p.pose.quat.y).toBeCloseTo(Math.sin((w * t) / 2), 5)
+  expect(p.pose.quat.w).toBeCloseTo(Math.cos((w * t) / 2), 5)
+  // 충돌용 속도도 돌린 방향
+  expect(opp.vel.x).toBeCloseTo(30 * Math.sin(w * t), 4)
 })
 
 test('stale opponent (>1s) is not fresh and never collides', () => {

@@ -125,7 +125,7 @@ function onPacket(s: MatchSession, d: ArrayBuffer): void {
 function sendState(s: MatchSession): void {
   const st = carState(s.race.car)
   s.opts.link.send(encode({
-    kind: 'state', tick: s.race.elapsed, pos: st.pos, quat: st.quat, vel: st.vel, nitro: s.race.nitro.burning,
+    kind: 'state', tick: s.race.elapsed, pos: st.pos, quat: st.quat, vel: st.vel, yawRate: st.angVel.y, nitro: s.race.nitro.burning,
   }))
 }
 

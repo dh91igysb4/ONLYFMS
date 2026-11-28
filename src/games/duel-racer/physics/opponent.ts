@@ -54,20 +54,39 @@ export function placeOpponent(o: Opponent, nowTick: number): { pose: Pose; fresh
   if (!l) return null
   const m = l.p
   const ageMs = Math.min(GHOST_EXTRAP_MAX_MS, Math.max(1, nowTick - l.atTick + 1) * TICK_MS)
-  const age = ageMs / 1000
-  const pos = { x: m.pos.x + m.vel.x * age, y: m.pos.y + m.vel.y * age, z: m.pos.z + m.vel.z * age }
+  const t = ageMs / 1000
+  // yaw 회전 속도 w로 수평 속도가 돌면서 간다고 보고 적분한다(코너에서 바깥으로 곧게 빠졌다 튀지 않게).
+  // y축 오른손 회전 R(θ): x' = x cosθ + z sinθ, z' = -x sinθ + z cosθ. ∫R(ws)ds = [S, C; -C, S], S = sin(wt)/w, C = (1-cos(wt))/w
+  const w = m.yawRate
+  const th = w * t
+  const small = Math.abs(w) < 1e-4
+  const S = small ? t : Math.sin(th) / w
+  const C = small ? 0 : (1 - Math.cos(th)) / w
+  const pos = {
+    x: m.pos.x + m.vel.x * S + m.vel.z * C,
+    y: m.pos.y + m.vel.y * t,
+    z: m.pos.z - m.vel.x * C + m.vel.z * S,
+  }
+  const cos = Math.cos(th)
+  const sin = Math.sin(th)
+  const vel = { x: m.vel.x * cos + m.vel.z * sin, y: m.vel.y, z: -m.vel.x * sin + m.vel.z * cos }
+  // 자세: y축으로 th만큼 더 돌린다(q' = r·q, r = (0, sin(th/2), 0, cos(th/2)))
+  const rh = Math.sin(th / 2)
+  const rw = Math.cos(th / 2)
+  const q = m.quat
+  const quat = { x: rw * q.x + rh * q.z, y: rw * q.y + rh * q.w, z: rw * q.z - rh * q.x, w: rw * q.w - rh * q.y }
   const fresh = nowTick - l.atTick <= GHOST_STALE_TICKS
   if (fresh) {
     o.pos = pos
-    o.quat = m.quat
-    o.vel = m.vel
+    o.quat = quat
+    o.vel = vel
     o.body.setNextKinematicTranslation(pos)
-    o.body.setNextKinematicRotation(m.quat)
+    o.body.setNextKinematicRotation(quat)
   } else {
     o.pos = null
     o.body.setNextKinematicTranslation(PARKED)
   }
-  return { pose: { pos, quat: m.quat }, fresh }
+  return { pose: { pos, quat }, fresh }
 }
 
 /**

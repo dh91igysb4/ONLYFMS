@@ -6,6 +6,7 @@ const st: StatePacket = {
   pos: { x: 1.25, y: -3.5, z: 1234.567 },
   quat: { x: 0.1, y: -0.2, z: 0.3, w: 0.927 },
   vel: { x: -12.3, y: 0.01, z: 49.9 },
+  yawRate: -1.75,
   nitro: true,
 }
 
@@ -16,6 +17,7 @@ test('state packet round-trips within float32 precision and is ≤ 57 bytes', ()
   expect(d.kind).toBe('state')
   expect(d.tick).toBe(12345)
   expect(d.nitro).toBe(true)
+  expect(d.yawRate).toBeCloseTo(-1.75, 5)
   for (const k of ['x', 'y', 'z'] as const) {
     expect(d.pos[k]).toBeCloseTo(st.pos[k], 3)
     expect(d.vel[k]).toBeCloseTo(st.vel[k], 4)

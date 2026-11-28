@@ -71,13 +71,14 @@ test('a 30 s gap catches up to the server clock in one step', () => {
   disposeMatch(b)
 })
 
-test('each side receives the other at NET_HZ and places the opponent', () => {
+test('each side receives the other at NET_HZ (every tick) and places the opponent', () => {
+  expect(NET_HZ).toBe(TICK_HZ)
   const { a, b, la } = duo()
-  run([a, b], START - 100, START + 2000, [GAS, GAS], 50)
+  run([a, b], START - 100, START + 2000, [GAS, GAS])
   const sent = la.sent.length
-  run([a, b], START + 2050, START + 3000, [GAS, GAS], 50)
+  run([a, b], START + 2000 + 1000 / 60, START + 3000, [GAS, GAS])
   const states = la.sent.slice(sent).filter((k) => k === 'state').length
-  expect(states).toBeGreaterThanOrEqual(NET_HZ - 2)
+  expect(states).toBeGreaterThanOrEqual(NET_HZ - 3)
   expect(states).toBeLessThanOrEqual(NET_HZ + 1)
   const v = matchView(a)
   expect(v.opponent).not.toBeNull()
@@ -154,7 +155,7 @@ test('drawn opponent glides to a corrected position instead of jumping; big jump
   const [la, lb] = links()
   const a = createMatch(R, { mySeat: 0, startAt: START, link: la, report: () => {}, course: flatCourse() })
   let seq = 0
-  const at = (z: number) => encode({ kind: 'state', tick: ++seq, pos: { x: 20, y: 1, z }, quat: { x: 0, y: 0, z: 0, w: 1 }, vel: { x: 0, y: 0, z: 0 }, nitro: false })
+  const at = (z: number) => encode({ kind: 'state', tick: ++seq, pos: { x: 20, y: 1, z }, quat: { x: 0, y: 0, z: 0, w: 1 }, vel: { x: 0, y: 0, z: 0 }, yawRate: 0, nitro: false })
   let t = START + 1000
   const tick = (n = 1) => { for (let i = 0; i < n; i++) { t += 1000 / 60; stepMatch(a, t, NO_CONTROLS) } }
   stepMatch(a, t, NO_CONTROLS)

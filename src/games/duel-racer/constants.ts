@@ -38,8 +38,11 @@ export const START_DELAY_SEC = 5
 export const REPORT_GRACE_SEC = 60
 /** 대국 마감(초) = 출발 지연 + 경주 + 보고 유예. manifest turnSeconds의 하나뿐인 선택지 */
 export const MATCH_SECONDS = START_DELAY_SEC + RACE_SECONDS + REPORT_GRACE_SEC
-/** 내 상태를 보내는 횟수(초당, 설계 §6.5) */
-export const NET_HZ = 20
+/**
+ * 내 상태를 보내는 횟수(초당, 설계 §6.5). 매 틱 보낸다: 직접 연결은 46~50바이트×60이라 초당 3KB 남짓이고,
+ * 대체 경로는 플랫폼이 초당 10번으로 줄여 최신 것만 보낸다(사용자 요청 2026-11-29, 처음 20)
+ */
+export const NET_HZ = TICK_HZ
 /** 상대 유령 몸체를 키우는 폭(m). 맞는 쪽도 접촉을 느끼게(때린 쪽은 자기 세계에서 먼저 튕겨 나간다) — 시험판 */
 export const GHOST_MARGIN = 0.35
 /** 상대 상태를 앞으로 외삽하는 최대 시간(ms, 설계 §6.5) */
