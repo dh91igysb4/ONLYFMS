@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
-import { MATCH_SECONDS, RACE_SECONDS, START_DELAY_SEC, TICK_HZ } from './constants.ts'
+import { COURSE_IDS, MATCH_SECONDS, RACE_SECONDS, START_DELAY_SEC, TICK_HZ } from './constants.ts'
 import { logic, type RacerReport, type RacerState } from './logic.ts'
 import { manifest } from './manifest.ts'
 
-const fresh = () => logic.init(() => 0, {})
+const fresh = () => logic.init(() => 0, { course: 'neon-1' })
 /** 둘이 서로 소식을 들은 보통 대국 */
 const met = (r: Omit<RacerReport, 'met'>): RacerReport => ({ ...r, met: true })
 function both(r0: RacerReport, r1: RacerReport): RacerState {
@@ -14,8 +14,24 @@ function both(r0: RacerReport, r1: RacerReport): RacerState {
   return b.state
 }
 
-test('init picks the first course with no reports', () => {
-  expect(fresh()).toEqual({ course: 'neon-1', reports: [null, null] })
+test('init uses the chosen course with no reports', () => {
+  expect(logic.init(() => 0, { course: 'canyon' })).toEqual({ course: 'canyon', reports: [null, null] })
+  expect(logic.init(() => 0, { course: 'neon-street' }).course).toBe('neon-street')
+})
+
+test('init picks a random course for random (or a missing / unknown choice)', () => {
+  expect(logic.init(() => 0, { course: 'random' }).course).toBe(COURSE_IDS[0])
+  expect(logic.init(() => 0.99, { course: 'random' }).course).toBe(COURSE_IDS[COURSE_IDS.length - 1])
+  expect(logic.init(() => 0.3, {}).course).toBe(COURSE_IDS[1])
+  expect(logic.init(() => 0.6, { course: 'mars' }).course).toBe(COURSE_IDS[2])
+})
+
+test('manifest offers 무작위 and every course, default random', () => {
+  const opt = manifest.options.find((o) => o.key === 'course')!
+  expect(opt.label).toBe('맵')
+  expect(opt.default).toBe('random')
+  expect(opt.choices.map((c) => c.value)).toEqual(['random', ...COURSE_IDS])
+  expect(opt.choices[0].label).toBe('무작위')
 })
 
 test('turn-based actions are refused', () => {
@@ -102,5 +118,5 @@ test('manifest turnSeconds is the single MATCH_SECONDS choice and realtime.start
   expect(manifest.hidden).toBe(true)
   expect(manifest.duel?.sameScreen).toBe(false)
   expect(manifest.modes).toEqual({ daily: false, contest: false, free: false })
-  expect(logic.version).toBe(2)
+  expect(logic.version).toBe(3)
 })

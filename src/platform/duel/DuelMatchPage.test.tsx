@@ -55,6 +55,7 @@ vi.mock('./realtime/peer.ts', async (orig) => ({
 
 // ---- 가짜 실시간 화면: 받은 props를 기록한다
 type RtProps = {
+  view?: unknown
   mode: string; matchId?: string; mySeat?: number; names?: [string, string]; startAt?: number
   link?: FakeLink; result?: { winner: number | null; void: boolean; scores: [number, number] | null } | null
   report?(r: unknown): void; serverNow?(): number
@@ -545,7 +546,7 @@ function rt(over: Partial<DuelView> = {}): DuelView {
   const started = Date.now() - 2000
   return dv({
     game_id: 'realtime-duel', turn_seconds: RT_MATCH, to_move: 0,
-    turn_deadline: new Date(started + RT_MATCH * 1000).toISOString(), ...over,
+    turn_deadline: new Date(started + RT_MATCH * 1000).toISOString(), view: { course: 'canyon' }, ...over,
   })
 }
 
@@ -566,6 +567,8 @@ test('active realtime match mounts the realtime component in match mode with sta
   expect(openLinkMock.mock.calls[0][0]).toMatchObject({ matchId: 'm1', mySeat: 0 })
   expect(channelMock).toHaveBeenCalledWith('duel-rt:m1')
   expect(rtProps!.link).toBe(links[0])
+  // 게임 상태(로직 view)를 그대로 넘긴다(레이싱은 여기서 맵을 읽는다)
+  expect(rtProps!.view).toEqual(current.view)
   // 턴 게임의 차례 표시는 없다
   expect(screen.queryByText('내 차례')).toBeNull()
   expect(screen.queryByText('상대 차례')).toBeNull()

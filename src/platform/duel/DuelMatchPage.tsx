@@ -205,6 +205,7 @@ function RealtimeMatch({ v, report, onExit }: { v: DuelView; report(r: unknown):
       link={mine ?? CLOSED_LINK}
       result={result}
       report={report}
+      view={v.view}
     />
   )
 }

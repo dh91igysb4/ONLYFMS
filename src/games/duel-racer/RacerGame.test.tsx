@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   stepped: [] as number[],
   matchOpts: null as unknown as Record<string, unknown> | null,
   carColors: [] as string[],
+  courses: [] as string[],
   oppColors: [] as (string | null)[],
 }))
 const baseSnap = (): Snap => ({
@@ -29,7 +30,7 @@ vi.mock('./physics/rapier.ts', () => ({
   },
 }))
 vi.mock('./race.ts', () => ({
-  createRace: () => { h.races++; return { acc: 0, course: {} } },
+  createRace: (_R: unknown, course: string) => { h.races++; h.courses.push(course); return { acc: 0, course: {} } },
   advance: (_r: unknown, _ms: number, c: Controls) => { h.advanced.push(c) },
   snapshot: () => h.snap,
   requestReset: () => { h.resets++ },
@@ -90,6 +91,7 @@ beforeEach(() => {
   h.matchOpts = null
   h.carColors = []
   h.oppColors = []
+  h.courses = []
   localStorage.clear()
   onExit.mockReset()
   frames = []
@@ -264,7 +266,7 @@ describe('match mode', () => {
     render(
       <RacerGame
         gameId="duel-racer" mode="match" onExit={onExit} matchId="m1" mySeat={0} names={['kane', 'son']}
-        startAt={1_005_000} serverNow={() => serverTime} link={link} result={result} report={report}
+        startAt={1_005_000} serverNow={() => serverTime} link={link} result={result} report={report} view={{ course: 'coast' }}
       />,
     )
   beforeEach(() => { linkStatus = 'direct'; statusCbs.length = 0; report.mockReset(); serverTime = 1_000_000 })
@@ -272,7 +274,8 @@ describe('match mode', () => {
   test('shows waiting, countdown, opponent name and rank', async () => {
     const r = mountMatch()
     await loaded()
-    expect(h.matchOpts).toMatchObject({ mySeat: 0, startAt: 1_005_000 })
+    expect(h.matchOpts).toMatchObject({ mySeat: 0, startAt: 1_005_000, course: 'coast' })
+    expect(screen.getByText('해안 산길')).toBeTruthy()
     expect(h.stepped.at(-1)).toBe(serverTime)
     expect(screen.getByText('상대 기다리는 중')).toBeTruthy()
     h.view = matchViewOf({ phase: 'countdown', heard: true, snap: { ...baseSnap(), countdown: 2 } })
@@ -367,7 +370,7 @@ describe('match mode', () => {
     r.rerender(
       <RacerGame
         gameId="duel-racer" mode="match" onExit={onExit} matchId="m1" mySeat={0} names={['kane', 'son']}
-        startAt={1_005_000} serverNow={() => serverTime} link={link} result={{ winner: 0, void: false, scores: [10, 20] }} report={report}
+        startAt={1_005_000} serverNow={() => serverTime} link={link} result={{ winner: 0, void: false, scores: [10, 20] }} report={report} view={{ course: 'coast' }}
       />,
     )
     await frame()
@@ -392,4 +395,19 @@ test('practice: the color picker paints my car and remembers the choice; the mod
   mount()
   await loaded()
   expect(h.carColors.at(-1)).toBe(CAR_COLORS[2].hex)
+})
+
+test('practice: the map picker restarts the race on the chosen map and remembers it', async () => {
+  const r = mount()
+  await loaded()
+  expect(h.courses).toEqual(['neon-1'])
+  fireEvent.click(screen.getByRole('button', { name: '맵 사막 협곡' }))
+  await loaded()
+  expect(h.courses.at(-1)).toBe('canyon')
+  expect(screen.getByRole('button', { name: '맵 사막 협곡' }).getAttribute('aria-pressed')).toBe('true')
+  r.unmount()
+  h.courses = []
+  mount()
+  await loaded()
+  expect(h.courses).toEqual(['canyon'])
 })

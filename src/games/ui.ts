@@ -99,6 +99,8 @@ export type RealtimeGameProps =
       link: RealtimeLink
       result: RealtimeResult | null
       report(r: unknown): void
+      /** 게임 상태(로직 view). 레이싱은 여기서 서버가 정한 맵을 읽는다 */
+      view: unknown
     }
 
 /** 실시간 대전 화면 등록부. 화면 코드는 레이스 화면에서만 무거운 모듈(물리·3D)을 불러온다. */
