@@ -307,6 +307,22 @@ t('hidden game: admin only, no stake', async () => {
   assert.equal((await call(ad, { action: 'create', game_id: 'mrace-hidden' })).status, 200)
 })
 
+t('everybody leaves mid-race: opening the room list settles the overdue round (no stuck stakes)', async () => {
+  const { ids, roomId } = await room(2, { stake: 700 })
+  await readyAll(ids, roomId, 700)
+  const s = await call(ids[0], { action: 'start', room_id: roomId })
+  await call(ids[0], { action: 'report', room_id: roomId, round_id: s.body.round.id, payload: { my: 700 } })
+  await call(ids[0], { action: 'leave', room_id: roomId })
+  await call(ids[1], { action: 'leave', room_id: roomId })
+  assert.equal(await balance(ids[0]), 99300)
+  // 목록은 한 번에 몇 판씩 정리한다(앞선 시험이 남긴 마감 지난 판도 함께)
+  const x = await user()
+  for (let i = 0; i < 10; i++) await call(x, { action: 'list' }, T0 + 121 * SEC)
+  const [r] = await sql`select status from public.multi_rounds where id = ${s.body.round.id}`
+  assert.equal(r.status, 'finished')
+  assert.equal(await balance(ids[0]), 100700)
+})
+
 t('teardown', async () => {
   await sql`delete from public.hidden_games where game_id = 'mrace-hidden'`
   await sql.end()

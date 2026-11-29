@@ -344,7 +344,34 @@ async function loadRoom(tx: Tx, reg: Registry, me: Me, where: { id: string } | {
 const signalOf = (room: RoomRow) => ({ roomId: room.id, round_no: room.round_no, status: room.status })
 
 // ---------------------------------------------------------------- actions
+/** 한 번에 정리할 마감 지난 판 수(목록을 열 때마다) */
+const SWEEP_LIMIT = 5
+
+/**
+ * 마감이 지났는데 아무도 방을 보지 않은 판(모두 나간 방 등)을 정리한다. 판돈이 묶이지 않게 목록을 열 때마다 몇 개씩.
+ * 방 행을 skip locked로 잡아(다른 요청이 처리 중이면 건너뜀) 방 → 판 순서로 잠근다
+ */
+async function sweep(deps: MultiDeps, reg: Registry): Promise<void> {
+  const now = deps.now()
+  const due = await deps.sql<{ room_id: string }[]>`
+    select room_id from public.multi_rounds where status = 'active' and deadline <= ${new Date(now)} order by deadline limit ${SWEEP_LIMIT}`
+  for (const { room_id } of due) {
+    try {
+      await run(deps, async (tx) => {
+        const [room] = await tx.unsafe<RoomRow[]>(`select ${ROOM_COLS} from public.multi_rooms where id = $1 for update skip locked`, [room_id])
+        if (!room) return { out: out(200, {}) }
+        const round = await lockLatestRound(tx, room.id)
+        await runDeadline(tx, room, round, reg.getMulti(room.game_id), now)
+        return { out: out(200, {}), signal: room.status !== 'closed' ? signalOf(room) : undefined }
+      })
+    } catch (e) {
+      console.error('multi: sweep failed', room_id, e)
+    }
+  }
+}
+
 async function list(deps: MultiDeps, reg: Registry, me: Me): Promise<Out> {
+  await sweep(deps, reg)
   const rows = await deps.sql<{ id: string; game_id: string; stake: number; status: string; options: Record<string, string>; host: string | null; count: number }[]>`
     select r.id, r.game_id, r.stake, r.status, r.options, p.handle::text as host,
            (select count(*)::int from public.multi_members m where m.room_id = r.id) as count
