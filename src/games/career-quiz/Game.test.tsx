@@ -82,7 +82,7 @@ describe('career-quiz Game', () => {
     const { rerender } = render(<Game {...props({ publicState: logic.publicState(run(P, wrong(1), wrong(2))) })} />)
     expect(screen.getByRole('button', { name: /3번 답한 뒤/ })).toBeDisabled()
     rerender(<Game {...props({ publicState: logic.publicState(run(P, wrong(1), wrong(2), wrong(3))) })} />)
-    expect(screen.getByRole('button', { name: '힌트(이니셜) -3점' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '이니셜 공개 -3점' })).toBeEnabled()
   })
 
   test('국적은 1번, 포지션은 2번 틀린 뒤 공개 버튼이 켜지고, 공개하면 보인다', () => {
