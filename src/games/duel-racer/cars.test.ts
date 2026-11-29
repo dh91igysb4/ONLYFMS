@@ -30,8 +30,21 @@ test('every car trades something off: no car is at least as good as another in e
   }
 })
 
-test('stat budgets are close (score within ±1 of the ranked car)', () => {
-  for (const id of CAR_IDS) expect(Math.abs(carScore(CARS[id])), id).toBeLessThanOrEqual(1)
+test('stat budgets are close (score within ±0.5 of the ranked car)', () => {
+  for (const id of CAR_IDS) expect(Math.abs(carScore(CARS[id])), id).toBeLessThanOrEqual(0.5)
+})
+
+test('cars are evened out (2026-11-29): small spreads in every stat', () => {
+  const v = (f: (c: (typeof CARS)[keyof typeof CARS]) => number) => CAR_IDS.map((id) => f(CARS[id]))
+  const spread = (xs: number[]) => Math.max(...xs) - Math.min(...xs)
+  expect(Math.max(...v((c) => c.top)) / Math.min(...v((c) => c.top))).toBeLessThanOrEqual(1.05)
+  expect(spread(v((c) => c.accel))).toBeLessThanOrEqual(0.5)
+  expect(Math.max(...v((c) => c.turn)) / Math.min(...v((c) => c.turn))).toBeLessThanOrEqual(1.12)
+  expect(spread(v((c) => c.nitro))).toBeLessThanOrEqual(8)
+})
+
+test('all models are credited as free to use', () => {
+  for (const id of CAR_IDS) expect(CARS[id].credit).toMatch(/free to use|Free Standard/i)
 })
 
 test('top speed is double the old 50 m/s', () => {

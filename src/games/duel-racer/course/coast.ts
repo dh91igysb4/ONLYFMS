@@ -10,4 +10,4 @@ const CTRL: Ctrl[] = [
   [880, 40, 0, 13], [1000, 100, 0, 13], [1050, 250, 0, 13],
 ]
 
-export const coast: Course = simpleCourse({ id: 'coast', theme: 'coast', ctrl: CTRL, targetLength: 6000, walls: true })
+export const coast: Course = simpleCourse({ id: 'coast', theme: 'coast', ctrl: CTRL, targetLength: 6000, walls: false })

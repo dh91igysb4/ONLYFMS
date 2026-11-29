@@ -121,5 +121,6 @@ test('manifest turnSeconds is the single MATCH_SECONDS choice and realtime.start
   expect(manifest.duel?.sameScreen).toBe(false)
   expect(manifest.modes).toEqual({ daily: false, contest: false, free: false })
   // v4(2026-11-29): 차 고르기·hello에 차, 고난도 맵 추가 — 옛 화면과 대국하지 않게
-  expect(logic.version).toBe(4)
+  // v5(2026-11-29): 드리프트·잔디·벽 없는 맵·코스 이탈 복귀·차 평준화 — 물리가 달라 옛 화면과 대국하지 않게
+  expect(logic.version).toBe(5)
 })

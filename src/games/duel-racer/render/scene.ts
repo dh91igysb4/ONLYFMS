@@ -676,34 +676,74 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     if (fr) fr.rotation.y = steer
   }
 
-  // ---- 니트로 불꽃: 배기구에서 뿜어 월드에 남는 입자(flames.ts) + 배기구 끝 푸른 심
-  const FLAME_MAX = 700
-  const flames = createFlames(FLAME_MAX)
-  const flameGeo = g(new BufferGeometry())
-  const fPos = new Float32Array(FLAME_MAX * 3)
-  const fCol = new Float32Array(FLAME_MAX * 4)
-  const fSize = new Float32Array(FLAME_MAX)
-  flameGeo.setAttribute('position', new BufferAttribute(fPos, 3))
-  flameGeo.setAttribute('color4', new BufferAttribute(fCol, 4))
-  flameGeo.setAttribute('size', new BufferAttribute(fSize, 1))
-  const flameMat = m(new ShaderMaterial({
-    uniforms: { scale: { value: 400 } },
-    vertexShader: `attribute vec4 color4; attribute float size; uniform float scale; varying vec4 vC;
-      void main() { vC = color4; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * scale / max(0.1, -mv.z); gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec4 vC;
-      void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vC.a * 0.85; if (a < 0.01) discard; gl_FragColor = vec4(vC.rgb * a, a); }`,
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-  }))
-  const flamePts = new Points(flameGeo, flameMat)
-  flamePts.frustumCulled = false
-  flamePts.renderOrder = 2
-  scene.add(flamePts)
-  const pipeW = new Vector3()
+  // ---- 입자 겹: 니트로·터보 배기 불꽃(flames.ts)과 드리프트 스파크. 같은 셰이더(부드러운 점, 더하기 섞기)
+  type Layer = {
+    pool: ReturnType<typeof createFlames>
+    geo: BufferGeometry
+    mat: ShaderMaterial
+    pos: Float32Array
+    col: Float32Array
+    size: Float32Array
+    /** 입자마다 색 고르기(0~3, 스파크 단계) */
+    tag: Uint8Array
+  }
+  const makeLayer = (max: number): Layer => {
+    const geo = g(new BufferGeometry())
+    const pos = new Float32Array(max * 3)
+    const col = new Float32Array(max * 4)
+    const size = new Float32Array(max)
+    geo.setAttribute('position', new BufferAttribute(pos, 3))
+    geo.setAttribute('color4', new BufferAttribute(col, 4))
+    geo.setAttribute('size', new BufferAttribute(size, 1))
+    const mat = m(new ShaderMaterial({
+      uniforms: { scale: { value: 400 } },
+      vertexShader: `attribute vec4 color4; attribute float size; uniform float scale; varying vec4 vC;
+        void main() { vC = color4; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * scale / max(0.1, -mv.z); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying vec4 vC;
+        void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vC.a * 0.85; if (a < 0.01) discard; gl_FragColor = vec4(vC.rgb * a, a); }`,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    }))
+    const pts = new Points(geo, mat)
+    pts.frustumCulled = false
+    pts.renderOrder = 2
+    scene.add(pts)
+    return { pool: createFlames(max), geo, mat, pos, col, size, tag: new Uint8Array(max) }
+  }
+  const flames = makeLayer(700)
+  const sparks = makeLayer(500)
+  /** 스파크 색: 단계 0 희미한 노랑, 1 파랑, 2 주황, 3 보라 */
+  const SPARK_RGB: [number, number, number][] = [[1, 0.92, 0.65], [0.35, 0.72, 1], [1, 0.58, 0.12], [0.78, 0.42, 1]]
+  const drawLayer = (L: Layer, dt: number, color: (t: number, tag: number) => [number, number, number, number], sizeOf: (t: number) => number) => {
+    const f = L.pool
+    stepFlames(f, dt)
+    for (let i = 0; i < f.max; i++) {
+      const life = f.life[i]
+      const t = life > 0 ? f.age[i] / life : 1
+      if (t >= 1) {
+        L.col[i * 4 + 3] = 0
+        L.size[i] = 0
+        continue
+      }
+      L.pos[i * 3] = f.pos[i * 3]
+      L.pos[i * 3 + 1] = f.pos[i * 3 + 1]
+      L.pos[i * 3 + 2] = f.pos[i * 3 + 2]
+      L.col.set(color(t, L.tag[i]), i * 4)
+      L.size[i] = sizeOf(t)
+    }
+    L.geo.getAttribute('position').needsUpdate = true
+    L.geo.getAttribute('color4').needsUpdate = true
+    L.geo.getAttribute('size').needsUpdate = true
+  }
+  const emitTagged = (L: Layer, from: Vector3, to: Vector3, back: Vector3, vel: Vector3, n: number, tag: number) => {
+    const h0 = L.pool.head
+    emitFlames(L.pool, from, to, back, vel, n, Math.random)
+    for (let k = 0; k < n; k++) L.tag[(h0 + k) % L.pool.max] = tag
+  }
   const backW = new Vector3()
   const carVelW = new Vector3()
-  /** 이번 프레임 불꽃: 분사 중이면 배기구가 지나간 선을 따라 뿌린다 */
+  /** 이번 프레임 배기 불꽃: 분사(니트로·터보) 중이면 배기구가 지나간 선을 따라 뿌린다 */
   const flameRig = (r: Rig, burning: boolean, vel: { x: number; y: number; z: number }) => {
     const flick = 0.75 + Math.random() * 0.5
     for (const c of r.cores) {
@@ -720,31 +760,26 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     now.forEach((to, k) => {
       const from = r.lastPipes?.[k] ?? to
       const n = Math.min(12, 3 + Math.ceil(from.distanceTo(to) / 0.35))
-      emitFlames(flames, from, to, backW, carVelW, n, Math.random)
+      emitTagged(flames, from, to, backW, carVelW, n, 0)
     })
     r.lastPipes = now
-    void pipeW
   }
-  const drawFlames = (dt: number) => {
-    stepFlames(flames, dt)
-    for (let i = 0; i < FLAME_MAX; i++) {
-      const life = flames.life[i]
-      const t = life > 0 ? flames.age[i] / life : 1
-      if (t >= 1) {
-        fCol[i * 4 + 3] = 0
-        fSize[i] = 0
-        continue
-      }
-      fPos[i * 3] = flames.pos[i * 3]
-      fPos[i * 3 + 1] = flames.pos[i * 3 + 1]
-      fPos[i * 3 + 2] = flames.pos[i * 3 + 2]
-      const c = flameColor(t)
-      fCol.set(c, i * 4)
-      fSize[i] = 0.8 * flameSize(t)
+  // 드리프트 스파크: 뒷바퀴 두 자리에서 바깥·뒤로 튄다
+  const REAR = [new Vector3(0.78, GROUND_Y + 0.12, -1.35), new Vector3(-0.78, GROUND_Y + 0.12, -1.35)]
+  let lastRear: Vector3[] | null = null
+  const sparkRig = (drift: { level: number } | null, vel: { x: number; y: number; z: number }) => {
+    if (!drift) {
+      lastRear = null
+      return
     }
-    flameGeo.getAttribute('position').needsUpdate = true
-    flameGeo.getAttribute('color4').needsUpdate = true
-    flameGeo.getAttribute('size').needsUpdate = true
+    backW.set(0, 0.25, -1).applyQuaternion(car.quaternion).normalize()
+    carVelW.set(vel.x, vel.y, vel.z)
+    const now = REAR.map((p) => p.clone().applyMatrix4(car.matrixWorld))
+    now.forEach((to, k) => {
+      const from = lastRear?.[k] ?? to
+      emitTagged(sparks, from, to, backW, carVelW, drift.level > 0 ? 4 : 1, drift.level)
+    })
+    lastRear = now
   }
   const oppVel = { x: 0, y: 0, z: 0 }
   let oppNitro = false
@@ -853,6 +888,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const prevQ = new Quaternion()
   const curQ = new Quaternion()
   let cam: CamPose | null = null
+  const lastCarPos = new Vector3()
   let lastNow = 0
 
   function draw(snap: RaceSnapshot, alpha: number): void {
@@ -871,13 +907,21 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     turnWheels(mine, s.speed, s.steer ?? 0, dt)
     car.updateMatrixWorld()
     skid(myTrack, car, s, dt)
-    flameRig(mine, snap.nitro.burning, s.vel)
+    flameRig(mine, snap.nitro.burning || s.boost === true, s.vel)
+    sparkRig(s.drift ?? null, s.vel)
     if (opp.visible) {
       opp.updateMatrixWorld()
       skid(oppTrack, opp, oppSkid, dt)
     }
     flameRig(other, opp.visible && oppNitro, oppVel)
-    drawFlames(dt)
+    drawLayer(flames, dt, (t) => flameColor(t), (t) => 0.8 * flameSize(t))
+    drawLayer(sparks, dt, (t, tag) => {
+      const c = SPARK_RGB[tag] ?? SPARK_RGB[0]
+      return [c[0], c[1], c[2], (1 - t) * (tag > 0 ? 1 : 0.5)]
+    }, (t) => (0.32 - 0.2 * t))
+    // 복귀(순간이동)면 카메라를 끌고 오지 않고 바로 뒤에 둔다. 최고속 120m/s × 프레임 0.1초 = 12m라 25m면 순간이동이다
+    if (lastCarPos.distanceTo(car.position) > 25) cam = null
+    lastCarPos.copy(car.position)
     cam = chaseCamera(cam, { pos: car.position, quat: car.quaternion, vel: s.vel }, dt)
     camera.position.set(cam.pos.x, cam.pos.y, cam.pos.z)
     camera.lookAt(cam.look.x, cam.look.y, cam.look.z)
@@ -897,7 +941,9 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     camera.aspect = w / Math.max(1, h)
     camera.updateProjectionMatrix()
     // 입자 크기(m) → 픽셀: 화면 높이 절반 / tan(시야각/2)
-    flameMat.uniforms.scale.value = (h * Math.min(dpr || 1, MAX_DPR) * 0.5) / Math.tan((camera.fov * Math.PI) / 360)
+    const px = (h * Math.min(dpr || 1, MAX_DPR) * 0.5) / Math.tan((camera.fov * Math.PI) / 360)
+    flames.mat.uniforms.scale.value = px
+    sparks.mat.uniforms.scale.value = px
   }
 
   let disposed = false

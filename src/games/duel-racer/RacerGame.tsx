@@ -298,7 +298,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
           <TouchPad press={press} release={release} />
         </>
       )}
-      {!touch && <p className="dr-help">방향키·WASD 운전 · 공중에서 A/D 방향, W/S 기울기 · Shift 니트로(안 쓰면 잠시 뒤 저절로 참) · R 복귀 · Esc 나가기</p>}
+      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 방향, W/S 기울기 · R 복귀 · Esc 나가기</p>}
     </div>
   )
 }
@@ -444,6 +444,10 @@ function RaceHud({ snap, oppProgress = null }: { snap: RaceSnapshot; oppProgress
         </div>
       </div>
       {snap.countdown !== null && <p className="dr-countdown" data-testid="racer-countdown">{snap.countdown}</p>}
+      {(snap.car.drift?.level ?? 0) > 0 && (
+        <p className={`dr-turbo dr-turbo-${snap.car.drift!.level}`} data-testid="racer-turbo">터보 {snap.car.drift!.level}</p>
+      )}
+      {snap.offCourse && <p className="dr-offcourse" role="status">코스로 돌아가요</p>}
     </>
   )
 }
@@ -670,7 +674,7 @@ function MatchGame(props: MatchProps) {
           <TouchPad press={press} release={release} />
         </>
       )}
-      {!touch && <p className="dr-help">방향키·WASD 운전 · 공중에서 A/D 방향, W/S 기울기 · Shift 니트로 · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
+      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 방향, W/S 기울기 · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
     </div>
   )
 }
@@ -684,6 +688,7 @@ const PAD: { code: string; label: string; text: string; area: string }[] = [
   { code: 'ArrowLeft', label: '왼쪽', text: '◀', area: 'left' },
   { code: 'ArrowRight', label: '오른쪽', text: '▶', area: 'right' },
   { code: 'ShiftLeft', label: '니트로', text: '니트로', area: 'nitro' },
+  { code: 'Space', label: '드리프트', text: '드리프트', area: 'drift' },
   { code: 'ArrowDown', label: '브레이크', text: '브레이크', area: 'brake' },
   { code: 'ArrowUp', label: '가속', text: '가속', area: 'gas' },
 ]

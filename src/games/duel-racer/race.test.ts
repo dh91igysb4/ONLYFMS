@@ -1,10 +1,10 @@
 import { beforeAll, expect, test } from 'vitest'
 import { FALL_Y, NITRO_REGEN_DELAY, NITRO_REGEN_PER_SEC, STUCK_SECONDS, TICK_HZ, TOP_SPEED } from './constants.ts'
-import { flatCourse, hairpinCourse } from './course/testCourses.ts'
+import { flatCourse, hairpinCourse, skyCourse } from './course/testCourses.ts'
 import { NO_CONTROLS, type Controls } from './physics/controls.ts'
 import { loadRapier, type Rapier } from './physics/rapier.ts'
 import { quatYPR } from './physics/world.ts'
-import { advance, COUNTDOWN_TICKS, createRace, requestReset, snapshot, type Race } from './race.ts'
+import { advance, COUNTDOWN_TICKS, createRace, OFF_COURSE_SECONDS, requestReset, snapshot, type Race } from './race.ts'
 
 let R: Rapier
 beforeAll(async () => {
@@ -59,20 +59,20 @@ test('progress grows along the course', () => {
   expect(snapshot(race).progress).toBeGreaterThan(p0)
 })
 
-test('falling below FALL_Y respawns at last checkpoint', () => {
+test('falling below FALL_Y respawns on the road where the car had got to', () => {
   const c = flatCourse()
   const race = createRace(R, c)
   pastCountdown(race)
-  // 체크포인트는 300m마다: 10초면 하나 이상 지난다
   seconds(race, 10)
-  race.car.body.setTranslation({ x: 500, y: FALL_Y - 1, z: 300 }, true)
+  const at = c.centerline[race.progressIndex]
+  race.car.body.setTranslation({ x: 500, y: FALL_Y - 1, z: at.z }, true)
   advance(race, TICK_MS, GAS)
   const s = snapshot(race)
   expect(s.car.pos.y).toBeGreaterThan(0)
   expect(Math.abs(s.car.pos.x)).toBeLessThan(1)
-  const cp = c.centerline[race.lastCheckpoint]
-  expect(Math.abs(s.car.pos.z - cp.z)).toBeLessThan(2)
-  expect(race.lastCheckpoint).toBeGreaterThan(0)
+  // 체크포인트가 아니라 진행한 자리 조금 뒤(마리오카트처럼)
+  expect(at.z - s.car.pos.z).toBeGreaterThanOrEqual(0)
+  expect(at.z - s.car.pos.z).toBeLessThan(20)
 })
 
 test('non-finite pose respawns', () => {
@@ -99,15 +99,15 @@ test('stuck upside down for STUCK_SECONDS respawns', () => {
   expect(snapshot(race).car.up.y).toBeGreaterThan(0.9)
 })
 
-test('requestReset returns to last checkpoint on next tick', () => {
+test('requestReset returns to the road where the car had got to, stopped, on the next tick', () => {
   const c = flatCourse()
   const race = createRace(R, c)
   pastCountdown(race)
   seconds(race, 8)
-  const cp = c.centerline[race.lastCheckpoint]
+  const at = c.centerline[race.progressIndex]
   requestReset(race)
   advance(race, TICK_MS, GAS)
-  expect(Math.abs(snapshot(race).car.pos.z - cp.z)).toBeLessThan(2)
+  expect(Math.abs(snapshot(race).car.pos.z - at.z)).toBeLessThan(20)
   expect(Math.abs(snapshot(race).car.speed)).toBeLessThan(2)
 })
 
@@ -157,16 +157,50 @@ test('falling past the other leg of a hairpin does not skip ahead', () => {
   expect(snapshot(race).progress).toBeLessThan(0.5)
 })
 
-test('landing on another part of the road (shortcut) is accepted', () => {
+test('cutting across to another part of the road does not count: progress stays, and the car is put back', () => {
   const c = hairpinCourse()
   const race = createRace(R, c)
   pastCountdown(race)
   seconds(race, 2)
-  // 반대쪽 다리 중간 노면 위에 바로 내려놓는다(지름길 착지)
+  const before = snapshot(race).progress
+  // 반대쪽 다리 중간 노면 위에 내려놓는다(풀밭을 가로지른 셈)
+  race.car.body.setTranslation({ x: 60, y: 1.1, z: 300 }, true)
+  race.car.body.setLinvel({ x: 0, y: 0, z: -20 }, true)
+  for (let k = 0; k < 30; k++) advance(race, TICK_MS, GAS)
+  expect(snapshot(race).progress).toBeLessThan(before + 0.05)
+  // 코스를 벗어난 채로 OFF_COURSE_SECONDS가 지나면 진행한 자리로 돌아온다
+  seconds(race, OFF_COURSE_SECONDS + 0.2)
+  const s = snapshot(race)
+  expect(Math.abs(s.car.pos.x)).toBeLessThan(2)
+  expect(s.offCourse).toBe(false)
+})
+
+test('a declared shortcut (course.skips) may jump ahead', () => {
+  const c = { ...hairpinCourse(), skips: [[140, 260]] as [number, number][] }
+  const race = createRace(R, c)
+  pastCountdown(race)
+  seconds(race, 2)
+  race.progressIndex = 140
   race.car.body.setTranslation({ x: 60, y: 1.1, z: 300 }, true)
   race.car.body.setLinvel({ x: 0, y: 0, z: -20 }, true)
   for (let k = 0; k < 30; k++) advance(race, TICK_MS, GAS)
   expect(snapshot(race).progress).toBeGreaterThan(0.6)
+})
+
+test('falling off an elevated road without walls is put back within a second', () => {
+  const c = skyCourse()
+  const race = createRace(R, c)
+  pastCountdown(race)
+  seconds(race, 3)
+  race.car.body.setLinvel({ x: 25, y: 0, z: 20 }, true)
+  let backAt = -1
+  for (let k = 0; k < 120; k++) {
+    advance(race, TICK_MS, NO_CONTROLS)
+    const s = snapshot(race)
+    if (k > 10 && Math.abs(s.car.pos.x) < 1 && s.car.pos.y > 19) { backAt = k; break }
+  }
+  expect(backAt).toBeGreaterThan(0)
+  expect(backAt).toBeLessThan(TICK_HZ * 1.2)
 })
 
 test('snapshot exposes the pose one tick before the current one', () => {

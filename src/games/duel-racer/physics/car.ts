@@ -26,6 +26,12 @@ export type CarState = {
   up: Vec3
   /** 앞바퀴 조향각(rad, 그리기용). 오른쪽이 음수(y축 오른손 회전) */
   steer: number
+  /** 드리프트 중이면 방향(+1 오른쪽)·지난 시간·미니 터보 단계(0~3), 아니면 null */
+  drift: { dir: number; t: number; level: number } | null
+  /** 미니 터보 가속 중 */
+  boost: boolean
+  /** 바퀴 둘 이상이 도로 밖 땅(잔디)에 닿았다 */
+  offroad: boolean
 }
 
 export type Car = {
@@ -46,7 +52,45 @@ export type Car = {
   lastAirDir: { x: number; z: number } | null
   /** 이번 비행에서 기울기·방향을 손댔는지(착지·이륙 때 초기화) */
   air: { pitched: boolean; yawed: boolean }
+  /** 드리프트(마리오카트식) 상태 */
+  drift: { dir: number; t: number; level: number } | null
+  /** Space를 누른 뒤 지난 시간(s, 떼면 Infinity): 누른 직후에만 드리프트를 시작한다 */
+  driftPressT: number
+  /** 떠 있던 시간(s): 드리프트 점프 동안은 드리프트를 이어 간다 */
+  airT: number
+  /** 미니 터보 남은 시간(s) */
+  boostLeft: number
 }
+
+// ---- 드리프트(마리오카트식, 2026-11-29): Space + 조향으로 살짝 뛰며 시작, 머리를 안쪽에 둔 채 미끄러진다.
+// 안쪽으로 꺾으면 좁게, 바깥으로 꺾으면 넓게 돈다. 오래 버티면 미니 터보 단계가 오르고, Space를 떼면 그만큼 가속한다.
+/** 미니 터보 단계에 오르는 드리프트 시간(s): 1단(파랑)·2단(주황)·3단(보라) */
+export const DRIFT_LEVELS = [0.7, 1.4, 2.2] as const
+/** 단계별 터보 시간(s) */
+const TURBO_SEC = [0, 0.5, 0.9, 1.4]
+/** 터보 중 더하는 최고 속도(m/s)와 밀어 주는 가속도(m/s²) */
+const TURBO_BONUS = 16
+const TURBO_ACCEL = 16
+/** 이보다 느리면 드리프트를 시작하지 않는다(m/s), 이보다 느려지면 끊긴다 */
+const DRIFT_MIN_SPEED = 12
+const DRIFT_STOP_SPEED = 7
+/** Space를 누른 뒤 이 시간 안에 조향해야 시작한다(s) */
+const DRIFT_PRESS_WINDOW = 0.3
+/** 시작할 때 살짝 뛰는 속도(m/s) */
+const DRIFT_HOP = 1.6
+/** 드리프트 회전 = 차 조향 × DRIFT_TURN × (1 ± DRIFT_STEER) (안쪽 +, 바깥 -) */
+const DRIFT_TURN = 1.35
+const DRIFT_STEER = 0.45
+/** 진행 방향이 머리를 따라가는 세기(1/s). 미끄럼각 ≈ asin(회전/이 값) */
+const DRIFT_FOLLOW = 8
+/** 드리프트 중 바퀴 옆 그립 배율(직접 미끄러짐을 다룬다) */
+const DRIFT_TIRE_GRIP = 0.12
+/** 이보다 오래 떠 있으면 드리프트를 끊는다(s) */
+const DRIFT_AIR_MAX = 0.6
+/** 도로 밖 땅(잔디)에서 낼 수 있는 최고 속도 비율 */
+export const OFFROAD_SPEED = 0.4
+/** 잔디에서 그보다 빠르면 이만큼 세게 줄인다(m/s², 마리오카트처럼 확 느려지게) */
+const OFFROAD_DECEL = 30
 
 // ---- 조율값 (손맛) ----
 const WHEEL_X = 0.9
@@ -145,7 +189,10 @@ export function createCar(pw: PhysWorld, pose: { pos: Vec3; yaw: number }, roll 
     vc.setWheelFrictionSlip(i, FRICTION_SLIP)
     vc.setWheelSideFrictionStiffness(i, SIDE_STIFF)
   }
-  return { pw, spec, body, vc, wasGrounded: false, assistLeft: 0, spinning: false, align: null, lastAirDir: null, air: { pitched: false, yawed: false } }
+  return {
+    pw, spec, body, vc, wasGrounded: false, assistLeft: 0, spinning: false, align: null, lastAirDir: null, air: { pitched: false, yawed: false },
+    drift: null, driftPressT: Infinity, airT: 0, boostLeft: 0,
+  }
 }
 
 export function resetCar(car: Car, pose: { pos: Vec3; yaw: number }): void {
@@ -157,11 +204,25 @@ export function resetCar(car: Car, pose: { pos: Vec3; yaw: number }): void {
   car.align = null
   car.lastAirDir = null
   car.air = { pitched: false, yawed: false }
+  car.drift = null
+  car.boostLeft = 0
+  car.airT = 0
 }
 
 function contacts(car: Car): number {
   let n = 0
   for (let i = 0; i < 4; i++) if (car.vc.wheelIsInContact(i)) n++
+  return n
+}
+
+/** 도로 밖 땅(잔디)에 닿은 바퀴 수 */
+function offroadWheels(car: Car): number {
+  if (car.pw.offroad.size === 0) return 0
+  let n = 0
+  for (let i = 0; i < 4; i++) {
+    const g = car.vc.wheelIsInContact(i) ? car.vc.wheelGroundObject(i) : null
+    if (g && car.pw.offroad.has(g.handle)) n++
+  }
   return n
 }
 
@@ -191,6 +252,35 @@ export function carState(car: Car): CarState {
     slipDeg,
     up,
     steer: car.vc.wheelSteering(0) ?? 0,
+    drift: car.drift ? { ...car.drift } : null,
+    boost: car.boostLeft > 0,
+    offroad: offroadWheels(car) >= 2,
+  }
+}
+
+/** 드리프트 상태를 한 틱 진행한다. 끝나면(Space를 떼면) 쌓은 단계만큼 터보를 준다 */
+function stepDrift(car: Car, c: Controls, s: CarState, dt: number): void {
+  car.driftPressT = c.drift ? car.driftPressT + dt : Infinity
+  if (c.drift && car.driftPressT === Infinity) car.driftPressT = 0
+  car.airT = s.grounded ? 0 : car.airT + dt
+  if (car.boostLeft > 0) car.boostLeft = Math.max(0, car.boostLeft - dt)
+  const d = car.drift
+  if (d) {
+    const slow = s.speed < DRIFT_STOP_SPEED
+    if (!c.drift || slow || car.airT > DRIFT_AIR_MAX) {
+      // 떼면 터보. 느려지거나 오래 떠서 끊긴 드리프트는 터보가 없다
+      if (!c.drift) car.boostLeft = Math.max(car.boostLeft, TURBO_SEC[d.level])
+      car.drift = null
+      return
+    }
+    d.t += dt
+    d.level = d.t >= DRIFT_LEVELS[2] ? 3 : d.t >= DRIFT_LEVELS[1] ? 2 : d.t >= DRIFT_LEVELS[0] ? 1 : 0
+    return
+  }
+  if (c.drift && car.driftPressT <= DRIFT_PRESS_WINDOW && c.steer !== 0 && s.grounded && s.speed > DRIFT_MIN_SPEED) {
+    car.drift = { dir: Math.sign(c.steer), t: 0, level: 0 }
+    // 살짝 뛴다(손맛)
+    car.body.applyImpulse({ x: s.up.x * CAR_MASS * DRIFT_HOP, y: s.up.y * CAR_MASS * DRIFT_HOP, z: s.up.z * CAR_MASS * DRIFT_HOP }, true)
   }
 }
 
@@ -203,7 +293,13 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
   const fwd = rot(q, { x: 0, y: 0, z: 1 })
   const right = rot(q, { x: -1, y: 0, z: 0 })
   const spec = car.spec
-  const vmax = boost ? spec.top + spec.nitro : spec.top
+  stepDrift(car, c, s, dt)
+  const drifting = car.drift !== null
+  const turbo = car.boostLeft > 0
+  let vmax = boost ? spec.top + spec.nitro : spec.top
+  if (turbo) vmax = Math.max(vmax, spec.top + TURBO_BONUS)
+  // 잔디: 터보가 아니면 최고 속도를 낮춘다(니트로로도 넘지 못한다)
+  else if (s.offroad) vmax = Math.min(vmax, spec.top * OFFROAD_SPEED)
   const K_ACCEL = Math.LN10 / spec.accel
   const v = s.speed
 
@@ -223,7 +319,8 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
     }
   }
   if (touchdown || (!s.grounded && car.wasGrounded)) car.air = { pitched: false, yawed: false }
-  if (!car.align && s.grounded && hv > SPIN_MIN_SPEED && slipTo(fwd, fh, s.vel.x / hv, s.vel.z / hv) > SPIN_SLIP) {
+  if (drifting) car.align = null
+  if (!drifting && !car.align && s.grounded && hv > SPIN_MIN_SPEED && slipTo(fwd, fh, s.vel.x / hv, s.vel.z / hv) > SPIN_SLIP) {
     car.align = { x: s.vel.x / hv, z: s.vel.z / hv, left: ALIGN_MAX_SEC, keepSpeed: false }
   }
   let alignTarget: number | null = null
@@ -251,12 +348,13 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
   if (!s.grounded && hv > 1) car.lastAirDir = { x: s.vel.x / hv, z: s.vel.z / hv }
   // 조향: 앞바퀴 각(오른쪽 = 음수). 고속일수록 작게.
   const k = Math.min(1, Math.max(0, v / spec.top))
-  const steerAngle = c.steer * (STEER_LOW + (STEER_HIGH - STEER_LOW) * k)
+  // 드리프트 중에는 앞바퀴를 드리프트 방향으로 조금만 둔다(반대로 꺾어도 바퀴 힘이 반대로 돌리지 않게. 회전은 아래 yaw 보조가 정한다)
+  const steerAngle = car.drift ? car.drift.dir * STEER_HIGH : c.steer * (STEER_LOW + (STEER_HIGH - STEER_LOW) * k)
   vc.setWheelSteering(0, -steerAngle)
   vc.setWheelSteering(1, -steerAngle)
   // 바퀴 옆 그립
   // 크게 돌고 있으면(아래 spinning) 바퀴 옆 그립도 낮춰 속도가 옆으로 꺾이지 않게 한다
-  const spinGrip = car.spinning ? SPIN_TIRE_GRIP : 1
+  const spinGrip = car.spinning ? SPIN_TIRE_GRIP : drifting ? DRIFT_TIRE_GRIP : 1
   vc.setWheelSideFrictionStiffness(0, SIDE_STIFF * spinGrip)
   vc.setWheelSideFrictionStiffness(1, SIDE_STIFF * spinGrip)
   vc.setWheelSideFrictionStiffness(2, SIDE_STIFF * spinGrip)
@@ -274,22 +372,38 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
     if (c.brake > 0) a += v > 1 ? -c.brake * BRAKE_DECEL : v > -REVERSE_SPEED ? -c.brake * 8 : 0
     if (c.throttle === 0 && c.brake === 0) a = -Math.sign(v) * Math.min(Math.abs(v) / dt, 2)
     if (v > vmax && c.throttle === 0) a = Math.min(a, -K_ACCEL * (v - vmax))
+    if (s.offroad && !turbo && v > vmax) a = Math.min(a, -OFFROAD_DECEL)
+    // 미니 터보: 브레이크를 밟지 않으면 엔진 힘 위에 더 밀어 준다(올린 최고 속도까지)
+    if (turbo && c.brake === 0 && v < vmax) a = Math.max(a, 0) + TURBO_ACCEL
     body.applyImpulse(scale(fwd, m * a * dt), true)
 
     // 조향 보조: 원하는 yaw 각속도로 끌어당긴다(오른쪽 = 로컬 y 음수)
     const speedK = Math.min(1, Math.abs(v) / 8)
+    const driftRate = car.drift ? car.drift.dir * spec.turn * DRIFT_TURN * (1 + DRIFT_STEER * c.steer * car.drift.dir) * speedK : 0
     const target = alignTarget !== null
       ? alignTarget
-      : -c.steer * spec.turn * speedK * Math.sign(v || 1)
+      : car.drift
+        ? -driftRate
+        : -c.steer * spec.turn * speedK * Math.sign(v || 1)
     const yawErr = target - lw.y
     const upW = rot(q, { x: 0, y: 1, z: 0 })
-    if (spinning || c.steer !== 0 || Math.abs(lw.y) > 0.01) {
-      const gain = spinning || c.steer !== 0 ? YAW_GAIN : YAW_GAIN * 0.5
+    if (spinning || drifting || c.steer !== 0 || Math.abs(lw.y) > 0.01) {
+      const gain = spinning || drifting || c.steer !== 0 ? YAW_GAIN : YAW_GAIN * 0.5
       body.applyTorqueImpulse(scale(upW, 2336 * yawErr * gain * dt), true)
     }
     // 옆 미끄러짐(옆 속도)을 줄인다. 정렬 모드에서는 약하게
     const side = dot(s.vel, right)
-    {
+    if (drifting && hv > 1) {
+      // 드리프트: 진행 방향을 머리 쪽으로 천천히 돌린다(속도 크기는 그대로) → 머리가 안쪽을 본 채 미끄러진다
+      const slip = slipTo(fwd, fh, s.vel.x / hv, s.vel.z / hv)
+      const crossY = (s.vel.x * fwd.z - s.vel.z * fwd.x) / (hv * fh)
+      const turn = Math.min(slip, DRIFT_FOLLOW * Math.sin(slip) * dt) * -Math.sign(crossY)
+      const cs = Math.cos(turn)
+      const sn = Math.sin(turn)
+      // 지금 속도를 다시 읽는다(이번 틱 드리프트 점프로 바뀐 위 속도를 덮어쓰지 않게)
+      const vn = body.linvel()
+      body.setLinvel({ x: vn.x * cs + vn.z * sn, y: vn.y, z: -vn.x * sn + vn.z * cs }, true)
+    } else {
       const cancel = (spinning ? SPIN_SIDE_CANCEL : 6) * dt
       body.applyImpulse(scale(right, -side * m * Math.min(1, cancel)), true)
     }
@@ -307,8 +421,8 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
       x: c.pitch !== 0
         ? (c.pitch * AIR_PITCH_RATE - lw.x) * AIR_GAIN * 2080 * dt
         : (-lw.x * AIR_HOLD_DAMP + (car.air.pitched ? 0 : level.x * AIR_HOLD_LEVEL)) * 2080 * dt,
-      // 방향은 손을 떼면 바로 멈춘다
-      y: (c.yaw !== 0 ? -c.yaw * AIR_YAW_RATE - lw.y : -lw.y) * AIR_GAIN * 2336 * dt,
+      // 방향은 손을 떼면 바로 멈춘다. 드리프트 점프 중에는 돌던 대로 둔다
+      y: (car.drift ? 0 : c.yaw !== 0 ? -c.yaw * AIR_YAW_RATE - lw.y : -lw.y) * AIR_GAIN * 2336 * dt,
       z: (-lw.z * AIR_HOLD_DAMP + level.z * AIR_HOLD_LEVEL) * 900 * dt,
     }
     body.applyTorqueImpulse(rot(q, tl), true)

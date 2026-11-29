@@ -29,10 +29,6 @@ test('game keys are driving keys only (no drift or air spin keys)', () => {
   for (const k of ['KeyQ', 'KeyE', 'KeyR', 'Escape']) expect(GAME_KEYS.has(k)).toBe(false)
 })
 
-test('space only blocks page scroll and does nothing to the car', () => {
-  expect(controlsFrom(keys('Space'))).toEqual(controlsFrom(keys()))
-})
-
 test('air: W/S tilt the car (W = nose down), A/D turn it (D = right), no steering', () => {
   expect(controlsFrom(keys('KeyW'), true).pitch).toBe(1)
   expect(controlsFrom(keys('ArrowDown'), true).pitch).toBe(-1)
@@ -59,4 +55,9 @@ test('air: W held since the ground does not tilt; pressing it again in the air d
 
 test('air: A/D turn even if held since the ground', () => {
   expect(controlsFrom(keys('KeyD'), true, keys()).yaw).toBe(1)
+})
+
+test('Space drifts', () => {
+  expect(controlsFrom(new Set(['Space', 'KeyD'])).drift).toBe(true)
+  expect(controlsFrom(new Set(['KeyD'])).drift).toBe(false)
 })

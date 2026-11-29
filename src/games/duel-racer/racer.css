@@ -94,12 +94,12 @@
 .dr-corner .btn { padding: 4px 10px; font-size: 13px; }
 .dr-pad {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.2fr;
+  grid-template-columns: 1fr 1fr 1fr 1.2fr;
   grid-template-rows: 1fr 1fr 1.4fr;
   grid-template-areas:
-    "left right nitro"
-    "left right brake"
-    "left right gas";
+    "left right nitro brake"
+    "left right drift gas"
+    "left right drift gas";
   gap: 8px;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
   touch-action: none;
@@ -120,6 +120,7 @@
 .dr-pad-right { grid-area: right; font-size: 34px; }
 .dr-pad-nitro { grid-area: nitro; color: var(--lime); }
 .dr-pad-brake { grid-area: brake; }
+.dr-pad-drift { grid-area: drift; color: var(--lime); }
 .dr-pad-gas { grid-area: gas; background: color-mix(in srgb, var(--lime) 20%, var(--panel)); }
 
 /* 메뉴(맵·차 색 고르기 → 레이스 시작) */
@@ -139,3 +140,16 @@
 .dr:fullscreen:not(.dr-touch) { width: 100vw; height: 100vh; background: var(--bg); display: flex; flex-direction: column; }
 .dr:fullscreen:not(.dr-touch) .dr-stage { flex: 1; aspect-ratio: auto; max-height: none; border-radius: 0; }
 .dr:fullscreen .dr-help { display: none; }
+
+/* 미니 터보 단계(드리프트 중)·코스 이탈 안내 */
+.dr-turbo {
+  position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); margin: 0; padding: 4px 12px;
+  border-radius: 999px; font-weight: 800; font-size: 15px; color: var(--bg); background: var(--ink);
+}
+.dr-turbo-1 { background: var(--sky); color: var(--ink); }
+.dr-turbo-2 { background: var(--near); }
+.dr-turbo-3 { background: var(--lose-text); }
+.dr-offcourse {
+  position: absolute; left: 50%; top: 30%; transform: translateX(-50%); margin: 0; padding: 6px 14px;
+  border-radius: 999px; font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--bg) 80%, transparent);
+}

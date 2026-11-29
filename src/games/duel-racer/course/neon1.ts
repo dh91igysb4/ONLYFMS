@@ -77,6 +77,9 @@ function build(): Course {
     finish,
     start: startOf(centerline),
     openWalls: [[a - 3, a + 15], [b - 15, b + 3]],
+    // 벽 없음(2026-11-29): 도로 밖은 허공이라 떨어지면 진행한 자리로 돌아온다. 시케인 지름길만 건너뛰기를 인정한다
+    walls: false,
+    skips: [[a - 3, b + 3]],
   }
 }
 

@@ -1,9 +1,9 @@
 import { beforeAll, expect, test } from 'vitest'
 import { ACCEL_TIME, CARS, LANDING_ASSIST_MAX_DEG, NITRO_SPEED, TOP_SPEED, type CarSpec } from '../constants.ts'
-import { flatCourse, rampCourse, walledCourse } from '../course/testCourses.ts'
+import { flatCourse, grassCourse, rampCourse, walledCourse } from '../course/testCourses.ts'
 import type { Course } from '../course/types.ts'
 import { NO_CONTROLS, type Controls } from './controls.ts'
-import { AIR_PITCH_RATE, AIR_YAW_RATE, STEER_YAW_RATE, carState, createCar, stepCar, type Car } from './car.ts'
+import { AIR_PITCH_RATE, AIR_YAW_RATE, DRIFT_LEVELS, OFFROAD_SPEED, STEER_YAW_RATE, carState, createCar, stepCar, type Car } from './car.ts'
 import { loadRapier, type Rapier } from './rapier.ts'
 import { createWorld, type PhysWorld } from './world.ts'
 
@@ -292,7 +292,7 @@ test('each car keeps its own top speed, nitro speed and turn rate', () => {
     run(w, car, { ...GAS, steer: 1 }, 1, false, () => { m = Math.max(m, Math.abs(carState(car).angVel.y)) })
     return m
   }
-  expect(rate(CARS.rmx)).toBeGreaterThan(rate(CARS.charger) * 1.15)
+  expect(rate(CARS.rmx)).toBeGreaterThan(rate(CARS.charger) * 1.05)
 })
 
 test('quicker cars reach 90% of their top speed sooner', () => {
@@ -303,5 +303,112 @@ test('quicker cars reach 90% of their top speed sooner', () => {
     run(w, car, GAS, 8, false, (t) => { if (reached === Infinity && carState(car).speed >= 0.9 * spec.top) reached = t })
     return reached
   }
-  expect(t90(CARS.charger)).toBeLessThan(t90(CARS.aristocrat) - 0.6)
+  expect(t90(CARS.charger)).toBeLessThan(t90(CARS.aristocrat) - 0.2)
+})
+
+// ---------------------------------------------------------------- 드리프트(마리오카트식, 2026-11-29)
+const headingOfQ = (q: { x: number; y: number; z: number; w: number }) => Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y))
+const slipOf = (car: Car) => {
+  const s = carState(car)
+  let d = headingOfQ(s.quat) - Math.atan2(s.vel.x, s.vel.z)
+  while (d > Math.PI) d -= 2 * Math.PI
+  while (d < -Math.PI) d += 2 * Math.PI
+  return d
+}
+function cruise(speed: number) {
+  const { w, car } = setup(flatCourse())
+  settle(w, car)
+  car.body.setLinvel({ x: 0, y: 0, z: speed }, true)
+  run(w, car, GAS, 0.3)
+  return { w, car }
+}
+
+test('drift (Space + steer) hops, turns tighter than normal steering and slides with the nose in', () => {
+  const { w, car } = cruise(45)
+  const DRIFT_R: Controls = { ...GAS, steer: 1, drift: true }
+  const y0 = carState(car).pos.y
+  let maxY = y0
+  let maxRate = 0
+  let midSlip = 0
+  run(w, car, DRIFT_R, 1.2, false, (t) => {
+    const s = carState(car)
+    maxY = Math.max(maxY, s.pos.y)
+    if (t > 0.5) maxRate = Math.max(maxRate, Math.abs(s.angVel.y))
+    if (Math.abs(t - 0.9) < 0.01) midSlip = slipOf(car)
+  })
+  expect(carState(car).drift?.dir).toBe(1)
+  expect(maxY).toBeGreaterThan(y0 + 0.08)
+  expect(maxRate).toBeGreaterThan(STEER_YAW_RATE * 1.3)
+  // 오른쪽 드리프트: 머리가 진행 방향보다 안쪽(오른쪽 = yaw 작은 쪽)
+  expect(midSlip).toBeLessThan(-0.12)
+  expect(midSlip).toBeGreaterThan(-0.4)
+  expect(carState(car).speed).toBeGreaterThan(45 * 0.8)
+})
+
+test('steering against the drift widens it, into the drift tightens it', () => {
+  const rate = (steer: number) => {
+    const { w, car } = cruise(45)
+    run(w, car, { ...GAS, steer: 1, drift: true }, 0.4)
+    // 바꾼 직후의 넘어가는 구간을 빼고 평균
+    run(w, car, { ...GAS, steer, drift: true }, 0.3)
+    let sum = 0
+    let n = 0
+    run(w, car, { ...GAS, steer, drift: true }, 0.5, false, () => { sum += Math.abs(carState(car).angVel.y); n++ })
+    return sum / n
+  }
+  expect(rate(1)).toBeGreaterThan(rate(-1) * 1.4)
+})
+
+test('steering against a right drift still turns right (just wider)', () => {
+  const { w, car } = cruise(56)
+  run(w, car, { ...GAS, steer: 1, drift: true }, 0.1)
+  let sum = 0
+  let n = 0
+  run(w, car, { ...GAS, steer: -1, drift: true }, 1.2, false, (t) => { if (t > 0.4) { sum += carState(car).angVel.y; n++ } })
+  // 오른쪽 = yaw 각속도 음수
+  expect(sum / n).toBeLessThan(-0.4)
+})
+
+test('a long drift charges a mini-turbo: releasing gives a short boost; a short drift gives none', () => {
+  const release = (hold: number) => {
+    const { w, car } = cruise(60)
+    run(w, car, { ...GAS, steer: 1, drift: true }, hold)
+    const level = carState(car).drift?.level ?? 0
+    const v0 = carState(car).speed
+    run(w, car, GAS, 0.7)
+    return { level, gain: carState(car).speed - v0, boost: car.boostLeft }
+  }
+  const short = release(DRIFT_LEVELS[0] * 0.5)
+  expect(short.level).toBe(0)
+  const long = release(DRIFT_LEVELS[1] + 0.2)
+  expect(long.level).toBe(2)
+  expect(long.gain).toBeGreaterThan(short.gain + 4)
+})
+
+test('Space without steering, or when slow, does not start a drift', () => {
+  const a = cruise(45)
+  run(a.w, a.car, { ...GAS, drift: true }, 0.5)
+  expect(carState(a.car).drift).toBeNull()
+  const b = cruise(6)
+  b.car.body.setLinvel({ x: 0, y: 0, z: 6 }, true)
+  run(b.w, b.car, { ...NO_CONTROLS, steer: 1, drift: true }, 0.5)
+  expect(carState(b.car).drift).toBeNull()
+})
+
+test('grass (off the road) holds the car to OFFROAD_SPEED of its top speed', () => {
+  const { w, car } = setup(grassCourse(), { pos: { x: 40, y: 0.3, z: 100 }, yaw: 0 })
+  settle(w, car)
+  let max = 0
+  run(w, car, GAS, 6, false, () => { max = Math.max(max, carState(car).speed) })
+  expect(carState(car).offroad).toBe(true)
+  expect(max).toBeLessThanOrEqual(car.spec.top * OFFROAD_SPEED * 1.05)
+  expect(max).toBeGreaterThan(car.spec.top * OFFROAD_SPEED * 0.8)
+})
+
+test('driving onto the grass fast slows down hard (about a second to the grass limit)', () => {
+  const { w, car } = setup(grassCourse(), { pos: { x: 40, y: 0.3, z: 100 }, yaw: 0 })
+  settle(w, car)
+  car.body.setLinvel({ x: 0, y: 0, z: 80 }, true)
+  run(w, car, GAS, 1.4)
+  expect(carState(car).speed).toBeLessThan(car.spec.top * OFFROAD_SPEED * 1.15)
 })

@@ -258,7 +258,7 @@ describe('touch pad', () => {
     await loaded()
     expect(screen.queryByRole('button', { name: '가속' })).toBeNull()
     await start()
-    for (const name of ['왼쪽', '오른쪽', '가속', '브레이크', '니트로']) expect(screen.getByRole('button', { name })).toBeTruthy()
+    for (const name of ['왼쪽', '오른쪽', '가속', '브레이크', '니트로', '드리프트']) expect(screen.getByRole('button', { name })).toBeTruthy()
   })
 
   test('holding gas and left drives; letting go stops', async () => {
@@ -276,6 +276,16 @@ describe('touch pad', () => {
     await frame()
     expect(h.advanced.at(-1)!.throttle).toBe(0)
     expect(h.advanced.at(-1)!.steer).toBe(0)
+  })
+
+  test('drift button drifts', async () => {
+    h.snap = { ...baseSnap(), tick: 100, countdown: null }
+    mount()
+    await loaded()
+    await start()
+    fireEvent.pointerDown(screen.getByRole('button', { name: '드리프트' }), { pointerId: 4 })
+    await frame()
+    expect(h.advanced.at(-1)!.drift).toBe(true)
   })
 
   test('nitro button boosts', async () => {
@@ -516,4 +526,23 @@ test('match mode also has a 전체화면 button', async () => {
   )
   await loaded()
   expect(screen.getByRole('button', { name: '전체화면' })).toBeTruthy()
+})
+
+test('HUD shows the mini-turbo level while drifting and a notice when off the course', async () => {
+  mount()
+  await loaded()
+  await start()
+  h.snap = { ...baseSnap(), tick: 100, countdown: null, car: { ...baseSnap().car, drift: { dir: 1, t: 1.5, level: 2 } } }
+  await frame()
+  expect(screen.getByTestId('racer-turbo').textContent).toBe('터보 2')
+  h.snap = { ...baseSnap(), tick: 120, countdown: null, offCourse: true }
+  await frame()
+  expect(screen.queryByTestId('racer-turbo')).toBeNull()
+  expect(screen.getByText('코스로 돌아가요')).toBeTruthy()
+})
+
+test('help mentions Space drift', async () => {
+  mount()
+  await loaded()
+  expect(screen.getByText(/Space 드리프트/)).toBeTruthy()
 })
