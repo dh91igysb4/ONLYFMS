@@ -89,6 +89,8 @@ describe('나라별 달력', () => {
     expect(calendarOf('Q414', 2019)).toBe('split') // 아르헨티나 2019–20
     expect(calendarOf('Q414', 2021)).toBe('year')
     expect(calendarOf('Q414')).toBe('split') // 시즌 없이 물으면 늘 단일 연도인 나라만
+    expect(calendarOf('Q212', 1989)).toBe('year') // 소련 리그 시절 우크라이나
+    expect(calendarOf('Q212', 1995)).toBe('split')
   })
 
   it('단일 연도 리그의 한 해짜리 경력은 그 해 한 시즌 (콜롬비아 2017)', () => {
