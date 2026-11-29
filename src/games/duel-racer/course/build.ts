@@ -93,7 +93,7 @@ export function yawAt(centerline: Vec3[], i: number): number {
 }
 
 /** 도로 폭 전체 점프대: 앞이 올라간다(pitch 음수). 뒤끝 윗면이 노면 높이 */
-export function rampBox(centerline: Vec3[], width: number[], i: number, pitch = -0.105, half = { y: 0.4, z: 5 }): CourseBox {
+export function rampBox(centerline: Vec3[], width: number[], i: number, pitch = -0.21, half = { y: 0.4, z: 5 }): CourseBox {
   const yaw = yawAt(centerline, i)
   const p = centerline[i]
   const lift = -(half.y * Math.cos(pitch) - half.z * Math.abs(Math.sin(pitch)))

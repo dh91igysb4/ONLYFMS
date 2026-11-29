@@ -1,97 +1,237 @@
-/* 레이싱 화면. HUD·오버레이 색은 theme.css 토큰만 쓴다.
-   캔버스 안(3D 장면)의 색은 render/의 고정색이다 (CLAUDE.md 색 예외). */
-.dr { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* 레이싱 화면(2026-11-29 정리). HUD·오버레이 색은 theme.css 토큰만 쓴다.
+   캔버스 안(3D 장면)의 색은 render/의 고정색이다 (CLAUDE.md 색 예외).
+   모양 원칙: HUD는 화면 네 귀퉁이에 붙는 반투명 판. 대담한 곳은 속도계 하나(기울어진 큰 숫자 + 비스듬한 니트로 게이지),
+   나머지는 조용하게. 가운데는 카운트다운·터보·안내만.
+   버튼·목록은 FM24처럼(2026-11-29 사용자 요청): 각진 모서리, 어두운 판에 얇은 선, 고른 줄은 왼쪽 라임 막대. */
+
+.dr {
+  --dr-glass: color-mix(in srgb, var(--bg) 58%, transparent);
+  --dr-glass-strong: color-mix(in srgb, var(--bg) 84%, transparent);
+  --dr-hair: color-mix(in srgb, var(--ink) 14%, transparent);
+  --dr-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
+  --dr-pad: clamp(8px, 1.6vw, 14px);
+  /* 사이트 로고와 같은 글꼴(main.tsx가 Exo 2 800 italic을 불러온다): 속도·시간·카운트다운 숫자 */
+  --dr-num: 'Exo 2', 'Pretendard Variable', Pretendard, system-ui, sans-serif;
+  --dr-r: 3px;
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+}
+/* FM24풍 버튼(이 화면 안에서만): 각진 판. 주 버튼은 라임 판에 굵은 글씨 */
+.dr .btn {
+  border-radius: var(--dr-r); padding: 7px 14px; font-weight: 700; letter-spacing: 0.01em;
+  border: 1px solid var(--fm-line); background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--ink);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.dr .btn:hover { border-color: color-mix(in srgb, var(--ink) 35%, transparent); background: var(--fm-head); }
+.dr .btn-primary {
+  border-color: var(--accent-strong); background: var(--accent-strong); color: var(--on-accent); font-weight: 800;
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--bg) 25%, transparent);
+}
+.dr .btn-primary:hover { background: color-mix(in srgb, var(--accent-strong) 88%, var(--ink)); }
+.dr .btn:focus-visible, .dr-row:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
 .dr-stage {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
   max-height: 82vh;
   margin: 0 auto;
-  border-radius: 12px;
+  border-radius: 4px;
+  border: 1px solid var(--fm-line);
   overflow: hidden;
   background: var(--panel);
+  color: var(--ink);
   user-select: none;
   -webkit-user-select: none;
 }
 .dr-canvas { display: block; width: 100%; height: 100%; }
-.dr-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin: 0;
-  background: color-mix(in srgb, var(--bg) 70%, transparent);
-  color: var(--ink);
-  font-weight: 700;
-}
-.dr-time {
-  position: absolute; top: 12px; right: 16px; margin: 0;
-  font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink);
-  text-shadow: 0 1px 4px rgb(0 0 0 / 0.6);
-}
-.dr-meter { position: absolute; right: 16px; bottom: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.dr-speed { margin: 0; font-size: 40px; font-weight: 900; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
-.dr-speed small { font-size: 13px; font-weight: 700; margin-left: 4px; }
-.dr-nitro { display: flex; gap: 4px; }
-.dr-nitro span { width: 26px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 25%, transparent); }
-.dr-nitro span.on { background: var(--lime); }
-.dr-nitro-burn span.on { box-shadow: 0 0 8px var(--lime); }
-.dr-progress { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 8px; border-radius: 4px; background: color-mix(in srgb, var(--ink) 20%, transparent); display: flex; align-items: flex-end; }
-.dr-progress-fill { width: 100%; border-radius: 4px; background: var(--lime); }
-/* 상대 위치: 막대 옆 작은 점(내 막대와 겹쳐도 보이게 테두리) */
-.dr-progress-opp { position: absolute; left: 50%; width: 14px; height: 14px; margin: 0 0 -7px -7px; border-radius: 50%; background: var(--miss); border: 2px solid var(--ink); }
-.dr-countdown { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 120px; font-weight: 900; color: var(--ink); text-shadow: 0 2px 12px rgb(0 0 0 / 0.7); pointer-events: none; }
-.dr-result-title { margin: 0; font-size: 18px; }
-.dr-result-time { margin: 0; font-size: 48px; font-weight: 900; font-variant-numeric: tabular-nums; }
-.dr-result-best { margin: 0; font-size: 14px; font-weight: 600; }
-.dr-result-actions { display: flex; gap: 8px; }
-.dr-opp {
-  position: absolute; top: 12px; left: 32px; margin: 0; display: flex; align-items: center; gap: 8px;
-  font-size: 14px; font-weight: 700; color: var(--ink); text-shadow: 0 1px 4px rgb(0 0 0 / 0.6);
-}
-.dr-opp strong { font-size: 22px; font-weight: 900; color: var(--lime); }
-.dr-warn { padding: 2px 8px; border-radius: 999px; background: var(--panel); color: var(--muted); font-size: 12px; text-shadow: none; }
-.dr-wait { position: absolute; left: 0; right: 0; top: 30%; margin: 0; text-align: center; font-size: 18px; font-weight: 800; color: var(--ink); text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
-.dr-match-time { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; margin-left: 6px; }
-.dr-credit { position: absolute; right: 8px; bottom: 6px; margin: 0; font-size: 10px; color: var(--muted); text-shadow: 0 1px 2px rgb(0 0 0 / 0.8); pointer-events: none; }
-/* 차 고르기: 대국 출발 전에는 화면 아래 가운데, 메뉴에서는 제자리 */
-.dr-cars {
-  position: absolute; left: 50%; bottom: 36px; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(560px, 94%);
-  padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 78%, transparent);
-}
-.dr-car-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.dr-car { padding: 5px 9px; font-size: 13px; }
-.dr-car-info { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px; width: 100%; font-size: 12px; color: var(--ink); }
-.dr-car-blurb { grid-column: 1 / -1; margin: 0; font-weight: 700; text-align: center; }
-.dr-car-top { grid-column: 1 / -1; margin: 0; text-align: center; color: var(--muted); }
-.dr-stat { display: flex; align-items: center; gap: 6px; }
-.dr-stat > span:first-child { width: 52px; flex: none; color: var(--muted); }
-.dr-stat-bar { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 15%, transparent); overflow: hidden; }
-.dr-stat-bar > span { display: block; height: 100%; background: var(--lime); }
-.dr-ranked-car { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 999px; font-size: 13px; color: var(--ink); background: color-mix(in srgb, var(--bg) 78%, transparent); }
-.dr-courses { position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 92%; }
-.dr-course { padding: 6px 10px; font-size: 13px; }
-.dr-map { color: var(--muted); font-weight: 600; font-size: 12px; }
 .dr-help { margin: 0; text-align: center; font-size: 12px; color: var(--muted); }
 
-/* 터치 기기: 위 2/3 게임, 아래 1/3 조작 버튼. 사이트 머리글 위에 화면 전체로 띄운다 */
+/* ---- 가득 덮는 판(불러오기·오류·결과) */
+.dr-overlay {
+  position: absolute; inset: 0; margin: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  background: var(--dr-glass); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  font-weight: 700;
+}
+.dr-result-title { margin: 0; font-size: 20px; font-weight: 800; }
+.dr-result-time { font-family: var(--dr-num); margin: 0; font-size: clamp(40px, 7vw, 64px); font-weight: 900; font-style: italic; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.dr-result-best { margin: 0; font-size: 14px; font-weight: 600; color: var(--muted); }
+.dr-result-best .dr-match-time, .dr-result-best span { color: var(--ink); }
+.dr-result-actions { display: flex; gap: 8px; margin-top: 4px; }
+.dr-match-time { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; margin-left: 6px; }
+
+/* ---- 위: 시간 + 가로 진행 막대 */
+.dr-top {
+  position: absolute; top: var(--dr-pad); left: var(--dr-pad); right: calc(var(--dr-pad) + 92px);
+  display: flex; align-items: center; gap: 14px; pointer-events: none;
+}
+.dr-time { font-family: var(--dr-num);
+  margin: 0; padding: 3px 10px; border-radius: var(--dr-r); background: var(--dr-glass); border-left: 3px solid var(--accent-strong);
+  font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.01em;
+}
+.dr-progress {
+  position: relative; flex: 1; max-width: 420px; height: 6px; border-radius: 3px;
+  background: color-mix(in srgb, var(--ink) 18%, transparent); box-shadow: var(--dr-shadow);
+}
+.dr-progress-fill { height: 100%; border-radius: 3px; background: var(--lime); }
+/* 상대 위치: 막대 위 작은 점(내 막대와 겹쳐도 보이게 테두리) */
+.dr-progress-opp {
+  position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
+  background: var(--lose-text); border: 2px solid var(--ink);
+}
+
+/* ---- 대국: 순위·상대·맵·연결 (시간 아래) */
+.dr-opp {
+  position: absolute; top: calc(var(--dr-pad) + 40px); left: var(--dr-pad); margin: 0;
+  display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: var(--dr-r); background: var(--dr-glass);
+  border-left: 3px solid var(--lose-text); font-size: 13px; font-weight: 700;
+}
+.dr-opp strong { font-family: var(--dr-num); font-size: 20px; font-weight: 900; font-style: italic; color: var(--lime); }
+.dr-map { color: var(--muted); font-weight: 600; font-size: 12px; }
+.dr-warn { padding: 1px 8px; border-radius: var(--dr-r); background: var(--panel); color: var(--warn-text); font-size: 12px; }
+.dr-wait {
+  position: absolute; left: 50%; top: 30%; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: var(--dr-r);
+  background: var(--dr-glass); font-size: 16px; font-weight: 800;
+}
+
+/* ---- 왼쪽 아래: 속도계(이 화면의 대담한 곳) */
+.dr-meter {
+  position: absolute; left: calc(var(--dr-pad) + 4px); bottom: var(--dr-pad);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none;
+}
+.dr-speed { font-family: var(--dr-num);
+  margin: 0; line-height: 0.9; font-size: clamp(40px, 6.4vw, 64px); font-weight: 900; font-style: italic;
+  font-variant-numeric: tabular-nums; letter-spacing: -0.03em; text-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+}
+.dr-speed small { font-size: 0.24em; font-weight: 800; font-style: normal; letter-spacing: 0; margin-left: 6px; color: var(--muted); }
+/* 니트로: 비스듬한 연속 게이지 */
+.dr-nitro {
+  position: relative; width: clamp(130px, 18vw, 200px); height: 10px; transform: skewX(-24deg);
+  background: color-mix(in srgb, var(--ink) 16%, transparent); box-shadow: var(--dr-shadow); overflow: hidden;
+}
+.dr-nitro-fill { display: block; height: 100%; background: var(--lime); transition: width 120ms linear; }
+.dr-nitro-full .dr-nitro-fill { box-shadow: 0 0 10px var(--lime); }
+.dr-nitro-burn .dr-nitro-fill { background: var(--accent-strong); animation: dr-burn 160ms steps(2) infinite; }
+@keyframes dr-burn { 50% { opacity: 0.65; } }
+
+/* ---- 오른쪽 아래: 미니맵 */
+.dr-minimap {
+  position: absolute; right: var(--dr-pad); bottom: var(--dr-pad);
+  width: clamp(92px, 15vw, 150px); height: auto; aspect-ratio: 1;
+  border-radius: var(--dr-r); background: var(--dr-glass); border: 1px solid var(--dr-hair); pointer-events: none;
+}
+.dr-minimap-road { fill: none; stroke: color-mix(in srgb, var(--ink) 55%, transparent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.dr-minimap-me { fill: var(--lime); stroke: var(--bg); stroke-width: 1.5; }
+.dr-minimap-opp { fill: var(--lose-text); stroke: var(--bg); stroke-width: 1.5; }
+
+/* ---- 가운데: 카운트다운·터보·이탈 안내 */
+.dr-countdown { font-family: var(--dr-num);
+  position: absolute; inset: 0; display: grid; place-items: center; margin: 0; pointer-events: none;
+  font-size: clamp(90px, 18vw, 170px); font-weight: 900; font-style: italic; text-shadow: 0 4px 20px rgb(0 0 0 / 0.6);
+  -webkit-text-stroke: 4px color-mix(in srgb, var(--bg) 75%, transparent); paint-order: stroke fill;
+  animation: dr-pop 900ms ease-out both;
+}
+@keyframes dr-pop { from { transform: scale(1.5); opacity: 0; } 25% { transform: scale(1); opacity: 1; } to { opacity: 0.85; } }
+.dr-turbo { font-family: var(--dr-num);
+  position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%) skewX(-12deg); margin: 0; padding: 3px 14px;
+  font-weight: 900; font-style: italic; font-size: 16px; color: var(--on-accent); background: var(--ink);
+}
+.dr-turbo-1 { background: var(--sky); color: var(--ink); }
+.dr-turbo-2 { background: var(--near); }
+.dr-turbo-3 { background: var(--lose-text); }
+.dr-offcourse {
+  position: absolute; left: 50%; top: 32%; transform: translateX(-50%); margin: 0; padding: 6px 14px; border-radius: var(--dr-r);
+  border-left: 3px solid var(--warn-text); font-weight: 800; background: var(--dr-glass-strong); color: var(--warn-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dr-countdown, .dr-nitro-burn .dr-nitro-fill { animation: none; }
+}
+
+/* ---- 오른쪽 위: 전체화면, 원작자 표기(아래 가운데 작게) */
+.dr .dr-fs { position: absolute; top: var(--dr-pad); right: var(--dr-pad); padding: 4px 10px; font-size: 12px; background: var(--dr-glass); }
+/* 원작자 표기: 미니맵 바로 위 오른쪽(속도계·버튼과 겹치지 않게) */
+.dr-credit {
+  position: absolute; right: var(--dr-pad); bottom: calc(var(--dr-pad) + clamp(92px, 15vw, 150px) + 4px); margin: 0; white-space: nowrap;
+  font-size: 10px; color: var(--muted); opacity: 0.75; text-shadow: var(--dr-shadow); pointer-events: none;
+}
+
+/* ---- 메뉴(FM24풍): 왼쪽 판에 머리 띠, 맵·차 목록 줄, 능력치 표 */
+.dr-menu { position: absolute; inset: 0; display: flex; background: linear-gradient(90deg, var(--dr-glass-strong) 0 44%, transparent 76%); }
+.dr-menu-panel {
+  display: flex; flex-direction: column; gap: 14px; width: min(460px, 100%); height: 100%;
+  padding: clamp(14px, 3vw, 26px); overflow-y: auto;
+}
+.dr-menu-title {
+  font-family: var(--dr-num); margin: 0; padding-bottom: 8px; border-bottom: 2px solid var(--accent-strong);
+  font-size: clamp(22px, 3.2vw, 28px); font-weight: 900; font-style: italic; letter-spacing: -0.02em;
+}
+.dr-menu-sec { display: flex; flex-direction: column; gap: 6px; }
+.dr-menu-sec h3 {
+  margin: 0; padding: 4px 8px; border-radius: var(--dr-r); background: var(--fm-head);
+  font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--muted);
+}
+.dr-menu-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 4px; }
+.dr .dr-start { flex: 1; padding: 10px 14px; font-size: 16px; }
+
+/* 맵·차 목록: FM 목록 줄(두 칸), 고른 줄은 왼쪽 라임 막대 + 옅은 라임 바탕 */
+.dr-courses, .dr-car-list { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.dr-row {
+  position: relative; display: flex; align-items: center; min-height: 32px; padding: 5px 10px 5px 12px;
+  border: 1px solid var(--fm-line); border-radius: var(--dr-r); background: color-mix(in srgb, var(--panel) 85%, transparent);
+  color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.dr-row:hover { background: var(--fm-head); }
+.dr-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: transparent; }
+.dr-row.on { background: var(--fm-me); border-color: color-mix(in srgb, var(--accent-strong) 45%, var(--fm-line)); font-weight: 800; }
+.dr-row.on::before { background: var(--accent-strong); }
+.dr-cars { display: flex; flex-direction: column; gap: 8px; }
+/* 능력치 표: 이름 · 막대 · 1~20 숫자(FM 색 단계) */
+.dr-car-info {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 8px 10px; font-size: 12px;
+  border: 1px solid var(--fm-line); border-radius: var(--dr-r); background: color-mix(in srgb, var(--bg) 55%, transparent);
+}
+.dr-car-blurb { grid-column: 1 / -1; margin: 0; font-size: 14px; font-weight: 800; }
+.dr-car-top { grid-column: 1 / -1; margin: 0 0 2px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dr-stat { display: flex; align-items: center; gap: 8px; }
+.dr-stat > span:first-child { width: 52px; flex: none; color: var(--muted); }
+.dr-stat-bar { flex: 1; height: 4px; background: color-mix(in srgb, var(--ink) 12%, transparent); overflow: hidden; }
+.dr-stat-bar > span { display: block; height: 100%; background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.dr-car-credit { grid-column: 1 / -1; margin: 4px 0 0; font-size: 10px; color: var(--muted); }
+.dr-rating { width: 22px; flex: none; text-align: right; font-family: var(--dr-num); font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.dr-rating-top { color: var(--accent-strong); }
+.dr-rating-good { color: var(--hit); }
+.dr-rating-mid { color: var(--near); }
+.dr-rating-low { color: var(--muted); }
+
+/* 대국 출발 전: 차 고르기·랭크 안내는 아래 가운데 판 */
+.dr-stage > .dr-cars {
+  position: absolute; left: 50%; bottom: calc(var(--dr-pad) + 4px); transform: translateX(-50%);
+  width: min(520px, calc(100% - 2 * var(--dr-pad) - 170px)); padding: 10px 12px; border-radius: var(--dr-r); background: var(--dr-glass-strong);
+  border: 1px solid var(--fm-line);
+}
+.dr-ranked-car {
+  position: absolute; left: 50%; bottom: calc(var(--dr-pad) + 8px); transform: translateX(-50%); margin: 0;
+  padding: 6px 14px; border-radius: var(--dr-r); border-left: 3px solid var(--accent-strong); font-size: 13px; font-weight: 700; background: var(--dr-glass-strong);
+}
+
+/* ---- 전체화면: 무대가 화면을 채운다 */
+.dr:fullscreen:not(.dr-touch) { width: 100vw; height: 100vh; background: var(--bg); display: flex; flex-direction: column; }
+.dr:fullscreen:not(.dr-touch) .dr-stage { flex: 1; aspect-ratio: auto; max-height: none; border-radius: 0; }
+.dr:fullscreen .dr-help { display: none; }
+
+/* ---- 터치 기기: 위 2/3 게임, 아래 1/3 조작 버튼. 사이트 머리글 위에 화면 전체로 띄운다 */
 .dr-touch {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  grid-template-rows: 2fr 1fr;
-  gap: 0;
-  background: var(--bg);
-  touch-action: none;
+  position: fixed; inset: 0; z-index: 50;
+  display: grid; grid-template-rows: 2fr 1fr; gap: 0;
+  background: var(--bg); touch-action: none;
 }
 .dr-touch .dr-stage { aspect-ratio: auto; width: 100%; height: 100%; max-height: none; border-radius: 0; }
-.dr-corner { position: absolute; top: 8px; left: 28px; display: flex; gap: 6px; z-index: 2; }
-.dr-corner .btn { padding: 4px 10px; font-size: 13px; }
+.dr-touch .dr-top { right: calc(var(--dr-pad) + 200px); flex-direction: column; align-items: flex-start; gap: 6px; }
+.dr-touch .dr-progress { width: 150px; flex: none; }
+.dr-touch .dr-opp { top: calc(var(--dr-pad) + 52px); }
+.dr-corner { position: absolute; top: var(--dr-pad); right: var(--dr-pad); display: flex; gap: 6px; z-index: 2; }
+.dr .dr-corner .btn { padding: 4px 10px; font-size: 13px; background: var(--dr-glass); }
+.dr-touch .dr-menu { background: var(--dr-glass-strong); }
+.dr-touch .dr-stage > .dr-cars { width: calc(100% - 2 * var(--dr-pad)); bottom: auto; top: 30%; }
 .dr-pad {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr 1.2fr;
@@ -105,51 +245,17 @@
   touch-action: none;
 }
 .dr-pad-btn {
-  border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent);
-  border-radius: 14px;
-  background: var(--panel);
-  color: var(--ink);
-  font-size: 18px;
-  font-weight: 800;
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
+  border: 1px solid var(--fm-line); border-radius: 4px;
+  background: var(--panel); color: var(--ink); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--bg) 40%, transparent);
+  font-size: 16px; font-weight: 800; letter-spacing: 0.02em;
+  touch-action: none; -webkit-user-select: none; user-select: none;
 }
-.dr-pad-btn:active { background: color-mix(in srgb, var(--lime) 35%, var(--panel)); }
+.dr-pad-btn:active { background: color-mix(in srgb, var(--lime) 35%, var(--panel)); box-shadow: none; }
 .dr-pad-left { grid-area: left; font-size: 34px; }
 .dr-pad-right { grid-area: right; font-size: 34px; }
 .dr-pad-nitro { grid-area: nitro; color: var(--lime); }
 .dr-pad-brake { grid-area: brake; }
 .dr-pad-drift { grid-area: drift; color: var(--lime); }
-.dr-pad-gas { grid-area: gas; background: color-mix(in srgb, var(--lime) 20%, var(--panel)); }
-
-/* 메뉴(맵·차 색 고르기 → 레이스 시작) */
-.dr-menu {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 14px; padding: 16px; overflow-y: auto;
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
-}
-.dr-menu .dr-courses, .dr-menu .dr-cars { position: static; transform: none; }
-.dr-menu .dr-cars { background: none; padding: 0; }
-.dr-menu-title { margin: 0; font-size: 22px; font-weight: 800; color: var(--ink); }
-.dr-menu-actions { display: flex; gap: 8px; }
-.dr-start { min-width: 140px; }
-.dr-fs { position: absolute; top: 8px; right: 8px; padding: 4px 10px; font-size: 12px; }
-
-/* 전체화면: 무대가 화면을 채운다 */
-.dr:fullscreen:not(.dr-touch) { width: 100vw; height: 100vh; background: var(--bg); display: flex; flex-direction: column; }
-.dr:fullscreen:not(.dr-touch) .dr-stage { flex: 1; aspect-ratio: auto; max-height: none; border-radius: 0; }
-.dr:fullscreen .dr-help { display: none; }
-
-/* 미니 터보 단계(드리프트 중)·코스 이탈 안내 */
-.dr-turbo {
-  position: absolute; left: 50%; bottom: 18%; transform: translateX(-50%); margin: 0; padding: 4px 12px;
-  border-radius: 999px; font-weight: 800; font-size: 15px; color: var(--bg); background: var(--ink);
-}
-.dr-turbo-1 { background: var(--sky); color: var(--ink); }
-.dr-turbo-2 { background: var(--near); }
-.dr-turbo-3 { background: var(--lose-text); }
-.dr-offcourse {
-  position: absolute; left: 50%; top: 30%; transform: translateX(-50%); margin: 0; padding: 6px 14px;
-  border-radius: 999px; font-weight: 700; color: var(--ink); background: color-mix(in srgb, var(--bg) 80%, transparent);
-}
+.dr-pad-gas { grid-area: gas; background: color-mix(in srgb, var(--lime) 20%, var(--panel)); border-color: color-mix(in srgb, var(--lime) 45%, var(--fm-line)); }
+/* 터치 기기 메뉴: 조작 버튼이 없으니 화면 전체를 쓴다 */
+.dr-touch-menu { grid-template-rows: 1fr; }

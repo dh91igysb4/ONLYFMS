@@ -81,6 +81,8 @@ const DRIFT_HOP = 1.6
 /** 드리프트 회전 = 차 조향 × DRIFT_TURN × (1 ± DRIFT_STEER) (안쪽 +, 바깥 -) */
 const DRIFT_TURN = 1.35
 const DRIFT_STEER = 0.45
+/** 드리프트 회전이 다 차오르는 시간(s) */
+const DRIFT_EASE = 0.25
 /** 진행 방향이 머리를 따라가는 세기(1/s). 미끄럼각 ≈ asin(회전/이 값) */
 const DRIFT_FOLLOW = 8
 /** 드리프트 중 바퀴 옆 그립 배율(직접 미끄러짐을 다룬다) */
@@ -308,7 +310,8 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
   const hv = Math.hypot(s.vel.x, s.vel.z)
   const fh = Math.hypot(fwd.x, fwd.z) || 1
   const touchdown = s.grounded && !car.wasGrounded
-  if (touchdown && hv > SPIN_MIN_SPEED) {
+  // 드리프트 중 착지(점프대 위 드리프트)는 머리 쪽으로 진행 방향을 꺾지 않는다: 드리프트가 미끄럼을 다룬다
+  if (touchdown && hv > SPIN_MIN_SPEED && !car.drift) {
     const d = car.lastAirDir
     const off = d ? slipTo(fwd, fh, d.x, d.z) : 0
     if (d && car.air.yawed && off <= AIR_TURN_KEEP_MAX) {
@@ -379,7 +382,9 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
 
     // 조향 보조: 원하는 yaw 각속도로 끌어당긴다(오른쪽 = 로컬 y 음수)
     const speedK = Math.min(1, Math.abs(v) / 8)
-    const driftRate = car.drift ? car.drift.dir * spec.turn * DRIFT_TURN * (1 + DRIFT_STEER * c.steer * car.drift.dir) * speedK : 0
+    // 드리프트 회전은 DRIFT_EASE초에 걸쳐 차오른다(시작하자마자 머리가 안으로 홱 돌면 순간이동처럼 보인다)
+    const ease = car.drift ? Math.min(1, car.drift.t / DRIFT_EASE) : 0
+    const driftRate = car.drift ? car.drift.dir * spec.turn * DRIFT_TURN * (1 + DRIFT_STEER * c.steer * car.drift.dir) * speedK * ease : 0
     const target = alignTarget !== null
       ? alignTarget
       : car.drift

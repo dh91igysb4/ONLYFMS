@@ -47,6 +47,8 @@ test('all models are credited as free to use', () => {
   for (const id of CAR_IDS) expect(CARS[id].credit).toMatch(/free to use|Free Standard/i)
 })
 
-test('top speed is double the old 50 m/s', () => {
-  expect(TOP_SPEED).toBe(100)
+test('the fastest car tops out at 190 km/h without nitro (2026-11-29)', () => {
+  const fastest = Math.max(...CAR_IDS.map((id) => CARS[id].top))
+  expect(fastest * 3.6).toBeCloseTo(190, 6)
+  expect(TOP_SPEED * 3.6).toBeLessThan(190)
 })

@@ -303,7 +303,7 @@ test('quicker cars reach 90% of their top speed sooner', () => {
     run(w, car, GAS, 8, false, (t) => { if (reached === Infinity && carState(car).speed >= 0.9 * spec.top) reached = t })
     return reached
   }
-  expect(t90(CARS.charger)).toBeLessThan(t90(CARS.aristocrat) - 0.2)
+  expect(t90(CARS.charger)).toBeLessThan(t90(CARS.aristocrat) - 0.1)
 })
 
 // ---------------------------------------------------------------- 드리프트(마리오카트식, 2026-11-29)
@@ -408,7 +408,37 @@ test('grass (off the road) holds the car to OFFROAD_SPEED of its top speed', () 
 test('driving onto the grass fast slows down hard (about a second to the grass limit)', () => {
   const { w, car } = setup(grassCourse(), { pos: { x: 40, y: 0.3, z: 100 }, yaw: 0 })
   settle(w, car)
-  car.body.setLinvel({ x: 0, y: 0, z: 80 }, true)
-  run(w, car, GAS, 1.4)
+  car.body.setLinvel({ x: 0, y: 0, z: car.spec.top }, true)
+  run(w, car, GAS, 1.2)
   expect(carState(car).speed).toBeLessThan(car.spec.top * OFFROAD_SPEED * 1.15)
+})
+
+test('the drift turn eases in over a quarter second (the nose does not snap inward)', () => {
+  const { w, car } = cruise(45)
+  const rates: number[] = []
+  run(w, car, { ...GAS, steer: 1, drift: true }, 0.5, false, () => rates.push(Math.abs(carState(car).angVel.y)))
+  // 첫 0.1초는 완전히 돈 회전의 절반 아래
+  const full = Math.max(...rates.slice(20))
+  expect(Math.max(...rates.slice(0, 6))).toBeLessThan(full * 0.5)
+})
+
+test('drifting with real keyboard input (the hop turns D into air yaw) never jerks the travel direction', async () => {
+  const { controlsFrom } = await import('../input.ts')
+  const { w, car } = cruise(40)
+  const keys = new Set(['KeyW', 'KeyD', 'Space'])
+  let prev = Math.atan2(carState(car).vel.x, carState(car).vel.z)
+  let worst = 0
+  for (let k = 0; k < 90; k++) {
+    const s = carState(car)
+    tick(w, car, controlsFrom(keys, !s.grounded, new Set()))
+    const v = carState(car).vel
+    const h = Math.atan2(v.x, v.z)
+    let d = Math.abs(h - prev)
+    if (d > Math.PI) d = 2 * Math.PI - d
+    worst = Math.max(worst, d)
+    prev = h
+  }
+  expect(carState(car).drift).not.toBeNull()
+  // 한 틱에 진행 방향이 0.06rad(약 3.4°)보다 크게 꺾이지 않는다(착지 때 머리 쪽으로 홱 꺾이면 순간이동처럼 보인다)
+  expect(worst).toBeLessThan(0.06)
 })

@@ -1,6 +1,6 @@
 // 레이싱 화면: 혼자 연습(설계 §5.5)과 온라인 대국(설계 §6). 물리(Rapier)·3D(Three)·레이스 코드는 여기서만 동적으로 불러온다.
 // HUD는 스냅숏을 몇 Hz로만 React 상태에 올린다(매 프레임 setState 금지). 차 그리기는 rAF 루프가 직접 한다.
-import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type { RealtimeGameProps, RealtimeResult } from '../ui.ts'
 import { CAR_IDS, CARS, COURSE_IDS, COURSE_NAMES, RANKED_CAR, TICK_HZ, type CarId, type CourseId } from './constants.ts'
 import { courseOfView, loadCar, loadPracticeCourse, saveCar, savePracticeCourse } from './prefs.ts'
@@ -8,12 +8,13 @@ import { GAME_KEYS, controlsFrom } from './input.ts'
 import type { MatchSession, MatchView } from './match.ts'
 import type { Race, RaceSnapshot } from './race.ts'
 import type { Scene3D } from './render/scene.ts'
+import type { Course } from './course/types.ts'
+import { minimapOf } from './render/minimap.ts'
 import './racer.css'
 
 type RaceMod = typeof import('./race.ts')
 type MatchMod = typeof import('./match.ts')
 type MatchProps = Extract<RealtimeGameProps, { mode: 'match' }>
-const NITRO_CELLS = 5
 const HUD_MS = 100
 
 /** 틱 → mm:ss.cc */
@@ -114,6 +115,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
   const [touch] = useState(isTouchDevice)
   const raceRef = useRef<{ mod: RaceMod; race: Race } | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
+  const [mapCourse, setMapCourse] = useState<Course | null>(null)
   const chooseCourse = useCallback((id: CourseId) => {
     savePracticeCourse(id)
     setBest(null)
@@ -159,6 +161,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
         sceneRef.current = scene
         scene.setCarModel(car)
         raceRef.current = { mod: m, race }
+        setMapCourse(race.course)
       } catch {
         if (alive) setPhase('error')
         return
@@ -247,7 +250,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
   const racing = phase === 'ready' && stage === 'race'
 
   return (
-    <div ref={rootRef} className={touch ? 'dr dr-touch' : 'dr'}>
+    <div ref={rootRef} className={touch ? (racing ? 'dr dr-touch' : 'dr dr-touch dr-touch-menu') : 'dr'}>
       <div className="dr-stage">
         <canvas ref={canvasRef} className="dr-canvas" aria-label="레이스 화면" />
         {phase === 'loading' && <p className="dr-overlay" role="status">불러오는 중…</p>}
@@ -259,18 +262,26 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
         )}
         {phase === 'ready' && stage === 'menu' && (
           <div className="dr-menu">
-            <p className="dr-menu-title">레이싱 연습</p>
-            <CoursePicker value={course} onChange={chooseCourse} />
-            <CarPicker value={car} onChange={chooseCar} />
-            <div className="dr-menu-actions">
-              <button type="button" className="btn btn-primary dr-start" onClick={startRace}>레이스 시작</button>
-              <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
+            <div className="dr-menu-panel">
+              <h2 className="dr-menu-title">레이싱 연습</h2>
+              <section className="dr-menu-sec">
+                <h3>맵</h3>
+                <CoursePicker value={course} onChange={chooseCourse} />
+              </section>
+              <section className="dr-menu-sec">
+                <h3>차</h3>
+                <CarPicker value={car} onChange={chooseCar} credit />
+              </section>
+              <div className="dr-menu-actions">
+                <button type="button" className="btn btn-primary dr-start" onClick={startRace}>레이스 시작</button>
+                <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
+              </div>
             </div>
           </div>
         )}
         {racing && snap && (
           <>
-            <RaceHud snap={snap} />
+            <RaceHud snap={snap} course={mapCourse} />
             {finishedTicks !== null && (
               <div className="dr-overlay dr-result" role="status">
                 <p className="dr-result-title">완주</p>
@@ -286,7 +297,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
           </>
         )}
         {racing && !touch && <FullscreenButton target={rootRef} />}
-        <p className="dr-credit">{creditOf(car)}</p>
+        {racing && <p className="dr-credit">{creditOf(car)}</p>}
       </div>
       {touch && racing && (
         <>
@@ -359,7 +370,7 @@ function CoursePicker({ value, onChange }: { value: CourseId; onChange(id: Cours
         <button
           key={id}
           type="button"
-          className={id === value ? 'btn btn-primary dr-course' : 'btn btn-ghost dr-course'}
+          className={id === value ? 'dr-row on' : 'dr-row'}
           aria-label={`맵 ${COURSE_NAMES[id]}`}
           aria-pressed={id === value}
           onClick={() => { if (id !== value) onChange(id) }}
@@ -371,7 +382,12 @@ function CoursePicker({ value, onChange }: { value: CourseId; onChange(id: Cours
   )
 }
 
-/** 성능 막대 0..1(차 7대 범위 안에서) */
+/** FM 능력치처럼 1~20(차 7대 범위 안에서 10~18). 차 성능 차이가 작아(평준화) 숫자 폭도 좁다 */
+const rating = (k: number) => Math.round(10 + 8 * k)
+/** 능력치 색 단계(FM처럼 높을수록 밝은 초록) */
+const ratingTier = (r: number) => (r >= 17 ? 'top' : r >= 14 ? 'good' : r >= 12 ? 'mid' : 'low')
+
+/** 성능 0..1(차 7대 범위 안에서 가장 낮은 차 0, 가장 높은 차 1) */
 function statBars(id: CarId): [string, number][] {
   const all = CAR_IDS.map((k) => CARS[k])
   const range = (f: (c: (typeof all)[number]) => number, x: number, inv = false) => {
@@ -379,7 +395,7 @@ function statBars(id: CarId): [string, number][] {
     const lo = Math.min(...v)
     const hi = Math.max(...v)
     const k = hi === lo ? 1 : (x - lo) / (hi - lo)
-    return 0.15 + 0.85 * (inv ? 1 - k : k)
+    return inv ? 1 - k : k
   }
   const c = CARS[id]
   return [
@@ -391,7 +407,7 @@ function statBars(id: CarId): [string, number][] {
 }
 
 /** 차 고르기(연습 메뉴, 친선 대국 출발 전). 고른 차의 성격과 성능 막대를 함께 보인다 */
-function CarPicker({ value, onChange }: { value: CarId; onChange(id: CarId): void }) {
+function CarPicker({ value, onChange, credit = false }: { value: CarId; onChange(id: CarId): void; credit?: boolean }) {
   const c = CARS[value]
   return (
     <div className="dr-cars">
@@ -400,7 +416,7 @@ function CarPicker({ value, onChange }: { value: CarId; onChange(id: CarId): voi
           <button
             key={id}
             type="button"
-            className={id === value ? 'btn btn-primary dr-car' : 'btn btn-ghost dr-car'}
+            className={id === value ? 'dr-row on' : 'dr-row'}
             aria-label={`차 ${CARS[id].name}`}
             aria-pressed={id === value}
             onClick={() => { if (id !== value) onChange(id) }}
@@ -412,41 +428,68 @@ function CarPicker({ value, onChange }: { value: CarId; onChange(id: CarId): voi
       <div className="dr-car-info">
         <p className="dr-car-blurb">{c.blurb}</p>
         <p className="dr-car-top">{Math.round(c.top * 3.6)}km/h · 니트로 {Math.round((c.top + c.nitro) * 3.6)}km/h</p>
-        {statBars(value).map(([label, k]) => (
-          <div key={label} className="dr-stat">
-            <span>{label}</span>
-            <span className="dr-stat-bar"><span style={{ width: `${Math.round(k * 100)}%` }} /></span>
-          </div>
-        ))}
+        {statBars(value).map(([label, k]) => {
+          const r = rating(k)
+          return (
+            <div key={label} className="dr-stat">
+              <span>{label}</span>
+              <span className="dr-stat-bar"><span style={{ width: `${Math.round((r / 20) * 100)}%` }} /></span>
+              <b className={`dr-rating dr-rating-${ratingTier(r)}`} data-testid="racer-stat-rating">{r}</b>
+            </div>
+          )
+        })}
+        {credit && <p className="dr-car-credit">{creditOf(value)}</p>}
       </div>
     </div>
   )
 }
 
-/** 진행 막대·시간·속도·니트로·카운트다운(연습과 대국 공용) */
-function RaceHud({ snap, oppProgress = null }: { snap: RaceSnapshot; oppProgress?: number | null }) {
-  const filled = Math.floor(snap.nitro.gauge * NITRO_CELLS + 1e-9)
+/** 미니맵 상자 한 변(SVG 좌표) */
+const MAP_SIZE = 120
+
+/** 오른쪽 아래 미니맵: 코스 모양, 내 차(라임), 상대 차 */
+function MiniMap({ course, me, opp }: { course: Course; me: { x: number; z: number }; opp: { x: number; z: number } | null }) {
+  const map = useMemo(() => minimapOf(course, MAP_SIZE, 10), [course])
+  const [mx, my] = map.at(me)
+  const o = opp ? map.at(opp) : null
+  return (
+    <svg className="dr-minimap" data-testid="racer-minimap" viewBox={`0 0 ${MAP_SIZE} ${MAP_SIZE}`} aria-label="지도">
+      <path className="dr-minimap-road" d={map.d} />
+      {o && <circle className="dr-minimap-opp" data-testid="racer-minimap-opp" cx={o[0]} cy={o[1]} r={4} />}
+      <circle className="dr-minimap-me" data-testid="racer-minimap-me" cx={mx} cy={my} r={4.5} />
+    </svg>
+  )
+}
+
+/** 시간·진행 막대(위), 속도·니트로 게이지(왼쪽 아래), 미니맵(오른쪽 아래), 카운트다운·터보·이탈 안내(가운데). 연습과 대국 공용 */
+function RaceHud({ snap, oppProgress = null, course = null, oppPos = null }: {
+  snap: RaceSnapshot
+  oppProgress?: number | null
+  course?: Course | null
+  oppPos?: { x: number; z: number } | null
+}) {
+  const gauge = Math.max(0, Math.min(1, snap.nitro.gauge))
+  const level = snap.car.drift?.level ?? 0
   return (
     <>
-      <div className="dr-progress" aria-label="진행">
-        <div className="dr-progress-fill" style={{ height: `${Math.round(snap.progress * 100)}%` }} />
-        {oppProgress !== null && (
-          <span className="dr-progress-opp" data-testid="racer-progress-opp" aria-label="상대 위치" style={{ bottom: `${Math.round(oppProgress * 100)}%` }} />
-        )}
-      </div>
-      <p className="dr-time" data-testid="racer-time">{formatTicks(Math.max(0, snap.tick))}</p>
-      <div className="dr-meter">
-        <p className="dr-speed"><span data-testid="racer-speed">{Math.round(Math.abs(Number(snap.car.speed)) * 3.6)}</span><small>km/h</small></p>
-        <div className={`dr-nitro${snap.nitro.burning ? ' dr-nitro-burn' : ''}`} aria-label="니트로">
-          {Array.from({ length: NITRO_CELLS }, (_, i) => (
-            <span key={i} className={i < filled ? 'on' : ''} data-testid={i < filled ? 'nitro-cell-on' : 'nitro-cell'} />
-          ))}
+      <div className="dr-top">
+        <p className="dr-time" data-testid="racer-time">{formatTicks(Math.max(0, snap.tick))}</p>
+        <div className="dr-progress" aria-label="진행">
+          <div className="dr-progress-fill" style={{ width: `${Math.round(snap.progress * 100)}%` }} />
+          {oppProgress !== null && (
+            <span className="dr-progress-opp" data-testid="racer-progress-opp" aria-label="상대 위치" style={{ left: `${Math.round(oppProgress * 100)}%` }} />
+          )}
         </div>
       </div>
-      {snap.countdown !== null && <p className="dr-countdown" data-testid="racer-countdown">{snap.countdown}</p>}
-      {(snap.car.drift?.level ?? 0) > 0 && (
-        <p className={`dr-turbo dr-turbo-${snap.car.drift!.level}`} data-testid="racer-turbo">터보 {snap.car.drift!.level}</p>
-      )}
+      <div className="dr-meter">
+        <p className="dr-speed"><span data-testid="racer-speed">{Math.round(Math.abs(Number(snap.car.speed)) * 3.6)}</span><small>km/h</small></p>
+        <div className={`dr-nitro${snap.nitro.burning ? ' dr-nitro-burn' : ''}${gauge >= 1 ? ' dr-nitro-full' : ''}`} aria-label="니트로">
+          <span className="dr-nitro-fill" data-testid="racer-nitro-fill" style={{ width: `${Math.round(gauge * 100)}%` }} />
+        </div>
+      </div>
+      {course?.centerline?.length ? <MiniMap course={course} me={snap.car.pos} opp={oppPos} /> : null}
+      {snap.countdown !== null && <p key={snap.countdown} className="dr-countdown" data-testid="racer-countdown">{snap.countdown}</p>}
+      {level > 0 && <p className={`dr-turbo dr-turbo-${level}`} data-testid="racer-turbo">터보 {level}</p>}
       {snap.offCourse && <p className="dr-offcourse" role="status">코스로 돌아가요</p>}
     </>
   )
@@ -511,6 +554,7 @@ function MatchGame(props: MatchProps) {
   const [hud, setHud] = useState<MatchHud | null>(null)
   const [touch] = useState(isTouchDevice)
   const sessionRef = useRef<{ mod: MatchMod; race: RaceMod; s: MatchSession } | null>(null)
+  const [mapCourse, setMapCourse] = useState<Course | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
   // 친선은 내가 고른 차, 랭크는 두 사람 모두 RANKED_CAR(사용자 요청 2026-11-29)
   const rated = props.rated === true
@@ -560,6 +604,7 @@ function MatchGame(props: MatchProps) {
         sceneRef.current = scene
         scene.setCarModel(car)
         sessionRef.current = { mod: mm, race: rm, s }
+        setMapCourse(s.race.course)
       } catch {
         if (alive) setPhase('error')
         return
@@ -644,7 +689,7 @@ function MatchGame(props: MatchProps) {
             </div>
           ) : (
             <>
-              <RaceHud snap={view.snap} oppProgress={view.oppProgress} />
+              <RaceHud snap={view.snap} oppProgress={view.oppProgress} course={mapCourse} oppPos={view.opponent?.pose.pos ?? null} />
               <div className="dr-opp" aria-label="상대">
                 {view.rank !== null && <strong data-testid="racer-rank">{view.rank}위</strong>}
                 <span>{`상대 ${names[other]}`}</span>
