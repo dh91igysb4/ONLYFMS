@@ -30,8 +30,8 @@ export const STUCK_SECONDS = 3
 export const FALL_Y = -30
 /** 니트로를 마지막으로 쓴 뒤(시작 포함) 이만큼 지나면 자동으로 차기 시작 (s) */
 export const NITRO_REGEN_DELAY = 3
-/** 자동 충전 속도 (게이지/s). 빈 게이지가 6초에 가득(사용자 요청 2026-11-29) */
-export const NITRO_REGEN_PER_SEC = 1 / 6
+/** 자동 충전 속도 (게이지/s). 빈 게이지가 12초에 가득 — 다 쓰고 15초면 꽉 찬다(사용자 요청 2026-11-30: 너무 빨리 찬다) */
+export const NITRO_REGEN_PER_SEC = 1 / 12
 /** 가득 찬 게이지를 4초에 다 쓴다 */
 export const NITRO_BURN_PER_SEC = 0.25
 /**

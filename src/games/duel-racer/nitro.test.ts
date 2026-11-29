@@ -50,8 +50,9 @@ test('gauge never exceeds 1', () => {
   expect(hold({ gauge: 0.99, burning: false, idle: 10 }, false, 5).gauge).toBe(1)
 })
 
-test('an empty gauge waits 3 s, then is full 6 s later', () => {
+test('an empty gauge is full 15 s after last use: wait 3 s, fill 12 s (사용자 요청 2026-11-30)', () => {
   expect(NITRO_REGEN_DELAY).toBe(3)
-  expect(hold(NITRO_START, false, 3 + 5.8).gauge).toBeLessThan(1)
-  expect(hold(NITRO_START, false, 3 + 6.05).gauge).toBe(1)
+  expect(1 / NITRO_REGEN_PER_SEC).toBeCloseTo(12)
+  expect(hold(NITRO_START, false, 14.8).gauge).toBeLessThan(1)
+  expect(hold(NITRO_START, false, 15.05).gauge).toBe(1)
 })
