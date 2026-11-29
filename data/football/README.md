@@ -88,6 +88,18 @@ npm run ttt:generate
 - `manual/legends.csv`에 있는 사람은 지우지 않고 보고만 한다.
 - `football:fetch`·`add-players`는 `not_players.csv`의 사람을 받지 않는다. 다음: `football:seasons` → `football:honours` → `ttt:generate`.
 
+## FotMob 현재 스쿼드로 지금 시즌 소속 채우기 (`npm run football:fotmob`)
+
+위키데이터·위키백과가 최근 이적·재계약·1군 승격을 늦게 반영해 지금 시즌 소속이 빈 선수가 있다(엔드릭·울라이히·유소년 승격 선수). `data/fotmob_squads.json`(5대 리그 등 스쿼드)에서 생일 + 이름 낱말 둘로 같은 사람을 찾고, 그 시즌 소속이 하나도 없는 선수만 스쿼드 클럽 경력(시작 = 그 시즌 연도, 추정)을 `fotmob_spells.csv`(생성 파일)에 더한다. 이미 있는 줄은 남긴다.
+
+- 클럽 이름 → 팀 ID는 `manual/fotmob_teams.csv`(`club,team_id,name_en`). 스쿼드에 새 클럽이 생기면 여기에 더한다.
+- 소속이 이미 있는 선수(다른 클럽)는 건드리지 않는다. 임대인지 알 수 없어서다. 그런 선수는 근거를 찾아 `manual/spells.csv`로 고친다.
+- 순서: `football:seasons` → `football:fotmob` → `football:seasons`. `seasons`는 위키백과 → FotMob → 직접 입력 순서로 반영한다.
+
+## 중복 팀 항목 합치기 (`manual/team_merge.csv`)
+
+위키데이터에는 클럽과 별도로 '1군 남자 팀' 항목이 있는 클럽이 있다(FC Augsburg Q15755 ↔ Q97905916). 그 항목으로 적힌 경력은 다른 팀으로 옮긴 것처럼 보여 원래 클럽 경력을 닫는다. `team_merge.csv`(`from_id,to_id,note`)에 적은 항목의 경력은 `football:seasons`가 원래 클럽으로 바꿔 쓴다. 원래 클럽은 위키데이터 상위(P361·P127·P749), 없으면 같은 이름·나라의 클럽.
+
 ## 포지션·이름 보충
 
 - `npm run football:positions`: 포지션이 빈 선수를 위키데이터 P413(항목 ID로 판별, 라벨 훼손 무시)으로 다시 받고, 그래도 비면 영어 위키백과 정보상자 `position` 칸으로 채워 `manual/positions.csv`(`player_id,position,position_detail`)에 남긴다. 수집·`add-players`·`football:names`가 빈 포지션에만 다시 적용한다.

@@ -24,6 +24,7 @@
     "football:names": "node scripts/football/refresh-names.ts",
     "football:nonplayers": "node scripts/football/find-nonplayers.ts",
     "football:apply-gaps": "node scripts/football/apply-gaps.ts",
+    "football:fotmob": "node scripts/football/apply-fotmob.ts",
     "ttt:generate": "node scripts/tiki-taka-toe/generate.ts",
     "ttt:load": "bash scripts/tiki-taka-toe/load.sh",
     "football:career-quiz": "node scripts/football/build-career-quiz.ts"
