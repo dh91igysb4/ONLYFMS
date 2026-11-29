@@ -137,6 +137,19 @@ describe('player infobox', () => {
       { club: 'Galatasaray S.K. (football)', from: 2023, to: null, loan: false },
     ])
   })
+  test('one_line_fields_keep_open_end_and_ignore_numbers_in_club_names', () => {
+    // 코케: "| years2 = 2009– | clubs2 = [[Atlético Madrid]] | caps2 = 530" 를 2009–2009로 읽으면 지금 경력이 닫힌다
+    const t = `{{Infobox football biography
+| years1 = 2008–2010 | clubs1 = [[Atlético Madrid B]] | caps1 = 66 | goals1 = 7
+| years2 = 2009– | clubs2 = [[Atlético Madrid]] | caps2 = 530 | goals2 = 40
+| years3 = 2005– | clubs3 = [[TSV 1860 Munich|1860 Munich]] | caps3 = 1
+}}`
+    expect(parsePlayerInfobox(t)).toEqual([
+      { club: 'Atlético Madrid B', from: 2008, to: 2010, loan: false },
+      { club: 'Atlético Madrid', from: 2009, to: null, loan: false },
+      { club: 'TSV 1860 Munich', from: 2005, to: null, loan: false },
+    ])
+  })
   test('loan_arrow_and_skips_youth_national', () => {
     const t = '{{Infobox football biography\n| youthyears1 = 2005–2010\n| youthclubs1 = [[Arsenal F.C.|Arsenal]]\n| years1 = 2010–2014\n| clubs1 = [[Arsenal F.C.|Arsenal]]\n| years2 = 2012\n| clubs2 = → [[Watford F.C.|Watford]] (loan)\n| years3 = 2014-\n| clubs3 = [[Everton F.C.]]\n| years4 = 2015\n| clubs4 = Total\n| national_years1 = 2015–\n| national_team1 = [[England national football team|England]]\n}}'
     expect(parsePlayerInfobox(t)).toEqual([

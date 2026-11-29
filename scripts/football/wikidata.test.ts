@@ -2,8 +2,8 @@ import { expect, test } from 'vitest'
 import { LEAGUES } from './leagues.ts'
 import {
   applyLeagueNations, applyNamesEn, applyNamesKo, buildAliases, buildCaps, buildNations, buildPlayers, buildSeasons, buildSpells, buildTeams, coverage, currentSeason, dateOf,
-  flat, footOf, isYouthOrReserve, mergeLegends, qLeagueClubs, mergeTeamComps, parseCsv, pickNation, popularity, positionOf, qOccupation, qPlayersAtTeams, qSeasons,
-  seasonWindows, competitionWindows, competitionList, competitionEras, teamsAt, historyStarts, seasonChunks, leaguesFor, progressLine, teamKind, teamStarts, toCsv, countOf, foundedOf, nameEnOf, qAliases, qPlayerDetails, qTeams, type Row, type Team,
+  flat, footOf, isYouthOrReserve, mergeLegends, qLeagueClubs, mergeTeamComps, parseCsv, pickNation, popularity, positionLabels, positionOf, qOccupation, qPlayersAtTeams, qSeasons,
+  seasonWindows, competitionWindows, competitionList, competitionEras, teamsAt, historyStarts, seasonChunks, leaguesFor, progressLine, teamKind, teamStarts, toCsv, countOf, foundedOf, nameEnOf, nameFromTitle, qAliases, qPlayerDetails, qTeams, type Row, type Team,
 } from './wikidata.ts'
 
 const PL = LEAGUES[0]
@@ -23,6 +23,22 @@ test('dateOf_day_and_year_precision', () => {
   expect(dateOf('2015-08-01T00:00:00Z', '10')).toEqual({ date: '2015', precision: 'year' })
   expect(dateOf('2000-01-01T00:00:00Z', '7')).toBeNull()
   expect(dateOf(undefined, undefined)).toBeNull()
+})
+
+test('positionLabels_use_position_qid_over_vandalised_label', () => {
+  // 2026-11-19~26 위키데이터 forward(Q280658) 영문 라벨이 "gate"여서 레반도프스키 포지션이 비었다
+  expect(positionLabels([{ pos: 'Q280658', posLabel: 'gate' }, { pos: 'Q268258', posLabel: '' }])).toEqual(['forward', 'centre-back'])
+  // 모르는 ID는 라벨 그대로
+  expect(positionLabels([{ pos: 'Q999', posLabel: 'striker' }, { posLabel: 'winger' }])).toEqual(['striker', 'winger'])
+  expect(positionOf(positionLabels([{ pos: 'Q904289', posLabel: 'stopper' }]))).toEqual({ group: 'DF', detail: '' })
+  expect(qPlayerDetails(['Q1'])).toContain('?pos ?posLabel')
+})
+
+test('positionOf_reads_wikipedia_infobox_words', () => {
+  expect(positionOf(['Attacking midfielder'])).toEqual({ group: 'MF', detail: 'AM' })
+  expect(positionOf(['Center back'])).toEqual({ group: 'DF', detail: 'CB' })
+  expect(positionOf(['Striker'])).toEqual({ group: 'FW', detail: 'ST' })
+  expect(positionOf(['Goalkeeper'])).toEqual({ group: 'GK', detail: '' })
 })
 
 test('positionOf_prefers_generic_label_and_matching_detail', () => {
@@ -67,6 +83,15 @@ test('players_query_window_and_age_filter', () => {
   expect(q).toContain('"2016-07-01T00:00:00Z"')
   expect(q).toContain('"2026-06-30T00:00:00Z"')
   expect(q).toContain('"1976-01-01T00:00:00Z"')
+})
+
+test('players_query_treats_unknown_value_dates_as_missing', () => {
+  // '알 수 없는 값' 종료일(빈 노드)은 날짜 비교가 오류라 FILTER가 거짓이 되어 선수가 통째로 빠졌다(예: 브랜던 윌리엄스 맨유 2019~?)
+  const q = qPlayersAtTeams(['Q18656'], 2016, 2025)
+  expect(q).toContain('!isLiteral(?e) || ?e >=')
+  expect(q).toContain('!isLiteral(?s) || ?s <=')
+  expect(q).toContain('!isLiteral(?b) || ?b >=')
+  expect(q).toContain('(BOUND(?s) && isLiteral(?s)) || (BOUND(?e) && isLiteral(?e))')
 })
 
 test('league_clubs_query_excludes_players', () => {
@@ -301,6 +326,16 @@ test('countOf_accepts_non_negative_integers_only', () => {
   expect(countOf(undefined)).toBe('')
 })
 
+test('player_name_prefers_english_wikipedia_title', () => {
+  // mul 라벨은 본명(Daniel González Güiza)이거나 훼손(호아킨 "elpisha")될 수 있어 영어 위키백과 문서 제목을 먼저 쓴다
+  expect(nameFromTitle('Joaquín (footballer, born 1981)')).toBe('Joaquín')
+  expect(nameFromTitle('Dani Güiza')).toBe('Dani Güiza')
+  expect(nameFromTitle('')).toBe('')
+  const { players } = buildPlayers([{ p: 'Q1', en: 'elpisha', l_mul: 'Joaquín Sánchez', wt: 'Joaquín (footballer, born 1981)' }, { p: 'Q2', l_mul: 'Mul Name' }], [], new Map())
+  expect(players.map((x) => x.name_en)).toEqual(['Joaquín', 'Mul Name'])
+  expect(qPlayerDetails(['Q1'])).toContain('?wt')
+})
+
 test('name_en_falls_back_to_mul_then_ko_label', () => {
   expect(nameEnOf([{ en: 'Son Heung-min', l_mul: 'Son Heung-min' }])).toBe('Son Heung-min')
   expect(nameEnOf([{ l_mul: 'Kylian Mbappé' }])).toBe('Kylian Mbappé')
@@ -367,6 +402,7 @@ test('footballer_condition_sees_all_ranks', () => {
     expect(q).not.toContain('wdt:P106')
     expect(q).toContain('ps:P106 wd:Q937857')
     expect(q).toContain('wikibase:DeprecatedRank')
+    expect(q).toContain('FILTER NOT EXISTS { ?p wdt:P21 wd:Q6581072 }') // 여자 선수 제외
   }
 })
 

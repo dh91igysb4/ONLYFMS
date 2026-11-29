@@ -204,6 +204,15 @@ describe('real data', () => {
     const hcFile = join(REAL, 'manual', 'history_clubs.csv')
     if (existsSync(hcFile)) expect(checkHistoryClubs(parseCsv(readFileSync(hcFile, 'utf8')), new Date().getFullYear())).toEqual([])
   })
+  test.skipIf(!has)('manual_positions_and_names_are_applied', () => {
+    // manual/positions.csv·names_en.csv는 players.csv에 반영돼 있어야 한다(되돌려지면 football:positions·add-players를 다시 돌린다)
+    const players = new Map(parseCsv(readFileSync(join(REAL, 'players.csv'), 'utf8')).map((p) => [p.id, p]))
+    const read = (f: string) => (existsSync(join(REAL, 'manual', f)) ? parseCsv(readFileSync(join(REAL, 'manual', f), 'utf8')) : [])
+    const blank = read('positions.csv').filter((r) => players.has(r.player_id) && !players.get(r.player_id)!.position).map((r) => r.player_id)
+    expect(blank, 'manual/positions.csv 선수의 포지션이 비어 있음').toEqual([])
+    const names = read('names_en.csv').filter((r) => players.has(r.entity_id) && players.get(r.entity_id)!.name_en !== r.name_en.trim()).map((r) => r.entity_id)
+    expect(names, 'manual/names_en.csv 이름이 반영되지 않음').toEqual([])
+  })
 })
 
 describe('honours_extra (설계 2026-11-25-football-honours-design.md §3.4)', () => {
