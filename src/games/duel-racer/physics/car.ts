@@ -124,6 +124,8 @@ const AIR_HOLD_DAMP = 3
 const AIR_HOLD_LEVEL = 4
 /** 공중 방향(A/D)·기울기(W/S) 각속도 (rad/s)와 추종 강도 */
 export const AIR_YAW_RATE = 2.0
+/** 공중 이동 가속(m/s², 차 방향 기준 수평). 점프 1초에 옆으로 약 3m(2026-11-30 사용자 요청: 기울기 + 이동) */
+export const AIR_PUSH = 6
 export const AIR_PITCH_RATE = 2.0
 const AIR_GAIN = 10
 /** 공중에서 돌린 방향이 진행 방향과 이 각(rad) 안이면 착지 때 그쪽으로 달린다. 넘으면 진행 방향으로 머리를 세운다 */
@@ -429,6 +431,20 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
       z: (-lw.z * AIR_HOLD_DAMP + level.z * AIR_HOLD_LEVEL) * 900 * dt,
     }
     body.applyTorqueImpulse(rot(q, tl), true)
+    // 이동: 차 방향 기준 수평으로 민다(앞으로는 최고 속도까지만)
+    const ax = c.airX ?? 0
+    const az = c.airZ ?? 0
+    if (ax !== 0 || az !== 0) {
+      const f = rot(q, { x: 0, y: 0, z: 1 })
+      const fl = Math.hypot(f.x, f.z) || 1
+      const hf = { x: f.x / fl, z: f.z / fl }
+      // 오른쪽 = 앞 × 위 = (-f.z, 0, f.x) … 앞 (sin h, cos h)에서 오른쪽은 (-cos h, sin h)
+      const hr = { x: -hf.z, z: hf.x }
+      const along = s.vel.x * hf.x + s.vel.z * hf.z
+      const pushF = az > 0 && along >= car.spec.top ? 0 : az
+      const k = AIR_PUSH * m * dt
+      body.applyImpulse({ x: (hr.x * ax + hf.x * pushF) * k, y: 0, z: (hr.z * ax + hf.z * pushF) * k }, true)
+    }
   }
 
   // 착지 보정: 바퀴가 대략 아래를 향한 채 닿으면 잠깐 바로 세운다

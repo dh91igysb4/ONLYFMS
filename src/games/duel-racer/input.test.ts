@@ -69,3 +69,9 @@ test('auto gas (touch, 카트라이더 러쉬플러스처럼): full throttle unl
   // 키보드(자동 가속 아님)는 그대로
   expect(controlsFrom(new Set(), false, new Set(), false).throttle).toBe(0)
 })
+
+test('air move: held arrows push (W held from the ground too); on the ground no push', () => {
+  expect(controlsFrom(new Set(['KeyW', 'KeyA']), true, new Set())).toMatchObject({ airZ: 1, airX: -1, pitch: 0 })
+  expect(controlsFrom(new Set(['ArrowDown', 'ArrowRight']), true, new Set(['ArrowDown']))).toMatchObject({ airZ: -1, airX: 1, pitch: -1 })
+  expect(controlsFrom(new Set(['KeyW', 'KeyA']), false)).toMatchObject({ airZ: 0, airX: 0 })
+})
