@@ -18,7 +18,7 @@ import { cityBlocks } from './city.ts'
 import { curbSpots, finishGate, lampSpots, pillarSpots, sceneryOpts, scenerySpots, shouldSkid, signSpots } from './props.ts'
 import { THEMES } from './themes.ts'
 import { createFlames, emitFlames, flameColor, flameSize, stepFlames } from './flames.ts'
-import { bodyHue, repaint, type PaintId } from './paint.ts'
+import { bodyHue, repaint, type Body, type PaintId } from './paint.ts'
 
 /**
  * 상대 차(온라인 대국). prev → pose를 alpha로 보간한다. fresh가 아니면(소식 끊김) 반투명.
@@ -671,7 +671,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   let disposedEarly = false
   // 칠한 텍스처: (원본 텍스처, 색)마다 한 번. 캔버스가 없으면(시험) 원본 그대로
   const painted = new Map<string, Texture>()
-  const hueOf = new Map<Texture, number | null>()
+  const hueOf = new Map<Texture, Body | null>()
   const paintTex = (map: Texture, paint: PaintId): Texture => {
     if (paint === 'stock') return map
     const key = `${map.uuid}:${paint}`
