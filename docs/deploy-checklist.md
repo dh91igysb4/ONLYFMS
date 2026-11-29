@@ -710,3 +710,11 @@ DB 변경 없음.
 
 - [ ] `npx supabase@2 functions deploy duel --no-verify-jwt` — manifest에 맵 옵션이 생겼고 로직이 v3이라 함수를 다시 배포해야 대국 만들기의 맵 선택과 서버 맵 결정이 동작한다. 진행 중이던 v2 대국은 `version_changed`로 무효가 된다(새벽에).
 - [ ] 미리보기에서 4개 맵을 연습으로 한 번씩 달려 본다(시가지 건물·협곡 바위에 부딪히는지, 해안에서 떨어지면 복귀하는지).
+
+
+## 멀티플레이어(레이싱 6명 방, 2026-11-29)
+
+- [ ] `npx supabase@2 db push --linked` — `20261129131806_multi_rooms.sql`(방·판·타임어택 테이블, 정산 트리거, `hall_of_fame` times, 남은 1대1 레이싱 대국 무효·환불)
+- [ ] `npx supabase@2 functions deploy multi --no-verify-jwt` — 새 함수. 시크릿은 `duel`과 같은 `PLAY_SECRET`
+- [ ] `npx supabase@2 functions deploy duel --no-verify-jwt` — 레이싱이 등록부 `duels`에서 빠졌다
+- [ ] Vercel 배포 뒤 확인: `/multi`에서 방 만들기 → 다른 계정으로 초대 링크 참가 → 둘 다 준비 → 시작 → 완주 → 결과·판돈 → 재대결. `/multi/time-attack/duel-racer`에서 bx300 완주 기록이 명예의 전당에 뜨는지

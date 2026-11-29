@@ -57,6 +57,11 @@
 .dr-result-best { margin: 0; font-size: 14px; font-weight: 600; color: var(--muted); }
 .dr-result-best .dr-match-time, .dr-result-best span { color: var(--ink); }
 .dr-result-actions { display: flex; gap: 8px; margin-top: 4px; }
+.dr-result-list { margin: 0; padding: 0 0 0 22px; display: grid; gap: 4px; min-width: 240px; font-size: 14px; font-weight: 600; }
+.dr-result-list li { display: flex; gap: 10px; justify-content: space-between; color: var(--muted); }
+.dr-result-list li.dr-result-me { color: var(--ink); font-weight: 800; }
+.dr-result-list .dr-match-time { font-variant-numeric: tabular-nums; color: var(--ink); }
+.dr-result-gold { color: var(--win-text); }
 .dr-match-time { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; margin-left: 6px; }
 
 /* ---- 위: 시간 + 가로 진행 막대 */
@@ -218,44 +223,57 @@
 .dr:fullscreen:not(.dr-touch) .dr-stage { flex: 1; aspect-ratio: auto; max-height: none; border-radius: 0; }
 .dr:fullscreen .dr-help { display: none; }
 
-/* ---- 터치 기기: 위 2/3 게임, 아래 1/3 조작 버튼. 사이트 머리글 위에 화면 전체로 띄운다 */
+/* ---- 터치 기기(카트라이더 러쉬플러스 배치, 2026-11-29): 게임이 화면 전체, 조작 버튼은 화면 위에 겹친다.
+   왼쪽 아래 방향 두 개(위에 복귀), 오른쪽 아래 큰 드리프트·그 위 니트로·왼쪽 브레이크. 가속은 자동 */
 .dr-touch {
-  position: fixed; inset: 0; z-index: 50;
-  display: grid; grid-template-rows: 2fr 1fr; gap: 0;
+  position: fixed; inset: 0; z-index: 50; display: block;
   background: var(--bg); touch-action: none;
+  --pad-arrow-w: clamp(78px, 12vw, 124px);
+  --pad-arrow-h: clamp(104px, 26vh, 150px);
+  --pad-drift: clamp(100px, 24vh, 140px);
+  --pad-l: calc(var(--dr-pad) + env(safe-area-inset-left));
+  --pad-r: calc(var(--dr-pad) + env(safe-area-inset-right));
+  --pad-b: calc(var(--dr-pad) + env(safe-area-inset-bottom));
 }
-.dr-touch .dr-stage { aspect-ratio: auto; width: 100%; height: 100%; max-height: none; border-radius: 0; }
+.dr-touch .dr-stage { position: absolute; inset: 0; aspect-ratio: auto; width: 100%; height: 100%; max-height: none; border-radius: 0; }
 .dr-touch .dr-top { right: calc(var(--dr-pad) + 200px); flex-direction: column; align-items: flex-start; gap: 6px; }
 .dr-touch .dr-progress { width: 150px; flex: none; }
 .dr-touch .dr-opp { top: calc(var(--dr-pad) + 52px); }
-.dr-corner { position: absolute; top: var(--dr-pad); right: var(--dr-pad); display: flex; gap: 6px; z-index: 2; }
+/* 속도계·니트로 게이지는 아래 가운데, 미니맵은 오른쪽 위(버튼과 겹치지 않게) */
+.dr-touch .dr-meter { left: 50%; transform: translateX(-50%); bottom: var(--pad-b); align-items: center; }
+.dr-touch .dr-speed { font-size: clamp(30px, 5vw, 46px); }
+.dr-touch .dr-minimap { top: calc(var(--dr-pad) + 40px); bottom: auto; width: clamp(80px, 12vw, 120px); }
+.dr-touch .dr-credit { display: none; }
+.dr-corner { position: absolute; top: var(--dr-pad); right: var(--dr-pad); display: flex; gap: 6px; z-index: 3; }
 .dr .dr-corner .btn { padding: 4px 10px; font-size: 13px; background: var(--dr-glass); }
 .dr-touch .dr-menu { background: var(--dr-glass-strong); }
 .dr-touch .dr-stage > .dr-cars { width: calc(100% - 2 * var(--dr-pad)); bottom: auto; top: 30%; }
-.dr-pad {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr 1.2fr;
-  grid-template-rows: 1fr 1fr 1.4fr;
-  grid-template-areas:
-    "left right nitro brake"
-    "left right drift gas"
-    "left right drift gas";
-  gap: 8px;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-  touch-action: none;
-}
+.dr-pad { position: absolute; inset: 0; z-index: 2; pointer-events: none; touch-action: none; }
 .dr-pad-btn {
-  border: 1px solid var(--fm-line); border-radius: 4px;
-  background: var(--panel); color: var(--ink); box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--bg) 40%, transparent);
-  font-size: 16px; font-weight: 800; letter-spacing: 0.02em;
-  touch-action: none; -webkit-user-select: none; user-select: none;
+  position: absolute; pointer-events: auto; display: grid; place-items: center; padding: 0;
+  border: 2px solid color-mix(in srgb, var(--ink) 28%, transparent); border-radius: 50%;
+  background: color-mix(in srgb, var(--panel) 42%, transparent); color: var(--ink);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25); backdrop-filter: blur(2px);
+  font-size: 14px; font-weight: 900; letter-spacing: 0.02em;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.dr-pad-btn:active { background: color-mix(in srgb, var(--lime) 35%, var(--panel)); box-shadow: none; }
-.dr-pad-left { grid-area: left; font-size: 34px; }
-.dr-pad-right { grid-area: right; font-size: 34px; }
-.dr-pad-nitro { grid-area: nitro; color: var(--lime); }
-.dr-pad-brake { grid-area: brake; }
-.dr-pad-drift { grid-area: drift; color: var(--lime); }
-.dr-pad-gas { grid-area: gas; background: color-mix(in srgb, var(--lime) 20%, var(--panel)); border-color: color-mix(in srgb, var(--lime) 45%, var(--fm-line)); }
+.dr-pad-btn:active { background: color-mix(in srgb, var(--lime) 38%, transparent); border-color: var(--lime); }
+.dr-pad-left, .dr-pad-right { bottom: var(--pad-b); width: var(--pad-arrow-w); height: var(--pad-arrow-h); font-size: 64px; font-weight: 400; line-height: 1; }
+.dr-pad-left { left: var(--pad-l); border-radius: 46% 22% 22% 46% / 50% 30% 30% 50%; }
+.dr-pad-right { left: calc(var(--pad-l) + var(--pad-arrow-w) + 12px); border-radius: 22% 46% 46% 22% / 30% 50% 50% 30%; }
+.dr-pad-reset { left: calc(var(--pad-l) + 6px); bottom: calc(var(--pad-b) + var(--pad-arrow-h) + 14px); width: 48px; height: 48px; font-size: 24px; }
+.dr-pad-drift {
+  right: var(--pad-r); bottom: var(--pad-b); width: var(--pad-drift); height: var(--pad-drift);
+  font-size: 20px; font-style: italic; color: var(--ink); border-width: 3px;
+}
+.dr-pad-nitro {
+  right: calc(var(--pad-r) + 14px); bottom: calc(var(--pad-b) + var(--pad-drift) + 12px); width: 68px; height: 68px;
+  color: var(--lose-text); border-color: color-mix(in srgb, var(--lose-text) 60%, transparent); font-size: 16px;
+}
+.dr-pad-brake {
+  right: calc(var(--pad-r) + var(--pad-drift) + 14px); bottom: calc(var(--pad-b) + 6px); width: 58px; height: 58px; font-size: 11px;
+}
 /* 터치 기기 메뉴: 조작 버튼이 없으니 화면 전체를 쓴다 */
 .dr-touch-menu { grid-template-rows: 1fr; }
+
+.dr-board { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }

@@ -1,6 +1,6 @@
 // 네온 시가지 (그래픽 개선 2026-11-29): 땅 높이 도로가 격자 도시를 꺾어 돈다. 도로 양옆에 건물이 빈틈 없이 붙어
 // 건물 벽이 곧 코스 벽이다(부딪힌다). 모서리는 직각 대신 반지름 약 18m로 둥글린다.
-import { edgeBoxes, simpleCourse, type Ctrl } from './build.ts'
+import { edgeBoxes, MAP_SCALE, simpleCourse, widen, type Ctrl } from './build.ts'
 import type { Course } from './types.ts'
 
 const W = 13
@@ -33,8 +33,8 @@ function build(): Course {
   const c = simpleCourse({
     id: 'neon-street',
     theme: 'neon-street',
-    ctrl: routeCtrl(),
-    targetLength: 2700,
+    ctrl: widen(routeCtrl()),
+    targetLength: 2700 * MAP_SCALE,
     walls: false,
     ground: true,
   })

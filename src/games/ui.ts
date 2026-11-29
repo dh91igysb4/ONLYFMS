@@ -106,12 +106,61 @@ export type RealtimeGameProps =
     }
 
 /** 실시간 대전 화면 등록부. 화면 코드는 레이스 화면에서만 무거운 모듈(물리·3D)을 불러온다. */
-const realtimeComponents: Record<string, ComponentType<RealtimeGameProps>> = {
-  'duel-racer': RacerGame,
-}
+const realtimeComponents: Record<string, ComponentType<RealtimeGameProps>> = {}
 
 export function getRealtimeComponent(id: string): ComponentType<RealtimeGameProps> | undefined {
   return realtimeComponents[id]
+}
+
+/** 멀티 판(2~6명) 연결: 모두에게 보내고, 받을 때 보낸 좌석을 안다. status(좌석): 그 좌석과의 연결 */
+export type MultiLink = {
+  send(data: ArrayBuffer, urgent?: boolean): void
+  onMessage(cb: (data: ArrayBuffer, fromSeat: number) => void): () => void
+  status(seat: number): 'connecting' | 'direct' | 'relay' | 'closed'
+}
+
+/** 서버가 판정한 멀티 판 결과. void: 무효(판돈 환불). ticks: 좌석별 완주 틱(미완주 null), gold: 좌석별 받은 JWD */
+export type MultiResult = { void: boolean; ticks: (number | null)[]; gold: number[] }
+
+/** 타임어택 기록 제출 결과(best: 내 최고 틱, improved: 이번이 신기록) */
+export type TimeAttackResult = { best: number; improved: boolean }
+
+/**
+ * 멀티 게임 화면 props (멀티 설계 §2.3·§2.4).
+ * practice: 혼자 달리기(타임어택). submitTime이 있으면 완주 기록을 올리고(플랫폼이 RPC), board는 코스별 1위·내 기록.
+ * match: 방 화면(MultiRoomPage)이 판 연결과 서버 판정을 넘긴다. startAt·serverNow는 서버 시각(ms).
+ */
+export type MultiGameProps =
+  | {
+      gameId: string
+      mode: 'practice'
+      onExit(): void
+      submitTime?(course: string, rev: number, ticks: number): Promise<TimeAttackResult | null>
+      board?: { course: string; top: { handle: string; ticks: number } | null; mine: number | null }[]
+    }
+  | {
+      gameId: string
+      mode: 'match'
+      onExit(): void
+      roundId: string
+      mySeat: number
+      names: string[]
+      startAt: number
+      serverNow(): number
+      link: MultiLink
+      result: MultiResult | null
+      report(r: unknown): void
+      /** 판 상태(로직 view). 레이싱은 맵·차 설정을 읽는다 */
+      view: unknown
+    }
+
+/** 멀티 게임 화면 등록부. 화면 코드는 레이스 화면에서만 무거운 모듈(물리·3D)을 불러온다. */
+const multiComponents: Record<string, ComponentType<MultiGameProps>> = {
+  'duel-racer': RacerGame,
+}
+
+export function getMultiComponent(id: string): ComponentType<MultiGameProps> | undefined {
+  return multiComponents[id]
 }
 
 /**

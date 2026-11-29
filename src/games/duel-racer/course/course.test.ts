@@ -10,10 +10,10 @@ test('road is wide enough for side-by-side contact', () => {
   for (const w of c.width) expect(w).toBeGreaterThanOrEqual(ROAD_MIN_WIDTH)
 })
 
-test('race length fits 70–90 s at 85% of top speed', () => {
+test('race length fits 140–180 s (2x map) at 85% of top speed', () => {
   const len = arcLength(c).at(-1)!
-  expect(len / (TOP_SPEED * 0.85)).toBeGreaterThanOrEqual(70)
-  expect(len / (TOP_SPEED * 0.85)).toBeLessThanOrEqual(90)
+  expect(len / (TOP_SPEED * 0.85)).toBeGreaterThanOrEqual(140)
+  expect(len / (TOP_SPEED * 0.85)).toBeLessThanOrEqual(180)
 })
 
 test('centerline points are 2–6 m apart', () => {

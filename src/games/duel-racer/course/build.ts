@@ -6,6 +6,11 @@ import type { Course, CourseBox, CourseTheme, Vec3 } from './types.ts'
 export type Ctrl = [x: number, z: number, y: number, w: number]
 
 const STEP = 4
+
+/** 4차선 배율(2026-11-29): 모든 운영 코스는 도로 폭과 길이를 이만큼 키운다(코스 모양은 그대로 확대) */
+export const MAP_SCALE = 2
+/** 제어점 폭에 배율을 곱한다 */
+export const widen = (ctrl: Ctrl[]): Ctrl[] => ctrl.map(([x, z, y, w]) => [x, z, y, w * MAP_SCALE])
 const CHECKPOINT_EVERY = 300
 
 function cr(p0: number, p1: number, p2: number, p3: number, t: number): number {

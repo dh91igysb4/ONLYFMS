@@ -1,4 +1,4 @@
-import type { DuelModule, GameModule, WorldModule } from './types.ts'
+import type { DuelModule, GameModule, MultiModule, WorldModule } from './types.ts'
 import { manifest as whoAreYaManifest } from './who-are-ya/manifest.ts'
 import { logic as whoAreYaLogic } from './who-are-ya/logic.ts'
 import { manifest as toothbrushManifest } from './toothbrush/manifest.ts'
@@ -38,11 +38,17 @@ export function getGame(id: string): GameModule | undefined {
 export const duels: DuelModule[] = [
   { manifest: yachtManifest, logic: yachtLogic },
   { manifest: tttManifest, logic: tttLogic },
-  { manifest: duelRacerManifest, logic: duelRacerLogic },
 ]
 
 export function getDuel(id: string): DuelModule | undefined {
   return duels.find((d) => d.manifest.id === id)
+}
+
+/** 멀티(방, 2~6명) 게임 등록부(멀티 설계 §2). multi Edge Function이 본다. */
+export const multis: MultiModule[] = [{ manifest: duelRacerManifest, logic: duelRacerLogic }]
+
+export function getMulti(id: string): MultiModule | undefined {
+  return multis.find((m) => m.manifest.id === id)
 }
 
 /** 지속형(world) 게임 등록부. 저장이 이어지는 게임은 solo `games`와 분리한다 (play Edge Function은 games만 본다). */

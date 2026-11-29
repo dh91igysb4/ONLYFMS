@@ -9,6 +9,8 @@ import { flat } from './flat.ts'
 
 export type { Course, CourseBox, Vec3 } from './types.ts'
 
+export { COURSE_REV } from '../constants.ts'
+
 const COURSES: Record<string, Course> = { 'neon-1': neon1, 'neon-street': street, coast, canyon, touge, flat }
 
 export function getCourse(id: string): Course {

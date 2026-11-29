@@ -26,10 +26,10 @@ test('tick count does not depend on frame chunking', () => {
 
 test('car is held during countdown', () => {
   const race = createRace(R, flatCourse())
-  expect(snapshot(race).countdown).toBe(3)
+  expect(snapshot(race).countdown).toBe(5)
   seconds(race, 1.5)
-  expect(snapshot(race).countdown).toBe(2)
-  seconds(race, 1)
+  expect(snapshot(race).countdown).toBe(4)
+  seconds(race, 3)
   expect(snapshot(race).countdown).toBe(1)
   expect(Math.abs(snapshot(race).car.speed)).toBeLessThan(0.5)
   expect(snapshot(race).tick).toBeLessThan(0)
@@ -228,4 +228,8 @@ test('after a respawn prev equals the new pose (no blending across the teleport)
   advance(race, TICK_MS, GAS)
   const s = snapshot(race)
   expect(Math.abs(s.prev.pos.z - s.car.pos.z)).toBeLessThan(1)
+})
+
+test('countdown is 5 seconds', () => {
+  expect(COUNTDOWN_TICKS).toBe(5 * TICK_HZ)
 })

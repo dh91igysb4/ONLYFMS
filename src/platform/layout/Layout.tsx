@@ -49,6 +49,7 @@ export function Layout() {
             <NavLink to="/" end>홈</NavLink>
             <NavLink to="/games">게임</NavLink>
             <NavLink to="/duel">대전</NavLink>
+            <NavLink to="/multi">멀티</NavLink>
             <NavLink to="/leaderboard">순위</NavLink>
             <NavLink to="/contests">대회</NavLink>
             <NavLink to="/suggest">제안</NavLink>

@@ -1,9 +1,9 @@
 // 레이싱 화면: 혼자 연습(설계 §5.5)과 온라인 대국(설계 §6). 물리(Rapier)·3D(Three)·레이스 코드는 여기서만 동적으로 불러온다.
 // HUD는 스냅숏을 몇 Hz로만 React 상태에 올린다(매 프레임 setState 금지). 차 그리기는 rAF 루프가 직접 한다.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
-import type { RealtimeGameProps, RealtimeResult } from '../ui.ts'
-import { CAR_IDS, CARS, COURSE_NAMES, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
-import { courseOfView, loadCar, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
+import type { MultiGameProps, MultiResult, TimeAttackResult } from '../ui.ts'
+import { CAR_IDS, CARS, COURSE_NAMES, COURSE_REV, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
+import { courseOfView, fixedCarOfView, loadCar, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
 import { resetDriftTune } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
 import type { MatchSession, MatchView } from './match.ts'
@@ -15,7 +15,7 @@ import './racer.css'
 
 type RaceMod = typeof import('./race.ts')
 type MatchMod = typeof import('./match.ts')
-type MatchProps = Extract<RealtimeGameProps, { mode: 'match' }>
+type MatchProps = Extract<MultiGameProps, { mode: 'match' }>
 const HUD_MS = 100
 
 /** 틱 → mm:ss.cc */
@@ -27,7 +27,7 @@ export function formatTicks(ticks: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(c).padStart(2, '0')}`
 }
 
-export function RacerGame(props: RealtimeGameProps) {
+export function RacerGame(props: MultiGameProps) {
   if (props.mode === 'match') return <MatchGame {...props} />
   return <PracticeGame {...props} />
 }
@@ -101,7 +101,7 @@ function useDrive(onExit: () => void, reset: () => void): Drive {
   return { keys, airKeys, airborneRef, press, release }
 }
 
-function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' }>) {
+function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { mode: 'practice' }>) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [phase, setPhase] = useState<'loading' | 'error' | 'ready'>('loading')
@@ -111,6 +111,10 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
   stageRef.current = stage
   const [hud, setHud] = useState<RaceSnapshot | null>(null)
   const [best, setBest] = useState<number | null>(null)
+  // 타임어택 기록 결과(이번 완주): 올리는 중·결과·못 올림·기록 안 남는 차
+  const [record, setRecord] = useState<'sending' | TimeAttackResult | 'error' | 'car' | null>(null)
+  const submitRef = useRef(submitTime)
+  submitRef.current = submitTime
   const [round, setRound] = useState(0)
   const [course, setCourse] = useState<PracticeCourseId>(loadPracticeCourse)
   const [touch] = useState(isTouchDevice)
@@ -194,13 +198,23 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
           const airborne = !mod.snapshot(r.race).car.grounded
           if (!airborne) airKeys.current.clear()
           airborneRef.current = airborne
-          mod.advance(r.race, ms, controlsFrom(keys.current, airborne, airKeys.current))
+          mod.advance(r.race, ms, controlsFrom(keys.current, airborne, airKeys.current, touch))
         }
         const snap = mod.snapshot(r.race)
         scene?.draw(snap, r.race.acc ?? 0)
         if (snap.finishTicks !== null && !finished) {
           finished = true
           setBest((b) => (b === null ? snap.finishTicks : Math.min(b, snap.finishTicks!)))
+          const send = submitRef.current
+          const rev = COURSE_REV[course]
+          if (send && rev) {
+            // 명전 기록은 랭크 고정 차로만(내 판단, 설계 §2.4)
+            if (car !== RANKED_CAR) setRecord('car')
+            else {
+              setRecord('sending')
+              send(course, rev, snap.finishTicks).then((r) => { if (alive) setRecord(r ?? 'error') }).catch(() => { if (alive) setRecord('error') })
+            }
+          }
           setHud(snap)
         } else if (t - lastHud >= HUD_MS) {
           lastHud = t
@@ -234,12 +248,14 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
   }, [])
   const again = useCallback(() => {
     keys.current.clear()
+    setRecord(null)
     setPhase('loading')
     setStage('race')
     setRound((n) => n + 1)
   }, [])
   const toMenu = useCallback(() => {
     keys.current.clear()
+    setRecord(null)
     setPhase('loading')
     setStage('menu')
     setRound((n) => n + 1)
@@ -270,10 +286,11 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
         {phase === 'ready' && stage === 'menu' && (
           <div className="dr-menu">
             <div className="dr-menu-panel">
-              <h2 className="dr-menu-title">레이싱 연습</h2>
+              <h2 className="dr-menu-title">{submitTime ? '타임어택' : '레이싱 연습'}</h2>
               <section className="dr-menu-sec">
                 <h3>맵</h3>
                 <CoursePicker value={course} onChange={chooseCourse} />
+                {submitTime && <BoardLine course={course} board={board} />}
               </section>
               <section className="dr-menu-sec">
                 <h3>차</h3>
@@ -294,6 +311,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
                 <p className="dr-result-title">완주</p>
                 <p className="dr-result-time" data-testid="racer-result-time">{formatTicks(finishedTicks)}</p>
                 {best !== null && <p className="dr-result-best">이번 최고 <span data-testid="racer-result-best">{formatTicks(best)}</span></p>}
+                {record !== null && <p className="dr-result-best" data-testid="racer-record">{recordText(record)}</p>}
                 <div className="dr-result-actions">
                   <button type="button" className="btn btn-primary" onClick={again}>다시 달리기</button>
                   <button type="button" className="btn btn-ghost" onClick={toMenu}>메뉴로</button>
@@ -309,11 +327,10 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
       {touch && racing && (
         <>
           <div className="dr-corner">
-            <button type="button" className="btn btn-ghost" onClick={reset}>복귀</button>
             <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
             <FullscreenButton target={rootRef} inline />
           </div>
-          <TouchPad press={press} release={release} />
+          <TouchPad press={press} release={release} onReset={reset} />
         </>
       )}
       {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 방향, W/S 기울기 · R 복귀 · Esc 나가기</p>}
@@ -455,25 +472,30 @@ function CarPicker({ value, onChange, credit = false }: { value: CarId; onChange
 const MAP_SIZE = 120
 
 /** 오른쪽 아래 미니맵: 코스 모양, 내 차(라임), 상대 차 */
-function MiniMap({ course, me, opp }: { course: Course; me: { x: number; z: number }; opp: { x: number; z: number } | null }) {
+/** 상대 하나의 HUD 표시: 진행도(0..1)와 위치(지도 점) */
+type HudOpp = { seat: number; progress: number | null; pos: { x: number; z: number } | null }
+
+function MiniMap({ course, me, opps }: { course: Course; me: { x: number; z: number }; opps: HudOpp[] }) {
   const map = useMemo(() => minimapOf(course, MAP_SIZE, 10), [course])
   const [mx, my] = map.at(me)
-  const o = opp ? map.at(opp) : null
   return (
     <svg className="dr-minimap" data-testid="racer-minimap" viewBox={`0 0 ${MAP_SIZE} ${MAP_SIZE}`} aria-label="지도">
       <path className="dr-minimap-road" d={map.d} />
-      {o && <circle className="dr-minimap-opp" data-testid="racer-minimap-opp" cx={o[0]} cy={o[1]} r={4} />}
+      {opps.map((o) => {
+        if (!o.pos) return null
+        const [x, y] = map.at(o.pos)
+        return <circle key={o.seat} className="dr-minimap-opp" data-testid="racer-minimap-opp" cx={x} cy={y} r={4} />
+      })}
       <circle className="dr-minimap-me" data-testid="racer-minimap-me" cx={mx} cy={my} r={4.5} />
     </svg>
   )
 }
 
 /** 시간·진행 막대(위), 속도·니트로 게이지(왼쪽 아래), 미니맵(오른쪽 아래), 카운트다운·터보·이탈 안내(가운데). 연습과 대국 공용 */
-function RaceHud({ snap, oppProgress = null, course = null, oppPos = null }: {
+function RaceHud({ snap, course = null, opps = [] }: {
   snap: RaceSnapshot
-  oppProgress?: number | null
   course?: Course | null
-  oppPos?: { x: number; z: number } | null
+  opps?: HudOpp[]
 }) {
   const gauge = Math.max(0, Math.min(1, snap.nitro.gauge))
   const level = snap.car.drift?.level ?? 0
@@ -483,9 +505,9 @@ function RaceHud({ snap, oppProgress = null, course = null, oppPos = null }: {
         <p className="dr-time" data-testid="racer-time">{formatTicks(Math.max(0, snap.tick))}</p>
         <div className="dr-progress" aria-label="진행">
           <div className="dr-progress-fill" style={{ width: `${Math.round(snap.progress * 100)}%` }} />
-          {oppProgress !== null && (
-            <span className="dr-progress-opp" data-testid="racer-progress-opp" aria-label="상대 위치" style={{ left: `${Math.round(oppProgress * 100)}%` }} />
-          )}
+          {opps.map((o) => o.progress !== null && (
+            <span key={o.seat} className="dr-progress-opp" data-testid="racer-progress-opp" aria-label="상대 위치" style={{ left: `${Math.round(o.progress * 100)}%` }} />
+          ))}
         </div>
       </div>
       <div className="dr-meter">
@@ -494,7 +516,7 @@ function RaceHud({ snap, oppProgress = null, course = null, oppPos = null }: {
           <span className="dr-nitro-fill" data-testid="racer-nitro-fill" style={{ width: `${Math.round(gauge * 100)}%` }} />
         </div>
       </div>
-      {course?.centerline?.length ? <MiniMap course={course} me={snap.car.pos} opp={oppPos} /> : null}
+      {course?.centerline?.length ? <MiniMap course={course} me={snap.car.pos} opps={opps} /> : null}
       {snap.countdown !== null && <p key={snap.countdown} className="dr-countdown" data-testid="racer-countdown">{snap.countdown}</p>}
       {level > 0 && <p className={`dr-turbo dr-turbo-${level}`} data-testid="racer-turbo">터보 {level}</p>}
       {snap.offCourse && <p className="dr-offcourse" role="status">코스로 돌아가요</p>}
@@ -502,47 +524,66 @@ function RaceHud({ snap, oppProgress = null, course = null, oppPos = null }: {
   )
 }
 
+/** 타임어택 결과 한 줄 */
+function recordText(r: 'sending' | TimeAttackResult | 'error' | 'car'): string {
+  if (r === 'sending') return '기록 올리는 중…'
+  if (r === 'error') return '기록을 올리지 못했어요'
+  if (r === 'car') return `기록은 ${CARS[RANKED_CAR].name}로 달릴 때만 남아요`
+  return r.improved ? '신기록!' : `내 최고 ${formatTicks(r.best)}`
+}
+
+/** 메뉴의 고른 코스 기록: 1위와 내 기록 */
+function BoardLine({ course, board }: { course: string; board?: { course: string; top: { handle: string; ticks: number } | null; mine: number | null }[] }) {
+  if (!COURSE_REV[course]) return <p className="dr-board" data-testid="racer-board">이 맵은 기록이 없어요</p>
+  const b = board?.find((x) => x.course === course)
+  const top = b?.top ? `1위 ${b.top.handle} ${formatTicks(b.top.ticks)}` : '아직 기록 없음'
+  const mine = b?.mine ? ` · 내 기록 ${formatTicks(b.mine)}` : ''
+  return <p className="dr-board" data-testid="racer-board">{top}{mine}</p>
+}
+
 const LOAD_ERROR = '이 브라우저에서는 레이스를 열 수 없어요'
+/** 그릴 상대 차 칸 수(render/scene.ts OPP_MAX와 같다. scene은 레이스 화면에서만 불러오므로 값을 따로 둔다) */
+const OPP_SLOTS = 5
 /** 상대 차를 그리는 데 쓰는 HUD 갱신 간격과 같은 주기로 연결 상태도 읽는다 */
 type MatchHud = { view: MatchView; link: string }
 
-/** 결과 글: 서버 판정(result)이 있으면 그것으로, 없으면 내 기록과 기다림 */
+/** 결과 글: 서버 판정(result)이 있으면 등수표(기록·받은 JWD), 없으면 내 기록과 기다림 */
 function MatchResult({ view, result, mySeat, names, onExit }: {
   view: MatchView
-  result: RealtimeResult | null
-  mySeat: 0 | 1
-  names: [string, string]
+  result: MultiResult | null
+  mySeat: number
+  names: string[]
   onExit(): void
 }) {
-  const other = mySeat === 0 ? 1 : 0
   const time = (t: number | null | undefined) => (typeof t === 'number' && t > 0 ? formatTicks(t) : '미완주')
-  let title: string
-  let mine: number | null | undefined = view.myFinish
-  let theirs: number | null | undefined = view.oppFinish
-  if (result?.void) title = '무효가 된 대국이에요'
-  else if (result) {
-    title = result.winner === null ? '비겼어요' : result.winner === mySeat ? '이겼어요' : '졌어요'
-    if (result.scores) {
-      mine = result.scores[mySeat]
-      theirs = result.scores[other]
-    }
-  } else title = '결과를 기다리는 중…'
+  if (!result) {
+    return (
+      <div className="dr-overlay dr-result" role="status">
+        <p className="dr-result-title">결과를 기다리는 중…</p>
+        <p className="dr-result-best">{names[mySeat]} <span className="dr-match-time" data-testid="racer-my-time">{time(view.myFinish)}</span></p>
+      </div>
+    )
+  }
+  // 기록 순(미완주는 뒤)
+  const rows = names.map((name, seat) => ({ seat, name, ticks: result.ticks[seat] ?? null, gold: result.gold[seat] ?? 0 }))
+    .sort((a, b) => (a.ticks ?? Infinity) - (b.ticks ?? Infinity) || a.seat - b.seat)
   return (
     <div className="dr-overlay dr-result" role="status">
-      <p className="dr-result-title">{title}</p>
-      {!result?.void && (
-        <>
-          <p className="dr-result-best">{names[mySeat]} <span className="dr-match-time" data-testid="racer-my-time">{time(mine)}</span></p>
-          {(result || theirs !== undefined) && (
-            <p className="dr-result-best">{names[other]} <span className="dr-match-time" data-testid="racer-opp-time">{time(theirs)}</span></p>
-          )}
-        </>
+      <p className="dr-result-title">{result.void ? '무효가 된 판이에요' : '결과'}</p>
+      {!result.void && (
+        <ol className="dr-result-list" data-testid="racer-results">
+          {rows.map((r) => (
+            <li key={r.seat} className={r.seat === mySeat ? 'dr-result-me' : undefined}>
+              <span>{r.name}</span>
+              <span className="dr-match-time">{time(r.ticks)}</span>
+              {r.gold > 0 && <span className="dr-result-gold">+{r.gold.toLocaleString('ko-KR')} JWD</span>}
+            </li>
+          ))}
+        </ol>
       )}
-      {result && (
-        <div className="dr-result-actions">
-          <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
-        </div>
-      )}
+      <div className="dr-result-actions">
+        <button type="button" className="btn btn-primary" onClick={onExit}>방으로</button>
+      </div>
     </div>
   )
 }
@@ -563,22 +604,22 @@ function MatchGame(props: MatchProps) {
   const sessionRef = useRef<{ mod: MatchMod; race: RaceMod; s: MatchSession } | null>(null)
   const [mapCourse, setMapCourse] = useState<Course | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
-  // 친선은 내가 고른 차, 랭크는 두 사람 모두 RANKED_CAR(사용자 요청 2026-11-29)
-  const rated = props.rated === true
+  // 방 설정이 자유면 내가 고른 차, 고정이면 모두 그 차(사용자 요청 2026-11-29)
+  const fixed = fixedCarOfView(props.view)
   // 대국은 늘 기본 드리프트(연습 조정값을 쓰지 않는다)
   useState(() => {
     resetDriftTune()
     return 0
   })
-  const [car, setCarState] = useState<CarId>(() => (rated ? RANKED_CAR : loadCar()))
+  const [car, setCarState] = useState<CarId>(() => fixed ?? loadCar())
   // 출발 전에 차를 바꾸면 물리 성능·모델을 바꾸고 다음 hello로 상대가 안다
   const chooseCar = useCallback((id: CarId) => {
     const r = sessionRef.current
-    if (rated || !r || !r.mod.setMatchCar(r.s, id)) return
+    if (fixed || !r || !r.mod.setMatchCar(r.s, id)) return
     saveCar(id)
     setCarState(id)
     sceneRef.current?.setCarModel(id)
-  }, [rated])
+  }, [fixed])
   const nowRef = useRef(props.serverNow)
   nowRef.current = props.serverNow
   const reportRef = useRef(report)
@@ -595,7 +636,7 @@ function MatchGame(props: MatchProps) {
     let raf = 0
     let scene: Scene3D | null = null
     let lastHud = -Infinity
-    let lastOppCar: CarId | null = null
+    const lastOppCar: (CarId | null)[] = []
     let cleanupResize = () => {}
     ;(async () => {
       try {
@@ -604,7 +645,7 @@ function MatchGame(props: MatchProps) {
         ])
         const R = await rp.loadRapier()
         if (!alive) return
-        const s = mm.createMatch(R, { mySeat, startAt, link, report: (r) => reportRef.current(r), car, course })
+        const s = mm.createMatch(R, { mySeat, seats: names.length, startAt, link, report: (r) => reportRef.current(r), car, course })
         const canvas = canvasRef.current
         if (!canvas) throw new Error('canvas')
         try {
@@ -639,18 +680,22 @@ function MatchGame(props: MatchProps) {
         if (!airborne) airKeys.current.clear()
         airborneRef.current = airborne
         // 서버 시각까지 따라잡는다(대국은 프레임 상한 없음, 설계 §6.3)
-        r.mod.stepMatch(r.s, nowRef.current(), controlsFrom(keys.current, airborne, airKeys.current))
+        r.mod.stepMatch(r.s, nowRef.current(), controlsFrom(keys.current, airborne, airKeys.current, touch))
         const view = r.mod.matchView(r.s)
-        const oppCar = rated ? RANKED_CAR : view.oppCar ?? RANKED_CAR
-        if (oppCar !== lastOppCar) {
-          lastOppCar = oppCar
-          scene?.setOpponentModel(oppCar)
+        for (let i = 0; i < OPP_SLOTS; i++) {
+          const o = view.opponents[i]
+          if (!o) { scene?.setOpponent(i, null, view.alpha); continue }
+          const oc = fixed ?? o.car ?? RANKED_CAR
+          if (oc !== lastOppCar[i]) {
+            lastOppCar[i] = oc
+            scene?.setOpponentModel(i, oc)
+          }
+          scene?.setOpponent(i, o.view, view.alpha)
         }
-        scene?.setOpponent(view.opponent, view.alpha)
         scene?.draw(view.snap, view.alpha)
         if (t - lastHud >= HUD_MS || view.phase !== before.phase) {
           lastHud = t
-          setHud({ view, link: link.status() })
+          setHud({ view, link: names.some((_, seat) => seat !== mySeat && link.status(seat) === 'relay') ? 'relay' : 'ok' })
         }
         raf = requestAnimationFrame(loop)
       }
@@ -671,7 +716,6 @@ function MatchGame(props: MatchProps) {
   }, [mySeat, startAt, link, course])
 
   const view = hud?.view ?? null
-  const other = mySeat === 0 ? 1 : 0
   const done = view?.phase === 'done' || !!result
   // 판정이 나면 화면 전체 터치 배치를 풀어 플랫폼 결과 카드(판돈·레이팅·재대결)가 보이게 한다(최종 리뷰 I6)
   const full = touch && !result
@@ -701,18 +745,18 @@ function MatchGame(props: MatchProps) {
             </div>
           ) : (
             <>
-              <RaceHud snap={view.snap} oppProgress={view.oppProgress} course={mapCourse} oppPos={view.opponent?.pose.pos ?? null} />
+              <RaceHud snap={view.snap} course={mapCourse} opps={view.opponents.map((o) => ({ seat: o.seat, progress: o.progress, pos: o.view?.pose.pos ?? null }))} />
               <div className="dr-opp" aria-label="상대">
-                {view.rank !== null && <strong data-testid="racer-rank">{view.rank}위</strong>}
-                <span>{`상대 ${names[other]}`}</span>
+                {view.rank !== null && <strong data-testid="racer-rank">{view.rank}/{view.field}위</strong>}
+                <span>{`${view.field}명`}</span>
                 <span className="dr-map">{COURSE_NAMES[course]}</span>
                 {hud?.link === 'relay' && <span className="dr-warn">연결이 느려요</span>}
               </div>
               {!view.heard && (view.phase === 'waiting' || view.phase === 'countdown') && (
-                <p className="dr-wait" role="status">상대 기다리는 중</p>
+                <p className="dr-wait" role="status">다른 사람 기다리는 중</p>
               )}
-              {(view.phase === 'waiting' || view.phase === 'countdown') && (rated
-                ? <p className="dr-ranked-car">랭크 대국은 {CARS[RANKED_CAR].name} 고정</p>
+              {(view.phase === 'waiting' || view.phase === 'countdown') && (fixed
+                ? <p className="dr-ranked-car">이 방은 {CARS[fixed].name} 고정</p>
                 : <CarPicker value={car} onChange={chooseCar} />)}
               {done && <MatchResult view={view} result={result} mySeat={mySeat} names={names} onExit={onExit} />}
             </>
@@ -724,11 +768,10 @@ function MatchGame(props: MatchProps) {
       {full && phase === 'ready' && (
         <>
           <div className="dr-corner">
-            <button type="button" className="btn btn-ghost" onClick={reset}>복귀</button>
             <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
             <FullscreenButton target={rootRef} inline />
           </div>
-          <TouchPad press={press} release={release} />
+          <TouchPad press={press} release={release} onReset={reset} />
         </>
       )}
       {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 방향, W/S 기울기 · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
@@ -741,19 +784,20 @@ function isTouchDevice(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
 }
 
+/** 누르고 있는 동안만 켜지는 버튼(카트라이더 러쉬플러스 배치, 2026-11-29). 가속 버튼은 없다: 터치는 자동 가속 */
 const PAD: { code: string; label: string; text: string; area: string }[] = [
-  { code: 'ArrowLeft', label: '왼쪽', text: '◀', area: 'left' },
-  { code: 'ArrowRight', label: '오른쪽', text: '▶', area: 'right' },
-  { code: 'ShiftLeft', label: '니트로', text: '니트로', area: 'nitro' },
-  { code: 'Space', label: '드리프트', text: '드리프트', area: 'drift' },
+  { code: 'ArrowLeft', label: '왼쪽', text: '‹', area: 'left' },
+  { code: 'ArrowRight', label: '오른쪽', text: '›', area: 'right' },
   { code: 'ArrowDown', label: '브레이크', text: '브레이크', area: 'brake' },
-  { code: 'ArrowUp', label: '가속', text: '가속', area: 'gas' },
+  { code: 'ShiftLeft', label: '니트로', text: 'N₂O', area: 'nitro' },
+  { code: 'Space', label: '드리프트', text: 'DRIFT', area: 'drift' },
 ]
 
-/** 화면 아래 1/3 조작 버튼. 손가락마다 따로 누르고 뗀다(여러 개 동시에) */
-function TouchPad({ press, release }: { press(code: string): void; release(code: string): void }) {
+/** 게임 화면 위에 겹치는 조작 버튼: 왼쪽 아래 방향 두 개(위에 복귀), 오른쪽 아래 큰 드리프트, 그 위 니트로, 왼쪽 브레이크 */
+function TouchPad({ press, release, onReset }: { press(code: string): void; release(code: string): void; onReset(): void }) {
   return (
     <div className="dr-pad">
+      <button type="button" aria-label="복귀" className="dr-pad-btn dr-pad-reset" onClick={onReset} onContextMenu={(e) => e.preventDefault()}>↻</button>
       {PAD.map((b) => (
         <button
           key={b.code}

@@ -47,6 +47,12 @@ export function courseOfView(view: unknown): CourseId {
   return typeof c === 'string' && (COURSE_IDS as readonly string[]).includes(c) ? (c as CourseId) : COURSE_IDS[0]
 }
 
+/** 방 차 설정(로직 view.car): 고정 차 id, 자유면 null */
+export function fixedCarOfView(view: unknown): CarId | null {
+  const c = (view as { car?: unknown } | null)?.car
+  return typeof c === 'string' && (CAR_IDS as readonly string[]).includes(c) ? (c as CarId) : null
+}
+
 const TUNE_KEY = 'racer.driftTune'
 
 /** 옛 드리프트 조정값 저장(조정 패널은 공개 때 뺐다). null이면 지운다 */

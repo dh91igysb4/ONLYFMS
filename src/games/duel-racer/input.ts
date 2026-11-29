@@ -14,7 +14,8 @@ const DRIFT = ['Space']
 
 export const GAME_KEYS: ReadonlySet<string> = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT, ...NITRO, ...DRIFT])
 
-export function controlsFrom(down: ReadonlySet<string>, airborne = false, airKeys: ReadonlySet<string> = down): Controls {
+/** autoGas: 터치 조작(카트라이더 러쉬플러스처럼, 2026-11-29)은 늘 가속하고 브레이크를 누르는 동안만 가속을 뗀다 */
+export function controlsFrom(down: ReadonlySet<string>, airborne = false, airKeys: ReadonlySet<string> = down, autoGas = false): Controls {
   const any = (ks: string[]) => ks.some((k) => down.has(k))
   const fresh = (ks: string[]) => ks.some((k) => down.has(k) && airKeys.has(k))
   const up = any(UP) ? 1 : 0
@@ -22,7 +23,7 @@ export function controlsFrom(down: ReadonlySet<string>, airborne = false, airKey
   const lr = (any(RIGHT) ? 1 : 0) - (any(LEFT) ? 1 : 0)
   return {
     ...NO_CONTROLS,
-    throttle: up,
+    throttle: autoGas ? 1 - back : up,
     brake: back,
     steer: airborne ? 0 : lr,
     nitro: any(NITRO),

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { FREE_DAILY_CAP } from './economy.ts'
-import { duels, games, getDuel, getGame, getWorld, worlds } from './index.ts'
+import { duels, games, getDuel, getGame, getMulti, getWorld, multis, worlds } from './index.ts'
 import { AVATAR_RECORD_KEY, FREE_BONUS_RECORD_KEY } from './types.ts'
 import { getWorldPreview } from './ui.ts'
 
@@ -19,7 +19,7 @@ test('every game has unique id, valid id format, and options defaults in choices
 })
 
 test('manifest shop declarations match shop options', () => {
-  for (const g of [...games, ...duels, ...worlds]) {
+  for (const g of [...games, ...duels, ...worlds, ...multis]) {
     const m = g.manifest
     const shopOpts = m.options.filter((o) => o.shop)
     if (!m.shop) {
@@ -77,7 +77,7 @@ test('hidden games match hidden_games seed in migrations', () => {
   expect(Object.keys(sqlFiles).length).toBeGreaterThan(0)
 
   const seeded = hiddenGamesFromMigrations(sqlFiles)
-  const hidden = [...games, ...duels, ...worlds].filter((g) => g.manifest.hidden).map((g) => g.manifest.id)
+  const hidden = [...games, ...duels, ...worlds, ...multis].filter((g) => g.manifest.hidden).map((g) => g.manifest.id)
   expect([...seeded].sort()).toEqual([...hidden].sort())
 })
 
@@ -105,6 +105,22 @@ test('duel prepare RPC names are lowercase letters and underscores (서버가 SQ
   for (const g of [...games, ...worlds]) expect(g.manifest.duel?.prepare).toBeUndefined()
 })
 
+test('multi modules: category multi, all modes off, 2–6 players, ids unique across all registries', () => {
+  expect(multis.map((m) => m.manifest.id)).toContain('duel-racer')
+  for (const m of multis) {
+    expect(m.manifest.category).toBe('multi')
+    expect(m.manifest.modes).toEqual({ daily: false, contest: false, free: false })
+    expect(m.manifest.multi!.maxPlayers).toBeGreaterThanOrEqual(2)
+    expect(m.manifest.multi!.maxPlayers).toBeLessThanOrEqual(6)
+    expect(getMulti(m.manifest.id)).toBe(m)
+    expect(getGame(m.manifest.id)).toBeUndefined()
+    expect(getDuel(m.manifest.id)).toBeUndefined()
+  }
+  const ids = [...games, ...duels, ...worlds, ...multis].map((g) => g.manifest.id)
+  expect(new Set(ids).size).toBe(ids.length)
+  expect(getMulti('nope')).toBeUndefined()
+})
+
 test('world modules: category world, all modes off, ids unique across all registries', () => {
   for (const w of worlds) {
     expect(w.manifest.category).toBe('world')
@@ -113,7 +129,7 @@ test('world modules: category world, all modes off, ids unique across all regist
     expect(getGame(w.manifest.id)).toBeUndefined()
     expect(getDuel(w.manifest.id)).toBeUndefined()
   }
-  const ids = [...games, ...duels, ...worlds].map((g) => g.manifest.id)
+  const ids = [...games, ...duels, ...worlds, ...multis].map((g) => g.manifest.id)
   expect(new Set(ids).size).toBe(ids.length)
   expect(getWorld('nope')).toBeUndefined()
 })
@@ -126,7 +142,7 @@ test('world modules: 지갑 계약 — legacyGold는 wallet 게임만 (설계 §
 })
 
 test('manifest records keys are unique per game', () => {
-  for (const { manifest: m } of [...games, ...duels, ...worlds]) {
+  for (const { manifest: m } of [...games, ...duels, ...worlds, ...multis]) {
     const keys = (m.records ?? []).map((r) => r.key)
     expect(new Set(keys).size, m.id).toBe(keys.length)
   }
@@ -221,13 +237,13 @@ test('game_modes match registry manifests', () => {
   const seeded = new Map(
     [...seededGameModes()].map(([id, { daily, contest, free }]) => [id, { daily, contest, free }]),
   )
-  const fromRegistry = new Map([...games, ...duels, ...worlds].map((g) => [g.manifest.id, { ...g.manifest.modes }]))
+  const fromRegistry = new Map([...games, ...duels, ...worlds, ...multis].map((g) => [g.manifest.id, { ...g.manifest.modes }]))
   expect(Object.fromEntries(seeded)).toEqual(Object.fromEntries(fromRegistry))
 })
 
 test('game_modes.score_max matches manifest scoreMax (default 10)', () => {
   const seeded = seededGameModes()
-  for (const { manifest: m } of [...games, ...duels, ...worlds]) {
+  for (const { manifest: m } of [...games, ...duels, ...worlds, ...multis]) {
     expect(seeded.get(m.id)?.scoreMax, m.id).toBe(m.scoreMax ?? 10)
   }
 })
@@ -246,13 +262,13 @@ test('scoreMax other than 10 requires a free-only score game', () => {
 
 test('game_modes gold_* matches manifest gold (없으면 0/0/0, 지갑 설계 §7.1)', () => {
   const seeded = seededGameModes()
-  for (const { manifest: m } of [...games, ...duels, ...worlds]) {
+  for (const { manifest: m } of [...games, ...duels, ...worlds, ...multis]) {
     expect(seeded.get(m.id)?.gold, m.id).toEqual(m.gold ?? NO_GOLD)
   }
 })
 
 test('manifest gold는 자유 플레이 게임에만, dailyCap = FREE_DAILY_CAP (설계 §7.3)', () => {
-  for (const { manifest: m } of [...games, ...duels, ...worlds]) {
+  for (const { manifest: m } of [...games, ...duels, ...worlds, ...multis]) {
     if (!m.gold) continue
     expect(m.modes.free, m.id).toBe(true)
     expect(m.gold.dailyCap, m.id).toBe(FREE_DAILY_CAP)
@@ -325,7 +341,7 @@ test('shop_items in migrations match manifest shop.items (설계 §7.2)', () => 
     eager: true,
   }) as Record<string, string>
   const fromRegistry = Object.fromEntries(
-    [...games, ...duels, ...worlds]
+    [...games, ...duels, ...worlds, ...multis]
       .filter((g) => g.manifest.shop)
       .map((g) => [g.manifest.id, Object.fromEntries(g.manifest.shop!.items.map((i) => [i.id, i.price]))]),
   )

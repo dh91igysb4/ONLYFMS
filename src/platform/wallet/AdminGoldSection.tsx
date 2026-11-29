@@ -21,6 +21,9 @@ export const REASON_LABEL: Record<LedgerReason, string> = {
   contest_refund: '참가비 환불',
   admin: '관리자 조정',
   shop: '상점',
+  multi_stake: '멀티 판돈',
+  multi_payout: '멀티 판돈 획득',
+  multi_refund: '멀티 판돈 환불',
 }
 
 const ADJUST_ERRORS: Record<string, string> = {

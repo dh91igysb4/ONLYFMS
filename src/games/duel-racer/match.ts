@@ -30,17 +30,20 @@ const GLIDE_SNAP = 5
 /** 상대 앞바퀴 각 어림: 축거(m)와 최대 각(rad) */
 const WHEELBASE_VIS = 2.6
 const STEER_VIS_MAX = 0.5
-/** 출발 칸: 중심선에서 옆으로 */
-const GRID_SIDE = 3
+/** 출발 칸: 한 줄로 옆에 선다. 칸 사이(m), 도로 가장자리에서 남길 여유(m) */
+const GRID_GAP = 6
+const GRID_EDGE = 2
 
-/** 플랫폼 실시간 연결(RealtimeLink)에서 쓰는 부분 */
+/** 플랫폼 실시간 연결(멀티 메시)에서 쓰는 부분. from: 보낸 사람 좌석 */
 export type LinkLike = {
   send(data: ArrayBuffer, urgent?: boolean): void
-  onMessage(cb: (data: ArrayBuffer) => void): () => void
+  onMessage(cb: (data: ArrayBuffer, from: number) => void): () => void
 }
 
 export type MatchOpts = {
-  mySeat: 0 | 1
+  mySeat: number
+  /** 출발 인원(좌석 0..seats-1) */
+  seats: number
   /** 출발 시각(서버 시각 ms) */
   startAt: number
   link: LinkLike
@@ -57,62 +60,80 @@ export type OppView = { pose: Pose; prev: Pose; fresh: boolean; speed: number; s
 
 export type MatchPhase = 'waiting' | 'countdown' | 'racing' | 'done' | 'version_mismatch'
 
+type StatePacketRef = object | null
+
+/** 한 상대(좌석)의 유령과 아는 것 */
+export type Peer = {
+  seat: number
+  opp: Opponent
+  /** 알려 준 로직 버전·차(모르면 null) */
+  version: number | null
+  car: CarId | null
+  heard: boolean
+  /** 완주 틱. undefined = 아직 모름, null = 미완주 */
+  finish: number | null | undefined
+  view: OppView | null
+  /** 그리기 전용: 그린 위치 - 실제 유령 위치(패킷 보정 때 생겨 줄어든다) */
+  glide: { x: number; y: number; z: number }
+  glideFor: StatePacketRef
+  /** 코스에서 위치를 찾을 때 쓰는 단서(그 상대 쪽 진행 점) */
+  hint: number
+}
+
 export type MatchSession = {
   race: Race
-  opp: Opponent
+  /** 상대 좌석마다 */
+  peers: Map<number, Peer>
   opts: MatchOpts
   version: number
   unsub: () => void
-  /** 상대가 알려 준 로직 버전(모르면 null) */
-  peerVersion: number | null
-  /** 상대가 알려 준 차(모르면 null) */
-  peerCar: CarId | null
   lastLateHello: number
-  /** 상대에게서 무엇이든 받았는지 */
-  heard: boolean
-  /** 상대 완주 틱. undefined = 아직 모름, null = 미완주 */
-  oppFinish: number | null | undefined
   /** 내 완주 틱. undefined = 달리는 중, null = 미완주 */
   myFinish: number | null | undefined
   /** 내가 끝난 서버 시각 */
   doneAt: number | null
   reported: boolean
-  /** 출발 전 상대와 화면 버전이 달라 멈췄다(둘 다 멈추고 무효로 보고) */
+  /** 출발 전 누군가와 화면 버전이 달라 멈췄다(모두 멈추고 무효로 보고) */
   mismatch: boolean
   /** 멈춘 이유가 내 화면이 옛 버전이라서(새로고침할 쪽) */
   stale: boolean
   lastSlot: number
   lastUrgent: number
-  oppView: OppView | null
   /** 서버 시각이 지금 틱과 다음 틱 사이 어디쯤인지(그리기 보간, 0..1) */
   alpha: number
-  /** 그리기 전용: 그린 위치 - 실제 유령 위치(패킷 보정 때 생겨 줄어든다) */
-  glide: { x: number; y: number; z: number }
-  glideFor: StatePacketRef
-  /** 상대 위치를 코스에서 찾을 때 쓰는 단서(상대 쪽 진행 점). 내 단서와 따로 둬야 겹친 구간에서 엉뚱한 곳에 붙지 않는다 */
-  oppHint: number
 }
 
-type StatePacketRef = object | null
+/** 좌석의 출발 칸 옆 거리(m, 중심선 기준). 인원이 많으면 도로 폭 안에 들게 칸 사이를 줄인다 */
+export function gridLateral(seat: number, seats: number, width: number): number {
+  if (seats <= 1) return 0
+  const gap = Math.min(GRID_GAP, (width - 2 * GRID_EDGE) / (seats - 1))
+  return (seat - (seats - 1) / 2) * gap
+}
 
 export function createMatch(R: Rapier, opts: MatchOpts): MatchSession {
   const race = createRace(R, opts.course ?? 'neon-1', CARS[opts.car])
-  // 좌석마다 출발 칸을 옆으로 비켜 세운다(같은 자리에 겹치지 않게)
   const c = race.course
   const side = sideAt(c, 0)
-  const lateral = opts.mySeat === 0 ? GRID_SIDE : -GRID_SIDE
+  const lateral = gridLateral(opts.mySeat, opts.seats, c.width[0])
   resetCar(race.car, {
     pos: { x: c.start.pos.x + side.x * lateral, y: c.start.pos.y, z: c.start.pos.z + side.z * lateral },
     yaw: c.start.yaw,
   })
   const s0 = carState(race.car)
   race.prevPose = { pos: s0.pos, quat: s0.quat }
-  const s: MatchSession = {
-    race, opp: createOpponent(race.pw), opts, version: opts.version ?? logic.version, unsub: () => {},
-    peerVersion: null, peerCar: null, lastLateHello: -Infinity, heard: false, oppFinish: undefined, myFinish: undefined, doneAt: null, reported: false,
-    mismatch: false, stale: false, lastSlot: -1, lastUrgent: -Infinity, oppView: null, alpha: 0, glide: { x: 0, y: 0, z: 0 }, glideFor: null, oppHint: 0,
+  const peers = new Map<number, Peer>()
+  for (let seat = 0; seat < opts.seats; seat++) {
+    if (seat === opts.mySeat) continue
+    peers.set(seat, {
+      seat, opp: createOpponent(race.pw), version: null, car: null, heard: false, finish: undefined, view: null,
+      glide: { x: 0, y: 0, z: 0 }, glideFor: null, hint: 0,
+    })
   }
-  s.unsub = opts.link.onMessage((d) => onPacket(s, d))
+  const s: MatchSession = {
+    race, peers, opts, version: opts.version ?? logic.version, unsub: () => {}, lastLateHello: -Infinity,
+    myFinish: undefined, doneAt: null, reported: false, mismatch: false, stale: false, lastSlot: -1, lastUrgent: -Infinity, alpha: 0,
+  }
+  s.unsub = opts.link.onMessage((d, from) => onPacket(s, d, from))
   return s
 }
 
@@ -127,22 +148,23 @@ export function setMatchCar(s: MatchSession, id: CarId): boolean {
   return true
 }
 
-function onPacket(s: MatchSession, d: ArrayBuffer): void {
+function onPacket(s: MatchSession, d: ArrayBuffer, from: number): void {
+  const peer = s.peers.get(from)
   const p = decode(d)
-  if (!p) return
-  s.heard = true
-  if (p.kind === 'state') receiveState(s.opp, p, s.race.elapsed)
-  else if (p.kind === 'finish') s.oppFinish = p.ticks
+  if (!peer || !p) return
+  peer.heard = true
+  if (p.kind === 'state') receiveState(peer.opp, p, s.race.elapsed)
+  else if (p.kind === 'finish') peer.finish = p.ticks
   else if (p.kind === 'hello') {
-    s.peerVersion = p.version
-    s.peerCar = CAR_IDS[p.car] ?? null
-    // 출발 전에만 막는다(달리는 중에 끊지 않는다). 둘 다 멈추고 무효로 보고한다(최종 리뷰 I2).
+    peer.version = p.version
+    peer.car = CAR_IDS[p.car] ?? null
+    // 출발 전에만 막는다(달리는 중에 끊지 않는다). 모두 멈추고 무효로 보고한다(최종 리뷰 I2).
     // 버전은 오르기만 하므로 낮은 쪽이 옛 화면(새로고침할 쪽)이다
     if (p.version !== s.version && s.race.elapsed <= COUNTDOWN_TICKS && !s.mismatch && s.myFinish === undefined) {
       s.mismatch = true
       s.stale = p.version > s.version
       s.reported = true
-      s.opts.report({ my: null, opp: null, met: true, abort: true })
+      s.opts.report({ my: null, seen: {}, met: true, abort: true })
     }
   }
 }
@@ -159,6 +181,21 @@ function finishRace(s: MatchSession, ticks: number | null, now: number): void {
   s.myFinish = ticks
   s.doneAt = now
   s.lastUrgent = -Infinity
+}
+
+/** 보고: 내 기록, 상대마다 알려 준 기록(모르면 null), 본 차(내 차 포함), 누구든 소식을 들었는지 */
+function reportOf(s: MatchSession): RacerReport {
+  const seen: Record<string, number | null> = {}
+  const cars: Record<string, string> = { [String(s.opts.mySeat)]: s.opts.car }
+  let heard = false
+  for (const p of s.peers.values()) {
+    seen[String(p.seat)] = p.finish ?? null
+    if (p.car) cars[String(p.seat)] = p.car
+    heard ||= p.heard
+  }
+  const r: RacerReport = { my: s.myFinish ?? null, seen, cars }
+  if (heard) r.met = true
+  return r
 }
 
 /**
@@ -183,9 +220,9 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
   if (race.elapsed === 0 && target >= LIMIT_TICKS && s.myFinish === undefined) finishRace(s, null, serverNow)
   else {
     while (race.elapsed < target) {
-      placeIt(s)
+      for (const p of s.peers.values()) placeIt(s, p)
       advance(race, TICK_MS, controls)
-      resolveContact(s.opp, race.car, race.elapsed)
+      for (const p of s.peers.values()) resolveContact(p.opp, race.car, race.elapsed)
       if (race.finishTicks !== null) finishRace(s, race.finishTicks, origin + race.elapsed * TICK_MS)
     }
     if (race.elapsed >= LIMIT_TICKS && race.finishTicks === null) finishRace(s, null, serverNow)
@@ -209,11 +246,10 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
     s.opts.link.send(helloOf(s), true)
   }
 
+  // 도착하면 바로 한 번 보고한다(먼저 들어온 쪽이 기다리다 창을 닫아도 기록이 남게, 최종 리뷰 C2)
   if (!s.reported && s.myFinish !== undefined) {
     s.reported = true
-    const r: RacerReport = { my: s.myFinish, opp: s.oppFinish ?? null }
-    if (s.heard) r.met = true
-    s.opts.report(r)
+    s.opts.report(reportOf(s))
   }
 }
 
@@ -221,17 +257,17 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
  * 유령을 이번 틱에 놓고 그릴 자세를 정한다. 충돌은 실제 위치(placeOpponent)로, 그리기는 새 패킷이 와서 위치가 바뀐
  * 만큼을 남겨 두었다가 줄여 미끄러지듯 따라가게 한다(사용자 시험: 상대 차가 끊겨 보임).
  */
-function placeIt(s: MatchSession): void {
+function placeIt(s: MatchSession, peer: Peer): void {
+  const o = peer.opp
   // 직전 유령 자리와 속도: 옛 패킷대로라면 이번 틱에 있었을 자리(새 패킷으로 바뀐 만큼만 보정으로 남긴다)
-  const before = s.opp.pos && s.opp.vel ? { x: s.opp.pos.x + s.opp.vel.x / TICK_HZ, y: s.opp.pos.y + s.opp.vel.y / TICK_HZ, z: s.opp.pos.z + s.opp.vel.z / TICK_HZ } : null
-  const p = placeOpponent(s.opp, s.race.elapsed)
+  const before = o.pos && o.vel ? { x: o.pos.x + o.vel.x / TICK_HZ, y: o.pos.y + o.vel.y / TICK_HZ, z: o.pos.z + o.vel.z / TICK_HZ } : null
+  const p = placeOpponent(o, s.race.elapsed)
   if (!p) return
   const raw = p.pose.pos
-  const g = s.glide
-  const packet = s.opp.latest?.p ?? null
-  if (packet !== s.glideFor && before) {
-    // 새 패킷: 옛 예측 자리와 새 실제 자리의 차이를 기존 보정에 더한다. 직전에 '그린' 자리와 비교하면 그 사이 한 틱
-    // 움직인 거리까지 보정으로 쌓여 톱니처럼 뒤처졌다 튄다(2026-11-29 발견)
+  const g = peer.glide
+  const packet = o.latest?.p ?? null
+  if (packet !== peer.glideFor && before) {
+    // 새 패킷: 옛 예측 자리와 새 실제 자리의 차이를 기존 보정에 더한다(2026-11-29 톱니 수정)
     const dx = before.x - raw.x
     const dy = before.y - raw.y
     const dz = before.z - raw.z
@@ -241,35 +277,36 @@ function placeIt(s: MatchSession): void {
     g.y *= GLIDE_KEEP
     g.z *= GLIDE_KEEP
   }
-  s.glideFor = packet
+  peer.glideFor = packet
   const pose: Pose = { pos: { x: raw.x + g.x, y: raw.y + g.y, z: raw.z + g.z }, quat: p.pose.quat }
-  const prev = s.oppView?.pose ?? pose
+  const prev = peer.view?.pose ?? pose
   // 바퀴 어림: 앞 방향 속도, 앞바퀴 각 = atan(yaw 각속도 × 축거 / 속도)
   const q = p.pose.quat
   const fx = 2 * (q.x * q.z + q.w * q.y)
   const fz = 1 - 2 * (q.x * q.x + q.y * q.y)
-  const speed = s.opp.vel.x * fx + s.opp.vel.z * fz
-  const w = s.opp.latest?.p.yawRate ?? 0
+  const speed = o.vel.x * fx + o.vel.z * fz
+  const w = o.latest?.p.yawRate ?? 0
   const steer = Math.max(-STEER_VIS_MAX, Math.min(STEER_VIS_MAX, Math.atan((w * WHEELBASE_VIS) / Math.max(3, Math.abs(speed)))))
-  s.oppView = { pose, prev, fresh: p.fresh, speed, steer, nitro: p.fresh && (s.opp.latest?.p.nitro ?? false) }
+  peer.view = { pose, prev, fresh: p.fresh, speed, steer, nitro: p.fresh && (o.latest?.p.nitro ?? false) }
 }
+
+/** 그릴 상대 하나: 좌석, 유령 그림, 진행도(0..1, 소식 없으면 null, 도착하면 1), 차, 완주 */
+export type OppEntry = { seat: number; view: OppView | null; progress: number | null; car: CarId | null; finish: number | null | undefined }
 
 export type MatchView = {
   phase: MatchPhase
   /** version_mismatch일 때 내 화면이 옛 버전인지 */
   stale: boolean
   snap: RaceSnapshot
-  opponent: OppView | null
-  /** 그리기 전용 순위(진행도 비교). 상대 소식이 없으면 null */
-  rank: 1 | 2 | null
+  /** 상대들(좌석 순서) */
+  opponents: OppEntry[]
+  /** 그리기 전용 순위(1부터, 진행도·완주 비교). 아무 소식이 없으면 null */
+  rank: number | null
+  /** 출발 인원 */
+  field: number
   heard: boolean
   myFinish: number | null | undefined
-  oppFinish: number | null | undefined
   alpha: number
-  /** 그리기 전용 상대 진행도(0..1, 진행 막대). 소식이 없으면 null, 상대가 도착했으면 1 */
-  oppProgress: number | null
-  /** 상대 차(모르면 null) */
-  oppCar: CarId | null
 }
 
 export function matchView(s: MatchSession): MatchView {
@@ -280,28 +317,34 @@ export function matchView(s: MatchSession): MatchView {
   else if (s.race.elapsed === 0) phase = 'waiting'
   else if (snap.countdown !== null) phase = 'countdown'
   else phase = 'racing'
-  const oppProgress = oppProgressOf(s)
-  return { phase, stale: s.stale, snap, opponent: s.oppView, oppProgress, oppCar: s.peerCar, rank: rankOf(s, snap, oppProgress), heard: s.heard, myFinish: s.myFinish, oppFinish: s.oppFinish, alpha: s.alpha }
+  const opponents = [...s.peers.values()].map((p) => ({ seat: p.seat, view: p.view, progress: progressOf(s, p), car: p.car, finish: p.finish }))
+  const heard = [...s.peers.values()].some((p) => p.heard)
+  return { phase, stale: s.stale, snap, opponents, rank: rankOf(s, snap, opponents), field: s.opts.seats, heard, myFinish: s.myFinish, alpha: s.alpha }
 }
 
-function oppProgressOf(s: MatchSession): number | null {
-  if (typeof s.oppFinish === 'number') return 1
-  if (!s.oppView) return null
+function progressOf(s: MatchSession, p: Peer): number | null {
+  if (typeof p.finish === 'number') return 1
+  if (!p.view) return null
   const c = s.race.course
   const arc = arcLength(c)
-  const p = progressAt(c, s.oppView.pose.pos, s.oppHint)
-  s.oppHint = p.index
-  return Math.min(1, Math.max(0, arc[p.index] / arc[c.finish]))
+  const q = progressAt(c, p.view.pose.pos, p.hint)
+  p.hint = q.index
+  return Math.min(1, Math.max(0, arc[q.index] / arc[c.finish]))
 }
 
-function rankOf(s: MatchSession, snap: RaceSnapshot, opp: number | null): 1 | 2 | null {
+/** 나보다 앞선 상대 수 + 1. 비교할 수 있는 상대가 하나도 없으면 null */
+function rankOf(s: MatchSession, snap: RaceSnapshot, opps: OppEntry[]): number | null {
   const mine = s.myFinish
-  const theirs = s.oppFinish
-  if (typeof mine === 'number' && typeof theirs === 'number') return mine <= theirs ? 1 : 2
-  if (typeof mine === 'number') return 1
-  if (typeof theirs === 'number') return 2
-  if (opp === null) return null
-  return snap.progress >= opp ? 1 : 2
+  let ahead = 0
+  let known = false
+  for (const o of opps) {
+    const theirs = o.finish
+    if (typeof mine === 'number' && typeof theirs === 'number') { known = true; if (theirs < mine) ahead++ }
+    else if (typeof mine === 'number') known = true
+    else if (typeof theirs === 'number') { known = true; ahead++ }
+    else if (o.progress !== null) { known = true; if (o.progress > snap.progress) ahead++ }
+  }
+  return known ? ahead + 1 : null
 }
 
 export function disposeMatch(s: MatchSession): void {

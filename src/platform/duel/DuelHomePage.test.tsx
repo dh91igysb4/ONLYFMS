@@ -76,8 +76,8 @@ test('home_create_form', async () => {
   renderHome()
   await flush()
   const game = screen.getByLabelText('게임') as HTMLSelectElement
-  // 대전 게임만 (솔로 게임은 없다). 관리자라 숨김 대전(레이싱·실시간 대전 포함)도 보인다
-  expect(Array.from(game.options).map((o) => o.textContent)).toEqual(['요트 다이스', '티키타카토', '레이싱', '숨김 대전', '실시간 대전'])
+  // 대전 게임만 (솔로 게임·멀티 게임은 없다). 관리자라 숨김 대전(실시간 대전 포함)도 보인다
+  expect(Array.from(game.options).map((o) => o.textContent)).toEqual(['요트 다이스', '티키타카토', '숨김 대전', '실시간 대전'])
   const turn = screen.getByLabelText('턴 시간') as HTMLSelectElement
   expect(Array.from(turn.options).map((o) => o.value)).toEqual(['30', '60', '90'])
   expect(turn.value).toBe('60')
@@ -366,8 +366,7 @@ test('home_practice: hidden realtime games are hidden from non-admins (public on
   admin = false
   renderHome()
   await flush()
-  // 레이싱은 공개(2026-11-29)라 칸은 있고, 숨김 시험 게임 링크만 없다
-  const panel = screen.getByRole('region', { name: '혼자 연습' })
-  expect(within(panel).queryByRole('link', { name: /실시간 대전/ })).toBeNull()
-  expect(within(panel).getByRole('link', { name: /레이싱/ }).getAttribute('href')).toBe('/duel/practice/duel-racer')
+  // 레이싱은 멀티 탭으로 옮겼다(2026-11-29). 숨김 시험 게임뿐이라 칸이 없다
+  expect(screen.queryByRole('region', { name: '혼자 연습' })).toBeNull()
+  expect(screen.queryByRole('link', { name: /레이싱/ })).toBeNull()
 })

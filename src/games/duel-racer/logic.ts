@@ -1,71 +1,91 @@
-// 1대1 레이싱 대전 로직. 레이스는 브라우저에서 실시간으로 돌고, 서버는 결과 보고(report)만 판정한다(설계 §7).
+// 레이싱 멀티 판정(로직 v9, 멀티 설계 §4). 레이스는 브라우저에서 실시간으로 돌고, 서버는 2~6명 결과 보고만 맞춘다.
 // 순수 함수만, 외부 의존 없음 (Deno 호환). three·rapier·physics/·render/·net/를 import하지 않는다.
-import type { DuelLogic, DuelResult, Seat } from '../types.ts'
-import { COURSE_IDS, RACE_SECONDS, TICK_HZ } from './constants.ts'
+import type { MultiLogic, MultiResult } from '../types.ts'
+import { CAR_IDS, COURSE_IDS, RACE_SECONDS, TICK_HZ } from './constants.ts'
 
 /**
- * 한 좌석의 보고. my: 내 완주 틱(미완주 null). opp: 상대가 알려 준 상대 완주 틱(모르면 null).
- * met: 경주 동안 상대 소식을 한 번이라도 받았다. abort: 출발 전 화면 버전이 달라 달리지 않았다.
+ * 한 좌석의 보고. my: 내 완주 틱(미완주 null). seen[좌석]: 그 좌석이 알려 준 그 좌석 완주 틱(모르면 null·없음).
+ * cars[좌석]: 경주 동안 본 그 좌석의 차(내 차 포함, 고정 차 방에서 맞춰 본다). met: 누구든 한 번이라도 소식을 받았다.
+ * abort: 출발 전 화면 버전이 달라 달리지 않았다.
  */
-export type RacerReport = { my: number | null; opp: number | null; met?: boolean; abort?: boolean }
-export type RacerState = { course: string; reports: [RacerReport | null, RacerReport | null] }
+export type RacerReport = {
+  my: number | null
+  seen: Record<string, number | null>
+  cars?: Record<string, string>
+  met?: boolean
+  abort?: boolean
+}
+/** car: 'free'(각자 고름) 또는 모두가 탈 차 id */
+export type RacerState = { course: string; car: string; reports: (RacerReport | null)[] }
+export type RacerView = { course: string; car: string; seats: number }
 
 const MAX_TICKS = RACE_SECONDS * TICK_HZ
 const validTicks = (v: unknown): v is number | null =>
   v === null || (typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= MAX_TICKS)
+const isCar = (v: unknown): v is string => typeof v === 'string' && (CAR_IDS as readonly string[]).includes(v)
 
-export const logic: DuelLogic<RacerState, never, RacerState> = {
-  version: 8,
-  init(rng, options) {
-    // 대국 만든 사람이 고른 맵, 무작위(또는 모르는 값)면 서버 난수로
+export const logic: MultiLogic<RacerState, RacerView> = {
+  version: 9,
+  init(rng, options, seats) {
+    // 방장이 고른 맵, 무작위(또는 모르는 값)면 서버 난수로
     const chosen = (COURSE_IDS as readonly string[]).includes(options.course) ? options.course : null
     const course = chosen ?? COURSE_IDS[Math.min(COURSE_IDS.length - 1, Math.floor(rng() * COURSE_IDS.length))]
-    return { course, reports: [null, null] }
+    const car = isCar(options.car) ? options.car : 'free'
+    return { course, car, reports: Array.from({ length: seats }, () => null) }
   },
-  toMove() {
-    return 0
-  },
-  apply() {
-    return { error: 'realtime_only' }
-  },
-  timeoutAction() {
-    return {} as never
-  },
-  turnNo(state) {
-    return state.reports.filter((r) => r !== null).length
-  },
-  report(state, seat: Seat, payload) {
+  report(state, seat, payload) {
+    const n = state.reports.length
+    if (!Number.isInteger(seat) || seat < 0 || seat >= n) return { error: 'bad_seat' }
     if (state.reports[seat] !== null) return { error: 'already_reported' }
     if (typeof payload !== 'object' || payload === null) return { error: 'bad_report' }
-    const q = payload as { my?: unknown; opp?: unknown; met?: unknown; abort?: unknown }
-    const opp = q.opp === undefined ? null : q.opp
+    const q = payload as { my?: unknown; seen?: unknown; cars?: unknown; met?: unknown; abort?: unknown }
     const flag = (v: unknown) => v === undefined || typeof v === 'boolean'
-    if (!validTicks(q.my) || !validTicks(opp) || !flag(q.met) || !flag(q.abort)) return { error: 'bad_report' }
-    const reports: RacerState['reports'] = [...state.reports]
-    const r: RacerReport = { my: q.my, opp }
+    const seatKey = (k: string) => /^\d$/.test(k) && Number(k) < n
+    if (!validTicks(q.my) || !flag(q.met) || !flag(q.abort)) return { error: 'bad_report' }
+    if (typeof q.seen !== 'object' || q.seen === null || Array.isArray(q.seen)) return { error: 'bad_report' }
+    const seen: Record<string, number | null> = {}
+    for (const [k, v] of Object.entries(q.seen)) {
+      if (!seatKey(k) || !validTicks(v)) return { error: 'bad_report' }
+      seen[k] = v
+    }
+    const r: RacerReport = { my: q.my, seen }
+    if (q.cars !== undefined) {
+      if (typeof q.cars !== 'object' || q.cars === null || Array.isArray(q.cars)) return { error: 'bad_report' }
+      const cars: Record<string, string> = {}
+      for (const [k, v] of Object.entries(q.cars)) {
+        if (!seatKey(k) || !isCar(v)) return { error: 'bad_report' }
+        cars[k] = v
+      }
+      r.cars = cars
+    }
     if (q.met === true) r.met = true
     if (q.abort === true) r.abort = true
+    const reports = [...state.reports]
     reports[seat] = r
     return { state: { ...state, reports } }
   },
   reportTimeout() {
-    return { my: null, opp: null }
+    return { my: null, seen: {} }
   },
-  result(state): DuelResult {
-    const [a, b] = state.reports
-    if (a === null || b === null) return { over: false }
-    // 출발 전 버전이 달라 멈춘 대국, 서로 한 번도 소식을 듣지 못한 대국(출발 전 연결 실패)은 무효(설계 §7)
-    if (a.abort || b.abort || (!a.met && !b.met)) return { over: true, winner: null, void: true }
-    // 서로 알려 준 기록이 내 기록과 다르면 판정할 수 없다(설계 §7). 모르는 쪽(null)은 건너뛴다
-    if ((b.opp !== null && b.opp !== a.my) || (a.opp !== null && a.opp !== b.my)) {
-      return { over: true, winner: null, void: true }
+  result(state): MultiResult {
+    if (state.reports.some((r) => r === null)) return { over: false }
+    const rs = state.reports as RacerReport[]
+    const VOID = { over: true, void: true } as const
+    // 출발 전 버전이 달라 멈춘 판, 아무도 서로 소식을 듣지 못한 판(출발 전 연결 실패)은 무효
+    if (rs.some((r) => r.abort) || !rs.some((r) => r.met)) return VOID
+    // 누군가 알려 준 기록이 그 사람 보고와 다르면 판정할 수 없다. 모르는 값(null·없음)은 건너뛴다
+    for (let i = 0; i < rs.length; i++) {
+      for (const [k, v] of Object.entries(rs[i].seen)) {
+        const j = Number(k)
+        if (j !== i && v !== null && v !== rs[j].my) return VOID
+      }
     }
-    if (a.my === null && b.my === null) return { over: true, winner: null, void: true }
-    const x = a.my ?? Infinity
-    const y = b.my ?? Infinity
-    return { over: true, winner: x < y ? 0 : y < x ? 1 : null, scores: [a.my ?? 0, b.my ?? 0] }
+    // 고정 차 방: 누구든 다른 차로 보였으면 무효
+    if (state.car !== 'free' && rs.some((r) => Object.values(r.cars ?? {}).some((c) => c !== state.car))) return VOID
+    if (rs.every((r) => r.my === null)) return VOID
+    return { over: true, ticks: rs.map((r) => r.my) }
   },
   view(state) {
-    return state
+    return { course: state.course, car: state.car, seats: state.reports.length }
   },
 }

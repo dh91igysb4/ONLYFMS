@@ -19,9 +19,22 @@ import { JoinPage } from '../platform/contests/JoinPage.tsx'
 import { DuelHomePage } from '../platform/duel/DuelHomePage.tsx'
 import { DuelMatchPage } from '../platform/duel/DuelMatchPage.tsx'
 import { DuelLocalPage } from '../platform/duel/DuelLocalPage.tsx'
+import { MultiHomePage } from '../platform/multi/MultiHomePage.tsx'
+import { MultiRoomPage } from '../platform/multi/MultiRoomPage.tsx'
+import { MultiJoinPage } from '../platform/multi/MultiJoinPage.tsx'
+import { TimeAttackPage } from '../platform/multi/TimeAttackPage.tsx'
+import { Navigate, useParams } from 'react-router-dom'
 import { DuelPracticePage } from '../platform/duel/DuelPracticePage.tsx'
+import { getMulti } from '../games/index.ts'
 import { WorldPage } from '../platform/world/WorldPage.tsx'
 import { DuelJoinPage } from '../platform/duel/DuelJoinPage.tsx'
+
+/** 실시간 대전 연습. 멀티로 옮긴 게임(레이싱)의 옛 주소는 타임어택으로 보낸다 */
+function PracticeMoved() {
+  const { game = '' } = useParams()
+  if (getMulti(game)) return <Navigate to={`/multi/time-attack/${game}`} replace />
+  return <DuelPracticePage />
+}
 
 export function AppRoutes() {
   return (
@@ -41,8 +54,12 @@ export function AppRoutes() {
         <Route path="/duel" element={<DuelHomePage />} />
         <Route path="/duel/join/:code" element={<DuelJoinPage />} />
         <Route path="/duel/local/:game" element={<DuelLocalPage />} />
-        <Route path="/duel/practice/:game" element={<DuelPracticePage />} />
+        <Route path="/duel/practice/:game" element={<PracticeMoved />} />
         <Route path="/duel/:id" element={<DuelMatchPage />} />
+        <Route path="/multi" element={<MultiHomePage />} />
+        <Route path="/multi/join/:code" element={<MultiJoinPage />} />
+        <Route path="/multi/time-attack/:game" element={<TimeAttackPage />} />
+        <Route path="/multi/:id" element={<MultiRoomPage />} />
         <Route path="/world/:game" element={<WorldPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/suggest" element={<SuggestPage />} />

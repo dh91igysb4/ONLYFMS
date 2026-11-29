@@ -65,8 +65,8 @@ export type Manifest = {
   options: ManifestOption[]
   /** 상점에서 파는 품목. option은 `shop: true` 옵션의 key, items는 그 choices와 같은 id 집합 */
   shop?: { option: string; items: { id: string; price: number }[] }
-  /** 생략하면 'solo'. 대전 게임은 'duel' (대전 설계 §3), 저장이 이어지는 지속형 게임은 'world' */
-  category?: 'solo' | 'duel' | 'world'
+  /** 생략하면 'solo'. 대전 게임은 'duel' (대전 설계 §3), 저장이 이어지는 지속형 게임은 'world', 여러 명 방 게임은 'multi' */
+  category?: 'solo' | 'duel' | 'world' | 'multi'
   /** 게임 목록에서 묶는 주제(`src/platform/games/sections.ts`). 생략하면 "다른 게임" */
   topic?: GameTopic
   /** 지속형(world) 게임이 남기는 기록 종류. key는 `WorldRecord.key`와 맞고 게임 안에서 유일하다 */
@@ -88,6 +88,19 @@ export type Manifest = {
     sameScreen: boolean
     prepare?: string
     realtime?: { raceSeconds: number; startDelaySec: number }
+  }
+  /**
+   * 멀티(방) 게임 설정(멀티 설계 §2): 방 최대 인원(2~6), 판 시작 뒤 출발까지(초), 경주 길이(초),
+   * 판 마감(시작부터 초, 지나면 보고 안 한 좌석은 `reportTimeout`). 화면은 `getMultiComponent`.
+   * 방 설정은 manifest `options`(맵·차 등, 플랫폼은 내용을 모른다).
+   */
+  multi?: {
+    maxPlayers: number
+    startDelaySec: number
+    raceSeconds: number
+    matchSeconds: number
+    /** 타임어택 기록(설계 §2.4): 틱 단위(초당)와 기록을 받는 코스. 명예의 전당이 코스마다 게시판을 그린다 */
+    timeAttack?: { tickHz: number; courses: { key: string; label: string }[] }
   }
   /**
    * 자유 플레이 기록을 보여 주는 방식. 생략하면 'solve'(정답·정답률·연속).
@@ -221,3 +234,25 @@ export const AVATAR_RECORD_KEY = 'avatar'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type WorldModule = { manifest: Manifest; logic: WorldLogic<any, any, any> }
+
+// ---- 멀티(방, 2~6명) 게임 계약 (멀티 설계 §2) ----
+
+/** void: 판정할 수 없는 끝(엇갈린 보고·아무도 소식을 못 들음). ticks: 좌석별 완주 틱(짧을수록 위), 미완주 null */
+export type MultiResult = { over: false } | { over: true; void: true } | { over: true; ticks: (number | null)[]; void?: undefined }
+
+export interface MultiLogic<State, View> {
+  /** 규칙을 바꿀 때마다 1씩 올린다 */
+  version: number
+  /** seats: 출발 인원(좌석 0..seats-1) */
+  init(rng: () => number, options: Record<string, string>, seats: number): State
+  /** 좌석의 결과 보고. 같은 좌석의 두 번째 보고는 거절한다 */
+  report(state: State, seat: number, payload: unknown): { state: State } | { error: string }
+  /** 마감까지 보고하지 않은 좌석 대신 넣을 보고 */
+  reportTimeout(state: State, seat: number): unknown
+  result(state: State): MultiResult
+  /** 화면에 보내는 값(멤버 누구나 본다) */
+  view(state: State): View
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type MultiModule = { manifest: Manifest; logic: MultiLogic<any, any> }

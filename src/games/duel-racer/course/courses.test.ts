@@ -1,7 +1,7 @@
 // 모든 운영 코스가 지켜야 할 형식(neon-1 전용 시험은 course.test.ts)
 import { expect, test } from 'vitest'
 import { COURSE_IDS, COURSE_NAMES, ROAD_MIN_WIDTH, TOP_SPEED } from '../constants.ts'
-import { arcLength, getCourse } from './index.ts'
+import { arcLength, COURSE_REV, getCourse } from './index.ts'
 import { buildRoad } from './road.ts'
 
 test('there are five courses with Korean names and distinct themes', () => {
@@ -22,7 +22,7 @@ function radiusAt(c: ReturnType<typeof getCourse>, i: number): number {
   return t < 1e-6 ? Infinity : len / t
 }
 
-test('touge is the hard map: corners most of the way, no long straight, narrow road, never crosses itself', () => {
+test('touge is the hard map: corners most of the way, no long straight, 4 lanes, never crosses itself (2x scale)', () => {
   const c = getCourse('touge')
   const n = c.centerline.length
   const s = arcLength(c)
@@ -32,27 +32,32 @@ test('touge is the hard map: corners most of the way, no long straight, narrow r
   for (let i = 1; i < n; i++) {
     const r = radiusAt(c, i)
     const ds = s[i] - s[i - 1]
-    if (r < 60) cornerLen += ds
-    straight = r > 300 ? straight + ds : 0
+    if (r < 120) cornerLen += ds
+    straight = r > 600 ? straight + ds : 0
     longest = Math.max(longest, straight)
   }
   expect(cornerLen / s[n - 1]).toBeGreaterThan(0.45)
-  expect(longest).toBeLessThan(260)
-  for (const w of c.width) expect(w).toBeLessThanOrEqual(11)
-  // 급한 헤어핀(반지름 25m 아래)이 6개 넘게
+  expect(longest).toBeLessThan(520)
+  for (const w of c.width) expect(w).toBeLessThanOrEqual(22)
+  // 급한 헤어핀(반지름 50m 아래)이 6개 넘게
   let pins = 0
   for (let i = 0; i < n; i += 1) {
-    if (radiusAt(c, i) < 25) { pins++; i += 15 }
+    if (radiusAt(c, i) < 50) { pins++; i += 30 }
   }
   expect(pins).toBeGreaterThanOrEqual(6)
-  for (let i = 0; i < n; i += 2) for (let j = i + 40; j < n; j += 2) {
+  for (let i = 0; i < n; i += 2) for (let j = i + 80; j < n; j += 2) {
     const a = c.centerline[i], b = c.centerline[j]
-    expect(Math.hypot(a.x - b.x, a.z - b.z), `${i}~${j}`).toBeGreaterThan((c.width[i] + c.width[j]) / 2 + 6)
+    expect(Math.hypot(a.x - b.x, a.z - b.z), `${i}~${j}`).toBeGreaterThan((c.width[i] + c.width[j]) / 2 + 12)
   }
 })
 
 for (const id of COURSE_IDS) {
   const c = getCourse(id)
+
+  test(`${id}: 4 lanes (≥ 20 m) and has a course rev`, () => {
+    for (const w of c.width) expect(w).toBeGreaterThanOrEqual(20)
+    expect(COURSE_REV[id]).toBeGreaterThanOrEqual(1)
+  })
 
   test(`${id}: id, widths, spacing`, () => {
     expect(c.id).toBe(id)
@@ -66,10 +71,10 @@ for (const id of COURSE_IDS) {
   })
 
   // 고난도 맵(touge)은 굽이가 기록을 정한다: 길이 대신 자동 운전 기록(drive.test.ts)으로 본다
-  test.skipIf(id === 'touge')(`${id}: race length is 55–95 s at 85% of top speed`, () => {
+  test.skipIf(id === 'touge')(`${id}: race length is 110–190 s at 85% of top speed (2x maps)`, () => {
     const t = arcLength(c).at(-1)! / (TOP_SPEED * 0.85)
-    expect(t).toBeGreaterThanOrEqual(55)
-    expect(t).toBeLessThanOrEqual(95)
+    expect(t).toBeGreaterThanOrEqual(110)
+    expect(t).toBeLessThanOrEqual(190)
   })
 
   test(`${id}: checkpoints every ≤400 m and before the finish`, () => {

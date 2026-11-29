@@ -12,7 +12,7 @@ import type { Rapier } from './physics/rapier.ts'
 import { createWorld, type PhysWorld } from './physics/world.ts'
 
 /** 3·2·1 (틱) */
-export const COUNTDOWN_TICKS = 3 * TICK_HZ
+export const COUNTDOWN_TICKS = 5 * TICK_HZ
 const DT = 1 / TICK_HZ
 const STUCK_TICKS = STUCK_SECONDS * TICK_HZ
 /**
