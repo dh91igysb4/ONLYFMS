@@ -46,8 +46,8 @@ function beats(a: number[], b: number[]): boolean {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i]
   return false
 }
-/** 폭이 width인 화면에서 theme.css가 el에 주는 display(!important·구체성·순서로 이긴 규칙). jsdom은 미디어 쿼리를 계산하지 않아 직접 고른다 */
-function cascadeDisplay(el: Element, width: number): string | undefined {
+/** 폭이 width인 화면에서 theme.css가 el에 주는 prop 값(!important·구체성·순서로 이긴 규칙). jsdom은 미디어 쿼리를 계산하지 않아 직접 고른다 */
+function cascadeValue(el: Element, width: number, prop: string): string | undefined {
   const style = document.createElement('style')
   style.textContent = css
   document.head.append(style)
@@ -59,11 +59,11 @@ function cascadeDisplay(el: Element, width: number): string | undefined {
       if (r.media && r.cssRules) { if (mediaMatches(r.media.mediaText, width)) visit(r.cssRules); continue }
       if (!r.selectorText || !r.style) continue
       order++
-      const value = r.style.getPropertyValue('display')
+      const value = r.style.getPropertyValue(prop)
       if (!value) continue
       const specs = r.selectorText.split(',').filter((sel) => { try { return el.matches(sel) } catch { return false } }).map(specificity)
       if (specs.length === 0) continue
-      const rank = [r.style.getPropertyPriority('display') === 'important' ? 1 : 0, Math.max(...specs), order]
+      const rank = [r.style.getPropertyPriority(prop) === 'important' ? 1 : 0, Math.max(...specs), order]
       if (!best || beats(rank, best.rank)) best = { rank, value }
     }
   }
@@ -108,21 +108,36 @@ describe('fm contrast', () => {
     expect(flat(walletCss)).toMatch(/@media \(max-width: 430px\) \{[^}]*\.wallet-badge-label \{ display: none; \}/)
   })
 
-  it('폰(≤430px)에서는 머리글 밸리 버튼이 실제로 숨는다: 같은 버튼의 .btn display를 이긴다', () => {
-    // 폰에서는 머리글 밸리 버튼을 빼고(홈의 밸리 판이 같은 입구) 잔액이 잘리지 않게 한다. 클래스는 컴포넌트 원문에서 읽는다
+  describe('머리글 밸리 버튼: 같은 버튼의 .btn·.btn-sm 값을 실제로 이긴다', () => {
+    // 클래스는 컴포넌트 원문에서 읽는다
     const className = valleySrc.match(/className="([^"]*\bvalley-btn\b[^"]*)"/)![1]
-    expect(className.split(' ')).toContain('btn')
-    const a = document.createElement('a')
-    a.className = className
-    document.body.append(a)
-    try {
-      expect(cascadeDisplay(a, 390)).toBe('none')
-      expect(cascadeDisplay(a, 430)).toBe('none')
-      expect(cascadeDisplay(a, 431)).toBe('inline-flex')
-      expect(cascadeDisplay(a, 1280)).toBe('inline-flex')
-    } finally {
-      a.remove()
+    const withButton = (check: (a: HTMLAnchorElement) => void) => {
+      const a = document.createElement('a')
+      a.className = className
+      document.body.append(a)
+      try { check(a) } finally { a.remove() }
     }
+
+    it('버튼은 .btn .btn-sm이기도 하다(덮일 수 있는 규칙이 있다)', () => {
+      expect(className.split(' ')).toEqual(expect.arrayContaining(['btn', 'btn-sm', 'valley-btn']))
+    })
+
+    it('폰(≤430px)에서는 숨는다: 홈의 밸리 판이 같은 입구이고 잔액이 잘리지 않게', () => withButton((a) => {
+      expect(cascadeValue(a, 390, 'display')).toBe('none')
+      expect(cascadeValue(a, 430, 'display')).toBe('none')
+      expect(cascadeValue(a, 431, 'display')).toBe('inline-flex')
+      expect(cascadeValue(a, 1280, 'display')).toBe('inline-flex')
+    }))
+
+    it('보일 때 크기는 .valley-btn 값(머리글용으로 .btn-sm보다 작게)', () => withButton((a) => {
+      for (const width of [431, 1280]) {
+        expect(cascadeValue(a, width, 'min-height')).toBe('32px')
+        expect(cascadeValue(a, width, 'padding-left')).toBe('10px')
+        expect(cascadeValue(a, width, 'padding-right')).toBe('10px')
+        expect(cascadeValue(a, width, 'font-size')).toBe('13px')
+        expect(cascadeValue(a, width, 'gap')).toBe('4px')
+      }
+    }))
   })
 
   it('버튼 글자는 가운데: 링크로 된 .btn도 가로·세로 가운데, 밑줄 없음', () => {
