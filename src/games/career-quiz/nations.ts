@@ -102,6 +102,7 @@ export const NATIONS: Record<string, [iso: string, nameKo: string]> = {
   Q25230: ["gg","건지 행정관 관할구"],
   Q25279: ["cw","퀴라소"],
   Q25305: ["vg","영국령 버진아일랜드"],
+  Q25396: ["","보네르섬"],
   Q258: ["za","남아프리카 공화국"],
   Q26: ["gb-nir","북아일랜드"],
   Q262: ["dz","알제리"],

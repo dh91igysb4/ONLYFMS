@@ -79,7 +79,7 @@ function asMode(v: string | undefined): Mode {
 }
 
 export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
-  version: 2,
+  version: 3,
 
   pickPuzzle(rng, options) {
     const tier = asTier(options.tier)

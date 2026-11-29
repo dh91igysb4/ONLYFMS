@@ -61,7 +61,7 @@
 
 ## 4. 문제 명단
 
-`data/football/manual/career_quiz.csv` (`player_id,tier,name`), 778명. 쉬움 490명, 보통 169명, 어려움 119명(2026-11-29 재조정: 최근에, 빅클럽에서, 많이 뛴 선수일수록 쉽게). 포지션이 `players.csv`에 없으면 `manual/career_quiz_positions.csv`(`player_id,position`)로 채운다. 문제마다 국적과 포지션이 있어야 생성기가 통과한다.
+`data/football/manual/career_quiz.csv` (`player_id,tier,name`), 780명. 쉬움 492명, 보통 169명, 어려움 119명(2026-11-29 재조정: 최근에, 빅클럽에서, 많이 뛴 선수일수록 쉽게, 11-30 DB 재수집 반영). 포지션이 `players.csv`에 없으면 `manual/career_quiz_positions.csv`(`player_id,position`)로 채운다. 문제마다 국적과 포지션이 있어야 생성기가 통과한다.
 
 고른 기준(2026-11-25, main `908c232` 데이터):
 
