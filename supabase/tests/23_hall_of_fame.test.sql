@@ -1,4 +1,4 @@
--- 명예의 전당 (마을회관 설계 §4): hall_of_fame(p_avatar_game) → { records, free, duel }.
+-- 명예의 전당 (마을회관 설계 §4): hall_of_fame(p_avatar_game) → { records, free, duel, times }.
 -- 테스트 게임: 월드 기록 hw-a(공개)·hw-hid(숨김), 자유 플레이 hf-a, 대전 hd-a. 아바타 원천 게임 hw-a.
 begin;
 select plan(22);
@@ -32,7 +32,7 @@ select ok(has_function_privilege('authenticated', 'public.hall_of_fame(text)', '
 -- ---------------------------------------------------------------- 데이터 없음
 set local role authenticated;
 set local request.jwt.claims = :'U1';
-select is(public.hall_of_fame('hw-a'), '{"records": [], "free": [], "duel": []}'::jsonb, '데이터 없으면 세 배열 모두 []');
+select is(public.hall_of_fame('hw-a'), '{"records": [], "free": [], "duel": [], "times": []}'::jsonb, '데이터 없으면 네 배열 모두 []');
 reset role;
 
 -- ---------------------------------------------------------------- 데이터
