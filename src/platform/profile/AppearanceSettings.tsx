@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { ApiError, errorMessage, rpc } from '../../lib/api.ts'
 import { PALETTES, PALETTE_IDS, isAppearance, isPaletteId } from '../../app/palettes.ts'
 import type { Appearance } from '../../app/palettes.ts'
@@ -6,7 +7,7 @@ import { applyAppearance, resolveMode } from '../../app/appearance.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 
 const APPEARANCE_LABEL: Record<Appearance, string> = {
-  system: '시스템 설정 따르기',
+  system: '시스템 설정',
   light: '라이트',
   dark: '다크',
 }
@@ -42,9 +43,9 @@ export function AppearanceSettings() {
     }
   }
 
-  const dot = (color: string) => (
-    <span aria-hidden="true" style={{ display: 'inline-block', width: 14, height: 14, borderRadius: '50%', background: color, marginLeft: 4, boxSizing: 'border-box', border: '1px solid var(--card)' }} />
-  )
+  // 미리보기 색 칸(theme.css .choice-swatch). 테두리가 글자색 반투명이라 칸 색이 지금 화면 판과 같아도 보인다.
+  const dot = (color: string) => <span className="choice-swatch" style={{ background: color }} />
+
 
   return (
     <section className="stack" aria-labelledby={titleId}>
@@ -52,27 +53,32 @@ export function AppearanceSettings() {
       {error && <p className="form-error" role="alert">{error}</p>}
 
       <fieldset className="field">
-        <legend>화면 모드</legend>
-        {APPEARANCE_ORDER.map((a) => (
-          <label key={a} className="radio">
-            <input type="radio" name="appearance" value={a} checked={appearance === a} disabled={saving}
-              onChange={() => change(palette, a)} /> {APPEARANCE_LABEL[a]}
-          </label>
-        ))}
+        <legend style={{ fontWeight: 700 }}>화면 모드</legend>
+        <div className="switch" style={{ '--n': APPEARANCE_ORDER.length, '--i': Math.max(0, APPEARANCE_ORDER.indexOf(appearance as Appearance)) } as CSSProperties}>
+          <span className="switch-thumb" aria-hidden="true" />
+          {APPEARANCE_ORDER.map((a) => (
+            <label key={a}>
+              <input type="radio" name="appearance" value={a} checked={appearance === a} disabled={saving}
+                onChange={() => change(palette, a)} />{APPEARANCE_LABEL[a]}
+            </label>
+          ))}
+        </div>
       </fieldset>
 
       <fieldset className="field">
-        <legend>팔레트</legend>
-        {PALETTE_IDS.map((id) => {
-          const t = PALETTES[id][mode]
-          return (
-            <label key={id} className="radio">
-              <input type="radio" name="palette" value={id} checked={palette === id} disabled={saving}
-                onChange={() => change(id, appearance)} /> {PALETTES[id].name}
-              {dot(t.bg)}{dot(t.panel)}{dot(t.lime)}
-            </label>
-          )
-        })}
+        <legend style={{ fontWeight: 700 }}>팔레트</legend>
+        <div className="choice-grid">
+          {PALETTE_IDS.map((id) => {
+            const t = PALETTES[id][mode]
+            return (
+              <label key={id} className="choice">
+                <input type="radio" name="palette" value={id} checked={palette === id} disabled={saving}
+                  onChange={() => change(id, appearance)} />{PALETTES[id].name}
+                <span className="choice-swatches" aria-hidden="true">{dot(t.bg)}{dot(t.panel)}{dot(t.lime)}</span>
+              </label>
+            )
+          })}
+        </div>
       </fieldset>
 
     </section>
