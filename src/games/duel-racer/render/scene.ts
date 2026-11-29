@@ -4,12 +4,11 @@ import {
   AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
   DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial,
   DataTexture, IcosahedronGeometry, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Object3D, PerspectiveCamera,
-  PlaneGeometry, PMREMGenerator, Points, PointsMaterial, Quaternion, RepeatWrapping, Scene, SphereGeometry, Texture, Vector3,
+  PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Texture, Vector3,
   WebGLRenderer, type WebGLProgramParametersWithUniforms,
 } from 'three'
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { CAR_HALF } from '../constants.ts'
+import { CAR_HALF, CARS, type CarId } from '../constants.ts'
 import { buildRoad, sideAt } from '../course/road.ts'
 import type { Course } from '../course/types.ts'
 import { quatYPR } from '../physics/world.ts'
@@ -18,28 +17,27 @@ import { chaseCamera, type CamPose } from './camera.ts'
 import { cityBlocks } from './city.ts'
 import { curbSpots, finishGate, lampSpots, pillarSpots, sceneryOpts, scenerySpots, shouldSkid, signSpots } from './props.ts'
 import { THEMES } from './themes.ts'
+import { createFlames, emitFlames, flameColor, flameSize, stepFlames } from './flames.ts'
 
 /**
  * 상대 차(온라인 대국). prev → pose를 alpha로 보간한다. fresh가 아니면(소식 끊김) 반투명.
  * speed(앞 방향 m/s)·steer(앞바퀴 각, 왼쪽 +)는 바퀴 그리기용 어림값
  */
-export type OpponentDraw = { pose: Pose; prev: Pose; fresh: boolean; speed?: number; steer?: number }
+export type OpponentDraw = { pose: Pose; prev: Pose; fresh: boolean; speed?: number; steer?: number; nitro?: boolean }
 
 export type Scene3D = {
   draw(snap: RaceSnapshot, alpha: number): void
   /** 다음 draw에 그릴 상대 차. null이면 숨김 */
   setOpponent(o: OpponentDraw | null, alpha: number): void
-  /** 내 차 색(#rrggbb) */
-  setCarColor(hex: string): void
-  /** 상대 차 색(#rrggbb) */
-  setOpponentColor(hex: string): void
+  /** 내 차 모델 */
+  setCarModel(id: CarId): void
+  /** 상대 차 모델 */
+  setOpponentModel(id: CarId): void
   resize(w: number, h: number, dpr: number): void
   dispose(): void
 }
 
 const MAX_DPR = 2
-/** GT-R 모델(scripts/racer-car/build_car.py가 만든다) */
-const CAR_MODEL_URL = '/racer/car.glb'
 /** 차 몸체 원점에서 본 땅 높이(m): 바퀴 고정점 -0.3, 늘어진 서스펜션·바퀴 반지름을 뺀 어림값 */
 const GROUND_Y = -0.9
 /** 모델 바퀴 반지름(m, 굴리는 속도) */
@@ -353,18 +351,19 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     const so = sceneryOpts(course)
     if (so) {
       const spots = scenerySpots(course, so)
-      if (course.theme === 'coast') {
+      if (course.theme === 'coast' || course.theme === 'alpine') {
         const trunks = inst(g(new CylinderGeometry(0.25, 0.4, 1, 6)), m(new MeshLambertMaterial({ color: '#5a3a24' })), spots.length)
         const leafGeo = g(new ConeGeometry(1, 1, 8))
         const leafMat = m(new MeshLambertMaterial({ color: '#ffffff' }))
         const leaves = inst(leafGeo, leafMat, spots.length * 3)
-        const mounds = inst(g(new SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), m(new MeshLambertMaterial({ color: '#d9c08a' })), spots.length)
+        const mounds = inst(g(new SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), m(new MeshLambertMaterial({ color: course.theme === 'coast' ? '#d9c08a' : '#5a4632' })), spots.length)
         const c = new Color()
         spots.forEach((sp, i) => {
           const h = 13 * sp.scale
           tmp.rotation.set(0, sp.yaw, 0)
-          tmp.position.set(sp.pos.x, sp.pos.y + 0.5, sp.pos.z)
-          tmp.scale.set(5 * sp.scale, 1.6, 5 * sp.scale)
+          // 해안은 바다 위 모래 둔덕, 산길은 풀밭에 묻힌 작은 흙더미
+          tmp.position.set(sp.pos.x, sp.pos.y + (course.theme === 'coast' ? 0.5 : -0.3), sp.pos.z)
+          tmp.scale.set((course.theme === 'coast' ? 5 : 1.6) * sp.scale, course.theme === 'coast' ? 1.6 : 0.6, (course.theme === 'coast' ? 5 : 1.6) * sp.scale)
           tmp.updateMatrix()
           mounds.setMatrixAt(i, tmp.matrix)
           tmp.position.set(sp.pos.x, sp.pos.y + h * 0.3, sp.pos.z)
@@ -466,22 +465,23 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       }
     })
     scene.add(towers, bands)
-  } else if (course.theme === 'coast' || course.theme === 'canyon') {
+  } else if (course.theme === 'coast' || course.theme === 'canyon' || course.theme === 'alpine') {
     const n = 46
-    const hills = inst(course.theme === 'coast' ? g(new ConeGeometry(1, 1, 7)) : unit, m(new MeshLambertMaterial({ color: '#ffffff' })), n)
+    const cones = course.theme !== 'canyon'
+    const hills = inst(cones ? g(new ConeGeometry(1, 1, 7)) : unit, m(new MeshLambertMaterial({ color: '#ffffff' })), n)
     const span = Math.max(x1 - x0, z1 - z0) / 2 + 350
     const c = new Color()
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rnd() * 0.1
       const r = span + rnd() * 250
-      const h = course.theme === 'coast' ? 90 + rnd() * 160 : 40 + rnd() * 90
-      const w = course.theme === 'coast' ? 120 + rnd() * 160 : 80 + rnd() * 140
+      const h = cones ? 90 + rnd() * 160 : 40 + rnd() * 90
+      const w = cones ? 120 + rnd() * 160 : 80 + rnd() * 140
       tmp.position.set(cx + Math.cos(a) * r, minY - theme.floor.drop + h / 2, cz + Math.sin(a) * r)
       tmp.rotation.set(0, rnd() * Math.PI, 0)
       tmp.scale.set(w, h, w * (0.6 + rnd() * 0.6))
       tmp.updateMatrix()
       hills.setMatrixAt(i, tmp.matrix)
-      hills.setColorAt(i, c.set(course.theme === 'coast' ? '#3e4a6e' : '#c0784a').offsetHSL(0, 0, (rnd() - 0.5) * 0.1))
+      hills.setColorAt(i, c.set(course.theme === 'coast' ? '#3e4a6e' : course.theme === 'alpine' ? '#5f6f78' : '#c0784a').offsetHSL(0, 0, (rnd() - 0.5) * 0.1))
     }
     scene.add(hills)
   }
@@ -522,42 +522,54 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     scene.add(poles, heads, pools, armsL, bases)
   }
 
-  // ---- 차: 처음엔 상자 차로 그리고, GT-R 모델(public/racer/car.glb)을 받으면 바꾼다. 못 받으면 상자 차 그대로
-  type CarMat = MeshLambertMaterial | MeshStandardMaterial
+  // ---- 차: 고른 차 모델(public/racer/cars/<id>.glb, 2026-11-29). 받기 전에는 상자 차, 못 받으면 상자 차 그대로
   type Rig = {
     root: Group
     placeholder: Group
-    paint: CarMat[]
+    model: Object3D | null
+    /** 지금 보이는(또는 받는 중인) 차 */
+    id: CarId | null
     /** 반투명용(상대 차): 이 차의 재질 전부 */
-    mats: CarMat[]
+    mats: MeshLambertMaterial[]
     wheels: { fl: Object3D | null; fr: Object3D | null; rl: Object3D | null; rr: Object3D | null }
     spin: number
-    color: string
+    /** 배기구(차 로컬, 차 몸체 원점 기준)와 지난 프레임 월드 자리(불꽃을 프레임 사이에 고르게 뿌린다) */
+    pipes: Vector3[]
+    lastPipes: Vector3[] | null
+    /** 배기구 끝 푸른 불꽃 심 */
+    cores: Mesh[]
   }
-  const placeholderBody = (color: string) => {
+  const placeholderBody = () => {
     const grp = new Group()
-    const paint = m(new MeshLambertMaterial({ color }))
-    const body = new Mesh(g(new BoxGeometry(CAR_HALF.x * 2, CAR_HALF.y * 1.2, CAR_HALF.z * 2)), paint)
+    const body = new Mesh(g(new BoxGeometry(CAR_HALF.x * 2, CAR_HALF.y * 1.2, CAR_HALF.z * 2)), m(new MeshLambertMaterial({ color: '#8a93a6' })))
     body.position.y = -0.1
     const cabin = new Mesh(g(new BoxGeometry(CAR_HALF.x * 1.6, CAR_HALF.y * 0.9, CAR_HALF.z * 0.9)), m(new MeshLambertMaterial({ color: '#1a1030' })))
     cabin.position.set(0, CAR_HALF.y * 0.5, -0.2)
     grp.add(body, cabin)
-    const wheelGeo = g(new CylinderGeometry(0.35, 0.35, 0.3, 14))
-    const wheelMat = m(new MeshLambertMaterial({ color: '#0b0b10' }))
-    for (const [x, z] of [[0.95, 1.45], [-0.95, 1.45], [0.95, -1.45], [-0.95, -1.45]]) {
-      const w = new Mesh(wheelGeo, wheelMat)
-      w.rotation.z = Math.PI / 2
-      w.position.set(x, -0.5, z)
-      grp.add(w)
-    }
-    return { grp, paint }
+    return grp
   }
-  const makeRig = (color: string): Rig => {
+  const coreGeo = g(new ConeGeometry(0.13, 0.9, 10))
+  const coreMat = m(new MeshBasicMaterial({ color: '#9fd2ff', transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false }))
+  const makeRig = (): Rig => {
     const root = new Group()
-    const ph = placeholderBody(color)
-    root.add(ph.grp)
+    const placeholder = placeholderBody()
+    root.add(placeholder)
     scene.add(root)
-    return { root, placeholder: ph.grp, paint: [ph.paint], mats: [ph.paint], wheels: { fl: null, fr: null, rl: null, rr: null }, spin: 0, color }
+    return { root, placeholder, model: null, id: null, mats: [], wheels: { fl: null, fr: null, rl: null, rr: null }, spin: 0, pipes: [], lastPipes: null, cores: [] }
+  }
+  /** 배기구 자리와 푸른 심을 차에 맞춘다 */
+  const placePipes = (r: Rig, id: CarId) => {
+    for (const c of r.cores) r.root.remove(c)
+    r.pipes = CARS[id].exhaust.map(([x, y, z]) => new Vector3(x, y + GROUND_Y, z))
+    r.cores = r.pipes.map((p) => {
+      const c = new Mesh(coreGeo, coreMat)
+      c.rotation.x = -Math.PI / 2
+      c.position.set(p.x, p.y, p.z - 0.4)
+      c.visible = false
+      r.root.add(c)
+      return c
+    })
+    r.lastPipes = null
   }
   // 차 밑 그림자(바닥에 붙은 어두운 타원)
   const shadowGeo = g(new CircleGeometry(1, 20))
@@ -570,115 +582,89 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     sh.renderOrder = 1
     root.add(sh)
   }
-  const mine = makeRig('#d7263d')
+  const mine = makeRig()
   const car = mine.root
   dressCar(car)
-  const flameMat = m(new MeshBasicMaterial({ color: '#ffb02e', transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false }))
-  const flames: Mesh[] = []
-  for (const x of [0.5, -0.5]) {
-    const f = new Mesh(g(new ConeGeometry(0.22, 1.4, 10)), flameMat)
-    f.rotation.x = -Math.PI / 2
-    f.position.set(x, GROUND_Y + 0.45, -CAR_HALF.z - 0.7)
-    car.add(f)
-    flames.push(f)
-  }
-  const other = makeRig('#8a93a6')
+  const other = makeRig()
   const opp = other.root
   dressCar(opp)
   opp.visible = false
 
-  const paintRig = (r: Rig, color: string) => {
-    r.color = color
-    for (const mat of r.paint) mat.color.set(color)
-  }
-
-  // 차 칠·유리·크롬만 반사(방 환경 맵, 한 번 굽는다). 나머지는 장면과 같은 램버트
-  let envTex: Texture | null = null
-  try {
-    const pmrem = new PMREMGenerator(renderer)
-    const room = new RoomEnvironment()
-    envTex = pmrem.fromScene(room, 0.04).texture
-    room.dispose()
-    pmrem.dispose()
-  } catch {
-    envTex = null
-  }
-  const envK = theme.stars ? 0.55 : 1
-  const shinyOf = (src: Material): MeshStandardMaterial | null => {
-    if (!envTex) return null
-    const std = src as MeshStandardMaterial
-    const base = { envMap: envTex, envMapIntensity: envK, side: DoubleSide }
-    let mat: MeshStandardMaterial | null = null
-    if (src.name === 'paint') mat = new MeshStandardMaterial({ ...base, color: '#ffffff', metalness: 0.55, roughness: 0.28 })
-    else if (src.name === 'glass') mat = new MeshStandardMaterial({ ...base, color: '#1a1d24', metalness: 0.2, roughness: 0.05, transparent: true, opacity: 0.7 })
-    else if (src.name === 'chrome' || src.name === 'rul33' || src.name === 'gray') mat = new MeshStandardMaterial({ ...base, color: std.color?.getHex() ?? 0xcccccc, metalness: 1, roughness: 0.25 })
-    if (mat) mat.name = src.name
-    return mat
-  }
-  /** 모델 재질을 장면과 같은 램버트로(가볍고 조명이 통일된다). 꼬리등·전조등은 조금 스스로 빛나게 */
-  const lambertOf = (src: Material): CarMat => {
-    const shiny = shinyOf(src)
-    if (shiny) return shiny
+  /** 모델 재질을 장면과 같은 램버트로(가볍고 조명이 통일된다). PS1풍 텍스처는 픽셀이 보이게 */
+  const lambertOf = (src: Material): MeshLambertMaterial => {
     const std = src as MeshStandardMaterial
     const mat = new MeshLambertMaterial({
       color: std.color ? std.color.clone() : new Color('#888888'),
-      transparent: std.transparent,
-      opacity: std.opacity,
+      map: std.map ?? null,
+      alphaTest: std.alphaTest || (std.map ? 0.5 : 0),
       side: DoubleSide,
     })
+    if (mat.map) {
+      mat.map.magFilter = NearestFilter
+      mat.map.needsUpdate = true
+    }
     mat.name = src.name
-    if (/^r[lr]33$/.test(src.name)) mat.emissive.set(theme.stars ? '#c00010' : '#5a0008')
-    if (/^sig33F/.test(src.name)) mat.emissive.set(theme.stars ? '#d8d0b0' : '#3a3a3a')
-    // 금속(크롬) 재질은 환경 반사가 없으면 검게 보이므로 밝은 회색으로
-    if (std.metalness > 0.9 && std.color && std.color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.5) mat.color.set('#c9ced8')
     return mat
   }
+  // 차마다 한 번만 받는다(내 차·상대 차가 같은 원본을 복제해 쓴다)
+  const templates = new Map<CarId, Promise<Object3D>>()
   const modelGeos: BufferGeometry[] = []
-  const attachModel = (r: Rig, template: Object3D) => {
-    const model = template.clone(true)
-    const paint: CarMat[] = []
-    const mats: CarMat[] = []
-    model.traverse((o) => {
-      const mesh = o as Mesh
-      if (!mesh.isMesh) return
-      const mat = lambertOf(mesh.material as Material)
-      materials.push(mat)
-      mats.push(mat)
-      if (mat.name === 'paint') paint.push(mat)
-      mesh.material = mat
-    })
-    model.position.y = GROUND_Y
-    r.root.remove(r.placeholder)
-    r.root.add(model)
-    r.paint = paint
-    r.mats = mats
-    const w = (n: string) => {
-      const x = model.getObjectByName(n) ?? null
-      if (x) x.rotation.order = 'YXZ'
-      return x
+  const modelTex: Texture[] = []
+  const loadTemplate = (id: CarId): Promise<Object3D> => {
+    let t = templates.get(id)
+    if (!t) {
+      t = new GLTFLoader().loadAsync(`/racer/cars/${id}.glb`).then((gltf) => {
+        gltf.scene.traverse((o) => {
+          const mesh = o as Mesh
+          if (!mesh.isMesh) return
+          modelGeos.push(mesh.geometry)
+          for (const mt of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+            const map = (mt as MeshStandardMaterial).map
+            if (map) modelTex.push(map)
+          }
+        })
+        return gltf.scene
+      })
+      templates.set(id, t)
     }
-    r.wheels = { fl: w('wheel_FL'), fr: w('wheel_FR'), rl: w('wheel_RL'), rr: w('wheel_RR') }
-    paintRig(r, r.color)
-    if (r === other) applyFade()
+    return t
   }
   let disposedEarly = false
-  new GLTFLoader()
-    .loadAsync(CAR_MODEL_URL)
-    .then((gltf) => {
-      if (disposedEarly) return
-      gltf.scene.traverse((o) => {
-        const mesh = o as Mesh
-        if (mesh.isMesh) modelGeos.push(mesh.geometry)
+  const setModel = (r: Rig, id: CarId) => {
+    if (r.id === id) return
+    r.id = id
+    placePipes(r, id)
+    loadTemplate(id)
+      .then((template) => {
+        if (disposedEarly || r.id !== id) return
+        const model = template.clone(true)
+        const mats: MeshLambertMaterial[] = []
+        model.traverse((o) => {
+          const mesh = o as Mesh
+          if (!mesh.isMesh) return
+          const conv = Array.isArray(mesh.material) ? mesh.material.map(lambertOf) : lambertOf(mesh.material)
+          for (const mt of Array.isArray(conv) ? conv : [conv]) {
+            materials.push(mt)
+            mats.push(mt)
+          }
+          mesh.material = conv
+        })
+        model.position.y = GROUND_Y
+        if (r.model) r.root.remove(r.model)
+        r.root.remove(r.placeholder)
+        r.root.add(model)
+        r.model = model
+        r.mats = mats
+        const w = (n: string) => {
+          const x = model.getObjectByName(n) ?? null
+          if (x) x.rotation.order = 'YXZ'
+          return x
+        }
+        r.wheels = { fl: w('wheel_FL'), fr: w('wheel_FR'), rl: w('wheel_RL'), rr: w('wheel_RR') }
+        if (r === other) applyFade()
       })
-      attachModel(mine, gltf.scene)
-      attachModel(other, gltf.scene)
-      // 원본 재질은 쓰지 않는다
-      gltf.scene.traverse((o) => {
-        const mesh = o as Mesh
-        if (mesh.isMesh) (mesh.material as Material).dispose()
-      })
-    })
-    .catch((e) => console.warn('racer: car model failed, using the box car', e))
+      .catch((e) => console.warn('racer: car model failed, using the box car', id, e))
+  }
 
   /** 바퀴: 속도로 굴리고 앞바퀴는 조향각만큼 꺾는다 */
   const turnWheels = (r: Rig, speed: number, steer: number, dt: number) => {
@@ -689,6 +675,80 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     if (fl) fl.rotation.y = steer
     if (fr) fr.rotation.y = steer
   }
+
+  // ---- 니트로 불꽃: 배기구에서 뿜어 월드에 남는 입자(flames.ts) + 배기구 끝 푸른 심
+  const FLAME_MAX = 700
+  const flames = createFlames(FLAME_MAX)
+  const flameGeo = g(new BufferGeometry())
+  const fPos = new Float32Array(FLAME_MAX * 3)
+  const fCol = new Float32Array(FLAME_MAX * 4)
+  const fSize = new Float32Array(FLAME_MAX)
+  flameGeo.setAttribute('position', new BufferAttribute(fPos, 3))
+  flameGeo.setAttribute('color4', new BufferAttribute(fCol, 4))
+  flameGeo.setAttribute('size', new BufferAttribute(fSize, 1))
+  const flameMat = m(new ShaderMaterial({
+    uniforms: { scale: { value: 400 } },
+    vertexShader: `attribute vec4 color4; attribute float size; uniform float scale; varying vec4 vC;
+      void main() { vC = color4; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * scale / max(0.1, -mv.z); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec4 vC;
+      void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vC.a * 0.85; if (a < 0.01) discard; gl_FragColor = vec4(vC.rgb * a, a); }`,
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  }))
+  const flamePts = new Points(flameGeo, flameMat)
+  flamePts.frustumCulled = false
+  flamePts.renderOrder = 2
+  scene.add(flamePts)
+  const pipeW = new Vector3()
+  const backW = new Vector3()
+  const carVelW = new Vector3()
+  /** 이번 프레임 불꽃: 분사 중이면 배기구가 지나간 선을 따라 뿌린다 */
+  const flameRig = (r: Rig, burning: boolean, vel: { x: number; y: number; z: number }) => {
+    const flick = 0.75 + Math.random() * 0.5
+    for (const c of r.cores) {
+      c.visible = burning
+      c.scale.set(1, flick, 1)
+    }
+    if (!burning || !r.root.visible) {
+      r.lastPipes = null
+      return
+    }
+    backW.set(0, 0, -1).applyQuaternion(r.root.quaternion)
+    carVelW.set(vel.x, vel.y, vel.z)
+    const now = r.pipes.map((p) => p.clone().applyMatrix4(r.root.matrixWorld))
+    now.forEach((to, k) => {
+      const from = r.lastPipes?.[k] ?? to
+      const n = Math.min(12, 3 + Math.ceil(from.distanceTo(to) / 0.35))
+      emitFlames(flames, from, to, backW, carVelW, n, Math.random)
+    })
+    r.lastPipes = now
+    void pipeW
+  }
+  const drawFlames = (dt: number) => {
+    stepFlames(flames, dt)
+    for (let i = 0; i < FLAME_MAX; i++) {
+      const life = flames.life[i]
+      const t = life > 0 ? flames.age[i] / life : 1
+      if (t >= 1) {
+        fCol[i * 4 + 3] = 0
+        fSize[i] = 0
+        continue
+      }
+      fPos[i * 3] = flames.pos[i * 3]
+      fPos[i * 3 + 1] = flames.pos[i * 3 + 1]
+      fPos[i * 3 + 2] = flames.pos[i * 3 + 2]
+      const c = flameColor(t)
+      fCol.set(c, i * 4)
+      fSize[i] = 0.8 * flameSize(t)
+    }
+    flameGeo.getAttribute('position').needsUpdate = true
+    flameGeo.getAttribute('color4').needsUpdate = true
+    flameGeo.getAttribute('size').needsUpdate = true
+  }
+  const oppVel = { x: 0, y: 0, z: 0 }
+  let oppNitro = false
+  const oppLastPos = new Vector3()
 
   const oppPrev = new Vector3()
   const oppCur = new Vector3()
@@ -702,7 +762,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     for (const mat of other.mats) {
       mat.transparent = !oppFresh || mat.opacity < 0.99
       if (!oppFresh) mat.opacity = Math.min(mat.opacity, 0.35)
-      else if (mat.name !== 'glass') mat.opacity = 1
+      else mat.opacity = 1
       mat.needsUpdate = true
     }
   }
@@ -718,11 +778,16 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     oppCur.set(o.pose.pos.x, o.pose.pos.y, o.pose.pos.z)
     oppPrevQ.set(o.prev.quat.x, o.prev.quat.y, o.prev.quat.z, o.prev.quat.w)
     oppCurQ.set(o.pose.quat.x, o.pose.quat.y, o.pose.quat.z, o.pose.quat.w)
+    oppLastPos.copy(opp.position)
     opp.position.lerpVectors(oppPrev, oppCur, a)
     opp.quaternion.slerpQuaternions(oppPrevQ, oppCurQ, a)
     const now = performance.now()
     const dt = oppLastNow === 0 ? 1 / 60 : Math.min(0.1, (now - oppLastNow) / 1000)
     oppLastNow = now
+    oppVel.x = (opp.position.x - oppLastPos.x) / dt
+    oppVel.y = (opp.position.y - oppLastPos.y) / dt
+    oppVel.z = (opp.position.z - oppLastPos.z) / dt
+    oppNitro = o.nitro === true
     turnWheels(other, o.speed ?? 0, o.steer ?? 0, dt)
     oppSkid.speed = o.speed ?? 0
     oppSkid.slipDeg = Math.abs(o.steer ?? 0) > 0.35 ? 20 : 0
@@ -800,21 +865,19 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     const a = Math.min(1, Math.max(0, alpha))
     car.position.lerpVectors(prevPos, curPos, a)
     car.quaternion.slerpQuaternions(prevQ, curQ, a)
-    const flick = 0.8 + Math.random() * 0.4
-    for (const f of flames) {
-      f.visible = snap.nitro.burning
-      f.scale.set(1, flick, 1)
-    }
     const now = performance.now()
     const dt = lastNow === 0 ? 1 / 60 : Math.min(0.1, (now - lastNow) / 1000)
     lastNow = now
     turnWheels(mine, s.speed, s.steer ?? 0, dt)
     car.updateMatrixWorld()
     skid(myTrack, car, s, dt)
+    flameRig(mine, snap.nitro.burning, s.vel)
     if (opp.visible) {
       opp.updateMatrixWorld()
       skid(oppTrack, opp, oppSkid, dt)
     }
+    flameRig(other, opp.visible && oppNitro, oppVel)
+    drawFlames(dt)
     cam = chaseCamera(cam, { pos: car.position, quat: car.quaternion, vel: s.vel }, dt)
     camera.position.set(cam.pos.x, cam.pos.y, cam.pos.z)
     camera.lookAt(cam.look.x, cam.look.y, cam.look.z)
@@ -833,6 +896,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     renderer.setSize(w, h, false)
     camera.aspect = w / Math.max(1, h)
     camera.updateProjectionMatrix()
+    // 입자 크기(m) → 픽셀: 화면 높이 절반 / tan(시야각/2)
+    flameMat.uniforms.scale.value = (h * Math.min(dpr || 1, MAX_DPR) * 0.5) / Math.tan((camera.fov * Math.PI) / 360)
   }
 
   let disposed = false
@@ -841,19 +906,19 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     disposed = true
     disposedEarly = true
     for (const x of modelGeos) x.dispose()
+    for (const x of modelTex) x.dispose()
     for (const x of instanced) x.dispose()
     for (const x of geometries) x.dispose()
     for (const x of materials) x.dispose()
     checker.tex.dispose()
-    envTex?.dispose()
     renderer.dispose()
   }
 
   return {
     draw,
     setOpponent,
-    setCarColor: (hex) => paintRig(mine, hex),
-    setOpponentColor: (hex) => paintRig(other, hex),
+    setCarModel: (id) => setModel(mine, id),
+    setOpponentModel: (id) => setModel(other, id),
     resize,
     dispose,
   }

@@ -34,7 +34,7 @@ function build(): Course {
     id: 'neon-street',
     theme: 'neon-street',
     ctrl: routeCtrl(),
-    targetLength: 2700,
+    targetLength: 5400,
     walls: false,
     ground: true,
   })

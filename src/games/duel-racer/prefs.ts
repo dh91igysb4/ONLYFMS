@@ -1,27 +1,25 @@
-// 내 차 색 번호를 이 브라우저에 기억한다(화면 전용). 저장소를 못 쓰면 기본 색(0)
-import { CAR_COLORS, COURSE_IDS, type CourseId } from './constants.ts'
+// 화면 전용 기억(이 브라우저): 고른 차, 연습 맵. 저장소를 못 쓰면 기본값
+import { CAR_IDS, COURSE_IDS, RANKED_CAR, type CarId, type CourseId } from './constants.ts'
 
-const KEY = 'racer.carColor'
+const CAR_KEY = 'racer.car'
 
-export function loadCarColor(): number {
+/** 마지막으로 고른 차(없으면 랭크 차) */
+export function loadCar(): CarId {
   try {
-    const n = Number(localStorage.getItem(KEY))
-    return Number.isInteger(n) && n >= 0 && n < CAR_COLORS.length ? n : 0
+    const v = localStorage.getItem(CAR_KEY)
+    return (CAR_IDS as readonly string[]).includes(v ?? '') ? (v as CarId) : RANKED_CAR
   } catch {
-    return 0
+    return RANKED_CAR
   }
 }
 
-export function saveCarColor(i: number): void {
+export function saveCar(id: CarId): void {
   try {
-    localStorage.setItem(KEY, String(i))
+    localStorage.setItem(CAR_KEY, id)
   } catch {
     /* 저장 못 하면 이번만 쓴다 */
   }
 }
-
-export const colorHex = (i: number | null | undefined, fallback: string): string =>
-  i !== null && i !== undefined && i >= 0 && i < CAR_COLORS.length ? CAR_COLORS[i].hex : fallback
 
 const COURSE_KEY = 'racer.course'
 

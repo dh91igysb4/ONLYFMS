@@ -1,7 +1,7 @@
 // 레이스 세션 (레이싱 설계 §5.4, §6.3): 고정 60Hz 틱, 카운트다운, 진행도·체크포인트, 복귀, 도착.
 // 기록은 출발 뒤 물리 틱 수다. advance는 받은 시간을 모두 틱으로 돌린다. 연습 화면(RacerGame)은 프레임당 250ms까지만
 // 넘겨서 탭을 숨기면 레이스가 멈춘다. 2단계 대국 화면은 서버 시각 기준 경과로 따라잡아야 한다(설계 §6.3, 2단계 차단 사항).
-import { FALL_Y, STUCK_SECONDS, TICK_HZ } from './constants.ts'
+import { FALL_Y, STUCK_SECONDS, TICK_HZ, type CarSpec } from './constants.ts'
 import { arcLength, getCourse, progressAt } from './course/index.ts'
 import { tangentAt } from './course/road.ts'
 import type { Course } from './course/types.ts'
@@ -55,10 +55,10 @@ function poseAt(c: Course, i: number) {
   return { pos: { x: p.x, y: p.y + 1.2, z: p.z }, yaw: Math.atan2(t.x, t.z) }
 }
 
-export function createRace(R: Rapier, course: string | Course): Race {
+export function createRace(R: Rapier, course: string | Course, spec?: CarSpec): Race {
   const c = typeof course === 'string' ? getCourse(course) : course
   const pw = createWorld(R, c)
-  const car = createCar(pw, c.start)
+  const car = createCar(pw, c.start, 0, spec)
   const s0 = carState(car)
   return {
     prevPose: { pos: s0.pos, quat: s0.quat },

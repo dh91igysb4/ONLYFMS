@@ -13,9 +13,11 @@ const h = vi.hoisted(() => ({
   view: null as unknown as Record<string, unknown>,
   stepped: [] as number[],
   matchOpts: null as unknown as Record<string, unknown> | null,
-  carColors: [] as string[],
+  carModels: [] as string[],
   courses: [] as string[],
-  oppColors: [] as (string | null)[],
+  oppModels: [] as string[],
+  raceSpecs: [] as unknown[],
+  matchCars: [] as string[],
 }))
 const baseSnap = (): Snap => ({
   tick: -180, countdown: 3, progress: 0, finishTicks: null,
@@ -30,7 +32,7 @@ vi.mock('./physics/rapier.ts', () => ({
   },
 }))
 vi.mock('./race.ts', () => ({
-  createRace: (_R: unknown, course: string) => { h.races++; h.courses.push(course); return { acc: 0, course: {} } },
+  createRace: (_R: unknown, course: string, spec?: unknown) => { h.races++; h.courses.push(course); h.raceSpecs.push(spec); return { acc: 0, course: {}, car: { spec } } },
   advance: (_r: unknown, _ms: number, c: Controls) => { h.advanced.push(c) },
   snapshot: () => h.snap,
   requestReset: () => { h.resets++ },
@@ -41,8 +43,8 @@ vi.mock('./render/scene.ts', () => ({
     if (h.sceneFail) throw new Error('webgl')
     return {
       draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {},
-      setCarColor: (c: string) => { h.carColors.push(c) },
-      setOpponentColor: (c: string | null) => { h.oppColors.push(c) },
+      setCarModel: (c: string) => { h.carModels.push(c) },
+      setOpponentModel: (c: string) => { h.oppModels.push(c) },
     }
   },
 }))
@@ -50,17 +52,18 @@ vi.mock('./match.ts', () => ({
   createMatch: (_R: unknown, o: Record<string, unknown>) => { h.matchOpts = o; return { race: { acc: 0 } } },
   stepMatch: (_s: unknown, now: number) => { h.stepped.push(now) },
   matchView: () => h.view,
+  setMatchCar: (_s: unknown, id: string) => { h.matchCars.push(id); return true },
   disposeMatch: () => {},
 }))
 
 import { RacerGame } from './RacerGame.tsx'
-import { CAR_COLORS } from './constants.ts'
+import { CARS, RANKED_CAR } from './constants.ts'
 import type { RealtimeResult } from '../ui.ts'
 import type { RealtimeLink } from '../../platform/duel/realtime/peer.ts'
 
 function matchViewOf(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    phase: 'waiting', stale: false, snap: baseSnap(), opponent: null, rank: null, oppProgress: null, oppColor: null, heard: false, myFinish: undefined, oppFinish: undefined,
+    phase: 'waiting', stale: false, snap: baseSnap(), opponent: null, rank: null, oppProgress: null, oppCar: null, heard: false, myFinish: undefined, oppFinish: undefined,
     alpha: 0, ...over,
   }
 }
@@ -89,8 +92,10 @@ beforeEach(() => {
   h.view = matchViewOf()
   h.stepped = []
   h.matchOpts = null
-  h.carColors = []
-  h.oppColors = []
+  h.carModels = []
+  h.oppModels = []
+  h.raceSpecs = []
+  h.matchCars = []
   h.courses = []
   localStorage.clear()
   onExit.mockReset()
@@ -111,13 +116,13 @@ async function start() {
   await frame()
 }
 
-test('practice opens on a menu (map, car color, 레이스 시작); the race only runs after starting', async () => {
+test('practice opens on a menu (map, car, 레이스 시작); the race only runs after starting', async () => {
   mount()
   expect(screen.getByText('불러오는 중…')).toBeTruthy()
   await loaded()
   expect(screen.getByRole('button', { name: '레이스 시작' })).toBeTruthy()
   expect(screen.getByRole('group', { name: '맵' })).toBeTruthy()
-  expect(screen.getByRole('group', { name: '차 색' })).toBeTruthy()
+  expect(screen.getByRole('group', { name: '차' })).toBeTruthy()
   expect(screen.queryByTestId('racer-countdown')).toBeNull()
   await frame()
   expect(h.advanced).toEqual([])
@@ -301,11 +306,11 @@ describe('match mode', () => {
   } as unknown as RealtimeLink
   const report = vi.fn()
   let serverTime = 1_000_000
-  const mountMatch = (result: RealtimeResult | null = null) =>
+  const mountMatch = (result: RealtimeResult | null = null, rated = false) =>
     render(
       <RacerGame
         gameId="duel-racer" mode="match" onExit={onExit} matchId="m1" mySeat={0} names={['kane', 'son']}
-        startAt={1_005_000} serverNow={() => serverTime} link={link} result={result} report={report} view={{ course: 'coast' }}
+        startAt={1_005_000} serverNow={() => serverTime} link={link} result={result} report={report} view={{ course: 'coast' }} rated={rated}
       />,
     )
   beforeEach(() => { linkStatus = 'direct'; statusCbs.length = 0; report.mockReset(); serverTime = 1_000_000 })
@@ -337,20 +342,36 @@ describe('match mode', () => {
     r.unmount()
   })
 
-  test('my saved color goes into the session; the opponent color from hello paints the opponent; picker only before the start', async () => {
-    localStorage.setItem('racer.carColor', '3')
+  test('friendly: my saved car goes into the session, I can change it before the start, the opponent car from hello is drawn', async () => {
+    localStorage.setItem('racer.car', 'charger')
     const r = mountMatch()
     await loaded()
-    expect(h.matchOpts).toMatchObject({ color: 3 })
-    expect(h.carColors.at(-1)).toBe(CAR_COLORS[3].hex)
-    expect(screen.getByRole('button', { name: `차 색 ${CAR_COLORS[1].name}` })).toBeTruthy()
-    h.view = matchViewOf({ phase: 'countdown', heard: true, oppColor: 5, snap: { ...baseSnap(), countdown: 2 } })
+    expect(h.matchOpts).toMatchObject({ car: 'charger' })
+    expect(h.carModels.at(-1)).toBe('charger')
+    fireEvent.click(screen.getByRole('button', { name: `차 ${CARS.rmx.name}` }))
+    expect(h.matchCars.at(-1)).toBe('rmx')
+    expect(h.carModels.at(-1)).toBe('rmx')
+    h.view = matchViewOf({ phase: 'countdown', heard: true, oppCar: 'p993', snap: { ...baseSnap(), countdown: 2 } })
     await frame()
-    expect(h.oppColors.at(-1)).toBe(CAR_COLORS[5].hex)
-    h.view = matchViewOf({ phase: 'racing', heard: true, oppColor: 5, snap: { ...baseSnap(), countdown: null, tick: 100 } })
+    expect(h.oppModels.at(-1)).toBe('p993')
+    h.view = matchViewOf({ phase: 'racing', heard: true, oppCar: 'p993', snap: { ...baseSnap(), countdown: null, tick: 100 } })
     await frame()
-    expect(screen.queryByRole('button', { name: `차 색 ${CAR_COLORS[1].name}` })).toBeNull()
-    expect(screen.getByText('차 모델: Black Snow (CC BY 4.0)')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: `차 ${CARS.rmx.name}` })).toBeNull()
+    r.unmount()
+  })
+
+  test('ranked: both drive the fixed ranked car and there is no car picker', async () => {
+    localStorage.setItem('racer.car', 'charger')
+    const r = mountMatch(null, true)
+    await loaded()
+    expect(h.matchOpts).toMatchObject({ car: RANKED_CAR })
+    expect(h.carModels.at(-1)).toBe(RANKED_CAR)
+    expect(screen.queryByRole('group', { name: '차' })).toBeNull()
+    expect(screen.getByText(`랭크 대국은 ${CARS[RANKED_CAR].name} 고정`)).toBeTruthy()
+    // 상대가 다른 차를 알려 와도 랭크는 고정 차로 그린다
+    h.view = matchViewOf({ phase: 'countdown', heard: true, oppCar: 'p993', snap: { ...baseSnap(), countdown: 2 } })
+    await frame()
+    expect(h.oppModels.at(-1)).toBe(RANKED_CAR)
     r.unmount()
   })
 
@@ -419,21 +440,25 @@ describe('match mode', () => {
   })
 })
 
-// ---------------------------------------------------------------- 차 색·원작자 표기
-test('practice: the color picker paints my car and remembers the choice; the model credit is shown', async () => {
+// ---------------------------------------------------------------- 차 고르기·원작자 표기
+test('practice: the car picker swaps the model and physics, remembers the choice, shows stats and the model credit', async () => {
   const r = mount()
   await loaded()
-  expect(screen.getByText('차 모델: Black Snow (CC BY 4.0)')).toBeTruthy()
-  expect(h.carColors.at(-1)).toBe(CAR_COLORS[0].hex)
-  fireEvent.click(screen.getByRole('button', { name: `차 색 ${CAR_COLORS[2].name}` }))
-  expect(h.carColors.at(-1)).toBe(CAR_COLORS[2].hex)
-  expect(screen.getByRole('button', { name: `차 색 ${CAR_COLORS[2].name}` }).getAttribute('aria-pressed')).toBe('true')
+  expect(h.carModels.at(-1)).toBe(RANKED_CAR)
+  expect(screen.getAllByRole('button', { name: /^차 / })).toHaveLength(7)
+  fireEvent.click(screen.getByRole('button', { name: `차 ${CARS.aristocrat.name}` }))
+  await frame()
+  expect(screen.getByRole('button', { name: `차 ${CARS.aristocrat.name}` }).getAttribute('aria-pressed')).toBe('true')
+  expect(h.raceSpecs.at(-1)).toBe(CARS.aristocrat)
+  expect(h.carModels.at(-1)).toBe('aristocrat')
+  expect(screen.getByText(CARS.aristocrat.blurb)).toBeTruthy()
+  expect(screen.getByText(`차 모델: ${CARS.aristocrat.credit}`)).toBeTruthy()
   r.unmount()
-  // 다시 열면 고른 색으로
-  h.carColors = []
+  // 다시 열면 고른 차로
+  h.carModels = []
   mount()
   await loaded()
-  expect(h.carColors.at(-1)).toBe(CAR_COLORS[2].hex)
+  expect(h.carModels.at(-1)).toBe('aristocrat')
 })
 
 test('practice: the map picker restarts the race on the chosen map and remembers it', async () => {

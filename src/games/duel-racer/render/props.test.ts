@@ -55,7 +55,7 @@ test('curbs line the edges only on bends, alternating colors', () => {
 })
 
 test('roadside scenery (trees, cacti) keeps off the road and out of buildings and rocks', () => {
-  for (const id of ['coast', 'canyon'] as const) {
+  for (const id of ['coast', 'canyon', 'touge'] as const) {
     const c = getCourse(id)
     const o = sceneryOpts(c)!
     expect(o).toBeTruthy()

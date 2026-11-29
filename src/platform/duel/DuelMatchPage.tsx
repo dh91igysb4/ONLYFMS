@@ -206,6 +206,7 @@ function RealtimeMatch({ v, report, onExit }: { v: DuelView; report(r: unknown):
       result={result}
       report={report}
       view={v.view}
+      rated={v.rated}
     />
   )
 }

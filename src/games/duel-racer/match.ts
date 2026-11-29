@@ -3,7 +3,7 @@
 // 그 사이 틱을 한 번에 돌려 따라잡는다(연습과 달리 프레임 상한 없음, 설계 §6.3).
 // 도착(또는 제한 시간 미완주)하면 바로 report를 한 번 부르고(아는 상대 기록과 함께) finish를 되풀이해 알린다.
 // 먼저 들어온 쪽이 상대를 기다리면 그 사이 창을 닫을 때 기록을 잃는다(최종 리뷰 C2). 맞대 보기는 늦게 들어온 쪽의 opp가 한다.
-import { NET_HZ, RACE_SECONDS, TICK_HZ } from './constants.ts'
+import { CAR_IDS, CARS, NET_HZ, RACE_SECONDS, TICK_HZ, type CarId } from './constants.ts'
 import { arcLength, progressAt } from './course/index.ts'
 import { sideAt } from './course/road.ts'
 import type { Course } from './course/types.ts'
@@ -21,7 +21,7 @@ const SEND_EVERY = Math.round(TICK_HZ / NET_HZ)
 const LIMIT_TICKS = COUNTDOWN_TICKS + RACE_SECONDS * TICK_HZ
 /** hello·finish(꼭 닿아야 하는 드문 메시지)를 되풀이해 보내는 간격(ms) */
 const URGENT_EVERY_MS = 500
-/** 출발 뒤에도 hello(차 색)를 되풀이하는 간격(ms): 늦게 들어온 상대도 내 색을 알게 */
+/** 출발 뒤에도 hello(차)를 되풀이하는 간격(ms): 늦게 들어온 상대도 내 차를 알게 */
 const HELLO_LATE_EVERY_MS = 2000
 /** 그리기 보정: 새 패킷으로 위치가 바뀌면 그 차이를 틱마다 이만큼 남기며 줄인다(약 0.1초에 1/3) */
 const GLIDE_KEEP = 0.85
@@ -45,15 +45,15 @@ export type MatchOpts = {
   startAt: number
   link: LinkLike
   report(r: RacerReport): void
-  /** 내 차 색(CAR_COLORS 번호). hello로 상대에게 알린다 */
-  color: number
+  /** 내 차. hello로 상대에게 알린다(출발 전에는 setMatchCar로 바꿀 수 있다) */
+  car: CarId
   /** 시험용: 코스와 로직 버전 */
   course?: string | Course
   version?: number
 }
 
 /** 그릴 상대 차: 자세와 바퀴 어림(앞 방향 속도, 앞바퀴 각 왼쪽 +) */
-export type OppView = { pose: Pose; prev: Pose; fresh: boolean; speed: number; steer: number }
+export type OppView = { pose: Pose; prev: Pose; fresh: boolean; speed: number; steer: number; nitro: boolean }
 
 export type MatchPhase = 'waiting' | 'countdown' | 'racing' | 'done' | 'version_mismatch'
 
@@ -65,8 +65,8 @@ export type MatchSession = {
   unsub: () => void
   /** 상대가 알려 준 로직 버전(모르면 null) */
   peerVersion: number | null
-  /** 상대가 알려 준 차 색(모르면 null) */
-  peerColor: number | null
+  /** 상대가 알려 준 차(모르면 null) */
+  peerCar: CarId | null
   lastLateHello: number
   /** 상대에게서 무엇이든 받았는지 */
   heard: boolean
@@ -96,7 +96,7 @@ export type MatchSession = {
 type StatePacketRef = object | null
 
 export function createMatch(R: Rapier, opts: MatchOpts): MatchSession {
-  const race = createRace(R, opts.course ?? 'neon-1')
+  const race = createRace(R, opts.course ?? 'neon-1', CARS[opts.car])
   // 좌석마다 출발 칸을 옆으로 비켜 세운다(같은 자리에 겹치지 않게)
   const c = race.course
   const side = sideAt(c, 0)
@@ -109,11 +109,22 @@ export function createMatch(R: Rapier, opts: MatchOpts): MatchSession {
   race.prevPose = { pos: s0.pos, quat: s0.quat }
   const s: MatchSession = {
     race, opp: createOpponent(race.pw), opts, version: opts.version ?? logic.version, unsub: () => {},
-    peerVersion: null, peerColor: null, lastLateHello: -Infinity, heard: false, oppFinish: undefined, myFinish: undefined, doneAt: null, reported: false,
+    peerVersion: null, peerCar: null, lastLateHello: -Infinity, heard: false, oppFinish: undefined, myFinish: undefined, doneAt: null, reported: false,
     mismatch: false, stale: false, lastSlot: -1, lastUrgent: -Infinity, oppView: null, alpha: 0, glide: { x: 0, y: 0, z: 0 }, glideFor: null, oppHint: 0,
   }
   s.unsub = opts.link.onMessage((d) => onPacket(s, d))
   return s
+}
+
+const helloOf = (s: MatchSession) => encode({ kind: 'hello', version: s.version, car: Math.max(0, CAR_IDS.indexOf(s.opts.car)) })
+
+/** 출발 전(카운트다운까지)에만 내 차를 바꾼다. 바꿨으면 true. 다음 hello로 상대가 알게 된다 */
+export function setMatchCar(s: MatchSession, id: CarId): boolean {
+  if (s.race.elapsed > COUNTDOWN_TICKS || s.myFinish !== undefined) return false
+  s.opts.car = id
+  s.race.car.spec = CARS[id]
+  s.lastUrgent = -Infinity
+  return true
 }
 
 function onPacket(s: MatchSession, d: ArrayBuffer): void {
@@ -124,7 +135,7 @@ function onPacket(s: MatchSession, d: ArrayBuffer): void {
   else if (p.kind === 'finish') s.oppFinish = p.ticks
   else if (p.kind === 'hello') {
     s.peerVersion = p.version
-    s.peerColor = p.color
+    s.peerCar = CAR_IDS[p.car] ?? null
     // 출발 전에만 막는다(달리는 중에 끊지 않는다). 둘 다 멈추고 무효로 보고한다(최종 리뷰 I2).
     // 버전은 오르기만 하므로 낮은 쪽이 옛 화면(새로고침할 쪽)이다
     if (p.version !== s.version && s.race.elapsed <= COUNTDOWN_TICKS && !s.mismatch && s.myFinish === undefined) {
@@ -159,7 +170,7 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
     // 멈춘 쪽도 버전을 계속 알려 상대가 멈추게 한다
     if (serverNow - s.lastUrgent >= URGENT_EVERY_MS) {
       s.lastUrgent = serverNow
-      s.opts.link.send(encode({ kind: 'hello', version: s.version, color: s.opts.color }), true)
+      s.opts.link.send(helloOf(s), true)
     }
     return
   }
@@ -189,13 +200,13 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
   if (serverNow - s.lastUrgent >= URGENT_EVERY_MS) {
     s.lastUrgent = serverNow
     // 출발 전에는 버전을, 끝난 뒤에는 완주 기록을 되풀이해 알린다(재전송 없는 전송이라)
-    if (race.elapsed <= COUNTDOWN_TICKS) s.opts.link.send(encode({ kind: 'hello', version: s.version, color: s.opts.color }), true)
+    if (race.elapsed <= COUNTDOWN_TICKS) s.opts.link.send(helloOf(s), true)
     if (s.myFinish !== undefined) s.opts.link.send(encode({ kind: 'finish', ticks: s.myFinish }), true)
   }
 
   if (race.elapsed > COUNTDOWN_TICKS && serverNow - s.lastLateHello >= HELLO_LATE_EVERY_MS) {
     s.lastLateHello = serverNow
-    s.opts.link.send(encode({ kind: 'hello', version: s.version, color: s.opts.color }), true)
+    s.opts.link.send(helloOf(s), true)
   }
 
   if (!s.reported && s.myFinish !== undefined) {
@@ -238,7 +249,7 @@ function placeIt(s: MatchSession): void {
   const speed = s.opp.vel.x * fx + s.opp.vel.z * fz
   const w = s.opp.latest?.p.yawRate ?? 0
   const steer = Math.max(-STEER_VIS_MAX, Math.min(STEER_VIS_MAX, Math.atan((w * WHEELBASE_VIS) / Math.max(3, Math.abs(speed)))))
-  s.oppView = { pose, prev, fresh: p.fresh, speed, steer }
+  s.oppView = { pose, prev, fresh: p.fresh, speed, steer, nitro: p.fresh && (s.opp.latest?.p.nitro ?? false) }
 }
 
 export type MatchView = {
@@ -255,8 +266,8 @@ export type MatchView = {
   alpha: number
   /** 그리기 전용 상대 진행도(0..1, 진행 막대). 소식이 없으면 null, 상대가 도착했으면 1 */
   oppProgress: number | null
-  /** 상대 차 색(CAR_COLORS 번호, 모르면 null) */
-  oppColor: number | null
+  /** 상대 차(모르면 null) */
+  oppCar: CarId | null
 }
 
 export function matchView(s: MatchSession): MatchView {
@@ -268,7 +279,7 @@ export function matchView(s: MatchSession): MatchView {
   else if (snap.countdown !== null) phase = 'countdown'
   else phase = 'racing'
   const oppProgress = oppProgressOf(s)
-  return { phase, stale: s.stale, snap, opponent: s.oppView, oppProgress, oppColor: s.peerColor, rank: rankOf(s, snap, oppProgress), heard: s.heard, myFinish: s.myFinish, oppFinish: s.oppFinish, alpha: s.alpha }
+  return { phase, stale: s.stale, snap, opponent: s.oppView, oppProgress, oppCar: s.peerCar, rank: rankOf(s, snap, oppProgress), heard: s.heard, myFinish: s.myFinish, oppFinish: s.oppFinish, alpha: s.alpha }
 }
 
 function oppProgressOf(s: MatchSession): number | null {

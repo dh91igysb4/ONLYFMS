@@ -1,10 +1,10 @@
 // 대국 중 두 브라우저가 주고받는 패킷(레이싱 설계 §6.5). 작은 고정 길이 바이트로 보낸다.
-// state: 레이스 틱(race elapsed) + 위치·자세·속도·yaw 회전 속도(곡선 외삽용) + 니트로. hello: 로직 버전. finish: 완주 틱(미완주 null).
+// state: 레이스 틱(race elapsed) + 위치·자세·속도·yaw 회전 속도(곡선 외삽용) + 니트로. hello: 로직 버전·차. finish: 완주 틱(미완주 null).
 export type Vec3 = { x: number; y: number; z: number }
 export type Quat = { x: number; y: number; z: number; w: number }
 export type StatePacket = { kind: 'state'; tick: number; pos: Vec3; quat: Quat; vel: Vec3; yawRate: number; nitro: boolean }
-/** hello: 로직 버전과 내 차 색(CAR_COLORS 번호) */
-export type HelloPacket = { kind: 'hello'; version: number; color: number }
+/** hello: 로직 버전과 내 차(CAR_IDS 번호) */
+export type HelloPacket = { kind: 'hello'; version: number; car: number }
 export type FinishPacket = { kind: 'finish'; ticks: number | null }
 export type Packet = StatePacket | HelloPacket | FinishPacket
 
@@ -33,7 +33,7 @@ export function encode(p: Packet): ArrayBuffer {
     const v = new DataView(b)
     v.setUint8(0, K_HELLO)
     v.setUint32(1, p.version >>> 0)
-    v.setUint8(5, p.color & 0xff)
+    v.setUint8(5, p.car & 0xff)
     return b
   }
   const b = new ArrayBuffer(FINISH_LEN)
@@ -64,7 +64,7 @@ export function decode(b: ArrayBuffer): Packet | null {
       nitro: v.getUint8(STATE_LEN - 1) === 1,
     }
   }
-  if (k === K_HELLO && b.byteLength === HELLO_LEN) return { kind: 'hello', version: v.getUint32(1), color: v.getUint8(5) }
+  if (k === K_HELLO && b.byteLength === HELLO_LEN) return { kind: 'hello', version: v.getUint32(1), car: v.getUint8(5) }
   if (k === K_FINISH && b.byteLength === FINISH_LEN) {
     const t = v.getInt32(1)
     return { kind: 'finish', ticks: t < 0 ? null : t }

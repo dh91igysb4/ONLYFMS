@@ -23,7 +23,9 @@ test('init picks a random course for random (or a missing / unknown choice)', ()
   expect(logic.init(() => 0, { course: 'random' }).course).toBe(COURSE_IDS[0])
   expect(logic.init(() => 0.99, { course: 'random' }).course).toBe(COURSE_IDS[COURSE_IDS.length - 1])
   expect(logic.init(() => 0.3, {}).course).toBe(COURSE_IDS[1])
-  expect(logic.init(() => 0.6, { course: 'mars' }).course).toBe(COURSE_IDS[2])
+  expect(logic.init(() => 0.5, { course: 'mars' }).course).toBe(COURSE_IDS[2])
+  // 고난도 맵도 무작위로 나올 수 있다
+  expect(logic.init(() => 0.9, { course: 'random' }).course).toBe('touge')
 })
 
 test('manifest offers 무작위 and every course, default random', () => {
@@ -118,5 +120,6 @@ test('manifest turnSeconds is the single MATCH_SECONDS choice and realtime.start
   expect(manifest.hidden).toBe(true)
   expect(manifest.duel?.sameScreen).toBe(false)
   expect(manifest.modes).toEqual({ daily: false, contest: false, free: false })
-  expect(logic.version).toBe(3)
+  // v4(2026-11-29): 차 고르기·hello에 차, 고난도 맵 추가 — 옛 화면과 대국하지 않게
+  expect(logic.version).toBe(4)
 })

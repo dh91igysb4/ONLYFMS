@@ -2,8 +2,8 @@
 // HUD는 스냅숏을 몇 Hz로만 React 상태에 올린다(매 프레임 setState 금지). 차 그리기는 rAF 루프가 직접 한다.
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { RealtimeGameProps, RealtimeResult } from '../ui.ts'
-import { CAR_COLORS, COURSE_IDS, COURSE_NAMES, OPP_COLOR_UNKNOWN, TICK_HZ, type CourseId } from './constants.ts'
-import { colorHex, courseOfView, loadCarColor, loadPracticeCourse, saveCarColor, savePracticeCourse } from './carColor.ts'
+import { CAR_IDS, CARS, COURSE_IDS, COURSE_NAMES, RANKED_CAR, TICK_HZ, type CarId, type CourseId } from './constants.ts'
+import { courseOfView, loadCar, loadPracticeCourse, saveCar, savePracticeCourse } from './prefs.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
 import type { MatchSession, MatchView } from './match.ts'
 import type { Race, RaceSnapshot } from './race.ts'
@@ -103,7 +103,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
   const rootRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [phase, setPhase] = useState<'loading' | 'error' | 'ready'>('loading')
-  // 메뉴(맵·차 색 고르기) → 레이스 시작을 누르면 카운트다운(사용자 요청 2026-11-29)
+  // 메뉴(맵·차 고르기) → 레이스 시작을 누르면 카운트다운(사용자 요청 2026-11-29)
   const [stage, setStage] = useState<'menu' | 'race'>('menu')
   const stageRef = useRef(stage)
   stageRef.current = stage
@@ -119,7 +119,11 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
     setBest(null)
     setCourse(id)
   }, [])
-  const [color, setColor] = useCarColor(sceneRef)
+  const [car, setCar] = useState<CarId>(loadCar)
+  const chooseCar = useCallback((id: CarId) => {
+    saveCar(id)
+    setCar(id)
+  }, [])
   const reset = useCallback(() => {
     const r = raceRef.current
     if (r) r.mod.requestReset(r.race)
@@ -127,7 +131,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
   const { keys, airKeys, airborneRef, press, release } = useDrive(onExit, reset)
   useExitFullscreenOnUnmount(rootRef)
 
-  // 불러오기 → 레이스·장면 만들기 → rAF 루프. round·맵이 바뀌면 새로. 메뉴에서는 차를 세워 둔 채 그리기만 한다
+  // 불러오기 → 레이스·장면 만들기 → rAF 루프. round·맵·차가 바뀌면 새로. 메뉴에서는 차를 세워 둔 채 그리기만 한다
   useEffect(() => {
     let alive = true
     let raf = 0
@@ -143,7 +147,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
         const R = await rp.loadRapier()
         if (!alive) return
         mod = m
-        const race = m.createRace(R, course)
+        const race = m.createRace(R, course, CARS[car])
         const canvas = canvasRef.current
         if (!canvas) throw new Error('canvas')
         try {
@@ -153,7 +157,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
           throw e
         }
         sceneRef.current = scene
-        scene.setCarColor(colorHex(loadCarColor(), CAR_COLORS[0].hex))
+        scene.setCarModel(car)
         raceRef.current = { mod: m, race }
       } catch {
         if (alive) setPhase('error')
@@ -211,7 +215,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
       if (sceneRef.current === scene) sceneRef.current = null
       scene?.dispose()
     }
-  }, [round, course])
+  }, [round, course, car])
 
   const startRace = useCallback(() => {
     keys.current.clear()
@@ -257,7 +261,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
           <div className="dr-menu">
             <p className="dr-menu-title">레이싱 연습</p>
             <CoursePicker value={course} onChange={chooseCourse} />
-            <ColorPicker value={color} onChange={setColor} />
+            <CarPicker value={car} onChange={chooseCar} />
             <div className="dr-menu-actions">
               <button type="button" className="btn btn-primary dr-start" onClick={startRace}>레이스 시작</button>
               <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
@@ -282,7 +286,7 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
           </>
         )}
         {racing && !touch && <FullscreenButton target={rootRef} />}
-        <p className="dr-credit">{CAR_CREDIT}</p>
+        <p className="dr-credit">{creditOf(car)}</p>
       </div>
       {touch && racing && (
         <>
@@ -299,19 +303,8 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
   )
 }
 
-/** 차 모델 원작자 표기(CC BY 4.0, scripts/racer-car/build_car.py) */
-export const CAR_CREDIT = '차 모델: Black Snow (CC BY 4.0)'
-
-/** 내 차 색: 브라우저에 기억하고, 바뀌면 장면에 칠한다 */
-function useCarColor(sceneRef: MutableRefObject<Scene3D | null>): [number, (i: number) => void] {
-  const [color, setColor] = useState(loadCarColor)
-  const choose = useCallback((i: number) => {
-    setColor(i)
-    saveCarColor(i)
-    sceneRef.current?.setCarColor(colorHex(i, CAR_COLORS[0].hex))
-  }, [sceneRef])
-  return [color, choose]
-}
+/** 차 모델 원작자 표기 */
+export const creditOf = (id: CarId) => `차 모델: ${CARS[id].credit}`
 
 type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void }
 type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void }
@@ -378,21 +371,54 @@ function CoursePicker({ value, onChange }: { value: CourseId; onChange(id: Cours
   )
 }
 
-/** 출발 전(카운트다운·결과)에만 보이는 차 색 고르기 */
-function ColorPicker({ value, onChange }: { value: number; onChange(i: number): void }) {
+/** 성능 막대 0..1(차 7대 범위 안에서) */
+function statBars(id: CarId): [string, number][] {
+  const all = CAR_IDS.map((k) => CARS[k])
+  const range = (f: (c: (typeof all)[number]) => number, x: number, inv = false) => {
+    const v = all.map(f)
+    const lo = Math.min(...v)
+    const hi = Math.max(...v)
+    const k = hi === lo ? 1 : (x - lo) / (hi - lo)
+    return 0.15 + 0.85 * (inv ? 1 - k : k)
+  }
+  const c = CARS[id]
+  return [
+    ['최고 속도', range((q) => q.top, c.top)],
+    ['가속', range((q) => q.accel, c.accel, true)],
+    ['핸들링', range((q) => q.turn, c.turn)],
+    ['니트로', range((q) => q.nitro, c.nitro)],
+  ]
+}
+
+/** 차 고르기(연습 메뉴, 친선 대국 출발 전). 고른 차의 성격과 성능 막대를 함께 보인다 */
+function CarPicker({ value, onChange }: { value: CarId; onChange(id: CarId): void }) {
+  const c = CARS[value]
   return (
-    <div className="dr-colors" role="group" aria-label="차 색">
-      {CAR_COLORS.map((c, i) => (
-        <button
-          key={c.id}
-          type="button"
-          className={i === value ? 'dr-color on' : 'dr-color'}
-          aria-label={`차 색 ${c.name}`}
-          aria-pressed={i === value}
-          style={{ background: c.hex }}
-          onClick={() => onChange(i)}
-        />
-      ))}
+    <div className="dr-cars">
+      <div className="dr-car-list" role="group" aria-label="차">
+        {CAR_IDS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={id === value ? 'btn btn-primary dr-car' : 'btn btn-ghost dr-car'}
+            aria-label={`차 ${CARS[id].name}`}
+            aria-pressed={id === value}
+            onClick={() => { if (id !== value) onChange(id) }}
+          >
+            {CARS[id].name}
+          </button>
+        ))}
+      </div>
+      <div className="dr-car-info">
+        <p className="dr-car-blurb">{c.blurb}</p>
+        <p className="dr-car-top">{Math.round(c.top * 3.6)}km/h · 니트로 {Math.round((c.top + c.nitro) * 3.6)}km/h</p>
+        {statBars(value).map(([label, k]) => (
+          <div key={label} className="dr-stat">
+            <span>{label}</span>
+            <span className="dr-stat-bar"><span style={{ width: `${Math.round(k * 100)}%` }} /></span>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -482,13 +508,17 @@ function MatchGame(props: MatchProps) {
   const [touch] = useState(isTouchDevice)
   const sessionRef = useRef<{ mod: MatchMod; race: RaceMod; s: MatchSession } | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
-  const [color, setColorRaw] = useCarColor(sceneRef)
-  // 출발 전에 색을 바꾸면 다음 hello부터 새 색을 알린다
-  const setColor = useCallback((i: number) => {
-    setColorRaw(i)
+  // 친선은 내가 고른 차, 랭크는 두 사람 모두 RANKED_CAR(사용자 요청 2026-11-29)
+  const rated = props.rated === true
+  const [car, setCarState] = useState<CarId>(() => (rated ? RANKED_CAR : loadCar()))
+  // 출발 전에 차를 바꾸면 물리 성능·모델을 바꾸고 다음 hello로 상대가 안다
+  const chooseCar = useCallback((id: CarId) => {
     const r = sessionRef.current
-    if (r?.s.opts) r.s.opts.color = i
-  }, [setColorRaw])
+    if (rated || !r || !r.mod.setMatchCar(r.s, id)) return
+    saveCar(id)
+    setCarState(id)
+    sceneRef.current?.setCarModel(id)
+  }, [rated])
   const nowRef = useRef(props.serverNow)
   nowRef.current = props.serverNow
   const reportRef = useRef(report)
@@ -505,7 +535,7 @@ function MatchGame(props: MatchProps) {
     let raf = 0
     let scene: Scene3D | null = null
     let lastHud = -Infinity
-    let lastOppColor: number | null = null
+    let lastOppCar: CarId | null = null
     let cleanupResize = () => {}
     ;(async () => {
       try {
@@ -514,8 +544,7 @@ function MatchGame(props: MatchProps) {
         ])
         const R = await rp.loadRapier()
         if (!alive) return
-        const myColor = loadCarColor()
-        const s = mm.createMatch(R, { mySeat, startAt, link, report: (r) => reportRef.current(r), color: myColor, course })
+        const s = mm.createMatch(R, { mySeat, startAt, link, report: (r) => reportRef.current(r), car, course })
         const canvas = canvasRef.current
         if (!canvas) throw new Error('canvas')
         try {
@@ -525,8 +554,7 @@ function MatchGame(props: MatchProps) {
           throw e
         }
         sceneRef.current = scene
-        scene.setCarColor(colorHex(myColor, CAR_COLORS[0].hex))
-        scene.setOpponentColor(OPP_COLOR_UNKNOWN)
+        scene.setCarModel(car)
         sessionRef.current = { mod: mm, race: rm, s }
       } catch {
         if (alive) setPhase('error')
@@ -552,9 +580,10 @@ function MatchGame(props: MatchProps) {
         // 서버 시각까지 따라잡는다(대국은 프레임 상한 없음, 설계 §6.3)
         r.mod.stepMatch(r.s, nowRef.current(), controlsFrom(keys.current, airborne, airKeys.current))
         const view = r.mod.matchView(r.s)
-        if (view.oppColor !== lastOppColor) {
-          lastOppColor = view.oppColor
-          scene?.setOpponentColor(colorHex(view.oppColor, OPP_COLOR_UNKNOWN))
+        const oppCar = rated ? RANKED_CAR : view.oppCar ?? RANKED_CAR
+        if (oppCar !== lastOppCar) {
+          lastOppCar = oppCar
+          scene?.setOpponentModel(oppCar)
         }
         scene?.setOpponent(view.opponent, view.alpha)
         scene?.draw(view.snap, view.alpha)
@@ -621,13 +650,15 @@ function MatchGame(props: MatchProps) {
               {!view.heard && (view.phase === 'waiting' || view.phase === 'countdown') && (
                 <p className="dr-wait" role="status">상대 기다리는 중</p>
               )}
-              {(view.phase === 'waiting' || view.phase === 'countdown') && <ColorPicker value={color} onChange={setColor} />}
+              {(view.phase === 'waiting' || view.phase === 'countdown') && (rated
+                ? <p className="dr-ranked-car">랭크 대국은 {CARS[RANKED_CAR].name} 고정</p>
+                : <CarPicker value={car} onChange={chooseCar} />)}
               {done && <MatchResult view={view} result={result} mySeat={mySeat} names={names} onExit={onExit} />}
             </>
           )
         )}
         {phase === 'ready' && !full && <FullscreenButton target={rootRef} />}
-        <p className="dr-credit">{CAR_CREDIT}</p>
+        <p className="dr-credit">{creditOf(car)}</p>
       </div>
       {full && phase === 'ready' && (
         <>

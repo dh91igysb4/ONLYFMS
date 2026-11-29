@@ -4,10 +4,51 @@ import { COURSE_IDS, COURSE_NAMES, ROAD_MIN_WIDTH, TOP_SPEED } from '../constant
 import { arcLength, getCourse } from './index.ts'
 import { buildRoad } from './road.ts'
 
-test('there are four courses with Korean names and distinct themes', () => {
-  expect(COURSE_IDS).toEqual(['neon-1', 'neon-street', 'coast', 'canyon'])
+test('there are five courses with Korean names and distinct themes', () => {
+  expect(COURSE_IDS).toEqual(['neon-1', 'neon-street', 'coast', 'canyon', 'touge'])
   for (const id of COURSE_IDS) expect(COURSE_NAMES[id]).toMatch(/[가-힣]/)
-  expect(new Set(COURSE_IDS.map((id) => getCourse(id).theme)).size).toBe(4)
+  expect(new Set(COURSE_IDS.map((id) => getCourse(id).theme)).size).toBe(5)
+})
+
+/** 점 i의 굽이 반지름(m): 앞뒤 2점 방향 변화로 */
+function radiusAt(c: ReturnType<typeof getCourse>, i: number): number {
+  const p = c.centerline
+  const a = p[Math.max(0, i - 2)], b = p[i], d = p[Math.min(p.length - 1, i + 2)]
+  const h1 = Math.atan2(b.x - a.x, b.z - a.z)
+  const h2 = Math.atan2(d.x - b.x, d.z - b.z)
+  let t = Math.abs(h2 - h1)
+  if (t > Math.PI) t = 2 * Math.PI - t
+  const len = Math.hypot(d.x - a.x, d.z - a.z) / 2
+  return t < 1e-6 ? Infinity : len / t
+}
+
+test('touge is the hard map: corners most of the way, no long straight, narrow road, never crosses itself', () => {
+  const c = getCourse('touge')
+  const n = c.centerline.length
+  const s = arcLength(c)
+  let cornerLen = 0
+  let straight = 0
+  let longest = 0
+  for (let i = 1; i < n; i++) {
+    const r = radiusAt(c, i)
+    const ds = s[i] - s[i - 1]
+    if (r < 60) cornerLen += ds
+    straight = r > 300 ? straight + ds : 0
+    longest = Math.max(longest, straight)
+  }
+  expect(cornerLen / s[n - 1]).toBeGreaterThan(0.45)
+  expect(longest).toBeLessThan(260)
+  for (const w of c.width) expect(w).toBeLessThanOrEqual(11)
+  // 급한 헤어핀(반지름 25m 아래)이 6개 넘게
+  let pins = 0
+  for (let i = 0; i < n; i += 1) {
+    if (radiusAt(c, i) < 25) { pins++; i += 15 }
+  }
+  expect(pins).toBeGreaterThanOrEqual(6)
+  for (let i = 0; i < n; i += 2) for (let j = i + 40; j < n; j += 2) {
+    const a = c.centerline[i], b = c.centerline[j]
+    expect(Math.hypot(a.x - b.x, a.z - b.z), `${i}~${j}`).toBeGreaterThan((c.width[i] + c.width[j]) / 2 + 6)
+  }
 })
 
 for (const id of COURSE_IDS) {
@@ -24,7 +65,8 @@ for (const id of COURSE_IDS) {
     }
   })
 
-  test(`${id}: race length is 55–95 s at 85% of top speed`, () => {
+  // 고난도 맵(touge)은 굽이가 기록을 정한다: 길이 대신 자동 운전 기록(drive.test.ts)으로 본다
+  test.skipIf(id === 'touge')(`${id}: race length is 55–95 s at 85% of top speed`, () => {
     const t = arcLength(c).at(-1)! / (TOP_SPEED * 0.85)
     expect(t).toBeGreaterThanOrEqual(55)
     expect(t).toBeLessThanOrEqual(95)

@@ -58,7 +58,7 @@ type RtProps = {
   view?: unknown
   mode: string; matchId?: string; mySeat?: number; names?: [string, string]; startAt?: number
   link?: FakeLink; result?: { winner: number | null; void: boolean; scores: [number, number] | null } | null
-  report?(r: unknown): void; serverNow?(): number
+  report?(r: unknown): void; serverNow?(): number; rated?: boolean
 }
 let rtProps: RtProps | null = null
 function FakeRealtime(p: RtProps) {
@@ -559,6 +559,8 @@ test('active realtime match mounts the realtime component in match mode with sta
   expect(rtProps!.matchId).toBe('m1')
   expect(rtProps!.mySeat).toBe(0)
   expect(rtProps!.names).toEqual(['kane', 'son'])
+  // 랭크·친선 구분도 넘긴다(레이싱은 랭크에서 차를 고정한다)
+  expect(rtProps!.rated).toBe(current.rated)
   // 출발 = 마감 - 대국 시간 + 출발 지연(5초)
   expect(rtProps!.startAt).toBe(Date.parse(current.turn_deadline!) - RT_MATCH * 1000 + 5000)
   expect(rtProps!.result).toBeNull()

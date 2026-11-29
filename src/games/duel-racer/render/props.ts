@@ -111,6 +111,7 @@ export function sceneryOpts(c: Course): SceneryOpts | null {
   for (const p of c.centerline) minY = Math.min(minY, p.y)
   const ground = minY - THEMES[c.theme].floor.drop
   if (c.theme === 'coast') return { count: 220, near: [5, 45], groundY: ground, maxRise: 14, seed: 23 }
+  if (c.theme === 'alpine') return { count: 320, near: [6, 70], groundY: ground, maxRise: 4, seed: 31 }
   if (c.theme === 'canyon') return { count: 260, near: [18, 140], groundY: ground, maxRise: 4, seed: 29 }
   return null
 }

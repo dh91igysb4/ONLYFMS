@@ -4,12 +4,14 @@
 
 /** 물리 틱 수(초당). 기록은 틱 수로 센다 (설계 §6.3) */
 export const TICK_HZ = 60
-/** 니트로 없이 낼 수 있는 최고 속도 (m/s, 180km/h) */
-export const TOP_SPEED = 50
-/** 니트로 분사 중 최고 속도 (m/s) */
-export const NITRO_SPEED = 62
-/** 정지에서 0.9·TOP_SPEED까지 걸리는 시간 목표 (s) */
-export const ACCEL_TIME = 3.0
+/** 기준 차(랭크 차)의 니트로 없는 최고 속도 (m/s, 360km/h). 2026-11-29 사용자 요청으로 50 → 100 */
+export const TOP_SPEED = 100
+/** 기준 차 니트로 분사 중 최고 속도 (m/s) */
+export const NITRO_SPEED = 124
+/** 기준 차가 정지에서 0.9·TOP_SPEED까지 걸리는 시간 목표 (s) */
+export const ACCEL_TIME = 4.5
+/** 기준 차의 조향 최대 yaw 각속도 (rad/s) */
+export const TURN_RATE = 1.2
 export const CAR_MASS = 1200
 /** 차체 반 크기 (m). 폭 2m, 길이 4.4m */
 export const CAR_HALF = { x: 1.0, y: 0.6, z: 2.2 } as const
@@ -23,13 +25,13 @@ export const STUCK_SECONDS = 3
 export const FALL_Y = -30
 /** 니트로를 마지막으로 쓴 뒤(시작 포함) 이만큼 지나면 자동으로 차기 시작 (s) */
 export const NITRO_REGEN_DELAY = 3
-/** 자동 충전 속도 (게이지/s). 빈 게이지가 약 17초에 가득 */
-export const NITRO_REGEN_PER_SEC = 0.06
+/** 자동 충전 속도 (게이지/s). 빈 게이지가 6초에 가득(사용자 요청 2026-11-29) */
+export const NITRO_REGEN_PER_SEC = 1 / 6
 /** 가득 찬 게이지를 4초에 다 쓴다 */
 export const NITRO_BURN_PER_SEC = 0.25
 /** 레이스 최대 시간 (s) = manifest duel.realtime.raceSeconds */
 export const RACE_SECONDS = 180
-export const COURSE_IDS = ['neon-1', 'neon-street', 'coast', 'canyon'] as const
+export const COURSE_IDS = ['neon-1', 'neon-street', 'coast', 'canyon', 'touge'] as const
 export type CourseId = (typeof COURSE_IDS)[number]
 /** 맵 이름(화면·대국 만들기 선택지) */
 export const COURSE_NAMES: Record<CourseId, string> = {
@@ -37,6 +39,7 @@ export const COURSE_NAMES: Record<CourseId, string> = {
   'neon-street': '네온 시가지',
   coast: '해안 산길',
   canyon: '사막 협곡',
+  touge: '산악 헤어핀',
 }
 
 // ---- 온라인 대국(2단계, 설계 §6·§7)
@@ -66,16 +69,43 @@ export const SPIN_HIT_SPEED = 5
 /** 옆면을 세게 맞았을 때 더하는 yaw 각속도(rad/s) — 시험판 */
 export const SPIN_KICK = 3.2
 
-// ---- 차 색(그래픽 개선 2026-11-29). 각자 고르고 hello로 상대에게 번호를 알린다. 색은 3D 장면 안에서만 쓴다
-export const CAR_COLORS = [
-  { id: 'red', name: '빨강', hex: '#d7263d' },
-  { id: 'blue', name: '파랑', hex: '#1f5bd8' },
-  { id: 'yellow', name: '노랑', hex: '#f2c230' },
-  { id: 'green', name: '초록', hex: '#1f9e5a' },
-  { id: 'white', name: '하양', hex: '#e8ecf2' },
-  { id: 'black', name: '검정', hex: '#1b1d22' },
-  { id: 'orange', name: '주황', hex: '#f0721e' },
-  { id: 'purple', name: '보라', hex: '#7a3fd1' },
-] as const
-/** 상대 색을 아직 모를 때 */
-export const OPP_COLOR_UNKNOWN = '#8a93a6'
+// ---- 차(2026-11-29 사용자 요청): 고를 수 있는 7대. 친선은 아무 차, 랭크는 RANKED_CAR 고정.
+// 무게는 모두 CAR_MASS(대국 충돌이 같은 질량을 가정한다). 성능은 최고속·가속·조향·니트로 추가 속도로만 다르다.
+export const CAR_IDS = ['bx300', 'aventus', 'charger', 'm5', 'p993', 'rmx', 'aristocrat'] as const
+export type CarId = (typeof CAR_IDS)[number]
+export type CarSpec = {
+  id: CarId
+  name: string
+  /** 한 줄 성격 */
+  blurb: string
+  /** 최고 속도 (m/s) */
+  top: number
+  /** 0 → 0.9·top 시간 (s, 작을수록 빠름) */
+  accel: number
+  /** 조향 최대 yaw 각속도 (rad/s) */
+  turn: number
+  /** 니트로 분사 때 더하는 최고 속도 (m/s) */
+  nitro: number
+  /** 니트로 불꽃이 나오는 배기구(모델 좌표, 차 로컬 +z 앞, 땅 y=0) */
+  exhaust: [number, number, number][]
+  /** 모델 원작자 표기 */
+  credit: string
+}
+const ANATHLYST = 'anathlyst (Sketchfab Free Standard)'
+const GT2PSX = 'GT2/PSX Style (Sketchfab)'
+export const CARS: Record<CarId, CarSpec> = {
+  bx300: { id: 'bx300', name: '호라이 BX300', blurb: '균형형', top: 100, accel: 4.5, turn: 1.2, nitro: 24, exhaust: [[0.45, 0.32, -2.26], [-0.45, 0.32, -2.26]], credit: ANATHLYST },
+  aventus: { id: 'aventus', name: '에메리 아벤투스', blurb: '최고 속도', top: 108, accel: 5.0, turn: 1.1, nitro: 24, exhaust: [[0.5, 0.34, -2.39], [-0.5, 0.34, -2.39]], credit: ANATHLYST },
+  charger: { id: 'charger', name: '닷지 차저', blurb: '가속·속도, 둔한 핸들', top: 105, accel: 3.9, turn: 1.02, nitro: 24, exhaust: [[0.55, 0.3, -2.8], [-0.55, 0.3, -2.8]], credit: GT2PSX },
+  m5: { id: 'm5', name: 'BMW M5', blurb: '빠른 세단', top: 102, accel: 4.3, turn: 1.12, nitro: 24, exhaust: [[0.5, 0.28, -2.5], [-0.5, 0.28, -2.5]], credit: GT2PSX },
+  p993: { id: 'p993', name: '포르쉐 911', blurb: '가속·핸들링', top: 97, accel: 4.1, turn: 1.26, nitro: 24, exhaust: [[0.38, 0.3, -2.1], [-0.38, 0.3, -2.1]], credit: GT2PSX },
+  rmx: { id: 'rmx', name: '키네토 RM-X', blurb: '최고 핸들링', top: 95, accel: 4.6, turn: 1.38, nitro: 24, exhaust: [[0.42, 0.32, -2.28], [-0.42, 0.32, -2.28]], credit: ANATHLYST },
+  aristocrat: { id: 'aristocrat', name: '데일 아리스토크랫', blurb: '강한 니트로', top: 96, accel: 5.0, turn: 1.18, nitro: 34, exhaust: [[0.5, 0.32, -2.78], [-0.5, 0.32, -2.78]], credit: ANATHLYST },
+}
+/** 랭크 대국에서 두 사람이 모두 타는 차(성능이 기준값인 균형형) */
+export const RANKED_CAR: CarId = 'bx300'
+/** 성능 합계(기준 차 = 0). 최고속 5m/s, 가속 0.5초, 조향 0.1rad/s, 니트로 8m/s를 같은 값으로 본다 */
+export function carScore(c: Pick<CarSpec, 'top' | 'accel' | 'turn' | 'nitro'>): number {
+  return (c.top - TOP_SPEED) / 5 + (ACCEL_TIME - c.accel) / 0.5 + (c.turn - TURN_RATE) / 0.1 + (c.nitro - (NITRO_SPEED - TOP_SPEED)) / 8
+}
+export const carOf = (id: unknown): CarSpec => (typeof id === 'string' && id in CARS ? CARS[id as CarId] : CARS[RANKED_CAR])
