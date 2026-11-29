@@ -252,6 +252,8 @@ nation:Q252,nation,인도네시아,Indonesia,Q252
 nation:Q25227,nation,네덜란드령 안틸레스,Netherlands Antilles,Q25227
 nation:Q25230,nation,건지 행정관 관할구,Guernsey,Q25230
 nation:Q25279,nation,퀴라소,Curaçao,Q25279
+nation:Q25305,nation,영국령 버진아일랜드,British Virgin Islands,Q25305
+nation:Q25396,nation,보네르섬,Bonaire,Q25396
 nation:Q258,nation,남아프리카 공화국,South Africa,Q258
 nation:Q26,nation,북아일랜드,Northern Ireland,Q26
 nation:Q262,nation,알제리,Algeria,Q262
@@ -311,6 +313,7 @@ nation:Q664,nation,뉴질랜드,New Zealand,Q664
 nation:Q668,nation,인도,India,Q668
 nation:Q691,nation,파푸아뉴기니,Papua New Guinea,Q691
 nation:Q706553,nation,니스 백작령,County of Nice,Q706553
+nation:Q712,nation,피지,Fiji,Q712
 nation:Q713750,nation,서독,West Germany,Q713750
 nation:Q717,nation,베네수엘라,Venezuela,Q717
 nation:Q730,nation,수리남,Suriname,Q730
@@ -394,6 +397,7 @@ teammate:Q102027,teammate,Cannavaro의 동료,Played with Cannavaro,Q102027
 teammate:Q104454,teammate,Götze의 동료,Played with Götze,Q104454
 teammate:Q10520,teammate,Beckham의 동료,Played with Beckham,Q10520
 teammate:Q10524,teammate,Giggs의 동료,Played with Giggs,Q10524
+teammate:Q10560,teammate,Ljungberg의 동료,Played with Ljungberg,Q10560
 teammate:Q10602,teammate,Ashley Young의 동료,Played with Ashley Young,Q10602
 teammate:Q107365,teammate,Neuer의 동료,Played with Neuer,Q107365
 teammate:Q110053,teammate,Hummels의 동료,Played with Hummels,Q110053
@@ -401,15 +405,11 @@ teammate:Q115453,teammate,Rakitić의 동료,Played with Rakitić,Q115453
 teammate:Q11571,teammate,Cristiano Ronaldo의 동료,Played with Cristiano Ronaldo,Q11571
 teammate:Q11576,teammate,Raúl의 동료,Played with Raúl,Q11576
 teammate:Q11584,teammate,Casillas의 동료,Played with Casillas,Q11584
-teammate:Q11948,teammate,Ballack의 동료,Played with Ballack,Q11948
 teammate:Q119562,teammate,Agüero의 동료,Played with Agüero,Q119562
-teammate:Q124086,teammate,Sneijder의 동료,Played with Sneijder,Q124086
 teammate:Q1255625,teammate,Eto'o의 동료,Played with Eto'o,Q1255625
 teammate:Q126503,teammate,Inzaghi의 동료,Played with Inzaghi,Q126503
-teammate:Q127452,teammate,Carvajal의 동료,Played with Carvajal,Q127452
 teammate:Q128829,teammate,Owen의 동료,Played with Owen,Q128829
 teammate:Q129700,teammate,Balotelli의 동료,Played with Balotelli,Q129700
-teammate:Q131234,teammate,Kroos의 동료,Played with Kroos,Q131234
 teammate:Q131261,teammate,Kahn의 동료,Played with Kahn,Q131261
 teammate:Q133556,teammate,Cole의 동료,Played with Cole,Q133556
 teammate:Q134976,teammate,Podolski의 동료,Played with Podolski,Q134976
@@ -424,6 +424,7 @@ teammate:Q160206,teammate,Crespo의 동료,Played with Crespo,Q160206
 teammate:Q160472,teammate,ter Stegen의 동료,Played with ter Stegen,Q160472
 teammate:Q161054,teammate,Perišić의 동료,Played with Perišić,Q161054
 teammate:Q161069,teammate,David Silva의 동료,Played with David Silva,Q161069
+teammate:Q161089,teammate,Gündoğan의 동료,Played with Gündoğan,Q161089
 teammate:Q163666,teammate,Reina의 동료,Played with Reina,Q163666
 teammate:Q163974,teammate,van der Vaart의 동료,Played with van der Vaart,Q163974
 teammate:Q164038,teammate,Guardiola의 동료,Played with Guardiola,Q164038
@@ -474,6 +475,8 @@ teammate:Q26517,teammate,Suárez의 동료,Played with Suárez,Q26517
 teammate:Q266613,teammate,Rooney의 동료,Played with Rooney,Q266613
 teammate:Q273715,teammate,Henderson의 동료,Played with Henderson,Q273715
 teammate:Q281734,teammate,Nagatomo의 동료,Played with Nagatomo,Q281734
+teammate:Q294214,teammate,Kuyt의 동료,Played with Kuyt,Q294214
+teammate:Q294806,teammate,Azpilicueta의 동료,Played with Azpilicueta,Q294806
 teammate:Q294951,teammate,Eriksen의 동료,Played with Eriksen,Q294951
 teammate:Q29516,teammate,Walcott의 동료,Played with Walcott,Q29516
 teammate:Q29566,teammate,Carrick의 동료,Played with Carrick,Q29566
@@ -482,6 +485,7 @@ teammate:Q311872,teammate,Coutinho의 동료,Played with Coutinho,Q311872
 teammate:Q313316,teammate,Lukaku의 동료,Played with Lukaku,Q313316
 teammate:Q31981,teammate,Alaba의 동료,Played with Alaba,Q31981
 teammate:Q349125,teammate,Lovren의 동료,Played with Lovren,Q349125
+teammate:Q357984,teammate,De Bruyne의 동료,Played with De Bruyne,Q357984
 teammate:Q368441,teammate,James의 동료,Played with James,Q368441
 teammate:Q38136,teammate,Marcelo의 동료,Played with Marcelo,Q38136
 teammate:Q386876,teammate,Adebayor의 동료,Played with Adebayor,Q386876
@@ -503,7 +507,7 @@ teammate:Q45901,teammate,Henry의 동료,Played with Henry,Q45901
 teammate:Q459707,teammate,Diego Costa의 동료,Played with Diego Costa,Q459707
 teammate:Q459830,teammate,Gerrard의 동료,Played with Gerrard,Q459830
 teammate:Q4599,teammate,Albiol의 동료,Played with Albiol,Q4599
-teammate:Q46347,teammate,Patrick Vieira의 동료,Played with Patrick Vieira,Q46347
+teammate:Q46347,teammate,Vieira의 동료,Played with Vieira,Q46347
 teammate:Q46896,teammate,Zlatan의 동료,Played with Zlatan,Q46896
 teammate:Q47230,teammate,Arshavin의 동료,Played with Arshavin,Q47230
 teammate:Q482947,teammate,Nani의 동료,Played with Nani,Q482947
@@ -517,6 +521,7 @@ teammate:Q483577,teammate,Rivaldo의 동료,Played with Rivaldo,Q483577
 teammate:Q483583,teammate,Shearer의 동료,Played with Shearer,Q483583
 teammate:Q483837,teammate,Modrić의 동료,Played with Modrić,Q483837
 teammate:Q483846,teammate,Higuaín의 동료,Played with Higuaín,Q483846
+teammate:Q484909,teammate,Seedorf의 동료,Played with Seedorf,Q484909
 teammate:Q485697,teammate,Pepe의 동료,Played with Pepe,Q485697
 teammate:Q487459,teammate,Turan의 동료,Played with Turan,Q487459
 teammate:Q48892,teammate,Drogba의 동료,Played with Drogba,Q48892
@@ -529,17 +534,15 @@ teammate:Q58441,teammate,Robinho의 동료,Played with Robinho,Q58441
 teammate:Q602525,teammate,Firmino의 동료,Played with Firmino,Q602525
 teammate:Q6147586,teammate,Vardy의 동료,Played with Vardy,Q6147586
 teammate:Q615,teammate,Messi의 동료,Played with Messi,Q615
+teammate:Q61886,teammate,Inui의 동료,Played with Inui,Q61886
 teammate:Q624,teammate,Piero의 동료,Played with Piero,Q624
 teammate:Q62786,teammate,Hulk의 동료,Played with Hulk,Q62786
 teammate:Q659634,teammate,Deco의 동료,Played with Deco,Q659634
 teammate:Q68060,teammate,Buffon의 동료,Played with Buffon,Q68060
-teammate:Q73360,teammate,Courtois의 동료,Played with Courtois,Q73360
 teammate:Q80306,teammate,Chiellini의 동료,Played with Chiellini,Q80306
-teammate:Q80471,teammate,Klose의 동료,Played with Klose,Q80471
 teammate:Q83006,teammate,Villa의 동료,Played with Villa,Q83006
 teammate:Q83456,teammate,Terry의 동료,Played with Terry,Q83456
 teammate:Q969423,teammate,Navas의 동료,Played with Navas,Q969423
-teammate:Q969725,teammate,Kane의 동료,Played with Kane,Q969725
 title:Q11151:1,title,FA컵 우승,FA Cup winner,Q11151
 title:Q13394:1,title,리그 1 우승,Ligue 1 winner,Q13394
 title:Q13394:3,title,리그 1 3회 이상 우승,Ligue 1 3+ titles,Q13394

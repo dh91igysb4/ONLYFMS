@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { log, type Cache } from './wdqs.ts'
+import { log, type Cache, fetchRetry } from './wdqs.ts'
 
 const ENDPOINT = 'https://en.wikipedia.org/w/api.php'
 const UA = process.env.WIKIPEDIA_UA ?? 'ONLYFMS-data/0.1 (https://github.com/dh91igysb4/ONLYFMS; football quiz for friends)'
@@ -25,7 +25,7 @@ async function api(params: Record<string, string>, cache: Cache, fetcher: typeof
     const wait = last + gap - Date.now()
     if (wait > 0) await sleep(wait)
     last = Date.now()
-    const res = await fetcher(`${ENDPOINT}?${qs}`, { headers: { 'User-Agent': UA, Accept: 'application/json' } })
+    const res = await fetchRetry(fetcher, `${ENDPOINT}?${qs}`, { headers: { 'User-Agent': UA, Accept: 'application/json' } })
     const body = await res.text()
     if (res.ok && body.trimStart().startsWith('{')) {
       if (file) writeFileSync(file, body)

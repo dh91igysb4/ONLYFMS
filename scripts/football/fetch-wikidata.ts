@@ -11,6 +11,7 @@
 //
 // 위키데이터 공식 질의 서비스(query.wikidata.org)만 쓴다. 한 번에 한 요청, 요청 사이 1초 간격.
 // 응답은 .cache/wikidata/에 보관해 중간에 멈춰도 다시 돌리면 이어서 진행한다. --no-cache는 새로 받아 그 캐시를 갱신한다.
+import { applyManualPositions, type ManualPosition } from './positions.ts'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { HISTORY_FROM, LEAGUES, type League } from './leagues.ts'
@@ -130,7 +131,9 @@ async function main() {
     legendOk = new Set((await batched('레전드 확인', legends.added, 200, qOccupation, o.cache)).map((r) => r.p))
     for (const id of legends.added.filter((x) => !legendOk.has(x))) log(`  레전드 명단: 축구 선수가 아님, 뺌: ${id}`)
   }
-  const playerIds = [...found, ...legends.added.filter((x) => legendOk.has(x))].sort()
+  // 축구 선수가 아니라고 판정한 사람(manual/not_players.csv, npm run football:nonplayers)은 받지 않는다
+  const notPlayers = new Set(readManual(o.input, 'not_players.csv').map((r) => r.player_id))
+  const playerIds = [...found, ...legends.added.filter((x) => legendOk.has(x))].filter((x) => !notPlayers.has(x)).sort()
   log(`레전드 ${legendOk.size}명 추가 (제외 ${legends.added.length - legendOk.size + legends.invalid.length}명), 합계 ${playerIds.length}명`)
 
   // 4. 선수의 전체 경력과 그 경력에 나오는 팀
@@ -172,6 +175,8 @@ async function main() {
   // 직접 입력한 영문 이름(위키데이터 영문 라벨이 망가졌을 때)
   const namesEn = readManual(o.input, 'names_en.csv')
   const fixedEn = applyNamesEn(players, namesEn) + applyNamesEn(keptTeams, namesEn) + applyNamesEn(nations, namesEn)
+  // 위키데이터 포지션이 빈 선수는 위키백과 정보상자로 채운 manual/positions.csv(npm run football:positions)
+  applyManualPositions(players, readManual(o.input, 'positions.csv') as unknown as ManualPosition[])
   // 질의는 처음 목록 그대로(캐시 재사용), 뺀 선수의 별칭은 결과에서 거른다
   const keptIds0 = new Set(keptTeams.map((t) => t.id))
   const aliases = buildAliases([...players, ...keptTeams], await batched('별칭', [...playerIds, ...keptTeams.map((t) => t.id)], 200, qAliases, o.cache)).filter((x) => keptPlayers.has(x.entity_id) || keptIds0.has(x.entity_id))

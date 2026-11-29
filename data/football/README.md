@@ -63,16 +63,35 @@ npm run football:fetch -- --seasons 3 --to 2025         # 모든 리그를 2023~
 위키데이터 경력에 시작일이 없으면 수집에서 빠지고, 그 팀에만 있던 선수는 아예 수집되지 않는다(예: 다빈손 산체스 토트넘). 아예 없는 경력도 있다(산체스 갈라타사라이).
 
 ```bash
-npm run football:gaps            # 보고서 .cache/football-gaps.csv (위키데이터·영어 위키백과, 처음 20~30분, 데이터는 안 바꿈)
-# 보고서 줄을 보고 manual/spells.csv에 옮긴다(add 줄 모양 그대로). DB에 없는 선수(in_db=0)는 manual/legends.csv에도 넣는다
-npm run football:add-players     # legends.csv에 있지만 players.csv에 없는 선수만 받아 더한다(전체 수집 없이)
-npm run football:seasons         # manual/spells.csv 반영 + 시즌 소속
+npm run football:gaps -- --all-clubs --min-pop 50   # 보고서 .cache/football-gaps.csv (위키데이터·영어 위키백과, 처음 1시간쯤, 데이터는 안 바꿈)
+npm run football:apply-gaps      # 보고서 → wikipedia_spells.csv(생성 파일) + DB에 없는 선수 목록 .cache/gaps-new-players.txt
+npm run football:add-players -- --ids .cache/gaps-new-players.txt   # 목록·legends.csv 선수 중 players.csv에 없는 사람만 받는다(전체 수집 없이)
+npm run football:seasons         # wikipedia_spells.csv → manual/spells.csv 순서로 반영 + 시즌 소속
 npm run football:honours         # 선수 우승·엔트리 다시 계산(캐시)
 npm run ttt:generate
 ```
 
 - 보고서는 인지도 70 이상 선수와, 티키타카토 클럽 명단(`data/tiki-taka-toe/manual/clubs.csv`)에 날짜 없는 경력이 있는 선수의 위키백과 정보상자 성인 클럽 경력을 spells.csv와 비교한다. 명단 클럽만 본다.
-- 정보상자는 연도만 있어 한 해짜리(`2004–2004`) 경력은 어느 반 시즌인지 알 수 없다. 2026-11-26 보정에서는 여러 해 경력만 옮겼다.
+- 정보상자는 연도만 있어 한 해짜리(`2004–2004`) 경력은 어느 반 시즌인지 알 수 없다. 같은 문서의 경력 통계 표에 그 클럽 시즌이 2003–04만 있으면 1~6월, 2004–05만 있으면 7~12월, 둘 다면 1~12월 날짜로 넣는다. 표로 못 정하면 연도 그대로 넣고 시즌 계산이 그해 1~6월(추정)로 본다.
+- `--all-clubs`: teams.csv의 모든 클럽과 비교하고, 지금 리그 참가 클럽의 위키백과 선수단 문서({{Fs player}})에 있는 선수도 대상에 넣는다. `--min-pop`은 대상 인지도 하한.
+- 보고서는 빠진 경력(`add`)과, 위키데이터에 열린 채인데 정보상자로는 끝난 경력(`fix`, 예: 아마드 디알로 선덜랜드 임대)을 함께 낸다. 같은 팀에 임대 뒤 완전 이적처럼 아직 열린 구간이 있으면 닫지 않는다.
+- `apply-gaps`는 이름이 바뀐 같은 클럽의 다른 ID(Beerschot A.C.·K Beerschot VA 등)로 시작·끝 연도가 똑같은 경력이 이미 있으면 더하지 않는다.
+- `wikipedia_spells.csv`는 직접 고치지 않는다. 틀린 줄은 `manual/spells.csv`에서 `delete`·`fix`로 바로잡는다(사람 입력이 나중에 반영돼 이긴다).
+- `football:seasons`는 반영 결과를 `spells.csv`에 써 넣는다. 그래서 `wikipedia_spells.csv`를 다시 만들어 줄이 빠지거나 바뀌어도 이미 반영된 추가·닫기는 저절로 되돌아가지 않는다. 다시 만든 뒤에는 `spells.csv`를 위키데이터 경력으로 되돌린 다음(`football:fetch`, 또는 커밋된 `spells.csv` + 그 뒤 추가한 선수의 위키데이터 경력) `football:seasons`를 돌린다.
+
+## 선수가 아닌 사람 빼기 (`npm run football:nonplayers`)
+
+위키데이터 직업(P106)에 '축구 선수'가 하나라도 있으면 수집에 들어오므로, 유소년 경력만 있는 기자(아르만 솔딘)·래퍼·정치인·다른 종목 선수·여자 선수가 섞인다. 이 도구는 다음을 `manual/not_players.csv`(`player_id,name,reason`)에 더하고 모든 표에서 지운다(`--dry-run`은 보고만).
+
+- 여자(P21 여성). 남자 선수 DB다. 수집 조건(`IS_FOOTBALLER`)도 여자를 받지 않는다.
+- 위키데이터 영어 설명이 선수를 가리키지 않고, 영어 위키백과에 성인 클럽·대표팀 칸이 있는 축구 선수 정보상자도 없는 사람. 영어 문서가 없으면 설명이 분명한 다른 직업일 때만 뺀다.
+- `manual/legends.csv`에 있는 사람은 지우지 않고 보고만 한다.
+- `football:fetch`·`add-players`는 `not_players.csv`의 사람을 받지 않는다. 다음: `football:seasons` → `football:honours` → `ttt:generate`.
+
+## 포지션·이름 보충
+
+- `npm run football:positions`: 포지션이 빈 선수를 위키데이터 P413(항목 ID로 판별, 라벨 훼손 무시)으로 다시 받고, 그래도 비면 영어 위키백과 정보상자 `position` 칸으로 채워 `manual/positions.csv`(`player_id,position,position_detail`)에 남긴다. 수집·`add-players`·`football:names`가 빈 포지션에만 다시 적용한다.
+- `npm run football:names`: 선수 영문 이름을 영어 위키백과 문서 제목(끝의 괄호 설명 제외) → 위키데이터 라벨 순으로 다시 정하고 `manual/names_en.csv`를 위에 덮는다. 옛 이름은 `aliases.csv`에 영어 별칭으로 남겨 검색이 계속 된다. 수집(`buildPlayers`)도 같은 규칙이다.
 
 ### Windows PowerShell에서 돌리기
 
@@ -145,6 +164,8 @@ npm run football:honours -- --no-cache                # 캐시(.cache/honours/) 
 
 다시 수집해도 지워지지 않는다. 수집 때마다 위키데이터 값 위에 덮어쓴다.
 
+- `not_players.csv` (`player_id,name,reason`): 축구 선수가 아니라고 판정한 사람(`football:nonplayers`가 더한다). 수집이 받지 않는다. 잘못 들어간 줄은 지우고 그 선수를 `legends.csv`에 넣어 `add-players`로 다시 받는다.
+- `positions.csv` (`player_id,position,position_detail`): 위키백과로 채운 포지션(`football:positions`가 쓴다).
 - `names_ko.csv` (`entity_id,name_ko`): 선수·팀·국가 한글 표시 이름. 위키데이터에 없거나 표기가 마음에 안 들 때.
 - `names_en.csv` (`entity_id,name_en,note`): 선수·팀·국가 영문 이름. 위키데이터 영문 라벨이 망가졌을 때만(예: 이름 뒤에 숫자·마침표가 붙음, 다른 클럽 이름으로 바뀜). 위키데이터를 고칠 수 있으면 그쪽이 먼저다. `football:fetch`·`football:add-players`가 반영한다.
 - `manual/spells.csv`에서 add 줄을 지우거나 바꾸면 `football:seasons`는 옛 `manual:` 줄을 `spells.csv`에서 지우지 않는다. 그 줄은 직접 지우거나 `football:fetch`로 다시 만든다.

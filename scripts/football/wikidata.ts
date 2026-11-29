@@ -24,11 +24,13 @@ export function flat(b: Binding): Row {
 
 /** 직업: 축구 선수 */
 const FOOTBALLER = 'Q937857'
+/** 성별(P21) 값: 여성. 남자 선수 DB라 여자 선수는 받지 않는다(남자 클럽 경력에 여자 팀 경력이 붙은 경우 등) */
+export const FEMALE = 'Q6581072'
 /**
  * "직업이 축구 선수" 조건 (변수 ?p). wdt:P106은 가장 높은 순위의 값만 보므로, 은퇴 후 '감독'이 우선 순위(preferred)인
  * 선수(사비·마테우스·박지성 등)가 빠진다. 모든 순위의 진술을 보되 폐기(deprecated)된 것만 뺀다 (2026-11-02 확인).
  */
-export const IS_FOOTBALLER = `?p p:P106 ?occ . ?occ ps:P106 wd:${FOOTBALLER} ; wikibase:rank ?occRank . FILTER(?occRank != wikibase:DeprecatedRank)`
+export const IS_FOOTBALLER = `?p p:P106 ?occ . ?occ ps:P106 wd:${FOOTBALLER} ; wikibase:rank ?occRank . FILTER(?occRank != wikibase:DeprecatedRank) FILTER NOT EXISTS { ?p wdt:P21 wd:${FEMALE} }`
 /** 이적 방식(P1642) 값: 임대 */
 export const LOAN = 'Q2914547'
 /** 인스턴스(P31): 축구 클럽 (하위 분류 포함) */
@@ -73,7 +75,7 @@ export function qLeagueClubs(leagues: readonly League[]): string {
 
 /**
  * 기간 [from년 7월, to+1년 6월]에 그 팀에 있었던 선수.
- * 날짜가 하나도 없는 구간은 판별할 수 없어 뺀다. 종료일이 없는 오래된 구간(은퇴 선수의 누락)을
+ * 날짜가 하나도 없는 구간은 판별할 수 없어 뺀다. '알 수 없는 값'(빈 노드) 날짜는 없는 것으로 친다(비교하면 오류라 FILTER가 거짓이 된다). 종료일이 없는 오래된 구간(은퇴 선수의 누락)을
  * 거르기 위해 from년에 40세 이하였던 선수만 받는다(생일이 없으면 받는다).
  */
 export function qPlayersAtTeams(teams: readonly string[], from: number, to: number): string {
@@ -82,11 +84,11 @@ export function qPlayersAtTeams(teams: readonly string[], from: number, to: numb
   ?p p:P54 ?st . ?st ps:P54 ?team .
   ${IS_FOOTBALLER}
   OPTIONAL { ?st pq:P580 ?s } OPTIONAL { ?st pq:P582 ?e }
-  FILTER(BOUND(?s) || BOUND(?e))
-  FILTER(!BOUND(?e) || ?e >= ${day(from, '07-01')})
-  FILTER(!BOUND(?s) || ?s <= ${day(to + 1, '06-30')})
+  FILTER((BOUND(?s) && isLiteral(?s)) || (BOUND(?e) && isLiteral(?e)))
+  FILTER(!BOUND(?e) || !isLiteral(?e) || ?e >= ${day(from, '07-01')})
+  FILTER(!BOUND(?s) || !isLiteral(?s) || ?s <= ${day(to + 1, '06-30')})
   OPTIONAL { ?p wdt:P569 ?b }
-  FILTER(!BOUND(?b) || ?b >= ${day(from - 40, '01-01')})
+  FILTER(!BOUND(?b) || !isLiteral(?b) || ?b >= ${day(from - 40, '01-01')})
   OPTIONAL { ?p rdfs:label ?pLabel FILTER(LANG(?pLabel) = "en") }
   OPTIONAL { ?team rdfs:label ?teamLabel FILTER(LANG(?teamLabel) = "en") }
 }`
@@ -118,7 +120,7 @@ const extraVars = EXTRA_NAME_LANGS.map((l) => `?l_${l}`).join(' ')
 
 /** 선수 기본 정보. 값이 여럿인 속성 때문에 선수당 여러 줄이 나온다 (buildPlayers가 합친다) */
 export function qPlayerDetails(players: readonly string[]): string {
-  return `SELECT ?p ?en ${extraVars} ?ko ?birth ?bprec ?sport ?cit ?posLabel ?footLabel ?height ?links ?tm WHERE {
+  return `SELECT ?p ?en ${extraVars} ?ko ?birth ?bprec ?sport ?cit ?pos ?posLabel ?footLabel ?height ?links ?tm ?wt WHERE {
   VALUES ?p { ${ids(players)} }
   OPTIONAL { ?p rdfs:label ?en FILTER(LANG(?en) = "en") }
 ${extraLabels('p')}
@@ -126,11 +128,12 @@ ${extraLabels('p')}
   OPTIONAL { ?p p:P569/psv:P569 [ wikibase:timeValue ?birth ; wikibase:timePrecision ?bprec ] }
   OPTIONAL { ?p wdt:P1532 ?sport }
   OPTIONAL { ?p wdt:P27 ?cit }
-  OPTIONAL { ?p wdt:P413 ?pos . ?pos rdfs:label ?posLabel FILTER(LANG(?posLabel) = "en") }
+  OPTIONAL { ?p wdt:P413 ?pos . OPTIONAL { ?pos rdfs:label ?posLabel FILTER(LANG(?posLabel) = "en") } }
   OPTIONAL { ?p wdt:P552 ?foot . ?foot rdfs:label ?footLabel FILTER(LANG(?footLabel) = "en") }
   OPTIONAL { ?p p:P2048/psn:P2048/wikibase:quantityAmount ?height }
   OPTIONAL { ?p wikibase:sitelinks ?links }
   OPTIONAL { ?p wdt:P2446 ?tm }
+  OPTIONAL { ?wa schema:about ?p ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?wt }
 }`
 }
 
@@ -286,11 +289,39 @@ const DETAIL: Record<string, string> = {
 }
 const GENERIC: Record<string, Group> = { goalkeeper: 'GK', defender: 'DF', midfielder: 'MF', forward: 'FW' }
 
+/**
+ * 축구 포지션 항목 ID → 판별용 영문 라벨. 라벨이 훼손돼도 흔들리지 않게 ID를 먼저 본다
+ * (2026-11-19~26 forward Q280658의 영문 라벨이 "gate"여서 그때 받은 레반도프스키 등의 포지션이 비었다).
+ * 축구 선수 P413 상위 항목(2026-11-29 집계)
+ */
+const POSITION_QIDS: Record<string, string> = {
+  Q201330: 'goalkeeper', Q172964: 'goalkeeper',
+  Q336286: 'defender', Q12366105: 'defender', Q90173132: 'full-back', Q268258: 'centre-back', Q904289: 'stopper', Q1489923: 'sweeper',
+  Q3522468: 'libero', Q1109563: 'centre-half', Q124355618: 'right-back', Q124650007: 'left-back',
+  Q193592: 'midfielder', Q4370951: 'midfielder', Q8025128: 'wing half', Q18691898: 'defensive midfielder', Q6008848: 'central midfielder',
+  Q90326494: 'attacking midfielder', Q16501245: 'wide midfielder', Q1201458: 'playmaker', Q114358123: 'right midfielder', Q114358125: 'left midfielder',
+  Q280658: 'forward', Q543457: 'forward', Q3446915: 'attacker', Q9731197: 'centre-forward', Q6037916: 'inside forward', Q1642283: 'second striker',
+  Q11681748: 'winger', Q1369558: 'winger', Q2827965: 'winger', Q114358158: 'winger', Q114358150: 'winger',
+}
+
+/** 질의 결과 줄(pos·posLabel)의 포지션 라벨. 아는 항목 ID면 위 표의 라벨, 아니면 받은 영문 라벨 */
+export function positionLabels(rows: readonly { pos?: string; posLabel?: string }[]): string[] {
+  const out: string[] = []
+  for (const r of rows) {
+    const l = (r.pos && POSITION_QIDS[r.pos]) || r.posLabel || ''
+    if (l && !out.includes(l)) out.push(l)
+  }
+  return out
+}
+
+/** 위키백과 정보상자 철자(Center back 등)를 위키데이터 라벨 철자로 */
+const normPos = (l: string) => l.trim().toLowerCase().replace(/\bcenter\b/g, 'centre').replace(/\bcentre back\b/g, 'centre-back')
+
 function groupOfLabel(label: string): Group | null {
-  const l = label.toLowerCase()
+  const l = normPos(label)
   if (GENERIC[l]) return GENERIC[l]
   if (/goalkeeper|keeper/.test(l)) return 'GK'
-  if (/back|defender|sweeper|libero/.test(l)) return 'DF'
+  if (/back|defender|sweeper|libero|stopper|centre-half/.test(l)) return 'DF'
   if (/midfield|wing half|playmaker/.test(l)) return 'MF'
   if (/forward|striker|winger|attacker/.test(l)) return 'FW'
   return null
@@ -298,7 +329,7 @@ function groupOfLabel(label: string): Group | null {
 
 /** 포지션 라벨 여러 개에서 대표 그룹과 세부 포지션을 고른다. 일반 라벨(defender 등)이 있으면 그것을 따른다 */
 export function positionOf(labels: readonly string[]): { group: Group | null; detail: string } {
-  const sorted = [...new Set(labels)].sort()
+  const sorted = [...new Set(labels.map(normPos))].sort()
   const generic = sorted.map((l) => GENERIC[l.toLowerCase()]).find(Boolean)
   const group = generic ?? sorted.map(groupOfLabel).find(Boolean) ?? null
   const detailLabel = sorted.find((l) => DETAIL[l.toLowerCase()] && (!group || groupOfLabel(l) === group))
@@ -365,6 +396,11 @@ const firstOf = (rows: readonly Row[], v: string) => valuesOf(rows, v)[0] ?? ''
  * 위키데이터는 2024년부터 여러 언어에서 같은 이름(주로 인명)을 mul 하나로 합치고 영어 라벨을 지우고 있다.
  * 영어·mul 없이 스페인어·포르투갈어·튀르키예어 라벨만 있는 선수, 한국어 라벨만 있는 K리그 하부 클럽도 있다.
  */
+/** 영어 위키백과 문서 제목 → 표시 이름(끝의 괄호 설명을 뺀다). 축구 팬이 아는 이름(Dani Güiza)이라 라벨보다 먼저 쓴다 */
+export function nameFromTitle(title: string | undefined): string {
+  return (title ?? '').replace(/\s*\([^)]*\)\s*$/, '').trim()
+}
+
 export function nameEnOf(rows: readonly Row[]): string {
   for (const l of NAME_LANGS) {
     const v = firstOf(rows, l === 'en' || l === 'ko' ? l : `l_${l}`)
@@ -473,13 +509,13 @@ export function buildPlayers(rows: readonly Row[], caps: readonly Cap[], teams: 
     // 생일이 여럿이면 일 단위를 우선, 그다음 이른 날짜
     const births = rs.map((r) => dateOf(r.birth, r.bprec)).filter((d): d is DateValue => !!d)
       .sort((a, b) => (a.precision === b.precision ? cmp(a.date, b.date) : a.precision === 'day' ? -1 : 1))
-    const pos = positionOf(valuesOf(rs, 'posLabel'))
+    const pos = positionOf(positionLabels(rs))
     const h = Number(firstOf(rs, 'height'))
     links.set(id, Number(firstOf(rs, 'links') || 0))
     const tm = firstOf(rs, 'tm')
     if (tm) transfermarkt.set(id, tm)
     players.push({
-      id, name_ko: firstOf(rs, 'ko'), name_en: nameEnOf(rs),
+      id, name_ko: firstOf(rs, 'ko'), name_en: nameFromTitle(firstOf(rs, 'wt')) || nameEnOf(rs),
       birth_date: births[0]?.date ?? '', birth_precision: births[0]?.precision ?? '',
       nation_id: pickNation(capsBy.get(id) ?? [], teams, valuesOf(rs, 'sport'), valuesOf(rs, 'cit')),
       position: pos.group ?? '', position_detail: pos.detail, foot: footOf(valuesOf(rs, 'footLabel')),

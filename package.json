@@ -20,6 +20,10 @@
     "football:honours": "node scripts/football/fetch-honours.ts",
     "football:gaps": "node scripts/football/find-gaps.ts",
     "football:add-players": "node scripts/football/add-players.ts",
+    "football:positions": "node scripts/football/fill-positions.ts",
+    "football:names": "node scripts/football/refresh-names.ts",
+    "football:nonplayers": "node scripts/football/find-nonplayers.ts",
+    "football:apply-gaps": "node scripts/football/apply-gaps.ts",
     "ttt:generate": "node scripts/tiki-taka-toe/generate.ts",
     "ttt:load": "bash scripts/tiki-taka-toe/load.sh",
     "football:career-quiz": "node scripts/football/build-career-quiz.ts"

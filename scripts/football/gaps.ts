@@ -33,3 +33,108 @@ export function findGaps(i: {
   }
   return out
 }
+
+/**
+ * 클럽 문서의 선수단 표({{Fs player}}·{{Football squad player}})에서 선수 문서 제목을 뽑는다(링크 없는 이름은 뺀다).
+ * 위키데이터 소속(P54)이 최근 이적을 못 따라간 선수(예: 브렌던 에런슨 리즈, 크리스토페르 아예르 브렌트퍼드)를 찾는 후보로 쓴다.
+ */
+export function squadPlayerTitles(text: string): string[] {
+  const out = new Set<string>()
+  for (const m of text.matchAll(/\{\{\s*(?:fs player|football squad player)\s*\|([^{}]*)\}\}/gi)) {
+    const name = /\|\s*name\s*=\s*\[\[([^\]|]+)/i.exec(`|${m[1]}`)
+    if (name) out.add(name[1].trim())
+  }
+  return [...out]
+}
+
+/**
+ * 위키데이터에 열린 채(종료일 없음) 남은 경력 중 정보상자로는 끝난 것 → fix 줄(종료 연도).
+ * 시작 연도가 1년 안으로 맞는 같은 팀 정보상자 경력을 고르고, 그 경력이 끝났으면 그 해로 닫는다.
+ * 정보상자에 맞는 경력이 없으면(클럽 문서를 못 이었을 수 있다) 건드리지 않는다. 예: 아마드 디알로 선덜랜드 임대(2022–23)가 2026시즌까지 열려 있었다.
+ */
+export function staleOpenSpells(i: {
+  player: string; name: string; title: string; now: number; stints: readonly Stint[]
+  spells: readonly { team_id: string; start_date: string; end_date: string; source_ref: string }[]
+}): ManualRow[] {
+  const out: ManualRow[] = []
+  for (const s of i.spells) {
+    if (s.end_date || !s.source_ref) continue
+    const y = Number(s.start_date.slice(0, 4))
+    const near = i.stints.filter((x) => x.team === s.team_id && Math.abs(x.from - y) <= 1)
+    // 같은 해 근처에 아직 열린 구간도 있으면(임대 뒤 완전 이적: 엠레 잔 도르트문트 2020 임대 → 2020– ) 닫지 않는다
+    if (near.some((x) => x.to === null || x.to >= i.now)) continue
+    const m = near.sort((a, b) => Math.abs(a.from - y) - Math.abs(b.from - y))[0]
+    if (!m || m.to === null || m.to > i.now || m.to < y) continue
+    out.push({
+      action: 'fix', player_id: i.player, team_id: '', source_ref: s.source_ref, start_date: '', end_date: String(m.to), loan: '',
+      source_url: wikiUrl(i.title), note: `${i.name} · 위키백과 정보상자 (열린 경력 닫기)`,
+    })
+  }
+  return out
+}
+
+/**
+ * 빠진 경력 후보가 이름이 바뀐 같은 클럽의 다른 ID로 이미 있는지(자크 주아: DB Beerschot A.C. 2017–2018, 위키백과 K Beerschot VA 2017–2018).
+ * 같은 나라의 다른 팀에 시작·끝 연도가 똑같은 경력이 있으면 같은 경력으로 본다(끝이 비면 nowYear)
+ */
+export function sameSpellAtOtherClub(
+  row: { player_id: string; team_id: string; start_date: string; end_date: string },
+  spells: readonly { player_id: string; team_id: string; start_date: string; end_date: string }[],
+  nationOf: ReadonlyMap<string, string>, nowYear: number,
+): boolean {
+  const y = (d: string, dflt: number) => (d ? Number(d.slice(0, 4)) : dflt)
+  const a = y(row.start_date, 0), b = y(row.end_date, nowYear), n = nationOf.get(row.team_id)
+  return spells.some((s) => s.player_id === row.player_id && s.team_id !== row.team_id && nationOf.get(s.team_id) === n
+    && y(s.start_date, 0) === a && y(s.end_date, nowYear) === b)
+}
+
+/** 셀 텍스트: 셀 속성(rowspan="3" |)을 떼고 링크는 표시 이름으로 */
+function cellText(raw: string): { text: string; link: string } {
+  let c = raw
+  // 속성 구분 '|'(링크·틀 안이 아닌 첫 '|') 앞을 뗀다
+  let depth = 0
+  for (let i = 0; i < c.length; i++) {
+    const two = c.slice(i, i + 2)
+    if (two === '[[' || two === '{{') { depth++; i++; continue }
+    if (two === ']]' || two === '}}') { depth--; i++; continue }
+    if (c[i] === '|' && depth === 0) { if (/=/.test(c.slice(0, i))) c = c.slice(i + 1); break }
+  }
+  const m = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/.exec(c)
+  const text = c.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/\{\{[^}]*\}\}/g, '').replace(/'''?|<[^>]+>/g, '').trim()
+  return { text, link: m ? m[1].replace(/#.*/, '').trim() : '' }
+}
+
+/**
+ * 경력 통계 표(wikitable)의 클럽별 시즌. 키는 'S:<시작 연도>'(가을–봄 시즌 2004–05) 또는 'C:<연도>'(봄–가을 시즌 2004).
+ * 클럽 칸은 시즌 칸 앞에 링크로 있고(rowspan이면 다음 줄들은 비어 앞 클럽을 잇는다). 클럽 키는 링크 대상 문서 제목
+ */
+export function statsSeasons(text: string): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>()
+  for (const table of text.match(/\{\|[\s\S]*?\n\|\}/g) ?? []) {
+    let club = ''
+    for (const row of table.split(/\n\|-[^\n]*/)) {
+      const cells = row.split('\n').filter((l) => /^[|!]/.test(l) && !/^\{\||^\|\}/.test(l))
+        .flatMap((l) => l.slice(1).split(/\|\||!!/)).map(cellText)
+      const si = cells.findIndex((c) => /^\d{4}(\s*[–—\-/]\s*(\d{2}|\d{4}))?$/.test(c.text))
+      if (si < 0) continue
+      const before = cells.slice(0, si).filter((c) => c.link)
+      if (before.length) club = before[before.length - 1].link
+      if (!club) continue
+      const m = /^(\d{4})(?:\s*[–—\-/]\s*(\d{2}|\d{4}))?$/.exec(cells[si].text)!
+      const key = m[2] ? `S:${m[1]}` : `C:${m[1]}`
+      if (!out.has(club)) out.set(club, new Set())
+      out.get(club)!.add(key)
+    }
+  }
+  return out
+}
+
+/** 한 해짜리 경력(Y–Y)의 날짜를 통계 표 시즌으로 정한다. 가을–봄 시즌 정보가 없으면 null(연도 그대로 둔다) */
+export function singleYearDates(year: number, seasons: ReadonlySet<string> | undefined): { start: string; end: string } | null {
+  if (!seasons) return null
+  const late = seasons.has(`S:${year - 1}`), early = seasons.has(`S:${year}`)
+  if (late && early) return { start: `${year}-01-01`, end: `${year}-12-31` }
+  if (late) return { start: `${year}-01-01`, end: `${year}-06-30` }
+  if (early) return { start: `${year}-07-01`, end: `${year}-12-31` }
+  return null
+}

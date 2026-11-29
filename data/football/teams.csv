@@ -2,6 +2,7 @@ id,kind,name_ko,name_en,short_name,nation_id,colors,founded,retired
 Q1002194,club,,Virginia Beach Mariners,,Q30,,1994,false
 Q100260236,club,,Al Ijtimaii SC,,Q822,,,false
 Q100307227,club,,Penya Barcelonista Barcilona,,Q29,,1981,false
+Q100320520,club,,Williams Ephs men's basketball,,Q30,,,false
 Q100530255,club,,West Ottawa SC,,Q16,,,false
 Q100969057,club,,RSV HION,,Q55,,,false
 Q101423729,club,,Unione Sportiva Grosseto 1912 2020-2021,,Q38,,,false
@@ -73,9 +74,11 @@ Q10261905,club,,Cruzeiro Esporte Clube,,Q155,,1969,false
 Q1026206,club,,Racing Club de Calais,,Q142,,1902,false
 Q1026324,club,,S.S. Chieti Calcio,,Q38,,1922,false
 Q1026955,club,,California Victory,,Q30,,2006,false
+Q1027075,club,,Ullern IF,,Q20,,1909,false
 Q1027173,club,,FC Callatis Mangalia,,Q218,,1962,false
 Q102720,club,헤르타 BSC 베를린,Hertha BSC,,Q183,,1892,false
 Q1027355,club,,IF Ready,,Q20,,1907,false
+Q10273676,club,,Ermesinde Sport Club,,,,,false
 Q10278233,club,,Eunápolis Esporte Clube,,Q155,,,false
 Q10279879,club,,CD Falcões do Norte,,Q1011,,1960,false
 Q10282853,club,,Floresta Esporte Clube,,Q155,,1954,false
@@ -90,6 +93,7 @@ Q10291750,club,,Grupo Desportivo Sourense,,Q45,,1947,false
 Q10291755,club,,G.D.U. Ericeirense,,Q45,,,false
 Q10291758,club,,G.D. Gafanha,,Q45,,,false
 Q10291934,club,,GS Loures,,Q45,,1913,false
+Q10291950,club,,União de Montemor,,Q45,,1914,false
 Q10292310,club,,Grêmio Mangaratibense,,Q155,,2009,false
 Q10292312,club,그레미우 노보리존치누,Grêmio Novorizontino,,Q155,,2001,false
 Q10292322,club,,Grêmio Recreativo Serrano,,Q155,,,false
@@ -108,6 +112,7 @@ Q1032444,club,,Sestao Sport Club,,Q29,,1916,false
 Q1032667,club,,Hajdúszoboszlói SE,,Q28,,,false
 Q10329,club,세비야 FC,Sevilla FC,,Q29,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1890,false
 Q1033045,club,,K.F.C. Verbroedering Geel,,Q31,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1921,false
+Q10332750,club,,Moura AC,,Q45,,1942,false
 Q10333,club,발렌시아 CF,Valencia CF,,Q29,"[{""hex"":""#000000"",""share"":0.333},{""hex"":""#FFA500"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1919,false
 Q10336522,club,,Neves FC,,Q45,,1938,false
 Q10336803,club,니테로이엔시 FC,Niteroiense FC,,Q155,,1913,false
@@ -132,6 +137,7 @@ Q1037974,club,,Holstebro BK,,Q35,,1921,false
 Q10382535,club,,Time Negra Carajás Clube,,Q155,,1997,false
 Q10383,club,AD 알코르콘,AD Alcorcón,,Q29,,1970,false
 Q103843137,club,,Essener SG 99/06,,Q183,,1974,false
+Q10387998,club,,União Desportiva Valonguense,,Q45,,,false
 Q10388006,club,,U.D. Santana,,Q45,,1981,false
 Q10388036,club,,Comércio e Indústria,,Q45,,,false
 Q1038858,club,,Lorca Atlético CF,,Q29,,2010,false
@@ -285,6 +291,7 @@ Q1068880,club,UMF 셀포스,UMF Selfoss,,Q189,,1936,false
 Q1069071,club,더스파 구사쓰,Thespa Gunma,,Q17,,1995,false
 Q1069091,club,도치기 SC,Tochigi SC,,Q17,,1953,false
 Q1069272,club,,Chemik Bydgoszcz,,Q36,,1949,false
+Q106945813,club,,Macclesfield F.C.,,Q145,,2020,false
 Q106963823,club,,FC Krasava,,Q159,,2021,false
 Q1069960,club,청두 셰페이롄,Chengdu Tiancheng F.C.,,Q148,,1996,false
 Q107041297,club,,Forte Virtus FC,,Q878,,,false
@@ -325,6 +332,7 @@ Q107879455,club,,Oakland Golden Grizzlies men's soccer,,Q30,,,false
 Q107879498,club,,Fresno State Bulldogs men's soccer,,Q30,,,false
 Q107879505,club,,Alabama A&M Bulldogs men's soccer,,Q30,,,false
 Q107879520,club,,Bryant Bulldogs men's soccer,,Q30,,,false
+Q107879527,club,,Williams Ephs men's soccer,,Q30,,,false
 Q107879549,club,,Robert Morris Colonials men's soccer,,Q30,,,false
 Q107879553,club,,Cal State Fullerton Titans men's soccer,,Q30,,,false
 Q107879689,club,,Seattle Pacific Falcons men's soccer,,Q30,,,false
@@ -339,6 +347,7 @@ Q107879731,club,,USAO Drovers men's soccer,,Q30,,,false
 Q107879906,club,,Sacramento State Hornets men's soccer,,Q30,,,false
 Q107879924,club,,Limestone Saints men's soccer,,Q30,,,false
 Q108001798,club,,IFK Norrköping FK,,Q34,,,false
+Q108007907,club,,Älvsjö AIK FF,,Q34,,,false
 Q108084312,club,,Mamelodi Sundowns Ladies FC,,Q258,,,false
 Q108122659,club,,U.G.A. Lyon-Décines,,Q142,,1925,false
 Q108197622,club,,FC Karpaty Lviv,,Q212,,2020,false
@@ -368,6 +377,7 @@ Q108903451,club,,Cheetah F.C.,,Q117,,2009,false
 Q1089769,club,,Atletico Piombino,,Q38,,1921,false
 Q1089889,club,처칠 브라더스 SC,Churchill Brothers S.C.,,Q668,,1988,false
 Q1090574,club,밴쿠버 화이트캡스,Vancouver Whitecaps,,Q16,,1973,false
+Q109059036,club,,Electric City FC,,Q16,,,false
 Q1090661,club,스트랜레어 FC,Stranraer F.C.,,Q145,,1870,false
 Q1091208,club,,Pol. Monterotondo Lupa,,Q38,,1935,false
 Q1091462,club,,UD Alzira,,Q29,,1922,false
@@ -411,6 +421,7 @@ Q1102942,club,클루브 올웨이스 레디,Club Always Ready,,Q750,,1933,false
 Q1102961,club,,CA Bizertine,,Q948,,1928,false
 Q1102990,club,,Club General Díaz,,Q733,,1917,false
 Q1103040,club,,Clube Nacional de Benguela,,Q916,,1920,false
+Q1103050,club,,Club Deportivo Marte,,Q96,,1928,false
 Q1103097,club,,K. Waterschei S.V. Thor Genk,,Q31,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1919,false
 Q1103101,club,플라사 콜로니아,Plaza Colonia,,Q77,,1917,false
 Q1103135,club,,C.S. Marítimo de La Guaira,,Q717,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FF0000"",""share"":0.5}]",1959,false
@@ -515,6 +526,7 @@ Q1133590,club,,Nyköpings BIS,,Q34,,1966,false
 Q1133645,club,,Montreal Manic,,Q16,,1981,false
 Q11336634,club,HIFK 포트볼,HIFK Fotboll,,Q33,,1897,false
 Q1133687,club,,Minnesota Kicks,,Q30,,1976,false
+Q1133701,club,,Boston Minutemen,,Q30,,1974,false
 Q1133753,club,,Detroit Express,,Q30,,1978,false
 Q1133791,club,상하이 롄청,Shanghai United F.C.,,Q148,,2001,false
 Q113407279,club,,Vestri,,Q189,,2006,false
@@ -523,6 +535,7 @@ Q1134577,club,,Pumas Morelos,,Q96,,2006,false
 Q1134595,club,,Hapoel Jerusalem,,Q801,,1920,false
 Q1135735,club,,FC Corvinul Hunedoara,,Q218,,1921,false
 Q113577383,club,,CS Amara,,Q218,,2011,false
+Q113577645,club,,CS Păulești,,Q218,,,false
 Q1136016,club,,Cosenza Calcio,,Q38,,1914,false
 Q1136057,club,,Potros Neza,,Q96,,1988,false
 Q113614701,club,,RSC Internacional FC,,Q29,,,false
@@ -639,6 +652,8 @@ Q1165833,club,FC 슬라비야 마지르,FC Slavia-Mozyr,,Q184,,1987,false
 Q116693024,club,,UE Tona,,Q29,,,false
 Q1167423,club,,SV Seekirchen 1945,,Q40,,1945,false
 Q116776963,club,,Crown Legacy FC,,Q30,,,false
+Q11679798,club,,Aloña Mendi KE,,Q29,,1949,false
+Q11680774,club,,CF Vasco da Gama,,Q45,,,false
 Q116872269,club,CD 엑스트레마두라 1924,Club Deportivo Extremadura,,Q29,,2022,false
 Q1169088,club,,Yaracuyanos FC,,Q717,,2006,false
 Q116909695,club,,NK Zrinski Osječko 1664,,Q224,,1937,false
@@ -650,6 +665,7 @@ Q11703110,club,,Górnik Łęczna,,Q36,,2002,false
 Q11703711,club,,assistant coach,,,,,false
 Q11705120,club,,Vilobí CF,,Q29,,,false
 Q117104539,club,,Anacaona SC,,Q790,,,false
+Q117317506,club,,Muras United FC,,Q813,,,false
 Q117458143,club,,Dorades de Mbour,,Q1041,,,false
 Q11764958,club,,Piotrcovia Piotrków Trybunalski,,Q36,,1968,false
 Q1176524,club,메조코베스트 조리 FC,Mezőkövesd-Zsóry SE,,Q28,,1975,false
@@ -757,6 +773,7 @@ Q11997978,club,,Risør Fotballklubb,,Q20,,1926,false
 Q11998469,club,,Rosseland BK,,Q20,,1979,false
 Q1199965,club,두클라 프라하,Dukla Prague,,Q213,,1948,false
 Q11999898,club,,Sem IF,,Q20,,1921,false
+Q12000937,club,,SBK Skiold,,Q20,,1910,false
 Q12001130,club,,Skogstrand IL,,Q20,,1945,false
 Q120064,club,,Luftëtari Gjirokastër,,Q222,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#0000FF"",""share"":0.5}]",1930,false
 Q120081555,club,,Yelimay,,Q232,,2022,false
@@ -850,6 +867,7 @@ Q12341291,club,,Vorup Frederiksberg Boldklub,,Q35,,1930,false
 Q123421553,club,,Syrianska Eskilstuna IF,,Q34,,2003,false
 Q12344097,club,,VB 1968,,Q35,,,false
 Q123521588,club,,Al-Riyadh SC,,Q851,,,false
+Q12362532,club,,FC Lelle,,Q191,,1930,false
 Q1236452,club,,Dolphins F.C.,,Q1033,,1988,false
 Q123676693,club,,Gilla FC,,Q33,,2022,false
 Q123717355,club,오클랜드 FC,Auckland FC,,Q664,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#7DF9FF"",""share"":0.5}]",2024,false
@@ -909,6 +927,7 @@ Q12630865,club,,FK Mladost Doboj Kakanj,,Q225,,1959,false
 Q1263095,club,,Dublin City F.C.,,Q27,,1999,false
 Q12632100,club,,Hamilton Croatia,,Q16,,1957,false
 Q126334,club,RC 스트라스부르,RC Strasbourg Alsace,,Q142,,1906,false
+Q126362464,club,,DC Power FC,,Q30,,,false
 Q12637584,club,,NK Dinamo Apatija,,Q224,,,false
 Q12637739,club,,NK Neretvanac Opuzen,,Q224,,1932,false
 Q1263903,club,PTT 라용 FC,PTT Rayong F.C.,,Q869,,1998,false
@@ -961,6 +980,7 @@ Q1276140,club,,ETSV Würzburg,,Q183,,1928,false
 Q1276187,club,,Sportfreunde Eintracht Freiburg,,Q183,"[{""hex"":""#000000"",""share"":0.333},{""hex"":""#0000FF"",""share"":0.333},{""hex"":""#FFFF00"",""share"":0.333}]",1911,false
 Q1276685,club,올랭피크 리옹,OL Lyonnes,,Q142,"[{""hex"":""#0000FF"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",2004,false
 Q1276906,club,,SVO Germaringen,,Q183,,1930,false
+Q127703,club,,SV Viktoria Preußen 07,,Q183,,1907,false
 Q127717,club,,Standard Fémina de Liège,,Q31,,1971,false
 Q1277318,club,,FC Kirchberg,,Q39,,1924,false
 Q1277386,club,,KS Lushnja,,Q222,,1926,false
@@ -997,6 +1017,7 @@ Q1284412,club,,Edgware Town F.C.,,Q145,,1939,false
 Q128446,club,FC 포르투,FC Porto,,Q45,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1893,false
 Q12872674,club,,Achaiki F.C.,,Q41,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1920,false
 Q12872727,club,,A.O. Peristeri F.C.,,Q41,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FF0000"",""share"":0.5}]",1967,false
+Q12872753,club,,Hellas Syros F.C.,,Q41,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1929,false
 Q12872831,club,,AEZ Zakakiou,,Q229,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1956,false
 Q12874133,club,,A.O. Asteras Amaliadas,,Q41,"[{""hex"":""#DC143C"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1947,false
 Q12874255,club,,Achyronas Liopetriou,,Q229,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1960,false
@@ -1074,6 +1095,7 @@ Q131912573,club,,Rayo 21 CF,,Q29,,2001,false
 Q1320554,club,,TJ Jiskra Domažlice,,Q213,,1908,false
 Q1321034,club,산투스 FC,Santos FC,,Q155,,1997,false
 Q1321086,club,,TSV Schott Mainz,,Q183,,1953,false
+Q1321565,club,,England cricket team,,Q145,,,false
 Q1322336,club,,Thionville FC,,Q142,,2021,false
 Q1322550,club,FC 페트롤룰 플로이에슈티,FC Petrolul Ploiești,,Q218,,1924,false
 Q1322637,club,FK 슬라비야,FK Slavija Istočno Sarajevo,,Q225,,1993,false
@@ -1145,6 +1167,7 @@ Q1344097,club,,TuS Glane,,Q183,,,false
 Q1344302,club,바니야스 SC,Baniyas SC,,Q878,,1981,false
 Q1344306,club,,Hapoel Ramat Gan Giv'atayim F.C.,,Q801,,1927,false
 Q134479,national,크로아티아 축구 국가대표팀,Croatia men's national football team,,Q224,"[{""hex"":""#0000FF"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",,false
+Q1344827,club,푸에르토리코 유나이티드,Puerto Rico United,PRSL,Q30,,2007,false
 Q1344978,club,FK 토모리 베라트,FK Tomori,,Q222,"[{""hex"":""#00FF00"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1923,false
 Q134507609,club,,KF Prishtina e Re,,Q1246,,,false
 Q1345161,club,에어드리오니언스 FC,Airdrieonians F.C.,,Q145,,1878,false
@@ -1287,6 +1310,7 @@ Q1387146,club,,FC Gundelfingen,,Q183,,1921,false
 Q138715323,club,국민은행 축구단,Kookmin Bank Football Club,,Q884,,1969,false
 Q1387158,club,,FC Hennef 05,,Q183,,2005,false
 Q1387175,club,,Histon F.C.,,Q145,,1904,false
+Q1387176,club,,FC Ibach,,Q39,,1954,false
 Q1387186,club,,FC Hämeenlinna,,Q33,,1991,false
 Q1387188,club,FC 인포넷 탈린,FC Infonet,,Q191,,2002,false
 Q1387210,club,,FC Jeunesse Canach,,Q32,,1957,false
@@ -1295,6 +1319,7 @@ Q1387222,club,,FC Jokerit,,Q33,,1999,false
 Q1387226,club,FC 재즈,FC Jazz,,Q33,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1934,false
 Q1387235,club,,FC Kickers Luzern,,Q39,,1907,false
 Q1387238,club,,FC Kakheti Telavi,,Q230,,1936,false
+Q1387246,club,콘깬 FC,Khon Kaen F.C.,,Q869,,2007,false
 Q1387261,club,,FC Kreuzlingen,,Q39,,1905,false
 Q1387269,club,,FC Kutzhof,,Q183,,1957,false
 Q1387287,club,,La Roda CF,,Q29,,1959,false
@@ -1307,6 +1332,7 @@ Q1387343,club,,FC Marbach,,Q183,,1952,false
 Q1387348,club,,FC Mamer 32,,Q32,,1932,false
 Q1387353,club,,F.C. Marco,,Q45,,1927,false
 Q1387379,club,,FC Montceau,,Q142,,1948,false
+Q1387384,club,,FC Motor Zeulenroda,,Q183,,1999,false
 Q1387396,club,나콘랏차시마 FC,Nakhon Ratchasima F.C.,,Q869,,1999,false
 Q1387400,club,,Nakhon Sawan F.C.,,Q869,,1999,false
 Q1387417,club,,FC Oberlausitz Neugersdorf,,Q183,,1992,false
@@ -1447,6 +1473,7 @@ Q140497,club,자그웽비에 루빈,Zagłębie Lubin,,Q36,"[{""hex"":""#00FF00""
 Q140500,club,,Zagłębie Wałbrzych,,Q36,,1945,false
 Q140626308,club,,UJA Alfortville,,Q142,,1926,false
 Q1406334,club,,Feriköy SK,,Q43,,1927,false
+Q140695162,club,,Isa Town FC,,Q398,,,false
 Q1407130,club,,MNK Split Brodosplit Inženjering,,Q224,,1985,false
 Q1407698,club,,Gönyeli S.K.,,Q43,,1948,false
 Q1407963,club,,SpVgg Stegaurach,,Q183,,1945,false
@@ -1455,6 +1482,7 @@ Q1408655,club,,US Nœux-les-Mines,,Q142,,1909,false
 Q141045,club,킷치,Kitchee SC,,Q8646,"[{""hex"":""#0000FF"",""share"":1}]",1931,false
 Q141156097,club,,ES Sains-Saint-Fuscien,,Q142,,1993,false
 Q141160696,club,,La Mojonera CF,,,,,false
+Q1412789,club,,Viktória Szombathely,,Q28,,1993,false
 Q1412829,club,,Lobi Stars F.C.,,Q1033,,1981,false
 Q14132,national,조선민주주의인민공화국 축구 국가대표팀,North Korea men's national football team,,Q423,,,false
 Q141375635,club,,Croisés de Saint-André de Bayonne,,,,1913,false
@@ -1529,6 +1557,7 @@ Q1440611,club,,Legon Cities FC,,Q117,,2006,false
 Q1441523,club,,FK Hvězda Cheb,,Q213,,2001,false
 Q144190,club,PFC 레프스키 소피아,PFC Levski Sofia,,Q219,"[{""hex"":""#0000FF"",""share"":1}]",1914,false
 Q1442028,club,샌안토니오 스콜피언스,San Antonio Scorpions,,Q30,,2010,false
+Q1442313,club,,George Town SC,,Q145,,1996,false
 Q1442716,club,스탈리언 라구나 FC,Stallion–Laguna F.C.,,Q928,,2001,false
 Q14428120,club,NŠ 무라,ŠD NŠ Mura 05,,Q215,,2012,false
 Q14441012,club,,FC Strogino Moscow,,Q159,,2010,false
@@ -1578,6 +1607,7 @@ Q1468567,club,,Saint George SC,,Q115,,1935,false
 Q1469600,club,,Frohnauer SC,,Q183,,1946,false
 Q1469685,club,,Grimsås IF,,Q34,,1932,false
 Q1470436,club,타다문 수르,Tadamon Sour SC,,Q822,,1946,false
+Q1471007,club,,JCT FC,,Q668,,1971,false
 Q1471031,club,모하메단 SC,Mohammedan Sporting Club,,Q668,,1891,false
 Q1471336,club,,IK Sirius FK,,Q34,,1907,false
 Q1471582,club,,IFK Uppsala,,Q34,,1895,false
@@ -1634,6 +1664,7 @@ Q15042406,club,,Amidaus Professionals,,Q117,,2006,false
 Q15043539,club,,CS Concordia Chiajna,,Q218,,,false
 Q15056597,club,,Yeşil Bursa SK,,Q43,,2013,false
 Q15060047,club,,Payas Belediyespor 1975,,Q43,,1975,false
+Q15060069,club,,Çıksalınspor,,Q43,,1955,false
 Q15060070,club,,Beykoz Anadoluspor,,Q43,,1954,false
 Q15077910,club,,Bargh Kerman VC,,Q794,,,false
 Q1508285,club,파이산두 SC,Paysandu Sport Club,,Q155,,1914,false
@@ -1685,7 +1716,9 @@ Q15214308,club,올랜도 시티 SC,Orlando City SC,,Q30,,2013,false
 Q1521598,club,유니버시티-마운트 웰링턴 AFC,University-Mount Wellington,,Q664,,2000,false
 Q15217158,club,,F.C. Romania,,Q145,,2006,false
 Q15222365,club,,ASKÖ Klingenbach,,Q40,,,false
+Q15222422,club,,Anges de Notsè,,Q945,,,false
 Q15223662,club,,Hapoel Afula F.C.,,Q801,,1924,false
+Q15224586,club,,Holsworthy A.F.C.,,Q145,,1891,false
 Q15238487,club,,Kimberley Town F.C.,,Q145,,1886,false
 Q152424,national,동독 축구 국가대표팀,East Germany national football team,,Q16957,,,false
 Q1524799,club,,Gimonäs CK,,Q34,,1934,false
@@ -1731,6 +1764,7 @@ Q154053,club,아인트라흐트 브라운슈바이크,Eintracht Braunschweig,,Q1
 Q15406648,club,,1. FC Paderborn,,Q183,,1969,false
 Q1540765,club,,IF Limhamn Bunkeflo,,Q34,,2008,false
 Q15407842,club,,CD Ariznabarra,,Q29,,1972,false
+Q1541290,club,,SV Blau-Weiß 90 Neustadt (Orla),,Q183,,1990,false
 Q1541768,club,,Santos F.C.,,Q258,,1982,false
 Q1542155,club,프를리스 FA,Perlis FA,,Q833,,1963,false
 Q1542203,club,미라마 레인저스 AFC,Miramar Rangers,,Q664,,1907,false
@@ -1773,6 +1807,7 @@ Q15627452,club,,FC Kondzo,,Q971,,,false
 Q1562746,club,,SVG Bleiburg,,Q40,,,false
 Q15628715,club,SC 빅토리아 대학교,Victoria University SC,,Q1036,,2011,false
 Q15632679,club,,Adelaide United FC,,Q408,,2008,false
+Q15634868,club,,Newcastle Jets FC,,Q408,,2008,false
 Q15634880,club,광주 상무 FC,Gwangju Sangmu FC,,Q884,,2002,false
 Q15635028,club,,Brisbane Roar FC,,Q408,,2008,false
 Q15638640,club,,SC 13 Bad Neuenahr Frauen,,Q183,,2013,false
@@ -1814,6 +1849,7 @@ Q1576722,club,,G.D.R. Textáfrica,,Q1029,,1928,false
 Q1577020,club,,Hapoel Katamon Jerusalem F.C.,,Q801,,2007,false
 Q1578104,club,로차 FC,Rocha F.C.,,Q77,,1999,false
 Q157828,club,홀슈타인 킬,Holstein Kiel,,Q183,,1900,false
+Q15784988,club,,BSV Al-Dersimspor,,Q183,,2003,false
 Q15786,club,1. FC 뉘른베르크,1. FC Nürnberg,,Q183,"[{""hex"":""#000000"",""share"":0.25},{""hex"":""#800000"",""share"":0.25},{""hex"":""#C32148"",""share"":0.25},{""hex"":""#FFFFFF"",""share"":0.25}]",1900,false
 Q1578815,club,,PFC Kaliakra Kavarna,,Q219,,1922,false
 Q15789,club,FC 바이에른 뮌헨,FC Bayern Munich,,Q183,,1900,false
@@ -1845,6 +1881,7 @@ Q15843575,club,,SG Bruchköbel,,Q183,,,false
 Q15843576,club,,SG Croatia Frankfurt,,Q183,,,false
 Q15843580,club,,SG Köln-Worringen,,Q183,,1971,false
 Q15843642,club,,SV 1914 Eilendorf,,Q183,,1914,false
+Q15843647,club,,SV Eintracht Leipzig-Süd,,Q183,,1950,false
 Q15843659,club,,SV Rot-Weiß Bad Muskau,,Q183,,,false
 Q15843660,club,,SV Rödinghausen,,Q183,,1970,false
 Q15843666,club,,SV Viktoria Herxheim,,Q183,,1913,false
@@ -1933,6 +1970,7 @@ Q16165311,club,,US Terre Sainte,,Q39,,1946,false
 Q1617151,club,,Cañuelas Fútbol Club,,Q414,,1911,false
 Q1617811,club,웩스퍼드 유스 FC,Wexford Youths F.C.,,Q27,,2007,false
 Q1617971,club,,Highlanders F.C.,,Q954,,1926,false
+Q161812,club,,IFK Luleå,,Q34,,1900,false
 Q16195455,club,에트니코스 피레우스,Ethnikos Omilos Filathlon Pireos Falirou,,Q41,,1923,false
 Q1619674,club,,Araz Nakhchivan,,Q227,,2004,false
 Q162007,club,,1. CfR Pforzheim,,Q183,,2010,false
@@ -1961,7 +1999,7 @@ Q162273,club,,1. FC Košice,,Q214,,1952,false
 Q162299,club,,1. FC Lok Stendal,,Q183,,1945,false
 Q162309,club,,1. FC Lübars,,Q183,,1962,false
 Q1623119,club,,FK Sinđelić Beograd,,Q403,,1937,false
-Q162317,club,1. FC 로코모티프 라이프치히,1. FC Lokomotive Leipzig,,,,1893,false
+Q162317,club,1. FC 로코모티프 라이프치히,1. FC Lokomotive Leipzig,,Q183,,1893,false
 Q162323,club,,1. FC Mönchenglabach 1894,,Q183,,1894,false
 Q162329,club,,1. FC Mülheim,,Q183,,1923,false
 Q162342,club,,1. FC Neubrandenburg 04,,Q183,,2004,false
@@ -1981,6 +2019,7 @@ Q162420,club,,1. FC Vöcklabruck,,Q40,,1999,false
 Q162423,club,,1. FC Wilmersdorf,,Q183,,1989,false
 Q162427,club,,1. FC Wunstorf,,Q183,,1919,false
 Q162428,club,,1. FC Wülfrath,,Q183,,1927,false
+Q162435,club,,1. FFC Fortuna Dresden,,Q183,,2002,false
 Q162436,club,,1. FFC 08 Niederkirchen,,Q183,,2008,false
 Q16243716,club,벵갈루루 FC,Bengaluru FC,,Q668,"[{""hex"":""#0000FF"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",2013,false
 Q162439,club,,1. FFC Recklinghausen,,Q183,,2003,false
@@ -2098,6 +2137,7 @@ Q16529147,club,,Association sportive madinet d'Oran,,Q262,,1933,false
 Q16529244,club,,Res Roma,,Q38,,2003,false
 Q1653415,club,,Stade d'Abidjan,,Q1008,,1936,false
 Q1653508,club,,IFK Lidingö,,Q34,,1932,false
+Q1653529,club,,IFK Umeå,,Q34,,1901,false
 Q1653530,club,,IFK Västerås,,Q34,,1898,false
 Q1653582,club,,IF Sylvia,,Q34,,1922,false
 Q16539606,club,,Arta/Solar7,,Q977,,1980,false
@@ -2164,8 +2204,10 @@ Q1680249,club,베스테로스 SK,Västerås SK Fotboll,,Q34,,1904,false
 Q16820514,club,,Indiana Hoosiers men's soccer,,Q30,,,false
 Q16820625,club,,Michigan Wolverines men's soccer,,Q30,,,false
 Q16820654,club,,Rhode Island Rams men's soccer,,Q30,,,false
+Q16822073,club,,Gonzaga Bulldogs men's soccer,,Q30,,1980,false
 Q16825348,club,,AD Ninense,,Q45,,1970,false
 Q16826343,club,항위안 FC,Hang Yuen F.C.,,Q865,,2012,false
+Q16826722,club,,Al-Musannah SC,,Q842,,1970,false
 Q16826755,club,,Al-Salam SC,,Q842,,,false
 Q16826766,club,,Al-Wahda SC,,Q842,,1970,false
 Q16827227,club,,Olancho FC,,Q783,,2010,false
@@ -2194,6 +2236,7 @@ Q16838320,club,,Digenis Lakkoma F.C.,,Q41,,1957,false
 Q16838398,club,,Donjo,,Q962,,,false
 Q16838476,club,,A.S.D. Due Torri,,,,1973,false
 Q16838589,club,,Ecole de Football Yéo Martial,,Q1008,,,false
+Q16838593,club,,Edgeworth FC,,Q408,,,false
 Q16838799,club,,Espoir F.C.,,Q1037,,,false
 Q16838804,club,,Essendon Royals SC,,Q408,,1959,false
 Q16838904,club,,F.A. Euro,,Q30,,2013,false
@@ -2201,6 +2244,7 @@ Q16838955,club,,IK Skovbakken,,Q35,,2016,false
 Q16838989,club,,Bendigo City FC,,Q408,,2014,false
 Q16839018,club,,FC Chibuto,,Q1029,,1949,false
 Q16839107,club,,FCD Conegliano Calcio 1907,,Q38,,1907,false
+Q16839145,club,,Ferroviário Pemba,,Q1029,,1924,false
 Q16839369,club,,FK Moravac Mrštane,,Q403,,1947,false
 Q16839383,club,,FK Shkupi,,Q221,,2012,false
 Q16839398,club,FC 고아,FC Goa,,Q668,,2014,false
@@ -2222,6 +2266,7 @@ Q16842120,club,잭슨빌 아마다 FC,Jacksonville Armada FC,,Q30,,2013,false
 Q16842502,club,,Kampaniakos F.C.,,Q41,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1947,false
 Q16842552,club,FC 카렐리아 페트로자보츠크,FC Karelia Petrozavodsk,,Q159,,2011,false
 Q16842735,club,하니아 FC,Chania City F.C.,,Q41,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",2017,false
+Q16842756,club,,Knighton Town F.C.,,Q145,,1887,false
 Q16842784,club,케랄라 블래스터스,Kerala Blasters FC,,Q668,,2014,false
 Q16842849,club,,KSF Prespa Birlik,,Q34,,1984,false
 Q16842993,club,,Lane United FC,,Q30,,2013,false
@@ -2304,6 +2349,7 @@ Q16960063,club,,A.S.D. Vittorio Falmec San Martino Colle,,Q38,,1922,false
 Q16962745,club,파로 FC,Paro FC,,Q917,,,false
 Q16966634,club,,Västerås IK,,Q34,,1913,false
 Q16966724,club,,Wales national semi-professional football team,,,,,false
+Q16967669,club,,Wincanton Town F.C.,,Q145,,1890,false
 Q16967914,club,FC 푸네 시티,FC Pune City,,Q668,,2014,false
 Q16968225,club,,Yeovil Town L.F.C.,,Q145,,1990,false
 Q1697189,club,,SV Weingarten,,Q183,,1907,false
@@ -2343,6 +2389,7 @@ Q17176386,club,,Cluses-Scionzier F.C.,,Q142,,1952,false
 Q17182219,club,루이빌 시티 FC,Louisville City FC,,Q30,,2014,false
 Q1718440,club,,SC Konstanz-Wollmatingen,,Q183,,2012,false
 Q1718607,club,KF 드리타,KF Drita,,Q1246,,1947,false
+Q1718610,club,,FC Ferizaj,,Q1246,,1923,false
 Q1718614,club,,KF Vushtrria,,Q1246,,1922,false
 Q1718617,club,KF 라피,KF Llapi,,Q1246,,1932,false
 Q1718620,club,KF 트렙차'89,KF Trepça '89,,Q1246,,1989,false
@@ -2462,9 +2509,11 @@ Q1770423,club,,FK Železničar Niš,,Q403,,1928,false
 Q1770651,club,,HSV Hoek,,Q55,,1950,false
 Q1771190,club,,JVC Cuijk,,Q55,,1931,false
 Q1771248,club,,Sparta Nijkerk,,Q55,,1931,false
+Q1771415,club,,VV Gemert,,Q55,,1912,false
 Q1772471,club,,Club Atlético Platense,,Q77,,1935,false
 Q1772619,club,,Navua F.C.,,Q712,,1943,false
 Q1773558,club,,Club Franciscain,,Q142,,1936,false
+Q1773657,club,,Ålgård FK,,Q20,,1915,false
 Q177373,club,FC 세바스토폴,FC Sevastopol,,Q212,,2002,false
 Q1773790,club,,Nordstrand IF,,Q20,,1891,false
 Q1773830,club,CA 파트로나토,Club Atlético Patronato,,Q414,,1914,false
@@ -2518,6 +2567,7 @@ Q18009029,club,,TSV Roth,,Q183,,1859,false
 Q18018663,club,,Bayburt Grup Özel İdarespor,,Q43,,2009,false
 Q180187,national,온두라스 축구 국가대표팀,Honduras men's national football team,,Q783,,,false
 Q18020095,club,,FC Rhade,,Q183,,1925,false
+Q18027076,club,,RSV Meinerzhagen,,Q183,,1921,false
 Q18027965,club,,Sorgun Belediyespor,,Q43,,1959,false
 Q180305,club,AS 모나코 FC,AS Monaco FC,,Q142,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1924,false
 Q1803971,club,,SV Hall,,Q40,,,false
@@ -2576,6 +2626,7 @@ Q18129465,club,,Woolley Miners Welfare F.C.,,Q145,,,false
 Q18129467,club,,Zira FK,,Q227,,2014,false
 Q1813969,club,,Welshpool Town F.C.,,Q145,,1878,false
 Q18145129,club,,Tirespor 1922,,Q43,,1922,false
+Q1814589,club,,VV Pelikaan-S,,Q55,,,false
 Q18147952,club,,Apollon Kalythies,,Q41,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1947,false
 Q18148271,club,샬럿 인디펜던스,Charlotte Independence,,Q30,,2014,false
 Q18148709,club,,Harrisburg Heat,,Q30,,1991,false
@@ -2685,6 +2736,7 @@ Q1834746,club,,Maziya S&RC,,Q826,,1996,false
 Q18349367,club,,A.P.D. Ribelle 1927,,Q38,,1927,false
 Q18349370,club,,A.S.D. Comunale Fontanafredda,,Q38,,1925,false
 Q18349373,club,,A.S.D. Mori Santo Stefano,,Q38,,1989,false
+Q18350221,club,,Hua Hin City F.C.,,Q869,,2011,false
 Q18350266,club,,Admiral F.C.,,Q114,,,false
 Q18352208,club,,Domant FC,,Q916,,2005,false
 Q183525,club,,HNK Trogir,,Q224,,1912,false
@@ -2709,6 +2761,7 @@ Q1839328,club,,Peel A.F.C.,,Q145,,1888,false
 Q18393553,club,나콘시 유나이티드 FC,WU Nakhon Si United F.C.,,Q869,,2014,false
 Q1839745,club,,Club San Ignacio,,Q29,,1964,false
 Q18398446,club,,Franklin Grizzlies men's soccer,,Q30,,,false
+Q18398449,club,,Montevallo Falcons men's soccer,,,,,false
 Q18402098,club,,Club Atlético San Nicolás,,,,,false
 Q1840621,club,,Be Quick '28,,Q55,,1928,false
 Q18411460,club,,Manisa FK,,Q43,,1994,false
@@ -2719,7 +2772,9 @@ Q18412818,club,,SSV Merten,,Q183,,1925,false
 Q1841321,club,,Willem II,,Q55,,2007,false
 Q18413705,club,,University of Northampton association football team,,,,,false
 Q18414094,club,,Carpenters Arms,,,,,false
+Q18414256,club,,UMass Minutemen soccer,,Q30,,,false
 Q18414819,club,,Clarkson Golden Knights men's soccer,,,,,false
+Q18417053,club,,Universitario de Pando,,Q750,,1995,false
 Q18420450,club,,San Giovanni Trieste,,Q38,,1941,false
 Q1842584,club,,Oakland Stompers,,Q30,,1978,false
 Q1842638,club,,Kırşehirspor,,Q43,,1984,false
@@ -2754,6 +2809,7 @@ Q18478,club,,Leek Town F.C.,,Q145,"[{""hex"":""#000000"",""share"":0.5},{""hex""
 Q1847803,club,,Unión Huaral,,Q419,,2020,false
 Q18479,club,,Lincoln United F.C.,,Q145,,1938,false
 Q18480,club,,Loughborough Dynamo F.C.,,Q145,,1955,false
+Q18480063,club,,CF Canelas 2010,,Q45,,1966,false
 Q18480811,club,글로부 FC,Globo Futebol Clube,,Q155,,2012,false
 Q18481430,club,,GDU Torcatense,,Q45,,1928,false
 Q18482,club,,Market Drayton Town F.C.,,Q145,,1969,false
@@ -2776,13 +2832,13 @@ Q18506,club,앨프리턴 타운 FC,Alfreton Town F.C.,,Q145,,1959,false
 Q18507,club,배로 AFC,Barrow A.F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1901,false
 Q18508,club,브레인트리 타운 FC,Braintree Town F.C.,,Q145,,1898,false
 Q18508939,club,,University of Ado Ekiti FC,,,,,false
-Q18509,club,케임브리지 유나이티드 FC,Cambridge United F.C.,,Q145,"[{""hex"":""#000000"",""share"":0.333},{""hex"":""#FFFF00"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1912,false
+Q18509,club,케임브리지 유나이티드 FC,Cambridge United F.C.,,Q21,"[{""hex"":""#000000"",""share"":0.333},{""hex"":""#FFFF00"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1912,false
 Q18510,club,,Dartford F.C.,,Q145,"[{""hex"":""#000000"",""share"":1}]",1888,false
 Q1851001,club,,S.V. Robinhood,,Q730,,1945,false
 Q18511,club,엡스플리트 유나이티드 FC,Ebbsfleet United F.C.,,Q145,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1946,false
 Q18512,club,포리스트 그린 로버스 FC,Forest Green Rovers F.C.,,Q145,"[{""hex"":""#00FF00"",""share"":1}]",1890,false
 Q18513,club,게이츠헤드 FC,Gateshead F.C.,,Q145,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1977,false
-Q18515,club,그림즈비 타운 FC,Grimsby Town F.C.,,Q145,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1878,false
+Q18515,club,그림즈비 타운 FC,Grimsby Town F.C.,,Q21,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1878,false
 Q18516,club,헤리퍼드 유나이티드 FC,Hereford United F.C.,,Q145,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1924,false
 Q185163,club,OGC 니스,OGC Nice,,Q142,"[{""hex"":""#FF0000"",""share"":1}]",1904,false
 Q18517,club,,Hyde United F.C.,,Q145,,1919,false
@@ -2796,7 +2852,7 @@ Q18522,club,맨스필드 타운 FC,Mansfield Town F.C.,,Q145,"[{""hex"":""#FF000
 Q18523,club,뉴포트 카운티 AFC,Newport County A.F.C.,,Q145,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFBF00"",""share"":0.5}]",1912,false
 Q18524,club,,Nuneaton Town F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FF0000"",""share"":0.5}]",1889,false
 Q18525,club,사우스포트 FC,Southport F.C.,,Q145,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1881,false
-Q18526,club,스톡포트 카운티 FC,Stockport County F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1883,false
+Q18526,club,스톡포트 카운티 FC,Stockport County F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1883,false
 Q18527,club,탬워스 FC,Tamworth F.C.,,Q145,"[{""hex"":""#000000"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1933,false
 Q18528,club,워킹 F.C.,Woking F.C.,,Q145,,1889,false
 Q18529,club,렉섬 FC,Wrexham A.F.C.,,Q21,"[{""hex"":""#00FF00"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1864,false
@@ -3002,6 +3058,7 @@ Q193377,club,SM 캉,Stade Malherbe Caen,,Q142,,1913,false
 Q193386,national,볼리비아 축구 국가대표팀,Bolivia men's national football team,,Q750,,,false
 Q1933928,club,,VB Vágur,,Q4628,,1905,false
 Q193481,club,AC 스파르타 프라하,AC Sparta Prague,,Q213,"[{""hex"":""#800000"",""share"":0.5},{""hex"":""#C32148"",""share"":0.5}]",1893,false
+Q1934968,club,,AS Togo-Port,,Q945,,2006,false
 Q19353,club,FC 안지 마하치칼라,FC Anzhi Makhachkala,,Q159,,1991,false
 Q1936034,club,,S.C. Espinho,,Q45,,1914,false
 Q19361199,club,,Ain Sud,,Q142,,1999,false
@@ -3014,6 +3071,7 @@ Q19404048,club,홍콩 풋볼 클럽,Hong Kong Football Club,,Q148,,1886,false
 Q1940547,club,,Centro Social Deportivo Barber,,Q55,,1951,false
 Q1940861,club,,CD Bezana,,Q29,,1970,false
 Q194170,club,FC 악퇴베,FC Aktobe,,Q232,,1967,false
+Q1942096,club,,St. Louis Stars,,Q30,,1966,false
 Q194387,national,코스타리카 축구 국가대표팀,Costa Rica men's national football team,,Q800,,,false
 Q194393,club,SK 슬라비아 프라하,SK Slavia Prague,,Q213,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1892,false
 Q19442,club,반즐리 FC,Barnsley F.C.,,Q21,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1887,false
@@ -3024,6 +3082,7 @@ Q1945022,club,,VfR 07 Limburg,,Q183,,,false
 Q19451,club,볼턴 원더러스 FC,Bolton Wanderers F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1874,false
 Q19453,club,브라이턴 앤 호브 앨비언 FC,Brighton & Hove Albion F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1901,false
 Q19456,club,브리스틀 시티 FC,Bristol City F.C.,,Q21,"[{""hex"":""#000000"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1897,false
+Q1945630,club,,A.S. Roma,,,,2008,false
 Q1945740,club,FK 믈라도스트 루차니,FK Mladost Lučani,,Q403,,1952,false
 Q19458,club,번리 FC,Burnley F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#800032"",""share"":0.5}]",1882,false
 Q19462,club,찰턴 애슬레틱 FC,Charlton Athletic F.C.,,Q21,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1905,false
@@ -3058,25 +3117,29 @@ Q19564744,club,화이트캡스 FC 2,Whitecaps FC 2,,Q16,,2014,false
 Q1956668,club,,FK Dinamo Pančevo,,Q403,,1945,false
 Q1956680,club,,IJsselmeervogels,,Q55,,1932,false
 Q19568,club,AFC 본머스,AFC Bournemouth,,Q21,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FF0000"",""share"":0.5}]",1899,false
+Q19568913,club,,Fryston Colliery Welfare F.C.,,Q145,,,false
+Q19569073,club,,Athinaikos A.C.,,,,,false
 Q1956993,club,아틀레티코 산루케뇨 CF,Atlético Sanluqueño CF,,Q29,,1948,false
 Q1957074,club,,Fortuna '54,,Q55,,,false
 Q19571,club,브렌트퍼드 FC,Brentford F.C.,,Q21,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1889,false
 Q1957273,club,,UD Villa de Santa Brígida,,Q29,,2004,false
-Q19573,club,베리 FC,Bury F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1885,false
+Q19573,club,베리 FC,Bury F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1885,false
 Q19575,club,칼라일 유나이티드 FC,Carlisle United F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1904,false
 Q195765,club,,BSC Old Boys,,Q39,,1894,false
 Q19576941,club,,Broadfields United F.C.,,Q145,,1993,false
 Q19577036,club,드림즈 FC,Dreams FC,,Q117,,2009,false
 Q19577162,club,,Houghton Rangers F.C.,,Q145,,,false
 Q19577311,club,,Mons Calpe S.C.,,Q145,,2013,false
+Q1957750,club,,FC Sibir-2 Novosibirsk,,Q159,,2003,false
+Q19577553,club,,Philadelphia Fury,,Q30,,1978,false
 Q1957763,club,,FC Spartak Tambov,,Q159,,1960,false
 Q19577722,club,,Warrington Rylands 1906 F.C.,,Q145,,1906,false
-Q19578,club,콜체스터 유나이티드 FC,Colchester United F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1937,false
+Q19578,club,콜체스터 유나이티드 FC,Colchester United F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1937,false
 Q19580,club,코번트리 시티 FC,Coventry City F.C.,COV,Q21,"[{""hex"":""#007FFF"",""share"":0.333},{""hex"":""#77B5FE"",""share"":0.333},{""hex"":""#B2FFFF"",""share"":0.333}]",1883,false
 Q19584,club,크롤리 타운 FC,Crawley Town F.C.,,Q145,,1896,false
 Q19585,club,R. 샤를루아 SC,Royal Charleroi S.C.,,Q31,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1904,false
-Q19587,club,크루 알렉산드라 FC,Crewe Alexandra F.C.,,Q145,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1877,false
-Q19589,club,동커스터 로버스 FC,Doncaster Rovers F.C.,,Q145,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1879,false
+Q19587,club,크루 알렉산드라 FC,Crewe Alexandra F.C.,,Q21,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1877,false
+Q19589,club,동커스터 로버스 FC,Doncaster Rovers F.C.,,Q21,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1879,false
 Q19592,club,하틀풀 유나이티드 FC,Hartlepool United F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1908,false
 Q19593,club,셀틱 FC,Celtic F.C.,,Q145,"[{""hex"":""#00FF00"",""share"":1}]",1887,false
 Q19595,club,레이턴 오리엔트 FC,Leyton Orient F.C.,,Q145,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1881,false
@@ -3090,6 +3153,7 @@ Q19603,club,FC 트벤터,FC Twente,,Q55,,1965,false
 Q19604,club,포츠머스 FC,Portsmouth F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1898,false
 Q1960402,club,,Persibo Bojonegoro,,Q252,,1949,false
 Q19605677,club,,Northerners A.C.,,Q25230,,,false
+Q19605799,club,,Upwards Stars,,Q30,,,false
 Q19607,club,셰필드 유나이티드 FC,Sheffield United F.C.,,Q21,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1889,false
 Q196107,club,밴쿠버 화이트캡스 FC,Vancouver Whitecaps FC,,Q16,"[{""hex"":""#0000FF"",""share"":1}]",2009,false
 Q1961080,club,,OFK Gradina,,Q225,,1963,false
@@ -3106,26 +3170,26 @@ Q19612528,club,,Soma Linyitspor,,Q43,,,false
 Q19613129,club,,Yeniköyspor,,Q43,,,false
 Q19613318,club,,FC Atom Novovoronezh,,Q159,,,false
 Q19613395,club,,Çorum FK,,Q43,,1997,false
-Q19615,club,스컨소프 유나이티드 FC,Scunthorpe United F.C.,,Q145,"[{""hex"":""#007FFF"",""share"":0.2},{""hex"":""#722F37"",""share"":0.2},{""hex"":""#AC1E44"",""share"":0.2},{""hex"":""#C0007F"",""share"":0.2},{""hex"":""#F0FFFF"",""share"":0.2}]",1899,false
+Q19615,club,스컨소프 유나이티드 FC,Scunthorpe United F.C.,,Q21,"[{""hex"":""#007FFF"",""share"":0.2},{""hex"":""#722F37"",""share"":0.2},{""hex"":""#AC1E44"",""share"":0.2},{""hex"":""#C0007F"",""share"":0.2},{""hex"":""#F0FFFF"",""share"":0.2}]",1899,false
 Q1961553,club,,NTSV Strand 08,,Q183,,1908,false
 Q1961592,club,,New Radiant S.C.,,Q826,,1979,false
 Q196160,club,로얄 위니옹 생질루아즈,Royale Union Saint-Gilloise,,Q31,,1897,false
 Q19618820,club,,U.S. de Lège-Cap-Ferret,,Q142,,2006,false
 Q1961978,club,,VV Staphorst,,Q55,,1959,false
 Q1962465,club,,FK Qaradağ,,Q227,,2008,false
-Q19626,club,슈루즈버리 타운 FC,Shrewsbury Town F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1886,false
+Q19626,club,슈루즈버리 타운 FC,Shrewsbury Town F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1886,false
 Q19628,club,올림피아코스 FC,Olympiacos F.C.,,Q41,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1925,false
 Q1962998,club,,Nacka FF,,Q34,,1990,false
 Q19634,club,스윈던 타운 FC,Swindon Town F.C.,,Q21,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1879,false
 Q1963535,club,,RKSV DCG,,Q55,,1901,false
 Q19635630,club,,Atlético Petróleos de Luanda,,Q916,,,false
-Q19637,club,트랜미어 로버스 FC,Tranmere Rovers F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1884,false
+Q19637,club,트랜미어 로버스 FC,Tranmere Rovers F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1884,false
 Q1963926,club,나즈란 SC,Najran SC,,Q851,,1980,false
-Q19644,club,월솔 FC,Walsall F.C.,,Q145,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1888,false
+Q19644,club,월솔 FC,Walsall F.C.,,Q21,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1888,false
 Q1964582,club,,SC Genemuiden,,Q55,,1930,false
 Q19648,club,페네르바흐체 SK,Fenerbahçe SK,,Q43,,1907,false
 Q1965073,club,,KF Tërbuni,,Q222,,1939,false
-Q19651,club,요빌 타운 FC,Yeovil Town F.C.,,Q145,,1895,false
+Q19651,club,요빌 타운 FC,Yeovil Town F.C.,,Q21,,1895,false
 Q1965174,club,,CD Masnou,,Q29,,1920,false
 Q19654407,club,,Enfield F.C.,,Q145,,1893,false
 Q19654499,club,,Goole Town F.C.,,Q145,,1912,false
@@ -3193,6 +3257,7 @@ Q19828930,club,,Nantong Zhiyun F.C.,,Q148,,2014,false
 Q1983851,club,,Tur Turek,,Q36,,1921,false
 Q19839856,club,헤이룽장 훠샨밍취안,Heilongjiang Ice City F.C.,,Q148,,2014,false
 Q19840031,club,,Dalian Transcendence F.C.,,Q148,,2013,false
+Q19841089,club,인촨 허란산 FC,Yinchuan Helanshan F.C.,,Q148,,,false
 Q19856353,club,,Changchun Zhuoyue,,Q148,,2000,false
 Q19861407,club,,Kisvárda FC,,Q28,,1911,false
 Q19863791,club,,California Golden Bears men's soccer,,Q30,,,false
@@ -3262,6 +3327,7 @@ Q20077871,club,,FC Kolos Kovalivka,,Q212,,2012,false
 Q2007987,club,,Ards F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1900,false
 Q20081435,club,알파이하 FC,Al-Feiha FC,,Q851,,1951,false
 Q2008499,club,밴쿠버 화이트캡스 FC (1986년),Vancouver Whitecaps,,Q16,,1986,false
+Q2008510,club,,VV Caesar,,Q55,,,false
 Q20086262,club,우본 UMT 유나이티드 FC,Ubon UMT United F.C.,,Q869,,2010,false
 Q20088594,club,푸에르토리코 FC,Puerto Rico FC,,Q30,,2015,false
 Q2008976,club,,SVV Scheveningen,,Q55,,1919,false
@@ -3278,6 +3344,7 @@ Q20127927,club,,Melbourne City FC,,Q408,,2015,false
 Q20128121,club,,Stockton Town F.C.,,Q145,,1979,false
 Q2013223,club,,VSV TONEGIDO,,Q55,,,false
 Q201360,club,그라스호퍼 클럽 취리히,Grasshopper Club Zürich,,Q39,,1886,false
+Q20145622,club,,Dersimspor,,Q43,,2009,false
 Q201567,club,IFK 예테보리,IFK Göteborg,,Q34,,1904,false
 Q201584,club,AEK 아테네 FC,AEK Athens F.C.,,Q41,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1924,false
 Q2016236,club,,ES Viry-Châtillon,,Q142,,1958,false
@@ -3331,6 +3398,7 @@ Q20355099,club,,Bucovina Pojorâta,,Q218,,2013,false
 Q203573,club,부르사스포르,Bursaspor,,Q43,,1963,false
 Q2035765,club,,P.A.S. Korinthos,,Q41,"[{""hex"":""#000000"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFF00"",""share"":0.333}]",1963,false
 Q2036012,club,,FC Spartak Sumy,,Q212,,1999,false
+Q2036086,club,영 라이온즈 FC,Young Lions,,Q334,,2002,false
 Q2036308,club,,FC Krasyliv,,Q212,,2000,false
 Q2036327,club,,FC Krystal Kherson,,Q212,,1961,false
 Q2036646,club,로 IF,Råå IF,,Q34,,1921,false
@@ -3403,10 +3471,12 @@ Q20617599,club,,CD Robres,,Q29,,2001,false
 Q2062274,club,,R.O.C. de Charleroi-Marchienne,,Q31,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1911,false
 Q2062494,club,,Wilhelmina '08,,Q55,,,false
 Q206350,national,잠비아 축구 국가대표팀,Zambia men's national football team,,Q953,,,false
+Q2063587,club,,KVC Ardooie,,Q31,,,false
 Q20638994,club,,CS Oșorhei,,Q218,,2000,false
 Q2064053,club,우드랜즈 웰링턴 FC,Woodlands Wellington FC,,Q334,,1996,false
 Q206412,club,,FK Kozara Gradiška,,Q225,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1945,false
 Q2064202,club,,Othellos Athienou F.C.,,Q229,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1933,false
+Q2065316,club,,Payam Mashhad F.C.,,Q794,,1976,false
 Q2065449,club,,Paysandú F.C.,,Q77,,2003,false
 Q2065763,club,,FC Makiyivvuhillya Makiyivka,,Q212,,2015,false
 Q206585,club,하포엘 텔아비브 FC,Hapoel Tel Aviv F.C.,,Q801,,1923,false
@@ -3417,6 +3487,7 @@ Q2067179,club,,Alagoinhas Atlético Clube,,Q155,,1970,false
 Q206828,national,쿠웨이트 축구 국가대표팀,Kuwait national football team,,Q817,,,false
 Q206830,national,오만 축구 국가대표팀,Oman men's national football team,,Q842,,,false
 Q206838,club,FC 빅토리아 플젠,FC Viktoria Plzeň,,Q213,,1911,false
+Q2069980,club,,MEAP Nisou,,Q229,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1980,false
 Q20706646,club,,A.C. Ancona,,Q38,,1905,false
 Q20711586,club,,Hinckley Athletic F.C.,,Q145,,1906,false
 Q20711592,club,,Hinckley Town F.C.,,Q145,,,false
@@ -3450,6 +3521,7 @@ Q2077647,club,,Atlético Clube Coríntians,,Q155,,1968,false
 Q2078847,club,,FC Avanhard Kramatorsk,,Q212,,1955,false
 Q20790358,club,,FC Valga,,Q191,,1990,false
 Q2079294,club,,Grecia,,Q800,,,false
+Q2079677,club,SV 듀르네,SV Deurne,,Q55,,1942,false
 Q2080381,club,,SK Berlare,,Q31,,1969,false
 Q2080952,club,,FK VEF Rīga,,Q211,,1937,false
 Q2081317,club,알샤바브,Al-Shabab SC,,Q817,,1963,false
@@ -3531,6 +3603,7 @@ Q21020900,club,,FIU Panthers men's soccer,,Q30,,,false
 Q21027358,club,,IC Croix,,Q142,,1952,false
 Q21027375,club,,Labège F.C.,,Q142,,1970,false
 Q21027494,club,,US Roye-Noyon,,Q142,,2010,false
+Q21030579,club,,Connah's Quay F.C.,,Q145,,,false
 Q21030605,club,,Panteg AFC,,Q145,,1935,false
 Q2103793,club,,Oklahoma City Spirit,,Q30,,1990,false
 Q21039269,club,,Paterna CF,,Q29,,1934,false
@@ -3640,9 +3713,11 @@ Q2149601,club,,RKVV JEKA,,Q55,,,false
 Q214978,club,인데펜디엔테,Club Atlético Independiente,,Q414,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1905,false
 Q214992,club,올레순 FK,Aalesunds FK,,Q20,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFA500"",""share"":0.5}]",1914,false
 Q2150187,club,,Groesbeekse Boys,,Q55,,,false
+Q2150261,club,,Hubentut Fortuna,,Q25279,,1994,false
 Q2151308,club,,Nybergsund IL-Trysil,,Q20,,1918,false
 Q215163,club,벨레스 사르스필드,Club Atlético Vélez Sarsfield,,Q414,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1910,false
 Q2151803,club,,Washington Freedom,,Q30,,2001,false
+Q21524521,club,,Buldan Belediyespor,,Q43,,,false
 Q215302,club,오드 그렌란,Odds BK,,Q20,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1894,false
 Q2154627,club,,Al-Sinaa,,Q796,,1974,false
 Q2154733,club,,White Star Lauwe,,Q31,,,false
@@ -3719,6 +3794,7 @@ Q2190555,club,,K Hoeselt VV,,Q31,,1926,false
 Q2190593,club,,UD Barbastro,,Q29,,1947,false
 Q219098,club,스포르트 헤시피,Sport Club do Recife,,Q155,,1905,false
 Q219120,club,AA 폰치 프레타,Associação Atlética Ponte Preta,,Q155,,1900,false
+Q2191540,club,,Académica da Praia,,Q1011,,1962,false
 Q2191759,club,,CD Ciempozuelos,,Q29,,1968,false
 Q219233,club,피테서,SBV Vitesse,,Q55,,1892,false
 Q219235,club,세르베트 FC,Servette FC,,Q39,"[{""hex"":""#B30033"",""share"":1}]",1890,false
@@ -3739,6 +3815,7 @@ Q219929,club,FK 젤레즈니차르 사라예보,FK Željezničar Sarajevo,,Q225,
 Q219935,club,,Zonguldak Kömürspor,,Q43,,1986,false
 Q2199570,club,,SG Düren 99,,Q183,,1899,false
 Q21999690,club,,Lliswerry A.F.C.,,Q145,,,false
+Q2200300,club,,RWDM,,,,,false
 Q2201074,club,,Kaduna United F.C.,,Q1033,,2000,false
 Q22023217,club,,Miami Fusion FC,,Q30,,2014,false
 Q22025437,club,샌안토니오 FC,San Antonio FC,,Q30,,2016,false
@@ -3770,6 +3847,7 @@ Q2206060,club,,SG Lütgendortmund,,Q183,,1963,false
 Q2206089,club,,SG Schorndorf,,Q183,,1992,false
 Q2206110,club,,SG Union Solingen,,Q183,,1949,false
 Q220621,club,아르헨티노스 주니어스,Argentinos Juniors,,Q414,,1904,false
+Q2206406,club,,SKU Amstetten,,Q40,,1997,false
 Q2206462,club,,SK Dolní Kounice,,Q213,,1921,false
 Q2206737,club,,CD Lealtad,,Q29,"[{""hex"":""#000000"",""share"":1}]",1918,false
 Q220724,national,도미니카 축구 국가대표팀,Dominica men's national football team,,Q784,,,false
@@ -3885,6 +3963,7 @@ Q2241970,club,,Houston Dutch Lions,,Q30,,2011,false
 Q2242745,club,,Lota Schwager,,Q298,,1966,false
 Q2243006,club,,SVD Handzame,,Q31,,1970,false
 Q2243387,club,,Jonge Kracht,,Q55,,,false
+Q2243583,club,,VV Kloetinge,,Q55,,1931,false
 Q2244234,club,,Cardiff Grange Harlequins A.F.C.,,Q145,,1935,false
 Q2244738,club,,VV West Frisia,,Q55,,,false
 Q2244751,club,,Loughgall F.C.,,Q145,,1967,false
@@ -3961,6 +4040,7 @@ Q2292703,club,,Astur CF,,Q29,,1923,false
 Q2294302,club,,SV Bolnes,,Q55,,,false
 Q2295404,club,,Brujas F.C.,,Q800,,2004,false
 Q2295422,club,,SO l'Emyrne,,Q1019,,,false
+Q22962291,club,,FC Neunkirch,,Q39,"[{""hex"":""#0000FF"",""share"":1}]",1963,false
 Q2297160,club,,Houston Hurricane,,Q30,,1978,false
 Q2297288,club,,Boavista FC,,Q1011,,1939,false
 Q22974438,club,양평 FC,Yangpyeong FC,,Q884,,2016,false
@@ -3986,6 +4066,7 @@ Q23043006,club,,FU Narbonne,,Q142,,1990,false
 Q23045970,club,,Saint-Denis Union Sports,,Q142,,,false
 Q2304643,club,,Toulouse Fontaines Club,,Q142,,1932,false
 Q2304796,club,,Mağusa Türk Gücü S.K.,,Q23681,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1945,false
+Q2304817,club,,Victory Sports Club,,Q826,,1971,false
 Q2304830,club,,VB Addu FC,,Q826,,1987,false
 Q23051672,club,,FK Csíkszereda,,Q218,,1904,false
 Q2305609,club,,Chelmsford City F.C.,,Q145,,1878,false
@@ -4021,6 +4102,7 @@ Q2311965,club,,Boston Bolts,,Q30,,1988,false
 Q2312263,club,,Sportvg Feuerbach,,Q183,,1946,false
 Q2312334,club,바사노 비르투스 55 ST,Bassano Virtus 55 S.T.,,Q38,,1920,false
 Q2312455,club,,Sportfreunde Dorfmerkingen,,Q183,,1922,false
+Q2312478,club,,SG LVB Leipzig,,Q183,,1990,false
 Q2312558,club,,Racing White Daring Molenbeek,,Q31,"[{""hex"":""#000000"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1909,false
 Q2312616,club,,RS Settat,,Q1028,,1946,false
 Q2313851,club,,Fort Lauderdale Strikers,,Q30,,1987,false
@@ -4048,6 +4130,7 @@ Q2328394,club,,Doğan Türk Birliği,,Q23681,"[{""hex"":""#FFFF00"",""share"":1}
 Q2329137,club,우니앙 상주앙 EC,União São João E.C.,,Q155,,1981,false
 Q2329203,club,,Stal Rzeszów,,Q36,,1944,false
 Q2329903,club,,CA Spora Luxembourg,,Q32,,1923,false
+Q2330560,club,,BSV Limburgia,,Q55,,1998,false
 Q2332097,club,,CF Sporting Mahonés,,Q29,,1974,false
 Q2332493,club,보타포구 FC,Botafogo Futebol Clube,,Q155,,1918,false
 Q2333719,club,CA 에스투디안테스,Club Atlético Gordo pancho Agusneta,,Q414,,1898,false
@@ -4066,6 +4149,7 @@ Q2340450,club,FC 헤브로스,FC Hebros,,Q219,,1921,false
 Q2340967,club,,Durham City A.F.C.,,Q145,,1918,false
 Q2341011,club,,Associação Atlética Portuguesa,,Q155,,1924,false
 Q2341495,club,,UD Poblense,,Q29,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FF0000"",""share"":0.5}]",1935,false
+Q2342377,club,,FC Darida Minsk Raion,,Q184,,2000,false
 Q2342950,club,,Stenungsunds IF,,Q34,,1927,false
 Q2343076,club,나가월드 FC,Naga World F.C.,,Q424,,2001,false
 Q2343142,club,,K. Stade Leuven,,Q31,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1903,false
@@ -4114,6 +4198,7 @@ Q2365318,club,클렘슨 타이거스,Clemson Tigers,,Q30,,,false
 Q2365640,club,,Enosis Neon Parekklisia F.C.,,Q229,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",2006,false
 Q2366827,club,,Alliance Dudelange,,Q32,,1916,false
 Q2367921,club,,Candás CF,,Q29,,1948,false
+Q2368844,club,,Tholense Boys,,Q55,,,false
 Q23695477,club,,A.S.D. Carlin's Boys,,Q38,,,false
 Q23695767,club,,CD El Ejido 2012,,Q29,,2012,false
 Q2369822,club,,Serbian White Eagles FC,,Q16,,1968,false
@@ -4188,6 +4273,7 @@ Q2397357,club,,RKSV Leonidas,,Q55,,1909,false
 Q2398221,club,,France national futsal team,,Q142,,,false
 Q2398488,club,,Torhout 1992 KM,,Q31,,1926,false
 Q239880,club,,TuS Mechtersheim,,Q183,,1914,false
+Q2398906,club,,VfB Zwenkau 02,,Q183,,1991,false
 Q2400254,club,,Caravaca CF,,Q29,,1969,false
 Q2401092,club,,Kemer Tekirovaspor,,Q43,,2003,false
 Q2401233,club,,Koninklijke Standaard Wetteren,,Q31,,1948,false
@@ -4261,6 +4347,7 @@ Q242845,national,우간다 축구 국가대표팀,Uganda men's national football
 Q2429197,club,,Roda JC,,Q55,,2008,false
 Q2431729,club,,Tidaholms,,Q34,,1902,false
 Q243235,club,아카데미카 드 코임브라,Associação Académica de Coimbra – O.A.F.,,Q45,,1876,false
+Q2434047,club,,RIOS '31,,Q55,,,false
 Q24342311,national,,Western Armenia national football team,,Q2311567,,,false
 Q2434492,club,,Jacksonville Cyclones,,Q30,,1995,false
 Q24347593,club,,UD Llanera,,Q29,,1961,false
@@ -4273,6 +4360,7 @@ Q244374,national,키르기스스탄 축구 국가대표팀,Kyrgyzstan men's nati
 Q244472,club,린필드 FC,Linfield F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":1}]",1886,false
 Q2445077,club,,FC Delta Tulcea,,Q218,,2005,false
 Q2445419,club,,CF Găgăuzia,,Q217,,1996,false
+Q24456648,club,,Fordham Rams men's soccer,,Q30,,,false
 Q244595,club,우이페슈트 FC,Újpest FC,,Q28,"[{""hex"":""#800080"",""share"":1}]",1885,false
 Q2446725,club,,FK Eik Tønsberg,,Q20,,1928,false
 Q2447092,club,산루이스 데 키요타,San Luis de Quillota,,Q298,,1919,false
@@ -4302,6 +4390,7 @@ Q2454955,club,,EHC Hoensbroek,,Q55,,1917,false
 Q2456343,club,,A.S.D. Calcio Ivrea,,Q38,,1901,false
 Q2456491,club,,Sporting Hasselt,,Q31,,1927,false
 Q2457135,club,,VV Goes,,Q55,,1895,false
+Q2457917,club,,FC Chertanovo Moscow,,Q159,,1992,false
 Q2457991,club,,Potenza Calcio,,Q38,,2012,false
 Q2458465,club,,ASV De Dijk,,Q55,,1999,false
 Q2458658,club,,TuRa Grönenberg Melle,,Q183,,1946,false
@@ -4345,6 +4434,7 @@ Q2471679,club,,US Montagnarde,,Q142,,1937,false
 Q2471899,club,,Team Hawaii,,Q30,,1977,false
 Q24719,club,로다 JC,Roda JC Kerkrade,RJC,Q55,,1962,false
 Q2472871,club,,A.V.V. Zeeburgia,,Q55,,1919,false
+Q2473729,club,,FC Prykarpattya Ivano-Frankivsk,,Q212,,1989,false
 Q2473883,club,,Al-Saqr,,Q805,,1969,false
 Q2474559,club,,G.D. Sesimbra,,Q45,"[{""hex"":""#800032"",""share"":0.333},{""hex"":""#FF00FF"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1947,false
 Q2474974,club,,K.V.V. Zelzate,,Q31,,,false
@@ -4354,7 +4444,7 @@ Q2478958,club,,Widad Fez,,Q1028,,1948,false
 Q2479641,club,콜윈베이 FC,Colwyn Bay F.C.,,Q145,,1881,false
 Q2479992,club,,FK Mjølner,,Q20,,1932,false
 Q2480155,club,FK 요나바,FK Jonava,,Q37,,1991,false
-Q248188,club,밀턴케인스 던스 FC,Milton Keynes Dons F.C.,,Q145,"[{""hex"":""#FFD700"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",2004,false
+Q248188,club,밀턴케인스 던스 FC,Milton Keynes Dons F.C.,,Q21,"[{""hex"":""#FFD700"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",2004,false
 Q2482501,club,,CD Cayón,,Q29,,1915,false
 Q24828730,club,,Sporting Football Club,,Q800,,2016,false
 Q2482986,club,,VV Haarsteeg,,Q55,,,false
@@ -4430,6 +4520,7 @@ Q2508225,club,EC 상조제,Esporte Clube São José,,Q155,,1913,false
 Q2508289,club,,Rio Branco Atlético Clube,,Q155,,1913,false
 Q2508611,club,,Vejle Boldklub Kolding,,Q35,,2011,false
 Q2508811,club,,EEPCO F.C.,,Q115,,1962,false
+Q250921,club,알할라 SC,Al Hala SC,,Q398,,1952,false
 Q2509595,club,,ARC,,Q55,,1927,false
 Q25101456,club,,Shanghai Jiading Huilong F.C.,,Q148,,,false
 Q2510217,club,,Mathare United F.C.,,Q114,,1994,false
@@ -4483,6 +4574,7 @@ Q2529309,club,,Vital'O FC,,Q967,,1960,false
 Q2529430,club,,E.S. Wasquehal,,Q142,,1945,false
 Q2529734,club,,Stade Gabèsien,,Q948,,1957,false
 Q2529867,club,,SK Vard Haugesund,,Q20,,1916,false
+Q2532846,club,,A.S. Edessaikos,,Q41,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1960,false
 Q253365,club,,Prestatyn Town F.C.,,Q145,,1910,false
 Q25338968,club,,FC Mauerwerk,,Q40,,2014,false
 Q2534724,club,,Vorwärts Kornharpen,,Q183,,1929,false
@@ -4494,6 +4586,7 @@ Q2537650,club,,SD Noja,,Q29,,1963,false
 Q2539148,club,,K.F.C. Denderleeuw Eendracht Hekelgem,,Q31,,1952,false
 Q25396629,club,,Athletic Club de Boulogne-Billancourt,,Q142,,1943,false
 Q2539720,club,CD 왈테르 페레티,Club Deportivo Walter Ferretti,,Q811,,1984,false
+Q2539723,club,,VV GOMOS,,Q55,,,false
 Q2539734,club,,C.D. FAS,,Q792,,1947,false
 Q2539776,club,레오네스 FC,Leones F.C.,,Q739,,1944,false
 Q2541016,club,,Tala'ea El-Gaish SC,,Q79,,1997,false
@@ -4601,12 +4694,14 @@ Q2587695,club,,FC Cherkashchyna,,Q212,,2010,false
 Q2587703,club,히우브랑쿠 FC,Rio Branco Football Club,,Q155,,1919,false
 Q2588082,club,암스테르담 FC,Amsterdamsche FC,,Q55,,1895,false
 Q2589367,club,,Tourbillon FC,,Q657,,1972,false
+Q25901234,club,,Template:Calcio Abambres,,,,,false
 Q2590133,club,구아라칭게타 푸치보우,Guaratinguetá Futebol,,Q155,,1998,false
 Q259029,club,융실레 SK,Ljungskile SK,,Q34,,1926,false
 Q2591561,club,,Marrokko,,Q55,,1953,false
 Q2591680,club,,Crevillente Deportivo,,Q29,,1967,false
 Q2591893,club,,FC Lokomotiv Gorna Oryahovitsa,,Q219,,1932,false
 Q2592492,club,,K. Boom F.C.,,Q31,,1908,false
+Q2594277,club,알라이 오시,FC Alay,,Q813,,1960,false
 Q259454,club,,Hellerup IK,,Q35,,1900,false
 Q259595,club,,Associação Esportiva Jataiense,,Q155,,1952,false
 Q2596448,club,,AZSV,,Q55,,1948,false
@@ -4626,6 +4721,7 @@ Q2602316,club,,Yeclano Deportivo,,Q29,,2022,false
 Q2602775,club,,Deportivo Merlo,,Q414,,1954,false
 Q2602791,club,,Boca Unidos,,Q414,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1927,false
 Q2603464,club,,K Verbroedering Balen,,Q31,,1915,false
+Q2603709,club,,FC Talyp Sporty,,Q874,,2007,false
 Q2604856,club,,K.F.C. Eendracht Zele,,Q31,,1970,false
 Q2605219,club,,HVV Hollandia,,Q55,,1898,false
 Q260559,club,외레브로 SK,Örebro SK,,Q34,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1908,false
@@ -4672,6 +4768,7 @@ Q2619299,club,,FC Znamya Truda,,Q159,,1909,false
 Q2620011,club,,Al-Watani,,Q851,,1959,false
 Q2620016,club,아브하 클럽,Abha,,Q851,,1966,false
 Q26207569,club,,P.A.E.E.K.,,Q229,,1953,false
+Q2621024,club,,KSV Bornem,,Q31,,1921,false
 Q2621600,club,,FC Oryol,,Q159,,1960,false
 Q262161,club,,Msida Saint-Joseph F.C.,,Q233,,1906,false
 Q2621633,club,,Meadhaven United,,Q766,,1977,false
@@ -4883,6 +4980,7 @@ Q272097,national,시리아 축구 국가대표팀,Syria men's national associati
 Q2722081,club,,CD Izarra,,Q29,,1924,false
 Q2722330,club,,FK Interas-AE,,Q37,,1979,false
 Q2722551,club,,FC Dieppe,,Q142,,1896,false
+Q2725667,club,,Worcestershire County Cricket Club,,Q145,,1865,false
 Q2725694,club,,Middlesex County Cricket Club,,Q145,,1864,false
 Q2725705,club,,Warwickshire County Cricket Club,,Q145,,1882,false
 Q2726012,club,,Guarani Esporte Clube,,Q155,,1930,false
@@ -4909,6 +5007,7 @@ Q2742749,club,,MC El Eulma,,Q262,,1936,false
 Q2742992,club,데포르테스 테무코,Deportes Temuco,,Q298,,1960,false
 Q2743097,club,CF 탈라베라데라레이나,CF Talavera de la Reina,,Q29,,2011,false
 Q2743725,club,,Futbol Club Penya d'Andorra,,Q228,,2009,false
+Q2744070,club,,FC Ter Apel '96,,Q55,,,false
 Q2744247,club,,Kalamata F.C.,,Q41,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1967,false
 Q2744301,club,로어허트 시티 AFC,Lower Hutt City AFC,,Q664,,1968,false
 Q274465,club,EC 비토리아,E.C. Vitória,,Q155,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FF0000"",""share"":0.5}]",1899,false
@@ -4927,6 +5026,7 @@ Q2751851,club,,K.S.K. Heist,,Q31,,1940,false
 Q2751893,club,내슈빌 메트로스,Nashville Metros,,Q30,,1989,false
 Q2752555,club,,UD Fuerteventura,,Q29,,2004,false
 Q2753485,club,,K. Londerzeel S.K.,,Q31,,1929,false
+Q2755128,club,,VV Smitshoek,,Q55,,1960,false
 Q2755428,club,,A.S. Pizzighettone,,Q38,,1919,false
 Q2756,club,ACR 시에나 1904,Siena FC,,Q38,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1904,false
 Q275612,club,부다페스트 혼베드 FC,Kispest-Honvéd FC,,Q28,,1909,false
@@ -4963,6 +5063,7 @@ Q2780415,club,,SDV Barneveld,,Q55,,1954,false
 Q2782770,club,,WHC Wezep,,Q55,,1930,false
 Q2782837,club,,Club Siero,,Q29,,1916,false
 Q2783054,club,INAC 고베 레오네사,INAC Kobe Leonessa,,Q17,,2001,false
+Q2783810,club,,RKVV Urmondia,,Q55,,,false
 Q2784845,club,로욜라 FC,Loyola Meralco Sparks F.C.,,Q928,,2006,false
 Q278521,club,아체 유나이티드 FC,Aceh United F.C.,,Q252,,2010,false
 Q2785838,club,,Delta Téléstar Gabon Télécom FC,,Q1000,,2002,false
@@ -5037,6 +5138,7 @@ Q28225540,club,,Molynes United F.C.,,Q766,,,false
 Q28225797,club,,Tindastóll men's football,,Q189,,1907,false
 Q28225985,club,,Vilaverdense FC,,Q45,,1953,false
 Q28228639,club,,Jacksonville Dolphins men's soccer,,Q30,,,false
+Q28229956,club,,P.S. Apollon Paralimniou,,Q41,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1970,false
 Q28230355,club,,FC Metaloglobus București,,Q218,,1961,false
 Q2827854,club,,Aiglon du Lamentin,,Q142,,1935,false
 Q2829181,club,,Akwa United F.C.,,Q1033,,1996,false
@@ -5094,6 +5196,7 @@ Q28451187,club,,Real Betis C,,Q29,,1962,false
 Q2846162,club,,Andirá Esporte Clube,,Q155,,1964,false
 Q284659,club,,Al-Merrikh SC,,Q1049,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1927,false
 Q284668,club,알자우라 SC,Al-Zawra'a SC,,Q796,,1969,false
+Q2847338,club,,VV Lunteren,,Q55,,,false
 Q285131,club,VfL 볼프스부르크,VfL Wolfsburg,,Q183,,2003,false
 Q2852713,club,,Antequera CF,,Q29,,1992,false
 Q2853237,club,,Antigua GFC,,Q774,,1958,false
@@ -5170,6 +5273,7 @@ Q2868249,club,,Associação Riobrilhantense de Atletismo,,Q155,,,false
 Q2868251,club,,Associação Esportiva Tiradentes,,Q155,,1961,false
 Q2868253,club,,Associação Jaguaré Esporte Clube,,Q155,,2001,false
 Q2868258,club,,Associação Olímpica de Itabaiana,,Q155,,1938,false
+Q2868328,club,,Al Swehly F.C,,Q1016,,1944,false
 Q286863,club,,ASFA Yennenga,,Q965,,1947,false
 Q2868795,club,,Ataşehir Belediyesi SK,,Q43,,2007,false
 Q2869059,club,,AC Merlan,,Q945,,1974,false
@@ -5248,6 +5352,7 @@ Q2897087,club,,Bergerac Périgord FC,,Q142,,1916,false
 Q289713,club,AC 리미니 1912,Rimini FC,,Q38,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1912,false
 Q2897176,club,,Ahva Arraba F.C.,,Q801,,2004,false
 Q289720,club,헤르푈게 BK,Herfølge Boldklub,,Q35,,1921,false
+Q289755,club,AC 세인트루이스,AC St. Louis,,Q30,,2009,false
 Q289807,club,,Fukuoka J. Anclas,,Q17,,1991,false
 Q2898882,club,하포엘 움 알팜 FC,Hapoel Umm al-Fahm F.C.,,Q801,,1963,false
 Q2900046,club,,Racing F.C. Bafoussam,,Q1009,,1950,false
@@ -5338,6 +5443,7 @@ Q2931404,club,,Vilanova Geltru FC,,Q29,,1951,false
 Q2931998,club,,CSKA Sofia,,Q219,,1948,false
 Q2932031,club,,CS La Mancha,,Q971,,2003,false
 Q2932033,club,,CS Meaux,,Q142,,1909,false
+Q2932043,club,,CS Moulien,,Q142,,1931,false
 Q2932051,club,,Espírito Santo Sociedade Esportiva,,Q155,,1998,false
 Q2932493,club,,Cacerense Esporte Clube,,Q155,,1996,false
 Q2932543,club,,Cachoeiro Futebol Clube,,Q155,,1916,false
@@ -5352,6 +5458,7 @@ Q293981,club,,VfB Friedrichshafen,,Q183,,1919,false
 Q29400,club,AS 타란토 칼초,Taranto Sport,,Q38,,1927,false
 Q2940765,club,,Casa Sports,,Q1041,,1960,false
 Q2943020,club,,Catuense Futebol,,Q155,,1974,false
+Q2944188,club,,Cemaes Bay F.C.,,Q145,,1976,false
 Q2944694,club,,Leamington F.C.,,Q145,,1933,false
 Q2945011,club,쿠이아바 EC,Cuiabá Esporte Clube,,Q155,,2001,false
 Q2945325,club,,Training Center of Racing Club of Strasbourg,,Q142,,1972,false
@@ -5425,6 +5532,7 @@ Q2979851,club,,CD Alfaro,,Q29,,1922,false
 Q2979852,club,,CD Alhaurino,,Q29,,1908,false
 Q2979857,club,,América de Quito,,Q736,,1939,false
 Q2979858,club,,C.D. Atlético Balboa,,Q792,,1950,false
+Q2979862,club,,C.D. Dragón,CDD,Q792,,1939,false
 Q2979863,club,,CD Baza,,Q29,,1940,false
 Q2979871,club,,CD Díter Zafra,,Q29,,1930,false
 Q2979883,club,,C.D. Municipal Limeño,,Q792,,1949,false
@@ -5542,6 +5650,7 @@ Q302263,club,,Menemenspor,,Q43,,1993,false
 Q3023492,club,,Club Deportivo Malacateco,,Q774,,1962,false
 Q3025731,club,도파르 클럽,Dhofar Club,,Q842,,1972,false
 Q3027897,club,,Dijon FCO,,Q142,,2010,false
+Q3028773,club,,Plácido de Castro Futebol Club,,Q155,,1979,false
 Q3028798,club,,Veranópolis Esporte Clube Recreativo e Cultural,,Q155,,1992,false
 Q3028919,club,,KFC Rapide Wezemaal,,Q31,,1983,false
 Q3029309,club,V-바렌 나가사키,V-Varen Nagasaki,,Q17,,2005,false
@@ -5557,11 +5666,13 @@ Q3032010,club,,Schwarz-Weiß Düren,,Q183,,1947,false
 Q3032016,club,,F.A.S. Naoussa,,Q41,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1962,false
 Q3032075,club,,ŽNK Osijek,,Q224,,1990,false
 Q3035747,club,,Don Bosco FC,,Q790,,1963,false
+Q3038314,club,,FK Sirijus Klaipėda,,Q37,,1973,false
 Q3038689,club,FK 파르두비체,FK Pardubice,,Q213,,2008,false
 Q304060,club,회네포스 BK,Hønefoss BK,,Q20,,1895,false
 Q3041298,club,,Dunedin City AFC,,Q664,,1909,false
 Q3041346,club,,Dunkerque-Malo grand littoral basket club,,Q142,,1945,false
 Q304146,club,FK 리에파야스 메탈루르크스,FK Liepājas Metalurgs,,Q211,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1997,false
+Q3041569,club,,Durham County Cricket Club,,Q145,,1882,false
 Q30419125,club,,Energetik-BGATU Minsk,,Q184,,2011,false
 Q3042012,club,,Dynamo Douala,,Q1009,,1948,false
 Q3042027,club,,Dynamos F.C.,,Q258,,1997,false
@@ -5610,6 +5721,7 @@ Q3058600,club,,ES Guelma,,Q262,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""
 Q30587901,club,UD 이비사,UD Ibiza,,Q29,,2015,false
 Q3059052,club,,Estrela do Norte Futebol Clube,,Q155,,1916,false
 Q3059303,club,,Ethnikos Alexandroupoli,,Q41,,1927,false
+Q3059720,club,,VV Westerwolde,,Q55,,,false
 Q3062850,club,,Prince Louis F.C.,,Q967,,,false
 Q3063004,club,,FAIRM Île-Rousse Monticello,,Q142,,1976,false
 Q3063059,club,,FCM Câmpina,,Q218,,1936,false
@@ -5618,6 +5730,7 @@ Q3063070,club,,FC Avirons,,Q142,,1957,false
 Q3063074,club,,Batuque FC,,Q1011,,1981,false
 Q3063085,club,,FC Drouais,,Q142,,1970,false
 Q3063089,club,FC 프라우엔펠트,FC Frauenfeld,,Q39,,1906,false
+Q3063100,club,FC 페트로쿠브 흔체슈티,FC Petrocub Hîncești,,Q217,,1994,false
 Q3063112,club,,FC Les Lilas,,Q142,,1946,false
 Q3063135,club,,FC Nouadhibou,,Q1025,,1999,false
 Q3063266,club,,FK BSK Batajnica,,Q403,,1925,false
@@ -5765,6 +5878,7 @@ Q3126456,club,해밀턴 레이지,Hamilton FC Rage,,Q16,,2006,false
 Q3126578,club,,Hampshire County Cricket Club,,Q145,,1863,false
 Q3127566,club,,Haro Deportivo,,Q29,,1914,false
 Q3129979,club,,Helsingin Jalkapalloklubi,,Q33,,1971,false
+Q3130592,club,,Patronage Sainte-Anne,,Q971,,,false
 Q3133963,club,,Hercílio Luz Futebol Clube,,Q155,,1918,false
 Q3135153,club,,Hibernian L.F.C.,,Q145,,1999,false
 Q3136204,club,,Liberia Ship Corporate Registry Football Club,,Q1014,,1995,false
@@ -5784,9 +5898,11 @@ Q3150038,club,,Independência Futebol Clube,,Q155,,1946,false
 Q3150072,club,,SC Erica,,Q55,,,false
 Q3150656,club,,Indépendante Pont-Saint-Esprit,,Q142,,1919,false
 Q31533,club,NK 첼레,NK Celje,,Q215,,1919,false
+Q3153884,club,,Inverness Thistle F.C.,,Q145,,1885,false
 Q3154188,club,,Ipanema Atlético Clube,,Q155,,1923,false
 Q3154550,club,,New Jersey Ironmen,,Q30,,2007,false
 Q3155833,club,,Itabuna Esporte Clube,,Q155,,1967,false
+Q3155904,club,,Itapipoca Esporte Clube,,Q155,,1993,false
 Q3156901,club,,Nevers Football,,Q142,,1948,false
 Q3156964,club,,JS Libreville,,Q1000,,2001,false
 Q3160759,club,,CE Mataró,,Q29,,1939,false
@@ -5974,6 +6090,7 @@ Q3283867,club,,Telford United F.C.,,Q145,,1872,false
 Q328655,club,실롱스크 브로츠와프,Śląsk Wrocław,,Q36,"[{""hex"":""#00FF00"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1947,false
 Q328658,club,르아브르 AC,Le Havre AC,LHV,Q142,"[{""hex"":""#000080"",""share"":0.25},{""hex"":""#007FFF"",""share"":0.25},{""hex"":""#77B5FE"",""share"":0.25},{""hex"":""#B2FFFF"",""share"":0.25}]",1884,false
 Q328687,national,나미비아 축구 국가대표팀,Namibia men's national football team,,Q1030,,,false
+Q3287445,club,,Maranguape Futebol Clube,,Q155,,1997,false
 Q3287448,club,,Maranhão Atlético Clube,,Q155,,1932,false
 Q3289333,club,,Kolbotn Fotball,,Q20,,1916,false
 Q3289869,club,,IFK Klagshamn,,Q34,,1921,false
@@ -5990,6 +6107,7 @@ Q329471,club,FC 바니크 오스트라바,FC Baník Ostrava,,Q213,,1922,false
 Q3294873,club,,Unión de Sunchales,,Q414,,1948,false
 Q329510,club,FC 톰 톰스크,FC Tom Tomsk,,Q159,,1957,false
 Q329607,club,IFK 노르셰핑,IFK Norrköping,,Q34,,1897,false
+Q3296385,club,,FC Santa Claus,,Q33,,1993,false
 Q3296484,club,,US Sinnamary,,Q142,,1952,false
 Q3296577,club,,Excelsior '31,,Q55,,1931,false
 Q3296621,club,산마르코스 데 아리카,San Marcos de Arica,,Q298,,1978,false
@@ -6100,6 +6218,7 @@ Q337049,club,FC 다우가파,FC Daugava,,Q211,"[{""hex"":""#0000FF"",""share"":0
 Q3373830,club,,Peamount United,,Q27,,1983,false
 Q3374597,club,,PHC Zebras,,Q145,,1950,false
 Q33748,club,하노버 96,Hannover 96,,Q183,,1896,false
+Q3374818,club,,Penrith Panthers,,Q408,,1966,false
 Q337485,club,,Academie de Foot Amadou Diallo,,Q1008,,2005,false
 Q3375671,club,페르세바야 수라바야,Persebaya Surabaya,,Q252,,1927,false
 Q3375681,club,,Persikota Tangerang,,Q252,,1994,false
@@ -6150,6 +6269,7 @@ Q3416270,club,,Racing Club de Grasse,,Q142,,1959,false
 Q3416271,club,,R.C. Joinville,,Q142,,1947,false
 Q3416282,club,,RC Épernay Champagne,,Q142,,1906,false
 Q3417949,club,,Raja Beni Mellal,,Q1028,,1956,false
+Q341892,club,남딘 FC,Nam Dinh F.C.,,Q881,,1965,false
 Q3418947,club,,Rangers A.F.C.,,Q664,,1910,false
 Q3419584,club,,Rapid de Menton,,Q142,,1916,false
 Q3419593,club,,Rapide Oued Zem,,Q1028,,1926,false
@@ -6232,6 +6352,7 @@ Q3487463,club,,S.S. Milazzo,,Q38,,1937,false
 Q3487562,club,,CF Atlético Ciudad,,Q29,,2007,false
 Q3487594,club,,Société Omnisports de l'Armée,,Q1008,,1932,false
 Q348902,club,발찬 FC,Balzan F.C.,,Q233,,1937,false
+Q3489807,club,,Somerset County Cricket Club,,Q145,,1875,false
 Q3489919,club,,MFK Tatran Liptovský Mikuláš,,Q214,,1934,false
 Q3491269,club,,Sorriso Esporte Clube,,Q155,,1985,false
 Q3491821,club,,TJ Baník Ružiná,,Q214,,1950,false
@@ -6243,6 +6364,7 @@ Q3493559,club,,Pittsburgh Spirit,,Q30,,1978,false
 Q3493835,club,,Sport Club Ulbra Ji-Paraná,,Q155,,2005,false
 Q3493839,club,,Sport Clube Leiria e Marrazes,,Q45,,1919,false
 Q3493842,club,,SC Maria da Fonte,,Q45,,1925,false
+Q3493846,club,,SC Régua,,Q45,,1944,false
 Q3493847,club,,SC Vila Real,,Q45,,1920,false
 Q3493849,club,SC 미란델라,SC Mirandela,,Q45,,1926,false
 Q3493858,club,,SU Sintrense,,Q45,,1911,false
@@ -6277,6 +6399,7 @@ Q3501788,club,,Ter Leede,,Q55,,1930,false
 Q3502535,club,,MFK Topvar Topoľčany,,Q214,,1912,false
 Q3503401,club,,Sul América Esporte Clube,,Q155,,1932,false
 Q3504460,club,,Boys' Town F.C.,,Q766,,1940,false
+Q3504592,club,,VV Spijkenisse,,Q55,,1946,false
 Q3504879,club,,FC Písek,,Q213,,1910,false
 Q3504932,club,,Montreal Supra,,Q16,,1988,false
 Q3505744,club,,Sussex County Cricket Club,,Q145,,,false
@@ -6405,6 +6528,7 @@ Q3579,club,트리폴리,Tripoli,,Q1016,,,false
 Q3589644,club,,Algeria A' national football team,,Q262,,,false
 Q3589806,club,,Iran National Beach Soccer team,,Q794,,,false
 Q3590143,club,,France national football 5-A-side team,,Q142,,,false
+Q3590768,club,,Queensland cricket team,,Q408,,1882,false
 Q3590859,club,,ÉF Reims-Champagne,,Q142,,1943,false
 Q3592483,club,,Étoile de Guinée,,Q1006,,1996,false
 Q3592512,club,,ES La Ciotat,,Q142,,1921,false
@@ -6537,6 +6661,7 @@ Q3629463,club,,Unione Sportiva Dilettantistica Audace Cerignola,,Q38,,1912,false
 Q3631057,club,,Forza e Coraggio Avezzano,,Q38,,1919,false
 Q3633143,club,,Bakersfield Brigade,,Q30,,2005,false
 Q3635872,club,,Monmouth Town F.C.,,Q145,,1930,false
+Q3636209,club,배턴루지 캐피털즈,Baton Rouge Capitals,,Q30,,2007,false
 Q3640329,club,,IF Birkebeineren,,Q20,,1904,false
 Q3642591,club,,Borgosesia Calcio,,Q38,"[{""hex"":""#800000"",""share"":0.5},{""hex"":""#C32148"",""share"":0.5}]",1925,false
 Q3646556,club,,TSU Tbilisi,,Q230,,1906,false
@@ -6565,6 +6690,7 @@ Q3663022,club,,U.S.D. Castelsardo,,Q38,,1958,false
 Q3664706,club,,Centro Giovanile Virescit Boccaleone,,Q38,,1949,false
 Q3664920,club,,SD Centro Italo Venezolano,,Q717,"[{""hex"":""#007FFF"",""share"":0.333},{""hex"":""#F0FFFF"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1964,false
 Q367145,club,,FC Malcantone Agno,,Q39,,1955,false
+Q3674733,club,,Chimica Târnăveni,,Q218,,1918,false
 Q3677567,club,,C.S. Trevigliese,,Q38,,1907,false
 Q367788,club,아리스 리마솔 FC,Aris Limassol F.C.,,Q229,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1930,false
 Q3678796,club,,Civitanovese Calcio,,Q38,,1919,false
@@ -6633,6 +6759,7 @@ Q3752096,club,,UDC Chantrea,,Q29,,1952,false
 Q37525195,club,,Stallions,,,,,false
 Q3753111,club,,Fresno Fuego,,Q30,,2003,false
 Q3754027,club,,Santa Teresa CD,,Q29,,1998,false
+Q3755090,club,,FC Daugava Riga,,Q211,,1944,false
 Q3756304,club,,AD San Juan,,Q29,,1962,false
 Q375697,club,SE 가마,Sociedade Esportiva do Gama,,Q155,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1975,false
 Q375734,club,,Olimpia Grudziądz,,Q36,,1923,false
@@ -6733,6 +6860,7 @@ Q386918,club,캔터베리 유나이티드 드래곤즈,Canterbury United,,Q664,,
 Q387224,club,,F.C. Fiorentino,,Q238,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1974,false
 Q387301,national,라이베리아 축구 국가대표팀,Liberia men's national football team,,Q1014,,,false
 Q3873631,club,,Canada men's national football team,,Q16,,2011,false
+Q387381,club,,FK Rudar Ugljevik,,Q225,,1925,false
 Q387648,club,,Świt Nowy Dwór Mazowiecki,,Q36,,1935,false
 Q38781,club,FC 토르페도 쿠타이시,FC Torpedo Kutaisi,,Q230,,1946,false
 Q38806632,club,,Birmingham Legion FC,,Q30,,2017,false
@@ -6859,6 +6987,7 @@ Q397515,club,,Agrotikos Asteras F.C.,,Q41,"[{""hex"":""#00FF00"",""share"":0.5},
 Q3975678,club,,A.S.D. OltrepoVoghera,,Q38,,1920,false
 Q3980380,club,,Verbroedering Zwijndrecht,,Q31,,,false
 Q39877,club,FC 페트르잘카 1898,FC Petržalka,,Q214,,1898,false
+Q3990942,club,선더베이 칠,Thunder Bay Chill,,Q16,,2000,false
 Q399282,club,HSK 즈리니스키 모스타르,HŠK Zrinjski Mostar,,Q225,"[{""hex"":""#FFFFFF"",""share"":1}]",1905,false
 Q3993791,club,,Torino CF,,Q38,,1981,false
 Q3997037,club,,Tobermore United F.C.,,Q145,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FF0000"",""share"":0.5}]",1965,false
@@ -6915,7 +7044,9 @@ Q401507,club,버몬트 볼티지,Vermont Voltage,,Q30,,1997,false
 Q4019084,club,,West Michigan Edge,,Q30,,1995,false
 Q4019182,club,,Western Knights,,Q408,,1968,false
 Q402038,club,허베이 FC,Hebei F.C.,,Q148,"[{""hex"":""#FF0000"",""share"":1}]",2010,false
+Q4022390,club,,Yakima Reds,,Q30,,1995,false
 Q4023042,club,,FC Young Fellows Zürich,,Q39,,1902,false
+Q4025688,club,,FK Shusha,,Q227,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",2009,false
 Q4025862,club,,Vlimmeren Sport,,Q31,,,false
 Q402795,club,,Lija Athletic F.C.,,Q233,,1949,false
 Q402806,club,,Dingli Swallows F.C.,,Q233,,1948,false
@@ -6957,6 +7088,7 @@ Q4119342,club,FC 카리야,FC Kariya,,Q17,,1949,false
 Q4119797,club,나프트 알주눕 SC,Naft Al-Janoob,,Q796,,2003,false
 Q4120643,club,,Persma Manado,,Q252,,1960,false
 Q4122219,club,파나티나이코스 FC,Panathinaikos F.C.,,Q41,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1908,false
+Q4122941,club,,FC Volgograd,,Q159,,2008,false
 Q412433,club,AFC 아약스 프라우언,AFC Ajax Vrouwen,,Q55,,2012,false
 Q412502,club,아약스 케이프타운 FC,Cape Town Spurs F.C.,,Q258,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1999,false
 Q4132020,club,귀즐리 AFC,Guiseley A.F.C.,,Q145,,1909,false
@@ -7019,6 +7151,7 @@ Q424943,club,알아흘리 (두바이),Shabab AlAhli Dubai Club,,Q878,"[{""hex"":
 Q4250897,club,,FC Kyran,,Q232,,2011,false
 Q425270,club,알아라비,Al-Arabi SC,,Q817,,1960,false
 Q4255334,club,,UD Puçol,,Q29,,1951,false
+Q4255508,club,,FC Lashyn,,Q232,,2009,false
 Q425599,club,FK 야블로네츠,FK Jablonec,,Q213,,1945,false
 Q425690,club,경남 FC,Gyeongnam FC,,Q884,,2006,false
 Q4260876,club,,Íbis Sport Club,,Q155,,1938,false
@@ -7098,6 +7231,7 @@ Q4356829,club,,Jakobstads BK,,Q33,,1944,false
 Q4361480,club,,Club Deportivo Petrolero,,Q750,,2000,false
 Q4365736,club,,New Brighton Tower F.C.,,Q145,,1896,false
 Q43710,club,안탈리아스포르,Antalyaspor,,Q43,,1966,false
+Q4381268,club,,Ji-Paraná Futebol Clube,,Q155,,1991,false
 Q4381278,club,,Sport Club São Paulo,,Q155,,1908,false
 Q4381286,club,,Esporte Clube Internacional,,Q155,,1928,false
 Q4383380,club,,Shanghai Pudong Zobon F.C.,,Q148,,2003,false
@@ -7158,6 +7292,7 @@ Q447934,club,,MTV Ingolstadt,,Q183,,1881,false
 Q4489033,club,,USV Hercules,,Q55,,1882,false
 Q44897,club,에스페랑스 스포르티브 드 튀니스,Espérance Sportive de Tunis,,Q948,,1919,false
 Q4491907,club,,Bosque Formosa Esporte Clube,,Q155,,1978,false
+Q4491910,club,,VV Nieuw Buinen,,Q55,,,false
 Q4496023,club,,Harland & Wolff Welders F.C.,,Q145,,1965,false
 Q4497224,club,헨던 FC,Hendon F.C.,,Q145,,1908,false
 Q4497682,club,,FC Khimik Dzerzhinsk,,Q159,,1946,false
@@ -7192,12 +7327,14 @@ Q4581416,club,,SK Herd,,Q20,,1932,false
 Q4586760,club,,Levanger FK,,Q20,,1996,false
 Q4586866,club,,Fana IL,,Q20,,1920,false
 Q4590151,club,,Tollnes BK,,Q20,,1932,false
+Q4590177,club,,Lillehammer FK,,Q20,,1911,false
 Q459090,club,클럽 아메리카,Club América,,Q96,,1916,false
 Q459101,national,아루바 축구 국가대표팀,Aruba men's national football team,,Q21203,,1932,false
 Q459110,national,부룬디 축구 국가대표팀,Burundi men's national football team,,Q967,,,false
 Q459119,national,중화 타이베이 축구 국가대표팀,Chinese Taipei men's national football team,,Q216923,,,false
 Q459148,club,EA 갱강,En Avant de Guingamp,,Q142,"[{""hex"":""#FF0000"",""share"":1}]",1912,false
 Q459218,club,FC 스파르타크 트르나바,FC Spartak Trnava,,Q214,,1923,false
+Q4593190,club,,Norwich United F.C.,,Q145,,1903,false
 Q459372,club,,FC Hanau 93,,Q183,,1893,false
 Q459622,club,데리 시티 FC,Derry City F.C.,,Q27,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1928,false
 Q459794,club,피아첸차 칼초,Piacenza Calcio,,Q38,,1919,false
@@ -7282,6 +7419,7 @@ Q4650519,club,,ACB Lagos,,Q1033,,,false
 Q4650596,club,,ACD San Marcial,,Q29,,1975,false
 Q4650739,club,,ACNFF,,Q971,,,false
 Q4650823,club,,ACS Berceni,,Q218,,1957,false
+Q4650834,club,,ACS Foresta Suceava,,Q218,,1946,false
 Q4651163,club,,ADO '20,,Q55,,1920,false
 Q4651213,club,,AD Adra,,Q29,,1975,false
 Q4651216,club,,AD Cartaya,,Q29,,1956,false
@@ -7327,6 +7465,7 @@ Q4667535,club,,Abia Warriors F.C.,,Q1033,,2003,false
 Q4667749,club,,Abildsø IL,,Q20,,1931,false
 Q4667846,club,,Abingdon Town F.C.,,Q145,,1870,false
 Q4667851,club,,Abingdon United F.C.,,Q145,,1946,false
+Q4669421,club,,Abrantes F.C.,,Q45,,1998,false
 Q4670548,club,,Abuja F.C.,,Q1033,,1998,false
 Q4671063,club,,Academia Desportiva Manthiqueira Futebol,,Q155,,2005,false
 Q4671072,club,,FC Academia Cali,,Q739,,2005,false
@@ -7423,6 +7562,7 @@ Q4763890,club,,Angra dos Reis Esporte Clube,,Q155,,1999,false
 Q4764376,club,안후이 지우팡 FC,Anhui Jiufang F.C.,,Q148,,2005,false
 Q476836,club,아르세날 데 사란디,Arsenal Fútbol Club,,Q414,"[{""hex"":""#007FFF"",""share"":0.25},{""hex"":""#77B5FE"",""share"":0.25},{""hex"":""#B2FFFF"",""share"":0.25},{""hex"":""#FF0000"",""share"":0.25}]",1957,false
 Q476880,club,FC 라티,FC Lahti,,Q33,"[{""hex"":""#000000"",""share"":1}]",1996,false
+Q4769152,club,,Annfield Plain F.C.,,Q145,,1925,false
 Q476929,club,,TuS Makkabi Berlin,,Q183,,1970,false
 Q477067,national,모리타니 축구 국가대표팀,Mauritania men's national football team,,Q1025,,,false
 Q477073,club,FC 사투른 모스크바 오블라스티,FC Leon Saturn,,Q159,,1946,false
@@ -7440,6 +7580,7 @@ Q477814,club,FC 토볼,FC Tobol,,Q232,,1967,false
 Q477830,club,JK 나르바 트란스,JK Narva Trans,,Q191,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FF0000"",""share"":0.5}]",1979,false
 Q477833,national,모리셔스 축구 국가대표팀,Mauritius men's national football team,,Q1027,,,false
 Q4780377,club,아폴론 라리사 FC,Apollon Larissa F.C.,,Q41,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1930,false
+Q4781309,club,,Appleby Frodingham F.C.,,Q145,,,false
 Q478167,club,FK 보되/글림트,FK Bodø/Glimt,,Q20,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1916,false
 Q4782289,club,,Apucarana Atlético Clube,,Q155,,1975,false
 Q4782327,club,,Apurtuarte Club,,Q29,,1926,false
@@ -7473,6 +7614,7 @@ Q479301,club,,Ludwigsfelder FC,,Q183,,1996,false
 Q479306,club,,VfB Hüls,,Q183,,1948,false
 Q479310,club,,SV Yeşilyurt,,Q183,,1973,false
 Q479321,club,,FV Illertissen,,Q183,,1921,false
+Q479327,club,,FSV Wacker 03 Gotha,,Q183,,2003,false
 Q479332,club,,FC Bremerhaven,,Q183,,1899,false
 Q479337,club,,FC Grün-Weiß Wolfen,,Q183,,1948,false
 Q479340,club,,TSV Rain am Lech,,Q183,,1896,false
@@ -7507,6 +7649,7 @@ Q4810204,club,AA 플라멩구,Associação Atlética Flamengo,,Q155,,1954,false
 Q4810205,club,,Associação Atlética Guarany,,Q155,,1940,false
 Q4810206,club,,Associação Atlética Internacional,,Q155,,1906,false
 Q4810213,club,,Associação Atlética Santa Rita,,Q155,,1974,false
+Q4810226,club,,Associação Cultural e Recreativa Alvorense 1º Dezembro,,Q45,,1934,false
 Q4810230,club,,Associação Desportiva Cabense,,Q155,,1995,false
 Q4810231,club,,Associação Desportiva Guarabira,,Q155,,2005,false
 Q4810232,club,,Associação Desportiva Guarujá,,Q155,,1992,false
@@ -7548,6 +7691,7 @@ Q4817017,club,,Atlético Uruguay,,Q414,,1904,false
 Q4817902,club,,Serrano Football Club,,Q155,,1915,false
 Q4819432,club,,Auchinleck Talbot F.C.,,Q145,,1909,false
 Q4820457,club,,Augnablik Kópavogur,,Q189,,,false
+Q4822333,club,,Aurich–Cañaña,,Q419,,1993,false
 Q4822606,club,,Aurora Seriate Calcio,,Q38,,1967,false
 Q482262,club,아메리카 FC,América Futebol Clube,,Q155,,1915,false
 Q4822977,club,오스틴 아즈텍,Austin Aztex,,Q30,,2011,false
@@ -7599,7 +7743,9 @@ Q484584,club,대전 하나 시티즌 FC,Daejeon Hana Citizen FC,,Q884,,1997,fals
 Q4846207,club,,Santa Maria F.C.,,Q45,,1943,false
 Q484990,club,,St. Andrews F.C.,,Q233,,1968,false
 Q4850227,club,,Balcatta SC,,Q408,,1977,false
+Q4850803,club,,Balgownie Rangers FC,,Q408,,1883,false
 Q4851476,club,,Ballarat Red Devils,,Q408,,1968,false
+Q4851953,club,,Balltorps FF,,Q34,,1988,false
 Q4852355,club,,Balmazújvárosi FC,,Q28,,2011,false
 Q4852784,club,,Baltimore Blast,,Q30,,1980,false
 Q4852786,club,,Baltimore Blast,,Q30,,1992,false
@@ -7618,6 +7764,7 @@ Q485813,club,SC 07 바트노이에나어,SC 07 Bad Neuenahr,,Q183,,1907,false
 Q4859507,club,,Barbate CF,,Q29,,1945,false
 Q4859841,club,,CD Barcelona Tarrafal,,Q1011,,1995,false
 Q4859851,club,,Barcelona Esporte Clube,,Q155,,1999,false
+Q4860199,club,,Bardon Hill F.C.,,Q145,,1890,false
 Q4860575,club,,Bargh Tehran F.C.,,,,,false
 Q48605857,club,,CD Celeirós,,,,,false
 Q4861028,club,,Barking & East Ham United F.C.,,Q145,,2001,false
@@ -7698,7 +7845,7 @@ Q48911,club,FC 로리앙,F.C. Lorient,,Q142,"[{""hex"":""#000000"",""share"":0.5
 Q4891402,club,,CP Almería,,Q29,,1983,false
 Q4892151,club,,Berkhamsted F.C.,,Q145,,2009,false
 Q4892155,club,,Berkhamsted Town F.C.,,Q145,,1919,false
-Q48925,club,브리스틀 로버스 FC,Bristol Rovers F.C.,,Q145,"[{""hex"":""#007FFF"",""share"":0.333},{""hex"":""#F0FFFF"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1883,false
+Q48925,club,브리스틀 로버스 FC,Bristol Rovers F.C.,,Q21,"[{""hex"":""#007FFF"",""share"":0.333},{""hex"":""#F0FFFF"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1883,false
 Q48929,club,버턴 앨비언 FC,Burton Albion F.C.,,Q21,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1950,false
 Q48932,club,첼트넘 타운 FC,Cheltenham Town F.C.,,Q145,,1892,false
 Q48935,club,체스터필드 FC,Chesterfield F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1867,false
@@ -7706,16 +7853,16 @@ Q48938,club,대거넘 앤 레드브리지 FC,Dagenham & Redbridge F.C.,,Q145,"[{
 Q48939,club,엑서터 시티 FC,Exeter City F.C.,,Q145,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1901,false
 Q4894068,club,,Pego CF,,Q29,,1947,false
 Q48941,club,플리트우드 타운 FC,Fleetwood Town F.C.,,Q145,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1997,false
-Q48943,club,질링엄 FC,Gillingham F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1893,false
+Q48943,club,질링엄 FC,Gillingham F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1893,false
 Q4894322,club,,UD Horadada,,Q29,,1972,false
 Q48944,club,모컴 FC,Morecambe F.C.,,Q145,,1920,false
 Q48945,club,노샘프턴 타운 FC,Northampton Town F.C.,,Q145,"[{""hex"":""#722F37"",""share"":0.25},{""hex"":""#AC1E44"",""share"":0.25},{""hex"":""#C0007F"",""share"":0.25},{""hex"":""#FFFFFF"",""share"":0.25}]",1897,false
 Q48946,club,옥스퍼드 유나이티드 FC,Oxford United F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1893,false
 Q48947,club,플리머스 아가일 FC,Plymouth Argyle F.C.,,Q21,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1886,false
-Q48948,club,포트 베일 FC,Port Vale F.C.,,Q145,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1876,false
+Q48948,club,포트 베일 FC,Port Vale F.C.,,Q21,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1876,false
 Q48949,club,로치데일 AFC,Rochdale A.F.C.,,Q145,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#0000FF"",""share"":0.5}]",1907,false
 Q48950,club,로더럼 유나이티드 FC,Rotherham United F.C.,,Q21,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1925,false
-Q48951,club,사우스엔드 유나이티드 FC,Southend United F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":1}]",1906,false
+Q48951,club,사우스엔드 유나이티드 FC,Southend United F.C.,,Q21,"[{""hex"":""#0000FF"",""share"":1}]",1906,false
 Q48953,club,위컴 원더러스 FC,Wycombe Wanderers F.C.,,Q21,,1887,false
 Q48954,club,요크 시티 FC,York City F.C.,,Q145,"[{""hex"":""#0000FF"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1922,false
 Q48966020,club,,FC Florești,,Q217,,2017,false
@@ -7735,11 +7882,13 @@ Q4916450,club,베켄헤드 유나이티드 AFC,Birkenhead United,,Q664,,1963,fal
 Q4917122,club,,Birtley Town F.C.,,Q145,,1993,false
 Q4917402,club,,Bishop's Cleeve F.C.,,Q145,,1905,false
 Q4917491,club,,Bishop Auckland F.C.,,Q145,,1886,false
+Q4917724,club,,Bishop Sutton A.F.C.,,Q145,,1977,false
 Q4918270,club,,Bisley F.C.,,Q145,,1965,false
 Q4919144,club,,Bitton A.F.C.,,Q145,,1892,false
 Q4920018,club,,Blaby & Whetstone Athletic F.C.,,Q145,,1993,false
 Q49213,club,텍사스 대학교 오스틴,University of Texas at Austin,,Q30,,1883,false
 Q492159,club,US 크레테유-뤼시타노,US Créteil-Lusitanos,,Q142,,1936,false
+Q4922725,club,,Blackburn United F.C.,,Q145,,1978,false
 Q4922838,club,,Blackfield & Langley F.C.,,Q145,,1935,false
 Q4923433,club,,Blackstones F.C.,,Q145,,,false
 Q4923485,club,블랙타운 시티 FC,Blacktown City FC,,Q408,,1953,false
@@ -7753,6 +7902,7 @@ Q4925091,club,,Phichit F.C.,,Q869,,2009,false
 Q4925105,club,,Uttaradit F.C.,,Q869,,2009,false
 Q4925132,club,우타이타니 FC,Uthai Thani F.C.,,Q869,,2010,false
 Q4925157,club,사라부리 유나이티드 FC,Saraburi United F.C.,,Q869,,2000,false
+Q4925971,club,,Blekitni Kielce,,Q36,,1945,false
 Q4927331,club,,Bloemfontein Young Tigers,,Q258,,1925,false
 Q492823,club,국군체육부대,Korea Armed Forces Athletic Corps,,Q884,,1984,false
 Q492826,club,앙카라귀쥐,MKE Ankaragücü,,Q43,,1910,false
@@ -7765,22 +7915,26 @@ Q4936680,club,,Bodmin Town F.C.,,Q145,,1889,false
 Q4937716,club,,Bogor Raya F.C.,,Q252,,2010,false
 Q4939123,club,,Boldmere St. Michaels F.C.,,Q145,,1883,false
 Q4939148,club,,Bolehall Swifts F.C.,,Q145,,1953,false
+Q4939804,club,,Bollklubben-46,,Q33,,1946,false
 Q4942521,club,,Bonnyrigg Rose Athletic F.C.,,Q145,,1881,false
 Q4942527,club,,Bonnyrigg White Eagles FC,,Q408,,1968,false
 Q4946609,club,,Borrowash Victoria A.F.C.,,Q145,,1911,false
 Q4947789,club,,Boston Bulldogs,,Q30,,1996,false
 Q4948060,club,,Boston Renegades,,Q30,,2003,false
+Q4948119,club,,Boston Storm,,Q30,,1993,false
 Q4948147,club,,Boston Town F.C.,,Q145,,1964,false
 Q4948583,club,,Botev Krivodol,,Q219,,1924,false
 Q4949010,club,,Bottesford Town F.C.,,Q145,,1974,false
 Q4950252,club,,Bourne Town F.C.,,Q145,,1883,false
 Q495027,club,부산 아이파크 FC,Busan IPark FC,,Q884,,1979,false
+Q4950889,club,,Bowers & Pitsea F.C.,,Q145,,2003,false
 Q495299,club,갈라타사라이 SK,Galatasaray S.K.,,Q43,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1905,false
 Q4953738,club,,Bracknell Town F.C.,,Q145,,1896,false
 Q4954817,club,,Brading Town F.C.,,Q145,,1871,false
 Q4955379,club,브라강치누 클루비 두 파라,Bragantino Clube do Pará,,Q155,,1975,false
 Q4957105,club,,Brandon United F.C.,,Q145,,1968,false
 Q4957635,club,,Brantford Galaxy,,Q16,,2006,false
+Q4957667,club,,Brantham Athletic F.C.,,Q145,,1887,false
 Q495864,club,김해 FC 2008,Gimhae FC 2008,,Q884,,2008,false
 Q495903,club,천안 시티 FC,Cheonan City FC,,Q884,,2008,false
 Q4960592,club,,Bremnes IL,,Q20,,1945,false
@@ -7791,6 +7945,7 @@ Q4966547,club,,Bridgend Town F.C.,,Q145,,1920,false
 Q4966904,club,,Bridgnorth Town F.C.,,Q145,,1949,false
 Q4966932,club,,Bridgwater Town F.C.,,Q145,,1898,false
 Q4966973,club,,Bridlington Town A.F.C.,,Q145,,1918,false
+Q4966990,club,,Bridport F.C.,,Q145,,1885,false
 Q4967341,club,,Brighouse Town F.C.,,Q145,,1983,false
 Q4967545,club,,Brightlingsea Regent F.C.,,Q145,,2005,false
 Q4967588,club,브라이턴 & 호브 앨비언 WFC,Brighton & Hove Albion W.F.C.,,Q145,,1991,false
@@ -7814,6 +7969,7 @@ Q497637,national,코모로 축구 국가대표팀,Comoros men's national footbal
 Q497653,national,버뮤다 축구 국가대표팀,Bermuda men's national football team,,Q23635,,,false
 Q497659,national,바베이도스 축구 국가대표팀,Barbados men's national football team,,Q244,,,false
 Q4976880,club,,Broxbourne Borough F.C.,,Q145,,1991,false
+Q4976923,club,,Broxburn Athletic F.C.,,Q145,,1948,false
 Q4976958,club,,Broń Radom,,Q36,,1926,false
 Q4978827,club,,Brumunddal Fotball,,Q20,,2003,false
 Q4978916,club,,Brunei FA,,Q833,,1956,false
@@ -7842,6 +7998,7 @@ Q5002019,club,,Bussdor United F.C.,,Q1033,,2001,false
 Q5002583,club,,Butler Bulldogs men's soccer,,Q30,,,false
 Q5006022,club,,C.D. Arrifanense,,Q45,,1931,false
 Q5006037,club,,C.D. Beja,,Q45,,1947,false
+Q5006063,club,,C.D. Paços de Brandão,,Q45,,1960,false
 Q5006070,club,,C.D. Real Sociedad,,Q783,,1986,false
 Q5006085,club,,C.D. Universidad Privada Antenor Orrego,,Q419,,1995,false
 Q5008936,club,,CA Antoniano,,Q29,,1964,false
@@ -7940,6 +8097,7 @@ Q5014000,club,,CR Vasco da Gama,,Q155,,1999,false
 Q501404,club,,SV Saestum,,Q55,,1926,false
 Q5014111,club,CR 바스쿠 다 가마,CR Vasco da Gama,,Q155,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1898,false
 Q5014181,club,,CSM Râmnicu Sărat,,Q218,,2010,false
+Q5014446,club,,CS Brazi,,Q218,,1968,false
 Q5014447,club,,Aerostar Bacău,,Q218,,1977,false
 Q5014453,club,,CS Inter Ilfov,,Q218,,2005,false
 Q5014454,club,,CS Duguwolofila,,Q912,,2010,false
@@ -7948,6 +8106,8 @@ Q5014475,club,,CS Minerul Motru,,Q218,,1962,false
 Q5014477,club,,CS Minerul Valea Copcii,,Q218,,1994,false
 Q5014498,club,,CS Universitatea Cluj-Napoca,,Q218,,1949,false
 Q5014743,club,,CU Micaelense,,Q45,,1911,false
+Q5015596,club,,Cabinteely F.C.,,Q27,,1967,false
+Q5016271,club,,Cadbury Heath F.C.,,Q145,,1894,false
 Q501693,club,트루아 AC,ES Troyes AC,,Q142,,1986,false
 Q5018188,club,,Cal Poly Mustangs men's soccer,,Q30,,,false
 Q5018278,club,,Calabar Rovers,,Q1033,,1977,false
@@ -7956,6 +8116,7 @@ Q5019424,club,,Caledonian F.C.,,Q145,,1885,false
 Q5019695,club,,Calgary Mustangs,,Q16,,2001,false
 Q501998,club,,M.H.S.K. Tashkent,,Q265,,1946,false
 Q5020367,club,,California Cougars,,Q30,,2004,false
+Q5020506,club,,California Gold,,Q30,,2002,false
 Q5022904,club,,Callosa Deportiva Club de Fútbol,,Q29,,1954,false
 Q502381,club,페르시스 솔로,Persis Solo,,Q252,,1923,false
 Q5025044,club,,Camberley Town F.C.,,Q145,,1895,false
@@ -7974,6 +8135,7 @@ Q5031252,club,,Canberra City FC,,Q408,,1977,false
 Q5031259,club,,Canberra FC,,Q408,,1958,false
 Q503317,club,디종 FCO,Dijon FCO,,Q142,,1998,false
 Q503321,club,CD 과달라하라,C.D. Guadalajara,,Q96,,1906,false
+Q5033634,club,,Canterbury City F.C.,,Q145,,1947,false
 Q5033898,club,,Canton Invaders,,Q30,,1984,false
 Q5035093,club,,Cape Town City F.C.,,Q258,,1960,false
 Q5035252,club,,Capelense SC,,Q45,,1922,false
@@ -7990,6 +8152,7 @@ Q5049599,club,,Castanhal Esporte Clube,,Q155,,1924,false
 Q5049723,club,,Castelo Futebol Clube,,Q155,,1939,false
 Q5050324,club,,Castle Vale Town FC,,Q145,,1998,false
 Q5054244,club,,Caucaia Esporte Clube,,Q155,,2001,false
+Q5055082,club,,Caversham AFC,,Q664,,1931,false
 Q5058516,club,,Celtic Nation F.C.,,Q145,,2005,false
 Q5058817,club,,Cendrawasih Papua F.C.,,Q252,,2010,false
 Q50602,club,맨체스터 시티 FC,Manchester City F.C.,,Q21,"[{""hex"":""#007FFF"",""share"":0.25},{""hex"":""#77B5FE"",""share"":0.25},{""hex"":""#B2FFFF"",""share"":0.25},{""hex"":""#FFFFFF"",""share"":0.25}]",1894,false
@@ -8013,6 +8176,7 @@ Q50810097,club,,CS Făurei,,Q218,,,false
 Q50826396,club,,Neuchâtel Xamax,,Q39,,1970,false
 Q508322,club,FC 괴뇽,FC Gueugnon,,Q142,,1940,false
 Q508440,club,산타크루스 FC,Santa Cruz Futebol Clube,,Q155,,1914,false
+Q5086042,club,,Charlotte Lady Eagles,,Q30,,2003,false
 Q508750,club,,Tudu Mighty Jets FC,,Q117,,1994,false
 Q5087699,club,,Chatham Town F.C.,,Q145,,1882,false
 Q5087878,club,채터누가 FC,Chattanooga FC,,Q30,,2009,false
@@ -8163,6 +8327,7 @@ Q5182677,club,,Crato Esporte Clube,,Q155,,1997,false
 Q5182978,club,,Crawley Down Gatwick F.C.,,Q145,,1993,false
 Q5183026,club,,Cray Valley Paper Mills F.C.,,Q145,,1919,false
 Q5184001,club,,Creighton Bluejays men's soccer,,Q30,,,false
+Q5184887,club,,Cribbs Friends Life F.C.,,Q145,,1958,false
 Q5187310,club,,Crockenhill F.C.,,Q145,,1946,false
 Q5187774,club,,Crook Town A.F.C.,,Q145,,1889,false
 Q5189148,club,,Crowborough Athletic F.C.,,Q145,,1894,false
@@ -8190,6 +8355,7 @@ Q520474,club,,LDA,,Q800,,1926,false
 Q520602,club,,SV Röchling Völklingen,,Q183,,1906,false
 Q5206148,club,,DSK Shivajians F.C.,,Q668,,1987,false
 Q5208484,club,,Dagenham F.C.,,Q145,,1949,false
+Q5209725,club,,Daisy Hill F.C.,,Q145,,1894,false
 Q5211411,club,,Dallas Sidekicks,,Q30,,2012,false
 Q521202,club,FK 모르나르,FK Mornar,,Q236,,1923,false
 Q5212072,club,,Great Wakering Rovers F.C.,,Q145,,1919,false
@@ -8209,6 +8375,7 @@ Q5212894,club,,Molesey F.C.,,Q145,,1953,false
 Q5212948,club,,Hastings United F.C.,,Q145,,1894,false
 Q5212954,club,,Maldon & Tiptree football club,,Q145,,1946,false
 Q5213229,club,,Norton United F.C.,,Q145,,1989,false
+Q5213247,club,,Rochdale Town F.C.,,Q145,,1924,false
 Q5213266,club,,Winsford United F.C.,,Q145,,1883,false
 Q5213276,club,옥스퍼드 시티 FC,Oxford City F.C.,,Q145,,1882,false
 Q5213294,club,,Sittingbourne F.C.,,Q145,,1886,false
@@ -8253,6 +8420,7 @@ Q524378,club,SG 바텐샤이트 09,SG Wattenscheid 09,,Q183,,1909,false
 Q5245650,club,,Karlslunds IF HFK,,Q34,,1920,false
 Q5245850,club,,Deal Town F.C.,,Q145,,1908,false
 Q5250634,club,,Deeping Rangers F.C.,,Q145,,1966,false
+Q525312,club,,AS Nianan,,Q912,,1979,false
 Q5253424,club,,Delaware Wizards,,Q30,,1993,false
 Q5253709,club,,Delfín Sporting Club,,Q736,,1989,false
 Q5254636,club,,Delta Force F.C.,,Q1033,,2001,false
@@ -8272,6 +8440,7 @@ Q5260763,club,,Club y Biblioteca Ramón Santamarina,,Q414,,1913,false
 Q5260770,club,,Deportivo Wanka,,Q419,,1969,false
 Q5261754,club,,Dereham Town F.C.,,Q145,,1884,false
 Q5262665,club,,Stavanger IF Fotball,,Q20,,1905,false
+Q5263658,club,,Desborough Town F.C.,,Q145,,1896,false
 Q5266006,club,,Detroit Rockers,,Q30,,1990,false
 Q5266007,club,,Detroit Safari,,Q30,,1993,false
 Q5266048,club,,Detroit Wheels,,Q30,,1973,false
@@ -8303,6 +8472,7 @@ Q5290491,club,,Flixton F.C.,,Q145,,1960,false
 Q5290543,club,,Great Harwood Town F.C.,,Q145,,1966,false
 Q5290624,club,,Oldham Boro F.C.,,Q145,,2009,false
 Q5290695,club,,Irlam F.C.,,Q145,,1969,false
+Q5290704,club,,Northwich Villa F.C.,,Q145,,2005,false
 Q5290729,club,,Eccleshall F.C.,,Q145,,1971,false
 Q5290893,club,,Sevenoaks Town F.C.,,Q145,,1883,false
 Q5290925,club,,VCD Athletic F.C.,,Q145,,1916,false
@@ -8348,6 +8518,7 @@ Q5327706,club,,Epsom & Ewell F.C.,,Q145,,1918,false
 Q5327751,club,건지 FC,Guernsey F.C.,,Q25230,,2011,false
 Q5327779,club,,Hartley Wintney F.C.,,Q145,,1897,false
 Q5327788,club,,Horley Town F.C.,,Q145,,1896,false
+Q5327819,club,,Raynes Park Vale F.C.,,Q145,,1995,false
 Q5327827,club,,Sandhurst Town football club,,Q145,,1910,false
 Q5328104,club,이스트 코스트 베이즈 AFC,East Coast Bays AFC,,Q664,,1959,false
 Q5328183,club,,East Cowes Victoria Athletic A.F.C.,,Q145,,1885,false
@@ -8377,6 +8548,7 @@ Q5330596,club,,Shepshed Dynamo F.C.,,Q145,,1879,false
 Q5330600,club,,Peterborough Northern Star F.C.,,Q145,,1905,false
 Q5330605,club,,Long Buckby A.F.C.,,Q145,,1937,false
 Q5330609,club,,Sleaford Town F.C.,,Q145,,1968,false
+Q5330615,club,,Stewarts & Lloyds Corby A.F.C.,,Q145,,1935,false
 Q5330625,club,,Wellingborough Town F.C.,,Q145,,1867,false
 Q5330661,club,,Northampton Sileby Rangers F.C.,,Q145,,1968,false
 Q5330668,club,,Eynesbury Rovers F.C.,,Q145,,1897,false
@@ -8406,6 +8578,7 @@ Q535785,club,뷔르츠부르거 키커스,Würzburger Kickers,,Q183,,1907,false
 Q53590124,club,요크 유나이티드 FC,Inter Toronto FC,,Q16,,2018,false
 Q5362152,club,,Tekirdağspor,,Q43,,1967,false
 Q53643,club,라메치아 테르메,Lamezia Terme,,Q38,,,false
+Q5365253,club,,Ellesmere Port Town F.C.,,Q145,,2011,false
 Q5365375,club,로마 에스포르테 아푸카라나,Roma Esporte Apucarana,,Q155,,2000,false
 Q5366075,club,,Ellistown F.C.,,Q145,,1993,false
 Q536651,club,,RAAL La Louvière,,Q31,,2009,false
@@ -8486,6 +8659,7 @@ Q5423697,club,,F.C. Kilmarnock Ladies,,Q145,,1961,false
 Q5423703,club,FC 오사카,FC Osaka,,Q17,,1996,false
 Q5423706,club,,F.C. Pedras Rubras,,Q45,,1942,false
 Q5423717,club,,F.C. Rossanese 1909 A.S.D.,,Q38,,1909,false
+Q5423719,club,,F.C. Rozova Dolina,,Q219,,1948,false
 Q5423720,club,,F.C. Septemvri Tervel,,Q219,,1998,false
 Q5423723,club,,F.C. Shahrdari Bandar Abbas,,Q794,,2006,false
 Q5423732,club,,Atletico Suzuka Club,,Q17,,1980,false
@@ -8493,6 +8667,7 @@ Q5423733,club,,F.C. Vereya,,Q219,,2001,false
 Q5424214,club,,Stansted F.C.,,Q145,,1902,false
 Q542455,club,팀 웰링턴,Team Wellington,,Q664,,2004,false
 Q5424636,club,,Romford F.C.,,Q145,,1992,false
+Q5424763,club,,CSM Avântul Reghin,,Q218,,1949,false
 Q5424787,club,,FCSR Obernai,,Q142,,1919,false
 Q5424796,club,,FC AK,,Q258,,2006,false
 Q5424809,club,,FC Alle,,Q39,,1931,false
@@ -8547,6 +8722,7 @@ Q5425167,club,,FC Spartak-UGP Anapa,,Q159,,1986,false
 Q5425191,club,,FC Svilengrad 1921,,Q219,,1921,false
 Q5425199,club,,FC Torpedo-ZIL Moscow,,Q159,,1997,false
 Q5425216,club,FC 우니레아 슬로보지아,FC Unirea Slobozia,,Q218,,1955,false
+Q5425222,club,,FC Uralelektromed Verkhnyaya Pyshma,,Q159,,1989,false
 Q5425229,club,,FC Velké Meziříčí,,Q213,,1906,false
 Q5425232,club,,FC Veris Chișinău,,Q217,,2011,false
 Q5425354,club,FELDA 유나이티드 FC,FELDA United F.C.,,Q833,,2007,false
@@ -8582,6 +8758,7 @@ Q5426183,club,,FK Jedinstvo Brčko,,Q225,,1946,false
 Q5426185,club,,FK Jedinstvo Surčin,,Q403,,1928,false
 Q5426186,club,,FK Jedinstvo Paraćin,,Q403,,1925,false
 Q5426189,club,,FK Jedinstvo Užice,,Q403,,1961,false
+Q5426190,club,,FK Jedinstvo Vršac,,Q403,,,false
 Q5426192,club,,FK Jerv,,Q20,,1921,false
 Q5426193,club,,FK Jiskra Třeboň,,Q213,,1884,false
 Q5426202,club,SK 스파르타 콜린,FK Kolín,,Q213,,1912,false
@@ -8609,6 +8786,7 @@ Q5426374,club,,FK Remont Čačak,,Q403,,,false
 Q5426389,club,,FK Rudar Kostolac,,Q403,,1945,false
 Q5426394,club,,FK Senta,,Q403,,1905,false
 Q5426395,club,,OFK Sinđelić Niš,,Q403,,1918,false
+Q5426398,club,,FK Slavija Novi Sad,,Q403,,1926,false
 Q5426404,club,,FK Slavoj Trebišov,,Q214,,1912,false
 Q5426418,club,,FK Slovan Nemšová,,Q214,,1928,false
 Q5426426,club,,FK Spartak Vráble,,Q214,,1919,false
@@ -8628,13 +8806,16 @@ Q5426837,club,,FoC Farsta FF,,Q34,,2019,false
 Q542692,club,,VfL Neckarau,,Q183,,1921,false
 Q5427259,club,,FT Starnberg 09,,Q183,"[{""hex"":""#000000"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1909,false
 Q5427335,club,,FV 09 Weinheim,,Q183,,1909,false
+Q5427548,club,,Faaberg Fotball,,Q20,,,false
 Q5428190,club,,Fabril Esporte Clube,,Q155,,1932,false
 Q543035,club,,Rot-Weiss Frankfurt,,Q183,,1946,false
+Q5430352,club,,Fairfield Stags men's soccer,,Q30,,,false
 Q5430422,club,,Fairford Town F.C.,,Q145,,1891,false
 Q5431502,club,,Fakenham Town F.C.,,Q145,,1884,false
 Q5432598,club,,Falmouth Town A.F.C.,,Q145,,1949,false
 Q543433,club,,AC Sodigraf,,Q974,,1989,false
 Q543446,club,,Real Burgos CF,,Q29,,1983,false
+Q5434591,club,,Far North Queensland Bulls FC,,Q408,,2009,false
 Q543467,club,GD 샤베스,G.D. Chaves,,Q45,"[{""hex"":""#FF0000"",""share"":1}]",1949,false
 Q5434966,club,,Fareham Town F.C.,,Q145,,1947,false
 Q5437483,club,,Fath Tehran F.C.,,Q794,,,false
@@ -8711,6 +8892,7 @@ Q5509399,club,,Funorte Esporte Clube,,Q155,,2007,false
 Q5510503,club,,Futebol Clube Cascavel,,Q155,,2008,false
 Q5510504,club,,Futebol Clube Primeira Camisa,,Q155,,2007,false
 Q5510505,club,,Futebol Clube Santa Cruz,,Q155,,1913,false
+Q5511680,club,,Fênix 2005 Futebol Clube,,Q155,,2005,false
 Q5511999,club,,G.D. Igreja Nova,,Q45,,1950,false
 Q5512000,club,,G.D. Lagoa,,Q45,,1971,false
 Q5512004,club,,G.D. Milheiroense,,Q45,,1975,false
@@ -8749,6 +8931,7 @@ Q555262,club,머신 사지 FC,Machine Sazi F.C.,,Q794,,1969,false
 Q555635,club,,Workington A.F.C.,,Q145,"[{""hex"":""#FF0000"",""share"":1}]",1921,false
 Q5558356,club,,Giant Blackpool,,Q258,,,false
 Q55583717,club,,KSE Târgu Secuiesc,,Q218,,,false
+Q55593565,club,,SC Popești-Leordeni,,Q218,,,false
 Q55602896,club,AC 밀란 위민,A.C. Milan,,Q38,,1899,false
 Q5560336,club,,Rocafuerte Fútbol Club,,Q736,,1994,false
 Q55606320,club,,Club Deportivo Fútbol Tres Cantos,,Q29,,1995,false
@@ -8771,6 +8954,7 @@ Q5565117,club,,Giti Pasand Isfahan F.C.,,Q794,,2010,false
 Q556570,club,앙카라스포르,Ankaraspor,,Q43,,1978,false
 Q5566676,club,,Glapwell F.C.,,Q145,,1985,false
 Q5567162,club,,Glasshoughton Welfare A.F.C.,,Q145,,1964,false
+Q5567231,club,,Glastonbury Town F.C.,,Q145,,1890,false
 Q5568124,club,,Glenafton Athletic F.C.,,Q145,,1930,false
 Q556830,club,연변장백산직업축구팀,Yanbian Funde F.C.,,Q148,,1994,false
 Q556837,club,선양 선베이,Shenyang Shenbei F.C.,,Q148,,2009,false
@@ -8797,10 +8981,12 @@ Q5601515,club,,Grebbestads IF,,Q34,,1922,false
 Q5602317,club,그린 베이-티티랑이 유나이티드 SC,Green Bay-Titirangi United,,Q664,,1973,false
 Q56025745,club,유벤투스 넥스트 젠,Juventus F.C. Next Gen,,Q38,,2018,false
 Q560392,club,하노이 FC,Hanoi FC,,Q881,,2006,false
+Q5604702,club,,Greenville Lions,,Q30,,2001,false
 Q56062930,club,,Austin Bold FC,ATX,Q30,,2017,false
 Q56063575,club,,Pacific FC,PFC,Q16,,2018,false
 Q56063633,club,,Loudoun United FC,LDN,Q30,,2018,false
 Q5607559,club,,Gresford Athletic F.C.,,Q145,,1946,false
+Q5607770,club,,Gretna F.C. 2008,,Q145,,2008,false
 Q5609311,club,,Grimsby Borough F.C.,,Q145,,2003,false
 Q5612030,club,그루자 모리오카,Iwate Grulla Morioka,,Q17,,2004,false
 Q5612206,club,,Grupo Desportivo Torralta,,Q45,,1934,false
@@ -8813,6 +8999,7 @@ Q5612799,club,,Mogi Basquete,,Q155,,1995,false
 Q5612802,club,,Grêmio Esportivo Mauaense,,Q155,,1981,false
 Q5612804,club,,Grêmio Esportivo Osasco,,Q155,,2007,false
 Q5613540,club,,Guanabara Esporte Clube,,Q155,,2004,false
+Q5613938,club,,Guarany Futebol Clube,,Q155,,1946,false
 Q5613945,club,,Guaraní Antonio Franco,,Q414,,1932,false
 Q5614012,club,,Guardia Republicana,,Q419,,1981,false
 Q5615797,club,,Guildford City F.C.,,Q145,,1996,false
@@ -8832,6 +9019,7 @@ Q5626331,club,,Górnik Wieliczka,,Q36,,1947,false
 Q5627450,club,,Għajnsielem F.C.,,Q233,,1936,false
 Q5629522,club,,HFK Třebíč,,Q213,,1991,false
 Q5633975,club,,Kerċem Ajax F.C.,,Q233,,1953,false
+Q56351615,club,,L.G.C. Moncarapachense,,Q45,,,false
 Q56351620,club,,A.R.C. Oleiros,,Q45,,,false
 Q5635309,club,,HNK Primorac Biograd na Moru,,Q224,,1919,false
 Q5637452,club,,UE Olot,,Q29,,1921,false
@@ -8843,6 +9031,7 @@ Q564192,club,우한 FC,Wuhan Yangtze River F.C.,,Q148,,2009,false
 Q564216,club,상하이 하이강,Shanghai Port F.C.,,Q148,"[{""hex"":""#FF0000"",""share"":1}]",2005,false
 Q5642525,club,,Halkyn United F.C.,,Q145,,1945,false
 Q5642627,club,,Hall Road Rangers F.C.,,Q145,,1959,false
+Q5642885,club,,Hallen A.F.C.,,Q145,,1949,false
 Q564352,club,하얼빈 이텅,Harbin Yiteng F.C.,,Q148,,1994,false
 Q5643567,club,,Halstead Town F.C.,,Q145,,1879,false
 Q5644660,club,브란센,Brandsen,,Q414,,1942,false
@@ -8887,9 +9076,12 @@ Q566242,club,,FV Engers 07,,Q183,,1907,false
 Q5663252,club,,Harpenden Town F.C.,,Q145,,1891,false
 Q5665188,club,라 파브리카,La Fabrica,,Q79,,,false
 Q566653,club,,FC 08 Villingen,,Q183,,1908,false
+Q56676453,club,,CS Tunari,,Q218,,,false
 Q56677281,club,,Gloria Bistrița,,Q218,,,false
 Q5677922,club,,Harworth Colliery F.C.,,Q145,,1931,false
+Q5679320,club,,Haslingden F.C.,,Q145,,,false
 Q5681392,club,,Hatfield Main F.C.,,Q145,,1936,false
+Q5681408,club,,Hatfield Town F.C.,,Q145,,1886,false
 Q568276,club,보너 SC,Bonner SC,,Q183,,1965,false
 Q5683137,club,,Havant Town F.C.,,Q145,,1883,false
 Q568348,club,파이데 린나메스콘드,Paide Linnameeskond,,Q191,,1990,false
@@ -8970,6 +9162,7 @@ Q5794831,club,,Xewkija Tigers F.C.,,Q233,,1939,false
 Q579901,club,,Sestao River Club,,Q29,,1996,false
 Q579931,club,,Gor Mahia F.C.,,Q114,,1968,false
 Q5799544,club,,London APSA F.C.,,Q145,,1993,false
+Q580003,club,다퉁 FC,Tatung F.C.,,Q865,,1969,false
 Q580209,club,,A.S.D. Atletico Elmas,,Q38,,2010,false
 Q580378,club,포트 FC,Port F.C.,,Q869,,1967,false
 Q580895,club,,Ystads IF,,Q34,,1908,false
@@ -9036,6 +9229,7 @@ Q5887994,club,,Alebrijes de Oaxaca,,Q96,,2013,false
 Q589344,club,,Newry City F.C.,,Q145,,1923,false
 Q5894998,club,징펑 FC,Dreams Football Club,,Q148,,2011,false
 Q589563,club,,Forfar Athletic F.C.,,Q145,,1885,false
+Q5899314,club,,Hope International FC,,Q757,,1995,false
 Q5903612,club,,Horizonte Futebol Clube,,Q155,,2004,false
 Q5904204,club,,Horndean F.C.,,Q145,,1887,false
 Q5906333,club,,Horsham YMCA F.C.,,Q145,,1898,false
@@ -9065,8 +9259,10 @@ Q5943367,club,,Hungerford Town F.C.,,Q145,,1886,false
 Q5943753,club,,Porto Alegre Futebol Clube,,Q155,,2003,false
 Q594487,club,,Real Maryland F.C.,,Q30,,2007,false
 Q5946321,club,,Huracán FC,,Q30,,,false
+Q5946332,club,,Huracán FC de Caguas,,Q30,,1991,false
 Q5946339,club,,Huracán Corrientes,,Q414,,1918,false
 Q594686,club,,FK Kareda,,Q37,,1935,false
+Q5949460,club,,Husqvarna IF,,Q34,,1904,false
 Q5950862,club,,Hutnik Warsaw,,Q36,,1957,false
 Q5950959,club,,Hutt Valley United,,Q664,,1987,false
 Q595489,club,파지아노 오카야마 FC,Fagiano Okayama,,Q17,,1975,false
@@ -9091,6 +9287,7 @@ Q5970758,club,,IFK Strömstad,,Q34,,1907,false
 Q5970779,club,,IFK Ölme,,Q34,,1942,false
 Q5970899,club,,IF Gnistan,,Q33,,1924,false
 Q5970920,club,,IF Warta,,Q34,,1929,false
+Q5971830,club,,IL Averøykameratene,,Q20,,1951,false
 Q5971873,club,,IL Stjørdals-Blink,,Q20,,1910,false
 Q597250,club,PFC 보테프 플로브디프,Botev Plovdiv,,Q219,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1912,false
 Q597537,club,,FK Kom,,Q236,,1958,false
@@ -9104,6 +9301,7 @@ Q597980,club,,OJC Rosmalen,,Q55,,1947,false
 Q597992,club,,Västra Frölunda IF,,Q34,,1930,false
 Q598083,club,,KRC Mechelen,,Q31,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1904,false
 Q598134,club,,SC Lamego,,Q45,,1934,false
+Q598339,club,,Nkana F.C.,,Q953,,1935,false
 Q598354,club,,Club Luján,,Q414,,1936,false
 Q59839,club,아틀렌티코 데 라파엘라,Atlético de Rafaela,,Q414,"[{""hex"":""#007FFF"",""share"":0.25},{""hex"":""#77B5FE"",""share"":0.25},{""hex"":""#B2FFFF"",""share"":0.25},{""hex"":""#FFFFFF"",""share"":0.25}]",1907,false
 Q5984894,club,,Ibstock United F.C.,,Q145,,2005,false
@@ -9114,8 +9312,8 @@ Q599018,club,CA 리버 플레이트 푸에르토리코,Club Atlético River Plat
 Q599356,club,,Weymouth F.C.,,Q145,,1891,false
 Q5995357,club,,Ikapa Sporting F.C.,,Q258,,2007,false
 Q59962,club,CA 벨그라노,Club Atlético Belgrano,,Q414,"[{""hex"":""#000000"",""share"":0.25},{""hex"":""#007FFF"",""share"":0.25},{""hex"":""#77B5FE"",""share"":0.25},{""hex"":""#B2FFFF"",""share"":0.25}]",1905,false
+Q5997789,club,,Ilfracombe Town F.C.,,Q145,,1902,false
 Q5998371,club,,Marino Fútbol Club,,Q29,,1905,false
-Q5998415,club,,Ilisiakos A.O.,,Q41,,1927,false
 Q600232,club,CD 엘덴세,CD Eldense,,Q29,,1921,false
 Q60038697,club,,Milano City F.C.,,Q38,,,false
 Q600641,club,,Elverum Fotball,,Q20,,1907,false
@@ -9131,6 +9329,7 @@ Q6019485,club,,Missouri Comets,,Q30,,2010,false
 Q602108,club,,Cuoiovaldarno R.F.C.,,Q38,,2003,false
 Q60214,club,,Club YLA,,Q31,,2010,false
 Q6022790,club,,Montilla CF,,Q29,,,false
+Q602326,club,,Saltillo Soccer F.C.,,Q96,,1994,false
 Q6023819,club,,Indianapolis Braves,,Q30,,2007,false
 Q6023905,club,인디 일레븐,Indy Eleven,,Q30,,2013,false
 Q602397,club,,Cusco FC,,Q419,,2009,false
@@ -9273,6 +9472,9 @@ Q610447,club,카우덴비스 FC,Cowdenbeath F.C.,,Q145,,1881,false
 Q610456,club,,OFC Sliven 2000,,Q219,,2000,false
 Q610482,club,,Alba Roma 1907,,Q38,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1907,false
 Q610621,club,카르피 FC 1909,A.C. Carpi,,Q38,,1909,false
+Q61073587,club,,Bingölspor,,Q43,,1981,false
+Q61073889,club,,Adıyaman FK,,Q43,,1992,false
+Q61073910,club,,Serik Belediyespor,,Q43,,,false
 Q610881,club,,Kozármisleny SE,,Q28,,1989,false
 Q6108998,club,,JS Hercules,,Q33,,1998,false
 Q61092807,club,경찰 축구단,Korean Police FC,,Q884,,1996,false
@@ -9288,9 +9490,11 @@ Q61196,club,,FK Famos Hrasnica,,Q225,,1953,false
 Q6120147,club,,Paraná Soccer Technical Center,,Q155,,1994,false
 Q612015,club,세일란지아 EC,Ceilândia Esporte Clube,,Q155,,1979,false
 Q612017,club,FK 흐멜 블샤니,FK Chmel Blšany,,Q213,,1946,false
+Q6121138,club,,Jacutinga Atlético Clube,,Q155,,2005,false
 Q612172,club,FK 바니크 모스트,FK Baník Most,,Q213,,1909,false
 Q612247,club,,K. Racing Waregem,,Q31,,1941,false
 Q612387,club,,FC Gold Pride,,Q30,,2008,false
+Q6126878,club,,Jalkapalloseura Airport City,,Q33,,1998,false
 Q6130810,club,,SD Eibar,,Q29,,1991,false
 Q6130812,club,,SD Gama,,Q29,,1971,false
 Q6130814,club,,SD Lenense,,Q29,,1953,false
@@ -9341,7 +9545,7 @@ Q61973939,club,,Dinamo Slatina,,Q218,,,false
 Q619771,club,,Black Leopards F.C.,,Q258,,1983,false
 Q62007665,club,,Petrosport F.C.,,Q1000,,1956,false
 Q620499,club,도쿄 베르디,Tokyo Verdy,,Q17,,1969,false
-Q620811,club,,S.C. Damash,,Q794,,2008,false
+Q620811,club,,S.C. Damash Gilan,,Q794,,2008,false
 Q620846,club,FC 쿠레사레,FC Kuressaare,,Q191,,1997,false
 Q621120,club,포르티모넨스 SC,Portimonense S.C.,,Q45,,1914,false
 Q621259,club,SC 올랴넨스,S.C. Olhanense,,Q45,,1912,false
@@ -9361,6 +9565,7 @@ Q624925,club,고양 시민 FC,Goyang Citizen FC,,Q884,,2008,false
 Q624930,club,양주 시민 FC,Yangju Citizen FC,,Q884,,2007,false
 Q625130,club,,Grays Athletic F.C.,,Q145,,1890,false
 Q625237,club,,Aragua Fútbol Club,,Q717,,2002,false
+Q625727,club,,Arameiska-Syrianska Botkyrka IF,,Q34,,1980,false
 Q62600737,club,,G.A.S. Svoronou,,Q41,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1971,false
 Q626562,club,홍천 이두 FC,Hongcheon Idu FC,,Q884,,2004,false
 Q626566,club,충주 험멜 FC,Chungju Hummel FC,,Q884,,1999,false
@@ -9400,6 +9605,7 @@ Q632664,club,,RSV Göttingen 05,,Q183,,2005,false
 Q632695,club,,Fanja SC,,Q842,,1970,false
 Q632805,club,라싱 코르도바,Racing de Córdoba,,Q414,"[{""hex"":""#007FFF"",""share"":0.25},{""hex"":""#77B5FE"",""share"":0.25},{""hex"":""#B2FFFF"",""share"":0.25},{""hex"":""#FFFFFF"",""share"":0.25}]",1924,false
 Q632940,club,,SC Joure,,Q55,,1920,false
+Q6329444,club,,KF Olimpik Tirana,,Q222,,2002,false
 Q6329471,club,,KF Velebit,,Q34,,1962,false
 Q632990,club,다낭 FC,SHB Da Nang F.C.,,Q881,,1976,false
 Q633150,club,,United Africa Tigers,,Q1030,,1927,false
@@ -9413,6 +9619,7 @@ Q634336,club,,Niary Tally,,Q1041,,1981,false
 Q634434,club,,LSK Kvinner FK,,Q20,,1989,false
 Q634701,club,,POFC Botev Vratsa,,Q219,,1921,false
 Q634829,club,GD 이스토릴 프라이아,G.D. Estoril Praia,,Q45,"[{""hex"":""#0000FF"",""share"":1}]",1939,false
+Q6350394,club,,Kalamazoo Kingdom,,Q30,,1996,false
 Q635092,club,,IF Fløya,,Q20,,1922,false
 Q635326,club,세르타넨세 FC,Sertanense F.C.,,Q45,,1934,false
 Q6353810,club,,CF Unión Viera,,Q29,,1962,false
@@ -9435,7 +9642,7 @@ Q6386607,club,,Kelty Hearts F.C.,,Q145,,1975,false
 Q638882,club,,Trento Calcio 1921,,Q38,,1921,false
 Q639046,club,,AFC Dacia Unirea Brăila,,Q218,,1922,false
 Q639091,club,,FCM Bacău,,Q218,,1950,false
-Q63922581,club,,Ilisiakos A.O. (football),,Q41,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1927,false
+Q63922581,club,,Ilisiakos F.C.,,Q41,,1927,false
 Q6392429,club,,Kentucky Wildcats men's soccer,,Q30,,,false
 Q639349,club,,Redditch United F.C.,,Q145,,1891,false
 Q639419,club,,VfB Germania Halberstadt,,Q183,,1997,false
@@ -9450,12 +9657,14 @@ Q639560,club,테니스 보루시아 베를린,Tennis Borussia Berlin,,Q183,,1902
 Q639569,club,,Eintracht Wetzlar,,Q183,,1905,false
 Q639574,club,,Spandauer SV,,Q183,,1894,false
 Q639723,club,BK 헤켄,BK Häcken,,Q34,,1940,false
+Q6398354,club,,Keynsham Town F.C.,,Q145,,1895,false
 Q63994855,club,FC 루메차네 VGZ ASD,Football Club Lumezzane,,Q38,,1946,false
 Q6400810,club,,Metropolitan Police F.C.,,Q145,,1919,false
 Q6404767,club,,Kidlington F.C.,,Q145,,1909,false
 Q64057835,club,,Futuro Kings FC,,Q983,,2017,false
 Q6406554,club,,Kilbirnie Ladeside F.C.,,Q145,,1901,false
 Q640726,club,FC 뮐루즈,FC Mulhouse,,Q142,,1893,false
+Q6408215,club,,Kilsyth Rangers F.C.,,Q145,,1913,false
 Q6408297,club,,Kilwinning Rangers F.C.,,Q145,,1899,false
 Q6412110,club,,CD Beti Onak,,Q29,,1951,false
 Q6412944,club,,Kings Langley F.C.,,Q145,,1886,false
@@ -9485,6 +9694,7 @@ Q6416556,club,,Sholing F.C.,,Q145,,1960,false
 Q6416701,club,,Loughborough University F.C.,,Q145,,1920,false
 Q6416728,club,,Long Eaton United F.C.,,Q145,,1956,false
 Q6416743,club,,Long Melford F.C.,,Q145,,1868,false
+Q6416758,club,,Longwell Green Sports F.C.,,Q145,,1966,false
 Q6416773,club,,Louth Town F.C.,,Q145,,2007,false
 Q6416819,club,,London Tigers F.C.,,Q145,,2006,false
 Q6416827,club,,London Lions F.C.,,Q145,,1995,false
@@ -9513,11 +9723,14 @@ Q6417351,club,,New Milton Town F.C.,,Q145,,1998,false
 Q6417373,club,,Newmarket Town F.C.,,Q145,,1877,false
 Q6417384,club,,Newport (IOW) F.C.,,Q145,,1888,false
 Q6417409,club,,Newquay A.F.C.,,Q145,,1890,false
+Q6417431,club,,Hadleigh United F.C.,,Q145,,1892,false
 Q6417465,club,,Haringey Borough F.C.,,Q145,,1973,false
+Q6417587,club,,Holwell Sports F.C.,,Q145,,1902,false
 Q6417617,club,,Whitehawk F.C.,,Q145,,1945,false
 Q6417639,club,,Walsham-le-Willows F.C.,,Q145,,1890,false
 Q6417660,club,,Wantage Town F.C.,,Q145,,1892,false
 Q6417684,club,,Welton Rovers F.C.,,Q145,,1887,false
+Q6417697,club,,Wells City F.C.,,Q145,,1890,false
 Q6417725,club,,Woodbridge Town F.C.,,Q145,,1885,false
 Q6417768,club,,Witheridge F.C.,,Q145,,1920,false
 Q6417782,club,,Whitley Bay F.C.,,Q145,,1897,false
@@ -9533,6 +9746,8 @@ Q6418023,club,,Plymouth Parkway F.C.,,Q145,,1988,false
 Q6418055,club,,Kitchener Spirit,,Q16,,1990,false
 Q6418070,club,,Poole Town F.C.,,Q145,,1890,false
 Q6418137,club,,Petersfield Town F.C.,,Q145,,1993,false
+Q6418154,club,,Pewsey Vale F.C.,,Q145,,1945,false
+Q6418817,club,,Djurgårdens IF,,Q34,,1891,false
 Q642098,club,,Club Deportes La Serena,,Q298,,1955,false
 Q6421782,club,,Knaresborough Town F.C.,,Q145,,1900,false
 Q642291,club,FC 댈러스,FC Dallas,,Q30,,1995,false
@@ -9556,6 +9771,7 @@ Q643338,club,코브렐로아,Cobreloa,,Q298,"[{""hex"":""#00FF00"",""share"":1}]
 Q643434,club,PFC 슬라비아 소피아,PFC Slavia Sofia,,Q219,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1913,false
 Q64363556,club,NK 브라보,NK Bravo,,Q215,,2006,false
 Q6437731,club,,Kristbergs IF,,Q34,,,false
+Q64398250,club,,Gamle Oslo FK,,Q20,,2001,false
 Q6441103,club,,Kuantan FA,,Q833,,,false
 Q644157,club,칼마르 FF,Kalmar FF,,Q34,,1910,false
 Q6443342,club,,Pegah F.C.,,Q794,,2002,false
@@ -9578,6 +9794,7 @@ Q646342,club,,Khanh Hoa F.C.,,Q881,,1976,false
 Q6464477,club,,La Plata Fútbol Club,,Q414,,2000,false
 Q646596,club,푸에블라 FC,Puebla F.C.,,Q96,,1944,false
 Q6470624,club,,NK Grafičar Vodovod,,Q224,,,false
+Q6471538,club,,Lafayette Swamp Cats,,Q30,,2000,false
 Q647177,club,,Szegedi EAC,,Q28,,1921,false
 Q6471925,club,,Lagarto Futebol Clube,,Q155,,2009,false
 Q6473663,club,,Lai Sun F.C.,,Q148,,,false
@@ -9616,6 +9833,8 @@ Q65075417,club,,Lozo Sport,,Q1000,,,false
 Q650797,club,,Orihuela Deportiva CF,,Q29,,1944,false
 Q650869,club,,Condal Club,,Q29,,1968,false
 Q65089416,club,FC 코리아,FC Korea,,Q17,,2002,false
+Q65089568,club,,UNC Greensboro Spartans men's soccer,,Q30,,,false
+Q65089758,club,,Mercer Bears men's soccer,,Q30,,,false
 Q65090007,club,,Sigma FC,,Q16,,,false
 Q6509059,club,,League of Ireland XI,,,,,false
 Q650917,club,,R.E. Virton,,Q31,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1922,false
@@ -9660,6 +9879,8 @@ Q655036,club,,U.S. Viterbese 1908,,Q38,,2013,false
 Q655059,club,,Schwarz-Weiß Essen,,Q183,,1881,false
 Q655077,club,,Club Social y Deportivo Frontera Rivera Chico,,Q664,,1973,false
 Q6550855,club,,Lincoln Moorlands Railway F.C.,,Q145,,1989,false
+Q6554162,club,,Club Atlético Liniers,,Q414,,1908,false
+Q6554451,club,,Linköpings FF,,Q34,,1981,false
 Q6554477,club,,Linlithgow Rose F.C.,,Q145,,1889,false
 Q655551,club,,A.D. Belén,,Q800,,1979,false
 Q655749,club,,UD Vecindario,,Q29,,1962,false
@@ -9739,6 +9960,7 @@ Q666059,club,보루시아 풀다,Borussia Fulda,,Q183,,1904,false
 Q666067,club,,Sportfreunde Lotte,,Q183,,1929,false
 Q6660997,club,,Ljungby IF,,Q34,,1914,false
 Q666104,club,,VfB Speldorf,,Q183,,1919,false
+Q6661108,club,,Llanberis F.C.,,Q145,,1890,false
 Q6661254,club,,Llandudno Junction F.C.,,Q145,,1975,false
 Q6661255,club,란디드노 FC,Llandudno F.C.,,Q145,,1878,false
 Q6661327,club,랴네로스 FC,Llaneros,,Q739,,2012,false
@@ -9749,6 +9971,7 @@ Q6664,club,AC 체세나,AC Cesena,,Q38,"[{""hex"":""#000000"",""share"":0.5},{""
 Q66642491,club,세인트루이스 MLS 팀,St. Louis City SC,,Q30,,2019,false
 Q666430,club,,FC Tuggen,,Q39,,1966,false
 Q6665085,club,,Lochee United F.C.,,Q145,,1892,false
+Q6665216,club,,Lock Haven Bald Eagles,,Q30,,,false
 Q666721,club,,FC Fribourg,,Q39,,1900,false
 Q666827,club,시라크 FC,Shirak FC,,Q399,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFA500"",""share"":0.5}]",1958,false
 Q6668741,club,,Lokomotiv Ruse,,Q219,,2016,false
@@ -9764,6 +9987,7 @@ Q667945,club,,Hafia Football Club,,Q1006,,1951,false
 Q668,club,인도,India,India,Q668,,1947,false
 Q668112,club,피아스트 글리비체,Piast Gliwice,,Q36,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FF0000"",""share"":0.5}]",1945,false
 Q66816187,club,하이데라바드 FC,SC Delhi,,Q668,,2019,false
+Q6682336,club,,Los Angeles Skyhawks,,Q30,,1976,false
 Q6682550,club,,Los Caimanes de Puerto Etén,,Q419,,1957,false
 Q668573,club,FC 키아소,FC Chiasso,,Q39,,1905,false
 Q668698,club,,FC Dornbirn 1913,,Q40,,1913,false
@@ -9802,6 +10026,7 @@ Q6715606,club,,MFK Lokomotíva Zvolen,,Q214,,1902,false
 Q6715621,club,,MFK Vyškov,,Q213,,1921,false
 Q671621,club,오페라리우 FC,Operário Futebol Clube,,Q155,,1938,false
 Q6716461,club,,MKS Mława,,Q36,,1923,false
+Q6716492,club,,MK Land FC,,Q833,,2000,false
 Q6716912,club,,MNK Izola,,Q215,,1996,false
 Q671950,club,,SC Kriens,,Q39,,1944,false
 Q671966,club,FC 그렌첸,FC Grenchen,,Q39,,1906,false
@@ -9847,11 +10072,14 @@ Q676088,club,,Sportivo Italiano,,Q414,,1955,false
 Q6767,club,AS 리보르노 칼초,US Livorno 1915,,Q38,"[{""hex"":""#800000"",""share"":0.333},{""hex"":""#C32148"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1915,false
 Q676897,club,나시오날 포토시,Nacional Potosí,,Q750,,1942,false
 Q676899,national,이탈리아 축구 국가대표팀,Italy men's national association football team,,Q38,"[{""hex"":""#4B61D1"",""share"":1}]",1898,false
+Q6769344,club,,Mark Professionals,,Q1014,,,false
 Q677570,club,FK 인테르 브라티슬라바,FK Inter Bratislava,,Q214,,1940,false
 Q678039,club,,C.F. Cobras de Querétaro,,Q96,,,false
 Q6781366,club,,Maryland Mania,,Q30,,1999,false
 Q6781414,club,,Maryland Pride,,Q30,,1994,false
 Q678169,club,,C.F. La Piedad,,Q96,,1951,false
+Q6782188,club,,Marília Futebol Clube,,Q155,,1984,false
+Q6784605,club,,Massey Ferguson F.C.,,Q145,,1956,false
 Q6787982,club,,Derincespor,,Q43,,1994,false
 Q679317,club,,FK Karvan,,Q227,,2004,false
 Q679572,club,,Pietà Hotspurs F.C.,,Q233,,1968,false
@@ -9962,6 +10190,7 @@ Q6954508,club,,NK Grobničan,,Q224,,1932,false
 Q6954518,club,,NK Jadran Poreč,,Q224,,1948,false
 Q6954519,club,,NK Kolpa,,Q215,,1990,false
 Q6954523,club,,NK Konavljanin,,Q224,,1947,false
+Q6954526,club,,NK Kovinar Maribor,,Q215,,1947,false
 Q6954528,club,,NK Kovinar Štore,,Q215,,1930,false
 Q6954532,club,NK 크르카,NK Krka,,Q215,,1922,false
 Q6954535,club,,NK Mladi upi Šentjur,,Q215,,2000,false
@@ -9986,10 +10215,13 @@ Q6954603,club,,NK Varteks,,Q224,,2011,false
 Q6954606,club,,NK Uskok,,Q224,,1930,false
 Q6954607,club,,NK Veržej,,Q215,,1963,false
 Q6954613,club,NK 자브르치,NK Zavrč,,Q215,,1969,false
+Q6954614,club,,NK Zagora Unešić,,Q224,,1948,false
 Q6954616,club,,NK Zagorec Krapina,,Q224,,1919,false
 Q6954619,club,,NK Šampion,,Q215,,1999,false
+Q6954622,club,,NK Đerzelez,,Q225,,1912,false
 Q6954627,club,,NK Špansko,,Q224,,1958,false
 Q6954629,club,,NK Žminj,,Q224,,1970,false
+Q6957258,club,,Nacional Atlético Clube,,Q155,,1927,false
 Q6957259,club,,Nacional Atlético Clube,,Q155,,1961,false
 Q6957264,club,나시오나우 아틀레치쿠 클루비 (SP),Nacional Atlético Clube,,Q155,,1919,false
 Q6957266,club,,Nacional Futebol Clube,,Q155,,1944,false
@@ -10032,6 +10264,7 @@ Q7010201,club,,New Mexico Lobos men's soccer,,Q30,,,false
 Q7011361,club,,Esporte Clube Água Santa,,Q155,,1981,false
 Q701290,club,SSV 울름 1846,SSV Ulm 1846,,Q183,,1970,false
 Q7013484,club,,New York Express,,Q30,,,false
+Q7013550,club,,New York Freedom,,Q30,,1999,false
 Q7013729,club,,New York Magic,,Q30,,1997,false
 Q7013856,club,,New York Power,,Q30,,2000,false
 Q701535,club,,TUSEM Essen,,Q183,,1926,false
@@ -10081,7 +10314,9 @@ Q7081200,club,,Oiartzun KE,,Q29,,1975,false
 Q7081783,club,,Okanagan Challenge,,Q16,,1995,false
 Q7082139,club,라요 OKC,Rayo OKC,,Q30,,2015,false
 Q7082804,club,,Okęcie Warszawa,,Q36,,1929,false
+Q7085509,club,,Oldbury Athletic F.C.,,Q145,,1981,false
 Q7085510,club,,Oldbury United F.C.,,Q145,,1958,false
+Q7085685,club,,Oldland Abbotonians F.C.,,Q145,,1910,false
 Q7087249,club,,U.D. Oliveirense,,Q45,,1922,false
 Q7089295,club,,Olé Brasil Futebol Clube,,Q155,,2006,false
 Q7093647,club,오네헝가 스포츠 FC,Onehunga Sports,,Q664,,1956,false
@@ -10101,6 +10336,7 @@ Q7118913,club,,Pole espoirs fédéral de Ploufragan,,Q142,,,false
 Q7119063,club,,PFC Balkan Botevgrad,,Q219,,1929,false
 Q7119066,club,,PFC Chavdar Byala Slatina,,Q219,,1921,false
 Q7119072,club,,PFC Minyor Bobov Dol,,Q219,,,false
+Q7119073,club,,PFC Minyor Radnevo,,Q219,,,false
 Q7120576,club,,PSAP Sigli,,Q252,,1970,false
 Q7120603,club,,PSBL Bandar Lampung,,Q252,,1985,false
 Q7120644,club,,PSGC Ciamis,,Q252,,1990,false
@@ -10122,6 +10358,7 @@ Q7138474,club,,Parkgate F.C.,,Q145,,1969,false
 Q7139737,club,패러매타 FC,Parramatta FC,,Q408,,1956,false
 Q7139794,club,,Parrillas One,,Q783,,1997,false
 Q7141380,club,,Parvoz Bobojon Ghafurov,,Q863,,2003,false
+Q7141617,club,,Pasargad Tehran F.C.,,Q794,,,false
 Q7141843,club,,Pascoe Vale Football Club,,Q408,,1966,false
 Q7145138,club,,Pato Branco Esporte Clube,,Q155,,1979,false
 Q714581,club,네아 살라미스 파마구스타 FC,Nea Salamis Famagusta FC,,Q229,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1948,false
@@ -10132,8 +10369,10 @@ Q7156,club,FC 바르셀로나,FC Barcelona,,Q29,"[{""hex"":""#0000FF"",""share""
 Q7157592,club,,Peacehaven & Telscombe F.C.,,Q145,,1923,false
 Q7159367,club,페드라브랑카 FC,Pedrabranca Futebol Clube,,Q155,,2001,false
 Q7160082,club,,Pedrouços A.C.,,Q45,,1929,false
+Q7160561,club,,Pegasus A.F.C.,,Q145,,1948,false
 Q7162866,club,,Penicuik Athletic F.C.,,Q145,,1888,false
 Q7162955,club,,Peninsula Power Football Club,,Q408,,2000,false
+Q7163141,club,,Penn-Jersey Spirit,,Q30,,1990,false
 Q7163159,club,,Penn & Tylers Green F.C.,,Q145,,1905,false
 Q7163289,club,,Penn State Nittany Lions men's soccer,,Q30,,1911,false
 Q7164602,club,,Penrith F.C.,,Q145,,1894,false
@@ -10164,6 +10403,7 @@ Q7178228,club,,Petershill F.C.,,Q145,,1897,false
 Q7179001,club,,Petrolina Social Futebol Clube,,Q155,,1998,false
 Q7179694,club,,Halcones Fútbol Club,,Q774,,,false
 Q7179697,club,,Peñarroya-Porronuevo Club de Fútbol,,Q29,,1947,false
+Q7185471,club,,Philippines national futsal team,,Q928,,,false
 Q7190827,club,,Pickering Town F.C.,,Q145,,1888,false
 Q719338,club,산티아고 원더러스,Santiago Wanderers,,Q298,,1892,false
 Q719344,club,CA 세로,C.A. Cerro,,Q77,,1922,false
@@ -10191,6 +10431,7 @@ Q722534,club,알오루바,Al-Orobah F.C.,,Q851,,1975,false
 Q722551,club,알나다,Al-Nahda,,Q851,,1949,false
 Q722557,club,,Jeddah Club,,Q851,,1929,false
 Q7225722,club,,Pollok F.C.,,Q145,,1908,false
+Q7226117,club,,Polyacryl Esfahan F.C.,,Q794,,,false
 Q7228039,club,,Ponta Grossa Esporte Clube,,Q155,,1994,false
 Q7228169,club,,Pontefract Collieries F.C.,,Q145,,1958,false
 Q722972,club,,Barcsi SC,,Q28,,1910,false
@@ -10204,9 +10445,11 @@ Q723471,club,샤마흐 FK,Shamakhi FK,,Q227,"[{""hex"":""#0000FF"",""share"":0.5
 Q723476,club,카라바흐 FK,Qarabağ FK,,Q227,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1951,false
 Q723483,club,FC 이르티쉬 파블로다르,FC Irtysh Pavlodar,,Q232,,1965,false
 Q723489,club,실케보르 IF,Silkeborg IF,,Q35,,1917,false
+Q7234941,club,,Potiguar Esporte Clube,,Q155,,1946,false
 Q723542,club,FC 폴리테흐니카 티미쇼아라,FC Politehnica Timișoara,,Q218,"[{""hex"":""#800080"",""share"":1}]",1921,false
 Q723548,club,FC WIT 조지아,FC WIT Georgia,,Q230,,1968,false
 Q723644,club,NK 인테르 자프레시치,NK Inter Zaprešić,,Q224,,1929,false
+Q7241768,club,,Presteigne St. Andrews F.C.,,Q145,,1897,false
 Q7242073,club,,Prestwich Heys A.F.C.,,Q145,,1938,false
 Q7242411,club,,P.A.S. Preveza,,Q41,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1963,false
 Q7243964,club,,Prince Edward School,,Q954,,1898,false
@@ -10223,6 +10466,7 @@ Q7257327,club,,Public Bank FC,,Q833,,2003,false
 Q7258590,club,,Puerto Real CF,,Q29,,1948,false
 Q7258850,club,,Puertollano FS,,Q29,,1994,false
 Q725916,club,NK 이스트라 1961,NK Istra 1961,,Q224,,1948,false
+Q7259819,club,,Pumpherston F.C.,,Q145,,1990,false
 Q726080,national,러시아 축구 국가대표팀,Russia men's national football team,,Q159,,1912,false
 Q726266,club,바산 팔로세우라,Vaasan Palloseura,,Q33,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1924,false
 Q726271,club,HNK 치발리아,HNK Cibalia,,Q224,,1919,false
@@ -10270,6 +10514,7 @@ Q7301187,club,,Real Ávila CF,,Q29,,1923,false
 Q730124,club,FC TVMK 탈린,FC TVMK Tallinn,,Q191,,1951,false
 Q7302168,club,,Rebordosa AC,,Q45,,1966,false
 Q730219,club,코로나 키엘체,Korona Kielce,,Q36,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFF00"",""share"":0.5}]",1973,false
+Q7305077,club,레드속스 마나와투 SC,Red Sox Manawatu,,Q664,,2004,false
 Q7307894,club,,Rega Trzebiatów,,Q36,,2002,false
 Q730809,club,님 올랭피크,Nîmes Olympique,,Q142,,1937,false
 Q730907,club,,Union Luxembourg,,Q32,,1925,false
@@ -10283,6 +10528,7 @@ Q731715,club,,VSE St. Pölten,,Q40,,1920,false
 Q732002,club,로열 앤트워프 FC,Royal Antwerp F.C.,,Q31,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1880,false
 Q7320277,club,,Rhayader Town F.C.,,Q145,,2007,false
 Q732106,club,FC 파흐타코르 타슈켄트,Pakhtakor Tashkent FK,,Q265,,1956,false
+Q7321461,club,,Rhos Aelwyd F.C.,,Q145,,1943,false
 Q7322105,club,,Riachuelo Futebol Clube,,Q155,,1933,false
 Q732251,club,,ASD Derthona FBC 1908,,Q38,,1908,false
 Q732713,club,FC 이스크라 스탈 르브니차,FC Iskra-Stal,,Q217,,1995,false
@@ -10380,6 +10626,8 @@ Q739408,club,,ES Bingerville,,Q1008,,1995,false
 Q73965,club,알힐랄,Al Hilal SFC,,Q851,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1957,false
 Q7396557,club,,Sacachispas Fútbol Club,,Q414,,1948,false
 Q739684,national,마르티니크 축구 국가대표팀,Martinique national football team,,Q17054,,,false
+Q7396981,club,,Sacramento Geckos,,Q30,,1997,false
+Q7396991,club,,Sacramento Knights,,Q30,,1993,false
 Q739701,club,AD 콘피안사,Associação Desportiva Confiança,,Q155,,1936,false
 Q7397021,club,,Sacramento Scorpions,,Q30,,1996,false
 Q7397036,club,새크라멘토 리퍼블릭 FC,Sacramento Republic FC,,Q30,,2012,false
@@ -10409,8 +10657,10 @@ Q7413720,club,,San Diego Sockers,,Q30,,2009,false
 Q7413740,club,,San Diego Sunwaves,,Q30,,2005,false
 Q741382,club,카펜베르크 SV,Kapfenberger SV,,Q40,,1919,false
 Q7413932,club,,San Francisco Bay Diablos,,Q30,,1993,false
+Q7414033,club,,San Francisco Fog,,Q30,,1980,false
 Q7414045,club,,San Francisco Glens,,Q30,,1961,false
 Q7414453,club,,San Jose Grizzlies,,Q30,,1993,false
+Q7415993,club,,Sandarna BK,,Q34,,1931,false
 Q7416817,club,,Sandridge Rovers F.C.,,Q145,,1896,false
 Q741695,club,데포르티보 아라곤,Deportivo Aragón,,Q29,,1958,false
 Q7418011,club,,Sangimignanosport,,Q38,,1965,false
@@ -10445,6 +10695,7 @@ Q745246,club,산토스 라구나,Santos Laguna,,Q96,,1982,false
 Q745340,club,,Pyrsos Grevena F.C.,,Q41,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1928,false
 Q745356,club,,BK Avarta,,Q35,,1953,false
 Q7455179,club,,Serra Macaense Futebol Clube,,Q155,,1992,false
+Q7455193,club,,Serra Talhada Futebol Clube,,Q155,,2011,false
 Q7455279,club,,Prudentópolis Futebol Clube,,Q155,,2007,false
 Q7455285,club,,Serrano Sport Club,,Q155,,1979,false
 Q7457470,club,,Seven Stars,,Q258,,1995,false
@@ -10477,6 +10728,7 @@ Q749113,club,SK 아우스트리아 케른텐,SK Austria Kärnten,,Q40,,2007,fals
 Q7491231,club,,Shawbury United F.C.,,Q145,,1992,false
 Q749138,club,미엘뷔 AIF,Mjällby AIF,,Q34,,1939,false
 Q7494549,club,,Shepparton United Football Club,,Q408,,1950,false
+Q7494568,club,,Sheppey United F.C.,,Q145,,2010,false
 Q7494578,club,,Shepton Mallet F.C.,,Q145,,1986,false
 Q7495681,club,,Glasgow United F.C.,,Q145,,1903,false
 Q749589,club,고 어헤드 이글스,Go Ahead Eagles,GAE,Q55,,1902,false
@@ -10533,6 +10785,7 @@ Q756236,club,FK 아틀란타스,FK Atlantas,,Q37,"[{""hex"":""#0000FF"",""share"
 Q7563683,club,,Sorrento FC,,Q408,,1972,false
 Q7565234,club,,Sousa Esporte Clube,,Q155,,1991,false
 Q7565358,club,,South Adelaide Panthers FC,,Q408,,1997,false
+Q7566125,club,,South Australian National Training Centre,,Q408,,2010,false
 Q7566234,club,,South Bank F.C.,,Q145,,1868,false
 Q7566585,club,,South Carolina Gamecocks men's soccer,,Q30,,1978,false
 Q7566867,club,,South Coast United,,Q408,,1984,false
@@ -10586,8 +10839,10 @@ Q7579573,club,,ACS ARO Muscelul Câmpulung,,Q218,,,false
 Q7579603,club,스포르팅 데 우엘바,Sporting de Huelva,,Q29,,1979,false
 Q7579610,club,,Club Sportivo Belgrano,,Q414,,1914,false
 Q7580073,club,,Katsina United FC,,Q1033,,1994,false
+Q7581841,club,,Spójnia Świdwin,,Q36,,1969,false
 Q7582054,club,,Square United,,Q760,,1981,false
 Q758689,club,아우다스 이탈리아노,Audax Italiano,,Q298,"[{""hex"":""#00FF00"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1910,false
+Q7586945,club,,St. Andrews United F.C.,,Q145,,1920,false
 Q7589535,club,,St. Leonards F.C.,,Q145,,1971,false
 Q7589555,club,,St. Louis Ambush,,Q30,,1991,false
 Q7589650,club,,St. Louis Knights,,Q30,,1994,false
@@ -10596,6 +10851,7 @@ Q7589705,club,,St. Louis Storm,,Q30,,1989,false
 Q7589708,club,세인트루이스 스트라이커스,St. Louis Strikers,,Q30,,2003,false
 Q759482,club,US 크레모네세,US Cremonese,,Q38,,1903,false
 Q7596731,club,,Stafsinge IF,,Q34,,1943,false
+Q7597367,club,,Stambridge United F.C.,,Q145,,1888,false
 Q7600304,club,,Stanway Rovers F.C.,,Q145,,1956,false
 Q7600362,club,,Stapenhill F.C.,,Q145,,1947,false
 Q7604006,club,,Staten Island Vipers,,Q30,,1998,false
@@ -10648,6 +10904,7 @@ Q766039,club,,FC Chomutov,,Q213,,1920,false
 Q7663057,club,,Syracuse Salty Dogs,,Q30,,2003,false
 Q7663060,club,,Utica City FC,,Q30,,2010,false
 Q7665480,club,,São Gabriel Futebol Clube,,Q155,,2000,false
+Q7665486,club,,São Gonçalo Futebol Clube,,,,,false
 Q7665506,club,,São José Esporte Clube,,Q155,,2010,false
 Q7666301,club,,Söderköpings IK,,Q34,,2004,false
 Q766834,club,,Omagh Town F.C.,,Q145,,1962,false
@@ -10664,6 +10921,7 @@ Q7676312,club,,"Tianmu Campus, University of Taipei",,Q865,,1968,false
 Q767875,club,,Hoogstraten VV,,Q31,,1936,false
 Q768000,club,,"Sociedade Esportiva, Recreativa e Cultural Guarani",,Q155,,1928,false
 Q76816708,club,충남 아산 FC,Chungnam Asan FC,,Q884,,2020,false
+Q7681696,club,,Tampa Bay Terror,,Q30,,1995,false
 Q7682194,club,타나비 EC,Tanabi Esporte Clube,,Q155,,1942,false
 Q768225,club,,Clube Atlético do Porto,,Q155,,1983,false
 Q768249,club,CD 세치 지 셉템브루,Clube Desportivo Sete de Setembro,,Q155,,1994,false
@@ -10713,6 +10971,7 @@ Q777267,club,,Clube de Regatas Guará,,Q155,,1967,false
 Q777337,club,아우로라 프로 파트리아 1919,Aurora Pro Patria 1919,,Q38,,1919,false
 Q777432,club,,Aurul Brad,,Q218,,1934,false
 Q777612,club,,AS Stade Mandji,,Q1000,,1962,false
+Q7783572,club,,Thetford Town F.C.,,Q145,,1883,false
 Q7784146,club,,Thika United F.C.,,Q114,,2000,false
 Q7786567,club,,A.O. Thiva,,Q41,"[{""hex"":""#000000"",""share"":0.333},{""hex"":""#DC143C"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1968,false
 Q778858,club,,TB Tvøroyri,,Q4628,,1892,false
@@ -10742,10 +11001,12 @@ Q781202,club,,Oud-Heverlee Leuven,,Q31,,2002,false
 Q7814159,club,,Toledo Colônia Work,,Q155,,2004,false
 Q7814284,club,,Tolka Rovers F.C.,,Q27,,1922,false
 Q781536,club,오스트레일리아 스포츠 연구소,Australian Institute of Sport,,Q408,,1981,false
+Q781841,club,,VfB Eppingen,,Q183,,1921,false
 Q781951,club,,SC Buochs,,Q39,,1934,false
 Q782387,club,,FC Oberneuland,,Q183,,1948,false
 Q7824348,club,,Toowoomba Raiders FC,,Q408,,1996,false
 Q7825998,club,,Tornado Måløy FK,,Q20,,2003,false
+Q7826272,club,,Toronto Awaba Stags FC,,Q408,,1922,false
 Q7826506,club,,Toronto Shooting Stars,,Q16,,1996,false
 Q7827011,club,,Torrellano CF,,Q29,,1983,false
 Q7827140,club,,Torrington F.C.,,Q145,,1908,false
@@ -10788,6 +11049,7 @@ Q7863011,club,,U.S.D. Caravaggio,,Q38,,1958,false
 Q7863013,club,,U.S.D. Cirié Calcio,,Q38,,1930,false
 Q7863015,club,,U.S.D. Forte dei Marmi,,Q38,,1908,false
 Q7863032,club,,U.S. Agropoli 1921,,Q38,,1921,false
+Q7863135,club,,U.S. Comacchio Lidi,,Q38,,1917,false
 Q7863276,club,,U.S. Pergolese,,Q38,,1923,false
 Q7863279,club,,U.S. Pianese,,Q38,,1930,false
 Q7863439,club,,U.S. Venafro,,Q38,,1966,false
@@ -10823,6 +11085,7 @@ Q7875880,club,,US Feurs,,Q142,,1945,false
 Q7875907,club,,US Melle,,Q142,,1937,false
 Q7875921,club,,Union sportive du Rail,,Q1041,,,false
 Q7878038,club,UiTM FC,UiTM United,,Q833,,2008,false
+Q7879378,club,마이애미 허리케인스,Miami Hurricanes,,Q30,,,false
 Q7880871,club,,Ulvåkers IF,,Q34,,1946,false
 Q788363,club,방구 AC,Bangu Atlético Clube,,Q155,,1904,false
 Q7884082,club,,Undy Athletic A.F.C.,,Q145,,1947,false
@@ -10834,6 +11097,7 @@ Q7896161,club,,University of Pretoria F.C.,,Q258,,2003,false
 Q7896869,club,,União Frederiquense de Futebol,,Q155,,2010,false
 Q7896870,club,,União Futebol Clube,,Q155,,1913,false
 Q7896875,club,우니앙 헤크레아치바 두스 트라발랴도리스,União Recreativa dos Trabalhadores,,Q155,,1939,false
+Q7896919,club,,Unión Tarapoto,,Q419,,1955,false
 Q7896923,club,,Club Atlético Unión (Mar del Plata),,Q414,,1926,false
 Q790195,club,,Barakaldo CF,,Q29,,1917,false
 Q7902563,club,,Utalii F.C.,,Q114,,,false
@@ -10850,6 +11114,7 @@ Q791164,club,아비스파 후쿠오카,Avispa Fukuoka,,Q17,,1982,false
 Q7911914,club,바예두파르 FC,Valledupar F.C.,,Q739,,2003,false
 Q7915440,club,,Varandinha,,Q1011,,1994,false
 Q7915504,club,,Varbergs GIF,,Q34,,1905,false
+Q791604,club,,FC Avangard Kursk,,Q159,,1958,false
 Q7916412,club,,Vasco Esporte Clube,,Q155,,1931,false
 Q7917090,club,,Vataniakos Katerini F.C.,,Q41,"[{""hex"":""#00FF00"",""share"":0.333},{""hex"":""#FF0000"",""share"":0.333},{""hex"":""#FFFFFF"",""share"":0.333}]",1978,false
 Q7918272,club,,Mynavi Sendai Ladies,,Q17,,2012,false
@@ -10883,6 +11148,8 @@ Q7960007,club,,Waikato United,,Q664,,1999,false
 Q7960923,club,,Wake Forest Demon Deacons men's soccer,,Q30,,,false
 Q796170,club,,BK Forward,,Q34,,1934,false
 Q7963247,club,,Wallsend Boys Club,,Q145,,1904,false
+Q7963796,club,,Walsall Wood F.C.,,Q145,,1915,false
+Q7966626,club,,Walthamstow Avenue F.C.,,Q145,,1900,false
 Q7969467,club,,Warkauden Jalkapalloklubi,,Q33,,2000,false
 Q796961,club,,BSC Freiberg,,Q183,,1945,false
 Q796962,club,,BSC Erlangen,,Q183,,1919,false
@@ -10906,6 +11173,7 @@ Q7976872,club,,Wayside Celtic F.C.,,Q27,,1948,false
 Q7977030,club,,Wda Świecie,,Q36,,1957,false
 Q79800,national,아르헨티나 축구 국가대표팀,Argentina national football team,Argentina,Q414,,1902,false
 Q7981323,club,,Wellington A.F.C.,,Q145,,1896,false
+Q798143,club,,FC Gefest,,Q232,,2008,false
 Q7981451,club,,Wellington People F.C.,,Q1044,,,false
 Q7982134,club,,Welwyn Garden City F.C.,,Q145,,1921,false
 Q7983568,club,,Werribee City football club,,Q408,,1969,false
@@ -10923,6 +11191,7 @@ Q7988348,club,,Western Strikers,,Q408,,1980,false
 Q7988359,club,,Western Suburbs SC,,Q408,,1965,false
 Q7988786,club,,Westfields F.C.,,Q145,,1966,false
 Q7988828,club,,Westgate FC,,Q408,,1985,false
+Q7989017,club,,Westland Sports F.C.,,Q145,,1939,false
 Q799185,club,US 뤼즈냑,US Luzenac,,Q142,,1936,false
 Q7993569,club,,Whickham F.C.,,Q145,,1944,false
 Q7994561,club,,White City Woodville,,Q408,,1949,false
@@ -10943,6 +11212,7 @@ Q8028416,club,,Witney Town A.F.C.,,Q145,,2001,false
 Q8029340,club,,Wokingham & Emmbrook F.C.,,Q145,,2004,false
 Q8030379,club,,Wollongong United,,Q408,,1976,false
 Q8030460,club,,Wolverhampton Casuals F.C.,,Q145,,1899,false
+Q8030519,club,,Wolverhampton Wanderers W.F.C.,,Q145,,1975,false
 Q8032666,club,,Woodford United F.C.,,Q145,,1946,false
 Q8033955,club,,Woolston W.M.C.,,Q664,,1951,false
 Q8035160,club,,Parramore F.C.,,Q145,,1936,false
@@ -10976,6 +11246,7 @@ Q8078501,club,,Étoile Lusitana,,Q1041,,2008,false
 Q8078675,club,,Ñuñorco,,Q414,,1941,false
 Q8079275,club,,Østsiden IL,,Q20,,1935,false
 Q8082669,club,,ŠKF Sereď,,Q214,,1914,false
+Q8082682,club,,ŠK Odeva Lipany,,Q214,,1925,false
 Q8082685,club,,ŠK Svätý Jur,,Q214,,1921,false
 Q8083580,club,,ŽNK Ombla,,Q224,,1999,false
 Q80845,club,SC 인테르나시오나우,S.C. Internacional,,Q155,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1909,false
@@ -11222,6 +11493,7 @@ Q853457,club,NK 카를로바츠 1919,NK Karlovac 1919,,Q224,,1919,false
 Q853508,club,로바니에멘 팔로세우라,RoPS,,Q33,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1950,false
 Q854141,club,HFC 하를럼,HFC Haarlem,,Q55,,1889,false
 Q854167,club,포르튀나 시타르트,Fortuna Sittard,,Q55,,1968,false
+Q854621,club,,Beşikdüzüspor,,Q43,,,false
 Q854890,club,퀸 오브 더 사우스 FC,Queen of the South F.C.,,Q145,,1919,false
 Q854932,club,요코하마 F. 마리노스,Yokohama F. Marinos,,Q17,,1972,false
 Q855199,club,CD 아틀레티코 발레아레스,CD Atlético Baleares,,Q29,"[{""hex"":""#0000FF"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1920,false
@@ -11251,6 +11523,7 @@ Q856803,club,,CS Tiligul-Tiras Tiraspol,,Q217,,1938,false
 Q857048,club,,Bidvest Wits F.C.,,Q258,,1921,false
 Q85760224,club,,FC Limonest Saint-Didier,,Q142,,1969,false
 Q85772919,club,KF 말리셰바,KF Malisheva,,Q1246,,,false
+Q85784209,club,,Master's FA,,Q16,,,false
 Q857938,club,이스탄불 바샥셰히르 FK,İstanbul Başakşehir F.K.,,Q43,"[{""hex"":""#FFA500"",""share"":1}]",2014,false
 Q85799431,club,,San Diego Toreros men's soccer,,Q30,,,false
 Q858633,club,칼턴 풋볼 클럽,Carlton Football Club,,Q408,,1864,false
@@ -11285,6 +11558,7 @@ Q866884,club,아미앵 SC,Amiens SC,,Q142,,1901,false
 Q86729529,club,아마조나스 FC,Amazonas Futebol Clube,,Q155,,,false
 Q867320,club,FC 루앙,FC Rouen,,Q142,,1899,false
 Q867684,club,튄문 SA,Tuen Mun SA,,Q148,,1963,false
+Q867710,club,샤틴 SA,Shatin SA,,Q148,,1982,false
 Q867876,club,그리넉 모턴 FC,Greenock Morton F.C.,,Q145,,1874,false
 Q867882,club,,Thisted FC,,Q35,,1989,false
 Q867921,club,리빙스턴 FC,Livingston F.C.,,Q145,,1943,false
@@ -11310,6 +11584,7 @@ Q871075,club,,Duisbourg FV 08,,Q183,,1908,false
 Q871377,club,,Siegburger SV 04,,Q183,,1904,false
 Q871718,club,,SC Ostbahn XI,,Q40,,1921,false
 Q871743,club,,Csepel SC,,Q28,,1912,false
+Q871816,club,,VfL Lübeck-Schwartau,,Q183,,1863,false
 Q872089,club,,TuS Lingen,,Q183,,1910,false
 Q8723,club,레알 베티스,Real Betis Balompié,,Q29,,1907,false
 Q872488,club,,FV Biberach,,Q183,,1970,false
@@ -11497,6 +11772,7 @@ Q9171519,club,,Oliveira do Bairro S.C.,,Q45,,1922,false
 Q9174288,club,,Sandareds IF,,Q34,,1925,false
 Q9174376,club,,NK Velebit,,Q224,,1925,false
 Q9176152,club,,Huntly F.C.,,Q145,,1928,false
+Q9176185,club,,Jeanfield Swifts F.C.,,Q145,,1928,false
 Q917708,club,,Jonsereds IF,,Q34,,1923,false
 Q917797,club,,Dalian Shide Siwu FC,,Q148,,2008,false
 Q9177989,club,,FC Borysfen-2 Boryspil,,Q212,,2001,false
@@ -11530,6 +11806,7 @@ Q9192685,club,,Nosaby IF,,Q34,,1956,false
 Q9193296,club,,NK Bistrica,,Q215,,1958,false
 Q9193385,club,,Estudantes Sport Club,,Q155,,1958,false
 Q9193729,club,,NK Jadran Luka Ploče,,Q224,,1959,false
+Q9193990,club,,Bristol Manor Farm F.C.,,Q145,,1960,false
 Q9195070,club,,Staveley Miners Welfare F.C.,,Q145,,1962,false
 Q9195223,club,,Colne Dynamoes F.C.,,Q145,,1963,false
 Q9195329,club,,NK Križevci,,Q224,,1909,false
@@ -11602,6 +11879,7 @@ Q925075,club,,R. Cappellen F.C.,,Q31,,1906,false
 Q925147,club,,Clube Desportivo dos Olivais e Moscavide,,Q45,,1912,false
 Q925648,club,장쑤 FC,Jiangsu F.C.,,Q148,,1994,false
 Q9257379,club,,FK Sloga Petrovac na Mlavi,,Q403,,1933,false
+Q9257381,club,,FK Sloga Temerin,,Q403,,1928,false
 Q925935,club,GKS 카토비체,GKS Katowice,,Q36,"[{""hex"":""#000000"",""share"":0.333},{""hex"":""#00FF00"",""share"":0.333},{""hex"":""#FFFF00"",""share"":0.333}]",1964,false
 Q925973,club,,RFC Seraing,,Q31,,1900,false
 Q926152,club,,FC Politehnica Iași,,Q218,,1945,false
@@ -11634,6 +11912,7 @@ Q931431,club,,Morvant Caledonia United,,Q754,,1979,false
 Q93147456,club,,CSF Spartanii Selemet,,Q217,,,false
 Q931704,club,OFI 크레타,OFI Crete F.C.,,Q41,"[{""hex"":""#000000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1925,false
 Q931714,club,옌셰핑스 셰드라 IF,Jönköpings Södra IF,,Q34,,1922,false
+Q931955,club,,Tallinna JK Legion,,Q191,,2008,false
 Q931971,club,FC 오크젯페스,FC Okzhetpes,,Q232,,1968,false
 Q932284,club,코크 시티 FC,Cork City F.C.,,Q27,,1984,false
 Q9323399,club,,Rozwój Katowice,,Q36,,1925,false
@@ -11747,6 +12026,7 @@ Q96091531,club,,Chorrillo Fútbol Club,,Q804,,1974,false
 Q960944,club,,FC Kuusysi,,Q33,,1934,false
 Q961059,club,,Gaziosmanpaşaspor,,Q43,,1965,false
 Q9611188,club,,Amparo,,Q155,,,false
+Q961300,club,,Philadelphia Fury,,Q30,,2014,false
 Q961309,club,,K.S.V. Waregem,,Q31,,1925,false
 Q9616,club,첼시 FC,Chelsea F.C.,,Q21,"[{""hex"":""#002366"",""share"":1}]",1905,false
 Q9617,club,아스널 FC,Arsenal F.C.,,Q21,"[{""hex"":""#FF0000"",""share"":0.5},{""hex"":""#FFFFFF"",""share"":0.5}]",1886,false
@@ -11756,6 +12036,7 @@ Q963069,club,,FK Berane,,Q236,,1920,false
 Q963110,club,,S.E.F. Torres 1903,,Q38,,1903,false
 Q9633643,club,,Associação Atlética Santa Cruz,,Q155,,2001,false
 Q9634072,club,,Associação Desportiva Centro Olímpico,,Q155,,2000,false
+Q9634133,club,,A.D. Nogueirense,,Q45,,,false
 Q9634227,club,,AD Bairro,,Q1011,,1975,false
 Q9636189,club,,Athletic Club,,Q155,,,false
 Q9636730,club,,Atlético Clube Alcanenense,,Q45,,1942,false

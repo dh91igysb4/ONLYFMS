@@ -28,11 +28,18 @@ const nations = new Map(teams.map((t) => [t.id, t.nation_id]))
 // 1. 직접 입력 경력 반영 (여러 번 반영해도 결과가 같다)
 const spellsFile = join(dir, 'spells.csv')
 const before = readFileSync(spellsFile, 'utf8')
-const manualFile = join(dir, 'manual', 'spells.csv')
-const manual = applyManualSpells(parseCsv(before) as unknown as Spell[], existsSync(manualFile) ? parseCsv(readFileSync(manualFile, 'utf8')) : [], {
+const known = {
   players: new Set(read('players.csv').map((p) => p.id)),
   teams: new Set(teams.filter((t) => t.kind === 'club').map((t) => t.id)),
-})
+}
+// 1-1. 위키백과 정보상자로 찾은 경력(wikipedia_spells.csv, 생성 파일: npm run football:gaps → football:apply-gaps). 사람 입력보다 먼저 반영한다.
+// 생성 파일이라 오류(그 뒤 지운 선수 등)는 멈추지 않고 건너뛴 줄 수만 알린다
+const wikiFile = join(dir, 'wikipedia_spells.csv')
+const wiki = applyManualSpells(parseCsv(before) as unknown as Spell[], existsSync(wikiFile) ? parseCsv(readFileSync(wikiFile, 'utf8')) : [], known)
+if (existsSync(wikiFile)) console.error(`위키백과 경력: 추가 ${wiki.added}, 수정 ${wiki.fixed}${wiki.problems.length ? `, 건너뜀 ${wiki.problems.length} (예: ${wiki.problems[0]})` : ''}`)
+// 1-2. 사람이 쓴 manual/spells.csv (같은 경력이면 이쪽이 이긴다)
+const manualFile = join(dir, 'manual', 'spells.csv')
+const manual = applyManualSpells(wiki.spells, existsSync(manualFile) ? parseCsv(readFileSync(manualFile, 'utf8')) : [], known)
 if (manual.problems.length) {
   console.error(`manual/spells.csv 오류 ${manual.problems.length}개. 고친 뒤 다시 돌린다:`)
   for (const m of manual.problems) console.error(`  ${m}`)
