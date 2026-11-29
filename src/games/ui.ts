@@ -101,6 +101,8 @@ export type RealtimeGameProps =
       report(r: unknown): void
       /** 게임 상태(로직 view). 레이싱은 여기서 서버가 정한 맵을 읽는다 */
       view: unknown
+      /** 랭크 대국인지(친선이면 false). 레이싱은 랭크에서 차를 고정한다 */
+      rated?: boolean
     }
 
 /** 실시간 대전 화면 등록부. 화면 코드는 레이스 화면에서만 무거운 모듈(물리·3D)을 불러온다. */

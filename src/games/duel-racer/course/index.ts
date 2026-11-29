@@ -4,10 +4,11 @@ import { canyon } from './canyon.ts'
 import { coast } from './coast.ts'
 import { neon1 } from './neon1.ts'
 import { street } from './street.ts'
+import { touge } from './touge.ts'
 
 export type { Course, CourseBox, Vec3 } from './types.ts'
 
-const COURSES: Record<string, Course> = { 'neon-1': neon1, 'neon-street': street, coast, canyon }
+const COURSES: Record<string, Course> = { 'neon-1': neon1, 'neon-street': street, coast, canyon, touge }
 
 export function getCourse(id: string): Course {
   const c = COURSES[id]

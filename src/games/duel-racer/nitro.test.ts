@@ -49,3 +49,9 @@ test('holding the key on an empty gauge does not count as idle', () => {
 test('gauge never exceeds 1', () => {
   expect(hold({ gauge: 0.99, burning: false, idle: 10 }, false, 5).gauge).toBe(1)
 })
+
+test('an empty gauge waits 3 s, then is full 6 s later', () => {
+  expect(NITRO_REGEN_DELAY).toBe(3)
+  expect(hold(NITRO_START, false, 3 + 5.8).gauge).toBeLessThan(1)
+  expect(hold(NITRO_START, false, 3 + 6.05).gauge).toBe(1)
+})

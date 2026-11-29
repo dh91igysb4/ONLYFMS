@@ -2,7 +2,7 @@
 // 그 위에 손맛 보정을 직접 건다: 속도 곡선 구동력, 최고속 제한, 조향 보조 토크, 옆 미끄러짐 정리, 공중 자세 유지, 착지 보정. (드리프트·공중 회전은 2026-11-28 없앰)
 // 좌표 약속(course/types.ts): 차 로컬 +z가 앞, +y가 위. steer +1(오른쪽) = 월드 yaw 각속도 음수.
 import type { DynamicRayCastVehicleController, RigidBody } from '@dimforge/rapier3d-compat'
-import { ACCEL_TIME, CAR_HALF, CAR_MASS, LANDING_ASSIST_MAX_DEG, NITRO_SPEED, TOP_SPEED } from '../constants.ts'
+import { CAR_HALF, CAR_MASS, CARS, LANDING_ASSIST_MAX_DEG, RANKED_CAR, TURN_RATE, type CarSpec } from '../constants.ts'
 import type { Vec3 } from '../course/types.ts'
 import type { Controls } from './controls.ts'
 import { quatYPR, type PhysWorld } from './world.ts'
@@ -30,6 +30,8 @@ export type CarState = {
 
 export type Car = {
   pw: PhysWorld
+  /** 이 차의 성능 */
+  spec: CarSpec
   body: RigidBody
   vc: DynamicRayCastVehicleController
   /** 직전 틱 접지 여부 */
@@ -54,15 +56,13 @@ const WHEEL_R = 0.35
 const SUSP_REST = 0.4
 const SIDE_STIFF = 1.6
 const FRICTION_SLIP = 3.0
-/** 정지 가속도 (m/s²): v(t) = Vmax(1 - e^{-kt}), 0.9·Vmax에 ACCEL_TIME → k = ln10 / T */
-const K_ACCEL = Math.LN10 / ACCEL_TIME
+/** 정지 가속도: v(t) = Vmax(1 - e^{-kt}), 0.9·Vmax에 spec.accel초 → k = ln10 / T */
 const BRAKE_DECEL = 28
 const REVERSE_SPEED = 10
 const STEER_LOW = 0.5
 const STEER_HIGH = 0.12
-/** 조향 보조 yaw 각가속도 목표 (rad/s): 속도에 따라 */
-/** 조향 최대 yaw 각속도 (rad/s) */
-export const STEER_YAW_RATE = 1.2
+/** 기준 차 조향 최대 yaw 각속도 (rad/s). 차마다 spec.turn */
+export const STEER_YAW_RATE = TURN_RATE
 const YAW_GAIN = 12
 /** 이 각(rad)보다 크게 옆으로 미끄러지면 '돌고 있음'으로 보고 머리를 진행 방향으로 세운다 */
 const SPIN_SLIP = 0.35
@@ -116,7 +116,7 @@ function slipTo(fwd: Vec3, fh: number, dx: number, dz: number): number {
   return Math.atan2(Math.abs(cross), d)
 }
 
-export function createCar(pw: PhysWorld, pose: { pos: Vec3; yaw: number }, roll = 0): Car {
+export function createCar(pw: PhysWorld, pose: { pos: Vec3; yaw: number }, roll = 0, spec: CarSpec = CARS[RANKED_CAR]): Car {
   const { R, world } = pw
   const m = CAR_MASS
   const dx = CAR_HALF.x * 2
@@ -145,7 +145,7 @@ export function createCar(pw: PhysWorld, pose: { pos: Vec3; yaw: number }, roll 
     vc.setWheelFrictionSlip(i, FRICTION_SLIP)
     vc.setWheelSideFrictionStiffness(i, SIDE_STIFF)
   }
-  return { pw, body, vc, wasGrounded: false, assistLeft: 0, spinning: false, align: null, lastAirDir: null, air: { pitched: false, yawed: false } }
+  return { pw, spec, body, vc, wasGrounded: false, assistLeft: 0, spinning: false, align: null, lastAirDir: null, air: { pitched: false, yawed: false } }
 }
 
 export function resetCar(car: Car, pose: { pos: Vec3; yaw: number }): void {
@@ -202,7 +202,9 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
   const q = s.quat
   const fwd = rot(q, { x: 0, y: 0, z: 1 })
   const right = rot(q, { x: -1, y: 0, z: 0 })
-  const vmax = boost ? NITRO_SPEED : TOP_SPEED
+  const spec = car.spec
+  const vmax = boost ? spec.top + spec.nitro : spec.top
+  const K_ACCEL = Math.LN10 / spec.accel
   const v = s.speed
 
   // 정렬 모드(공중에서 돌고 착지, 벽에 맞고 돎): 바퀴 그립이 속도를 차 머리 쪽으로 꺾으면 도로 밖으로 날아간다.
@@ -248,7 +250,7 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
   car.spinning = spinning
   if (!s.grounded && hv > 1) car.lastAirDir = { x: s.vel.x / hv, z: s.vel.z / hv }
   // 조향: 앞바퀴 각(오른쪽 = 음수). 고속일수록 작게.
-  const k = Math.min(1, Math.max(0, v / TOP_SPEED))
+  const k = Math.min(1, Math.max(0, v / spec.top))
   const steerAngle = c.steer * (STEER_LOW + (STEER_HIGH - STEER_LOW) * k)
   vc.setWheelSteering(0, -steerAngle)
   vc.setWheelSteering(1, -steerAngle)
@@ -278,7 +280,7 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
     const speedK = Math.min(1, Math.abs(v) / 8)
     const target = alignTarget !== null
       ? alignTarget
-      : -c.steer * STEER_YAW_RATE * speedK * Math.sign(v || 1)
+      : -c.steer * spec.turn * speedK * Math.sign(v || 1)
     const yawErr = target - lw.y
     const upW = rot(q, { x: 0, y: 1, z: 0 })
     if (spinning || c.steer !== 0 || Math.abs(lw.y) > 0.01) {

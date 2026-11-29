@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from 'vitest'
-import { ACCEL_TIME, LANDING_ASSIST_MAX_DEG, NITRO_SPEED, TOP_SPEED } from '../constants.ts'
+import { ACCEL_TIME, CARS, LANDING_ASSIST_MAX_DEG, NITRO_SPEED, TOP_SPEED, type CarSpec } from '../constants.ts'
 import { flatCourse, rampCourse, walledCourse } from '../course/testCourses.ts'
 import type { Course } from '../course/types.ts'
 import { NO_CONTROLS, type Controls } from './controls.ts'
@@ -13,9 +13,9 @@ beforeAll(async () => {
   R = await loadRapier()
 })
 
-function setup(course: Course, pose = course.start, roll = 0): { w: PhysWorld; car: Car } {
+function setup(course: Course, pose = course.start, roll = 0, spec?: CarSpec): { w: PhysWorld; car: Car } {
   const w = createWorld(R, course)
-  const car = createCar(w, pose, roll)
+  const car = createCar(w, pose, roll, spec)
   return { w, car }
 }
 
@@ -260,10 +260,48 @@ test('turning in the air changes where the car goes after landing', () => {
   const { w, car } = toAir()
   // 약 0.25초 오른쪽으로(약 30°)
   for (let k = 0; k < 15; k++) tick(w, car, { ...GAS, yaw: 1 })
-  run(w, car, GAS, 3)
+  // 착지할 때까지 기다린 뒤 진행 방향을 본다(오래 가속하면 폭 20m 시험 도로 밖으로 나간다)
+  for (let k = 0; k < 600 && !carState(car).grounded; k++) tick(w, car, GAS)
+  run(w, car, GAS, 0.5)
   const s = carState(car)
   const h = headingOf(s.quat)
   const travel = Math.atan2(s.vel.x, s.vel.z)
   expect(h).toBeLessThan(-0.2)
   expect(Math.abs(travel - h)).toBeLessThan(0.1)
+})
+
+test('each car keeps its own top speed, nitro speed and turn rate', () => {
+  for (const spec of [CARS.aventus, CARS.rmx, CARS.aristocrat]) {
+    const { w, car } = setup(flatCourse(), undefined, 0, spec)
+    settle(w, car)
+    let max = 0
+    run(w, car, GAS, 12, false, () => { max = Math.max(max, carState(car).speed) })
+    expect(max, spec.id).toBeGreaterThan(spec.top * 0.97)
+    expect(max, spec.id).toBeLessThanOrEqual(spec.top * 1.02)
+    let boosted = 0
+    run(w, car, GAS, 6, true, () => { boosted = Math.max(boosted, carState(car).speed) })
+    expect(boosted, spec.id).toBeGreaterThan(spec.top + spec.nitro * 0.8)
+    expect(boosted, spec.id).toBeLessThanOrEqual((spec.top + spec.nitro) * 1.02)
+  }
+  // 회전: 핸들링 좋은 차가 더 빨리 돈다
+  const rate = (spec: CarSpec) => {
+    const { w, car } = setup(flatCourse(), undefined, 0, spec)
+    settle(w, car)
+    run(w, car, GAS, 1.5)
+    let m = 0
+    run(w, car, { ...GAS, steer: 1 }, 1, false, () => { m = Math.max(m, Math.abs(carState(car).angVel.y)) })
+    return m
+  }
+  expect(rate(CARS.rmx)).toBeGreaterThan(rate(CARS.charger) * 1.15)
+})
+
+test('quicker cars reach 90% of their top speed sooner', () => {
+  const t90 = (spec: CarSpec) => {
+    const { w, car } = setup(flatCourse(), undefined, 0, spec)
+    settle(w, car)
+    let reached = Infinity
+    run(w, car, GAS, 8, false, (t) => { if (reached === Infinity && carState(car).speed >= 0.9 * spec.top) reached = t })
+    return reached
+  }
+  expect(t90(CARS.charger)).toBeLessThan(t90(CARS.aristocrat) - 0.6)
 })

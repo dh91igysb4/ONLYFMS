@@ -1,0 +1,39 @@
+import { existsSync } from 'node:fs'
+import { expect, test } from 'vitest'
+import { ACCEL_TIME, CAR_IDS, CARS, RANKED_CAR, TOP_SPEED, carScore } from './constants.ts'
+
+test('seven cars with Korean names and a model file each', () => {
+  expect(CAR_IDS).toHaveLength(7)
+  for (const id of CAR_IDS) {
+    const c = CARS[id]
+    expect(c.id).toBe(id)
+    expect(c.name.length).toBeGreaterThan(1)
+    expect(c.blurb).toMatch(/[가-힣]/)
+    expect(existsSync(`public/racer/cars/${id}.glb`)).toBe(true)
+  }
+})
+
+test('the ranked car is the balanced reference car (base stats)', () => {
+  const r = CARS[RANKED_CAR]
+  expect(r.top).toBe(TOP_SPEED)
+  expect(r.accel).toBe(ACCEL_TIME)
+  expect(carScore(r)).toBeCloseTo(0, 6)
+})
+
+test('every car trades something off: no car is at least as good as another in every stat', () => {
+  for (const a of CAR_IDS) for (const b of CAR_IDS) {
+    if (a === b) continue
+    const A = CARS[a]
+    const B = CARS[b]
+    const dominates = A.top >= B.top && A.accel <= B.accel && A.turn >= B.turn && A.nitro >= B.nitro
+    expect(dominates, `${a} dominates ${b}`).toBe(false)
+  }
+})
+
+test('stat budgets are close (score within ±1 of the ranked car)', () => {
+  for (const id of CAR_IDS) expect(Math.abs(carScore(CARS[id])), id).toBeLessThanOrEqual(1)
+})
+
+test('top speed is double the old 50 m/s', () => {
+  expect(TOP_SPEED).toBe(100)
+})

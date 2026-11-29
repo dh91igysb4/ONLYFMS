@@ -1,13 +1,14 @@
 // 시험용 자동 운전: 중심선 앞쪽 점을 보고 조향하고, 급한 굽이에서는 늦춘다. 코스가 끝까지 달릴 수 있는지 재는 데 쓴다.
 // 게임 화면·서버에는 쓰지 않는다.
-import { TICK_HZ } from '../constants.ts'
+import { TICK_HZ, TOP_SPEED } from '../constants.ts'
 import type { Controls } from '../physics/controls.ts'
 import { NO_CONTROLS } from '../physics/controls.ts'
 import { advance, snapshot, type Race } from '../race.ts'
 import { sideAt } from './road.ts'
 
 const TICK_MS = 1000 / TICK_HZ
-const BEND_PTS = 18
+// 맵이 2배로 커져(2026-11-29) 같은 굽이가 점 수로 2배다
+const BEND_PTS = 36
 
 /** 한 틱 조작: 속도에 비례한 앞쪽 점을 향해 조향, 앞 굽이가 급하면 브레이크 */
 export function autopilot(race: Race): Controls {
@@ -55,7 +56,9 @@ export function autopilot(race: Race): Controls {
     }
     prev = h
   }
-  const limit = bend > 1.6 ? 14 : bend > 1.0 ? 19 : bend > 0.6 ? 26 : bend > 0.3 ? 36 : 99
+  // 굽이 속도 한계(옛 최고속 50m/s 기준 값을 지금 최고속에 맞춰 늘린다). 앞을 보는 거리도 속도에 비례한다
+  const k = TOP_SPEED / 50
+  const limit = (bend > 1.6 ? 14 : bend > 1.0 ? 19 : bend > 0.6 ? 26 : bend > 0.3 ? 36 : 99) * k
   const brake = speed > limit ? 1 : 0
   return { ...NO_CONTROLS, throttle: brake ? 0 : 1, brake, steer }
 }
