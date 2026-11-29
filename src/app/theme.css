@@ -124,10 +124,12 @@ html.game-screen :is(input, textarea, [contenteditable="true"]) { -webkit-user-s
 @media (max-width: 899px) { .user-menu-handle, .user-menu-caret { display: none; } .user-menu-button { padding: 0 2px; min-height: 40px; } }
 .user-menu-badge { padding: 0 6px; font-size: 12px; background: var(--lime); border-color: var(--accent-edge); color: var(--on-accent); font-weight: 700; }
 .user-menu-item-badge { margin-left: 8px; padding: 0 6px; font-size: 12px; }
-.valley-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; font-size: 13px; text-decoration: none; white-space: nowrap; }
-/* 좁은 폰: 로고·이름(고정) 옆 자리가 모자라 밸리 버튼은 화살표만(접근 이름은 그대로) */
-/* 폰(≤430px)은 머리글 밸리 버튼을 뺀다: 로고·이름(고정) 옆 자리가 모자라 잔액이 잘린다. 홈의 밸리 판이 같은 입구다 */
-@media (max-width: 430px) { .valley-btn { display: none; } }
+/* 머리글 밸리 버튼은 .btn .btn-sm이기도 하다. 그 정의가 이 파일에서 더 뒤에 있으니 .btn.valley-btn으로 구체성을 올려
+   순서와 무관하게 이 크기(머리글용으로 .btn-sm보다 작게)가 이긴다 */
+.btn.valley-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; font-size: 13px; text-decoration: none; white-space: nowrap; }
+/* 폰(≤430px)은 머리글 밸리 버튼을 뺀다: 로고·이름(고정) 옆 자리가 모자라 잔액이 잘린다. 홈의 밸리 판이 같은 입구다.
+   위 규칙과 구체성이 같으니 이 규칙이 그 뒤에 있어야 한다 */
+@media (max-width: 430px) { .btn.valley-btn { display: none; } }
 /* 폰에서 관리자 대기 수는 아바타 위 작은 표시로 겹쳐 자리를 차지하지 않는다 */
 @media (max-width: 899px) {
   .user-menu-button { position: relative; }
