@@ -1,5 +1,5 @@
 import type { Manifest } from '../types.ts'
-import { MATCH_SECONDS, RACE_SECONDS, START_DELAY_SEC } from './constants.ts'
+import { COURSE_IDS, COURSE_NAMES, MATCH_SECONDS, RACE_SECONDS, START_DELAY_SEC } from './constants.ts'
 
 // 실시간 대전(설계 §7): turnSeconds의 하나뿐인 선택지가 대국 마감(출발 지연 + 경주 + 보고 유예)이다.
 export const manifest: Manifest = {
@@ -12,7 +12,15 @@ export const manifest: Manifest = {
   modes: { daily: false, contest: false, free: false },
   puzzleSource: 'generate',
   dailyTimeLimitSec: null,
-  options: [],
+  // 맵: 대국 만든 사람이 고른다(무작위면 서버가 정한다, logic.init)
+  options: [
+    {
+      key: 'course',
+      label: '맵',
+      choices: [{ value: 'random', label: '무작위' }, ...COURSE_IDS.map((id) => ({ value: id, label: COURSE_NAMES[id] }))],
+      default: 'random',
+    },
+  ],
   duel: {
     turnSeconds: { choices: [MATCH_SECONDS], default: MATCH_SECONDS },
     sameScreen: false,

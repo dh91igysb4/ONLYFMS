@@ -15,6 +15,7 @@ export function flatCourse(length = 2000): Course {
   for (let i = 0; i < n - 1; i += 75) checkpoints.push(i)
   return {
     id: 'test-flat',
+    theme: 'neon-sky',
     ...s,
     boxes: [],
     checkpoints,
@@ -49,6 +50,7 @@ export function hairpinCourse(): Course {
   for (let i = 0; i < n - 1; i += 50) checkpoints.push(i)
   return {
     id: 'test-hairpin',
+    theme: 'neon-sky',
     centerline,
     width: centerline.map(() => 12),
     bank: centerline.map(() => 0),

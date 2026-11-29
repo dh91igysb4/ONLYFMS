@@ -1,10 +1,13 @@
 // 코스 등록부와 진행도 계산. 순수 함수.
 import type { Course, Vec3 } from './types.ts'
+import { canyon } from './canyon.ts'
+import { coast } from './coast.ts'
 import { neon1 } from './neon1.ts'
+import { street } from './street.ts'
 
 export type { Course, CourseBox, Vec3 } from './types.ts'
 
-const COURSES: Record<string, Course> = { 'neon-1': neon1 }
+const COURSES: Record<string, Course> = { 'neon-1': neon1, 'neon-street': street, coast, canyon }
 
 export function getCourse(id: string): Course {
   const c = COURSES[id]

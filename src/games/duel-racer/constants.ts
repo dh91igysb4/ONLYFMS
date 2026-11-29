@@ -29,7 +29,15 @@ export const NITRO_REGEN_PER_SEC = 0.06
 export const NITRO_BURN_PER_SEC = 0.25
 /** 레이스 최대 시간 (s) = manifest duel.realtime.raceSeconds */
 export const RACE_SECONDS = 180
-export const COURSE_IDS = ['neon-1'] as const
+export const COURSE_IDS = ['neon-1', 'neon-street', 'coast', 'canyon'] as const
+export type CourseId = (typeof COURSE_IDS)[number]
+/** 맵 이름(화면·대국 만들기 선택지) */
+export const COURSE_NAMES: Record<CourseId, string> = {
+  'neon-1': '네온 고가도로',
+  'neon-street': '네온 시가지',
+  coast: '해안 산길',
+  canyon: '사막 협곡',
+}
 
 // ---- 온라인 대국(2단계, 설계 §6·§7)
 /** 대국 시작(참가) 뒤 출발까지(초) */
