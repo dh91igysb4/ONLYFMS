@@ -644,3 +644,12 @@ test('a match always drives the default drift, even if practice settings were sa
   expect(driftTune.turn).toBe(DRIFT_DEFAULTS.turn)
   expect(screen.queryByRole('button', { name: '드리프트 조정' })).toBeNull()
 })
+
+test('practice offers the flat practice map (평지) and remembers it', async () => {
+  mount()
+  await loaded()
+  fireEvent.click(screen.getByRole('button', { name: '맵 평지(연습)' }))
+  await frame()
+  expect(h.courses.at(-1)).toBe('flat')
+  expect(localStorage.getItem('racer.course')).toBe('flat')
+})

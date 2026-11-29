@@ -36,13 +36,17 @@ export const NITRO_BURN_PER_SEC = 0.25
 export const RACE_SECONDS = 900
 export const COURSE_IDS = ['neon-1', 'neon-street', 'coast', 'canyon', 'touge'] as const
 export type CourseId = (typeof COURSE_IDS)[number]
+/** 연습 메뉴에만 있는 맵(대국 맵이 아니라 로직과 무관): 아무것도 없는 평지 */
+export const PRACTICE_COURSE_IDS = [...COURSE_IDS, 'flat'] as const
+export type PracticeCourseId = (typeof PRACTICE_COURSE_IDS)[number]
 /** 맵 이름(화면·대국 만들기 선택지) */
-export const COURSE_NAMES: Record<CourseId, string> = {
+export const COURSE_NAMES: Record<PracticeCourseId, string> = {
   'neon-1': '네온 고가도로',
   'neon-street': '네온 시가지',
   coast: '해안 산길',
   canyon: '사막 협곡',
   touge: '산악 헤어핀',
+  flat: '평지(연습)',
 }
 
 // ---- 온라인 대국(2단계, 설계 §6·§7)

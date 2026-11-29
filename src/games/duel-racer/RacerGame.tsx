@@ -2,7 +2,7 @@
 // HUD는 스냅숏을 몇 Hz로만 React 상태에 올린다(매 프레임 setState 금지). 차 그리기는 rAF 루프가 직접 한다.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type { RealtimeGameProps, RealtimeResult } from '../ui.ts'
-import { CAR_IDS, CARS, COURSE_IDS, COURSE_NAMES, RANKED_CAR, TICK_HZ, type CarId, type CourseId } from './constants.ts'
+import { CAR_IDS, CARS, COURSE_NAMES, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
 import { courseOfView, loadCar, loadDriftTune, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
 import { DRIFT_DEFAULTS, TUNE_SPECS, driftTune, resetDriftTune, setDriftTune, tuneChanged } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
@@ -112,12 +112,12 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
   const [hud, setHud] = useState<RaceSnapshot | null>(null)
   const [best, setBest] = useState<number | null>(null)
   const [round, setRound] = useState(0)
-  const [course, setCourse] = useState<CourseId>(loadPracticeCourse)
+  const [course, setCourse] = useState<PracticeCourseId>(loadPracticeCourse)
   const [touch] = useState(isTouchDevice)
   const raceRef = useRef<{ mod: RaceMod; race: Race } | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
   const [mapCourse, setMapCourse] = useState<Course | null>(null)
-  const chooseCourse = useCallback((id: CourseId) => {
+  const chooseCourse = useCallback((id: PracticeCourseId) => {
     savePracticeCourse(id)
     setBest(null)
     setCourse(id)
@@ -435,10 +435,10 @@ function FullscreenButton({ target, inline = false }: { target: MutableRefObject
 }
 
 /** 연습 맵 고르기(메뉴). 고르면 그 맵으로 새로 만든다 */
-function CoursePicker({ value, onChange }: { value: CourseId; onChange(id: CourseId): void }) {
+function CoursePicker({ value, onChange }: { value: PracticeCourseId; onChange(id: PracticeCourseId): void }) {
   return (
     <div className="dr-courses" role="group" aria-label="맵">
-      {COURSE_IDS.map((id) => (
+      {PRACTICE_COURSE_IDS.map((id) => (
         <button
           key={id}
           type="button"

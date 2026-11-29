@@ -166,6 +166,34 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   dashes.count = dn
   scene.add(dashes)
 
+  // ---- 평지(연습): 속도·미끄러짐이 보이게 바닥에 20m 격자(옅은 선)
+  if (course.theme === 'plain') {
+    const GRID = 20
+    const len = course.centerline[course.centerline.length - 1].z
+    const half = course.width[0] / 2
+    const nx = Math.floor((half * 2) / GRID) + 1
+    const nz = Math.floor(len / GRID) + 1
+    const line = g(new PlaneGeometry(1, 1))
+    const gm = inst(line, m(new MeshBasicMaterial({ color: '#7b808a', polygonOffset: true, polygonOffsetFactor: -1 })), nx + nz)
+    let gi = 0
+    for (let k = 0; k < nx; k++) {
+      tmp.position.set(-half + k * GRID, 0.02, len / 2)
+      tmp.rotation.set(-Math.PI / 2, 0, 0)
+      tmp.scale.set(0.12, len, 1)
+      tmp.updateMatrix()
+      gm.setMatrixAt(gi++, tmp.matrix)
+    }
+    for (let k = 0; k < nz; k++) {
+      tmp.position.set(0, 0.02, k * GRID)
+      tmp.rotation.set(-Math.PI / 2, 0, 0)
+      tmp.scale.set(half * 2, 0.12, 1)
+      tmp.updateMatrix()
+      gm.setMatrixAt(gi++, tmp.matrix)
+    }
+    gm.count = gi
+    scene.add(gm)
+  }
+
   // ---- 굽은 곳 연석(빨강·흰 번갈아, 가장자리에 살짝 솟은 띠)
   {
     const curbs = curbSpots(course, 2)

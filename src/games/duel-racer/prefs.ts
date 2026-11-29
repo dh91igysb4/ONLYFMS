@@ -1,5 +1,5 @@
 // 화면 전용 기억(이 브라우저): 고른 차, 연습 맵. 저장소를 못 쓰면 기본값
-import { CAR_IDS, COURSE_IDS, RANKED_CAR, type CarId, type CourseId } from './constants.ts'
+import { CAR_IDS, COURSE_IDS, PRACTICE_COURSE_IDS, RANKED_CAR, type CarId, type CourseId, type PracticeCourseId } from './constants.ts'
 
 const CAR_KEY = 'racer.car'
 
@@ -24,16 +24,16 @@ export function saveCar(id: CarId): void {
 const COURSE_KEY = 'racer.course'
 
 /** 연습에서 마지막으로 고른 맵 */
-export function loadPracticeCourse(): CourseId {
+export function loadPracticeCourse(): PracticeCourseId {
   try {
     const v = localStorage.getItem(COURSE_KEY)
-    return (COURSE_IDS as readonly string[]).includes(v ?? '') ? (v as CourseId) : COURSE_IDS[0]
+    return (PRACTICE_COURSE_IDS as readonly string[]).includes(v ?? '') ? (v as PracticeCourseId) : COURSE_IDS[0]
   } catch {
     return COURSE_IDS[0]
   }
 }
 
-export function savePracticeCourse(id: CourseId): void {
+export function savePracticeCourse(id: PracticeCourseId): void {
   try {
     localStorage.setItem(COURSE_KEY, id)
   } catch {
