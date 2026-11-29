@@ -43,7 +43,7 @@ export function AppearanceSettings() {
   }
 
   const dot = (color: string) => (
-    <span aria-hidden="true" style={{ display: 'inline-block', width: 14, height: 14, borderRadius: '50%', background: color, marginLeft: 4 }} />
+    <span aria-hidden="true" style={{ display: 'inline-block', width: 14, height: 14, borderRadius: '50%', background: color, marginLeft: 4, boxSizing: 'border-box', border: '1px solid var(--card)' }} />
   )
 
   return (
