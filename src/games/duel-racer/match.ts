@@ -142,7 +142,7 @@ function onPacket(s: MatchSession, d: ArrayBuffer): void {
       s.mismatch = true
       s.stale = p.version > s.version
       s.reported = true
-      s.opts.report({ my: null, opp: null, met: true, abort: true })
+      s.opts.report({ my: null, seen: {}, met: true, abort: true })
     }
   }
 }
@@ -211,7 +211,7 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
 
   if (!s.reported && s.myFinish !== undefined) {
     s.reported = true
-    const r: RacerReport = { my: s.myFinish, opp: s.oppFinish ?? null }
+    const r: RacerReport = { my: s.myFinish, seen: { [String(1 - s.opts.mySeat)]: s.oppFinish ?? null } }
     if (s.heard) r.met = true
     s.opts.report(r)
   }

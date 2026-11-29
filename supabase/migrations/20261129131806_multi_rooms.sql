@@ -379,3 +379,8 @@ begin
   );
 end
 $$;
+
+-- ------------------------------------------------------------------ 1대1 레이싱 대국 정리
+-- 레이싱은 대전에서 멀티로 옮겼다(등록부 duels에서 빠짐). 남은 대기·진행 대국은 무효로 끝낸다(_duel_settle_stakes가 판돈 환불).
+update public.duel_matches set status = 'void', end_reason = 'void', ended_at = now()
+ where game_id = 'duel-racer' and status in ('waiting', 'active');
