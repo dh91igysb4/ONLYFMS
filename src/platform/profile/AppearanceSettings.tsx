@@ -1,10 +1,34 @@
-import { useId, useState } from 'react'
+import { useId, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
 import { ApiError, errorMessage, rpc } from '../../lib/api.ts'
 import { PALETTES, PALETTE_IDS, isAppearance, isPaletteId } from '../../app/palettes.ts'
 import type { Appearance } from '../../app/palettes.ts'
 import { applyAppearance, resolveMode } from '../../app/appearance.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
+import { BRAND_MODES, BRAND_MODE_LABEL, brandModeSnapshot, setBrandMode, subscribeBrandMode } from '../layout/brandMode.ts'
+
+/** 여러 칸 스위치(theme.css .switch). 보기에는 알약 스위치, 속은 같은 name의 라디오 */
+function Switch<T extends string>({ name, options, labels, value, disabled, onChange }: {
+  name: string
+  options: readonly T[]
+  labels: Record<T, string>
+  value: string
+  disabled?: boolean
+  onChange: (v: T) => void
+}) {
+  const i = Math.max(0, options.indexOf(value as T))
+  return (
+    <div className="switch" style={{ '--n': options.length, '--i': i } as CSSProperties}>
+      <span className="switch-thumb" aria-hidden="true" />
+      {options.map((o) => (
+        <label key={o}>
+          <input type="radio" name={name} value={o} checked={value === o} disabled={disabled}
+            onChange={() => onChange(o)} />{labels[o]}
+        </label>
+      ))}
+    </div>
+  )
+}
 
 const APPEARANCE_LABEL: Record<Appearance, string> = {
   system: '시스템 설정',
@@ -20,6 +44,7 @@ export function AppearanceSettings() {
   const [appearance, setAppearance] = useState<string>(isAppearance(profile?.appearance) ? profile.appearance : 'dark')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const brandMode = useSyncExternalStore(subscribeBrandMode, brandModeSnapshot, () => 'all' as const)
 
   const mode = resolveMode(isAppearance(appearance) ? appearance : 'dark')
 
@@ -46,7 +71,6 @@ export function AppearanceSettings() {
   // 미리보기 색 칸(theme.css .choice-swatch). 테두리가 글자색 반투명이라 칸 색이 지금 화면 판과 같아도 보인다.
   const dot = (color: string) => <span className="choice-swatch" style={{ background: color }} />
 
-
   return (
     <section className="stack" aria-labelledby={titleId}>
       <h3 className="section-title" id={titleId}>화면 설정</h3>
@@ -54,15 +78,14 @@ export function AppearanceSettings() {
 
       <fieldset className="field">
         <legend style={{ fontWeight: 700 }}>화면 모드</legend>
-        <div className="switch" style={{ '--n': APPEARANCE_ORDER.length, '--i': Math.max(0, APPEARANCE_ORDER.indexOf(appearance as Appearance)) } as CSSProperties}>
-          <span className="switch-thumb" aria-hidden="true" />
-          {APPEARANCE_ORDER.map((a) => (
-            <label key={a}>
-              <input type="radio" name="appearance" value={a} checked={appearance === a} disabled={saving}
-                onChange={() => change(palette, a)} />{APPEARANCE_LABEL[a]}
-            </label>
-          ))}
-        </div>
+        <Switch name="appearance" options={APPEARANCE_ORDER} labels={APPEARANCE_LABEL} value={appearance}
+          disabled={saving} onChange={(a) => change(palette, a)} />
+      </fieldset>
+
+      <fieldset className="field">
+        <legend style={{ fontWeight: 700 }}>로고 표시</legend>
+        <Switch name="brand" options={BRAND_MODES} labels={BRAND_MODE_LABEL} value={brandMode} onChange={setBrandMode} />
+        <p className="muted" style={{ margin: 0, fontSize: 13 }}>이 기기에만 저장돼요.</p>
       </fieldset>
 
       <fieldset className="field">

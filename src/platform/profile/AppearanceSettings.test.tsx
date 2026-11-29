@@ -21,6 +21,7 @@ vi.mock('../../app/appearance.ts', () => ({
 
 import { ApiError } from '../../lib/api.ts'
 import { AppearanceSettings } from './AppearanceSettings.tsx'
+import { getBrandMode, setBrandMode } from '../layout/brandMode.ts'
 
 beforeEach(() => {
   rpcMock.mockReset()
@@ -28,6 +29,7 @@ beforeEach(() => {
   applyMock.mockReset()
   refreshMock.mockResolvedValue(undefined)
   profile = { handle: 'kane', palette: 'navy', appearance: 'light' }
+  setBrandMode('all')
 })
 
 const radio = (name: string) => screen.getByRole('radio', { name }) as HTMLInputElement
@@ -58,7 +60,7 @@ test('disabled_while_saving', () => {
   rpcMock.mockReturnValue(new Promise(() => {}))
   render(<AppearanceSettings />)
   fireEvent.click(radio('인디고'))
-  const radios = screen.getAllByRole('radio') as HTMLInputElement[]
+  const radios = (screen.getAllByRole('radio') as HTMLInputElement[]).filter((r) => r.name !== 'brand')
   expect(radios.length).toBe(13)
   expect(radios.every((r) => r.disabled)).toBe(true)
 })
@@ -81,4 +83,13 @@ test('error_shows_above_choices', async () => {
   const firstFieldset = container.querySelector('fieldset')!
   // 오류 문구가 첫 선택지 묶음보다 앞에 있어야 누른 자리에서 보인다
   expect(alert.compareDocumentPosition(firstFieldset) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('logo_switch_saves_on_device_only', () => {
+  render(<AppearanceSettings />)
+  expect(radio('전체').checked).toBe(true)
+  fireEvent.click(radio('숨김'))
+  expect(radio('숨김').checked).toBe(true)
+  expect(getBrandMode()).toBe('hidden')
+  expect(rpcMock).not.toHaveBeenCalled()
 })
