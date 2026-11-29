@@ -259,28 +259,3 @@
 .dr-pad-gas { grid-area: gas; background: color-mix(in srgb, var(--lime) 20%, var(--panel)); border-color: color-mix(in srgb, var(--lime) 45%, var(--fm-line)); }
 /* 터치 기기 메뉴: 조작 버튼이 없으니 화면 전체를 쓴다 */
 .dr-touch-menu { grid-template-rows: 1fr; }
-
-/* ---- 드리프트 조정(연습 전용): 무대 아래 FM풍 판, 슬라이더 두 칸 */
-.dr-tune-bar { display: flex; justify-content: center; }
-.dr .dr-tune-bar .btn { padding: 5px 12px; font-size: 12px; }
-.dr-tune {
-  display: flex; flex-direction: column; gap: 10px; padding: 12px 14px;
-  border: 1px solid var(--fm-line); border-radius: var(--dr-r); background: var(--panel);
-}
-.dr-tune-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 2px solid var(--accent-strong); }
-.dr-tune-head h3 { margin: 0; font-size: 15px; font-weight: 800; }
-.dr-tune-head small { margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--muted); }
-.dr-tune-live { margin: 0; font-family: var(--dr-num); font-size: 14px; font-weight: 800; color: var(--accent-strong); font-variant-numeric: tabular-nums; }
-.dr-tune-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 4px 18px; }
-.dr-tune-row {
-  display: grid; grid-template-columns: 112px 1fr 44px; align-items: center; gap: 2px 10px;
-  padding: 5px 8px; border-left: 3px solid transparent; border-radius: var(--dr-r); background: var(--fm-head);
-}
-.dr-tune-row:hover { border-left-color: var(--accent-strong); }
-.dr-tune-label { font-size: 13px; font-weight: 700; }
-.dr-tune-row input[type='range'] { width: 100%; accent-color: var(--accent-strong); }
-.dr-tune-val { text-align: right; font-family: var(--dr-num); font-size: 14px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--muted); }
-.dr-tune-val.dr-tune-changed { color: var(--accent-strong); }
-.dr-tune-hint { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
-.dr-tune-actions { display: flex; align-items: center; gap: 8px; }
-.dr-tune-copied { font-size: 12px; font-weight: 700; color: var(--hit); }

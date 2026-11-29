@@ -580,53 +580,18 @@ test('car stats read like FM attributes: four 1–20 ratings, the best car in a 
   expect(Number(screen.getAllByTestId('racer-stat-rating')[0].textContent)).toBe(18)
 })
 
-// ---------------------------------------------------------------- 드리프트 조정(연습 전용)
-describe('drift tuning panel', () => {
-  afterEach(async () => { (await import('./physics/tune.ts')).resetDriftTune() })
-
-  test('practice: sliders change the drift live, are remembered, and 기본값 resets', async () => {
-    const { driftTune, DRIFT_DEFAULTS } = await import('./physics/tune.ts')
-    const r = mount()
-    await loaded()
-    fireEvent.click(screen.getByRole('button', { name: '드리프트 조정' }))
-    const turn = screen.getByRole('slider', { name: '회전 세기' }) as HTMLInputElement
-    expect(Number(turn.value)).toBe(DRIFT_DEFAULTS.turn)
-    fireEvent.change(turn, { target: { value: '1.8' } })
-    expect(driftTune.turn).toBe(1.8)
-    expect(JSON.parse(localStorage.getItem('racer.driftTune')!).turn).toBe(1.8)
-    expect(screen.getAllByRole('slider').length).toBeGreaterThanOrEqual(8)
-    r.unmount()
-    // 다시 열면 기억한 값
-    driftTune.turn = DRIFT_DEFAULTS.turn
-    mount()
-    await loaded()
-    expect(driftTune.turn).toBe(1.8)
-    fireEvent.click(screen.getByRole('button', { name: '드리프트 조정' }))
-    fireEvent.click(screen.getByRole('button', { name: '기본값' }))
-    expect(driftTune.turn).toBe(DRIFT_DEFAULTS.turn)
-    expect(localStorage.getItem('racer.driftTune')).toBeNull()
-  })
-
-  test('값 복사 copies the settings as text to send', async () => {
-    const writes: string[] = []
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async (t: string) => { writes.push(t) } } })
-    mount()
-    await loaded()
-    fireEvent.click(screen.getByRole('button', { name: '드리프트 조정' }))
-    fireEvent.change(screen.getByRole('slider', { name: '진행 방향 따라오기' }), { target: { value: '5' } })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '값 복사' })) })
-    expect(JSON.parse(writes[0]).follow).toBe(5)
-  })
-
-  test('the panel shows the live slip angle and turbo level while drifting', async () => {
-    mount()
-    await loaded()
-    await start()
-    fireEvent.click(screen.getByRole('button', { name: '드리프트 조정' }))
-    h.snap = { ...baseSnap(), tick: 100, countdown: null, car: { ...baseSnap().car, slipDeg: 14.6, drift: { dir: 1, t: 1, level: 1 } } }
-    await frame()
-    expect(screen.getByTestId('racer-tune-live').textContent).toContain('미끄럼각 15°')
-  })
+// ---------------------------------------------------------------- 드리프트 조정은 공개 때 뺐다(2026-11-29)
+test('practice has no drift tuning panel and ignores old saved tuning', async () => {
+  const { driftTune, DRIFT_DEFAULTS, setDriftTune } = await import('./physics/tune.ts')
+  localStorage.setItem('racer.driftTune', JSON.stringify({ turn: 2 }))
+  setDriftTune({ turn: 2 })
+  mount()
+  await loaded()
+  expect(screen.queryByRole('button', { name: '드리프트 조정' })).toBeNull()
+  expect(screen.queryByRole('slider')).toBeNull()
+  expect({ ...driftTune }).toEqual(DRIFT_DEFAULTS)
+  // 남은 옛 저장값은 지운다
+  expect(localStorage.getItem('racer.driftTune')).toBeNull()
 })
 
 test('a match always drives the default drift, even if practice settings were saved, and has no tuning panel', async () => {

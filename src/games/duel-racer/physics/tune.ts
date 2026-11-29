@@ -1,6 +1,6 @@
-// 드리프트 손맛 조정값(2026-11-29 사용자 요청: 연습에서 슬라이더로 실시간 조정). 외부 의존 없음.
-// 물리(car.ts)·카메라(camera.ts)가 매 틱 driftTune을 읽는다. 연습 화면만 바꾸고, 대국은 시작할 때 기본값으로 되돌린다.
-// 마음에 드는 값을 찾으면 DRIFT_DEFAULTS를 그 값으로 바꾼다(그때 logic.version을 올린다).
+// 드리프트 손맛 값. 외부 의존 없음. 물리(car.ts)·카메라(camera.ts)가 매 틱 driftTune을 읽는다.
+// 연습 화면 슬라이더로 맞춘 값을 DRIFT_DEFAULTS로 굳혔고, 슬라이더 패널은 공개 때 뺐다(2026-11-29). 화면은 늘 기본값으로 되돌린다.
+// 다시 조정하려면 TUNE_SPECS·setDriftTune을 쓰는 패널을 잠시 되살린다. 기본값을 바꾸면 logic.version을 올린다.
 
 export type DriftTune = {
   /** 드리프트 회전 = 차 조향 × turn × (1 ± steer) */

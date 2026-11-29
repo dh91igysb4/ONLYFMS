@@ -49,17 +49,7 @@ export function courseOfView(view: unknown): CourseId {
 
 const TUNE_KEY = 'racer.driftTune'
 
-/** 연습에서 맞춘 드리프트 조정값(없거나 깨졌으면 빈 값 = 기본값) */
-export function loadDriftTune(): Record<string, number> {
-  try {
-    const v = JSON.parse(localStorage.getItem(TUNE_KEY) ?? 'null')
-    return v && typeof v === 'object' ? v : {}
-  } catch {
-    return {}
-  }
-}
-
-/** null이면 지운다(기본값으로) */
+/** 옛 드리프트 조정값 저장(조정 패널은 공개 때 뺐다). null이면 지운다 */
 export function saveDriftTune(v: Record<string, number> | null): void {
   try {
     if (v === null) localStorage.removeItem(TUNE_KEY)
