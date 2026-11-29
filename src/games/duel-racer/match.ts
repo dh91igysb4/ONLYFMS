@@ -9,6 +9,7 @@ import { sideAt } from './course/road.ts'
 import type { Course } from './course/types.ts'
 import { logic, type RacerReport } from './logic.ts'
 import { decode, encode } from './net/codec.ts'
+import { inDraft } from './draft.ts'
 import { carState, resetCar } from './physics/car.ts'
 import type { Controls } from './physics/controls.ts'
 import { createOpponent, placeOpponent, receiveState, resolveContact, type Opponent } from './physics/opponent.ts'
@@ -30,6 +31,10 @@ const GLIDE_SNAP = 5
 /** 상대 앞바퀴 각 어림: 축거(m)와 최대 각(rad) */
 const WHEELBASE_VIS = 2.6
 const STEER_VIS_MAX = 0.5
+/** 슬립스트림이 차오르는·빠지는 데 걸리는 시간(s) */
+const DRAFT_BUILD = 0.6
+const DRAFT_FADE = 0.3
+
 /** 출발 칸: 한 줄로 옆에 선다. 칸 사이(m), 도로 가장자리에서 남길 여유(m) */
 const GRID_GAP = 6
 const GRID_EDGE = 2
@@ -221,6 +226,7 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
   else {
     while (race.elapsed < target) {
       for (const p of s.peers.values()) placeIt(s, p)
+      updateDraft(s)
       advance(race, TICK_MS, controls)
       for (const p of s.peers.values()) resolveContact(p.opp, race.car, race.elapsed)
       if (race.finishTicks !== null) finishRace(s, race.finishTicks, origin + race.elapsed * TICK_MS)
@@ -251,6 +257,20 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
     s.reported = true
     s.opts.report(reportOf(s))
   }
+}
+
+/** 앞차 뒤에 붙어 있으면 슬립스트림을 채운다(떨어지면 빠르게 빠진다). 소식이 끊긴 유령은 치지 않는다 */
+function updateDraft(s: MatchSession): void {
+  const st = carState(s.race.car)
+  const q = st.quat
+  const fwd = { x: 2 * (q.x * q.z + q.w * q.y), y: 0, z: 1 - 2 * (q.x * q.x + q.y * q.y) }
+  const others = [...s.peers.values()].filter((p) => p.view?.fresh).map((p) => {
+    const o = p.view!.pose.quat
+    return { pos: p.view!.pose.pos, fwd: { x: 2 * (o.x * o.z + o.w * o.y), y: 0, z: 1 - 2 * (o.x * o.x + o.y * o.y) } }
+  })
+  const on = st.grounded && s.race.elapsed > COUNTDOWN_TICKS && inDraft({ pos: st.pos, fwd, speed: st.speed }, others)
+  const car = s.race.car
+  car.draft = on ? Math.min(1, car.draft + 1 / (DRAFT_BUILD * TICK_HZ)) : Math.max(0, car.draft - 1 / (DRAFT_FADE * TICK_HZ))
 }
 
 /**
@@ -307,6 +327,8 @@ export type MatchView = {
   heard: boolean
   myFinish: number | null | undefined
   alpha: number
+  /** 슬립스트림 0..1 */
+  draft: number
 }
 
 export function matchView(s: MatchSession): MatchView {
@@ -319,7 +341,7 @@ export function matchView(s: MatchSession): MatchView {
   else phase = 'racing'
   const opponents = [...s.peers.values()].map((p) => ({ seat: p.seat, view: p.view, progress: progressOf(s, p), car: p.car, finish: p.finish }))
   const heard = [...s.peers.values()].some((p) => p.heard)
-  return { phase, stale: s.stale, snap, opponents, rank: rankOf(s, snap, opponents), field: s.opts.seats, heard, myFinish: s.myFinish, alpha: s.alpha }
+  return { phase, stale: s.stale, snap, opponents, rank: rankOf(s, snap, opponents), field: s.opts.seats, heard, myFinish: s.myFinish, alpha: s.alpha, draft: s.race.car.draft }
 }
 
 function progressOf(s: MatchSession, p: Peer): number | null {

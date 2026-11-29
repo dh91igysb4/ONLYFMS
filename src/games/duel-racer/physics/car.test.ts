@@ -3,7 +3,7 @@ import { ACCEL_TIME, CARS, LANDING_ASSIST_MAX_DEG, NITRO_SPEED, TOP_SPEED, type 
 import { flatCourse, grassCourse, rampCourse, walledCourse } from '../course/testCourses.ts'
 import type { Course } from '../course/types.ts'
 import { NO_CONTROLS, type Controls } from './controls.ts'
-import { AIR_PITCH_RATE, AIR_PUSH, AIR_YAW_RATE, DRIFT_LEVELS, OFFROAD_SPEED, STEER_YAW_RATE, carState, createCar, stepCar, type Car } from './car.ts'
+import { AIR_PITCH_RATE, AIR_PUSH, AIR_YAW_RATE, DRAFT_SPEED, DRIFT_LEVELS, OFFROAD_SPEED, STEER_YAW_RATE, carState, createCar, stepCar, type Car } from './car.ts'
 import { loadRapier, type Rapier } from './rapier.ts'
 import { createWorld, type PhysWorld } from './world.ts'
 
@@ -518,4 +518,17 @@ test('drift tuning takes effect live: a stronger turn setting turns faster, rese
   resetDriftTune()
   expect(strong).toBeGreaterThan(base * 1.25)
   expect(rate()).toBeCloseTo(base, 1)
+})
+
+test('slipstream raises the top speed by about DRAFT_SPEED', () => {
+  const run = (draft: number) => {
+    const w = createWorld(R, flatCourse())
+    const car = createCar(w, flatCourse().start)
+    for (let k = 0; k < 60 * 25; k++) { car.draft = draft; tick(w, car, GAS) }
+    return carState(car).speed
+  }
+  const plain = run(0)
+  const drafting = run(1)
+  expect(drafting - plain).toBeGreaterThan(DRAFT_SPEED * 0.7)
+  expect(drafting - plain).toBeLessThan(DRAFT_SPEED * 1.3)
 })

@@ -753,6 +753,7 @@ function MatchGame(props: MatchProps) {
                 <span className="dr-map">{COURSE_NAMES[course]}</span>
                 {hud?.link === 'relay' && <span className="dr-warn">연결이 느려요</span>}
               </div>
+              {view.draft > 0.3 && view.phase === 'racing' && <p className="dr-draft" data-testid="racer-draft">슬립스트림</p>}
               {!view.heard && (view.phase === 'waiting' || view.phase === 'countdown') && (
                 <p className="dr-wait" role="status">다른 사람 기다리는 중</p>
               )}

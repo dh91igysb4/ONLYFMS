@@ -61,6 +61,8 @@ export type Car = {
   airT: number
   /** 미니 터보 남은 시간(s) */
   boostLeft: number
+  /** 슬립스트림 0..1(대국 세션이 틱마다 정한다, draft.ts) */
+  draft: number
   /** 드리프트를 시작할 때의 yaw 각속도(로컬 y): 여기서 드리프트 회전으로 이어 간다 */
   driftY0: number
 }
@@ -126,6 +128,10 @@ const AIR_HOLD_LEVEL = 4
 export const AIR_YAW_RATE = 2.0
 /** 공중 이동 가속(m/s², 차 방향 기준 수평). 점프 1초에 옆으로 약 3m(2026-11-30 사용자 요청: 기울기 + 이동) */
 export const AIR_PUSH = 6
+/** 슬립스트림 최고 속도 증가(m/s, 약 14km/h). draft 0..1에 비례 */
+export const DRAFT_SPEED = 4
+/** 슬립스트림 추가 가속(m/s²) */
+const DRAFT_ACCEL = 2
 export const AIR_PITCH_RATE = 2.0
 const AIR_GAIN = 10
 /** 공중에서 돌린 방향이 진행 방향과 이 각(rad) 안이면 착지 때 그쪽으로 달린다. 넘으면 진행 방향으로 머리를 세운다 */
@@ -189,7 +195,7 @@ export function createCar(pw: PhysWorld, pose: { pos: Vec3; yaw: number }, roll 
   }
   return {
     pw, spec, body, vc, wasGrounded: false, assistLeft: 0, spinning: false, align: null, lastAirDir: null, air: { pitched: false, yawed: false },
-    drift: null, driftPressT: Infinity, airT: 0, boostLeft: 0, driftY0: 0,
+    drift: null, driftPressT: Infinity, airT: 0, boostLeft: 0, driftY0: 0, draft: 0,
   }
 }
 
@@ -299,6 +305,8 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
   if (turbo) vmax = Math.max(vmax, spec.top + driftTune.turboBonus)
   // 잔디: 터보가 아니면 최고 속도를 낮춘다(니트로로도 넘지 못한다)
   else if (s.offroad) vmax = Math.min(vmax, spec.top * OFFROAD_SPEED)
+  // 슬립스트림(잔디 위에서는 없다)
+  if (!s.offroad) vmax += DRAFT_SPEED * car.draft
   const K_ACCEL = Math.LN10 / spec.accel
   const v = s.speed
 
@@ -377,6 +385,8 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
     if (s.offroad && !turbo && v > vmax) a = Math.min(a, -OFFROAD_DECEL)
     // 미니 터보: 브레이크를 밟지 않으면 엔진 힘 위에 더 밀어 준다(올린 최고 속도까지)
     if (turbo && c.brake === 0 && v < vmax) a = Math.max(a, 0) + driftTune.turboAccel
+    // 슬립스트림: 앞차 바람막이로 조금 더 밀린다
+    if (car.draft > 0 && c.throttle > 0 && v < vmax) a += DRAFT_ACCEL * car.draft
     body.applyImpulse(scale(fwd, m * a * dt), true)
 
     // 조향 보조: 원하는 yaw 각속도로 끌어당긴다(오른쪽 = 로컬 y 음수)

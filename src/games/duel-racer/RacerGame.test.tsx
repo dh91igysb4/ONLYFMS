@@ -63,7 +63,7 @@ import type { MultiLink, MultiResult } from '../ui.ts'
 
 function matchViewOf(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    phase: 'waiting', stale: false, snap: baseSnap(), opponents: [], rank: null, field: 2, heard: false, myFinish: undefined,
+    phase: 'waiting', stale: false, snap: baseSnap(), opponents: [], rank: null, field: 2, heard: false, myFinish: undefined, draft: 0,
     alpha: 0, ...over,
   }
 }
@@ -422,6 +422,14 @@ describe('match mode', () => {
     expect(screen.getAllByTestId('racer-progress-opp')).toHaveLength(2)
     expect(screen.getAllByTestId('racer-minimap-opp')).toHaveLength(2)
     expect(h.oppModels).toEqual(expect.arrayContaining(['p993', 'rmx']))
+    r.unmount()
+  })
+
+  test('slipstream shows while drafting', async () => {
+    h.view = matchViewOf({ phase: 'racing', heard: true, draft: 0.8, snap: { ...baseSnap(), countdown: null, tick: 600 } })
+    const r = mountMatch()
+    await loaded()
+    expect(screen.getByTestId('racer-draft').textContent).toBe('슬립스트림')
     r.unmount()
   })
 

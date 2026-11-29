@@ -277,3 +277,9 @@
 .dr-touch-menu { grid-template-rows: 1fr; }
 
 .dr-board { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* 슬립스트림: 터보 글자 아래 */
+.dr-draft {
+  position: absolute; left: 50%; top: 34%; transform: translateX(-50%); margin: 0; pointer-events: none;
+  font-size: 15px; font-weight: 900; font-style: italic; letter-spacing: 0.04em; color: var(--lime); text-shadow: var(--dr-shadow);
+}
