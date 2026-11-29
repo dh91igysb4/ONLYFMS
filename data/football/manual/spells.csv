@@ -4336,3 +4336,8 @@ fix,Q316989,,manual:Q316989:Q3567549:2018,2018-01-01,2018-06-30,,https://en.wiki
 fix,Q283737,,manual:Q283737:Q3398867:2022,2022-01-01,2022-06-30,,https://en.wikipedia.org/wiki/Ersan_G%C3%BCl%C3%BCm,Ersan Gülüm · Preston Lions FC 2022: 호주 주 리그(2~9월 시즌) (웹 확인 2026-11-29)
 fix,Q118242360,,manual:Q118242360:Q582342:2025,2025-08-01,2026-06-30,,https://www.laliga.com/en-NL/player/yayo,Yayo · Cultural Leonesa 2025-08~2026-06 뒤 데포르티보 (LaLiga 선수 페이지·FotMob 2026-10-31 스쿼드 확인 2026-11-30)
 add,Q118242360,Q8760,,2026-07-01,,false,https://www.laliga.com/en-NL/player/yayo,Yayo · 데포르티보 라코루냐 2026–27 (LaLiga 선수 페이지·FotMob 2026-10-31 스쿼드 확인 2026-11-30)
+fix,Q116838606,,Q116838606-bacedab1-4702-4e85-c27a-04a82b5074a5,,,false,https://www.hermes.om.fr/en/news/4803/1st-team/95673-bamo-meite-loan-montpellier-hsc,Bamo Meïté · 마르세유 소속(몽펠리에·로리앙으로 임대 보낸 원소속 클럽이므로 임대 아님) (웹 확인 2026-11-30)
+fix,Q116838606,,manual:Q116838606:Q19513:2025-01-01,2025-02-01,2025-06-30,,https://www.hermes.om.fr/en/news/4803/1st-team/95673-bamo-meite-loan-montpellier-hsc,Bamo Meïté · 몽펠리에 임대 2025-02~2025-06 (마르세유 공식, 웹 확인 2026-11-30)
+add,Q116838606,Q48911,,2025-09-01,2026-06-30,true,https://www.maxifoot.fr/om/meite-est-prete-a-lorient-officiel-foot-440131.htm,Bamo Meïté · 로리앙 임대 2025–26 (Maxifoot 2025-09-01 공식, 웹 확인 2026-11-30)
+add,Q109796858,Q210864,,2022-07-01,,false,https://ie.soccerway.com/player/quarshie-edwin/OxJfAoUq/transfers,Edwin Quarshie · 르망 2022-07-01 자유 이적 (Soccerway·위키백과 경력 표, 웹 확인 2026-11-30)
+add,Q134608488,Q2863575,,2025-02-02,,false,https://le11hdf.fr/mercato-ilan-jourdren-fils-de-geoffrey-signe-officiellement-au-rc-lens,Ilan Jourdren · 랑스 2025-02-02 입단·2029년까지 계약 (le11hdf·FootMercato, FotMob 2026-10-31 1군 명단, 웹 확인 2026-11-30)
