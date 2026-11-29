@@ -66,7 +66,8 @@
 **Interfaces:**
 - Produces: `MultiLogic<S>` = `{ version; init(rng, options): S; report(s, seat, payload): S | { error }; reportTimeout(s, seat): S; result(s, n): { over: boolean; void?: boolean; ticks?: (number|null)[] } }`. 레이싱 보고 `{ my: number|null, seen: Record<number, number|null>, met: boolean, abort?: boolean }`.
 
-- [ ] 실패 시험(logic.test): 3명 모두 일치 → ticks 그대로; 한 사람 기록을 둘이 다르게 말함 → void; 모두 met=false → void; 시간 초과 좌석 → null.
+- 레이싱 manifest `options`에 `car`(choices: `free` + 차 id 7개, default `free`). `init`이 `{ course, car }`를 상태에 둔다. 보고에 `cars: Record<number, CarId>`(hello로 본 차) — 고정 차인데 다른 차가 보이면 void.
+- [ ] 실패 시험(logic.test): 고정 차 설정에서 보고에 다른 차 → void; 3명 모두 일치 → ticks 그대로; 한 사람 기록을 둘이 다르게 말함 → void; 모두 met=false → void; 시간 초과 좌석 → null.
 - [ ] 구현, `logic.version = 9`. 대전 쪽 진행 중 대국 정리를 위해 `duels`에서 레이싱 로직은 남기고 목록·생성에서만 뺀다(설계 §5).
 - [ ] `npm test`·typecheck 통과, 커밋.
 
@@ -109,6 +110,7 @@
 
 **Files:** Modify `RacerGame.tsx`, `render/minimap.ts`, `render/scene.ts`(유령 차 여러 대), `racer.css`, `RacerGame.test.tsx`
 
+- [ ] 시험: view의 `car`가 고정이면 차 선택 패널이 잠기고 그 차로 출발, `free`면 고를 수 있다.
 - [ ] 시험: match 모드 props 3명 → 순위 "1/3위", 미니맵 점 3개, 이름표. 연습 모드는 타임어택(Task 9).
 - [ ] 구현·통과·커밋.
 
@@ -118,6 +120,7 @@
 - Create: `src/platform/multi/{api.ts,MultiHomePage.tsx,MultiRoomPage.tsx,MultiJoinPage.tsx,TimeAttackPage.tsx}` + 시험
 - Modify: `src/app/routes.tsx`(`/multi`, `/multi/join/:code`, `/multi/:roomId`, `/multi/time-attack/:game`, `/duel/practice/:game` → `/multi/time-attack/:game` 이동), `src/platform/layout/Layout.tsx`(탭 "멀티"), `src/platform/duel/DuelHomePage.tsx`(실시간 연습 묶음 제거), 홈 바로가기
 
+- 방 설정 화면은 manifest `options`를 `OptionSelects`로 그린다(맵·차).
 - [ ] 실패 시험: 방 목록·만들기, 방에서 준비/시작 버튼 상태(방장·준비 수), settings 뒤 준비 풀림 표시, 결과표·재대결, stake_mismatch 문구.
 - [ ] 구현·통과·커밋.
 
