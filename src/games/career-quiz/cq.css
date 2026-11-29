@@ -62,7 +62,7 @@
 .cq-n { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
 .cq-m { font-size: 12px; color: var(--card-muted); }
 
-.cq-hintline { margin: 0; text-align: center; }
+.cq-hintline { margin: 0; display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 4px 14px; }
 .cq-tools { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .cq-tools button {
   font: inherit; background: none; border: 0; padding: 6px 0; min-height: 36px; cursor: pointer;

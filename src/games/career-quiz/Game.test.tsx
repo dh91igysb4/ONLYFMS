@@ -16,6 +16,7 @@ const ctx = { now: 0, startedAt: 0, deadline: null }
 const P: Puzzle = {
   id: 'Q615', nameKo: '리오넬 메시', nameEn: 'Lionel Messi', tier: 'easy', mode: 'challenge',
   lines: [[2004, 2021, 'FC Barcelona', 0], [2021, 2023, 'Paris Saint-Germain FC', 0], [2023, null, 'Inter Miami CF', 1]],
+  nation: 'Q414', position: 'FW',
 }
 
 function run(p: Puzzle, ...actions: Action[]): State {
@@ -82,6 +83,25 @@ describe('career-quiz Game', () => {
     expect(screen.getByRole('button', { name: /3번 답한 뒤/ })).toBeDisabled()
     rerender(<Game {...props({ publicState: logic.publicState(run(P, wrong(1), wrong(2), wrong(3))) })} />)
     expect(screen.getByRole('button', { name: '힌트(이니셜) -3점' })).toBeEnabled()
+  })
+
+  test('국적은 1번, 포지션은 2번 틀린 뒤 공개 버튼이 켜지고, 공개하면 보인다', () => {
+    const wrong = (n: number): Action => ({ type: 'guess', id: `Q${9000 + n}`, name: `선수${n}` })
+    const onAction = vi.fn()
+    const { rerender } = render(<Game {...props({ onAction })} />)
+    expect(screen.getByRole('button', { name: '국적 공개는 1번 틀린 뒤' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '포지션 공개는 2번 틀린 뒤' })).toBeDisabled()
+    rerender(<Game {...props({ onAction, publicState: logic.publicState(run(P, wrong(1))) })} />)
+    fireEvent.click(screen.getByRole('button', { name: '국적 공개 -1점' }))
+    expect(onAction).toHaveBeenCalledWith({ type: 'nation' })
+    expect(screen.getByRole('button', { name: '포지션 공개는 2번 틀린 뒤' })).toBeDisabled()
+    rerender(<Game {...props({ onAction, publicState: logic.publicState(run(P, wrong(1), wrong(2), { type: 'nation' })) })} />)
+    expect(screen.getByRole('button', { name: '국적 공개함' })).toBeDisabled()
+    expect(screen.getByText('아르헨티나')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '포지션 공개 -1점' }))
+    expect(onAction).toHaveBeenCalledWith({ type: 'position' })
+    rerender(<Game {...props({ onAction, publicState: logic.publicState(run(P, wrong(1), wrong(2), { type: 'position' })) })} />)
+    expect(screen.getByText('공격수')).toBeInTheDocument()
   })
 
   test('끝나면 정답과 전체 경력, 점수', () => {
