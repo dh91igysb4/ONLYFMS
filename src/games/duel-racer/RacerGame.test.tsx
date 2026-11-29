@@ -715,7 +715,7 @@ describe('time attack', () => {
     h.snap = { ...baseSnap(), tick: 8900, countdown: null, finishTicks: 8900, progress: 1 }
     await frame()
     await act(async () => { await Promise.resolve() })
-    expect(submit).toHaveBeenCalledWith('coast', 3, 8900)
+    expect(submit).toHaveBeenCalledWith('coast', 4, 8900)
     expect(screen.getByTestId('racer-record').textContent).toBe('신기록!')
   })
 

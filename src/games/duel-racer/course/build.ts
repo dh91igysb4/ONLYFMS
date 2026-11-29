@@ -1,6 +1,7 @@
 // 코스 만들기 공용 도구 (레이싱 설계 §5.4). 손으로 찍은 제어점을 Catmull-Rom으로 펴서 목표 길이에 맞추고,
 // 점프대·체크포인트·출발점·도로 옆 상자(건물·바위)를 붙인다. 순수 함수, 외부 의존 없음.
 import type { Course, CourseBox, CourseTheme, Vec3 } from './types.ts'
+import { obstacleBoxes } from './obstacles.ts'
 
 /** 제어점: [x, z, 높이 y, 도로 폭] */
 export type Ctrl = [x: number, z: number, y: number, w: number]
@@ -314,55 +315,6 @@ function hitsRoad(b: CourseBox, centerline: Vec3[], width: number[]): boolean {
   return false
 }
 
-/** 장애물 하나 크기: 옆 폭·높이·앞뒤 깊이의 절반(m) */
-const BARRIER_HALF = { x: 2.6, y: 0.6, z: 0.7 }
-
-/**
- * 도로 위 장애물(낮은 방호벽, 2026-11-30 사용자 요청 "장애물 더 있어도 좋고"). 약 every m마다 차로 하나나 둘을 막는다
- * (4차선 중 적어도 두 차로는 늘 비운다). 출발 150m·도착 100m 안, 점프대·지름길 근처(skipNear m), 급굽이(앞뒤 방향이 크게 바뀌는 곳)에는 두지 않는다
- */
-export function barrierBoxes(centerline: Vec3[], width: number[], o: { every: number; seed: number; avoid?: CourseBox[]; skipNear?: number; finish?: number }): CourseBox[] {
-  const rnd = mulberry32(o.seed)
-  const out: CourseBox[] = []
-  const n = centerline.length
-  const s: number[] = [0]
-  for (let i = 1; i < n; i++) s.push(s[i - 1] + Math.hypot(centerline[i].x - centerline[i - 1].x, centerline[i].z - centerline[i - 1].z))
-  const end = s[Math.min(n - 1, o.finish ?? n - 1)]
-  const near = o.skipNear ?? 50
-  let next = 150 + o.every * (0.5 + rnd() * 0.5)
-  for (let i = 8; i < n - 9; i++) {
-    if (s[i] < next) continue
-    if (end - s[i] < 100) break
-    const p = centerline[i]
-    if ((o.avoid ?? []).some((b) => Math.hypot(b.center.x - p.x, b.center.z - p.z) < near)) continue
-    // 굽이 근처에는 두지 않는다(앞뒤 약 30m 방향 차이): 굽이를 돌자마자 앞을 막으면 피할 틈이 없다
-    if (i < 8 || i > n - 9) continue
-    const a = centerline[i - 8]
-    const c = centerline[i + 8]
-    let turn = Math.abs(Math.atan2(c.x - p.x, c.z - p.z) - Math.atan2(p.x - a.x, p.z - a.z))
-    if (turn > Math.PI) turn = 2 * Math.PI - turn
-    if (turn > 0.12) continue
-    next = s[i] + o.every * (0.7 + rnd() * 0.6)
-    const yaw = yawAt(centerline, i)
-    const sx = Math.cos(yaw)
-    const sz = -Math.sin(yaw)
-    const lane = width[i] / 4
-    // 차로 번호 0~3 가운데 하나, 가끔(1/3) 이웃 둘. 0·1은 왼쪽(+옆)
-    const first = Math.floor(rnd() * 4)
-    const lanes = rnd() < 0.34 ? [Math.min(first, 2), Math.min(first, 2) + 1] : [first]
-    for (const k of lanes) {
-      const off = (1.5 - k) * lane
-      out.push({
-        kind: 'barrier',
-        center: { x: p.x + sx * off, y: p.y + BARRIER_HALF.y, z: p.z + sz * off },
-        half: { ...BARRIER_HALF, x: Math.min(BARRIER_HALF.x, lane / 2 - 0.2) },
-        rot: { pitch: 0, yaw, roll: 0 },
-      })
-    }
-  }
-  return out
-}
-
 /** 코스 전체 밑에 깔리는 땅(평지 코스: 도로 밖으로 나가도 떨어지지 않게). 윗면이 도로보다 조금 낮다 */
 export function groundBox(centerline: Vec3[], margin = 200): CourseBox {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y0 = Infinity
@@ -388,7 +340,7 @@ export function simpleCourse(o: {
   walls?: boolean
   edges?: EdgeOpts
   ground?: boolean
-  /** 도로 위 장애물(barrierBoxes): 간격(m)과 씨앗 */
+  /** 도로 위 장애물(obstacles.ts, 맵 분위기 무늬): 간격(m)과 씨앗 */
   barriers?: { every: number; seed: number }
 }): Course {
   const s = resample(sampleToLength(o.ctrl, o.targetLength))
@@ -400,7 +352,7 @@ export function simpleCourse(o: {
   const start = startOf(centerline)
   // 출발 칸과 점프대 근처에는 옆 상자를 두지 않아도 되지만, 시가지·협곡은 끝까지 막는다
   if (o.edges) boxes.push(...edgeBoxes(centerline, width, o.edges))
-  if (o.barriers) boxes.push(...barrierBoxes(centerline, width, { ...o.barriers, avoid: [...boxes], finish }))
+  if (o.barriers) boxes.push(...obstacleBoxes(o.theme, centerline, width, { ...o.barriers, avoid: [...boxes], finish }))
   if (o.ground) boxes.push(groundBox(centerline))
   return {
     id: o.id,
