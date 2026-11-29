@@ -1,6 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Brand, BRAND_INTERVAL_MS } from './Brand.tsx'
+import { setBrandMode } from './brandMode.ts'
 
 function setReducedMotion(on: boolean) {
   window.matchMedia = vi.fn().mockImplementation((q: string) => ({
@@ -12,6 +13,7 @@ function setReducedMotion(on: boolean) {
 beforeEach(() => {
   vi.useFakeTimers()
   setReducedMotion(false)
+  setBrandMode('all')
 })
 afterEach(() => vi.useRealTimers())
 
@@ -75,4 +77,33 @@ test('사이트 이름이 더 좁으면 키우지 않는다', () => {
   render(<Brand />)
   expect(document.querySelector<HTMLElement>('.brand-ticker')!.style.getPropertyValue('--brand-fit')).toBe('1.000')
   rect.mockRestore()
+})
+
+test('조재원 모드는 그림 없이 전역일 문구만 돌지 않고 고정한다', () => {
+  vi.setSystemTime(new Date('2026-11-02T09:00:00Z'))
+  setBrandMode('jaewon')
+  render(<Brand />)
+  expect(shown()).toBe('재원이 전역까지 D-490')
+  act(() => { vi.advanceTimersByTime(BRAND_INTERVAL_MS * 3) })
+  expect(shown()).toBe('재원이 전역까지 D-490')
+  expect(document.querySelector('.app-logo')).toBeNull()
+})
+
+test('조재원 모드도 전역 뒤에는 사이트 이름', () => {
+  vi.setSystemTime(new Date('2028-03-07T03:00:00Z'))
+  setBrandMode('jaewon')
+  render(<Brand />)
+  expect(shown()).toBe('playONLYFMS')
+})
+
+test('숨김 모드는 그림 없이 온펨만 보이고, 바꾸면 바로 돌아온다', () => {
+  vi.setSystemTime(new Date('2026-11-02T09:00:00Z'))
+  setBrandMode('hidden')
+  render(<Brand />)
+  expect(screen.getByRole('heading', { level: 1, name: '온펨' })).toBeTruthy()
+  expect(document.querySelector('.app-logo')).toBeNull()
+  expect(document.body.textContent).not.toContain('playONLYFMS')
+  act(() => { setBrandMode('all') })
+  expect(screen.getByRole('heading', { level: 1, name: 'playONLYFMS' })).toBeTruthy()
+  expect(document.querySelector('.app-logo')).toBeTruthy()
 })

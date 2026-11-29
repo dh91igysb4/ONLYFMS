@@ -12,6 +12,7 @@ export type Profile = {
   palette?: string
   home_layout?: unknown
   appearance?: string
+  brand_mode?: string
 }
 
 type AuthValue = {
