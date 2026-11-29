@@ -253,29 +253,40 @@ describe('touch pad', () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse'), media: q, addEventListener() {}, removeEventListener() {} }))
   })
 
-  test('touch devices get on-screen buttons below the game once the race starts', async () => {
+  test('touch devices get 러쉬플러스-style buttons over the game once the race starts: no gas button', async () => {
     mount()
     await loaded()
-    expect(screen.queryByRole('button', { name: '가속' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '왼쪽' })).toBeNull()
     await start()
-    for (const name of ['왼쪽', '오른쪽', '가속', '브레이크', '니트로', '드리프트']) expect(screen.getByRole('button', { name })).toBeTruthy()
+    for (const name of ['왼쪽', '오른쪽', '브레이크', '니트로', '드리프트', '복귀']) expect(screen.getByRole('button', { name })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: '가속' })).toBeNull()
   })
 
-  test('holding gas and left drives; letting go stops', async () => {
+  test('the car accelerates by itself; left steers; brake stops the gas', async () => {
     h.snap = { ...baseSnap(), tick: 100, countdown: null }
     mount()
     await loaded()
     await start()
-    fireEvent.pointerDown(screen.getByRole('button', { name: '가속' }), { pointerId: 1 })
-    fireEvent.pointerDown(screen.getByRole('button', { name: '왼쪽' }), { pointerId: 2 })
     await frame()
     expect(h.advanced.at(-1)!.throttle).toBe(1)
+    fireEvent.pointerDown(screen.getByRole('button', { name: '왼쪽' }), { pointerId: 2 })
+    await frame()
     expect(h.advanced.at(-1)!.steer).toBe(-1)
     fireEvent.pointerUp(screen.getByRole('button', { name: '왼쪽' }), { pointerId: 2 })
-    fireEvent.pointerCancel(screen.getByRole('button', { name: '가속' }), { pointerId: 1 })
+    fireEvent.pointerDown(screen.getByRole('button', { name: '브레이크' }), { pointerId: 1 })
     await frame()
-    expect(h.advanced.at(-1)!.throttle).toBe(0)
     expect(h.advanced.at(-1)!.steer).toBe(0)
+    expect(h.advanced.at(-1)!.throttle).toBe(0)
+    expect(h.advanced.at(-1)!.brake).toBe(1)
+  })
+
+  test('복귀 on the pad resets the car', async () => {
+    h.snap = { ...baseSnap(), tick: 100, countdown: null }
+    mount()
+    await loaded()
+    await start()
+    fireEvent.click(screen.getByRole('button', { name: '복귀' }))
+    expect(h.resets).toBe(1)
   })
 
   test('drift button drifts', async () => {
@@ -473,7 +484,7 @@ describe('match mode', () => {
     await frame()
     // 판돈·레이팅·재대결이 있는 플랫폼 결과 카드가 가려지지 않게 보통 배치로 돌아간다
     expect(r.container.querySelector('.dr-touch')).toBeNull()
-    expect(screen.queryByRole('button', { name: '가속' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '드리프트' })).toBeNull()
   })
 })
 

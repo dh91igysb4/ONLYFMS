@@ -198,7 +198,7 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
           const airborne = !mod.snapshot(r.race).car.grounded
           if (!airborne) airKeys.current.clear()
           airborneRef.current = airborne
-          mod.advance(r.race, ms, controlsFrom(keys.current, airborne, airKeys.current))
+          mod.advance(r.race, ms, controlsFrom(keys.current, airborne, airKeys.current, touch))
         }
         const snap = mod.snapshot(r.race)
         scene?.draw(snap, r.race.acc ?? 0)
@@ -327,11 +327,10 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
       {touch && racing && (
         <>
           <div className="dr-corner">
-            <button type="button" className="btn btn-ghost" onClick={reset}>복귀</button>
             <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
             <FullscreenButton target={rootRef} inline />
           </div>
-          <TouchPad press={press} release={release} />
+          <TouchPad press={press} release={release} onReset={reset} />
         </>
       )}
       {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 방향, W/S 기울기 · R 복귀 · Esc 나가기</p>}
@@ -681,7 +680,7 @@ function MatchGame(props: MatchProps) {
         if (!airborne) airKeys.current.clear()
         airborneRef.current = airborne
         // 서버 시각까지 따라잡는다(대국은 프레임 상한 없음, 설계 §6.3)
-        r.mod.stepMatch(r.s, nowRef.current(), controlsFrom(keys.current, airborne, airKeys.current))
+        r.mod.stepMatch(r.s, nowRef.current(), controlsFrom(keys.current, airborne, airKeys.current, touch))
         const view = r.mod.matchView(r.s)
         for (let i = 0; i < OPP_SLOTS; i++) {
           const o = view.opponents[i]
@@ -769,11 +768,10 @@ function MatchGame(props: MatchProps) {
       {full && phase === 'ready' && (
         <>
           <div className="dr-corner">
-            <button type="button" className="btn btn-ghost" onClick={reset}>복귀</button>
             <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
             <FullscreenButton target={rootRef} inline />
           </div>
-          <TouchPad press={press} release={release} />
+          <TouchPad press={press} release={release} onReset={reset} />
         </>
       )}
       {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 방향, W/S 기울기 · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
@@ -786,19 +784,20 @@ function isTouchDevice(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
 }
 
+/** 누르고 있는 동안만 켜지는 버튼(카트라이더 러쉬플러스 배치, 2026-11-29). 가속 버튼은 없다: 터치는 자동 가속 */
 const PAD: { code: string; label: string; text: string; area: string }[] = [
-  { code: 'ArrowLeft', label: '왼쪽', text: '◀', area: 'left' },
-  { code: 'ArrowRight', label: '오른쪽', text: '▶', area: 'right' },
-  { code: 'ShiftLeft', label: '니트로', text: '니트로', area: 'nitro' },
-  { code: 'Space', label: '드리프트', text: '드리프트', area: 'drift' },
+  { code: 'ArrowLeft', label: '왼쪽', text: '‹', area: 'left' },
+  { code: 'ArrowRight', label: '오른쪽', text: '›', area: 'right' },
   { code: 'ArrowDown', label: '브레이크', text: '브레이크', area: 'brake' },
-  { code: 'ArrowUp', label: '가속', text: '가속', area: 'gas' },
+  { code: 'ShiftLeft', label: '니트로', text: 'N₂O', area: 'nitro' },
+  { code: 'Space', label: '드리프트', text: 'DRIFT', area: 'drift' },
 ]
 
-/** 화면 아래 1/3 조작 버튼. 손가락마다 따로 누르고 뗀다(여러 개 동시에) */
-function TouchPad({ press, release }: { press(code: string): void; release(code: string): void }) {
+/** 게임 화면 위에 겹치는 조작 버튼: 왼쪽 아래 방향 두 개(위에 복귀), 오른쪽 아래 큰 드리프트, 그 위 니트로, 왼쪽 브레이크 */
+function TouchPad({ press, release, onReset }: { press(code: string): void; release(code: string): void; onReset(): void }) {
   return (
     <div className="dr-pad">
+      <button type="button" aria-label="복귀" className="dr-pad-btn dr-pad-reset" onClick={onReset} onContextMenu={(e) => e.preventDefault()}>↻</button>
       {PAD.map((b) => (
         <button
           key={b.code}

@@ -61,3 +61,11 @@ test('Space drifts', () => {
   expect(controlsFrom(new Set(['Space', 'KeyD'])).drift).toBe(true)
   expect(controlsFrom(new Set(['KeyD'])).drift).toBe(false)
 })
+
+test('auto gas (touch, 카트라이더 러쉬플러스처럼): full throttle unless braking, no pitch from it in the air', () => {
+  expect(controlsFrom(new Set(), false, new Set(), true)).toMatchObject({ throttle: 1, brake: 0 })
+  expect(controlsFrom(new Set(['ArrowDown']), false, new Set(), true)).toMatchObject({ throttle: 0, brake: 1 })
+  expect(controlsFrom(new Set(), true, new Set(), true)).toMatchObject({ throttle: 1, pitch: 0 })
+  // 키보드(자동 가속 아님)는 그대로
+  expect(controlsFrom(new Set(), false, new Set(), false).throttle).toBe(0)
+})
