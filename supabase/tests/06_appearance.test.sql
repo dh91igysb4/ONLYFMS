@@ -1,6 +1,6 @@
 -- 계정별 화면 설정: palette/appearance 컬럼과 set_appearance RPC
 begin;
-select plan(11);
+select plan(12);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'a@example.com'),
@@ -14,6 +14,7 @@ select is(
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
+select lives_ok($$select public.set_appearance('fm27', 'light')$$, 'set_appearance: FM skin palette is accepted');
 select lives_ok($$select public.set_appearance('navy', 'light')$$, 'set_appearance: valid values succeed');
 
 select throws_ok($$select public.set_appearance('neon', 'dark')$$, 'P0001', 'appearance_invalid',

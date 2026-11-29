@@ -7,8 +7,10 @@ import {
   CSS_VAR,
   PALETTES,
   PALETTE_IDS,
+  SKIN_IDS,
   isAppearance,
   isPaletteId,
+  isSkinId,
   resolveTokens,
   type Mode,
   type TokenName,
@@ -27,6 +29,8 @@ function contrast(a: string, b: string): number {
 }
 
 const MODES: Mode[] = ['dark', 'light'];
+// 라이트 모드가 있는 일반 팔레트. FM 스킨은 다크 전용이라 라이트 검사에서 뺀다(라이트 = 다크, skins_are_dark_only)
+const LIGHT_IDS = PALETTE_IDS.filter((id) => !isSkinId(id));
 
 describe('palettes', () => {
   it('palettes_meet_text_contrast', () => {
@@ -67,7 +71,7 @@ describe('palettes', () => {
   });
 
   it('light_tiles_visible_on_bg', () => {
-    for (const id of PALETTE_IDS) {
+    for (const id of LIGHT_IDS) {
       const t = PALETTES[id].light;
       for (const token of ['hit', 'near', 'miss'] as const) {
         const v = contrast(t[token], t.bg);
@@ -77,7 +81,7 @@ describe('palettes', () => {
   });
 
   it('light_surfaces_have_visible_edges', () => {
-    for (const id of PALETTE_IDS) {
+    for (const id of LIGHT_IDS) {
       const t = PALETTES[id].light;
       for (const bgName of ['bg', 'panel'] as const) {
         const v = contrast(t.line, t[bgName]);
@@ -126,6 +130,17 @@ describe('palettes', () => {
     }
     expect(ids).not.toBeNull();
     expect(ids).toEqual([...PALETTE_IDS]);
+  });
+
+  it('skins_are_dark_only', () => {
+    expect(SKIN_IDS.length).toBeGreaterThan(0);
+    for (const id of SKIN_IDS) {
+      expect(isPaletteId(id), id).toBe(true);
+      expect(PALETTES[id].light, `${id}/light`).toEqual(PALETTES[id].dark);
+      expect(resolveTokens(id, 'light'), `${id} resolve light`).toEqual(PALETTES[id].dark);
+    }
+    expect(isSkinId('classic')).toBe(false);
+    expect(isSkinId('fm99')).toBe(false);
   });
 
   it('resolve_unknown_falls_back', () => {

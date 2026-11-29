@@ -1,20 +1,36 @@
 // 커리어 퀴즈 규칙 (설계 docs/superpowers/specs/2026-11-25-career-quiz-design.md). 순수 함수만, 외부 의존 없음 (Deno 호환).
 // 정답과 경력은 Puzzle에 스냅샷으로 저장한다 — data.ts가 갱신돼도 이전 버전이 출제한 문제를 그대로 풀 수 있다.
 import type { Ctx, GameLogic, PlatformAction } from '../types.ts'
-import { QUIZ, type Line, type Tier } from './data.ts'
+import { QUIZ, type Line, type Position, type Tier } from './data.ts'
 
-export type { Line, Tier }
+export type { Line, Position, Tier }
 export const MAX_TRIES = 8
 /** 이니셜 힌트는 선수를 이만큼 답한 뒤부터 */
 export const HINT_AFTER = 3
 export const HINT_PENALTY = 3
+/** 국적 공개는 이만큼 틀린 뒤부터 */
+export const NATION_AFTER = 1
+/** 포지션 공개는 이만큼 틀린 뒤부터 */
+export const POSITION_AFTER = 2
+export const REVEAL_PENALTY = 1
+/** 이만큼 안에 맞히면 10점, 넘으면 8점 (후알야와 같다) */
+export const FULL_SCORE_WITHIN = 4
 const NAME_MAX = 80
 
 export type Mode = 'normal' | 'challenge'
 
-export type Puzzle = { id: string; nameKo: string; nameEn: string; tier: Tier; mode: Mode; lines: Line[] }
+/** nation·position은 v2부터. v1이 출제한 문제에는 없다 */
+export type Puzzle = {
+  id: string; nameKo: string; nameEn: string; tier: Tier; mode: Mode; lines: Line[]
+  nation?: string; position?: Position
+}
 export type Guess = { id: string; name: string }
-export type Action = { type: 'guess'; id: string; name: string } | { type: 'open' } | { type: 'hint' }
+export type Action =
+  | { type: 'guess'; id: string; name: string }
+  | { type: 'open' }
+  | { type: 'hint' }
+  | { type: 'nation' }
+  | { type: 'position' }
 export type State = {
   mode: Mode
   lines: Line[]
@@ -26,6 +42,10 @@ export type State = {
   won: boolean
   gaveUp: boolean
   initials: string | null
+  /** 공개한 국적 QID (안 열었으면 null) */
+  nation: string | null
+  /** 공개한 포지션 (안 열었으면 null) */
+  position: Position | null
 }
 /** 가린 줄은 클럽 대신 null. 연도는 보인다 */
 export type PublicLine = [from: number, to: number | null, team: string | null, loan: 0 | 1 | null]
@@ -35,6 +55,11 @@ export type Reveal = { id: string; nameKo: string; nameEn: string; lines: Line[]
 /** 이름 단어마다 첫 글자 + '.' (후알야와 같은 규칙) */
 export function initialsOf(name: string): string {
   return name.trim().split(/\s+/).map((w) => [...w][0] + '.').join(' ')
+}
+
+/** 틀린 답 수. 진행 중에는 답한 수와 같다(맞히면 끝난다) */
+export function wrongs(s: State): number {
+  return s.guesses.length - (s.won ? 1 : 0)
 }
 
 export function used(s: State): number {
@@ -54,15 +79,15 @@ function asMode(v: string | undefined): Mode {
 }
 
 export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
-  version: 1,
+  version: 2,
 
   pickPuzzle(rng, options) {
     const tier = asTier(options.tier)
     const mode = asMode(options.mode)
     let pool = QUIZ.filter((q) => q[3] === tier)
     if (pool.length === 0) pool = QUIZ
-    const [id, nameKo, nameEn, t, lines] = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]
-    return { id, nameKo, nameEn, tier: t, mode, lines: lines.map((l) => [...l] as Line) }
+    const [id, nameKo, nameEn, t, lines, nation, position] = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]
+    return { id, nameKo, nameEn, tier: t, mode, lines: lines.map((l) => [...l] as Line), nation, position }
   },
 
   puzzleKey(p) {
@@ -79,6 +104,8 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
       won: false,
       gaveUp: false,
       initials: null,
+      nation: null,
+      position: null,
     }
   },
 
@@ -96,6 +123,16 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
         if (state.initials !== null) return { error: '힌트는 한 번만 쓸 수 있어요' }
         if (state.guesses.length < HINT_AFTER) return { error: `힌트는 선수를 ${HINT_AFTER}번 답한 뒤에 쓸 수 있어요` }
         return { state: { ...state, initials: initialsOf(puzzle.nameEn) } }
+      case 'nation':
+        if ((state.nation ?? null) !== null) return { error: '국적은 이미 공개했어요' }
+        if (wrongs(state) < NATION_AFTER) return { error: `국적은 ${NATION_AFTER}번 틀린 뒤에 공개할 수 있어요` }
+        if (!puzzle.nation) return { error: '이 문제는 국적 정보가 없어요' }
+        return { state: { ...state, nation: puzzle.nation } }
+      case 'position':
+        if ((state.position ?? null) !== null) return { error: '포지션은 이미 공개했어요' }
+        if (wrongs(state) < POSITION_AFTER) return { error: `포지션은 ${POSITION_AFTER}번 틀린 뒤에 공개할 수 있어요` }
+        if (!puzzle.position) return { error: '이 문제는 포지션 정보가 없어요' }
+        return { state: { ...state, position: puzzle.position } }
       case 'guess': {
         const { id, name } = action
         if (typeof id !== 'string' || !/^Q\d{1,12}$/.test(id)) return { error: '선수를 목록에서 골라 주세요' }
@@ -116,10 +153,15 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
     return finished(state)
   },
 
+  // 후알야와 같은 점수: 기회 4번 안에 맞히면 10점, 그 뒤는 8점. 힌트마다 감점, 최저 0점
   score(state) {
     if (!state.won) return 0
-    const base = state.mode === 'challenge' ? 11 - state.opened : 11 - used(state)
-    return Math.max(1, base - (state.initials !== null ? HINT_PENALTY : 0))
+    const base = used(state) <= FULL_SCORE_WITHIN ? 10 : 8
+    const penalty =
+      (state.initials !== null ? HINT_PENALTY : 0) +
+      ((state.nation ?? null) !== null ? REVEAL_PENALTY : 0) +
+      ((state.position ?? null) !== null ? REVEAL_PENALTY : 0)
+    return Math.max(0, base - penalty)
   },
 
   actionCount(state) {

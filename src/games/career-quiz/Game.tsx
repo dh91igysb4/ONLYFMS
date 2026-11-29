@@ -2,7 +2,10 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { GameProps } from '../ui.ts'
 import { searchFootballPlayers, type FootballPlayerHit } from '../../lib/footballSearch.ts'
 import { NATIONS } from './nations.ts'
-import { HINT_AFTER, HINT_PENALTY, MAX_TRIES, type PublicLine, type PublicState, type Reveal } from './logic.ts'
+import {
+  HINT_AFTER, HINT_PENALTY, MAX_TRIES, NATION_AFTER, POSITION_AFTER, REVEAL_PENALTY,
+  type Position, type PublicLine, type PublicState, type Reveal,
+} from './logic.ts'
 import './cq.css'
 
 function years(from: number, to: number | null): string {
@@ -149,6 +152,31 @@ function Search({ guessed, n, busy, onPick }: {
   )
 }
 
+const POSITION_LABEL: Record<Position, string> = { GK: '골키퍼', DF: '수비수', MF: '미드필더', FW: '공격수' }
+
+/**
+ * 힌트 칸 아래 공개 버튼. 칸 이름이 바로 위에 있어 화면 글자는 짧게("공개 -1점"·"1번 틀린 뒤"·"공개함"),
+ * 읽어 주는 이름은 칸 이름을 붙인 전체 문장("국적 공개 -1점")이다.
+ */
+function RevealButton({ what, opened, ready, penalty, after, verb, disabled, onClick }: {
+  what: string
+  opened: boolean
+  ready: boolean
+  penalty: number
+  after: number
+  verb: string
+  disabled: boolean
+  onClick(): void
+}) {
+  const short = opened ? '공개함' : ready ? `공개 -${penalty}점` : `${after}번 ${verb} 뒤`
+  const full = opened ? `${what} 공개함` : ready ? `${what} 공개 -${penalty}점` : `${what} 공개는 ${after}번 ${verb} 뒤`
+  return (
+    <button type="button" aria-label={full} disabled={disabled} onClick={onClick}>
+      {short}
+    </button>
+  )
+}
+
 // ---------------------------------------------------------------- 화면
 export function Game({ publicState, finished, score, reveal, busy, error, onAction }: GameProps) {
   const s = publicState as PublicState
@@ -165,6 +193,12 @@ export function Game({ publicState, finished, score, reveal, busy, error, onActi
   const challenge = s.mode === 'challenge'
   const canOpen = challenge && !busy && s.opened < s.lines.length
   const canHint = !busy && s.initials === null && s.guesses.length >= HINT_AFTER
+  // 진행 중에는 답한 수 = 틀린 수 (맞히면 끝난다). v1 상태에는 nation·position이 없다
+  const wrongs = s.guesses.length
+  const nation = s.nation ?? null
+  const position = s.position ?? null
+  const canNation = !busy && nation === null && wrongs >= NATION_AFTER
+  const canPosition = !busy && position === null && wrongs >= POSITION_AFTER
   const lines: readonly PublicLine[] = finished && answer ? answer.lines : s.lines
 
   return (
@@ -208,11 +242,36 @@ export function Game({ publicState, finished, score, reveal, busy, error, onActi
                 busy={busy}
                 onPick={(h) => onAction({ type: 'guess', id: h.id, name: h.name_en })}
               />
-              {s.initials && <p className="cq-hintline" role="status">이니셜 <b>{s.initials}</b></p>}
+              {/* 힌트 세 칸은 처음부터 자리를 잡아 두고, 공개하면 칸 안에 가운데로 채운다 */}
+              <dl className="cq-hints" aria-label="힌트" aria-live="polite">
+                <div className={nation ? 'cq-hint cq-hint-on' : 'cq-hint'}>
+                  <dt>국적</dt>
+                  {/* 국기 이모지는 Windows에서 글자(AR)로 보여 줄이 어긋나서 이름만 쓴다 */}
+                  <dd>{nation ? NATIONS[nation]?.[1] ?? '모름' : '?'}</dd>
+                </div>
+                <div className={position ? 'cq-hint cq-hint-on' : 'cq-hint'}>
+                  <dt>포지션</dt>
+                  <dd>{position ? POSITION_LABEL[position] : '?'}</dd>
+                </div>
+                <div className={s.initials ? 'cq-hint cq-hint-on' : 'cq-hint'}>
+                  <dt>이니셜</dt>
+                  <dd>{s.initials ?? '?'}</dd>
+                </div>
+              </dl>
+              {/* 공개 버튼은 위 힌트 칸과 같은 열에 둔다 */}
               <div className="cq-tools">
-                <button type="button" disabled={!canHint} onClick={() => onAction({ type: 'hint' })}>
-                  {s.initials ? '힌트 사용함' : s.guesses.length >= HINT_AFTER ? `힌트(이니셜) -${HINT_PENALTY}점` : `힌트(이니셜)는 ${HINT_AFTER}번 답한 뒤`}
-                </button>
+                <RevealButton
+                  what="국적" opened={nation !== null} ready={wrongs >= NATION_AFTER} penalty={REVEAL_PENALTY}
+                  after={NATION_AFTER} verb="틀린" disabled={!canNation} onClick={() => onAction({ type: 'nation' })}
+                />
+                <RevealButton
+                  what="포지션" opened={position !== null} ready={wrongs >= POSITION_AFTER} penalty={REVEAL_PENALTY}
+                  after={POSITION_AFTER} verb="틀린" disabled={!canPosition} onClick={() => onAction({ type: 'position' })}
+                />
+                <RevealButton
+                  what="이니셜" opened={s.initials !== null} ready={s.guesses.length >= HINT_AFTER} penalty={HINT_PENALTY}
+                  after={HINT_AFTER} verb="답한" disabled={!canHint} onClick={() => onAction({ type: 'hint' })}
+                />
                 {confirmGiveUp ? (
                   <button type="button" disabled={busy} onClick={() => { setConfirmGiveUp(false); onAction({ type: 'give_up' }) }}>
                     한 번 더 누르면 포기

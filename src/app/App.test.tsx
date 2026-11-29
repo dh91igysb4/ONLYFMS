@@ -30,3 +30,13 @@ test('/games shows the game list', async () => {
   render(<App />)
   expect(await screen.findByRole('heading', { name: '게임 목록' })).toBeInTheDocument()
 })
+
+test('account brand_mode drives the header on every device', async () => {
+  const { getBrandMode, setBrandMode } = await import('../platform/layout/brandMode.ts')
+  setBrandMode('all')
+  setAuth({ id: 'u1', handle: 'kane', status: 'approved', is_admin: false, brand_mode: 'hidden' })
+  render(<App />)
+  expect(await screen.findByRole('heading', { level: 1, name: '온펨' })).toBeInTheDocument()
+  expect(getBrandMode()).toBe('hidden')
+  setBrandMode('all')
+})

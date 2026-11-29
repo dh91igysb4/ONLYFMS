@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
-import { CACHE_KEY, applyAppearance, resolveMode, useAppearance } from './appearance.ts'
+import { CACHE_KEY, applyAppearance, effectiveMode, resolveMode, useAppearance } from './appearance.ts'
+import { PALETTES } from './palettes.ts'
 
 type Listener = () => void
 
@@ -93,5 +94,40 @@ describe('appearance', () => {
     expect(addListener).toHaveBeenCalledTimes(1)
     expect(() => applyAppearance('classic', 'dark')).not.toThrow()
     expect(removeListener).toHaveBeenCalledWith(addListener.mock.calls[0][0])
+  })
+
+  // FM 스킨(설계 2026-11-29-fm-skins): 다크 전용 + <html data-skin>
+  const skinAttr = () => document.documentElement.getAttribute('data-skin')
+
+  it('skin_is_dark_even_when_light_is_saved', () => {
+    applyAppearance('fm24', 'light')
+    expect(bg()).toBe(PALETTES.fm24.dark.bg)
+    expect(skinAttr()).toBe('fm24')
+    expect(effectiveMode('fm24', 'light')).toBe('dark')
+    expect(effectiveMode('navy', 'light')).toBe('light')
+  })
+
+  it('leaving_skin_removes_attribute_and_restores_mode', () => {
+    applyAppearance('fm27', 'light')
+    applyAppearance('navy', 'light')
+    expect(skinAttr()).toBeNull()
+    expect(bg()).toBe('#f1f4f9')
+  })
+
+  it('skin_writes_dark_cache_with_skin', () => {
+    applyAppearance('fm23', 'system')
+    const cache = JSON.parse(localStorage.getItem(CACHE_KEY) as string)
+    expect(cache.appearance).toBe('dark')
+    expect(cache.skin).toBe('fm23')
+    expect(cache.dark['--bg']).toBe(PALETTES.fm23.dark.bg)
+    applyAppearance('navy', 'dark')
+    expect(JSON.parse(localStorage.getItem(CACHE_KEY) as string).skin).toBeUndefined()
+  })
+
+  it('skin_with_system_adds_no_listener', () => {
+    const m = stubMedia(false)
+    applyAppearance('fm27', 'system')
+    expect(m.addEventListener).not.toHaveBeenCalled()
+    expect(bg()).toBe(PALETTES.fm27.dark.bg)
   })
 })

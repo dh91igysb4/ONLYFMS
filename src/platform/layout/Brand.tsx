@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { now } from '../../lib/serverTime.ts'
 import { brandMessages, SITE_NAME } from './brandTicker.ts'
+import { brandModeSnapshot, HIDDEN_TEXT, messagesForMode, subscribeBrandMode } from './brandMode.ts'
 
 export const BRAND_INTERVAL_MS = 4000
 const LEAVE_MS = 400 // theme.css의 brand-leave 애니메이션 길이와 같게
@@ -13,22 +14,25 @@ export function Brand() {
   const [tick, setTick] = useState(0)
   const [leaving, setLeaving] = useState<string | null>(null)
   const tickRef = useRef(0)
+  // 로고 표시 방식(설정 탭). 숨김이면 아래 문구 계산과 상관없이 HIDDEN_TEXT만 그린다
+  const mode = useSyncExternalStore(subscribeBrandMode, brandModeSnapshot, () => 'all' as const)
+  const listMode = mode === 'hidden' ? 'all' : mode
   // 문구 목록은 바뀔 때마다 다시 계산한다. 자정을 넘기면 새로고침 없이 D-n이 줄어든다
-  const messages = brandMessages(now())
+  const messages = messagesForMode(listMode, brandMessages(now()), SITE_NAME)
   const current = messages[tick % messages.length]
-  const rotating = messages.length > 1
+  const rotating = mode === 'all' && messages.length > 1
 
   useEffect(() => {
     if (!rotating) return
     const id = window.setInterval(() => {
-      const list = brandMessages(now())
+      const list = messagesForMode(listMode, brandMessages(now()), SITE_NAME)
       const prev = list[tickRef.current % list.length]
       tickRef.current += 1
       setLeaving(prefersReducedMotion() ? null : prev)
       setTick(tickRef.current)
     }, BRAND_INTERVAL_MS)
     return () => window.clearInterval(id)
-  }, [rotating])
+  }, [rotating, listMode])
 
   useEffect(() => {
     if (leaving === null) return
@@ -61,11 +65,19 @@ export function Brand() {
     ro.observe(sizer)
     ro.observe(name)
     return () => ro.disconnect()
-  }, [noteText])
+  }, [noteText, mode]) // 숨김에서 돌아오면 칸이 새로 생기므로 다시 잰다
+
+  if (mode === 'hidden') {
+    return (
+      <h1 className="app-title">
+        <span className="app-wordmark">{HIDDEN_TEXT}</span>
+      </h1>
+    )
+  }
 
   return (
     <h1 className="app-title" aria-label={SITE_NAME}>
-      <img className="app-logo" src="/logo.png" alt="" width={145} height={96} />
+      {mode === 'all' && <img className="app-logo" src="/logo.png" alt="" width={145} height={96} />}
       <span className="brand-ticker" aria-hidden="true" ref={tickerRef}>
         {noteText !== null && (
           <>
