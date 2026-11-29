@@ -2,7 +2,7 @@ import { beforeAll, expect, test } from 'vitest'
 import { NET_HZ, RACE_SECONDS, TICK_HZ, type CarId } from './constants.ts'
 import { flatCourse } from './course/testCourses.ts'
 import type { RacerReport } from './logic.ts'
-import { createMatch, disposeMatch, matchView, setMatchCar, stepMatch, type LinkLike, type MatchSession, type MatchView } from './match.ts'
+import { createMatch, disposeMatch, matchView, setMatchCar, setMatchPaint, stepMatch, type LinkLike, type MatchSession, type MatchView } from './match.ts'
 import { decode, encode } from './net/codec.ts'
 import { NO_CONTROLS, type Controls } from './physics/controls.ts'
 import { resetCar } from './physics/car.ts'
@@ -288,6 +288,20 @@ test('slipstream: the car right behind fills its draft and gains on the leader',
   expect(matchView(b).draft).toBeGreaterThan(0.5)
   expect(matchView(a).draft).toBe(0)
   expect(gap()).toBeLessThan(g0 - 3)
+  disposeMatch(a)
+  disposeMatch(b)
+})
+
+test('car colours travel in hello and can change before the start', () => {
+  const ls = links(2)
+  const a = createMatch(R, { mySeat: 0, seats: 2, startAt: START, link: ls[0], report: () => {}, course: flatCourse(), car: 'bx300', paint: 'blue' })
+  const b = createMatch(R, { mySeat: 1, seats: 2, startAt: START, link: ls[1], report: () => {}, course: flatCourse(), car: 'm5' })
+  run([a, b], START - 3000, START - 2400, [], 50)
+  expect(matchView(b).opponents[0].paint).toBe('blue')
+  expect(setMatchPaint(a, 'yellow')).toBe(true)
+  run([a, b], START - 2400, START - 1800, [], 50)
+  expect(matchView(b).opponents[0].paint).toBe('yellow')
+  expect(matchView(a).opponents[0].paint).toBe('stock')
   disposeMatch(a)
   disposeMatch(b)
 })

@@ -1,4 +1,5 @@
 // 화면 전용 기억(이 브라우저): 고른 차, 연습 맵. 저장소를 못 쓰면 기본값
+import { PAINT_IDS, type PaintId } from './render/paint.ts'
 import { CAR_IDS, COURSE_IDS, PRACTICE_COURSE_IDS, RANKED_CAR, type CarId, type CourseId, type PracticeCourseId } from './constants.ts'
 
 const CAR_KEY = 'racer.car'
@@ -16,6 +17,26 @@ export function loadCar(): CarId {
 export function saveCar(id: CarId): void {
   try {
     localStorage.setItem(CAR_KEY, id)
+  } catch {
+    /* 저장 못 하면 이번만 쓴다 */
+  }
+}
+
+const PAINT_KEY = 'racer.paint'
+
+/** 저장한 차 색(없거나 모르는 값이면 기본) */
+export function loadPaint(): PaintId {
+  try {
+    const v = localStorage.getItem(PAINT_KEY)
+    return (PAINT_IDS as string[]).includes(v ?? '') ? (v as PaintId) : 'stock'
+  } catch {
+    return 'stock'
+  }
+}
+
+export function savePaint(id: PaintId): void {
+  try {
+    localStorage.setItem(PAINT_KEY, id)
   } catch {
     /* 저장 못 하면 이번만 쓴다 */
   }

@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   stepped: [] as number[],
   matchOpts: null as unknown as Record<string, unknown> | null,
   carModels: [] as string[],
+  paints: [] as string[],
+  oppPaints: [] as string[],
   courses: [] as string[],
   oppModels: [] as string[],
   raceSpecs: [] as unknown[],
@@ -44,8 +46,8 @@ vi.mock('./render/scene.ts', () => ({
     if (h.sceneFail) throw new Error('webgl')
     return {
       draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {},
-      setCarModel: (c: string) => { h.carModels.push(c) },
-      setOpponentModel: (_i: number, c: string) => { h.oppModels.push(c) },
+      setCarModel: (c: string, paint?: string) => { h.carModels.push(c); h.paints.push(paint ?? 'stock') },
+      setOpponentModel: (_i: number, c: string, paint?: string) => { h.oppModels.push(c); h.oppPaints.push(paint ?? 'stock') },
     }
   },
 }))
@@ -54,6 +56,7 @@ vi.mock('./match.ts', () => ({
   stepMatch: (_s: unknown, now: number) => { h.stepped.push(now) },
   matchView: () => h.view,
   setMatchCar: (_s: unknown, id: string) => { h.matchCars.push(id); return true },
+  setMatchPaint: () => true,
   disposeMatch: () => {},
 }))
 
@@ -93,6 +96,8 @@ beforeEach(() => {
   h.stepped = []
   h.matchOpts = null
   h.carModels = []
+  h.paints = []
+  h.oppPaints = []
   h.oppModels = []
   h.raceSpecs = []
   h.matchCars = []
@@ -709,4 +714,32 @@ describe('time attack', () => {
     expect(submit).not.toHaveBeenCalled()
     expect(screen.getByTestId('racer-record').textContent).toBe(`기록은 ${CARS[RANKED_CAR].name}로 달릴 때만 남아요`)
   })
+})
+
+// ---------------------------------------------------------------- 차 색(2026-11-30)
+test('practice: the colour picker repaints my car and remembers the colour', async () => {
+  mount()
+  await loaded()
+  fireEvent.click(screen.getByRole('button', { name: '색 파랑' }))
+  expect(h.paints.at(-1)).toBe('blue')
+  expect(localStorage.getItem('racer.paint')).toBe('blue')
+  expect(screen.getByRole('button', { name: '색 파랑' }).getAttribute('aria-pressed')).toBe('true')
+})
+
+test('match: my saved colour goes into the session and opponents are drawn in theirs', async () => {
+  localStorage.setItem('racer.paint', 'yellow')
+  h.view = matchViewOf({ phase: 'countdown', heard: true, opponents: [{ seat: 1, view: null, progress: null, car: 'p993', paint: 'green', finish: undefined }], snap: { ...baseSnap(), countdown: 2 } })
+  render(
+    <RacerGame
+      gameId="duel-racer" mode="match" onExit={onExit} roundId="r1" mySeat={0} names={['kane', 'son']}
+      startAt={1_005_000} serverNow={() => 1_000_000} link={{ send() {}, onMessage: () => () => {}, status: () => 'direct' }}
+      result={null} report={() => {}} view={{ course: 'coast', car: 'free' }}
+    />,
+  )
+  await loaded()
+  await frame()
+  expect(h.matchOpts).toMatchObject({ paint: 'yellow' })
+  expect(h.paints.at(-1)).toBe('yellow')
+  expect(h.oppPaints.at(-1)).toBe('green')
+  expect(screen.getByRole('group', { name: '색' })).toBeTruthy()
 })

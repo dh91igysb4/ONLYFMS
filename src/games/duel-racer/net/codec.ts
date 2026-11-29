@@ -3,8 +3,8 @@
 export type Vec3 = { x: number; y: number; z: number }
 export type Quat = { x: number; y: number; z: number; w: number }
 export type StatePacket = { kind: 'state'; tick: number; pos: Vec3; quat: Quat; vel: Vec3; yawRate: number; nitro: boolean }
-/** hello: 로직 버전과 내 차(CAR_IDS 번호) */
-export type HelloPacket = { kind: 'hello'; version: number; car: number }
+/** hello: 로직 버전, 내 차(CAR_IDS 번호), 차 색(PAINTS 번호, 0 = 기본) */
+export type HelloPacket = { kind: 'hello'; version: number; car: number; paint: number }
 export type FinishPacket = { kind: 'finish'; ticks: number | null }
 export type Packet = StatePacket | HelloPacket | FinishPacket
 
@@ -14,7 +14,9 @@ const K_FINISH = 3
 // 종류 1 + 틱 4 + 실수 11개 44 + 플래그 1
 const FLOATS = 11
 const STATE_LEN = 50
-const HELLO_LEN = 6
+const HELLO_LEN = 7
+/** 차 색이 없던 옛 hello */
+const HELLO_LEN_OLD = 6
 const FINISH_LEN = 5
 
 export function encode(p: Packet): ArrayBuffer {
@@ -34,6 +36,7 @@ export function encode(p: Packet): ArrayBuffer {
     v.setUint8(0, K_HELLO)
     v.setUint32(1, p.version >>> 0)
     v.setUint8(5, p.car & 0xff)
+    v.setUint8(6, p.paint & 0xff)
     return b
   }
   const b = new ArrayBuffer(FINISH_LEN)
@@ -64,7 +67,9 @@ export function decode(b: ArrayBuffer): Packet | null {
       nitro: v.getUint8(STATE_LEN - 1) === 1,
     }
   }
-  if (k === K_HELLO && b.byteLength === HELLO_LEN) return { kind: 'hello', version: v.getUint32(1), car: v.getUint8(5) }
+  if (k === K_HELLO && (b.byteLength === HELLO_LEN || b.byteLength === HELLO_LEN_OLD)) {
+    return { kind: 'hello', version: v.getUint32(1), car: v.getUint8(5), paint: b.byteLength === HELLO_LEN ? v.getUint8(6) : 0 }
+  }
   if (k === K_FINISH && b.byteLength === FINISH_LEN) {
     const t = v.getInt32(1)
     return { kind: 'finish', ticks: t < 0 ? null : t }

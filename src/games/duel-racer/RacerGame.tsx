@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type { MultiGameProps, MultiResult, TimeAttackResult } from '../ui.ts'
 import { CAR_IDS, CARS, COURSE_NAMES, COURSE_REV, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
-import { courseOfView, fixedCarOfView, loadCar, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
+import { PAINTS, type PaintId } from './render/paint.ts'
+import { courseOfView, fixedCarOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
 import { resetDriftTune } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
 import type { MatchSession, MatchView } from './match.ts'
@@ -131,6 +132,12 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
     saveCar(id)
     setCar(id)
   }, [])
+  const [paint, setPaint] = useState<PaintId>(loadPaint)
+  const choosePaint = useCallback((id: PaintId) => {
+    savePaint(id)
+    setPaint(id)
+    sceneRef.current?.setCarModel(car, id)
+  }, [car])
   const reset = useCallback(() => {
     const r = raceRef.current
     if (r) r.mod.requestReset(r.race)
@@ -170,7 +177,7 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
           throw e
         }
         sceneRef.current = scene
-        scene.setCarModel(car)
+        scene.setCarModel(car, loadPaint())
         raceRef.current = { mod: m, race }
         setMapCourse(race.course)
       } catch {
@@ -295,6 +302,7 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
               <section className="dr-menu-sec">
                 <h3>차</h3>
                 <CarPicker value={car} onChange={chooseCar} credit />
+                <PaintPicker value={paint} onChange={choosePaint} />
               </section>
               <div className="dr-menu-actions">
                 <button type="button" className="btn btn-primary dr-start" onClick={startRace}>레이스 시작</button>
@@ -431,6 +439,26 @@ function statBars(id: CarId): [string, number][] {
 }
 
 /** 차 고르기(연습 메뉴, 친선 대국 출발 전). 고른 차의 성격과 성능 막대를 함께 보인다 */
+/** 차 색 고르기(2026-11-30): 동그란 색 칸. 기본은 원래 모델 색 */
+function PaintPicker({ value, onChange, floating = false }: { value: PaintId; onChange(id: PaintId): void; floating?: boolean }) {
+  return (
+    <div className={floating ? 'dr-paints dr-paints-float' : 'dr-paints'} role="group" aria-label="색">
+      {PAINTS.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          aria-label={`색 ${p.label}`}
+          aria-pressed={value === p.id}
+          title={p.label}
+          className={`dr-paint${value === p.id ? ' is-on' : ''}${p.id === 'stock' ? ' dr-paint-stock' : ''}`}
+          style={{ background: p.swatch }}
+          onClick={() => onChange(p.id)}
+        />
+      ))}
+    </div>
+  )
+}
+
 function CarPicker({ value, onChange, credit = false }: { value: CarId; onChange(id: CarId): void; credit?: boolean }) {
   const c = CARS[value]
   return (
@@ -619,8 +647,18 @@ function MatchGame(props: MatchProps) {
     if (fixed || !r || !r.mod.setMatchCar(r.s, id)) return
     saveCar(id)
     setCarState(id)
-    sceneRef.current?.setCarModel(id)
+    sceneRef.current?.setCarModel(id, paintRef.current)
   }, [fixed])
+  const [paint, setPaintState] = useState<PaintId>(loadPaint)
+  const paintRef = useRef(paint)
+  paintRef.current = paint
+  const choosePaint = useCallback((id: PaintId) => {
+    const r = sessionRef.current
+    if (!r || !r.mod.setMatchPaint(r.s, id)) return
+    savePaint(id)
+    setPaintState(id)
+    sceneRef.current?.setCarModel(r.s.opts.car, id)
+  }, [])
   const nowRef = useRef(props.serverNow)
   nowRef.current = props.serverNow
   const reportRef = useRef(report)
@@ -637,7 +675,7 @@ function MatchGame(props: MatchProps) {
     let raf = 0
     let scene: Scene3D | null = null
     let lastHud = -Infinity
-    const lastOppCar: (CarId | null)[] = []
+    const lastOppCar: (string | null)[] = []
     let cleanupResize = () => {}
     ;(async () => {
       try {
@@ -646,7 +684,7 @@ function MatchGame(props: MatchProps) {
         ])
         const R = await rp.loadRapier()
         if (!alive) return
-        const s = mm.createMatch(R, { mySeat, seats: names.length, startAt, link, report: (r) => reportRef.current(r), car, course })
+        const s = mm.createMatch(R, { mySeat, seats: names.length, startAt, link, report: (r) => reportRef.current(r), car, paint, course })
         const canvas = canvasRef.current
         if (!canvas) throw new Error('canvas')
         try {
@@ -656,7 +694,7 @@ function MatchGame(props: MatchProps) {
           throw e
         }
         sceneRef.current = scene
-        scene.setCarModel(car)
+        scene.setCarModel(car, loadPaint())
         sessionRef.current = { mod: mm, race: rm, s }
         setMapCourse(s.race.course)
       } catch {
@@ -687,9 +725,10 @@ function MatchGame(props: MatchProps) {
           const o = view.opponents[i]
           if (!o) { scene?.setOpponent(i, null, view.alpha); continue }
           const oc = fixed ?? o.car ?? RANKED_CAR
-          if (oc !== lastOppCar[i]) {
-            lastOppCar[i] = oc
-            scene?.setOpponentModel(i, oc)
+          const look = `${oc}:${o.paint ?? 'stock'}`
+          if (look !== lastOppCar[i]) {
+            lastOppCar[i] = look
+            scene?.setOpponentModel(i, oc, o.paint ?? 'stock')
           }
           scene?.setOpponent(i, o.view, view.alpha)
         }
@@ -760,6 +799,7 @@ function MatchGame(props: MatchProps) {
               {(view.phase === 'waiting' || view.phase === 'countdown') && (fixed
                 ? <p className="dr-ranked-car">이 방은 {CARS[fixed].name} 고정</p>
                 : <CarPicker value={car} onChange={chooseCar} />)}
+              {(view.phase === 'waiting' || view.phase === 'countdown') && <PaintPicker value={paint} onChange={choosePaint} floating />}
               {done && <MatchResult view={view} result={result} mySeat={mySeat} names={names} onExit={onExit} />}
             </>
           )

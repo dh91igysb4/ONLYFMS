@@ -4,7 +4,7 @@ import {
   AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
   DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial,
   DataTexture, IcosahedronGeometry, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Object3D, PerspectiveCamera,
-  PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Texture, Vector3,
+  CanvasTexture, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Texture, Vector3,
   WebGLRenderer, type WebGLProgramParametersWithUniforms,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -18,6 +18,7 @@ import { cityBlocks } from './city.ts'
 import { curbSpots, finishGate, lampSpots, pillarSpots, sceneryOpts, scenerySpots, shouldSkid, signSpots } from './props.ts'
 import { THEMES } from './themes.ts'
 import { createFlames, emitFlames, flameColor, flameSize, stepFlames } from './flames.ts'
+import { bodyHue, repaint, type PaintId } from './paint.ts'
 
 /**
  * 상대 차(온라인 대국). prev → pose를 alpha로 보간한다. fresh가 아니면(소식 끊김) 반투명.
@@ -32,10 +33,10 @@ export type Scene3D = {
   draw(snap: RaceSnapshot, alpha: number): void
   /** 다음 draw에 그릴 상대 차(칸 i, 0..OPP_MAX-1). null이면 숨김 */
   setOpponent(i: number, o: OpponentDraw | null, alpha: number): void
-  /** 내 차 모델 */
-  setCarModel(id: CarId): void
-  /** 상대 차(칸 i) 모델 */
-  setOpponentModel(i: number, id: CarId): void
+  /** 내 차 모델과 색 */
+  setCarModel(id: CarId, paint?: PaintId): void
+  /** 상대 차(칸 i) 모델과 색 */
+  setOpponentModel(i: number, id: CarId, paint?: PaintId): void
   resize(w: number, h: number, dpr: number): void
   dispose(): void
 }
@@ -563,8 +564,9 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     root: Group
     placeholder: Group
     model: Object3D | null
-    /** 지금 보이는(또는 받는 중인) 차 */
+    /** 지금 보이는(또는 받는 중인) 차와 색 */
     id: CarId | null
+    paint: PaintId
     /** 반투명용(상대 차): 이 차의 재질 전부 */
     mats: MeshLambertMaterial[]
     wheels: { fl: Object3D | null; fr: Object3D | null; rl: Object3D | null; rr: Object3D | null }
@@ -591,7 +593,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     const placeholder = placeholderBody()
     root.add(placeholder)
     scene.add(root)
-    return { root, placeholder, model: null, id: null, mats: [], wheels: { fl: null, fr: null, rl: null, rr: null }, spin: 0, pipes: [], lastPipes: null, cores: [] }
+    return { root, placeholder, model: null, id: null, paint: 'stock', mats: [], wheels: { fl: null, fr: null, rl: null, rr: null }, spin: 0, pipes: [], lastPipes: null, cores: [] }
   }
   /** 배기구 자리와 푸른 심을 차에 맞춘다 */
   const placePipes = (r: Rig, id: CarId) => {
@@ -662,19 +664,57 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     return t
   }
   let disposedEarly = false
-  const setModel = (r: Rig, id: CarId) => {
-    if (r.id === id) return
+  // 칠한 텍스처: (원본 텍스처, 색)마다 한 번. 캔버스가 없으면(시험) 원본 그대로
+  const painted = new Map<string, Texture>()
+  const hueOf = new Map<Texture, number | null>()
+  const paintTex = (map: Texture, paint: PaintId): Texture => {
+    if (paint === 'stock') return map
+    const key = `${map.uuid}:${paint}`
+    const hit = painted.get(key)
+    if (hit) return hit
+    const img = map.image as CanvasImageSource & { width: number; height: number } | undefined
+    if (!img || typeof document === 'undefined' || !img.width) return map
+    try {
+      const cv = document.createElement('canvas')
+      cv.width = img.width
+      cv.height = img.height
+      const ctx = cv.getContext('2d', { willReadFrequently: true })
+      if (!ctx) return map
+      ctx.drawImage(img, 0, 0)
+      const data = ctx.getImageData(0, 0, cv.width, cv.height)
+      if (!hueOf.has(map)) hueOf.set(map, bodyHue(data.data))
+      repaint(data.data, paint, hueOf.get(map) ?? null)
+      ctx.putImageData(data, 0, 0)
+      const t = new CanvasTexture(cv)
+      t.flipY = map.flipY
+      t.colorSpace = map.colorSpace
+      t.wrapS = map.wrapS
+      t.wrapT = map.wrapT
+      t.magFilter = NearestFilter
+      t.minFilter = map.minFilter
+      painted.set(key, t)
+      modelTex.push(t)
+      return t
+    } catch (e) {
+      console.warn('racer: repaint failed', e)
+      return map
+    }
+  }
+  const setModel = (r: Rig, id: CarId, paint: PaintId = 'stock') => {
+    if (r.id === id && r.paint === paint) return
     r.id = id
+    r.paint = paint
     placePipes(r, id)
     loadTemplate(id)
       .then((template) => {
-        if (disposedEarly || r.id !== id) return
+        if (disposedEarly || r.id !== id || r.paint !== paint) return
         const model = template.clone(true)
         const mats: MeshLambertMaterial[] = []
         model.traverse((o) => {
           const mesh = o as Mesh
           if (!mesh.isMesh) return
           const conv = Array.isArray(mesh.material) ? mesh.material.map(lambertOf) : lambertOf(mesh.material)
+          for (const mt of Array.isArray(conv) ? conv : [conv]) if (mt.map) mt.map = paintTex(mt.map, paint)
           for (const mt of Array.isArray(conv) ? conv : [conv]) {
             materials.push(mt)
             mats.push(mt)
@@ -1009,8 +1049,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   return {
     draw,
     setOpponent: (i, o, alpha) => slots[i]?.set(o, alpha),
-    setCarModel: (id) => setModel(mine, id),
-    setOpponentModel: (i, id) => { const x = slots[i]; if (x) setModel(x.rig, id) },
+    setCarModel: (id, paint) => setModel(mine, id, paint),
+    setOpponentModel: (i, id, paint) => { const x = slots[i]; if (x) setModel(x.rig, id, paint) },
     resize,
     dispose,
   }
