@@ -41,11 +41,12 @@ beforeEach(() => {
 })
 
 describe('buildShortcuts', () => {
-  test('순서: 데일리 게임들 → 대전 → 대회 → 자유 플레이 게임들 (데일리+자유 게임은 두 번)', () => {
+  test('순서: 데일리 게임들 → 대전 → 멀티 → 대회 → 자유 플레이 게임들 (데일리+자유 게임은 두 번)', () => {
     const list = buildShortcuts([m('wya', BOTH), m('ball', FREE), m('rider', FREE)], false)
     expect(list.map((s) => [s.label, s.to, s.badge])).toEqual([
       ['데일리 이름-wya', '/play/wya/daily', 'daily'],
       ['대전', '/duel', 'duels'],
+      ['멀티', '/multi', null],
       ['대회', '/contests', 'contests'],
       ['이름-wya', '/play/wya/free', null],
       ['이름-ball', '/play/ball/free', null],
@@ -63,7 +64,7 @@ describe('buildShortcuts', () => {
 
   test('모드가 모두 false인 모듈(지속형·대전)은 버튼을 만들지 않는다', () => {
     const list = buildShortcuts([m('fishing', NONE, { category: 'world' }), m('yacht', NONE, { category: 'duel' })], false)
-    expect(list.map((s) => s.key)).toEqual(['duel', 'contests'])
+    expect(list.map((s) => s.key)).toEqual(['duel', 'multi', 'contests'])
   })
 })
 

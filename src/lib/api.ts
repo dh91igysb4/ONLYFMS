@@ -216,6 +216,72 @@ export async function duel<T = DuelView>(body: Record<string, unknown>): Promise
   return (await callFunction('duel', body)) as T
 }
 
+/** 멀티 방 응답 (supabase/functions/multi/handler.ts buildView). 판 상태는 로직 view만 온다 */
+export type MultiMember = { id: string; handle: string | null; ready: boolean; host: boolean }
+export type MultiRoundView = {
+  id: string
+  round_no: number
+  status: 'active' | 'finished' | 'void'
+  stake: number
+  options: Record<string, string>
+  logic_version: number
+  /** 서버 시각(ms) */
+  start_at: number
+  deadline: number
+  my_seat: number | null
+  reported: number[]
+  view: unknown
+  /** 좌석 순서. ticks: 완주 틱(미완주·진행 중 null), gold: 끝난 판에서 받은 JWD(지급 + 환불) */
+  players: { id: string; handle: string | null; ticks: number | null; gold: number }[]
+}
+export type MultiRoomView = {
+  room: {
+    id: string
+    game_id: string
+    /** 초대 코드(멤버에게만) */
+    code: string | null
+    host: string | null
+    visibility: 'public' | 'invite'
+    options: Record<string, string>
+    stake: number
+    status: 'lobby' | 'racing' | 'closed'
+    round_no: number
+    max_players: number
+  }
+  members: MultiMember[]
+  member: boolean
+  round: MultiRoundView | null
+  server_now: number
+}
+export type MultiRoomItem = {
+  id: string; game_id: string; stake: number; status: string; options: Record<string, string>
+  host: string | null; count: number; max_players: number
+}
+export type MultiList = { rooms: MultiRoomItem[]; my_room: string | null }
+
+export async function multi<T = MultiRoomView>(body: Record<string, unknown>): Promise<T> {
+  return (await callFunction('multi', body)) as T
+}
+
+const MULTI_MESSAGES: Record<string, string> = {
+  room_not_found: '없는 방이에요',
+  room_full: '방이 꽉 찼어요',
+  not_host: '방장만 할 수 있어요',
+  not_ready: '방장을 포함해 2명 이상 준비해야 시작할 수 있어요',
+  bad_state: '지금은 할 수 없어요',
+  not_member: '방에 들어와 있지 않아요',
+  not_player: '이 판에 참가하지 않았어요',
+  init_failed: '판을 준비하지 못했어요. 잠시 뒤 다시 해 주세요',
+  version_changed: '규칙이 바뀌어 이 판은 무효가 됐어요',
+  invalid_report: '결과를 보내지 못했어요',
+  stake_mismatch: '판돈이 바뀌었어요. 다시 확인해 주세요',
+  invalid_stake: '판돈을 다시 적어 주세요',
+}
+
+export function multiErrorMessage(code: string): string {
+  return MULTI_MESSAGES[code] ?? errorMessage(code)
+}
+
 /**
  * 지속형(world) 게임의 응답 (supabase/functions/world/handler.ts). result는 방금 행동의 결과, 불러오기에는 null.
  * gold(지갑 잔액)·gold_capped(사이트 하루 상한으로 줄었을 때)는 플랫폼 필드로,

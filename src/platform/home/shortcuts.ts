@@ -20,6 +20,7 @@ export function buildShortcuts(mods: { manifest: Manifest }[], isAdmin: boolean)
     ...visible.filter((m) => m.modes.daily).map((m): Shortcut => (
       { key: `daily:${m.id}`, label: `데일리 ${m.name}`, to: `/play/${m.id}/daily`, badge: 'daily', gameId: m.id })),
     { key: 'duel', label: '대전', to: '/duel', badge: 'duels' },
+    { key: 'multi', label: '멀티', to: '/multi', badge: null },
     { key: 'contests', label: '대회', to: '/contests', badge: 'contests' },
     ...visible.filter((m) => m.modes.free).map((m): Shortcut => (
       { key: `free:${m.id}`, label: m.name, to: `/play/${m.id}/free`, badge: null, gameId: m.id })),
