@@ -20,6 +20,9 @@ const STUCK_TICKS = STUCK_SECONDS * TICK_HZ
  * 도로 가장자리에서 OFF_MARGIN m 넘게 나감, 도로 높이보다 떨어짐, 진행 순서를 건너뛴 다른 구간 도로(지름길 아님)
  */
 export const OFF_COURSE_SECONDS = 0.5
+/** 복귀하면 이만큼 그 자리에 묶인다(마리오카트처럼, 2026-11-30: R 복귀가 너무 유리했다). 자동 복귀도 같다 (s) */
+export const RESPAWN_HOLD_SECONDS = 2
+const HOLD_TICKS = Math.round(RESPAWN_HOLD_SECONDS * TICK_HZ)
 const OFF_TICKS = Math.round(OFF_COURSE_SECONDS * TICK_HZ)
 /** 가장자리 밖 이만큼(m)까지는 잔디로 느려질 뿐 돌아가지 않는다 */
 const OFF_MARGIN = 8
@@ -43,6 +46,8 @@ export type RaceSnapshot = {
   finishTicks: number | null
   /** 코스를 벗어나 곧 돌아갈 참이다 */
   offCourse: boolean
+  /** 복귀해 묶여 있는 남은 시간(s). 묶여 있지 않으면 null */
+  respawn: number | null
 }
 
 export type Race = {
@@ -63,6 +68,8 @@ export type Race = {
   prevPose: Pose
   /** 코스를 벗어난 틱 수 */
   offTicks: number
+  /** 복귀해 묶여 있는 남은 틱 */
+  hold: number
 }
 
 function poseAt(c: Course, i: number) {
@@ -79,7 +86,7 @@ export function createRace(R: Rapier, course: string | Course, spec?: CarSpec): 
   return {
     prevPose: { pos: s0.pos, quat: s0.quat },
     pw, course: c, car, elapsed: 0, acc: 0, nitro: NITRO_START,
-    progressIndex: 0, lastCheckpoint: 0, stuck: 0, resetRequested: false, finishTicks: null, offTicks: 0,
+    progressIndex: 0, lastCheckpoint: 0, stuck: 0, resetRequested: false, finishTicks: null, offTicks: 0, hold: 0,
   }
 }
 
@@ -96,6 +103,8 @@ function respawn(race: Race): void {
   race.offTicks = 0
   const s = carState(race.car)
   race.prevPose = { pos: s.pos, quat: s.quat }
+  // 출발 뒤에만 묶는다(카운트다운 중 떨어진 차는 바로 다시 선다)
+  if (race.elapsed >= COUNTDOWN_TICKS && race.finishTicks === null) race.hold = HOLD_TICKS
 }
 
 function finite(s: CarState): boolean {
@@ -107,10 +116,18 @@ function step(race: Race, input: Controls): void {
   const done = race.finishTicks !== null
   if (race.resetRequested && started && !done) {
     race.resetRequested = false
-    respawn(race)
+    // 묶여 있는 동안 또 누르면 무시한다
+    if (race.hold === 0) respawn(race)
   }
-  // 카운트다운 중에는 묶어 두고, 도착 뒤에는 서서히 멈춘다
-  const c: Controls = !started ? NO_CONTROLS : done ? { ...NO_CONTROLS, brake: 0.5 } : input
+  // 복귀 뒤 묶임: 그 자리에 세워 두고 입력을 받지 않는다
+  if (race.hold > 0) {
+    race.hold--
+    const p = carState(race.car)
+    resetCar(race.car, { pos: p.pos, yaw: Math.atan2(2 * (p.quat.x * p.quat.z + p.quat.w * p.quat.y), 1 - 2 * (p.quat.x * p.quat.x + p.quat.y * p.quat.y)) })
+  }
+  const held = race.hold > 0
+  // 카운트다운 중·복귀 묶임에는 묶어 두고, 도착 뒤에는 서서히 멈춘다
+  const c: Controls = !started || held ? NO_CONTROLS : done ? { ...NO_CONTROLS, brake: 0.5 } : input
   const before = carState(race.car)
   race.prevPose = { pos: before.pos, quat: before.quat }
   // 니트로는 출발 뒤부터만 쓰고 차오른다(자동 충전 대기는 출발 순간부터 센다)
@@ -181,6 +198,7 @@ export function snapshot(race: Race): RaceSnapshot {
     progress,
     finishTicks: race.finishTicks,
     offCourse: race.offTicks > 0,
+    respawn: race.hold > 0 ? race.hold / TICK_HZ : null,
   }
 }
 

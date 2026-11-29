@@ -519,7 +519,8 @@ function RaceHud({ snap, course = null, opps = [] }: {
       {course?.centerline?.length ? <MiniMap course={course} me={snap.car.pos} opps={opps} /> : null}
       {snap.countdown !== null && <p key={snap.countdown} className="dr-countdown" data-testid="racer-countdown">{snap.countdown}</p>}
       {level > 0 && <p className={`dr-turbo dr-turbo-${level}`} data-testid="racer-turbo">터보 {level}</p>}
-      {snap.offCourse && <p className="dr-offcourse" role="status">코스로 돌아가요</p>}
+      {snap.offCourse && !snap.respawn && <p className="dr-offcourse" role="status">코스로 돌아가요</p>}
+      {snap.respawn ? <p className="dr-offcourse" role="status" data-testid="racer-respawn">복귀 중 {snap.respawn.toFixed(1)}</p> : null}
     </>
   )
 }

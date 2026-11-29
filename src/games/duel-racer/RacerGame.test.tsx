@@ -579,6 +579,15 @@ test('HUD shows the mini-turbo level while drifting and a notice when off the co
   expect(screen.getByText('코스로 돌아가요')).toBeTruthy()
 })
 
+test('HUD shows the respawn hold', async () => {
+  h.snap = { ...baseSnap(), tick: 100, countdown: null, respawn: 1.25 }
+  mount()
+  await loaded()
+  await start()
+  await frame()
+  expect(screen.getByTestId('racer-respawn').textContent).toBe('복귀 중 1.3')
+})
+
 test('help mentions Space drift', async () => {
   mount()
   await loaded()
