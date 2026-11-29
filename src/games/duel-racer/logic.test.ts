@@ -125,5 +125,6 @@ test('manifest turnSeconds is the single MATCH_SECONDS choice and realtime.start
   // v4(2026-11-29): 차 고르기·hello에 차, 고난도 맵 추가 — 옛 화면과 대국하지 않게
   // v5(2026-11-29): 드리프트·잔디·벽 없는 맵·코스 이탈 복귀·차 평준화 — 물리가 달라 옛 화면과 대국하지 않게
   // v6(2026-11-29): 최고속 190km/h·맵 원래 길이·시간 제한 없음(15분 안전 상한)·드리프트 손질
-  expect(logic.version).toBe(6)
+  // v7(2026-11-29): 드리프트 시작이 끊김 없이(물리 점프 없앰), 터보 세기 조정
+  expect(logic.version).toBe(7)
 })
