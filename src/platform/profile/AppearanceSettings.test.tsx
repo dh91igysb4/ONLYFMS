@@ -85,11 +85,22 @@ test('error_shows_above_choices', async () => {
   expect(alert.compareDocumentPosition(firstFieldset) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
-test('logo_switch_saves_on_device_only', () => {
+test('logo_switch_applies_and_saves_to_account', async () => {
+  rpcMock.mockResolvedValue(null)
   render(<AppearanceSettings />)
   expect(radio('기본').checked).toBe(true)
   fireEvent.click(radio('숨김'))
   expect(radio('숨김').checked).toBe(true)
   expect(getBrandMode()).toBe('hidden')
-  expect(rpcMock).not.toHaveBeenCalled()
+  expect(rpcMock).toHaveBeenCalledWith('set_brand_mode', { p_mode: 'hidden' })
+  await waitFor(() => expect(refreshMock).toHaveBeenCalled())
+})
+
+test('logo_switch_failure_reverts', async () => {
+  rpcMock.mockRejectedValue(new ApiError('appearance_invalid', 400))
+  render(<AppearanceSettings />)
+  fireEvent.click(radio('조재원'))
+  expect((await screen.findByRole('alert')).textContent).toBe('화면 설정 값이 올바르지 않아요')
+  expect(radio('기본').checked).toBe(true)
+  expect(getBrandMode()).toBe('all')
 })

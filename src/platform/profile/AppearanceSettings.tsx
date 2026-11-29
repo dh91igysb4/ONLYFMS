@@ -6,6 +6,7 @@ import type { Appearance } from '../../app/palettes.ts'
 import { applyAppearance, resolveMode } from '../../app/appearance.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { BRAND_MODES, BRAND_MODE_LABEL, brandModeSnapshot, setBrandMode, subscribeBrandMode } from '../layout/brandMode.ts'
+import type { BrandMode } from '../layout/brandMode.ts'
 
 /** 여러 칸 스위치(theme.css .switch). 보기에는 알약 스위치, 속은 같은 name의 라디오 */
 function Switch<T extends string>({ name, options, labels, value, disabled, onChange }: {
@@ -45,6 +46,24 @@ export function AppearanceSettings() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const brandMode = useSyncExternalStore(subscribeBrandMode, brandModeSnapshot, () => 'all' as const)
+  const [brandSaving, setBrandSaving] = useState(false)
+
+  // 로고 표시 방식: 헤더에 먼저 반영하고 계정에 저장, 실패하면 되돌린다
+  async function changeBrand(next: BrandMode) {
+    const prev = brandMode
+    setBrandMode(next)
+    setError(null)
+    setBrandSaving(true)
+    try {
+      await rpc('set_brand_mode', { p_mode: next })
+      await refresh()
+    } catch (e) {
+      setBrandMode(prev)
+      setError(errorMessage(e instanceof ApiError ? e.code : 'network'))
+    } finally {
+      setBrandSaving(false)
+    }
+  }
 
   const mode = resolveMode(isAppearance(appearance) ? appearance : 'dark')
 
@@ -84,8 +103,8 @@ export function AppearanceSettings() {
 
       <fieldset className="field">
         <legend style={{ fontWeight: 700 }}>로고 표시</legend>
-        <Switch name="brand" options={BRAND_MODES} labels={BRAND_MODE_LABEL} value={brandMode} onChange={setBrandMode} />
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>이 기기에만 저장돼요.</p>
+        <Switch name="brand" options={BRAND_MODES} labels={BRAND_MODE_LABEL} value={brandMode}
+          disabled={brandSaving} onChange={changeBrand} />
       </fieldset>
 
       <fieldset className="field">
