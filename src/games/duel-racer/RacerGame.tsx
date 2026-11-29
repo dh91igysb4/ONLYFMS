@@ -573,6 +573,8 @@ function BoardLine({ course, board }: { course: string; board?: { course: string
 const LOAD_ERROR = '이 브라우저에서는 레이스를 열 수 없어요'
 /** 그릴 상대 차 칸 수(render/scene.ts OPP_MAX와 같다. scene은 레이스 화면에서만 불러오므로 값을 따로 둔다) */
 const OPP_SLOTS = 5
+/** 추격 부스트 가득일 때 최고 속도 증가(km/h, physics/car.ts DRAFT_SPEED 4m/s) */
+const DRAFT_KMH = 14
 /** 이름표를 보이는 최대 거리(m) */
 const TAG_MAX_DIST = 160
 /** 상대 차를 그리는 데 쓰는 HUD 갱신 간격과 같은 주기로 연결 상태도 읽는다 */
@@ -811,7 +813,7 @@ function MatchGame(props: MatchProps) {
                 <span className="dr-map">{COURSE_NAMES[course]}</span>
                 {hud?.link === 'relay' && <span className="dr-warn">연결이 느려요</span>}
               </div>
-              {view.draft > 0.3 && view.phase === 'racing' && <p className="dr-draft" data-testid="racer-draft">슬립스트림</p>}
+              {view.draft > 0.1 && view.phase === 'racing' && <p className="dr-draft" data-testid="racer-draft">추격 부스트 +{Math.round(view.draft * DRAFT_KMH)}km/h</p>}
               {!view.heard && (view.phase === 'waiting' || view.phase === 'countdown') && (
                 <p className="dr-wait" role="status">다른 사람 기다리는 중</p>
               )}

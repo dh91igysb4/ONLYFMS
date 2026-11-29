@@ -61,7 +61,7 @@ export type Car = {
   airT: number
   /** 미니 터보 남은 시간(s) */
   boostLeft: number
-  /** 슬립스트림 0..1(대국 세션이 틱마다 정한다, draft.ts) */
+  /** 추격 부스트 0..1(대국 세션이 틱마다 정한다, catchup.ts) */
   draft: number
   /** 드리프트를 시작할 때의 yaw 각속도(로컬 y): 여기서 드리프트 회전으로 이어 간다 */
   driftY0: number
@@ -126,11 +126,13 @@ const AIR_HOLD_DAMP = 3
 const AIR_HOLD_LEVEL = 4
 /** 공중 방향(A/D)·기울기(W/S) 각속도 (rad/s)와 추종 강도 */
 export const AIR_YAW_RATE = 2.0
-/** 공중 이동 가속(m/s², 차 방향 기준 수평). 점프 1초에 옆으로 약 3m(2026-11-30 사용자 요청: 기울기 + 이동) */
-export const AIR_PUSH = 6
-/** 슬립스트림 최고 속도 증가(m/s, 약 14km/h). draft 0..1에 비례 */
+/** 공중 가감속(m/s², 차 방향 앞뒤). 가속·브레이크(2026-11-30) */
+export const AIR_PUSH = 10
+/** 공중 방향 전환(rad/s): A/D로 차 머리와 나아가는 방향을 함께 돌린다(속력은 그대로). 1초에 약 70° */
+export const AIR_TURN_RATE = 1.2
+/** 추격 부스트 최고 속도 증가(m/s, 가득일 때 약 14km/h). draft 0..1에 비례(catchup.ts) */
 export const DRAFT_SPEED = 4
-/** 슬립스트림 추가 가속(m/s²) */
+/** 추격 부스트 추가 가속(m/s²) */
 const DRAFT_ACCEL = 2
 export const AIR_PITCH_RATE = 2.0
 const AIR_GAIN = 10
@@ -305,7 +307,7 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
   if (turbo) vmax = Math.max(vmax, spec.top + driftTune.turboBonus)
   // 잔디: 터보가 아니면 최고 속도를 낮춘다(니트로로도 넘지 못한다)
   else if (s.offroad) vmax = Math.min(vmax, spec.top * OFFROAD_SPEED)
-  // 슬립스트림(잔디 위에서는 없다)
+  // 추격 부스트(잔디 위에서는 없다)
   if (!s.offroad) vmax += DRAFT_SPEED * car.draft
   const K_ACCEL = Math.LN10 / spec.accel
   const v = s.speed
@@ -385,7 +387,7 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
     if (s.offroad && !turbo && v > vmax) a = Math.min(a, -OFFROAD_DECEL)
     // 미니 터보: 브레이크를 밟지 않으면 엔진 힘 위에 더 밀어 준다(올린 최고 속도까지)
     if (turbo && c.brake === 0 && v < vmax) a = Math.max(a, 0) + driftTune.turboAccel
-    // 슬립스트림: 앞차 바람막이로 조금 더 밀린다
+    // 추격 부스트: 1등과 멀수록 조금 더 밀린다
     if (car.draft > 0 && c.throttle > 0 && v < vmax) a += DRAFT_ACCEL * car.draft
     body.applyImpulse(scale(fwd, m * a * dt), true)
 
@@ -437,23 +439,30 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
         ? (c.pitch * AIR_PITCH_RATE - lw.x) * AIR_GAIN * 2080 * dt
         : (-lw.x * AIR_HOLD_DAMP + (car.air.pitched ? 0 : level.x * AIR_HOLD_LEVEL)) * 2080 * dt,
       // 방향은 손을 떼면 바로 멈춘다. 드리프트 점프 중에는 돌던 대로 둔다
-      y: (car.drift ? 0 : c.yaw !== 0 ? -c.yaw * AIR_YAW_RATE - lw.y : -lw.y) * AIR_GAIN * 2336 * dt,
+      y: (car.drift ? 0 : c.yaw !== 0 ? -c.yaw * AIR_YAW_RATE - lw.y : (c.airX ?? 0) !== 0 ? -(c.airX ?? 0) * AIR_TURN_RATE - lw.y : -lw.y) * AIR_GAIN * 2336 * dt,
       z: (-lw.z * AIR_HOLD_DAMP + level.z * AIR_HOLD_LEVEL) * 900 * dt,
     }
     body.applyTorqueImpulse(rot(q, tl), true)
-    // 이동: 차 방향 기준 수평으로 민다(앞으로는 최고 속도까지만)
+    // 방향 전환: 나아가는 방향(수평 속도)을 머리와 같은 빠르기로 돌린다(속력은 그대로)
     const ax = c.airX ?? 0
+    if (ax !== 0 && !car.drift) {
+      const ang = -ax * AIR_TURN_RATE * dt
+      const vn = body.linvel()
+      const cs = Math.cos(ang)
+      const sn = Math.sin(ang)
+      // heading = atan2(x, z): (x, z)를 ang만큼 돌린다
+      body.setLinvel({ x: vn.x * cs + vn.z * sn, y: vn.y, z: -vn.x * sn + vn.z * cs }, true)
+    }
+    // 가감속: 차 앞 방향(수평)으로 민다(앞으로는 최고 속도까지만)
     const az = c.airZ ?? 0
-    if (ax !== 0 || az !== 0) {
+    if (az !== 0) {
       const f = rot(q, { x: 0, y: 0, z: 1 })
       const fl = Math.hypot(f.x, f.z) || 1
       const hf = { x: f.x / fl, z: f.z / fl }
-      // 오른쪽 = 앞 × 위 = (-f.z, 0, f.x) … 앞 (sin h, cos h)에서 오른쪽은 (-cos h, sin h)
-      const hr = { x: -hf.z, z: hf.x }
       const along = s.vel.x * hf.x + s.vel.z * hf.z
-      const pushF = az > 0 && along >= car.spec.top ? 0 : az
-      const k = AIR_PUSH * m * dt
-      body.applyImpulse({ x: (hr.x * ax + hf.x * pushF) * k, y: 0, z: (hr.z * ax + hf.z * pushF) * k }, true)
+      const push = az > 0 && along >= car.spec.top ? 0 : az < 0 && along <= 0 ? 0 : az
+      const k = AIR_PUSH * m * dt * push
+      body.applyImpulse({ x: hf.x * k, y: 0, z: hf.z * k }, true)
     }
   }
 

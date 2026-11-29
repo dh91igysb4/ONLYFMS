@@ -9,7 +9,7 @@ import { sideAt } from './course/road.ts'
 import type { Course } from './course/types.ts'
 import { logic, type RacerReport } from './logic.ts'
 import { decode, encode } from './net/codec.ts'
-import { inDraft } from './draft.ts'
+import { catchUp } from './catchup.ts'
 import { paintIndex, paintOf, type PaintId } from './render/paint.ts'
 import { carState, resetCar } from './physics/car.ts'
 import type { Controls } from './physics/controls.ts'
@@ -32,9 +32,8 @@ const GLIDE_SNAP = 5
 /** 상대 앞바퀴 각 어림: 축거(m)와 최대 각(rad) */
 const WHEELBASE_VIS = 2.6
 const STEER_VIS_MAX = 0.5
-/** 슬립스트림이 차오르는·빠지는 데 걸리는 시간(s) */
-const DRAFT_BUILD = 0.6
-const DRAFT_FADE = 0.3
+/** 추격 부스트가 목표값으로 따라가는 시간(s): 순위가 바뀌어도 툭 끊기지 않게 */
+const DRAFT_EASE = 1
 
 /** 출발 칸: 한 줄로 옆에 선다. 칸 사이(m), 도로 가장자리에서 남길 여유(m) */
 const GRID_GAP = 6
@@ -88,6 +87,8 @@ export type Peer = {
   glideFor: StatePacketRef
   /** 코스에서 위치를 찾을 때 쓰는 단서(그 상대 쪽 진행 점) */
   hint: number
+  /** 마지막으로 잰 진행도(0..1, 모르면 null). 추격 부스트가 쓴다 */
+  progress: number | null
 }
 
 export type MatchSession = {
@@ -136,7 +137,7 @@ export function createMatch(R: Rapier, opts: MatchOpts): MatchSession {
     if (seat === opts.mySeat) continue
     peers.set(seat, {
       seat, opp: createOpponent(race.pw), version: null, car: null, paint: 'stock', heard: false, finish: undefined, view: null,
-      glide: { x: 0, y: 0, z: 0 }, glideFor: null, hint: 0,
+      glide: { x: 0, y: 0, z: 0 }, glideFor: null, hint: 0, progress: null,
     })
   }
   const s: MatchSession = {
@@ -273,18 +274,24 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
   }
 }
 
-/** 앞차 뒤에 붙어 있으면 슬립스트림을 채운다(떨어지면 빠르게 빠진다). 소식이 끊긴 유령은 치지 않는다 */
+/** 추격 부스트: 1등(코스를 따라 가장 앞선 사람)보다 뒤처진 거리에 비례(catchup.ts). 출발 전·도착 뒤에는 없다 */
 function updateDraft(s: MatchSession): void {
-  const st = carState(s.race.car)
-  const q = st.quat
-  const fwd = { x: 2 * (q.x * q.z + q.w * q.y), y: 0, z: 1 - 2 * (q.x * q.x + q.y * q.y) }
-  const others = [...s.peers.values()].filter((p) => p.view?.fresh).map((p) => {
-    const o = p.view!.pose.quat
-    return { pos: p.view!.pose.pos, fwd: { x: 2 * (o.x * o.z + o.w * o.y), y: 0, z: 1 - 2 * (o.x * o.x + o.y * o.y) } }
-  })
-  const on = st.grounded && s.race.elapsed > COUNTDOWN_TICKS && inDraft({ pos: st.pos, fwd, speed: st.speed }, others)
   const car = s.race.car
-  car.draft = on ? Math.min(1, car.draft + 1 / (DRAFT_BUILD * TICK_HZ)) : Math.max(0, car.draft - 1 / (DRAFT_FADE * TICK_HZ))
+  let target = 0
+  if (s.race.elapsed > COUNTDOWN_TICKS && s.myFinish === undefined) {
+    const c = s.race.course
+    const arc = arcLength(c)
+    const total = arc[c.finish]
+    const mine = arc[s.race.progressIndex]
+    let lead = mine
+    for (const p of s.peers.values()) {
+      const d = typeof p.finish === 'number' ? total : p.progress !== null ? p.progress * total : null
+      if (d !== null && d > lead) lead = d
+    }
+    target = catchUp(lead - mine)
+  }
+  car.draft += (target - car.draft) * Math.min(1, 1 / (DRAFT_EASE * TICK_HZ))
+  if (car.draft < 1e-3) car.draft = 0
 }
 
 /**
@@ -341,7 +348,7 @@ export type MatchView = {
   heard: boolean
   myFinish: number | null | undefined
   alpha: number
-  /** 슬립스트림 0..1 */
+  /** 추격 부스트 0..1(1등과 거리 비례) */
   draft: number
 }
 
@@ -359,13 +366,13 @@ export function matchView(s: MatchSession): MatchView {
 }
 
 function progressOf(s: MatchSession, p: Peer): number | null {
-  if (typeof p.finish === 'number') return 1
-  if (!p.view) return null
+  if (typeof p.finish === 'number') return (p.progress = 1)
+  if (!p.view) return p.progress
   const c = s.race.course
   const arc = arcLength(c)
   const q = progressAt(c, p.view.pose.pos, p.hint)
   p.hint = q.index
-  return Math.min(1, Math.max(0, arc[q.index] / arc[c.finish]))
+  return (p.progress = Math.min(1, Math.max(0, arc[q.index] / arc[c.finish])))
 }
 
 /** 나보다 앞선 상대 수 + 1. 비교할 수 있는 상대가 하나도 없으면 null */

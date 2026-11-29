@@ -5,7 +5,6 @@ import type { RacerReport } from './logic.ts'
 import { createMatch, disposeMatch, matchView, setMatchCar, setMatchPaint, stepMatch, type LinkLike, type MatchSession, type MatchView } from './match.ts'
 import { decode, encode } from './net/codec.ts'
 import { NO_CONTROLS, type Controls } from './physics/controls.ts'
-import { resetCar } from './physics/car.ts'
 import { loadRapier, type Rapier } from './physics/rapier.ts'
 import { COUNTDOWN_TICKS, snapshot } from './race.ts'
 
@@ -270,24 +269,16 @@ test('3 players: every report sees the others, rank among 3, a seat each on the 
   for (const m of ms) disposeMatch(m)
 })
 
-test('slipstream: the car right behind fills its draft and gains on the leader', () => {
+test('catch-up boost: whoever is far behind the leader gets a boost in proportion; the leader gets none', () => {
   const ls = links(2)
-  const course = flatCourse(2000)
+  const course = flatCourse(3000)
   const a = createMatch(R, { mySeat: 0, seats: 2, startAt: START, link: ls[0], report: () => {}, course, car: 'bx300' })
   const b = createMatch(R, { mySeat: 1, seats: 2, startAt: START, link: ls[1], report: () => {}, course, car: 'bx300' })
-  // 같은 줄에 세운다: a를 앞으로 15m, b는 a가 있던 자리(바로 뒤)
-  const pa = snapshot(a.race).car.pos
-  const fwd = a.race.course.start.yaw
-  resetCar(a.race.car, { pos: { x: pa.x + Math.sin(fwd) * 15, y: pa.y, z: pa.z + Math.cos(fwd) * 15 }, yaw: fwd })
-  resetCar(b.race.car, { pos: pa, yaw: fwd })
-  const gap = () => { const p = snapshot(a.race).car.pos, q = snapshot(b.race).car.pos; return Math.hypot(p.x - q.x, p.z - q.z) }
-  // 출발 뒤 몇 초: 둘 다 같은 차로 가속하는 동안 뒤차가 슬립스트림으로 따라붙는다
-  for (let t = START - 100; t <= START + 2000; t += 50) { stepMatch(a, t, GAS); stepMatch(b, t, GAS) }
-  const g0 = gap()
-  for (let t = START + 2050; t <= START + 7000; t += 50) { stepMatch(a, t, GAS); stepMatch(b, t, GAS) }
-  expect(matchView(b).draft).toBeGreaterThan(0.5)
+  // a만 달리고 b는 6초 서 있다가 출발한다(화면은 매 프레임 matchView를 부른다)
+  for (let t = START - 100; t <= START + 6000; t += 50) { stepMatch(a, t, GAS); stepMatch(b, t, NO_CONTROLS); matchView(a); matchView(b) }
+  for (let t = START + 6050; t <= START + 9000; t += 50) { stepMatch(a, t, GAS); stepMatch(b, t, GAS); matchView(a); matchView(b) }
   expect(matchView(a).draft).toBe(0)
-  expect(gap()).toBeLessThan(g0 - 3)
+  expect(matchView(b).draft).toBeGreaterThan(0.5)
   disposeMatch(a)
   disposeMatch(b)
 })

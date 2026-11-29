@@ -3,7 +3,7 @@ import { ACCEL_TIME, CARS, LANDING_ASSIST_MAX_DEG, NITRO_SPEED, TOP_SPEED, type 
 import { flatCourse, grassCourse, rampCourse, walledCourse } from '../course/testCourses.ts'
 import type { Course } from '../course/types.ts'
 import { NO_CONTROLS, type Controls } from './controls.ts'
-import { AIR_PITCH_RATE, AIR_PUSH, AIR_YAW_RATE, DRAFT_SPEED, DRIFT_LEVELS, OFFROAD_SPEED, STEER_YAW_RATE, carState, createCar, stepCar, type Car } from './car.ts'
+import { AIR_PITCH_RATE, AIR_PUSH, AIR_TURN_RATE, AIR_YAW_RATE, DRAFT_SPEED, DRIFT_LEVELS, OFFROAD_SPEED, STEER_YAW_RATE, carState, createCar, stepCar, type Car } from './car.ts'
 import { loadRapier, type Rapier } from './rapier.ts'
 import { createWorld, type PhysWorld } from './world.ts'
 
@@ -256,24 +256,28 @@ test('air pitch input tilts the nose (W = down) at about AIR_PITCH_RATE and the 
   expect(pitchOf(carState(car).quat) - start).toBeLessThan((tilted - start) * 0.8)
 })
 
-test('air move pushes the car sideways and forward/back (기울기 + 이동, 2026-11-30)', () => {
-  const side = (car: ReturnType<typeof toAir>['car']) => {
-    const st = carState(car)
-    const h = headingOf(st.quat)
-    // 오른쪽 = (-cos h, 0, sin h)  (앞 = (sin h, cos h), +x가 왼쪽)
-    return { right: -st.vel.x * Math.cos(h) + st.vel.z * Math.sin(h), fwd: st.vel.x * Math.sin(h) + st.vel.z * Math.cos(h) }
-  }
+test('air A/D turns the travel direction and the car together at about AIR_TURN_RATE, keeping speed (2026-11-30)', () => {
+  const travel = (car: ReturnType<typeof toAir>['car']) => { const v = carState(car).vel; return Math.atan2(v.x, v.z) }
+  const hspeed = (car: ReturnType<typeof toAir>['car']) => { const v = carState(car).vel; return Math.hypot(v.x, v.z) }
   const a = toAir()
-  const b = toAir()
-  const s0 = side(a.car)
-  for (let k = 0; k < 30; k++) { tick(a.w, a.car, { ...GAS, airX: 1 }); tick(b.w, b.car, GAS) }
-  // 0.5초에 옆으로 AIR_PUSH × 0.5 쯤
-  expect(side(a.car).right - side(b.car).right).toBeGreaterThan(AIR_PUSH * 0.5 * 0.7)
-  expect(side(a.car).right - s0.right).toBeLessThan(AIR_PUSH * 0.5 * 1.3)
+  const t0 = travel(a.car)
+  const h0 = headingOf(carState(a.car).quat)
+  const v0 = hspeed(a.car)
+  for (let k = 0; k < 30; k++) tick(a.w, a.car, { ...GAS, airX: 1 })
+  // 오른쪽 = yaw 감소. 0.5초에 AIR_TURN_RATE × 0.5 rad 쯤
+  const dt = t0 - travel(a.car)
+  expect(dt).toBeGreaterThan(AIR_TURN_RATE * 0.5 * 0.7)
+  expect(dt).toBeLessThan(AIR_TURN_RATE * 0.5 * 1.3)
+  expect(h0 - headingOf(carState(a.car).quat)).toBeGreaterThan(AIR_TURN_RATE * 0.5 * 0.6)
+  expect(Math.abs(hspeed(a.car) - v0)).toBeLessThan(v0 * 0.08)
+})
+
+test('air W/S speeds up or slows down by about AIR_PUSH', () => {
+  const fwd = (car: ReturnType<typeof toAir>['car']) => { const v = carState(car).vel; return Math.hypot(v.x, v.z) }
   const c = toAir()
   const d = toAir()
   for (let k = 0; k < 30; k++) { tick(c.w, c.car, { ...GAS, airZ: -1 }); tick(d.w, d.car, GAS) }
-  expect(side(d.car).fwd - side(c.car).fwd).toBeGreaterThan(AIR_PUSH * 0.5 * 0.7)
+  expect(fwd(d.car) - fwd(c.car)).toBeGreaterThan(AIR_PUSH * 0.5 * 0.7)
 })
 
 test('turning in the air changes where the car goes after landing', () => {
@@ -520,7 +524,7 @@ test('drift tuning takes effect live: a stronger turn setting turns faster, rese
   expect(rate()).toBeCloseTo(base, 1)
 })
 
-test('slipstream raises the top speed by about DRAFT_SPEED', () => {
+test('catch-up boost raises the top speed by about DRAFT_SPEED', () => {
   const run = (draft: number) => {
     const w = createWorld(R, flatCourse())
     const car = createCar(w, flatCourse().start)
