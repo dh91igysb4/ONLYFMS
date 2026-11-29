@@ -16,7 +16,7 @@ export const CAR_MASS = 1200
 /** 차체 반 크기 (m). 폭 2m, 길이 4.4m */
 export const CAR_HALF = { x: 1.0, y: 0.6, z: 2.2 } as const
 /** 도로 최소 폭 (m). 차 3~4대가 나란히 (설계 §5.4) */
-export const ROAD_MIN_WIDTH = 10
+export const ROAD_MIN_WIDTH = 20
 /** 착지 보정이 들어가는 최대 기울기 (도) */
 export const LANDING_ASSIST_MAX_DEG = 45
 /** 이만큼 못 움직이면 체크포인트로 복귀 (s) */
@@ -50,8 +50,8 @@ export const COURSE_NAMES: Record<PracticeCourseId, string> = {
 }
 
 // ---- 온라인 대국(2단계, 설계 §6·§7)
-/** 대국 시작(참가) 뒤 출발까지(초) */
-export const START_DELAY_SEC = 5
+/** 대국 시작(참가) 뒤 출발까지(초): 연결 3초 + 카운트다운 5초 */
+export const START_DELAY_SEC = 8
 /** 경주 끝 뒤 결과 보고를 기다리는 시간(초) */
 export const REPORT_GRACE_SEC = 60
 /** 대국 마감(초) = 출발 지연 + 경주 + 보고 유예. manifest turnSeconds의 하나뿐인 선택지 */

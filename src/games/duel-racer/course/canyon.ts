@@ -1,6 +1,6 @@
 // 사막 협곡 (그래픽 개선 2026-11-29): 넓은 땅 높이 도로가 바위 협곡을 굽이쳐 흐른다. 양옆 바위가 벽(부딪힌다),
 // 곧은 길마다 큰 점프대.
-import { edgeBoxes, simpleCourse, type Ctrl } from './build.ts'
+import { edgeBoxes, MAP_SCALE, simpleCourse, widen, type Ctrl } from './build.ts'
 import type { Course } from './types.ts'
 
 const W = 18
@@ -14,8 +14,8 @@ function build(): Course {
   const c = simpleCourse({
     id: 'canyon',
     theme: 'canyon',
-    ctrl: CTRL,
-    targetLength: 3000,
+    ctrl: widen(CTRL),
+    targetLength: 3000 * MAP_SCALE,
     rampAt: [0.5, 5.5, 8.5, 12.5],
     rampPitch: -0.25,
     walls: false,

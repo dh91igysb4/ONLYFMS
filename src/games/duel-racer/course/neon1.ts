@@ -1,7 +1,7 @@
 // 첫 코스 neon-1 (레이싱 설계 §5.4): 도시 위 고가 도로. 도로 밖은 허공이라 떨어지면 체크포인트로 복귀한다.
 // 손으로 찍은 제어점을 Catmull-Rom으로 펴고, 길이를 목표 3,400m(85% 최고속으로 약 80초)에 맞춰 수평으로 늘린다.
 // 점프대 3개(출발 직선, 시케인 뒤 직선, 헤어핀 뒤 넓은 직선), 시케인을 가로지르는 지름길 1개(점프대 + 착지대).
-import { checkpointsOf, idxOfCtrl as idxIn, rampBox, resample, sampleToLength, startOf, type Ctrl } from './build.ts'
+import { checkpointsOf, idxOfCtrl as idxIn, MAP_SCALE, rampBox, resample, sampleToLength, startOf, widen, type Ctrl } from './build.ts'
 import type { Course, CourseBox } from './types.ts'
 
 
@@ -23,11 +23,11 @@ const CTRL: Ctrl[] = [
   [80, 600, 0, 12], [100, 400, 0, 14], [100, 250, 0, 14], [100, 150, 0, 14],
 ]
 
-const TARGET_LENGTH = 3400
+const TARGET_LENGTH = 3400 * MAP_SCALE
 
 // 길이를 목표에 맞춘다(수평 배율 한 번 보정 + 한 번 더 미세 보정)
 function build(): Course {
-  const s = resample(sampleToLength(CTRL, TARGET_LENGTH))
+  const s = resample(sampleToLength(widen(CTRL), TARGET_LENGTH))
   const centerline = s.map((q) => q.p)
   const width = s.map((q) => q.w)
   const bank = s.map(() => 0)
@@ -48,15 +48,15 @@ function build(): Course {
   const uz = dir.z / dl
   const yawAB = Math.atan2(ux, uz)
   // 옆 방향(up × u) 반대쪽으로 3m: 시케인은 +옆으로 휘므로 반대쪽 절반
-  const off = -3
-  const KH = { x: 2.5, y: 0.3, z: 5 }
+  const off = -3 * MAP_SCALE
+  const KH = { x: 2.5 * MAP_SCALE, y: 0.3, z: 5 }
   const KP = -0.21
   const klift = -(KH.y * Math.cos(KP) - KH.z * Math.abs(Math.sin(KP)))
   boxes.push({ kind: 'shortcut', center: { x: A.x + uz * off, y: A.y + klift, z: A.z - ux * off }, half: KH, rot: { pitch: KP, yaw: yawAB, roll: 0 } })
   const from = 0.3
   const to = 0.97
   const mid = (from + to) / 2
-  const PH = { x: 5, y: 0.5, z: (dl * (to - from)) / 2 }
+  const PH = { x: 5 * MAP_SCALE, y: 0.5, z: (dl * (to - from)) / 2 }
   boxes.push({
     kind: 'shortcut',
     center: { x: A.x + ux * dl * mid + uz * off, y: A.y - PH.y, z: A.z + uz * dl * mid - ux * off },

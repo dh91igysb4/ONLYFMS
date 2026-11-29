@@ -1,10 +1,10 @@
 // 산악 헤어핀 (고난도 맵, 2026-11-29 사용자 요청): 좁은 산길이 헤어핀 지그재그·시케인·S자로 쉬지 않고 꺾인다.
-// 긴 직선이 없어 최고 속도를 내기 어렵다. 길이를 늘리지 않는다(굽이 반지름이 곧 난이도).
+// 긴 직선이 없어 최고 속도를 내기 어렵다. 4차선 변경(2026-11-29)으로 경로 전체를 MAP_SCALE배 확대한다(거리·반지름 모두).
 // 경로는 거북이처럼 '직진 m'·'회전(도, 반지름 m)'을 이어 그리고, 8m마다 제어점을 찍는다. 땅 높이 평지, 벽 없이 도로 밖은 잔디(2026-11-29).
-import { simpleCourse, type Ctrl } from './build.ts'
+import { MAP_SCALE, simpleCourse, type Ctrl } from './build.ts'
 import type { Course } from './types.ts'
 
-const W = 10.5
+const W = 10.5 * MAP_SCALE
 /** 직진 [m] 또는 회전 [도(+ 왼쪽), 반지름 m] */
 type Step = ['S', number] | ['T', number, number]
 
@@ -33,15 +33,16 @@ function trace(): Ctrl[] {
   const STEP = 8
   for (const st of PATH) {
     if (st[0] === 'S') {
-      const n = Math.max(1, Math.round(st[1] / STEP))
+      const len = st[1] * MAP_SCALE
+      const n = Math.max(1, Math.round(len / STEP))
       for (let k = 0; k < n; k++) {
-        x += Math.sin(h) * (st[1] / n)
-        z += Math.cos(h) * (st[1] / n)
+        x += Math.sin(h) * (len / n)
+        z += Math.cos(h) * (len / n)
         push()
       }
     } else {
       const ang = (st[1] * Math.PI) / 180
-      const arc = Math.abs(ang) * st[2]
+      const arc = Math.abs(ang) * st[2] * MAP_SCALE
       const n = Math.max(2, Math.round(arc / STEP))
       for (let k = 0; k < n; k++) {
         h += ang / n

@@ -1,6 +1,6 @@
 // 해안 산길 (그래픽 개선 2026-11-29): 바닷가에서 30m 언덕까지 오르내리는 고가 와인딩. 연속 S자와 되돌아 꺾는 굽이,
 // 양옆 가드레일(낮은 벽). 도로 밖은 바다라 떨어지면 복귀한다.
-import { simpleCourse, type Ctrl } from './build.ts'
+import { MAP_SCALE, simpleCourse, widen, type Ctrl } from './build.ts'
 import type { Course } from './types.ts'
 
 const CTRL: Ctrl[] = [
@@ -10,4 +10,4 @@ const CTRL: Ctrl[] = [
   [880, 40, 0, 13], [1000, 100, 0, 13], [1050, 250, 0, 13],
 ]
 
-export const coast: Course = simpleCourse({ id: 'coast', theme: 'coast', ctrl: CTRL, targetLength: 3000, walls: false })
+export const coast: Course = simpleCourse({ id: 'coast', theme: 'coast', ctrl: widen(CTRL), targetLength: 3000 * MAP_SCALE, walls: false })
