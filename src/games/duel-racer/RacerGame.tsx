@@ -100,8 +100,13 @@ function useDrive(onExit: () => void, reset: () => void): Drive {
 }
 
 function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' }>) {
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [phase, setPhase] = useState<'loading' | 'error' | 'ready'>('loading')
+  // 메뉴(맵·차 색 고르기) → 레이스 시작을 누르면 카운트다운(사용자 요청 2026-11-29)
+  const [stage, setStage] = useState<'menu' | 'race'>('menu')
+  const stageRef = useRef(stage)
+  stageRef.current = stage
   const [hud, setHud] = useState<RaceSnapshot | null>(null)
   const [best, setBest] = useState<number | null>(null)
   const [round, setRound] = useState(0)
@@ -109,7 +114,6 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
   const [touch] = useState(isTouchDevice)
   const raceRef = useRef<{ mod: RaceMod; race: Race } | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
-  const linesRef = useRef<HTMLDivElement | null>(null)
   const chooseCourse = useCallback((id: CourseId) => {
     savePracticeCourse(id)
     setBest(null)
@@ -121,8 +125,9 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
     if (r) r.mod.requestReset(r.race)
   }, [])
   const { keys, airKeys, airborneRef, press, release } = useDrive(onExit, reset)
+  useExitFullscreenOnUnmount(rootRef)
 
-  // 불러오기 → 레이스·장면 만들기 → rAF 루프. round가 바뀌면(다시 달리기) 새로.
+  // 불러오기 → 레이스·장면 만들기 → rAF 루프. round·맵이 바뀌면 새로. 메뉴에서는 차를 세워 둔 채 그리기만 한다
   useEffect(() => {
     let alive = true
     let raf = 0
@@ -162,21 +167,23 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
       }
       fit()
       window.addEventListener('resize', fit)
+      document.addEventListener('fullscreenchange', fit)
       const loop = (t: number) => {
         if (!alive) return
         const r = raceRef.current
         if (!r) return
-        // 연습은 프레임당 250ms까지만 흘린다(숨긴 탭은 멈춤). 2단계 대국은 서버 시각 경과로 따라잡을 것(설계 §6.3)
-        const ms = lastT === null ? 0 : Math.min(250, t - lastT) || 0
+        // 연습은 프레임당 250ms까지만 흘린다(숨긴 탭은 멈춤). 메뉴에서는 흘리지 않는다
+        const ms = lastT === null || stageRef.current !== 'race' ? 0 : Math.min(250, t - lastT) || 0
         lastT = t
-        // 공중이면 방향키가 차 방향·기울기를 조절한다
-        const airborne = !mod.snapshot(r.race).car.grounded
-        if (!airborne) airKeys.current.clear()
-        airborneRef.current = airborne
-        mod.advance(r.race, ms, controlsFrom(keys.current, airborne, airKeys.current))
+        if (stageRef.current === 'race') {
+          // 공중이면 방향키가 차 방향·기울기를 조절한다
+          const airborne = !mod.snapshot(r.race).car.grounded
+          if (!airborne) airKeys.current.clear()
+          airborneRef.current = airborne
+          mod.advance(r.race, ms, controlsFrom(keys.current, airborne, airKeys.current))
+        }
         const snap = mod.snapshot(r.race)
         scene?.draw(snap, r.race.acc ?? 0)
-        if (linesRef.current) linesRef.current.style.opacity = String(speedLineOpacity(snap))
         if (snap.finishTicks !== null && !finished) {
           finished = true
           setBest((b) => (b === null ? snap.finishTicks : Math.min(b, snap.finishTicks!)))
@@ -188,7 +195,10 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
         raf = requestAnimationFrame(loop)
       }
       raf = requestAnimationFrame(loop)
-      cleanupResize = () => window.removeEventListener('resize', fit)
+      cleanupResize = () => {
+        window.removeEventListener('resize', fit)
+        document.removeEventListener('fullscreenchange', fit)
+      }
     })()
     let cleanupResize = () => {}
     return () => {
@@ -203,20 +213,39 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
     }
   }, [round, course])
 
+  const startRace = useCallback(() => {
+    keys.current.clear()
+    setStage('race')
+    enterFullscreen(rootRef.current)
+  }, [])
   const again = useCallback(() => {
     keys.current.clear()
     setPhase('loading')
+    setStage('race')
     setRound((n) => n + 1)
   }, [])
+  const toMenu = useCallback(() => {
+    keys.current.clear()
+    setPhase('loading')
+    setStage('menu')
+    setRound((n) => n + 1)
+  }, [])
+  // 메뉴에서 Enter로 시작
+  useEffect(() => {
+    if (stage !== 'menu' || phase !== 'ready') return
+    const onKey = (e: KeyboardEvent) => { if (e.code === 'Enter') startRace() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [stage, phase, startRace])
 
   const snap = hud
   const finishedTicks = snap?.finishTicks ?? null
+  const racing = phase === 'ready' && stage === 'race'
 
   return (
-    <div className={touch ? 'dr dr-touch' : 'dr'}>
+    <div ref={rootRef} className={touch ? 'dr dr-touch' : 'dr'}>
       <div className="dr-stage">
         <canvas ref={canvasRef} className="dr-canvas" aria-label="레이스 화면" />
-        <div ref={linesRef} className="dr-speedlines" aria-hidden="true" />
         {phase === 'loading' && <p className="dr-overlay" role="status">불러오는 중…</p>}
         {phase === 'error' && (
           <div className="dr-overlay" role="alert">
@@ -224,15 +253,20 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
             <button type="button" className="btn btn-primary" onClick={onExit}>나가기</button>
           </div>
         )}
-        {phase === 'ready' && snap && (
+        {phase === 'ready' && stage === 'menu' && (
+          <div className="dr-menu">
+            <p className="dr-menu-title">레이싱 연습</p>
+            <CoursePicker value={course} onChange={chooseCourse} />
+            <ColorPicker value={color} onChange={setColor} />
+            <div className="dr-menu-actions">
+              <button type="button" className="btn btn-primary dr-start" onClick={startRace}>레이스 시작</button>
+              <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
+            </div>
+          </div>
+        )}
+        {racing && snap && (
           <>
             <RaceHud snap={snap} />
-            {(snap.countdown !== null || finishedTicks !== null) && (
-              <>
-                <CoursePicker value={course} onChange={chooseCourse} />
-                <ColorPicker value={color} onChange={setColor} />
-              </>
-            )}
             {finishedTicks !== null && (
               <div className="dr-overlay dr-result" role="status">
                 <p className="dr-result-title">완주</p>
@@ -240,19 +274,22 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
                 {best !== null && <p className="dr-result-best">이번 최고 <span data-testid="racer-result-best">{formatTicks(best)}</span></p>}
                 <div className="dr-result-actions">
                   <button type="button" className="btn btn-primary" onClick={again}>다시 달리기</button>
+                  <button type="button" className="btn btn-ghost" onClick={toMenu}>메뉴로</button>
                   <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
                 </div>
               </div>
             )}
           </>
         )}
+        {racing && !touch && <FullscreenButton target={rootRef} />}
         <p className="dr-credit">{CAR_CREDIT}</p>
       </div>
-      {touch && phase === 'ready' && (
+      {touch && racing && (
         <>
           <div className="dr-corner">
             <button type="button" className="btn btn-ghost" onClick={reset}>복귀</button>
             <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
+            <FullscreenButton target={rootRef} inline />
           </div>
           <TouchPad press={press} release={release} />
         </>
@@ -260,13 +297,6 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
       {!touch && <p className="dr-help">방향키·WASD 운전 · 공중에서 A/D 방향, W/S 기울기 · Shift 니트로(안 쓰면 잠시 뒤 저절로 참) · R 복귀 · Esc 나가기</p>}
     </div>
   )
-}
-
-/** 속도선 진하기: 28m/s부터 차오르고 니트로면 더 진하다 */
-function speedLineOpacity(snap: RaceSnapshot): number {
-  const v = Math.abs(Number(snap.car.speed))
-  const base = Math.max(0, Math.min(1, (v - 28) / 22)) * 0.55
-  return base > 0 ? Math.min(0.95, base + (snap.nitro.burning ? 0.35 : 0)) : 0
 }
 
 /** 차 모델 원작자 표기(CC BY 4.0, scripts/racer-car/build_car.py) */
@@ -283,7 +313,52 @@ function useCarColor(sceneRef: MutableRefObject<Scene3D | null>): [number, (i: n
   return [color, choose]
 }
 
-/** 연습 맵 고르기(출발 전·결과 화면). 고르면 그 맵으로 새로 달린다 */
+type FsDoc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void }
+type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void }
+const fullscreenElement = () => document.fullscreenElement ?? (document as FsDoc).webkitFullscreenElement ?? null
+
+/** 전체화면으로(버튼을 누른 그 순간에만 브라우저가 허락한다). 아이폰 사파리처럼 못 하면 조용히 넘어간다 */
+function enterFullscreen(el: HTMLElement | null): void {
+  if (!el || fullscreenElement()) return
+  const e = el as FsEl
+  try {
+    if (e.requestFullscreen) void e.requestFullscreen().catch(() => {})
+    else e.webkitRequestFullscreen?.()
+  } catch {
+    /* 못 하면 그대로 */
+  }
+}
+
+function exitFullscreen(): void {
+  try {
+    if (document.exitFullscreen) void document.exitFullscreen().catch(() => {})
+    else (document as FsDoc).webkitExitFullscreen?.()
+  } catch {
+    /* 이미 나왔다 */
+  }
+}
+
+/** 화면을 떠날 때 이 화면이 전체화면이면 나온다 */
+function useExitFullscreenOnUnmount(root: MutableRefObject<HTMLDivElement | null>): void {
+  useEffect(() => () => {
+    if (root.current && fullscreenElement() === root.current) exitFullscreen()
+  }, [root])
+}
+
+/** 전체화면 켜고 끄기 */
+function FullscreenButton({ target, inline = false }: { target: MutableRefObject<HTMLDivElement | null>; inline?: boolean }) {
+  const toggle = () => {
+    if (fullscreenElement()) exitFullscreen()
+    else enterFullscreen(target.current)
+  }
+  return (
+    <button type="button" className={inline ? 'btn btn-ghost' : 'btn btn-ghost dr-fs'} onClick={toggle}>
+      전체화면
+    </button>
+  )
+}
+
+/** 연습 맵 고르기(메뉴). 고르면 그 맵으로 새로 만든다 */
 function CoursePicker({ value, onChange }: { value: CourseId; onChange(id: CourseId): void }) {
   return (
     <div className="dr-courses" role="group" aria-label="맵">
@@ -400,13 +475,13 @@ function MatchGame(props: MatchProps) {
   const { onExit, mySeat, names, startAt, link, report, result } = props
   // 서버가 대국을 시작할 때 정한 맵(로직 view)
   const course = courseOfView(props.view)
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [phase, setPhase] = useState<'loading' | 'error' | 'ready'>('loading')
   const [hud, setHud] = useState<MatchHud | null>(null)
   const [touch] = useState(isTouchDevice)
   const sessionRef = useRef<{ mod: MatchMod; race: RaceMod; s: MatchSession } | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
-  const linesRef = useRef<HTMLDivElement | null>(null)
   const [color, setColorRaw] = useCarColor(sceneRef)
   // 출발 전에 색을 바꾸면 다음 hello부터 새 색을 알린다
   const setColor = useCallback((i: number) => {
@@ -423,6 +498,7 @@ function MatchGame(props: MatchProps) {
     if (r) r.race.requestReset(r.s.race)
   }, [])
   const { keys, airKeys, airborneRef, press, release } = useDrive(onExit, reset)
+  useExitFullscreenOnUnmount(rootRef)
 
   useEffect(() => {
     let alive = true
@@ -482,7 +558,6 @@ function MatchGame(props: MatchProps) {
         }
         scene?.setOpponent(view.opponent, view.alpha)
         scene?.draw(view.snap, view.alpha)
-        if (linesRef.current) linesRef.current.style.opacity = String(speedLineOpacity(view.snap))
         if (t - lastHud >= HUD_MS || view.phase !== before.phase) {
           lastHud = t
           setHud({ view, link: link.status() })
@@ -512,11 +587,9 @@ function MatchGame(props: MatchProps) {
   const full = touch && !result
 
   return (
-    <div className={full ? 'dr dr-touch' : 'dr'}>
+    <div ref={rootRef} className={full ? 'dr dr-touch' : 'dr'}>
       <div className="dr-stage">
         <canvas ref={canvasRef} className="dr-canvas" aria-label="레이스 화면" />
-        <div ref={linesRef} className="dr-speedlines" aria-hidden="true" />
-        <div ref={linesRef} className="dr-speedlines" aria-hidden="true" />
         {phase === 'loading' && <p className="dr-overlay" role="status">불러오는 중…</p>}
         {phase === 'error' && (
           <div className="dr-overlay" role="alert">
@@ -553,6 +626,7 @@ function MatchGame(props: MatchProps) {
             </>
           )
         )}
+        {phase === 'ready' && !full && <FullscreenButton target={rootRef} />}
         <p className="dr-credit">{CAR_CREDIT}</p>
       </div>
       {full && phase === 'ready' && (
@@ -560,6 +634,7 @@ function MatchGame(props: MatchProps) {
           <div className="dr-corner">
             <button type="button" className="btn btn-ghost" onClick={reset}>복귀</button>
             <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
+            <FullscreenButton target={rootRef} inline />
           </div>
           <TouchPad press={press} release={release} />
         </>

@@ -37,7 +37,6 @@ export type Scene3D = {
 
 const MAX_DPR = 2
 /** 니트로 중 더 넓히는 시야각(도) */
-const NITRO_FOV = 8
 /** GT-R 모델(scripts/racer-car/build_car.py가 만든다) */
 const CAR_MODEL_URL = '/racer/car.glb'
 /** 차 몸체 원점에서 본 땅 높이(m): 바퀴 고정점 -0.3, 늘어진 서스펜션·바퀴 반지름을 뺀 어림값 */
@@ -549,7 +548,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       camera.position.x += (Math.random() - 0.5) * k
       camera.position.y += (Math.random() - 0.5) * k
     }
-    const fov = cam.fov + NITRO_FOV * nitroFx
+    const fov = cam.fov
     sky.position.copy(camera.position)
     if (stars) stars.position.copy(camera.position)
     if (Math.abs(camera.fov - fov) > 0.05) {

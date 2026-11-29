@@ -1,16 +1,17 @@
 // 차 뒤 추격 카메라 (레이싱 설계 §5.5). 순수 함수.
-// 차의 yaw만 따라가고(공중에서 돌아도 화면은 수평), 위치는 지수 평활로 부드럽게, 빠를수록 시야각을 넓힌다.
+// 차의 yaw만 따라가고(공중에서 돌아도 화면은 수평), 위치는 지수 평활로 부드럽게. 차가 화면에 크게 보이게 가깝고 낮게 두고,
+// 속도에 따른 시야각 변화는 아주 작게(사용자 요청 2026-11-29: 차가 작아 보임).
 import type { Vec3 } from '../course/types.ts'
 
 export type CamPose = { pos: Vec3; look: Vec3; fov: number }
 type Quat = { x: number; y: number; z: number; w: number }
 
-export const CAM_BACK = 7
-export const CAM_UP = 2.8
+export const CAM_BACK = 5.2
+export const CAM_UP = 1.9
 export const CAM_LOOK_AHEAD = 6
 export const CAM_TAU = 0.12
-export const FOV_SLOW = 65
-export const FOV_FAST = 78
+export const FOV_SLOW = 62
+export const FOV_FAST = 66
 const FOV_SPEED = 50
 
 /** 차 앞 방향(로컬 +z)의 수평 성분 단위 벡터. 차가 거의 수직이면 null */

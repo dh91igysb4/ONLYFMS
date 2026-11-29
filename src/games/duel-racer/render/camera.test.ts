@@ -44,3 +44,9 @@ test('first frame snaps to the target', () => {
   const p = chaseCamera(null, car(0), 1 / 60)
   expect(p.pos.z).toBeCloseTo(20 - CAM_BACK, 3)
 })
+
+test('the camera sits close and low so the car fills more of the screen, and speed barely widens the view', () => {
+  expect(CAM_BACK).toBeLessThanOrEqual(5.5)
+  expect(CAM_UP).toBeLessThanOrEqual(2)
+  expect(FOV_FAST - FOV_SLOW).toBeLessThanOrEqual(5)
+})
