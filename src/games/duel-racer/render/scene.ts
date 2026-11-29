@@ -3,9 +3,11 @@
 import {
   AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
   DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion,
-  Scene, SphereGeometry, Vector3, WebGLRenderer,
+  DataTexture, IcosahedronGeometry, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Object3D, PerspectiveCamera,
+  PlaneGeometry, PMREMGenerator, Points, PointsMaterial, Quaternion, RepeatWrapping, Scene, SphereGeometry, Texture, Vector3,
+  WebGLRenderer, type WebGLProgramParametersWithUniforms,
 } from 'three'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { CAR_HALF } from '../constants.ts'
 import { buildRoad, sideAt } from '../course/road.ts'
@@ -14,7 +16,7 @@ import { quatYPR } from '../physics/world.ts'
 import type { Pose, RaceSnapshot } from '../race.ts'
 import { chaseCamera, type CamPose } from './camera.ts'
 import { cityBlocks } from './city.ts'
-import { lampSpots, shouldSkid, signSpots } from './props.ts'
+import { curbSpots, finishGate, lampSpots, pillarSpots, sceneryOpts, scenerySpots, shouldSkid, signSpots } from './props.ts'
 import { THEMES } from './themes.ts'
 
 /**
@@ -36,7 +38,6 @@ export type Scene3D = {
 }
 
 const MAX_DPR = 2
-/** 니트로 중 더 넓히는 시야각(도) */
 /** GT-R 모델(scripts/racer-car/build_car.py가 만든다) */
 const CAR_MODEL_URL = '/racer/car.glb'
 /** 차 몸체 원점에서 본 땅 높이(m): 바퀴 고정점 -0.3, 늘어진 서스펜션·바퀴 반지름을 뺀 어림값 */
@@ -133,7 +134,9 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   roadGeo.setAttribute('position', new BufferAttribute(road.positions, 3))
   roadGeo.setIndex(new BufferAttribute(road.indices, 1))
   roadGeo.computeVertexNormals()
-  scene.add(new Mesh(roadGeo, m(new MeshLambertMaterial({ color: theme.road }))))
+  const roadMat = m(new MeshLambertMaterial({ color: theme.road }))
+  grainShader(roadMat)
+  scene.add(new Mesh(roadGeo, roadMat))
   if (road.walls.indices.length > 0) {
     const wallGeo = g(new BufferGeometry())
     wallGeo.setAttribute('position', new BufferAttribute(road.walls.positions, 3))
@@ -162,6 +165,97 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   dashes.count = dn
   scene.add(dashes)
 
+  // ---- 굽은 곳 연석(빨강·흰 번갈아, 가장자리에 살짝 솟은 띠)
+  {
+    const curbs = curbSpots(course, 2)
+    if (curbs.length > 0) {
+      const cm = inst(g(new BoxGeometry(0.9, 0.12, 2.3)), m(new MeshLambertMaterial({ color: '#ffffff' })), curbs.length)
+      const red = new Color(theme.stars ? '#ff2bd6' : '#d8262c')
+      const white = new Color('#f2f2f2')
+      curbs.forEach((k, i) => {
+        tmp.position.set(k.pos.x, k.pos.y + 0.04, k.pos.z)
+        tmp.rotation.set(0, k.yaw, 0)
+        tmp.scale.set(1, 1, 1)
+        tmp.updateMatrix()
+        cm.setMatrixAt(i, tmp.matrix)
+        cm.setColorAt(i, k.color ? white : red)
+      })
+      scene.add(cm)
+    }
+  }
+
+  // ---- 출발·도착 체커 줄과 도착 아치(기둥 둘 + 체커 현수막)
+  const checker = checkerTexture()
+  materials.push(checker.mat)
+  const lineAt = (i: number) => {
+    const p = course.centerline[i]
+    const q = course.centerline[Math.min(course.centerline.length - 1, i + 1)]
+    const w = course.width[i]
+    const line = new Mesh(g(new PlaneGeometry(w, 1.6)), m(checker.lineMat(w / 1.6)))
+    line.position.set(p.x, p.y + 0.04, p.z)
+    line.rotation.set(0, Math.atan2(q.x - p.x, q.z - p.z), 0)
+    line.rotateX(-Math.PI / 2)
+    scene.add(line)
+  }
+  lineAt(Math.max(0, course.checkpoints[0] ?? 0))
+  lineAt(course.finish)
+  {
+    const gate = finishGate(course)
+    const H = 6.5
+    const postMat = m(new MeshLambertMaterial({ color: '#2a2c36' }))
+    const postGeo = g(new BoxGeometry(0.6, H, 0.6))
+    const sx = Math.cos(gate.yaw)
+    const sz = -Math.sin(gate.yaw)
+    for (const k of [1, -1]) {
+      const post = new Mesh(postGeo, postMat)
+      post.position.set(gate.pos.x + sx * (gate.span / 2) * k, gate.pos.y + H / 2, gate.pos.z + sz * (gate.span / 2) * k)
+      scene.add(post)
+    }
+    const banner = new Mesh(g(new BoxGeometry(gate.span + 0.6, 1.4, 0.3)), checker.mat)
+    banner.position.set(gate.pos.x, gate.pos.y + H - 0.3, gate.pos.z)
+    banner.rotation.y = gate.yaw
+    scene.add(banner)
+    const glow = new Mesh(g(new BoxGeometry(gate.span + 0.6, 0.12, 0.34)), m(new MeshBasicMaterial({ color: theme.edge })))
+    glow.position.set(gate.pos.x, gate.pos.y + H - 1.06, gate.pos.z)
+    glow.rotation.y = gate.yaw
+    scene.add(glow)
+  }
+
+  // ---- 다리 기둥: 고가 도시·해안 산길에서 도로 밑 땅(바다)까지
+  if (course.theme === 'neon-sky' || course.theme === 'coast') {
+    const pillars = pillarSpots(course, course.theme === 'neon-sky' ? 34 : 26, minY - theme.floor.drop)
+    if (pillars.length > 0) {
+      const pm = m(new MeshLambertMaterial({ color: course.theme === 'coast' ? '#9a958c' : '#24223a' }))
+      const shaft = inst(g(new BoxGeometry(1, 1, 1)), pm, pillars.length)
+      const cap = inst(g(new BoxGeometry(1, 1, 1)), pm, pillars.length)
+      pillars.forEach((pl, i) => {
+        tmp.rotation.set(0, pl.yaw, 0)
+        tmp.position.set(pl.pos.x, pl.pos.y + pl.height / 2, pl.pos.z)
+        tmp.scale.set(2.2, pl.height, 1.6)
+        tmp.updateMatrix()
+        shaft.setMatrixAt(i, tmp.matrix)
+        // 기둥 머리: 도로 밑을 가로지르는 들보
+        tmp.position.set(pl.pos.x, pl.pos.y + pl.height - 0.5, pl.pos.z)
+        tmp.scale.set(course.width[0] * 0.9, 1, 2.2)
+        tmp.updateMatrix()
+        cap.setMatrixAt(i, tmp.matrix)
+      })
+      scene.add(shaft, cap)
+      if (course.theme === 'neon-sky') {
+        // 기둥 옆 네온 띠
+        const strip = inst(g(new BoxGeometry(2.3, 0.3, 1.7)), m(new MeshBasicMaterial({ color: theme.edge })), pillars.length)
+        pillars.forEach((pl, i) => {
+          tmp.rotation.set(0, pl.yaw, 0)
+          tmp.position.set(pl.pos.x, pl.pos.y + pl.height - 3, pl.pos.z)
+          tmp.scale.set(1, 1, 1)
+          tmp.updateMatrix()
+          strip.setMatrixAt(i, tmp.matrix)
+        })
+        scene.add(strip)
+      }
+    }
+  }
+
   // ---- 점프대·착지대
   const rampMat = m(new MeshLambertMaterial({ color: theme.stars ? '#ff2bd6' : '#e8642c', emissive: theme.stars ? '#5a0a4c' : '#3a1206' }))
   const platMat = m(new MeshLambertMaterial({ color: '#3a3d52' }))
@@ -178,7 +272,10 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const sideBoxes = course.boxes.filter((b) => b.kind === 'building' || b.kind === 'rock')
   const unit = g(new BoxGeometry(1, 1, 1))
   if (sideBoxes.length > 0) {
-    const body = inst(unit, m(new MeshLambertMaterial({ color: '#ffffff' })), sideBoxes.length)
+    const bodyMat = m(new MeshLambertMaterial({ color: '#ffffff' }))
+    if (theme.block.bandsGlow) windowShader(bodyMat, 0.4)
+    else strataShader(bodyMat)
+    const body = inst(unit, bodyMat, sideBoxes.length)
     const bandMat = theme.block.bandsGlow ? new MeshBasicMaterial({ color: '#ffffff' }) : new MeshLambertMaterial({ color: '#ffffff' })
     const bandsPer = theme.block.bandsGlow ? 3 : 2
     const bands = inst(unit, m(bandMat), sideBoxes.length * bandsPer)
@@ -204,6 +301,137 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       }
     })
     scene.add(body, bands)
+    // 옥상(시가지): 실외기·물탱크, 몇몇은 안테나 + 빨간 경고등
+    if (course.theme === 'neon-street') {
+      const per = 2
+      const units = inst(unit, m(new MeshLambertMaterial({ color: '#3a3850' })), sideBoxes.length * per)
+      const ants = inst(g(new CylinderGeometry(0.08, 0.12, 1, 5)), m(new MeshLambertMaterial({ color: '#4a4860' })), sideBoxes.length)
+      const tips = inst(g(new SphereGeometry(0.35, 8, 6)), m(new MeshBasicMaterial({ color: '#ff2a3a' })), sideBoxes.length)
+      let ui = 0
+      let ai = 0
+      sideBoxes.forEach((b) => {
+        const q = quatYPR(b.rot.yaw, 0, 0)
+        tmp.quaternion.set(q.x, q.y, q.z, q.w)
+        const top = b.center.y + b.half.y
+        const ax = Math.cos(b.rot.yaw)
+        const az = -Math.sin(b.rot.yaw)
+        const fx = Math.sin(b.rot.yaw)
+        const fz = Math.cos(b.rot.yaw)
+        for (let k = 0; k < per; k++) {
+          const ox = (rnd() - 0.5) * b.half.x * 1.2
+          const oz = (rnd() - 0.5) * b.half.z * 1.2
+          const w = 1.5 + rnd() * 2.5
+          const h = 1 + rnd() * 2
+          tmp.position.set(b.center.x + ax * ox + fx * oz, top + h / 2, b.center.z + az * ox + fz * oz)
+          tmp.scale.set(w, h, w * (0.6 + rnd() * 0.8))
+          tmp.updateMatrix()
+          units.setMatrixAt(ui++, tmp.matrix)
+        }
+        if (rnd() < 0.35) {
+          const h = 5 + rnd() * 9
+          tmp.quaternion.identity()
+          tmp.position.set(b.center.x, top + h / 2, b.center.z)
+          tmp.scale.set(1, h, 1)
+          tmp.updateMatrix()
+          ants.setMatrixAt(ai, tmp.matrix)
+          tmp.position.set(b.center.x, top + h, b.center.z)
+          tmp.scale.set(1, 1, 1)
+          tmp.updateMatrix()
+          tips.setMatrixAt(ai, tmp.matrix)
+          ai++
+        }
+      })
+      units.count = ui
+      ants.count = ai
+      tips.count = ai
+      scene.add(units, ants, tips)
+    }
+  }
+
+  // ---- 길가 소품: 해안 소나무(모래 둔덕 위), 협곡 선인장·바위
+  {
+    const so = sceneryOpts(course)
+    if (so) {
+      const spots = scenerySpots(course, so)
+      if (course.theme === 'coast') {
+        const trunks = inst(g(new CylinderGeometry(0.25, 0.4, 1, 6)), m(new MeshLambertMaterial({ color: '#5a3a24' })), spots.length)
+        const leafGeo = g(new ConeGeometry(1, 1, 8))
+        const leafMat = m(new MeshLambertMaterial({ color: '#ffffff' }))
+        const leaves = inst(leafGeo, leafMat, spots.length * 3)
+        const mounds = inst(g(new SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), m(new MeshLambertMaterial({ color: '#d9c08a' })), spots.length)
+        const c = new Color()
+        spots.forEach((sp, i) => {
+          const h = 13 * sp.scale
+          tmp.rotation.set(0, sp.yaw, 0)
+          tmp.position.set(sp.pos.x, sp.pos.y + 0.5, sp.pos.z)
+          tmp.scale.set(5 * sp.scale, 1.6, 5 * sp.scale)
+          tmp.updateMatrix()
+          mounds.setMatrixAt(i, tmp.matrix)
+          tmp.position.set(sp.pos.x, sp.pos.y + h * 0.3, sp.pos.z)
+          tmp.scale.set(sp.scale, h * 0.6, sp.scale)
+          tmp.updateMatrix()
+          trunks.setMatrixAt(i, tmp.matrix)
+          for (let k = 0; k < 3; k++) {
+            const r = (2.6 - k * 0.6) * sp.scale
+            tmp.position.set(sp.pos.x, sp.pos.y + h * (0.45 + k * 0.17), sp.pos.z)
+            tmp.scale.set(r, h * 0.32, r)
+            tmp.updateMatrix()
+            leaves.setMatrixAt(i * 3 + k, tmp.matrix)
+            leaves.setColorAt(i * 3 + k, c.set('#2f5a3a').offsetHSL(0, 0, (k * 0.03) + (rnd() - 0.5) * 0.05))
+          }
+        })
+        scene.add(trunks, leaves, mounds)
+      } else {
+        const cactusMat = m(new MeshLambertMaterial({ color: '#4f7a3a' }))
+        const stemGeo = g(new CylinderGeometry(0.45, 0.5, 1, 8))
+        const cacti = spots.filter((sp) => sp.kind !== 0)
+        const rocks = spots.filter((sp) => sp.kind === 0)
+        const stems = inst(stemGeo, cactusMat, cacti.length)
+        const arms = inst(stemGeo, cactusMat, cacti.length * 2)
+        const elbows = inst(stemGeo, cactusMat, cacti.length * 2)
+        let ai = 0
+        cacti.forEach((sp, i) => {
+          const h = 4 + sp.scale * 3
+          tmp.rotation.set(0, sp.yaw, 0)
+          tmp.position.set(sp.pos.x, sp.pos.y + h / 2, sp.pos.z)
+          tmp.scale.set(sp.scale, h, sp.scale)
+          tmp.updateMatrix()
+          stems.setMatrixAt(i, tmp.matrix)
+          for (const k of sp.kind === 2 ? [1, -1] : [1]) {
+            const ax = Math.cos(sp.yaw) * k
+            const az = -Math.sin(sp.yaw) * k
+            const y = h * (0.4 + 0.15 * (k > 0 ? 0 : 1))
+            // 옆으로 나온 팔
+            tmp.rotation.set(0, sp.yaw, Math.PI / 2)
+            tmp.position.set(sp.pos.x + ax * 0.9 * sp.scale, sp.pos.y + y, sp.pos.z + az * 0.9 * sp.scale)
+            tmp.scale.set(sp.scale * 0.7, 1.4 * sp.scale, sp.scale * 0.7)
+            tmp.updateMatrix()
+            arms.setMatrixAt(ai, tmp.matrix)
+            // 위로 꺾인 팔끝
+            tmp.rotation.set(0, sp.yaw, 0)
+            tmp.position.set(sp.pos.x + ax * 1.6 * sp.scale, sp.pos.y + y + 1.1 * sp.scale, sp.pos.z + az * 1.6 * sp.scale)
+            tmp.scale.set(sp.scale * 0.65, 2.2 * sp.scale, sp.scale * 0.65)
+            tmp.updateMatrix()
+            elbows.setMatrixAt(ai, tmp.matrix)
+            ai++
+          }
+        })
+        arms.count = ai
+        elbows.count = ai
+        const boulders = inst(g(new IcosahedronGeometry(1, 0)), m(new MeshLambertMaterial({ color: '#ffffff' })), rocks.length)
+        const c = new Color()
+        rocks.forEach((sp, i) => {
+          const r = 1.5 + sp.scale * 3
+          tmp.rotation.set(rnd(), sp.yaw, rnd())
+          tmp.position.set(sp.pos.x, sp.pos.y + r * 0.35, sp.pos.z)
+          tmp.scale.set(r * 1.3, r * 0.8, r)
+          tmp.updateMatrix()
+          boulders.setMatrixAt(i, tmp.matrix)
+          boulders.setColorAt(i, c.set(theme.block.color).offsetHSL(0, 0, (rnd() - 0.5) * 0.12))
+        })
+        scene.add(stems, arms, elbows, boulders)
+      }
+    }
   }
   // 시가지 네온 간판(건물 앞면)
   if (course.theme === 'neon-street') {
@@ -224,7 +452,9 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   // ---- 먼 배경: 고가 도시는 아래 도시, 해안은 먼 산, 협곡은 먼 메사
   if (course.theme === 'neon-sky') {
     const blocks = cityBlocks(course, 1)
-    const towers = inst(unit, m(new MeshLambertMaterial({ color: '#141228' })), blocks.length)
+    const towerMat = m(new MeshLambertMaterial({ color: '#141228' }))
+    windowShader(towerMat, 0.35)
+    const towers = inst(unit, towerMat, blocks.length)
     const bands = inst(unit, m(new MeshBasicMaterial({ color: '#ffffff' })), blocks.length * 2)
     blocks.forEach((b, i) => {
       mat4.makeScale(b.half.x * 2, b.half.y * 2, b.half.z * 2).setPosition(b.center.x, b.center.y, b.center.z)
@@ -261,6 +491,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     const spots = lampSpots(course, theme.lamps.every, 1.2)
     const poles = inst(g(new CylinderGeometry(0.12, 0.16, 1, 6)), m(new MeshLambertMaterial({ color: '#2a2c36' })), spots.length)
     const heads = inst(g(new BoxGeometry(1.4, 0.25, 0.5)), m(new MeshBasicMaterial({ color: theme.lamps.color })), spots.length)
+    const armsL = inst(g(new BoxGeometry(0.1, 0.1, 1.6)), m(new MeshLambertMaterial({ color: '#2a2c36' })), spots.length)
+    const bases = inst(g(new CylinderGeometry(0.3, 0.35, 0.6, 8)), m(new MeshLambertMaterial({ color: '#3a3c46' })), spots.length)
     const pools = inst(g(new CircleGeometry(4.5, 16)), m(new MeshBasicMaterial({ color: theme.lamps.color, transparent: true, opacity: 0.16, blending: AdditiveBlending, depthWrite: false })), spots.length)
     const H = 7
     spots.forEach((sp, i) => {
@@ -274,21 +506,30 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       tmp.scale.set(1, 1, 1)
       tmp.updateMatrix()
       heads.setMatrixAt(i, tmp.matrix)
+      tmp.position.set(sp.pos.x + sp.arm.x * 0.6, sp.pos.y + H - 0.35, sp.pos.z + sp.arm.z * 0.6)
+      tmp.rotation.set(0, Math.atan2(sp.arm.x, sp.arm.z), 0)
+      tmp.updateMatrix()
+      armsL.setMatrixAt(i, tmp.matrix)
+      tmp.position.set(sp.pos.x, sp.pos.y - 0.2, sp.pos.z)
+      tmp.rotation.set(0, 0, 0)
+      tmp.updateMatrix()
+      bases.setMatrixAt(i, tmp.matrix)
       tmp.position.set(sp.pos.x + sp.arm.x * 3.5, sp.pos.y + 0.05, sp.pos.z + sp.arm.z * 3.5)
       tmp.rotation.set(-Math.PI / 2, 0, 0)
       tmp.updateMatrix()
       pools.setMatrixAt(i, tmp.matrix)
     })
-    scene.add(poles, heads, pools)
+    scene.add(poles, heads, pools, armsL, bases)
   }
 
   // ---- 차: 처음엔 상자 차로 그리고, GT-R 모델(public/racer/car.glb)을 받으면 바꾼다. 못 받으면 상자 차 그대로
+  type CarMat = MeshLambertMaterial | MeshStandardMaterial
   type Rig = {
     root: Group
     placeholder: Group
-    paint: MeshLambertMaterial[]
+    paint: CarMat[]
     /** 반투명용(상대 차): 이 차의 재질 전부 */
-    mats: MeshLambertMaterial[]
+    mats: CarMat[]
     wheels: { fl: Object3D | null; fr: Object3D | null; rl: Object3D | null; rr: Object3D | null }
     spin: number
     color: string
@@ -318,8 +559,20 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     scene.add(root)
     return { root, placeholder: ph.grp, paint: [ph.paint], mats: [ph.paint], wheels: { fl: null, fr: null, rl: null, rr: null }, spin: 0, color }
   }
+  // 차 밑 그림자(바닥에 붙은 어두운 타원)
+  const shadowGeo = g(new CircleGeometry(1, 20))
+  const shadowMat = m(new MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.45, depthWrite: false }))
+  const dressCar = (root: Group) => {
+    const sh = new Mesh(shadowGeo, shadowMat)
+    sh.rotation.x = -Math.PI / 2
+    sh.position.set(0, GROUND_Y + 0.03, 0)
+    sh.scale.set(1.15, 2.5, 1)
+    sh.renderOrder = 1
+    root.add(sh)
+  }
   const mine = makeRig('#d7263d')
   const car = mine.root
+  dressCar(car)
   const flameMat = m(new MeshBasicMaterial({ color: '#ffb02e', transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false }))
   const flames: Mesh[] = []
   for (const x of [0.5, -0.5]) {
@@ -331,6 +584,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   }
   const other = makeRig('#8a93a6')
   const opp = other.root
+  dressCar(opp)
   opp.visible = false
 
   const paintRig = (r: Rig, color: string) => {
@@ -338,8 +592,33 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     for (const mat of r.paint) mat.color.set(color)
   }
 
+  // 차 칠·유리·크롬만 반사(방 환경 맵, 한 번 굽는다). 나머지는 장면과 같은 램버트
+  let envTex: Texture | null = null
+  try {
+    const pmrem = new PMREMGenerator(renderer)
+    const room = new RoomEnvironment()
+    envTex = pmrem.fromScene(room, 0.04).texture
+    room.dispose()
+    pmrem.dispose()
+  } catch {
+    envTex = null
+  }
+  const envK = theme.stars ? 0.55 : 1
+  const shinyOf = (src: Material): MeshStandardMaterial | null => {
+    if (!envTex) return null
+    const std = src as MeshStandardMaterial
+    const base = { envMap: envTex, envMapIntensity: envK, side: DoubleSide }
+    let mat: MeshStandardMaterial | null = null
+    if (src.name === 'paint') mat = new MeshStandardMaterial({ ...base, color: '#ffffff', metalness: 0.55, roughness: 0.28 })
+    else if (src.name === 'glass') mat = new MeshStandardMaterial({ ...base, color: '#1a1d24', metalness: 0.2, roughness: 0.05, transparent: true, opacity: 0.7 })
+    else if (src.name === 'chrome' || src.name === 'rul33' || src.name === 'gray') mat = new MeshStandardMaterial({ ...base, color: std.color?.getHex() ?? 0xcccccc, metalness: 1, roughness: 0.25 })
+    if (mat) mat.name = src.name
+    return mat
+  }
   /** 모델 재질을 장면과 같은 램버트로(가볍고 조명이 통일된다). 꼬리등·전조등은 조금 스스로 빛나게 */
-  const lambertOf = (src: Material): MeshLambertMaterial => {
+  const lambertOf = (src: Material): CarMat => {
+    const shiny = shinyOf(src)
+    if (shiny) return shiny
     const std = src as MeshStandardMaterial
     const mat = new MeshLambertMaterial({
       color: std.color ? std.color.clone() : new Color('#888888'),
@@ -348,8 +627,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       side: DoubleSide,
     })
     mat.name = src.name
-    if (/^r[lr]33$/.test(src.name)) mat.emissive.set('#5a0008')
-    if (/^sig33F/.test(src.name)) mat.emissive.set('#3a3a3a')
+    if (/^r[lr]33$/.test(src.name)) mat.emissive.set(theme.stars ? '#c00010' : '#5a0008')
+    if (/^sig33F/.test(src.name)) mat.emissive.set(theme.stars ? '#d8d0b0' : '#3a3a3a')
     // 금속(크롬) 재질은 환경 반사가 없으면 검게 보이므로 밝은 회색으로
     if (std.metalness > 0.9 && std.color && std.color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.5) mat.color.set('#c9ced8')
     return mat
@@ -357,8 +636,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const modelGeos: BufferGeometry[] = []
   const attachModel = (r: Rig, template: Object3D) => {
     const model = template.clone(true)
-    const paint: MeshLambertMaterial[] = []
-    const mats: MeshLambertMaterial[] = []
+    const paint: CarMat[] = []
+    const mats: CarMat[] = []
     model.traverse((o) => {
       const mesh = o as Mesh
       if (!mesh.isMesh) return
@@ -510,7 +789,6 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const curQ = new Quaternion()
   let cam: CamPose | null = null
   let lastNow = 0
-  let nitroFx = 0
 
   function draw(snap: RaceSnapshot, alpha: number): void {
     const s = snap.car
@@ -540,14 +818,6 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     cam = chaseCamera(cam, { pos: car.position, quat: car.quaternion, vel: s.vel }, dt)
     camera.position.set(cam.pos.x, cam.pos.y, cam.pos.z)
     camera.lookAt(cam.look.x, cam.look.y, cam.look.z)
-    // 니트로: 시야각을 넓히고 화면을 살짝 흔든다
-    const boost = snap.nitro.burning ? 1 : 0
-    nitroFx += (boost - nitroFx) * Math.min(1, dt * 6)
-    if (nitroFx > 0.02) {
-      const k = 0.06 * nitroFx
-      camera.position.x += (Math.random() - 0.5) * k
-      camera.position.y += (Math.random() - 0.5) * k
-    }
     const fov = cam.fov
     sky.position.copy(camera.position)
     if (stars) stars.position.copy(camera.position)
@@ -574,6 +844,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     for (const x of instanced) x.dispose()
     for (const x of geometries) x.dispose()
     for (const x of materials) x.dispose()
+    checker.tex.dispose()
+    envTex?.dispose()
     renderer.dispose()
   }
 
@@ -625,4 +897,112 @@ function edgeStrips(c: Course, g: <T extends BufferGeometry>(x: T) => T): Buffer
   geo.setAttribute('position', new BufferAttribute(pos, 3))
   geo.setIndex(idx)
   return geo
+}
+
+/** 셰이더에 월드 위치·월드 법선을 넘긴다(인스턴스 행렬 포함) */
+function worldVaryings(sh: WebGLProgramParametersWithUniforms): void {
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;')
+    .replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+  vec4 wpX = vec4(transformed, 1.0);
+  vec3 wnX = objectNormal;
+  #ifdef USE_INSTANCING
+    wpX = instanceMatrix * wpX;
+    wnX = mat3(instanceMatrix) * wnX;
+  #endif
+  vWp = (modelMatrix * wpX).xyz;
+  vWn = normalize(mat3(modelMatrix) * wnX);`,
+    )
+  sh.fragmentShader = sh.fragmentShader.replace(
+    '#include <common>',
+    `#include <common>
+varying vec3 vWp;
+varying vec3 vWn;
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`,
+  )
+}
+
+/** 건물 벽 창문 격자(밤): 칸마다 켜짐·색이 다르고, 꺼진 창은 어둡다. 옥상·바닥 면은 그대로 */
+function windowShader(mat: MeshLambertMaterial, lit: number): void {
+  mat.customProgramCacheKey = () => `win-${lit}`
+  mat.onBeforeCompile = (sh) => {
+    worldVaryings(sh)
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+  if (abs(vWn.y) < 0.5) {
+    float u = abs(vWn.x) > 0.5 ? vWp.z : vWp.x;
+    vec2 g = vec2(u / 1.8, vWp.y / 3.0);
+    vec2 cell = floor(g);
+    vec2 f = fract(g);
+    float win = step(0.22, f.x) * step(f.x, 0.78) * step(0.3, f.y) * step(f.y, 0.8);
+    float r = hash2(cell + vec2(floor(vWp.x * 0.05 + vWp.z * 0.05) * 13.0, 7.0));
+    float on = step(1.0 - ${lit.toFixed(2)}, r) * step(0.8, vWp.y);
+    vec3 warm = mix(vec3(1.0, 0.78, 0.45), vec3(0.55, 0.85, 1.0), step(0.75, hash2(cell.yx + 3.1)));
+    totalEmissiveRadiance += win * on * warm * (0.35 + 0.35 * hash2(cell + 9.7));
+    diffuseColor.rgb *= 1.0 - win * 0.35;
+  }`,
+    )
+  }
+}
+
+/** 바위 지층: 높이에 따른 줄무늬 + 면마다 얼룩 */
+function strataShader(mat: MeshLambertMaterial): void {
+  mat.customProgramCacheKey = () => 'strata'
+  mat.onBeforeCompile = (sh) => {
+    worldVaryings(sh)
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+  float band = floor(vWp.y * 0.55);
+  float k = 0.74 + 0.3 * hash2(vec2(band, 1.3)) + 0.06 * sin(vWp.y * 2.3 + (vWp.x + vWp.z) * 0.15);
+  float speck = hash2(floor(vWp.xz * 1.7) + floor(vWp.y * 1.7)) * 0.08;
+  diffuseColor.rgb *= k - speck;
+  if (vWn.y > 0.5) diffuseColor.rgb *= 1.08;`,
+    )
+  }
+}
+
+/** 아스팔트 결: 잔 얼룩과 바퀴 자리 길이 조금 어둡다 */
+function grainShader(mat: MeshLambertMaterial): void {
+  mat.customProgramCacheKey = () => 'grain'
+  mat.onBeforeCompile = (sh) => {
+    worldVaryings(sh)
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+  float n1 = hash2(floor(vWp.xz * 3.0));
+  float n2 = hash2(floor(vWp.xz * 0.35));
+  diffuseColor.rgb *= 0.9 + 0.08 * n1 + 0.08 * n2;`,
+    )
+  }
+}
+
+/** 8×2 체커 텍스처(현수막) + 도로 줄용 반복 재질 */
+function checkerTexture(): { tex: DataTexture; mat: MeshBasicMaterial; lineMat: (repeatX: number) => MeshBasicMaterial } {
+  const W = 8
+  const H = 2
+  const data = new Uint8Array(W * H * 4)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const v = (x + y) % 2 ? 240 : 18
+    data.set([v, v, v, 255], (y * W + x) * 4)
+  }
+  const tex = new DataTexture(data, W, H)
+  tex.magFilter = NearestFilter
+  tex.minFilter = NearestFilter
+  tex.wrapS = RepeatWrapping
+  tex.wrapT = RepeatWrapping
+  tex.needsUpdate = true
+  const mat = new MeshBasicMaterial({ map: tex })
+  const lineMat = (rx: number) => {
+    const t = tex.clone()
+    t.repeat.set(Math.max(1, Math.round(rx)) / 4, 1)
+    t.needsUpdate = true
+    const lm = new MeshBasicMaterial({ map: t, polygonOffset: true, polygonOffsetFactor: -2 })
+    lm.addEventListener('dispose', () => t.dispose())
+    return lm
+  }
+  return { tex, mat, lineMat }
 }
