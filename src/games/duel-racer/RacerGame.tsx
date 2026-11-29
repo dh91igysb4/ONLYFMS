@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type { MultiGameProps, MultiResult, TimeAttackResult } from '../ui.ts'
 import { CAR_IDS, CARS, COURSE_NAMES, COURSE_REV, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
-import { courseOfView, fixedCarOfView, loadCar, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
+import { PAINTS, type PaintId } from './render/paint.ts'
+import { courseOfView, fixedCarOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
 import { resetDriftTune } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
 import type { MatchSession, MatchView } from './match.ts'
@@ -131,6 +132,12 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
     saveCar(id)
     setCar(id)
   }, [])
+  const [paint, setPaint] = useState<PaintId>(loadPaint)
+  const choosePaint = useCallback((id: PaintId) => {
+    savePaint(id)
+    setPaint(id)
+    sceneRef.current?.setCarModel(car, id)
+  }, [car])
   const reset = useCallback(() => {
     const r = raceRef.current
     if (r) r.mod.requestReset(r.race)
@@ -170,7 +177,7 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
           throw e
         }
         sceneRef.current = scene
-        scene.setCarModel(car)
+        scene.setCarModel(car, loadPaint())
         raceRef.current = { mod: m, race }
         setMapCourse(race.course)
       } catch {
@@ -295,6 +302,7 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
               <section className="dr-menu-sec">
                 <h3>차</h3>
                 <CarPicker value={car} onChange={chooseCar} credit />
+                <PaintPicker value={paint} onChange={choosePaint} />
               </section>
               <div className="dr-menu-actions">
                 <button type="button" className="btn btn-primary dr-start" onClick={startRace}>레이스 시작</button>
@@ -431,6 +439,26 @@ function statBars(id: CarId): [string, number][] {
 }
 
 /** 차 고르기(연습 메뉴, 친선 대국 출발 전). 고른 차의 성격과 성능 막대를 함께 보인다 */
+/** 차 색 고르기(2026-11-30): 동그란 색 칸. 기본은 원래 모델 색 */
+function PaintPicker({ value, onChange, floating = false }: { value: PaintId; onChange(id: PaintId): void; floating?: boolean }) {
+  return (
+    <div className={floating ? 'dr-paints dr-paints-float' : 'dr-paints'} role="group" aria-label="색">
+      {PAINTS.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          aria-label={`색 ${p.label}`}
+          aria-pressed={value === p.id}
+          title={p.label}
+          className={`dr-paint${value === p.id ? ' is-on' : ''}${p.id === 'stock' ? ' dr-paint-stock' : ''}`}
+          style={{ background: p.swatch }}
+          onClick={() => onChange(p.id)}
+        />
+      ))}
+    </div>
+  )
+}
+
 function CarPicker({ value, onChange, credit = false }: { value: CarId; onChange(id: CarId): void; credit?: boolean }) {
   const c = CARS[value]
   return (
@@ -519,7 +547,8 @@ function RaceHud({ snap, course = null, opps = [] }: {
       {course?.centerline?.length ? <MiniMap course={course} me={snap.car.pos} opps={opps} /> : null}
       {snap.countdown !== null && <p key={snap.countdown} className="dr-countdown" data-testid="racer-countdown">{snap.countdown}</p>}
       {level > 0 && <p className={`dr-turbo dr-turbo-${level}`} data-testid="racer-turbo">터보 {level}</p>}
-      {snap.offCourse && <p className="dr-offcourse" role="status">코스로 돌아가요</p>}
+      {snap.offCourse && !snap.respawn && <p className="dr-offcourse" role="status">코스로 돌아가요</p>}
+      {snap.respawn ? <p className="dr-offcourse" role="status" data-testid="racer-respawn">복귀 중 {snap.respawn.toFixed(1)}</p> : null}
     </>
   )
 }
@@ -544,6 +573,8 @@ function BoardLine({ course, board }: { course: string; board?: { course: string
 const LOAD_ERROR = '이 브라우저에서는 레이스를 열 수 없어요'
 /** 그릴 상대 차 칸 수(render/scene.ts OPP_MAX와 같다. scene은 레이스 화면에서만 불러오므로 값을 따로 둔다) */
 const OPP_SLOTS = 5
+/** 이름표를 보이는 최대 거리(m) */
+const TAG_MAX_DIST = 160
 /** 상대 차를 그리는 데 쓰는 HUD 갱신 간격과 같은 주기로 연결 상태도 읽는다 */
 type MatchHud = { view: MatchView; link: string }
 
@@ -604,6 +635,8 @@ function MatchGame(props: MatchProps) {
   const sessionRef = useRef<{ mod: MatchMod; race: RaceMod; s: MatchSession } | null>(null)
   const [mapCourse, setMapCourse] = useState<Course | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
+  // 이름표(2026-11-30): 프레임마다 장면이 알려 준 자리로 직접 옮긴다(React 갱신 없이)
+  const tagRefs = useRef<(HTMLSpanElement | null)[]>([])
   // 방 설정이 자유면 내가 고른 차, 고정이면 모두 그 차(사용자 요청 2026-11-29)
   const fixed = fixedCarOfView(props.view)
   // 대국은 늘 기본 드리프트(연습 조정값을 쓰지 않는다)
@@ -618,8 +651,18 @@ function MatchGame(props: MatchProps) {
     if (fixed || !r || !r.mod.setMatchCar(r.s, id)) return
     saveCar(id)
     setCarState(id)
-    sceneRef.current?.setCarModel(id)
+    sceneRef.current?.setCarModel(id, paintRef.current)
   }, [fixed])
+  const [paint, setPaintState] = useState<PaintId>(loadPaint)
+  const paintRef = useRef(paint)
+  paintRef.current = paint
+  const choosePaint = useCallback((id: PaintId) => {
+    const r = sessionRef.current
+    if (!r || !r.mod.setMatchPaint(r.s, id)) return
+    savePaint(id)
+    setPaintState(id)
+    sceneRef.current?.setCarModel(r.s.opts.car, id)
+  }, [])
   const nowRef = useRef(props.serverNow)
   nowRef.current = props.serverNow
   const reportRef = useRef(report)
@@ -636,7 +679,7 @@ function MatchGame(props: MatchProps) {
     let raf = 0
     let scene: Scene3D | null = null
     let lastHud = -Infinity
-    const lastOppCar: (CarId | null)[] = []
+    const lastOppCar: (string | null)[] = []
     let cleanupResize = () => {}
     ;(async () => {
       try {
@@ -645,7 +688,7 @@ function MatchGame(props: MatchProps) {
         ])
         const R = await rp.loadRapier()
         if (!alive) return
-        const s = mm.createMatch(R, { mySeat, seats: names.length, startAt, link, report: (r) => reportRef.current(r), car, course })
+        const s = mm.createMatch(R, { mySeat, seats: names.length, startAt, link, report: (r) => reportRef.current(r), car, paint, course })
         const canvas = canvasRef.current
         if (!canvas) throw new Error('canvas')
         try {
@@ -655,7 +698,7 @@ function MatchGame(props: MatchProps) {
           throw e
         }
         sceneRef.current = scene
-        scene.setCarModel(car)
+        scene.setCarModel(car, loadPaint())
         sessionRef.current = { mod: mm, race: rm, s }
         setMapCourse(s.race.course)
       } catch {
@@ -686,13 +729,24 @@ function MatchGame(props: MatchProps) {
           const o = view.opponents[i]
           if (!o) { scene?.setOpponent(i, null, view.alpha); continue }
           const oc = fixed ?? o.car ?? RANKED_CAR
-          if (oc !== lastOppCar[i]) {
-            lastOppCar[i] = oc
-            scene?.setOpponentModel(i, oc)
+          const look = `${oc}:${o.paint ?? 'stock'}`
+          if (look !== lastOppCar[i]) {
+            lastOppCar[i] = look
+            scene?.setOpponentModel(i, oc, o.paint ?? 'stock')
           }
           scene?.setOpponent(i, o.view, view.alpha)
         }
         scene?.draw(view.snap, view.alpha)
+        for (let i = 0; i < OPP_SLOTS; i++) {
+          const el = tagRefs.current[i]
+          if (!el) continue
+          const at = view.opponents[i] ? scene?.labelAt(i) : null
+          if (!at || at.dist > TAG_MAX_DIST) { el.style.display = 'none'; continue }
+          el.style.display = ''
+          el.style.left = `${(at.x * 100).toFixed(2)}%`
+          el.style.top = `${(at.y * 100).toFixed(2)}%`
+          el.style.opacity = String(Math.max(0.35, 1 - at.dist / TAG_MAX_DIST))
+        }
         if (t - lastHud >= HUD_MS || view.phase !== before.phase) {
           lastHud = t
           setHud({ view, link: names.some((_, seat) => seat !== mySeat && link.status(seat) === 'relay') ? 'relay' : 'ok' })
@@ -745,6 +799,11 @@ function MatchGame(props: MatchProps) {
             </div>
           ) : (
             <>
+              <div className="dr-tags" aria-hidden="true">
+                {view.opponents.slice(0, OPP_SLOTS).map((o, i) => (
+                  <span key={o.seat} ref={(el) => { tagRefs.current[i] = el }} className="dr-tag" data-testid="racer-tag" style={{ display: 'none' }}>{names[o.seat]}</span>
+                ))}
+              </div>
               <RaceHud snap={view.snap} course={mapCourse} opps={view.opponents.map((o) => ({ seat: o.seat, progress: o.progress, pos: o.view?.pose.pos ?? null }))} />
               <div className="dr-opp" aria-label="상대">
                 {view.rank !== null && <strong data-testid="racer-rank">{view.rank}/{view.field}위</strong>}
@@ -752,12 +811,14 @@ function MatchGame(props: MatchProps) {
                 <span className="dr-map">{COURSE_NAMES[course]}</span>
                 {hud?.link === 'relay' && <span className="dr-warn">연결이 느려요</span>}
               </div>
+              {view.draft > 0.3 && view.phase === 'racing' && <p className="dr-draft" data-testid="racer-draft">슬립스트림</p>}
               {!view.heard && (view.phase === 'waiting' || view.phase === 'countdown') && (
                 <p className="dr-wait" role="status">다른 사람 기다리는 중</p>
               )}
               {(view.phase === 'waiting' || view.phase === 'countdown') && (fixed
                 ? <p className="dr-ranked-car">이 방은 {CARS[fixed].name} 고정</p>
                 : <CarPicker value={car} onChange={chooseCar} />)}
+              {(view.phase === 'waiting' || view.phase === 'countdown') && <PaintPicker value={paint} onChange={choosePaint} floating />}
               {done && <MatchResult view={view} result={result} mySeat={mySeat} names={names} onExit={onExit} />}
             </>
           )

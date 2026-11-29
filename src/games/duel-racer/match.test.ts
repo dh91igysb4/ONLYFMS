@@ -2,9 +2,10 @@ import { beforeAll, expect, test } from 'vitest'
 import { NET_HZ, RACE_SECONDS, TICK_HZ, type CarId } from './constants.ts'
 import { flatCourse } from './course/testCourses.ts'
 import type { RacerReport } from './logic.ts'
-import { createMatch, disposeMatch, matchView, setMatchCar, stepMatch, type LinkLike, type MatchSession, type MatchView } from './match.ts'
+import { createMatch, disposeMatch, matchView, setMatchCar, setMatchPaint, stepMatch, type LinkLike, type MatchSession, type MatchView } from './match.ts'
 import { decode, encode } from './net/codec.ts'
 import { NO_CONTROLS, type Controls } from './physics/controls.ts'
+import { resetCar } from './physics/car.ts'
 import { loadRapier, type Rapier } from './physics/rapier.ts'
 import { COUNTDOWN_TICKS, snapshot } from './race.ts'
 
@@ -267,4 +268,40 @@ test('3 players: every report sees the others, rank among 3, a seat each on the 
   expect(reports[2][0].my).toBe(f[2])
   expect(matchView(ms[1]).rank).toBe(2)
   for (const m of ms) disposeMatch(m)
+})
+
+test('slipstream: the car right behind fills its draft and gains on the leader', () => {
+  const ls = links(2)
+  const course = flatCourse(2000)
+  const a = createMatch(R, { mySeat: 0, seats: 2, startAt: START, link: ls[0], report: () => {}, course, car: 'bx300' })
+  const b = createMatch(R, { mySeat: 1, seats: 2, startAt: START, link: ls[1], report: () => {}, course, car: 'bx300' })
+  // 같은 줄에 세운다: a를 앞으로 15m, b는 a가 있던 자리(바로 뒤)
+  const pa = snapshot(a.race).car.pos
+  const fwd = a.race.course.start.yaw
+  resetCar(a.race.car, { pos: { x: pa.x + Math.sin(fwd) * 15, y: pa.y, z: pa.z + Math.cos(fwd) * 15 }, yaw: fwd })
+  resetCar(b.race.car, { pos: pa, yaw: fwd })
+  const gap = () => { const p = snapshot(a.race).car.pos, q = snapshot(b.race).car.pos; return Math.hypot(p.x - q.x, p.z - q.z) }
+  // 출발 뒤 몇 초: 둘 다 같은 차로 가속하는 동안 뒤차가 슬립스트림으로 따라붙는다
+  for (let t = START - 100; t <= START + 2000; t += 50) { stepMatch(a, t, GAS); stepMatch(b, t, GAS) }
+  const g0 = gap()
+  for (let t = START + 2050; t <= START + 7000; t += 50) { stepMatch(a, t, GAS); stepMatch(b, t, GAS) }
+  expect(matchView(b).draft).toBeGreaterThan(0.5)
+  expect(matchView(a).draft).toBe(0)
+  expect(gap()).toBeLessThan(g0 - 3)
+  disposeMatch(a)
+  disposeMatch(b)
+})
+
+test('car colours travel in hello and can change before the start', () => {
+  const ls = links(2)
+  const a = createMatch(R, { mySeat: 0, seats: 2, startAt: START, link: ls[0], report: () => {}, course: flatCourse(), car: 'bx300', paint: 'blue' })
+  const b = createMatch(R, { mySeat: 1, seats: 2, startAt: START, link: ls[1], report: () => {}, course: flatCourse(), car: 'm5' })
+  run([a, b], START - 3000, START - 2400, [], 50)
+  expect(matchView(b).opponents[0].paint).toBe('blue')
+  expect(setMatchPaint(a, 'yellow')).toBe(true)
+  run([a, b], START - 2400, START - 1800, [], 50)
+  expect(matchView(b).opponents[0].paint).toBe('yellow')
+  expect(matchView(a).opponents[0].paint).toBe('stock')
+  disposeMatch(a)
+  disposeMatch(b)
 })

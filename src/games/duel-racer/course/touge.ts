@@ -1,7 +1,7 @@
 // 산악 헤어핀 (고난도 맵, 2026-11-29 사용자 요청): 좁은 산길이 헤어핀 지그재그·시케인·S자로 쉬지 않고 꺾인다.
 // 긴 직선이 없어 최고 속도를 내기 어렵다. 4차선(2026-11-29): 폭만 두 배, 길이는 같은 굽이 묶음을 한 번 더 달려 두 배
 // (왼쪽 90° 굽이로 이어 붙인다. 굽이 반지름은 그대로, 이어 붙인 뒤쪽이 앞쪽과 겹치지 않는 이음은 찾아서 골랐다).
-// 경로는 거북이처럼 '직진 m'·'회전(도, 반지름 m)'을 이어 그리고, 8m마다 제어점을 찍는다. 땅 높이 평지, 벽 없이 도로 밖은 잔디(2026-11-29).
+// 경로는 거북이처럼 '직진 m'·'회전(도, 반지름 m)'을 이어 그리고, 8m마다 제어점을 찍는다. 땅 높이 평지, 양옆 가드레일(2026-11-30 사용자 요청).
 import { MAP_SCALE, simpleCourse, type Ctrl } from './build.ts'
 import type { Course } from './types.ts'
 
@@ -64,4 +64,4 @@ function natural(): number {
   return l
 }
 
-export const touge: Course = simpleCourse({ id: 'touge', theme: 'alpine', ctrl: CTRL, targetLength: natural(), walls: false, ground: true })
+export const touge: Course = simpleCourse({ id: 'touge', theme: 'alpine', ctrl: CTRL, targetLength: natural(), walls: true, ground: true })

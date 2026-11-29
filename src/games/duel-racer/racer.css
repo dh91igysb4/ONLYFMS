@@ -277,3 +277,23 @@
 .dr-touch-menu { grid-template-rows: 1fr; }
 
 .dr-board { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* 슬립스트림: 터보 글자 아래 */
+.dr-draft {
+  position: absolute; left: 50%; top: 34%; transform: translateX(-50%); margin: 0; pointer-events: none;
+  font-size: 15px; font-weight: 900; font-style: italic; letter-spacing: 0.04em; color: var(--lime); text-shadow: var(--dr-shadow);
+}
+
+/* 차 색 고르기: 동그란 칸(색 칸 안의 색은 고른 차 색 자체라 토큰 예외) */
+.dr-paints { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.dr-paints-float { position: absolute; left: 50%; top: calc(30% + 150px); transform: translateX(-50%); padding: 6px 10px; border-radius: var(--dr-r); background: var(--dr-glass); }
+.dr-paint { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--dr-hair); cursor: pointer; }
+.dr-paint.is-on { border-color: var(--lime); box-shadow: 0 0 0 2px var(--lime); }
+.dr-paint-stock { background: conic-gradient(var(--lose-text), var(--lime), var(--accent-strong), var(--lose-text)) !important; }
+
+/* 상대 이름표: 차 지붕 위(자리는 프레임마다 장면이 정한다) */
+.dr-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.dr-tag {
+  position: absolute; transform: translate(-50%, -100%); padding: 2px 6px; border-radius: var(--dr-r);
+  background: var(--dr-glass); color: var(--ink); font-size: 12px; font-weight: 800; white-space: nowrap; text-shadow: var(--dr-shadow);
+}

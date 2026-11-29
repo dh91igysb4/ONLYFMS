@@ -45,7 +45,7 @@ test('manifest: multi category, course and car options, 6 players, start delay',
   const car = manifest.options.find((o) => o.key === 'car')!
   expect(car.choices.map((c) => c.value)).toEqual(['free', ...CAR_IDS])
   expect(car.default).toBe('free')
-  expect(logic.version).toBe(10)
+  expect(logic.version).toBe(11)
 })
 
 test('report validation', () => {

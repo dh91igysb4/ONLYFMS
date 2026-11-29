@@ -30,5 +30,7 @@ export function controlsFrom(down: ReadonlySet<string>, airborne = false, airKey
     pitch: airborne ? (fresh(UP) ? 1 : 0) - (fresh(DOWN) ? 1 : 0) : 0,
     yaw: airborne ? lr : 0,
     drift: any(DRIFT),
+    airX: airborne ? lr : 0,
+    airZ: airborne ? up - back : 0,
   }
 }

@@ -4,7 +4,7 @@ import { flatCourse, hairpinCourse, skyCourse } from './course/testCourses.ts'
 import { NO_CONTROLS, type Controls } from './physics/controls.ts'
 import { loadRapier, type Rapier } from './physics/rapier.ts'
 import { quatYPR } from './physics/world.ts'
-import { advance, COUNTDOWN_TICKS, createRace, OFF_COURSE_SECONDS, requestReset, snapshot, type Race } from './race.ts'
+import { advance, COUNTDOWN_TICKS, createRace, OFF_COURSE_SECONDS, requestReset, RESPAWN_HOLD_SECONDS, snapshot, type Race } from './race.ts'
 
 let R: Rapier
 beforeAll(async () => {
@@ -232,4 +232,24 @@ test('after a respawn prev equals the new pose (no blending across the teleport)
 
 test('countdown is 5 seconds', () => {
   expect(COUNTDOWN_TICKS).toBe(5 * TICK_HZ)
+})
+
+test('respawn holds the car for RESPAWN_HOLD_SECONDS (마리오카트처럼), then it drives on; R during the hold does nothing', () => {
+  expect(RESPAWN_HOLD_SECONDS).toBe(2)
+  const race = createRace(R, flatCourse())
+  pastCountdown(race)
+  seconds(race, 3)
+  requestReset(race)
+  seconds(race, 0.1)
+  const at = snapshot(race).car.pos
+  expect(snapshot(race).respawn).not.toBeNull()
+  seconds(race, 1)
+  requestReset(race)
+  seconds(race, 0.5)
+  // 아직 묶여 있다(가속을 밟아도 그 자리)
+  expect(Math.hypot(snapshot(race).car.pos.x - at.x, snapshot(race).car.pos.z - at.z)).toBeLessThan(0.5)
+  expect(snapshot(race).respawn).toBeGreaterThan(0)
+  seconds(race, 1)
+  expect(snapshot(race).respawn).toBeNull()
+  expect(Math.hypot(snapshot(race).car.pos.x - at.x, snapshot(race).car.pos.z - at.z)).toBeGreaterThan(2)
 })

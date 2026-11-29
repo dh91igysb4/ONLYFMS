@@ -16,6 +16,7 @@ function build(): Course {
     theme: 'canyon',
     ctrl: doubled(widen(CTRL), 6000),
     targetLength: 6000,
+    barriers: { every: 360, seed: 17 },
     rampAt: [0.5, 5.5, 8.5, 12.5],
     rampPitch: -0.25,
     walls: false,

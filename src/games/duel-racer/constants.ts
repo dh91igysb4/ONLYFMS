@@ -18,10 +18,10 @@ export const CAR_HALF = { x: 1.0, y: 0.6, z: 2.2 } as const
 /** 도로 최소 폭 (m). 차 3~4대가 나란히 (설계 §5.4) */
 export const ROAD_MIN_WIDTH = 20
 /**
- * 코스 모양 번호: 모양이 바뀌면 그 코스만 올린다(타임어택 기록이 이 번호별로 쌓인다, 멀티 설계 §2.4). 4차선·2배 변경이 1, 굽이를 원래대로 되돌린 2배 길이가 2.
+ * 코스 모양 번호: 모양이 바뀌면 그 코스만 올린다(타임어택 기록이 이 번호별로 쌓인다, 멀티 설계 §2.4). 4차선·2배 변경이 1, 굽이를 원래대로 되돌린 2배 길이가 2, 방호벽·가드레일이 3.
  * DB `_time_attack_courses`와 같아야 한다(timeAttack.test.ts)
  */
-export const COURSE_REV: Record<string, number> = { 'neon-1': 2, 'neon-street': 2, coast: 2, canyon: 2, touge: 2 }
+export const COURSE_REV: Record<string, number> = { 'neon-1': 3, 'neon-street': 3, coast: 3, canyon: 3, touge: 3 }
 /** 착지 보정이 들어가는 최대 기울기 (도) */
 export const LANDING_ASSIST_MAX_DEG = 45
 /** 이만큼 못 움직이면 체크포인트로 복귀 (s) */
@@ -30,8 +30,8 @@ export const STUCK_SECONDS = 3
 export const FALL_Y = -30
 /** 니트로를 마지막으로 쓴 뒤(시작 포함) 이만큼 지나면 자동으로 차기 시작 (s) */
 export const NITRO_REGEN_DELAY = 3
-/** 자동 충전 속도 (게이지/s). 빈 게이지가 6초에 가득(사용자 요청 2026-11-29) */
-export const NITRO_REGEN_PER_SEC = 1 / 6
+/** 자동 충전 속도 (게이지/s). 빈 게이지가 12초에 가득 — 다 쓰고 15초면 꽉 찬다(사용자 요청 2026-11-30: 너무 빨리 찬다) */
+export const NITRO_REGEN_PER_SEC = 1 / 12
 /** 가득 찬 게이지를 4초에 다 쓴다 */
 export const NITRO_BURN_PER_SEC = 0.25
 /**

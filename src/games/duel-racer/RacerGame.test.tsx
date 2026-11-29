@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   stepped: [] as number[],
   matchOpts: null as unknown as Record<string, unknown> | null,
   carModels: [] as string[],
+  paints: [] as string[],
+  oppPaints: [] as string[],
   courses: [] as string[],
   oppModels: [] as string[],
   raceSpecs: [] as unknown[],
@@ -44,8 +46,9 @@ vi.mock('./render/scene.ts', () => ({
     if (h.sceneFail) throw new Error('webgl')
     return {
       draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {},
-      setCarModel: (c: string) => { h.carModels.push(c) },
-      setOpponentModel: (_i: number, c: string) => { h.oppModels.push(c) },
+      labelAt: (i: number) => (i === 0 ? { x: 0.25, y: 0.4, dist: 30 } : null),
+      setCarModel: (c: string, paint?: string) => { h.carModels.push(c); h.paints.push(paint ?? 'stock') },
+      setOpponentModel: (_i: number, c: string, paint?: string) => { h.oppModels.push(c); h.oppPaints.push(paint ?? 'stock') },
     }
   },
 }))
@@ -54,6 +57,7 @@ vi.mock('./match.ts', () => ({
   stepMatch: (_s: unknown, now: number) => { h.stepped.push(now) },
   matchView: () => h.view,
   setMatchCar: (_s: unknown, id: string) => { h.matchCars.push(id); return true },
+  setMatchPaint: () => true,
   disposeMatch: () => {},
 }))
 
@@ -63,7 +67,7 @@ import type { MultiLink, MultiResult } from '../ui.ts'
 
 function matchViewOf(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    phase: 'waiting', stale: false, snap: baseSnap(), opponents: [], rank: null, field: 2, heard: false, myFinish: undefined,
+    phase: 'waiting', stale: false, snap: baseSnap(), opponents: [], rank: null, field: 2, heard: false, myFinish: undefined, draft: 0,
     alpha: 0, ...over,
   }
 }
@@ -93,6 +97,8 @@ beforeEach(() => {
   h.stepped = []
   h.matchOpts = null
   h.carModels = []
+  h.paints = []
+  h.oppPaints = []
   h.oppModels = []
   h.raceSpecs = []
   h.matchCars = []
@@ -425,6 +431,38 @@ describe('match mode', () => {
     r.unmount()
   })
 
+  test('name tags float over opponents where the scene says, hidden when off screen', async () => {
+    const pose = { pos: { x: 0, y: 0, z: 0 }, quat: { x: 0, y: 0, z: 0, w: 1 } }
+    const draw = { pose, prev: pose, fresh: true, speed: 0, steer: 0 }
+    h.view = matchViewOf({
+      phase: 'racing', heard: true, field: 3, snap: { ...baseSnap(), countdown: null, tick: 600 },
+      opponents: [{ seat: 1, view: draw, progress: 0.3, car: null, finish: undefined }, { seat: 2, view: draw, progress: 0.2, car: null, finish: undefined }],
+    })
+    const r = render(
+      <RacerGame
+        gameId="duel-racer" mode="match" onExit={onExit} roundId="r1" mySeat={0} names={['kane', 'son', 'mj']}
+        startAt={1_005_000} serverNow={() => serverTime} link={link} result={null} report={report} view={{ course: 'coast', car: 'free' }}
+      />,
+    )
+    await loaded()
+    await frame()
+    await frame()
+    const tags = screen.getAllByTestId('racer-tag')
+    expect(tags.map((t) => t.textContent)).toEqual(['son', 'mj'])
+    expect(tags[0].style.display).toBe('')
+    expect(tags[0].style.left).toBe('25%')
+    expect(tags[1].style.display).toBe('none')
+    r.unmount()
+  })
+
+  test('slipstream shows while drafting', async () => {
+    h.view = matchViewOf({ phase: 'racing', heard: true, draft: 0.8, snap: { ...baseSnap(), countdown: null, tick: 600 } })
+    const r = mountMatch()
+    await loaded()
+    expect(screen.getByTestId('racer-draft').textContent).toBe('슬립스트림')
+    r.unmount()
+  })
+
   test('relay link shows 연결이 느려요', async () => {
     linkStatus = 'relay'
     mountMatch()
@@ -579,6 +617,15 @@ test('HUD shows the mini-turbo level while drifting and a notice when off the co
   expect(screen.getByText('코스로 돌아가요')).toBeTruthy()
 })
 
+test('HUD shows the respawn hold', async () => {
+  h.snap = { ...baseSnap(), tick: 100, countdown: null, respawn: 1.25 }
+  mount()
+  await loaded()
+  await start()
+  await frame()
+  expect(screen.getByTestId('racer-respawn').textContent).toBe('복귀 중 1.3')
+})
+
 test('help mentions Space drift', async () => {
   mount()
   await loaded()
@@ -677,7 +724,7 @@ describe('time attack', () => {
     h.snap = { ...baseSnap(), tick: 8900, countdown: null, finishTicks: 8900, progress: 1 }
     await frame()
     await act(async () => { await Promise.resolve() })
-    expect(submit).toHaveBeenCalledWith('coast', 2, 8900)
+    expect(submit).toHaveBeenCalledWith('coast', 3, 8900)
     expect(screen.getByTestId('racer-record').textContent).toBe('신기록!')
   })
 
@@ -692,4 +739,32 @@ describe('time attack', () => {
     expect(submit).not.toHaveBeenCalled()
     expect(screen.getByTestId('racer-record').textContent).toBe(`기록은 ${CARS[RANKED_CAR].name}로 달릴 때만 남아요`)
   })
+})
+
+// ---------------------------------------------------------------- 차 색(2026-11-30)
+test('practice: the colour picker repaints my car and remembers the colour', async () => {
+  mount()
+  await loaded()
+  fireEvent.click(screen.getByRole('button', { name: '색 파랑' }))
+  expect(h.paints.at(-1)).toBe('blue')
+  expect(localStorage.getItem('racer.paint')).toBe('blue')
+  expect(screen.getByRole('button', { name: '색 파랑' }).getAttribute('aria-pressed')).toBe('true')
+})
+
+test('match: my saved colour goes into the session and opponents are drawn in theirs', async () => {
+  localStorage.setItem('racer.paint', 'yellow')
+  h.view = matchViewOf({ phase: 'countdown', heard: true, opponents: [{ seat: 1, view: null, progress: null, car: 'p993', paint: 'green', finish: undefined }], snap: { ...baseSnap(), countdown: 2 } })
+  render(
+    <RacerGame
+      gameId="duel-racer" mode="match" onExit={onExit} roundId="r1" mySeat={0} names={['kane', 'son']}
+      startAt={1_005_000} serverNow={() => 1_000_000} link={{ send() {}, onMessage: () => () => {}, status: () => 'direct' }}
+      result={null} report={() => {}} view={{ course: 'coast', car: 'free' }}
+    />,
+  )
+  await loaded()
+  await frame()
+  expect(h.matchOpts).toMatchObject({ paint: 'yellow' })
+  expect(h.paints.at(-1)).toBe('yellow')
+  expect(h.oppPaints.at(-1)).toBe('green')
+  expect(screen.getByRole('group', { name: '색' })).toBeTruthy()
 })

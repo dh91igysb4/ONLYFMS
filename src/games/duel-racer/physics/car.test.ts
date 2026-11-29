@@ -3,7 +3,7 @@ import { ACCEL_TIME, CARS, LANDING_ASSIST_MAX_DEG, NITRO_SPEED, TOP_SPEED, type 
 import { flatCourse, grassCourse, rampCourse, walledCourse } from '../course/testCourses.ts'
 import type { Course } from '../course/types.ts'
 import { NO_CONTROLS, type Controls } from './controls.ts'
-import { AIR_PITCH_RATE, AIR_YAW_RATE, DRIFT_LEVELS, OFFROAD_SPEED, STEER_YAW_RATE, carState, createCar, stepCar, type Car } from './car.ts'
+import { AIR_PITCH_RATE, AIR_PUSH, AIR_YAW_RATE, DRAFT_SPEED, DRIFT_LEVELS, OFFROAD_SPEED, STEER_YAW_RATE, carState, createCar, stepCar, type Car } from './car.ts'
 import { loadRapier, type Rapier } from './rapier.ts'
 import { createWorld, type PhysWorld } from './world.ts'
 
@@ -256,6 +256,26 @@ test('air pitch input tilts the nose (W = down) at about AIR_PITCH_RATE and the 
   expect(pitchOf(carState(car).quat) - start).toBeLessThan((tilted - start) * 0.8)
 })
 
+test('air move pushes the car sideways and forward/back (기울기 + 이동, 2026-11-30)', () => {
+  const side = (car: ReturnType<typeof toAir>['car']) => {
+    const st = carState(car)
+    const h = headingOf(st.quat)
+    // 오른쪽 = (-cos h, 0, sin h)  (앞 = (sin h, cos h), +x가 왼쪽)
+    return { right: -st.vel.x * Math.cos(h) + st.vel.z * Math.sin(h), fwd: st.vel.x * Math.sin(h) + st.vel.z * Math.cos(h) }
+  }
+  const a = toAir()
+  const b = toAir()
+  const s0 = side(a.car)
+  for (let k = 0; k < 30; k++) { tick(a.w, a.car, { ...GAS, airX: 1 }); tick(b.w, b.car, GAS) }
+  // 0.5초에 옆으로 AIR_PUSH × 0.5 쯤
+  expect(side(a.car).right - side(b.car).right).toBeGreaterThan(AIR_PUSH * 0.5 * 0.7)
+  expect(side(a.car).right - s0.right).toBeLessThan(AIR_PUSH * 0.5 * 1.3)
+  const c = toAir()
+  const d = toAir()
+  for (let k = 0; k < 30; k++) { tick(c.w, c.car, { ...GAS, airZ: -1 }); tick(d.w, d.car, GAS) }
+  expect(side(d.car).fwd - side(c.car).fwd).toBeGreaterThan(AIR_PUSH * 0.5 * 0.7)
+})
+
 test('turning in the air changes where the car goes after landing', () => {
   const { w, car } = toAir()
   // 약 0.25초 오른쪽으로(약 30°)
@@ -498,4 +518,17 @@ test('drift tuning takes effect live: a stronger turn setting turns faster, rese
   resetDriftTune()
   expect(strong).toBeGreaterThan(base * 1.25)
   expect(rate()).toBeCloseTo(base, 1)
+})
+
+test('slipstream raises the top speed by about DRAFT_SPEED', () => {
+  const run = (draft: number) => {
+    const w = createWorld(R, flatCourse())
+    const car = createCar(w, flatCourse().start)
+    for (let k = 0; k < 60 * 25; k++) { car.draft = draft; tick(w, car, GAS) }
+    return carState(car).speed
+  }
+  const plain = run(0)
+  const drafting = run(1)
+  expect(drafting - plain).toBeGreaterThan(DRAFT_SPEED * 0.7)
+  expect(drafting - plain).toBeLessThan(DRAFT_SPEED * 1.3)
 })
