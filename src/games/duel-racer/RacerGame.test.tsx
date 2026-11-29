@@ -446,11 +446,11 @@ describe('match mode', () => {
     r.unmount()
   })
 
-  test('slipstream shows while drafting', async () => {
+  test('catch-up boost shows how much it adds', async () => {
     h.view = matchViewOf({ phase: 'racing', heard: true, draft: 0.8, snap: { ...baseSnap(), countdown: null, tick: 600 } })
     const r = mountMatch()
     await loaded()
-    expect(screen.getByTestId('racer-draft').textContent).toBe('슬립스트림')
+    expect(screen.getByTestId('racer-draft').textContent).toBe('추격 부스트 +11km/h')
     r.unmount()
   })
 
