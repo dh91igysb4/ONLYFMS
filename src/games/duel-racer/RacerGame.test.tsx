@@ -45,7 +45,7 @@ vi.mock('./render/scene.ts', () => ({
     return {
       draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {},
       setCarModel: (c: string) => { h.carModels.push(c) },
-      setOpponentModel: (c: string) => { h.oppModels.push(c) },
+      setOpponentModel: (_i: number, c: string) => { h.oppModels.push(c) },
     }
   },
 }))
@@ -59,12 +59,11 @@ vi.mock('./match.ts', () => ({
 
 import { RacerGame } from './RacerGame.tsx'
 import { CARS, RANKED_CAR } from './constants.ts'
-import type { RealtimeResult } from '../ui.ts'
-import type { RealtimeLink } from '../../platform/duel/realtime/peer.ts'
+import type { MultiLink, MultiResult } from '../ui.ts'
 
 function matchViewOf(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    phase: 'waiting', stale: false, snap: baseSnap(), opponent: null, rank: null, oppProgress: null, oppCar: null, heard: false, myFinish: undefined, oppFinish: undefined,
+    phase: 'waiting', stale: false, snap: baseSnap(), opponents: [], rank: null, field: 2, heard: false, myFinish: undefined,
     alpha: 0, ...over,
   }
 }
@@ -310,18 +309,17 @@ test('mouse devices get no on-screen buttons', async () => {
 describe('match mode', () => {
   let linkStatus = 'direct'
   const statusCbs: ((s: string) => void)[] = []
-  const link = {
-    send: () => {}, onMessage: () => () => {}, close: () => {},
+  const link: MultiLink = {
+    send: () => {}, onMessage: () => () => {},
     status: () => linkStatus as 'direct',
-    onStatus: (cb: (s: string) => void) => { statusCbs.push(cb); return () => {} },
-  } as unknown as RealtimeLink
+  }
   const report = vi.fn()
   let serverTime = 1_000_000
-  const mountMatch = (result: RealtimeResult | null = null, rated = false) =>
+  const mountMatch = (result: MultiResult | null = null, car = 'free') =>
     render(
       <RacerGame
-        gameId="duel-racer" mode="match" onExit={onExit} matchId="m1" mySeat={0} names={['kane', 'son']}
-        startAt={1_005_000} serverNow={() => serverTime} link={link} result={result} report={report} view={{ course: 'coast' }} rated={rated}
+        gameId="duel-racer" mode="match" onExit={onExit} roundId="r1" mySeat={0} names={['kane', 'son']}
+        startAt={1_005_000} serverNow={() => serverTime} link={link} result={result} report={report} view={{ course: 'coast', car }}
       />,
     )
   beforeEach(() => { linkStatus = 'direct'; statusCbs.length = 0; report.mockReset(); serverTime = 1_000_000 })
@@ -329,27 +327,27 @@ describe('match mode', () => {
   test('shows waiting, countdown, opponent name and rank', async () => {
     const r = mountMatch()
     await loaded()
-    expect(h.matchOpts).toMatchObject({ mySeat: 0, startAt: 1_005_000, course: 'coast' })
+    expect(h.matchOpts).toMatchObject({ mySeat: 0, seats: 2, startAt: 1_005_000, course: 'coast' })
     expect(screen.getByText('해안 산길')).toBeTruthy()
     expect(h.stepped.at(-1)).toBe(serverTime)
-    expect(screen.getByText('상대 기다리는 중')).toBeTruthy()
+    expect(screen.getByText('다른 사람 기다리는 중')).toBeTruthy()
     h.view = matchViewOf({ phase: 'countdown', heard: true, snap: { ...baseSnap(), countdown: 2 } })
     await frame()
     expect(screen.getByTestId('racer-countdown').textContent).toBe('2')
-    expect(screen.queryByText('상대 기다리는 중')).toBeNull()
+    expect(screen.queryByText('다른 사람 기다리는 중')).toBeNull()
     h.view = matchViewOf({ phase: 'racing', heard: true, rank: 1, snap: { ...baseSnap(), countdown: null, tick: 600 } })
     await frame()
-    expect(screen.getByTestId('racer-rank').textContent).toBe('1위')
+    expect(screen.getByTestId('racer-rank').textContent).toBe('1/2위')
     // 상대 표시가 없으면 진행 막대에 상대 점도 없다
     expect(screen.queryByTestId('racer-progress-opp')).toBeNull()
-    h.view = matchViewOf({ phase: 'racing', heard: true, rank: 2, oppProgress: 0.42, snap: { ...baseSnap(), countdown: null, tick: 660 } })
+    h.view = matchViewOf({ phase: 'racing', heard: true, rank: 2, opponents: [{ seat: 1, view: null, progress: 0.42, car: null, finish: undefined }], snap: { ...baseSnap(), countdown: null, tick: 660 } })
     await frame()
     expect((screen.getByTestId('racer-progress-opp') as HTMLElement).style.left).toBe('42%')
     // 미니맵에도 상대 점
-    h.view = matchViewOf({ phase: 'racing', heard: true, rank: 2, oppProgress: 0.42, opponent: { pose: { pos: { x: 0, y: 0, z: 50 }, quat: { x: 0, y: 0, z: 0, w: 1 } }, prev: { pos: { x: 0, y: 0, z: 50 }, quat: { x: 0, y: 0, z: 0, w: 1 } }, fresh: true, speed: 0, steer: 0 }, snap: { ...baseSnap(), countdown: null, tick: 670 } })
+    h.view = matchViewOf({ phase: 'racing', heard: true, rank: 2, opponents: [{ seat: 1, progress: 0.42, car: null, finish: undefined, view: { pose: { pos: { x: 0, y: 0, z: 50 }, quat: { x: 0, y: 0, z: 0, w: 1 } }, prev: { pos: { x: 0, y: 0, z: 50 }, quat: { x: 0, y: 0, z: 0, w: 1 } }, fresh: true, speed: 0, steer: 0 } }], snap: { ...baseSnap(), countdown: null, tick: 670 } })
     await frame()
     expect(screen.getByTestId('racer-minimap-opp')).toBeTruthy()
-    expect(screen.getByText(/son/)).toBeTruthy()
+    expect(screen.getByText('2명')).toBeTruthy()
     // 서버 시각으로 진행한다
     serverTime += 5000
     await frame()
@@ -366,27 +364,53 @@ describe('match mode', () => {
     fireEvent.click(screen.getByRole('button', { name: `차 ${CARS.rmx.name}` }))
     expect(h.matchCars.at(-1)).toBe('rmx')
     expect(h.carModels.at(-1)).toBe('rmx')
-    h.view = matchViewOf({ phase: 'countdown', heard: true, oppCar: 'p993', snap: { ...baseSnap(), countdown: 2 } })
+    h.view = matchViewOf({ phase: 'countdown', heard: true, opponents: [{ seat: 1, view: null, progress: null, car: 'p993', finish: undefined }], snap: { ...baseSnap(), countdown: 2 } })
     await frame()
     expect(h.oppModels.at(-1)).toBe('p993')
-    h.view = matchViewOf({ phase: 'racing', heard: true, oppCar: 'p993', snap: { ...baseSnap(), countdown: null, tick: 100 } })
+    h.view = matchViewOf({ phase: 'racing', heard: true, opponents: [{ seat: 1, view: null, progress: null, car: 'p993', finish: undefined }], snap: { ...baseSnap(), countdown: null, tick: 100 } })
     await frame()
     expect(screen.queryByRole('button', { name: `차 ${CARS.rmx.name}` })).toBeNull()
     r.unmount()
   })
 
-  test('ranked: both drive the fixed ranked car and there is no car picker', async () => {
+  test('fixed-car room: everybody drives the room car and there is no car picker', async () => {
     localStorage.setItem('racer.car', 'charger')
-    const r = mountMatch(null, true)
+    const r = mountMatch(null, 'm5')
     await loaded()
-    expect(h.matchOpts).toMatchObject({ car: RANKED_CAR })
-    expect(h.carModels.at(-1)).toBe(RANKED_CAR)
+    expect(h.matchOpts).toMatchObject({ car: 'm5' })
+    expect(h.carModels.at(-1)).toBe('m5')
     expect(screen.queryByRole('group', { name: '차' })).toBeNull()
-    expect(screen.getByText(`랭크 대국은 ${CARS[RANKED_CAR].name} 고정`)).toBeTruthy()
-    // 상대가 다른 차를 알려 와도 랭크는 고정 차로 그린다
-    h.view = matchViewOf({ phase: 'countdown', heard: true, oppCar: 'p993', snap: { ...baseSnap(), countdown: 2 } })
+    expect(screen.getByText(`이 방은 ${CARS.m5.name} 고정`)).toBeTruthy()
+    // 상대가 다른 차를 알려 와도 방 차로 그린다
+    h.view = matchViewOf({ phase: 'countdown', heard: true, opponents: [{ seat: 1, view: null, progress: null, car: 'p993', finish: undefined }], snap: { ...baseSnap(), countdown: 2 } })
     await frame()
-    expect(h.oppModels.at(-1)).toBe(RANKED_CAR)
+    expect(h.oppModels.at(-1)).toBe('m5')
+    r.unmount()
+  })
+
+  test('three players: rank out of 3, a progress dot and a map dot per opponent, a model per slot', async () => {
+    const pose = (z: number) => ({ pos: { x: 0, y: 0, z }, quat: { x: 0, y: 0, z: 0, w: 1 } })
+    const draw = (z: number) => ({ pose: pose(z), prev: pose(z), fresh: true, speed: 0, steer: 0 })
+    h.view = matchViewOf({
+      phase: 'racing', heard: true, rank: 2, field: 3, snap: { ...baseSnap(), countdown: null, tick: 600 },
+      opponents: [
+        { seat: 1, view: draw(40), progress: 0.3, car: 'p993', finish: undefined },
+        { seat: 2, view: draw(80), progress: 0.6, car: 'rmx', finish: undefined },
+      ],
+    })
+    const r = render(
+      <RacerGame
+        gameId="duel-racer" mode="match" onExit={onExit} roundId="r1" mySeat={0} names={['kane', 'son', 'mj']}
+        startAt={1_005_000} serverNow={() => serverTime} link={link} result={null} report={report} view={{ course: 'coast', car: 'free' }}
+      />,
+    )
+    await loaded()
+    await frame()
+    expect(h.matchOpts).toMatchObject({ seats: 3 })
+    expect(screen.getByTestId('racer-rank').textContent).toBe('2/3위')
+    expect(screen.getAllByTestId('racer-progress-opp')).toHaveLength(2)
+    expect(screen.getAllByTestId('racer-minimap-opp')).toHaveLength(2)
+    expect(h.oppModels).toEqual(expect.arrayContaining(['p993', 'rmx']))
     r.unmount()
   })
 
@@ -397,22 +421,20 @@ describe('match mode', () => {
     expect(screen.getByText('연결이 느려요')).toBeTruthy()
   })
 
-  test('server result shows win/lose and both times; void shows 무효', async () => {
-    h.view = matchViewOf({ phase: 'done', heard: true, myFinish: 4260, oppFinish: 4500 })
-    const r = mountMatch({ winner: 0, void: false, scores: [4260, 4500] })
+  test('server result lists everybody by time with JWD won; void shows 무효', async () => {
+    h.view = matchViewOf({ phase: 'done', heard: true, myFinish: 4500 })
+    const r = mountMatch({ void: false, ticks: [4500, 4260], gold: [0, 2000] })
     await loaded()
-    expect(screen.getByText('이겼어요')).toBeTruthy()
-    expect(screen.getByTestId('racer-my-time').textContent).toBe('01:11.00')
-    expect(screen.getByTestId('racer-opp-time').textContent).toBe('01:15.00')
+    const rows = Array.from(screen.getByTestId('racer-results').querySelectorAll('li')).map((li) => li.textContent)
+    expect(rows).toEqual(['son01:11.00+2,000 JWD', 'kane01:15.00'])
     r.unmount()
-    const r2 = mountMatch({ winner: 1, void: false, scores: [0, 4500] })
+    const r2 = mountMatch({ void: false, ticks: [null, 4500], gold: [0, 0] })
     await loaded()
-    expect(screen.getByText('졌어요')).toBeTruthy()
-    expect(screen.getByTestId('racer-my-time').textContent).toBe('미완주')
+    expect(screen.getByTestId('racer-results').textContent).toContain('미완주')
     r2.unmount()
-    mountMatch({ winner: null, void: true, scores: null })
+    mountMatch({ void: true, ticks: [null, null], gold: [0, 0] })
     await loaded()
-    expect(screen.getByText('무효가 된 대국이에요')).toBeTruthy()
+    expect(screen.getByText('무효가 된 판이에요')).toBeTruthy()
   })
 
   test('done before the server result waits for the result', async () => {
@@ -444,8 +466,8 @@ describe('match mode', () => {
     expect(r.container.querySelector('.dr-touch')).not.toBeNull()
     r.rerender(
       <RacerGame
-        gameId="duel-racer" mode="match" onExit={onExit} matchId="m1" mySeat={0} names={['kane', 'son']}
-        startAt={1_005_000} serverNow={() => serverTime} link={link} result={{ winner: 0, void: false, scores: [10, 20] }} report={report} view={{ course: 'coast' }}
+        gameId="duel-racer" mode="match" onExit={onExit} roundId="r1" mySeat={0} names={['kane', 'son']}
+        startAt={1_005_000} serverNow={() => serverTime} link={link} result={{ void: false, ticks: [10, 20], gold: [0, 0] }} report={report} view={{ course: 'coast' }}
       />,
     )
     await frame()
@@ -524,8 +546,8 @@ test('match mode also has a 전체화면 button', async () => {
   h.view = matchViewOf({ phase: 'countdown', heard: true, snap: { ...baseSnap(), countdown: 2 } })
   render(
     <RacerGame
-      gameId="duel-racer" mode="match" onExit={onExit} matchId="m1" mySeat={0} names={['kane', 'son']}
-      startAt={1_005_000} serverNow={() => 1_000_000} link={{ send() {}, onMessage: () => () => {}, close() {}, status: () => 'direct', onStatus: () => () => {} } as never}
+      gameId="duel-racer" mode="match" onExit={onExit} roundId="r1" mySeat={0} names={['kane', 'son']}
+      startAt={1_005_000} serverNow={() => 1_000_000} link={{ send() {}, onMessage: () => () => {}, status: () => 'direct' }}
       result={null} report={() => {}} view={{ course: 'neon-1' }}
     />,
   )
@@ -600,8 +622,8 @@ test('a match always drives the default drift, even if practice settings were sa
   setDriftTune({ turn: 2 })
   render(
     <RacerGame
-      gameId="duel-racer" mode="match" onExit={onExit} matchId="m1" mySeat={0} names={['kane', 'son']}
-      startAt={1_005_000} serverNow={() => 1_000_000} link={{ send() {}, onMessage: () => () => {}, close() {}, status: () => 'direct', onStatus: () => () => {} } as unknown as RealtimeLink}
+      gameId="duel-racer" mode="match" onExit={onExit} roundId="r1" mySeat={0} names={['kane', 'son']}
+      startAt={1_005_000} serverNow={() => 1_000_000} link={{ send() {}, onMessage: () => () => {}, status: () => 'direct' }}
       result={null} report={() => {}} view={{ course: 'coast' }}
     />,
   )

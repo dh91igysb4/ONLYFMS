@@ -25,14 +25,17 @@ import { createFlames, emitFlames, flameColor, flameSize, stepFlames } from './f
  */
 export type OpponentDraw = { pose: Pose; prev: Pose; fresh: boolean; speed?: number; steer?: number; nitro?: boolean }
 
+/** 한 화면에 그릴 수 있는 상대 차 수(멀티 6명 방: 나 빼고 5) */
+export const OPP_MAX = 5
+
 export type Scene3D = {
   draw(snap: RaceSnapshot, alpha: number): void
-  /** 다음 draw에 그릴 상대 차. null이면 숨김 */
-  setOpponent(o: OpponentDraw | null, alpha: number): void
+  /** 다음 draw에 그릴 상대 차(칸 i, 0..OPP_MAX-1). null이면 숨김 */
+  setOpponent(i: number, o: OpponentDraw | null, alpha: number): void
   /** 내 차 모델 */
   setCarModel(id: CarId): void
-  /** 상대 차 모델 */
-  setOpponentModel(id: CarId): void
+  /** 상대 차(칸 i) 모델 */
+  setOpponentModel(i: number, id: CarId): void
   resize(w: number, h: number, dpr: number): void
   dispose(): void
 }
@@ -616,10 +619,6 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const mine = makeRig()
   const car = mine.root
   dressCar(car)
-  const other = makeRig()
-  const opp = other.root
-  dressCar(opp)
-  opp.visible = false
 
   /** 모델 재질을 장면과 같은 램버트로(가볍고 조명이 통일된다). PS1풍 텍스처는 픽셀이 보이게 */
   const lambertOf = (src: Material): MeshLambertMaterial => {
@@ -692,7 +691,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
           return x
         }
         r.wheels = { fl: w('wheel_FL'), fr: w('wheel_FR'), rl: w('wheel_RL'), rr: w('wheel_RR') }
-        if (r === other) applyFade()
+        slots.find((x) => x.rig === r)?.applyFade()
       })
       .catch((e) => console.warn('racer: car model failed, using the box car', id, e))
   }
@@ -812,57 +811,65 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     })
     lastRear = now
   }
-  const oppVel = { x: 0, y: 0, z: 0 }
-  let oppNitro = false
-  const oppLastPos = new Vector3()
-
-  const oppPrev = new Vector3()
-  const oppCur = new Vector3()
-  const oppPrevQ = new Quaternion()
-  const oppCurQ = new Quaternion()
-  let oppFresh = true
-  let oppLastNow = 0
-  /** 상대 자국 판정용 어림: 크게 꺾으면 미끄러지는 것으로 본다(옆 미끄럼은 받지 않는다) */
-  const oppSkid = { grounded: true, slipDeg: 0, speed: 0 }
-  const applyFade = () => {
-    for (const mat of other.mats) {
-      mat.transparent = !oppFresh || mat.opacity < 0.99
-      if (!oppFresh) mat.opacity = Math.min(mat.opacity, 0.35)
-      else mat.opacity = 1
-      mat.needsUpdate = true
+  /** 상대 차 한 칸: 모양·보간·자국·불꽃 상태 */
+  const makeOppSlot = () => {
+    const rig = makeRig()
+    const opp = rig.root
+    dressCar(opp)
+    opp.visible = false
+    const vel = { x: 0, y: 0, z: 0 }
+    let nitro = false
+    const lastPos = new Vector3()
+    const prev = new Vector3()
+    const cur = new Vector3()
+    const prevQ = new Quaternion()
+    const curQ = new Quaternion()
+    let fresh = true
+    let lastNow = 0
+    /** 자국 판정용 어림: 크게 꺾으면 미끄러지는 것으로 본다(옆 미끄럼은 받지 않는다) */
+    const skidState = { grounded: true, slipDeg: 0, speed: 0 }
+    const track = { last: null as [Vector3, Vector3] | null, prevSpeed: 0 }
+    const applyFade = () => {
+      for (const mat of rig.mats) {
+        mat.transparent = !fresh || mat.opacity < 0.99
+        if (!fresh) mat.opacity = Math.min(mat.opacity, 0.35)
+        else mat.opacity = 1
+        mat.needsUpdate = true
+      }
     }
+    const set = (o: OpponentDraw | null, alpha: number) => {
+      if (!o) {
+        opp.visible = false
+        return
+      }
+      opp.visible = true
+      const a = Math.min(1, Math.max(0, alpha))
+      prev.set(o.prev.pos.x, o.prev.pos.y, o.prev.pos.z)
+      cur.set(o.pose.pos.x, o.pose.pos.y, o.pose.pos.z)
+      prevQ.set(o.prev.quat.x, o.prev.quat.y, o.prev.quat.z, o.prev.quat.w)
+      curQ.set(o.pose.quat.x, o.pose.quat.y, o.pose.quat.z, o.pose.quat.w)
+      lastPos.copy(opp.position)
+      opp.position.lerpVectors(prev, cur, a)
+      opp.quaternion.slerpQuaternions(prevQ, curQ, a)
+      const now = performance.now()
+      const dt = lastNow === 0 ? 1 / 60 : Math.min(0.1, (now - lastNow) / 1000)
+      lastNow = now
+      vel.x = (opp.position.x - lastPos.x) / dt
+      vel.y = (opp.position.y - lastPos.y) / dt
+      vel.z = (opp.position.z - lastPos.z) / dt
+      nitro = o.nitro === true
+      turnWheels(rig, o.speed ?? 0, o.steer ?? 0, dt)
+      skidState.speed = o.speed ?? 0
+      skidState.slipDeg = Math.abs(o.steer ?? 0) > 0.35 ? 20 : 0
+      skidState.grounded = o.fresh
+      if (fresh !== o.fresh) {
+        fresh = o.fresh
+        applyFade()
+      }
+    }
+    return { rig, opp, vel, skidState, track, applyFade, set, nitro: () => nitro }
   }
-
-  function setOpponent(o: OpponentDraw | null, alpha: number): void {
-    if (!o) {
-      opp.visible = false
-      return
-    }
-    opp.visible = true
-    const a = Math.min(1, Math.max(0, alpha))
-    oppPrev.set(o.prev.pos.x, o.prev.pos.y, o.prev.pos.z)
-    oppCur.set(o.pose.pos.x, o.pose.pos.y, o.pose.pos.z)
-    oppPrevQ.set(o.prev.quat.x, o.prev.quat.y, o.prev.quat.z, o.prev.quat.w)
-    oppCurQ.set(o.pose.quat.x, o.pose.quat.y, o.pose.quat.z, o.pose.quat.w)
-    oppLastPos.copy(opp.position)
-    opp.position.lerpVectors(oppPrev, oppCur, a)
-    opp.quaternion.slerpQuaternions(oppPrevQ, oppCurQ, a)
-    const now = performance.now()
-    const dt = oppLastNow === 0 ? 1 / 60 : Math.min(0.1, (now - oppLastNow) / 1000)
-    oppLastNow = now
-    oppVel.x = (opp.position.x - oppLastPos.x) / dt
-    oppVel.y = (opp.position.y - oppLastPos.y) / dt
-    oppVel.z = (opp.position.z - oppLastPos.z) / dt
-    oppNitro = o.nitro === true
-    turnWheels(other, o.speed ?? 0, o.steer ?? 0, dt)
-    oppSkid.speed = o.speed ?? 0
-    oppSkid.slipDeg = Math.abs(o.steer ?? 0) > 0.35 ? 20 : 0
-    oppSkid.grounded = o.fresh
-    if (oppFresh !== o.fresh) {
-      oppFresh = o.fresh
-      applyFade()
-    }
-  }
+  const slots = Array.from({ length: OPP_MAX }, makeOppSlot)
 
   // ---- 타이어 자국: 뒷바퀴 두 개 자리에 짧은 띠를 이어 붙인다(고리 버퍼, 오래된 것부터 덮어쓴다)
   const SKID_MAX = 900
@@ -881,7 +888,6 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   let skidCount = 0
   type SkidTrack = { last: [Vector3, Vector3] | null; prevSpeed: number }
   const myTrack: SkidTrack = { last: null, prevSpeed: 0 }
-  const oppTrack: SkidTrack = { last: null, prevSpeed: 0 }
   const rearL = new Vector3()
   const rearR = new Vector3()
   const SKID_HALF_W = 0.13
@@ -945,11 +951,13 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     skid(myTrack, car, s, dt)
     flameRig(mine, snap.nitro.burning || s.boost === true, s.vel)
     sparkRig(s.drift ?? null, s.vel)
-    if (opp.visible) {
-      opp.updateMatrixWorld()
-      skid(oppTrack, opp, oppSkid, dt)
+    for (const x of slots) {
+      if (x.opp.visible) {
+        x.opp.updateMatrixWorld()
+        skid(x.track, x.opp, x.skidState, dt)
+      }
+      flameRig(x.rig, x.opp.visible && x.nitro(), x.vel)
     }
-    flameRig(other, opp.visible && oppNitro, oppVel)
     drawLayer(flames, dt, (t) => flameColor(t), (t) => 0.8 * flameSize(t))
     drawLayer(sparks, dt, (t, tag) => {
       const c = SPARK_RGB[tag] ?? SPARK_RGB[0]
@@ -998,9 +1006,9 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
 
   return {
     draw,
-    setOpponent,
+    setOpponent: (i, o, alpha) => slots[i]?.set(o, alpha),
     setCarModel: (id) => setModel(mine, id),
-    setOpponentModel: (id) => setModel(other, id),
+    setOpponentModel: (i, id) => { const x = slots[i]; if (x) setModel(x.rig, id) },
     resize,
     dispose,
   }

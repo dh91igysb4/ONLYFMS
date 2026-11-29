@@ -57,6 +57,11 @@
 .dr-result-best { margin: 0; font-size: 14px; font-weight: 600; color: var(--muted); }
 .dr-result-best .dr-match-time, .dr-result-best span { color: var(--ink); }
 .dr-result-actions { display: flex; gap: 8px; margin-top: 4px; }
+.dr-result-list { margin: 0; padding: 0 0 0 22px; display: grid; gap: 4px; min-width: 240px; font-size: 14px; font-weight: 600; }
+.dr-result-list li { display: flex; gap: 10px; justify-content: space-between; color: var(--muted); }
+.dr-result-list li.dr-result-me { color: var(--ink); font-weight: 800; }
+.dr-result-list .dr-match-time { font-variant-numeric: tabular-nums; color: var(--ink); }
+.dr-result-gold { color: var(--win-text); }
 .dr-match-time { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; margin-left: 6px; }
 
 /* ---- 위: 시간 + 가로 진행 막대 */
