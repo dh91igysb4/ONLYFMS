@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { COURSE_IDS, COURSE_NAMES, ROAD_MIN_WIDTH, TOP_SPEED } from '../constants.ts'
 import { arcLength, COURSE_REV, getCourse } from './index.ts'
 import { buildRoad } from './road.ts'
+import { THEME_LOOKS } from './obstacles.ts'
 
 test('there are five courses with Korean names and distinct themes', () => {
   expect(COURSE_IDS).toEqual(['neon-1', 'neon-street', 'coast', 'canyon', 'touge'])
@@ -198,5 +199,12 @@ for (const id of COURSE_IDS.filter((x) => x !== 'touge')) {
       expect(here.reduce((a, o) => a + o.half.x * 2, 0)).toBeLessThanOrEqual(c.width[k] / 2)
       expect(best).toBeLessThan(c.width[k] / 2)
     }
+  })
+
+  test(`${id}: obstacles look like the map (2026-11-30) and come in at least three kinds`, () => {
+    const c = getCourse(id)
+    const looks = new Set(c.boxes.filter((b) => b.kind === 'barrier').map((b) => b.look))
+    for (const l of looks) expect(THEME_LOOKS[c.theme], `${id} ${l}`).toContain(l)
+    expect(looks.size).toBeGreaterThanOrEqual(3)
   })
 }

@@ -18,7 +18,7 @@ import { cityBlocks } from './city.ts'
 import { curbSpots, finishGate, lampSpots, pillarSpots, sceneryOpts, scenerySpots, shouldSkid, signSpots } from './props.ts'
 import { THEMES } from './themes.ts'
 import { createFlames, emitFlames, flameColor, flameSize, stepFlames } from './flames.ts'
-import { bodyHue, repaint, type PaintId } from './paint.ts'
+import { bodyHue, repaint, type Body, type PaintId } from './paint.ts'
 
 /**
  * 상대 차(온라인 대국). prev → pose를 alpha로 보간한다. fresh가 아니면(소식 끊김) 반투명.
@@ -297,15 +297,112 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   // ---- 점프대·착지대
   const rampMat = m(new MeshLambertMaterial({ color: theme.stars ? '#ff2bd6' : '#e8642c', emissive: theme.stars ? '#5a0a4c' : '#3a1206' }))
   const platMat = m(new MeshLambertMaterial({ color: '#3a3d52' }))
-  // 도로 위 장애물(방호벽): 눈에 띄는 주황, 테마 가장자리 빛을 조금 낸다
-  const barrierMat = m(new MeshLambertMaterial({ color: '#f2a516', emissive: theme.edge, emissiveIntensity: 0.25 }))
   for (const b of course.boxes) {
-    if (b.kind === 'building' || b.kind === 'rock' || b.kind === 'ground') continue
-    const mesh = new Mesh(g(new BoxGeometry(b.half.x * 2, b.half.y * 2, b.half.z * 2)), b.kind === 'barrier' ? barrierMat : b.kind === 'platform' || (b.kind === 'shortcut' && b.half.z > 10) ? platMat : rampMat)
+    if (b.kind === 'building' || b.kind === 'rock' || b.kind === 'ground' || b.kind === 'barrier') continue
+    const mesh = new Mesh(g(new BoxGeometry(b.half.x * 2, b.half.y * 2, b.half.z * 2)), b.kind === 'platform' || (b.kind === 'shortcut' && b.half.z > 10) ? platMat : rampMat)
     const q = quatYPR(b.rot.yaw, b.rot.pitch, b.rot.roll)
     mesh.position.set(b.center.x, b.center.y, b.center.z)
     mesh.quaternion.set(q.x, q.y, q.z, q.w)
     scene.add(mesh)
+  }
+
+  // ---- 도로 위 장애물(2026-11-30): 맵 분위기 모양. 물리는 상자, 그림은 look마다(장면 안 색이라 토큰 예외)
+  const glow = (c: string, k = 0.9) => m(new MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: k }))
+  const lam = (c: string) => m(new MeshLambertMaterial({ color: c }))
+  const OB = {
+    pylonBody: lam('#1a1830'), pylonGlow: glow(theme.edge), holo: m(new MeshBasicMaterial({ color: theme.edge, transparent: true, opacity: 0.45 })),
+    holoEdge: glow(theme.edge, 1.2), cone: lam('#ff6a13'), coneBand: lam('#f4f4f4'), taxiBody: lam('#f2c318'), taxiDark: lam('#20222a'),
+    taxiSign: glow('#ffe36b', 0.8), hazard: glow('#ff9a1a', 1), barrierStripe: lam('#e63b2e'), barrierWhite: lam('#f1efe8'), leg: lam('#2b2b2b'),
+    crate: lam('#9a6a3a'), crateEdge: lam('#6b4523'), barrel: lam('#b3261e'), barrelBand: lam('#3a3a3a'), rock: lam('#8a8278'),
+    boulder: lam('#b7835a'), cactus: lam('#3f7d3a'),
+  }
+  const part = (geo: BufferGeometry, mat: Material, x = 0, y = 0, z = 0, ry = 0) => {
+    const mesh = new Mesh(g(geo), mat)
+    mesh.position.set(x, y, z)
+    mesh.rotation.y = ry
+    return mesh
+  }
+  const obstacle = (b: (typeof course.boxes)[number]): Group => {
+    const { x: hx, y: hy, z: hz } = b.half
+    const gr = new Group()
+    switch (b.look) {
+      case 'pylon':
+        gr.add(part(new BoxGeometry(hx * 2, hy * 2, hz * 2), OB.pylonBody))
+        for (const y of [-0.6, 0.1, 0.8]) gr.add(part(new BoxGeometry(hx * 2.05, 0.12, hz * 2.05), OB.pylonGlow, 0, y * hy))
+        gr.add(part(new BoxGeometry(hx * 1.3, 0.25, hz * 1.3), OB.pylonGlow, 0, hy + 0.12))
+        break
+      case 'neonwall':
+        gr.add(part(new BoxGeometry(hx * 2, hy * 1.2, hz * 2), OB.pylonBody, 0, -hy * 0.4))
+        gr.add(part(new BoxGeometry(hx * 2, 0.16, hz * 2.2), OB.pylonGlow, 0, hy * 0.35))
+        gr.add(part(new BoxGeometry(hx * 2, 0.08, hz * 2.2), OB.pylonGlow, 0, hy * 0.9))
+        break
+      case 'holo':
+        gr.add(part(new BoxGeometry(hx * 2, hy * 2, hz * 2), OB.holo))
+        gr.add(part(new BoxGeometry(hx * 1.1, hy * 1.1, hz * 1.1), OB.holoEdge))
+        break
+      case 'cone':
+        gr.add(part(new ConeGeometry(hx, hy * 2, 10), OB.cone))
+        gr.add(part(new CylinderGeometry(hx * 0.48, hx * 0.62, hy * 0.35, 10), OB.coneBand, 0, hy * 0.05))
+        gr.add(part(new BoxGeometry(hx * 2.4, 0.08, hz * 2.4), OB.cone, 0, -hy + 0.04))
+        break
+      case 'taxi':
+        gr.add(part(new BoxGeometry(hx * 2, hy * 1.1, hz * 2), OB.taxiBody, 0, -hy * 0.35))
+        gr.add(part(new BoxGeometry(hx * 1.8, hy * 0.75, hz * 1.1), OB.taxiDark, 0, hy * 0.55, -hz * 0.05))
+        gr.add(part(new BoxGeometry(hx * 0.7, hy * 0.25, hz * 0.25), OB.taxiSign, 0, hy * 1.05))
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) gr.add(part(new BoxGeometry(0.22, 0.14, 0.1), OB.hazard, sx * hx * 0.75, -hy * 0.2, sz * hz))
+        for (const sx of [-1, 1]) for (const sz of [-0.62, 0.62]) gr.add(part(new CylinderGeometry(0.36, 0.36, 0.26, 10).rotateZ(Math.PI / 2), OB.leg, sx * hx, -hy + 0.36, sz * hz))
+        break
+      case 'barricade':
+        for (const sx of [-0.85, 0.85]) gr.add(part(new BoxGeometry(0.1, hy * 2, hz * 1.6), OB.leg, sx * hx))
+        for (let k = 0; k < 6; k++) gr.add(part(new BoxGeometry(hx * 2 / 6, hy * 0.7, hz * 0.6), k % 2 === 0 ? OB.barrierStripe : OB.barrierWhite, -hx + hx / 6 + (k * hx * 2) / 6, hy * 0.4))
+        gr.add(part(new BoxGeometry(0.2, 0.2, 0.2), OB.hazard, hx * 0.85, hy + 0.1))
+        break
+      case 'crate':
+        gr.add(part(new BoxGeometry(hx * 2, hy * 2, hz * 2), OB.crate))
+        for (const y of [-1, 1]) for (const z of [-1, 1]) gr.add(part(new BoxGeometry(hx * 2.04, 0.12, 0.12), OB.crateEdge, 0, y * (hy - 0.06), z * (hz - 0.06)))
+        for (const y of [-1, 1]) for (const xx of [-1, 1]) gr.add(part(new BoxGeometry(0.12, 0.12, hz * 2.04), OB.crateEdge, xx * (hx - 0.06), y * (hy - 0.06)))
+        gr.add(part(new BoxGeometry(hx * 2.02, 0.1, hz * 2.02).rotateX(Math.PI / 4), OB.crateEdge))
+        break
+      case 'barrel':
+        gr.add(part(new CylinderGeometry(hx, hx, hy * 2, 14), OB.barrel))
+        for (const y of [-0.55, 0.55]) gr.add(part(new CylinderGeometry(hx * 1.03, hx * 1.03, 0.08, 14), OB.barrelBand, 0, y * hy))
+        break
+      case 'rock':
+      case 'boulder': {
+        const geo = new IcosahedronGeometry(1, 1)
+        const pos = geo.getAttribute('position')
+        // 바위답게 꼭짓점을 조금씩 흔든다(같은 상자면 같은 모양)
+        let seed = Math.abs(Math.round(b.center.x * 7 + b.center.z * 13))
+        for (let i = 0; i < pos.count; i++) {
+          seed = (seed * 1103515245 + 12345) % 2147483648
+          const k = 0.82 + (seed / 2147483648) * 0.3
+          pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k, pos.getZ(i) * k)
+        }
+        geo.computeVertexNormals()
+        const mesh = part(geo, b.look === 'rock' ? OB.rock : OB.boulder)
+        mesh.scale.set(hx * 1.05, hy * 1.1, hz * 1.05)
+        gr.add(mesh)
+        break
+      }
+      case 'cactus':
+        gr.add(part(new CylinderGeometry(hx * 0.85, hx, hy * 2, 8), OB.cactus))
+        gr.add(part(new CylinderGeometry(hx * 0.5, hx * 0.5, hy * 0.7, 8), OB.cactus, hx * 1.1, hy * 0.15))
+        gr.add(part(new CylinderGeometry(hx * 0.45, hx * 0.5, hy * 0.25, 8).rotateZ(Math.PI / 2), OB.cactus, hx * 0.7, -hy * 0.2))
+        gr.add(part(new CylinderGeometry(hx * 0.45, hx * 0.45, hy * 0.55, 8), OB.cactus, -hx * 1.05, hy * 0.35))
+        gr.add(part(new CylinderGeometry(hx * 0.4, hx * 0.45, hy * 0.22, 8).rotateZ(Math.PI / 2), OB.cactus, -hx * 0.65, hy * 0.1))
+        break
+      default:
+        gr.add(part(new BoxGeometry(hx * 2, hy * 2, hz * 2), OB.barrierStripe))
+    }
+    return gr
+  }
+  for (const b of course.boxes) {
+    if (b.kind !== 'barrier') continue
+    const o = obstacle(b)
+    const q = quatYPR(b.rot.yaw, b.rot.pitch, b.rot.roll)
+    o.position.set(b.center.x, b.center.y, b.center.z)
+    o.quaternion.set(q.x, q.y, q.z, q.w)
+    scene.add(o)
   }
 
   // ---- 도로 옆 건물·바위(코스 상자, 부딪힌다): 몸통 + 띠(창문 줄·지층)
@@ -671,7 +768,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   let disposedEarly = false
   // 칠한 텍스처: (원본 텍스처, 색)마다 한 번. 캔버스가 없으면(시험) 원본 그대로
   const painted = new Map<string, Texture>()
-  const hueOf = new Map<Texture, number | null>()
+  const hueOf = new Map<Texture, Body | null>()
   const paintTex = (map: Texture, paint: PaintId): Texture => {
     if (paint === 'stock') return map
     const key = `${map.uuid}:${paint}`

@@ -29,32 +29,17 @@ test('game keys are driving keys only (no drift or air spin keys)', () => {
   for (const k of ['KeyQ', 'KeyE', 'KeyR', 'Escape']) expect(GAME_KEYS.has(k)).toBe(false)
 })
 
-test('air: W/S tilt the car (W = nose down), A/D turn it (D = right), no steering', () => {
-  expect(controlsFrom(keys('KeyW'), true).pitch).toBe(1)
-  expect(controlsFrom(keys('ArrowDown'), true).pitch).toBe(-1)
-  const d = controlsFrom(keys('KeyD'), true)
-  expect(d.yaw).toBe(1)
-  expect(d.steer).toBe(0)
-  expect(controlsFrom(keys('ArrowLeft'), true).yaw).toBe(-1)
+test('air (2026-11-30): the car levels itself — no tilt or spin from keys; A/D slide sideways, W/S speed up or slow down', () => {
+  const c = controlsFrom(keys('KeyW', 'KeyD'), true, keys('KeyW', 'KeyD'))
+  expect(c).toMatchObject({ pitch: 0, yaw: 0, steer: 0, airX: 1, airZ: 1 })
+  expect(controlsFrom(keys('ArrowDown', 'ArrowLeft'), true)).toMatchObject({ pitch: 0, yaw: 0, airX: -1, airZ: -1 })
+  // 땅에서부터 누르고 있던 키도 똑같다
+  expect(controlsFrom(keys('KeyW'), true, keys())).toMatchObject({ airZ: 1, throttle: 1 })
 })
 
 test('ground: no air controls', () => {
   const c = controlsFrom(keys('KeyW', 'KeyD'), false)
-  expect(c.pitch).toBe(0)
-  expect(c.yaw).toBe(0)
-  expect(c.steer).toBe(1)
-})
-
-test('air: W held since the ground does not tilt; pressing it again in the air does', () => {
-  // airKeys = 공중에 뜬 뒤 새로 누른 키
-  expect(controlsFrom(keys('KeyW'), true, keys()).pitch).toBe(0)
-  expect(controlsFrom(keys('KeyW'), true, keys()).throttle).toBe(1)
-  expect(controlsFrom(keys('KeyW'), true, keys('KeyW')).pitch).toBe(1)
-  expect(controlsFrom(keys('ArrowDown'), true, keys('ArrowDown')).pitch).toBe(-1)
-})
-
-test('air: A/D turn even if held since the ground', () => {
-  expect(controlsFrom(keys('KeyD'), true, keys()).yaw).toBe(1)
+  expect(c).toMatchObject({ pitch: 0, yaw: 0, airX: 0, airZ: 0, steer: 1 })
 })
 
 test('Space drifts', () => {
@@ -70,8 +55,7 @@ test('auto gas (touch, 카트라이더 러쉬플러스처럼): full throttle unl
   expect(controlsFrom(new Set(), false, new Set(), false).throttle).toBe(0)
 })
 
-test('air move: held arrows push (W held from the ground too); on the ground no push', () => {
-  expect(controlsFrom(new Set(['KeyW', 'KeyA']), true, new Set())).toMatchObject({ airZ: 1, airX: -1, pitch: 0 })
-  expect(controlsFrom(new Set(['ArrowDown', 'ArrowRight']), true, new Set(['ArrowDown']))).toMatchObject({ airZ: -1, airX: 1, pitch: -1 })
-  expect(controlsFrom(new Set(['KeyW', 'KeyA']), false)).toMatchObject({ airZ: 0, airX: 0 })
+test('touch in the air: auto gas speeds up, brake slows down', () => {
+  expect(controlsFrom(new Set(), true, new Set(), true)).toMatchObject({ airZ: 1, airX: 0 })
+  expect(controlsFrom(new Set(['ArrowDown', 'ArrowLeft']), true, new Set(), true)).toMatchObject({ airZ: -1, airX: -1 })
 })

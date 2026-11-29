@@ -1,4 +1,6 @@
 // 코스 데이터 형식 (레이싱 설계 §5.4). 순수 데이터, 외부 의존 없음.
+import type { ObstacleLook } from './obstacles.ts'
+
 // 좌표: y가 위. 차는 로컬 +z가 앞. 방향 yaw는 앞 벡터 (sin yaw, 0, cos yaw).
 
 export type Vec3 = { x: number; y: number; z: number }
@@ -13,6 +15,8 @@ export type CourseBox = {
   half: Vec3
   /** 적용 순서: yaw(y축) → pitch(x축) → roll(z축), 상자 로컬 기준 */
   rot: { pitch: number; yaw: number; roll: number }
+  /** 장애물(kind 'barrier')의 그림 모양(obstacles.ts) */
+  look?: ObstacleLook
 }
 
 /** 그림 분위기(장면이 고른다): 네온 고가 도시, 네온 시가지, 해 질 녘 해안 산길, 낮 사막 협곡 */

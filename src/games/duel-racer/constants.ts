@@ -18,10 +18,10 @@ export const CAR_HALF = { x: 1.0, y: 0.6, z: 2.2 } as const
 /** 도로 최소 폭 (m). 차 3~4대가 나란히 (설계 §5.4) */
 export const ROAD_MIN_WIDTH = 20
 /**
- * 코스 모양 번호: 모양이 바뀌면 그 코스만 올린다(타임어택 기록이 이 번호별로 쌓인다, 멀티 설계 §2.4). 4차선·2배 변경이 1, 굽이를 원래대로 되돌린 2배 길이가 2, 방호벽·가드레일이 3.
+ * 코스 모양 번호: 모양이 바뀌면 그 코스만 올린다(타임어택 기록이 이 번호별로 쌓인다, 멀티 설계 §2.4). 4차선·2배 변경이 1, 굽이를 원래대로 되돌린 2배 길이가 2, 방호벽·가드레일이 3, 맵 분위기 장애물이 4.
  * DB `_time_attack_courses`와 같아야 한다(timeAttack.test.ts)
  */
-export const COURSE_REV: Record<string, number> = { 'neon-1': 3, 'neon-street': 3, coast: 3, canyon: 3, touge: 3 }
+export const COURSE_REV: Record<string, number> = { 'neon-1': 4, 'neon-street': 4, coast: 4, canyon: 4, touge: 4 }
 /** 착지 보정이 들어가는 최대 기울기 (도) */
 export const LANDING_ASSIST_MAX_DEG = 45
 /** 이만큼 못 움직이면 체크포인트로 복귀 (s) */

@@ -15,22 +15,21 @@ const DRIFT = ['Space']
 export const GAME_KEYS: ReadonlySet<string> = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT, ...NITRO, ...DRIFT])
 
 /** autoGas: 터치 조작(카트라이더 러쉬플러스처럼, 2026-11-29)은 늘 가속하고 브레이크를 누르는 동안만 가속을 뗀다 */
-export function controlsFrom(down: ReadonlySet<string>, airborne = false, airKeys: ReadonlySet<string> = down, autoGas = false): Controls {
+export function controlsFrom(down: ReadonlySet<string>, airborne = false, _airKeys: ReadonlySet<string> = down, autoGas = false): Controls {
   const any = (ks: string[]) => ks.some((k) => down.has(k))
-  const fresh = (ks: string[]) => ks.some((k) => down.has(k) && airKeys.has(k))
   const up = any(UP) ? 1 : 0
   const back = any(DOWN) ? 1 : 0
   const lr = (any(RIGHT) ? 1 : 0) - (any(LEFT) ? 1 : 0)
+  const throttle = autoGas ? 1 - back : up
   return {
     ...NO_CONTROLS,
-    throttle: autoGas ? 1 - back : up,
+    throttle,
     brake: back,
     steer: airborne ? 0 : lr,
     nitro: any(NITRO),
-    pitch: airborne ? (fresh(UP) ? 1 : 0) - (fresh(DOWN) ? 1 : 0) : 0,
-    yaw: airborne ? lr : 0,
-    drift: any(DRIFT),
+    // 공중(2026-11-30): 차는 스스로 수평을 맞춘다(기울기·돌기 입력 없음). A/D는 옆으로, 가속·브레이크는 앞뒤로 민다
     airX: airborne ? lr : 0,
-    airZ: airborne ? up - back : 0,
+    airZ: airborne ? throttle - back : 0,
+    drift: any(DRIFT),
   }
 }

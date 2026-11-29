@@ -44,3 +44,23 @@ test('black and white keep the shading but drop the colour', () => {
   repaint(w, 'white')
   expect(Math.min(...at(w, 0))).toBeGreaterThan(160)
 })
+
+test('silver and greyish bodies (rmx·m5·aristocrat) are repainted too; dark glass and tyres stay', () => {
+  const px: number[] = []
+  for (let i = 0; i < 60; i++) px.push(190, 190, 195, 255) // 은색 차체
+  for (let i = 0; i < 25; i++) px.push(25, 28, 30, 255) // 유리·타이어
+  for (let i = 0; i < 15; i++) px.push(200, 30, 30, 255) // 미등(작다)
+  const d = new Uint8ClampedArray(px)
+  repaint(d, 'blue')
+  const [r, , b] = at(d, 0)
+  expect(b).toBeGreaterThan(r + 40)
+  expect(at(d, 70)).toEqual([25, 28, 30])
+  expect(at(d, 90)).toEqual([200, 30, 30])
+  // 청회색 차체(채도 조금)도 차체로 본다
+  const t: number[] = []
+  for (let i = 0; i < 60; i++) t.push(110, 150, 150, 255)
+  for (let i = 0; i < 10; i++) t.push(200, 30, 30, 255)
+  const e = new Uint8ClampedArray(t)
+  repaint(e, 'red')
+  expect(at(e, 0)[0]).toBeGreaterThan(at(e, 0)[1] + 40)
+})

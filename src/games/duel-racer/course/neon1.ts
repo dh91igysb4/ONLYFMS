@@ -1,8 +1,9 @@
 // 첫 코스 neon-1 (레이싱 설계 §5.4): 도시 위 고가 도로. 도로 밖은 허공이라 떨어지면 체크포인트로 복귀한다.
 // 손으로 찍은 제어점을 Catmull-Rom으로 펴고, 길이를 목표 3,400m(85% 최고속으로 약 80초)에 맞춰 수평으로 늘린다.
 // 점프대 3개(출발 직선, 시케인 뒤 직선, 헤어핀 뒤 넓은 직선), 시케인을 가로지르는 지름길 1개(점프대 + 착지대).
-import { barrierBoxes, checkpointsOf, doubled, idxOfCtrl as idxIn, MAP_SCALE, rampBox, resample, sampleToLength, startOf, widen, type Ctrl } from './build.ts'
+import { checkpointsOf, doubled, idxOfCtrl as idxIn, MAP_SCALE, rampBox, resample, sampleToLength, startOf, widen, type Ctrl } from './build.ts'
 import type { Course, CourseBox } from './types.ts'
+import { obstacleBoxes } from './obstacles.ts'
 
 
 // 지름길이 가로지르는 시케인의 들어가는 점·나오는 점(제어점 인덱스)
@@ -66,7 +67,7 @@ function build(): Course {
   })
 
   const { checkpoints, finish } = checkpointsOf(centerline)
-  boxes.push(...barrierBoxes(centerline, width, { every: 380, seed: 13, avoid: [...boxes], finish }))
+  boxes.push(...obstacleBoxes('neon-sky', centerline, width, { every: 360, seed: 13, avoid: [...boxes], finish }))
 
   return {
     id: 'neon-1',
