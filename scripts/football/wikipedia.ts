@@ -1,4 +1,4 @@
-// 영어 위키백과 Action API 호출과 응답 캐시 (설계 2026-11-25-football-honours-design.md §3.3).
+// 위키백과(기본 영어) Action API 호출과 응답 캐시 (설계 2026-11-25-football-honours-design.md §3.3).
 // 위키미디어는 익명 연속 호출에 429(또는 200이 아닌 안내문)를 자주 돌려준다. 요청 사이 간격(기본 5초)을 두고,
 // 429·안내문이면 Retry-After(없으면 30초 × 시도 횟수)만큼 기다려 최대 6번 다시 보낸다.
 // 응답은 cache.dir에 요청 인자의 SHA-1 이름으로 보관한다(wdqs.ts와 같은 Cache 형식).
@@ -7,9 +7,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { log, type Cache, fetchRetry } from './wdqs.ts'
 
-const ENDPOINT = 'https://en.wikipedia.org/w/api.php'
 const UA = process.env.WIKIPEDIA_UA ?? 'ONLYFMS-data/0.1 (https://github.com/dh91igysb4/ONLYFMS; football quiz for friends)'
-export type ApiOpts = { minIntervalMs?: number }
+/** lang: 위키백과 언어(기본 en). 다른 언어 응답은 캐시 파일 이름에 언어를 붙인다 */
+export type ApiOpts = { minIntervalMs?: number; lang?: string }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 let last = 0
 
@@ -18,14 +18,15 @@ type Json = Record<string, unknown>
 async function api(params: Record<string, string>, cache: Cache, fetcher: typeof fetch, opts: ApiOpts): Promise<Json> {
   const all = { ...params, format: 'json', formatversion: '2' }
   const qs = new URLSearchParams(Object.entries(all).sort(([a], [b]) => (a < b ? -1 : 1))).toString()
-  const file = cache && join(cache.dir, `wp-${createHash('sha1').update(qs).digest('hex')}.json`)
+  const lang = opts.lang ?? 'en'
+  const file = cache && join(cache.dir, `wp-${lang === 'en' ? '' : `${lang}-`}${createHash('sha1').update(qs).digest('hex')}.json`)
   if (file && !cache.refresh && existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as Json
   const gap = opts.minIntervalMs ?? 5000
   for (let attempt = 1; ; attempt++) {
     const wait = last + gap - Date.now()
     if (wait > 0) await sleep(wait)
     last = Date.now()
-    const res = await fetchRetry(fetcher, `${ENDPOINT}?${qs}`, { headers: { 'User-Agent': UA, Accept: 'application/json' } })
+    const res = await fetchRetry(fetcher, `https://${lang}.wikipedia.org/w/api.php?${qs}`, { headers: { 'User-Agent': UA, Accept: 'application/json' } })
     const body = await res.text()
     if (res.ok && body.trimStart().startsWith('{')) {
       if (file) writeFileSync(file, body)

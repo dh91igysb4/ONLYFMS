@@ -2,11 +2,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { deriveMemberships, type Membership, type SpellInput } from './seasons.ts'
+import { calendarOf, deriveMemberships, type Membership, type SpellInput } from './seasons.ts'
 import { parseCsv } from './wikidata.ts'
 
 const TODAY = '2026-11-05'
-const NATIONS = new Map([['ENG1', 'Q21'], ['ENG2', 'Q21'], ['ITA', 'Q38'], ['KOR', 'Q884'], ['KSA', 'Q851']])
+const NATIONS = new Map([['ENG1', 'Q21'], ['ENG2', 'Q21'], ['ITA', 'Q38'], ['KOR', 'Q884'], ['KSA', 'Q851'], ['COL', 'Q739'], ['ARG', 'Q414']])
 
 function sp(team: string, start: string, end = '', loan = false): SpellInput {
   const precision = /^\d{4}$/.test(start) || /^\d{4}$/.test(end) ? 'year' : 'day'
@@ -82,6 +82,27 @@ describe('시즌 소속', () => {
 })
 
 const REAL = join(import.meta.dirname, '..', '..', 'data', 'football')
+
+describe('나라별 달력', () => {
+  it('남미 단일 연도 리그와 시기에 따라 바꾼 나라', () => {
+    expect(calendarOf('Q739')).toBe('year') // 콜롬비아
+    expect(calendarOf('Q414', 2019)).toBe('split') // 아르헨티나 2019–20
+    expect(calendarOf('Q414', 2021)).toBe('year')
+    expect(calendarOf('Q414')).toBe('split') // 시즌 없이 물으면 늘 단일 연도인 나라만
+  })
+
+  it('단일 연도 리그의 한 해짜리 경력은 그 해 한 시즌 (콜롬비아 2017)', () => {
+    expect(teamsIn(derive([sp('ITA', '2014', '2016'), sp('COL', '2017', '2017', true), sp('ITA', '2018')]), 2017)).toEqual(['COL'])
+  })
+
+  it('아르헨티나는 2021부터 달력 연도 시즌', () => {
+    const r = derive([sp('ARG', '2019-08-01', '2022-12-31')])
+    expect(teamsIn(r, 2019)).toEqual(['ARG']) // 2019–20
+    expect(teamsIn(r, 2021)).toEqual(['ARG'])
+    expect(teamsIn(r, 2022)).toEqual(['ARG'])
+    expect(teamsIn(r, 2023)).toEqual([])
+  })
+})
 
 describe('real data', () => {
   const has = existsSync(join(REAL, 'spells.csv'))

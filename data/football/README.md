@@ -96,6 +96,21 @@ npm run ttt:generate
 - 소속이 이미 있는 선수(다른 클럽)는 건드리지 않는다. 임대인지 알 수 없어서다. 그런 선수는 근거를 찾아 `manual/spells.csv`로 고친다.
 - 순서: `football:seasons` → `football:fotmob` → `football:seasons`. `seasons`는 위키백과 → FotMob → 직접 입력 순서로 반영한다.
 
+## 한 해짜리 경력의 반 시즌 (`npm run football:halves`)
+
+위키백과 정보상자는 연도만 적어서 가을–봄 리그의 한 해짜리 경력(2021–2021)은 1~6월인지 7~12월인지 모른다. 순서대로 정한다.
+
+1. 경력 통계 표(`football:gaps`가 같이 읽음): 그 클럽 시즌이 2020–21이면 1~6월, 2021–22면 7~12월
+2. 정보상자 앞뒤 경력(`football:halves` → `half_spells.csv`, 생성 파일, 기본 인지도 50 이상): 같은 해 다음 팀이 있으면 1~6월, 같은 해 앞에 다른 팀 반 시즌이 있거나 완전 이적 앞뒤가 그해 끝·이듬해 시작이면 7~12월. 통계 표로 답을 아는 줄에 대 본 정확도는 1~6월 92%, 7~12월 89%(`halfFromNeighbours` 주석)
+3. 인기 선수(인지도 90 이상)는 위키백과 본문의 입단 날짜로 직접 확인해 `manual/spells.csv`에 fix 줄로 적는다
+4. 못 정하면 그대로 두고 시즌 계산이 1~6월로 추정한다
+
+순서: `football:seasons` → `football:halves` → `football:seasons`. 반영 순서는 위키백과 → 반 시즌 → FotMob → 직접 입력.
+
+## 나라별 시즌 달력 (`leagues.ts`)
+
+1~12월 시즌 나라는 `CALENDAR_YEAR_NATIONS`, 시기에 따라 바꾼 나라(아르헨티나·칠레·우루과이·러시아 등)는 `CALENDAR_YEAR_PERIODS`에 단일 연도로 치른 시즌 범위를 적는다. 나머지는 가을–봄.
+
 ## 중복 팀 항목 합치기 (`manual/team_merge.csv`)
 
 위키데이터에는 클럽과 별도로 '1군 남자 팀' 항목이 있는 클럽이 있다(FC Augsburg Q15755 ↔ Q97905916). 그 항목으로 적힌 경력은 다른 팀으로 옮긴 것처럼 보여 원래 클럽 경력을 닫는다. `team_merge.csv`(`from_id,to_id,note`)에 적은 항목의 경력은 `football:seasons`가 원래 클럽으로 바꿔 쓴다. 원래 클럽은 위키데이터 상위(P361·P127·P749), 없으면 같은 이름·나라의 클럽.

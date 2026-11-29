@@ -1,6 +1,6 @@
 // 빠진 경력 찾기 (gaps.ts)
 import { describe, expect, test } from 'vitest'
-import { findGaps, sameSpellAtOtherClub, singleYearDates, squadPlayerTitles, staleOpenSpells, statsSeasons, wikiUrl } from './gaps.ts'
+import { findGaps, sameSpellAtOtherClub, singleYearDates, squadPlayerTitles, staleOpenSpells, statsSeasons, wikiUrl, halfFromNeighbours } from './gaps.ts'
 
 const POOL = new Set(['Q18741', 'Q495299', 'Q81888'])
 const base = {
@@ -142,5 +142,29 @@ describe('singleYearDates', () => {
     expect(singleYearDates(2004, new Set(['S:2003', 'S:2004']))).toEqual({ start: '2004-01-01', end: '2004-12-31' })
     expect(singleYearDates(2004, new Set(['C:2004']))).toBeNull()
     expect(singleYearDates(2004, undefined)).toBeNull()
+  })
+})
+
+describe('halfFromNeighbours', () => {
+  const s = (team: string, from: number, to: number | null, loan = false) => ({ team, from, to, loan })
+  test('next_club_same_year_means_first_half', () => {
+    // 보리예비치: 스탕다르 2021–2023, 하포엘 2023, 젤레즈니차르 2023–
+    expect(halfFromNeighbours([s('STA', 2021, 2023), s('HAP', 2023, 2023), s('ZEL', 2023, null)], 1)).toBe('first')
+  })
+  test('previous_club_ending_same_year_means_second_half', () => {
+    expect(halfFromNeighbours([s('A', 2019, 2021), s('B', 2021, 2021), s('C', 2022, 2024)], 1)).toBe('second')
+    expect(halfFromNeighbours([s('P', 2018, 2023), s('A', 2021, 2021, true), s('B', 2021, 2021, true)], 2)).toBe('second')
+    // 임대이거나 다음 경력을 모르면 정하지 않는다(통계 표 대조에서 반반)
+    expect(halfFromNeighbours([s('A', 2019, 2021), s('B', 2021, 2021, true), s('C', 2022, 2024)], 1)).toBeNull()
+    expect(halfFromNeighbours([s('A', 2019, 2021), s('B', 2021, 2021)], 1)).toBeNull()
+  })
+  test('loan_ignores_parent_club', () => {
+    // 원 소속 2018–2021 중 2020 임대: 원 소속이 2020을 걸치고, 앞뒤에 그해 다른 팀이 없으면 모른다
+    expect(halfFromNeighbours([s('P', 2018, 2021), s('L', 2020, 2020, true)], 1)).toBeNull()
+    // 원 소속 계약이 2020에 끝나도 원 소속은 보지 않는다
+    expect(halfFromNeighbours([s('P', 2017, 2020), s('L', 2020, 2020, true), s('N', 2020, null)], 1)).toBe('first')
+  })
+  test('unknown_without_neighbours_in_same_year', () => {
+    expect(halfFromNeighbours([s('A', 2015, 2017), s('B', 2018, 2018), s('C', 2019, null)], 1)).toBeNull()
   })
 })

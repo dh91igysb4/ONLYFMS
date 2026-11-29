@@ -138,3 +138,23 @@ export function singleYearDates(year: number, seasons: ReadonlySet<string> | und
   if (early) return { start: `${year}-07-01`, end: `${year}-12-31` }
   return null
 }
+
+/**
+ * 한 해짜리 경력(stints[i], Y–Y)의 반 시즌을 정보상자 앞뒤 경력으로 추정한다(경력 통계 표가 없을 때).
+ * - 뒤 경력 중 같은 해 Y에 시작한 다른 팀이 있으면 앞 반(1~6월)
+ * - 앞 경력 중 다른 팀 한 해짜리 Y 경력이 있으면 뒤 반(7~12월)
+ * - 완전 이적이고, 앞 경력 중 Y에 끝난 다른 팀 여러 해 경력이 있고, 뒤 경력이 Y+1에 시작하면 뒤 반
+ * Y를 사이에 두고 걸친 경력과, 임대면 바로 앞 완전 이적 경력(원 소속)은 보지 않는다. 못 정하면 null.
+ * 경력 통계 표로 답을 아는 3,712줄에 대 본 정확도(2026-11-29): 앞 반 92%, 뒤 반 둘째 규칙 95%·셋째 82%.
+ * 임대에서 앞 팀이 그해 끝난 경우는 반반이라 정하지 않는다.
+ */
+export function halfFromNeighbours(stints: readonly Stint[], i: number): 'first' | 'second' | null {
+  const t = stints[i], y = t.from
+  let parent = -1
+  if (t.loan) for (let j = i - 1; j >= 0; j--) if (!stints[j].loan) { parent = j; break }
+  const others = stints.flatMap((s, j) => (j !== i && j !== parent && s.team !== t.team && !(s.from < y && (s.to ?? Infinity) > y) ? [{ s, j }] : []))
+  if (others.some(({ s, j }) => j > i && s.from === y)) return 'first'
+  if (others.some(({ s, j }) => j < i && s.from === y && s.to === y)) return 'second'
+  if (!t.loan && others.some(({ s, j }) => j < i && s.from < y && s.to === y) && others.some(({ s, j }) => j > i && s.from === y + 1)) return 'second'
+  return null
+}
