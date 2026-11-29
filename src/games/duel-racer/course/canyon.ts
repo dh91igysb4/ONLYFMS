@@ -15,9 +15,9 @@ function build(): Course {
     id: 'canyon',
     theme: 'canyon',
     ctrl: CTRL,
-    targetLength: 6000,
+    targetLength: 3000,
     rampAt: [0.5, 5.5, 8.5, 12.5],
-    rampPitch: -0.125,
+    rampPitch: -0.25,
     walls: false,
     ground: true,
   })

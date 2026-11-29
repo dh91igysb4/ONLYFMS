@@ -25,6 +25,7 @@ const baseSnap = (): Snap => ({
   nitro: { gauge: 0.3, burning: false },
 })
 
+const MINI_COURSE = vi.hoisted(() => ({ centerline: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 100 }, { x: 50, y: 0, z: 150 }] }))
 vi.mock('./physics/rapier.ts', () => ({
   loadRapier: async () => {
     if (h.rapierFail) throw new Error('wasm')
@@ -32,7 +33,7 @@ vi.mock('./physics/rapier.ts', () => ({
   },
 }))
 vi.mock('./race.ts', () => ({
-  createRace: (_R: unknown, course: string, spec?: unknown) => { h.races++; h.courses.push(course); h.raceSpecs.push(spec); return { acc: 0, course: {}, car: { spec } } },
+  createRace: (_R: unknown, course: string, spec?: unknown) => { h.races++; h.courses.push(course); h.raceSpecs.push(spec); return { acc: 0, course: MINI_COURSE, car: { spec } } },
   advance: (_r: unknown, _ms: number, c: Controls) => { h.advanced.push(c) },
   snapshot: () => h.snap,
   requestReset: () => { h.resets++ },
@@ -49,7 +50,7 @@ vi.mock('./render/scene.ts', () => ({
   },
 }))
 vi.mock('./match.ts', () => ({
-  createMatch: (_R: unknown, o: Record<string, unknown>) => { h.matchOpts = o; return { race: { acc: 0 } } },
+  createMatch: (_R: unknown, o: Record<string, unknown>) => { h.matchOpts = o; return { race: { acc: 0, course: MINI_COURSE } } },
   stepMatch: (_s: unknown, now: number) => { h.stepped.push(now) },
   matchView: () => h.view,
   setMatchCar: (_s: unknown, id: string) => { h.matchCars.push(id); return true },
@@ -145,15 +146,15 @@ test('after finishing, 메뉴로 goes back to the menu on a fresh race', async (
   expect(screen.getByRole('button', { name: '레이스 시작' })).toBeTruthy()
 })
 
-test('HUD shows km/h, nitro cells and elapsed time', async () => {
+test('HUD shows km/h, a continuous nitro gauge and elapsed time', async () => {
   h.snap = { ...baseSnap(), tick: 3600, countdown: null, car: { ...baseSnap().car, speed: 50 }, nitro: { gauge: 0.6, burning: false } }
   mount()
   await loaded()
     await start()
   await frame()
   expect(screen.getByTestId('racer-speed').textContent).toBe('180')
-  expect(screen.getAllByTestId('nitro-cell-on')).toHaveLength(3)
-  expect(screen.getAllByTestId(/nitro-cell/)).toHaveLength(5)
+  expect((screen.getByTestId('racer-nitro-fill') as HTMLElement).style.width).toBe('60%')
+  expect(screen.queryByTestId(/nitro-cell/)).toBeNull()
   expect(screen.getByTestId('racer-time').textContent).toBe('01:00.00')
 })
 
@@ -258,7 +259,7 @@ describe('touch pad', () => {
     await loaded()
     expect(screen.queryByRole('button', { name: '가속' })).toBeNull()
     await start()
-    for (const name of ['왼쪽', '오른쪽', '가속', '브레이크', '니트로']) expect(screen.getByRole('button', { name })).toBeTruthy()
+    for (const name of ['왼쪽', '오른쪽', '가속', '브레이크', '니트로', '드리프트']) expect(screen.getByRole('button', { name })).toBeTruthy()
   })
 
   test('holding gas and left drives; letting go stops', async () => {
@@ -276,6 +277,16 @@ describe('touch pad', () => {
     await frame()
     expect(h.advanced.at(-1)!.throttle).toBe(0)
     expect(h.advanced.at(-1)!.steer).toBe(0)
+  })
+
+  test('drift button drifts', async () => {
+    h.snap = { ...baseSnap(), tick: 100, countdown: null }
+    mount()
+    await loaded()
+    await start()
+    fireEvent.pointerDown(screen.getByRole('button', { name: '드리프트' }), { pointerId: 4 })
+    await frame()
+    expect(h.advanced.at(-1)!.drift).toBe(true)
   })
 
   test('nitro button boosts', async () => {
@@ -333,7 +344,11 @@ describe('match mode', () => {
     expect(screen.queryByTestId('racer-progress-opp')).toBeNull()
     h.view = matchViewOf({ phase: 'racing', heard: true, rank: 2, oppProgress: 0.42, snap: { ...baseSnap(), countdown: null, tick: 660 } })
     await frame()
-    expect((screen.getByTestId('racer-progress-opp') as HTMLElement).style.bottom).toBe('42%')
+    expect((screen.getByTestId('racer-progress-opp') as HTMLElement).style.left).toBe('42%')
+    // 미니맵에도 상대 점
+    h.view = matchViewOf({ phase: 'racing', heard: true, rank: 2, oppProgress: 0.42, opponent: { pose: { pos: { x: 0, y: 0, z: 50 }, quat: { x: 0, y: 0, z: 0, w: 1 } }, prev: { pos: { x: 0, y: 0, z: 50 }, quat: { x: 0, y: 0, z: 0, w: 1 } }, fresh: true, speed: 0, steer: 0 }, snap: { ...baseSnap(), countdown: null, tick: 670 } })
+    await frame()
+    expect(screen.getByTestId('racer-minimap-opp')).toBeTruthy()
     expect(screen.getByText(/son/)).toBeTruthy()
     // 서버 시각으로 진행한다
     serverTime += 5000
@@ -516,4 +531,51 @@ test('match mode also has a 전체화면 button', async () => {
   )
   await loaded()
   expect(screen.getByRole('button', { name: '전체화면' })).toBeTruthy()
+})
+
+test('HUD shows the mini-turbo level while drifting and a notice when off the course', async () => {
+  mount()
+  await loaded()
+  await start()
+  h.snap = { ...baseSnap(), tick: 100, countdown: null, car: { ...baseSnap().car, drift: { dir: 1, t: 1.5, level: 2 } } }
+  await frame()
+  expect(screen.getByTestId('racer-turbo').textContent).toBe('터보 2')
+  h.snap = { ...baseSnap(), tick: 120, countdown: null, offCourse: true }
+  await frame()
+  expect(screen.queryByTestId('racer-turbo')).toBeNull()
+  expect(screen.getByText('코스로 돌아가요')).toBeTruthy()
+})
+
+test('help mentions Space drift', async () => {
+  mount()
+  await loaded()
+  expect(screen.getByText(/Space 드리프트/)).toBeTruthy()
+})
+
+test('a minimap in the corner shows the course and my car', async () => {
+  mount()
+  await loaded()
+  await start()
+  h.snap = { ...baseSnap(), tick: 10, countdown: null, car: { ...baseSnap().car, pos: { x: 0, y: 0, z: 100 } } }
+  await frame()
+  const map = screen.getByTestId('racer-minimap')
+  expect(map.querySelector('path')?.getAttribute('d')).toMatch(/^M/)
+  expect(screen.getByTestId('racer-minimap-me')).toBeTruthy()
+  expect(screen.queryByTestId('racer-minimap-opp')).toBeNull()
+})
+
+test('car stats read like FM attributes: four 1–20 ratings, the best car in a stat gets the top rating', async () => {
+  mount()
+  await loaded()
+  const ratings = screen.getAllByTestId('racer-stat-rating').map((e) => Number(e.textContent))
+  expect(ratings).toHaveLength(4)
+  for (const r of ratings) {
+    expect(Number.isInteger(r)).toBe(true)
+    expect(r).toBeGreaterThanOrEqual(1)
+    expect(r).toBeLessThanOrEqual(20)
+  }
+  // 아벤투스는 최고 속도가 가장 높다
+  fireEvent.click(screen.getByRole('button', { name: `차 ${CARS.aventus.name}` }))
+  await frame()
+  expect(Number(screen.getAllByTestId('racer-stat-rating')[0].textContent)).toBe(18)
 })

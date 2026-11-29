@@ -1,6 +1,6 @@
 // 산악 헤어핀 (고난도 맵, 2026-11-29 사용자 요청): 좁은 산길이 헤어핀 지그재그·시케인·S자로 쉬지 않고 꺾인다.
 // 긴 직선이 없어 최고 속도를 내기 어렵다. 길이를 늘리지 않는다(굽이 반지름이 곧 난이도).
-// 경로는 거북이처럼 '직진 m'·'회전(도, 반지름 m)'을 이어 그리고, 8m마다 제어점을 찍는다. 땅 높이 평지, 가드레일 벽.
+// 경로는 거북이처럼 '직진 m'·'회전(도, 반지름 m)'을 이어 그리고, 8m마다 제어점을 찍는다. 땅 높이 평지, 벽 없이 도로 밖은 잔디(2026-11-29).
 import { simpleCourse, type Ctrl } from './build.ts'
 import type { Course } from './types.ts'
 
@@ -61,4 +61,4 @@ function natural(): number {
   return l
 }
 
-export const touge: Course = simpleCourse({ id: 'touge', theme: 'alpine', ctrl: CTRL, targetLength: natural(), walls: true, ground: true })
+export const touge: Course = simpleCourse({ id: 'touge', theme: 'alpine', ctrl: CTRL, targetLength: natural(), walls: false, ground: true })

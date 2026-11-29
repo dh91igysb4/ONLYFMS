@@ -15,6 +15,18 @@ import { createWorld, type PhysWorld } from './physics/world.ts'
 export const COUNTDOWN_TICKS = 3 * TICK_HZ
 const DT = 1 / TICK_HZ
 const STUCK_TICKS = STUCK_SECONDS * TICK_HZ
+/**
+ * 코스를 벗어난 채 이만큼 지나면 진행한 자리로 돌아온다(s, 마리오카트식 2026-11-29). 벗어남:
+ * 도로 가장자리에서 OFF_MARGIN m 넘게 나감, 도로 높이보다 떨어짐, 진행 순서를 건너뛴 다른 구간 도로(지름길 아님)
+ */
+export const OFF_COURSE_SECONDS = 0.5
+const OFF_TICKS = Math.round(OFF_COURSE_SECONDS * TICK_HZ)
+/** 가장자리 밖 이만큼(m)까지는 잔디로 느려질 뿐 돌아가지 않는다 */
+const OFF_MARGIN = 8
+/** 도로 높이보다 이만큼(m) 아래로 떨어지면(벽 없는 고가에서 떨어짐) 벗어남 */
+const OFF_DROP = 1.5
+/** 복귀는 진행한 자리에서 이만큼 점 뒤(약 8m) */
+const RESPAWN_BACK = 2
 
 export type Pose = { pos: { x: number; y: number; z: number }; quat: { x: number; y: number; z: number; w: number } }
 
@@ -29,6 +41,8 @@ export type RaceSnapshot = {
   /** 0..1 */
   progress: number
   finishTicks: number | null
+  /** 코스를 벗어나 곧 돌아갈 참이다 */
+  offCourse: boolean
 }
 
 export type Race = {
@@ -47,6 +61,8 @@ export type Race = {
   finishTicks: number | null
   /** 직전 틱 자세 */
   prevPose: Pose
+  /** 코스를 벗어난 틱 수 */
+  offTicks: number
 }
 
 function poseAt(c: Course, i: number) {
@@ -63,7 +79,7 @@ export function createRace(R: Rapier, course: string | Course, spec?: CarSpec): 
   return {
     prevPose: { pos: s0.pos, quat: s0.quat },
     pw, course: c, car, elapsed: 0, acc: 0, nitro: NITRO_START,
-    progressIndex: 0, lastCheckpoint: 0, stuck: 0, resetRequested: false, finishTicks: null,
+    progressIndex: 0, lastCheckpoint: 0, stuck: 0, resetRequested: false, finishTicks: null, offTicks: 0,
   }
 }
 
@@ -71,10 +87,13 @@ export function requestReset(race: Race): void {
   race.resetRequested = true
 }
 
+/** 진행한 자리 조금 뒤 도로 위로, 멈춘 채 돌아온다 */
 function respawn(race: Race): void {
-  resetCar(race.car, poseAt(race.course, race.lastCheckpoint))
-  race.progressIndex = race.lastCheckpoint
+  const i = Math.max(0, race.progressIndex - RESPAWN_BACK)
+  resetCar(race.car, poseAt(race.course, i))
+  race.progressIndex = i
   race.stuck = 0
+  race.offTicks = 0
   const s = carState(race.car)
   race.prevPose = { pos: s.pos, quat: s.quat }
 }
@@ -108,10 +127,24 @@ function step(race: Race, input: Controls): void {
   }
   if (!started || done) return
 
-  const p = progressAt(race.course, s.pos, race.progressIndex)
-  // 전체 검색 결과(코스의 먼 곳)는 그 도로 위에 접지했을 때만 받는다. 떨어지는 중에 다른 구간 옆을 지나면
-  // 진행도·체크포인트·도착이 앞으로 뛰어 코스 대부분을 건너뛴다(최종 리뷰 Important #1).
-  const trusted = !p.global || (s.grounded && p.dist <= race.course.width[p.index])
+  const cr = race.course
+  const p = progressAt(cr, s.pos, race.progressIndex)
+  // 전체 검색 결과(코스의 먼 곳)는 선언된 지름길(course.skips) 안에서, 그 도로 위에 접지했을 때만 받는다.
+  // 풀밭을 가로질러 다른 구간에 들어가거나 떨어지며 옆을 지나도 진행도가 앞으로 뛰지 않는다(2026-11-29).
+  const inSkip = (cr.skips ?? []).some(([a, b]) => race.progressIndex >= a && race.progressIndex <= b && p.index >= a && p.index <= b)
+  const trusted = !p.global || (inSkip && s.grounded && p.dist <= cr.width[p.index])
+  // 코스 벗어남: 믿지 못할 먼 구간, 가장자리 밖 OFF_MARGIN 넘게, 도로 높이 아래로 떨어짐. 지름길 발판 위는 괜찮다
+  const road = cr.centerline[p.index]
+  const off = !onPad(cr, s.pos) && (
+    !trusted ||
+    p.dist > cr.width[p.index] / 2 + OFF_MARGIN ||
+    (!s.grounded && p.dist > cr.width[p.index] / 2 && s.pos.y < road.y - OFF_DROP)
+  )
+  race.offTicks = off ? race.offTicks + 1 : 0
+  if (race.offTicks >= OFF_TICKS) {
+    respawn(race)
+    return
+  }
   if (trusted) {
     race.progressIndex = p.index
     for (const cp of race.course.checkpoints) if (cp <= p.index && cp > race.lastCheckpoint) race.lastCheckpoint = cp
@@ -147,7 +180,23 @@ export function snapshot(race: Race): RaceSnapshot {
     nitro: race.nitro,
     progress,
     finishTicks: race.finishTicks,
+    offCourse: race.offTicks > 0,
   }
+}
+
+/** 지름길 점프대·착지대(코스 상자) 위인지: 그 위는 도로에서 멀어도 코스다 */
+function onPad(c: Course, pos: { x: number; y: number; z: number }): boolean {
+  for (const b of c.boxes) {
+    if (b.kind !== 'shortcut' && b.kind !== 'platform') continue
+    const dx = pos.x - b.center.x
+    const dz = pos.z - b.center.z
+    const cy = Math.cos(b.rot.yaw)
+    const sy = Math.sin(b.rot.yaw)
+    const lx = dx * cy - dz * sy
+    const lz = dx * sy + dz * cy
+    if (Math.abs(lx) <= b.half.x + 2 && Math.abs(lz) <= b.half.z + 2 && pos.y > b.center.y - 3) return true
+  }
+  return false
 }
 
 export function disposeRace(race: Race): void {

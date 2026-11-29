@@ -113,7 +113,9 @@ test('result is not over until both seats reported', () => {
 })
 
 test('manifest turnSeconds is the single MATCH_SECONDS choice and realtime.startDelaySec is START_DELAY_SEC', () => {
-  expect(MATCH_SECONDS).toBe(245)
+  // 레이스 시간 제한은 사실상 없다(2026-11-29): 서버 마감용 안전 상한만 15분
+  expect(RACE_SECONDS).toBe(900)
+  expect(MATCH_SECONDS).toBe(START_DELAY_SEC + 900 + 60)
   expect(manifest.duel?.turnSeconds).toEqual({ choices: [MATCH_SECONDS], default: MATCH_SECONDS })
   expect(manifest.duel?.realtime).toEqual({ raceSeconds: RACE_SECONDS, startDelaySec: START_DELAY_SEC })
   expect(manifest.category).toBe('duel')
@@ -121,5 +123,7 @@ test('manifest turnSeconds is the single MATCH_SECONDS choice and realtime.start
   expect(manifest.duel?.sameScreen).toBe(false)
   expect(manifest.modes).toEqual({ daily: false, contest: false, free: false })
   // v4(2026-11-29): 차 고르기·hello에 차, 고난도 맵 추가 — 옛 화면과 대국하지 않게
-  expect(logic.version).toBe(4)
+  // v5(2026-11-29): 드리프트·잔디·벽 없는 맵·코스 이탈 복귀·차 평준화 — 물리가 달라 옛 화면과 대국하지 않게
+  // v6(2026-11-29): 최고속 190km/h·맵 원래 길이·시간 제한 없음(15분 안전 상한)·드리프트 손질
+  expect(logic.version).toBe(6)
 })

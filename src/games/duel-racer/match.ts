@@ -222,18 +222,20 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
  * 만큼을 남겨 두었다가 줄여 미끄러지듯 따라가게 한다(사용자 시험: 상대 차가 끊겨 보임).
  */
 function placeIt(s: MatchSession): void {
+  // 직전 유령 자리와 속도: 옛 패킷대로라면 이번 틱에 있었을 자리(새 패킷으로 바뀐 만큼만 보정으로 남긴다)
+  const before = s.opp.pos && s.opp.vel ? { x: s.opp.pos.x + s.opp.vel.x / TICK_HZ, y: s.opp.pos.y + s.opp.vel.y / TICK_HZ, z: s.opp.pos.z + s.opp.vel.z / TICK_HZ } : null
   const p = placeOpponent(s.opp, s.race.elapsed)
   if (!p) return
   const raw = p.pose.pos
   const g = s.glide
   const packet = s.opp.latest?.p ?? null
-  if (packet !== s.glideFor && s.oppView) {
-    // 새 패킷: 직전에 그린 자리와 새 실제 자리의 차이를 보정으로 남긴다
-    const drawn = s.oppView.pose.pos
-    const dx = drawn.x - raw.x
-    const dy = drawn.y - raw.y
-    const dz = drawn.z - raw.z
-    if (Math.hypot(dx, dy, dz) > GLIDE_SNAP) { g.x = 0; g.y = 0; g.z = 0 } else { g.x = dx; g.y = dy; g.z = dz }
+  if (packet !== s.glideFor && before) {
+    // 새 패킷: 옛 예측 자리와 새 실제 자리의 차이를 기존 보정에 더한다. 직전에 '그린' 자리와 비교하면 그 사이 한 틱
+    // 움직인 거리까지 보정으로 쌓여 톱니처럼 뒤처졌다 튄다(2026-11-29 발견)
+    const dx = before.x - raw.x
+    const dy = before.y - raw.y
+    const dz = before.z - raw.z
+    if (Math.hypot(dx, dy, dz) > GLIDE_SNAP) { g.x = 0; g.y = 0; g.z = 0 } else { g.x = g.x * GLIDE_KEEP + dx; g.y = g.y * GLIDE_KEEP + dy; g.z = g.z * GLIDE_KEEP + dz }
   } else {
     g.x *= GLIDE_KEEP
     g.y *= GLIDE_KEEP

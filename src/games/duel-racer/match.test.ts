@@ -225,3 +225,17 @@ test('the opponent nitro flag reaches the view (for exhaust flames)', () => {
   run([a, b], START + 500 + 1000 / 60, START + 800, [GAS, { ...GAS, nitro: true }])
   expect(matchView(a).opponent?.nitro).toBe(true)
 })
+
+test('the drawn opponent follows smoothly every tick (no sawtooth from the glide correction)', () => {
+  const { a, b } = duo()
+  run([a, b], START - 100, START + 1500, [GAS, GAS])
+  let worst = 0
+  for (let t = START + 1500; t < START + 3000; t += 1000 / 60) {
+    stepMatch(a, t, GAS)
+    stepMatch(b, t, GAS)
+    const v = matchView(a)
+    worst = Math.max(worst, Math.abs(snapshot(b.race).car.pos.z - v.opponent!.pose.pos.z))
+  }
+  // 한 틱 늦게 받는 만큼(최고속 0.9m/틱)만 뒤처진다
+  expect(worst).toBeLessThan(1.5)
+})

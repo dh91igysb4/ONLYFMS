@@ -5,7 +5,8 @@ import type { Course } from '../course/types.ts'
 import { TICK_HZ } from '../constants.ts'
 import type { Rapier } from './rapier.ts'
 
-export type PhysWorld = { R: Rapier; world: World; course: Course }
+/** offroad: 밟으면 감속하는 콜라이더(도로 밖 땅) 핸들 */
+export type PhysWorld = { R: Rapier; world: World; course: Course; offroad: Set<number> }
 
 /** yaw → pitch → roll(로컬) 순서 회전의 쿼터니언 */
 export function quatYPR(yaw: number, pitch: number, roll: number): { x: number; y: number; z: number; w: number } {
@@ -33,12 +34,14 @@ export function createWorld(R: Rapier, course: Course): PhysWorld {
   if (road.walls.indices.length > 0) {
     world.createCollider(R.ColliderDesc.trimesh(road.walls.positions, road.walls.indices, flags).setFriction(0.05).setRestitution(0.3), ground)
   }
+  const offroad = new Set<number>()
   for (const b of course.boxes) {
     const q = quatYPR(b.rot.yaw, b.rot.pitch, b.rot.roll)
-    world.createCollider(
+    const col = world.createCollider(
       R.ColliderDesc.cuboid(b.half.x, b.half.y, b.half.z).setTranslation(b.center.x, b.center.y, b.center.z).setRotation(q).setFriction(0.9),
       ground,
     )
+    if (b.kind === 'ground') offroad.add(col.handle)
   }
-  return { R, world, course }
+  return { R, world, course, offroad }
 }

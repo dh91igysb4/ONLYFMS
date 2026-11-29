@@ -50,7 +50,9 @@ test('buildRoad makes a strip with 2 triangles per segment', () => {
   for (const v of r.positions) expect(Number.isFinite(v)).toBe(true)
   for (const v of r.walls.positions) expect(Number.isFinite(v)).toBe(true)
   for (const i of r.indices) expect(i).toBeLessThan(n * 2)
-  expect(r.walls.indices.length).toBeGreaterThan(0)
+  // 운영 맵은 벽이 없다(2026-11-29). 벽을 켜면 만든다
+  expect(r.walls.indices.length).toBe(0)
+  expect(buildRoad({ ...c, walls: true }).walls.indices.length).toBeGreaterThan(0)
 })
 
 test('road triangles face up', () => {

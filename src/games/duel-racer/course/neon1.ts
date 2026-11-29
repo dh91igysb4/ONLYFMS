@@ -23,7 +23,7 @@ const CTRL: Ctrl[] = [
   [80, 600, 0, 12], [100, 400, 0, 14], [100, 250, 0, 14], [100, 150, 0, 14],
 ]
 
-const TARGET_LENGTH = 6800
+const TARGET_LENGTH = 3400
 
 // 길이를 목표에 맞춘다(수평 배율 한 번 보정 + 한 번 더 미세 보정)
 function build(): Course {
@@ -50,7 +50,7 @@ function build(): Course {
   // 옆 방향(up × u) 반대쪽으로 3m: 시케인은 +옆으로 휘므로 반대쪽 절반
   const off = -3
   const KH = { x: 2.5, y: 0.3, z: 5 }
-  const KP = -0.105
+  const KP = -0.21
   const klift = -(KH.y * Math.cos(KP) - KH.z * Math.abs(Math.sin(KP)))
   boxes.push({ kind: 'shortcut', center: { x: A.x + uz * off, y: A.y + klift, z: A.z - ux * off }, half: KH, rot: { pitch: KP, yaw: yawAB, roll: 0 } })
   const from = 0.3
@@ -77,6 +77,9 @@ function build(): Course {
     finish,
     start: startOf(centerline),
     openWalls: [[a - 3, a + 15], [b - 15, b + 3]],
+    // 벽 없음(2026-11-29): 도로 밖은 허공이라 떨어지면 진행한 자리로 돌아온다. 시케인 지름길만 건너뛰기를 인정한다
+    walls: false,
+    skips: [[a - 3, b + 3]],
   }
 }
 

@@ -15,7 +15,7 @@ const validTicks = (v: unknown): v is number | null =>
   v === null || (typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= MAX_TICKS)
 
 export const logic: DuelLogic<RacerState, never, RacerState> = {
-  version: 4,
+  version: 6,
   init(rng, options) {
     // 대국 만든 사람이 고른 맵, 무작위(또는 모르는 값)면 서버 난수로
     const chosen = (COURSE_IDS as readonly string[]).includes(options.course) ? options.course : null

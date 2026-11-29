@@ -35,6 +35,8 @@ export type Course = {
   start: { pos: Vec3; yaw: number }
   /** 벽이 없는 중심선 인덱스 구간 [from, to] (지름길 출입구) */
   openWalls?: [number, number][]
-  /** 도로 가장자리 낮은 벽. false면 없다(건물·바위 상자가 벽). 기본 true */
+  /** 도로 가장자리 낮은 벽. false면 없다(건물·바위 상자가 벽, 또는 벽 없는 맵). 기본 true */
   walls?: boolean
+  /** 진행도가 건너뛰어도 되는 구간 [from, to](의도된 지름길). 그 밖에서 멀리 앞 도로에 내려앉으면 진행도로 치지 않는다 */
+  skips?: [number, number][]
 }

@@ -66,3 +66,22 @@ export function walledCourse(): Course {
   const c = flatCourse()
   return { ...c, id: 'test-walled', width: c.width.map(() => 14), openWalls: [] }
 }
+
+/** 폭 12m 직선 + 도로 밖 풀밭(땅 상자). 벽 없음(풀밭 감속 시험용) */
+export function grassCourse(): Course {
+  const c = flatCourse(1200)
+  const width = c.width.map(() => 12)
+  return {
+    ...c,
+    id: 'test-grass',
+    width,
+    walls: false,
+    boxes: [{ kind: 'ground', center: { x: 0, y: -1.1, z: 600 }, half: { x: 300, y: 1, z: 800 }, rot: { pitch: 0, yaw: 0, roll: 0 } }],
+  }
+}
+
+/** 2km 직선 고가(높이 20m, 폭 12m), 벽 없음: 떨어지면 허공(빠른 복귀 시험용) */
+export function skyCourse(): Course {
+  const c = flatCourse()
+  return { ...c, id: 'test-sky', centerline: c.centerline.map((p) => ({ ...p, y: 20 })), width: c.width.map(() => 12), walls: false, start: { pos: { x: 0, y: 21.2, z: 8 }, yaw: 0 } }
+}

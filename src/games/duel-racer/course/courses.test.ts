@@ -112,14 +112,21 @@ for (const id of COURSE_IDS) {
   })
 }
 
-test('street and canyon have side boxes as walls and a ground; neon-1 and coast keep low walls', () => {
+test('no course has low walls (wall riding is not a line): off the road is grass or a drop, and only declared shortcuts skip', () => {
+  for (const id of COURSE_IDS) expect(getCourse(id).walls, id).toBe(false)
+  // 땅 높이 맵은 도로 밖이 잔디(땅 상자)
+  for (const id of ['neon-street', 'canyon', 'touge'] as const) expect(getCourse(id).boxes.some((b) => b.kind === 'ground'), id).toBe(true)
+  // neon-1 지름길만 건너뛰기를 인정한다
+  expect(getCourse('neon-1').skips?.length).toBe(1)
+  for (const id of COURSE_IDS.filter((x) => x !== 'neon-1')) expect(getCourse(id).skips ?? [], id).toEqual([])
+})
+
+test('street and canyon have side boxes and a ground', () => {
   for (const id of ['neon-street', 'canyon'] as const) {
     const c = getCourse(id)
     expect(c.walls).toBe(false)
     expect(c.boxes.filter((b) => b.kind === 'building' || b.kind === 'rock').length).toBeGreaterThan(100)
     expect(c.boxes.some((b) => b.kind === 'ground')).toBe(true)
   }
-  expect(getCourse('neon-1').walls).not.toBe(false)
-  expect(getCourse('coast').walls).not.toBe(false)
   expect(getCourse('canyon').boxes.filter((b) => b.kind === 'ramp').length).toBeGreaterThanOrEqual(4)
 })
