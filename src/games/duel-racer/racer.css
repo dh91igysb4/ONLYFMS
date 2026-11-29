@@ -290,3 +290,10 @@
 .dr-paint { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--dr-hair); cursor: pointer; }
 .dr-paint.is-on { border-color: var(--lime); box-shadow: 0 0 0 2px var(--lime); }
 .dr-paint-stock { background: conic-gradient(var(--lose-text), var(--lime), var(--accent-strong), var(--lose-text)) !important; }
+
+/* 상대 이름표: 차 지붕 위(자리는 프레임마다 장면이 정한다) */
+.dr-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.dr-tag {
+  position: absolute; transform: translate(-50%, -100%); padding: 2px 6px; border-radius: var(--dr-r);
+  background: var(--dr-glass); color: var(--ink); font-size: 12px; font-weight: 800; white-space: nowrap; text-shadow: var(--dr-shadow);
+}

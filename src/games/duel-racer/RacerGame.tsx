@@ -573,6 +573,8 @@ function BoardLine({ course, board }: { course: string; board?: { course: string
 const LOAD_ERROR = '이 브라우저에서는 레이스를 열 수 없어요'
 /** 그릴 상대 차 칸 수(render/scene.ts OPP_MAX와 같다. scene은 레이스 화면에서만 불러오므로 값을 따로 둔다) */
 const OPP_SLOTS = 5
+/** 이름표를 보이는 최대 거리(m) */
+const TAG_MAX_DIST = 160
 /** 상대 차를 그리는 데 쓰는 HUD 갱신 간격과 같은 주기로 연결 상태도 읽는다 */
 type MatchHud = { view: MatchView; link: string }
 
@@ -633,6 +635,8 @@ function MatchGame(props: MatchProps) {
   const sessionRef = useRef<{ mod: MatchMod; race: RaceMod; s: MatchSession } | null>(null)
   const [mapCourse, setMapCourse] = useState<Course | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
+  // 이름표(2026-11-30): 프레임마다 장면이 알려 준 자리로 직접 옮긴다(React 갱신 없이)
+  const tagRefs = useRef<(HTMLSpanElement | null)[]>([])
   // 방 설정이 자유면 내가 고른 차, 고정이면 모두 그 차(사용자 요청 2026-11-29)
   const fixed = fixedCarOfView(props.view)
   // 대국은 늘 기본 드리프트(연습 조정값을 쓰지 않는다)
@@ -733,6 +737,16 @@ function MatchGame(props: MatchProps) {
           scene?.setOpponent(i, o.view, view.alpha)
         }
         scene?.draw(view.snap, view.alpha)
+        for (let i = 0; i < OPP_SLOTS; i++) {
+          const el = tagRefs.current[i]
+          if (!el) continue
+          const at = view.opponents[i] ? scene?.labelAt(i) : null
+          if (!at || at.dist > TAG_MAX_DIST) { el.style.display = 'none'; continue }
+          el.style.display = ''
+          el.style.left = `${(at.x * 100).toFixed(2)}%`
+          el.style.top = `${(at.y * 100).toFixed(2)}%`
+          el.style.opacity = String(Math.max(0.35, 1 - at.dist / TAG_MAX_DIST))
+        }
         if (t - lastHud >= HUD_MS || view.phase !== before.phase) {
           lastHud = t
           setHud({ view, link: names.some((_, seat) => seat !== mySeat && link.status(seat) === 'relay') ? 'relay' : 'ok' })
@@ -785,6 +799,11 @@ function MatchGame(props: MatchProps) {
             </div>
           ) : (
             <>
+              <div className="dr-tags" aria-hidden="true">
+                {view.opponents.slice(0, OPP_SLOTS).map((o, i) => (
+                  <span key={o.seat} ref={(el) => { tagRefs.current[i] = el }} className="dr-tag" data-testid="racer-tag" style={{ display: 'none' }}>{names[o.seat]}</span>
+                ))}
+              </div>
               <RaceHud snap={view.snap} course={mapCourse} opps={view.opponents.map((o) => ({ seat: o.seat, progress: o.progress, pos: o.view?.pose.pos ?? null }))} />
               <div className="dr-opp" aria-label="상대">
                 {view.rank !== null && <strong data-testid="racer-rank">{view.rank}/{view.field}위</strong>}

@@ -46,6 +46,7 @@ vi.mock('./render/scene.ts', () => ({
     if (h.sceneFail) throw new Error('webgl')
     return {
       draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {},
+      labelAt: (i: number) => (i === 0 ? { x: 0.25, y: 0.4, dist: 30 } : null),
       setCarModel: (c: string, paint?: string) => { h.carModels.push(c); h.paints.push(paint ?? 'stock') },
       setOpponentModel: (_i: number, c: string, paint?: string) => { h.oppModels.push(c); h.oppPaints.push(paint ?? 'stock') },
     }
@@ -430,6 +431,30 @@ describe('match mode', () => {
     r.unmount()
   })
 
+  test('name tags float over opponents where the scene says, hidden when off screen', async () => {
+    const pose = { pos: { x: 0, y: 0, z: 0 }, quat: { x: 0, y: 0, z: 0, w: 1 } }
+    const draw = { pose, prev: pose, fresh: true, speed: 0, steer: 0 }
+    h.view = matchViewOf({
+      phase: 'racing', heard: true, field: 3, snap: { ...baseSnap(), countdown: null, tick: 600 },
+      opponents: [{ seat: 1, view: draw, progress: 0.3, car: null, finish: undefined }, { seat: 2, view: draw, progress: 0.2, car: null, finish: undefined }],
+    })
+    const r = render(
+      <RacerGame
+        gameId="duel-racer" mode="match" onExit={onExit} roundId="r1" mySeat={0} names={['kane', 'son', 'mj']}
+        startAt={1_005_000} serverNow={() => serverTime} link={link} result={null} report={report} view={{ course: 'coast', car: 'free' }}
+      />,
+    )
+    await loaded()
+    await frame()
+    await frame()
+    const tags = screen.getAllByTestId('racer-tag')
+    expect(tags.map((t) => t.textContent)).toEqual(['son', 'mj'])
+    expect(tags[0].style.display).toBe('')
+    expect(tags[0].style.left).toBe('25%')
+    expect(tags[1].style.display).toBe('none')
+    r.unmount()
+  })
+
   test('slipstream shows while drafting', async () => {
     h.view = matchViewOf({ phase: 'racing', heard: true, draft: 0.8, snap: { ...baseSnap(), countdown: null, tick: 600 } })
     const r = mountMatch()
@@ -699,7 +724,7 @@ describe('time attack', () => {
     h.snap = { ...baseSnap(), tick: 8900, countdown: null, finishTicks: 8900, progress: 1 }
     await frame()
     await act(async () => { await Promise.resolve() })
-    expect(submit).toHaveBeenCalledWith('coast', 2, 8900)
+    expect(submit).toHaveBeenCalledWith('coast', 3, 8900)
     expect(screen.getByTestId('racer-record').textContent).toBe('신기록!')
   })
 

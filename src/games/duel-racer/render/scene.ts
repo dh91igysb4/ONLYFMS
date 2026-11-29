@@ -37,6 +37,11 @@ export type Scene3D = {
   setCarModel(id: CarId, paint?: PaintId): void
   /** 상대 차(칸 i) 모델과 색 */
   setOpponentModel(i: number, id: CarId, paint?: PaintId): void
+  /**
+   * 이름표 자리: 상대 차(칸 i) 지붕 위가 화면 어디인지(캔버스 가로·세로 0..1)와 카메라까지 거리(m).
+   * 숨었거나 카메라 뒤면 null. 마지막 draw의 카메라 기준
+   */
+  labelAt(i: number): { x: number; y: number; dist: number } | null
   resize(w: number, h: number, dpr: number): void
   dispose(): void
 }
@@ -1049,6 +1054,15 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   return {
     draw,
     setOpponent: (i, o, alpha) => slots[i]?.set(o, alpha),
+    labelAt: (i) => {
+      const x = slots[i]
+      if (!x || !x.opp.visible) return null
+      const p = new Vector3(x.opp.position.x, x.opp.position.y + 2.1, x.opp.position.z)
+      const dist = p.distanceTo(camera.position)
+      p.project(camera)
+      if (p.z > 1 || p.z < -1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return null
+      return { x: (p.x + 1) / 2, y: (1 - p.y) / 2, dist }
+    },
     setCarModel: (id, paint) => setModel(mine, id, paint),
     setOpponentModel: (i, id, paint) => { const x = slots[i]; if (x) setModel(x.rig, id, paint) },
     resize,
