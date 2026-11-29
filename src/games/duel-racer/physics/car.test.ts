@@ -323,7 +323,7 @@ function cruise(speed: number) {
   return { w, car }
 }
 
-test('drift (Space + steer) hops, turns tighter than normal steering and slides with the nose in', () => {
+test('drift (Space + steer) turns tighter than normal steering and slides with the nose in, wheels stay on the road (the hop is only drawn)', () => {
   const { w, car } = cruise(45)
   const DRIFT_R: Controls = { ...GAS, steer: 1, drift: true }
   const y0 = carState(car).pos.y
@@ -337,12 +337,15 @@ test('drift (Space + steer) hops, turns tighter than normal steering and slides 
     if (Math.abs(t - 0.9) < 0.01) midSlip = slipOf(car)
   })
   expect(carState(car).drift?.dir).toBe(1)
-  expect(maxY).toBeGreaterThan(y0 + 0.08)
+  // 물리 차체는 뛰지 않는다(뛰면 떠 있는 동안 직진하다 착지 때 홱 꺾였다, 2026-11-29). 뛰는 모습은 그림만
+  expect(maxY).toBeLessThan(y0 + 0.05)
   expect(maxRate).toBeGreaterThan(STEER_YAW_RATE * 1.3)
   // 오른쪽 드리프트: 머리가 진행 방향보다 안쪽(오른쪽 = yaw 작은 쪽)
-  expect(midSlip).toBeLessThan(-0.12)
-  expect(midSlip).toBeGreaterThan(-0.4)
-  expect(carState(car).speed).toBeGreaterThan(45 * 0.8)
+  // 기본값(2026-11-29 사용자 세팅)은 옆으로 크게 미끄러진다: 약 40°
+  expect(midSlip).toBeLessThan(-0.3)
+  expect(midSlip).toBeGreaterThan(-1.2)
+  // 바퀴 그립이 섞여(기본 0.56) 드리프트하면 속도가 조금 깎인다. 터보가 되돌려 준다
+  expect(carState(car).speed).toBeGreaterThan(45 * 0.75)
 })
 
 test('steering against the drift widens it, into the drift tightens it', () => {
@@ -441,4 +444,58 @@ test('drifting with real keyboard input (the hop turns D into air yaw) never jer
   expect(carState(car).drift).not.toBeNull()
   // 한 틱에 진행 방향이 0.06rad(약 3.4°)보다 크게 꺾이지 않는다(착지 때 머리 쪽으로 홱 꺾이면 순간이동처럼 보인다)
   expect(worst).toBeLessThan(0.06)
+})
+
+test('going from normal steering into a drift turns smoothly: no straight gap, no snap', () => {
+  const { w, car } = cruise(35)
+  run(w, car, { ...GAS, steer: 1 }, 0.5)
+  const normal = Math.abs(carState(car).angVel.y)
+  let prev = Math.atan2(carState(car).vel.x, carState(car).vel.z)
+  const travel: number[] = []
+  const head: number[] = []
+  run(w, car, { ...GAS, steer: 1, drift: true }, 0.6, false, () => {
+    const s = carState(car)
+    const h = Math.atan2(s.vel.x, s.vel.z)
+    travel.push(-(h - prev) * 60)
+    head.push(-s.angVel.y)
+    prev = h
+  })
+  expect(carState(car).drift).not.toBeNull()
+  // 진행 방향이 멈추는(직진) 틱이 없다. 크게 미끄러지는 세팅이라 진입 때 천천히 따라오지만 0으로 떨어지지는 않는다
+  expect(Math.min(...travel)).toBeGreaterThan(normal * 0.15)
+  // 머리 회전은 일반 조향보다 떨어지지 않는다(0에서 다시 차오르지 않는다)
+  expect(Math.min(...head)).toBeGreaterThan(normal * 0.85)
+  // 한 틱 사이 진행 회전이 크게 튀지 않는다
+  let jump = 0
+  for (let i = 1; i < travel.length; i++) jump = Math.max(jump, Math.abs(travel[i] - travel[i - 1]))
+  expect(jump).toBeLessThan(0.35)
+})
+
+test('a full mini-turbo adds the tuned bonus to top speed', async () => {
+  const { driftTune } = await import('./tune.ts')
+  const { w, car } = cruise(car0Top())
+  run(w, car, { ...GAS, steer: 1, drift: true }, DRIFT_LEVELS[2] + 0.1)
+  let max = 0
+  run(w, car, GAS, 1.4, false, () => { max = Math.max(max, carState(car).speed) })
+  expect(max).toBeGreaterThan(car.spec.top + driftTune.turboBonus * 0.6)
+  expect(max).toBeLessThan(car.spec.top + driftTune.turboBonus + 1)
+})
+function car0Top() { return CARS.bx300.top }
+
+test('drift tuning takes effect live: a stronger turn setting turns faster, reset brings it back', async () => {
+  const { setDriftTune, resetDriftTune } = await import('./tune.ts')
+  const rate = () => {
+    const { w, car } = cruise(35)
+    run(w, car, { ...GAS, steer: 1, drift: true }, 0.6)
+    let sum = 0
+    let n = 0
+    run(w, car, { ...GAS, steer: 0, drift: true }, 0.4, false, () => { sum += Math.abs(carState(car).angVel.y); n++ })
+    return sum / n
+  }
+  const base = rate()
+  setDriftTune({ turn: 1.9 })
+  const strong = rate()
+  resetDriftTune()
+  expect(strong).toBeGreaterThan(base * 1.25)
+  expect(rate()).toBeCloseTo(base, 1)
 })

@@ -119,11 +119,14 @@ test('manifest turnSeconds is the single MATCH_SECONDS choice and realtime.start
   expect(manifest.duel?.turnSeconds).toEqual({ choices: [MATCH_SECONDS], default: MATCH_SECONDS })
   expect(manifest.duel?.realtime).toEqual({ raceSeconds: RACE_SECONDS, startDelaySec: START_DELAY_SEC })
   expect(manifest.category).toBe('duel')
-  expect(manifest.hidden).toBe(true)
+  // 공개(2026-11-29)
+  expect(manifest.hidden).toBe(false)
   expect(manifest.duel?.sameScreen).toBe(false)
   expect(manifest.modes).toEqual({ daily: false, contest: false, free: false })
   // v4(2026-11-29): 차 고르기·hello에 차, 고난도 맵 추가 — 옛 화면과 대국하지 않게
   // v5(2026-11-29): 드리프트·잔디·벽 없는 맵·코스 이탈 복귀·차 평준화 — 물리가 달라 옛 화면과 대국하지 않게
   // v6(2026-11-29): 최고속 190km/h·맵 원래 길이·시간 제한 없음(15분 안전 상한)·드리프트 손질
-  expect(logic.version).toBe(6)
+  // v7(2026-11-29): 드리프트 시작이 끊김 없이(물리 점프 없앰), 터보 세기 조정
+  // v8(2026-11-29): 드리프트 기본 손맛을 사용자 세팅으로(physics/tune.ts)
+  expect(logic.version).toBe(8)
 })

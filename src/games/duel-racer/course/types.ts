@@ -16,7 +16,7 @@ export type CourseBox = {
 }
 
 /** 그림 분위기(장면이 고른다): 네온 고가 도시, 네온 시가지, 해 질 녘 해안 산길, 낮 사막 협곡 */
-export type CourseTheme = 'neon-sky' | 'neon-street' | 'coast' | 'canyon' | 'alpine'
+export type CourseTheme = 'neon-sky' | 'neon-street' | 'coast' | 'canyon' | 'alpine' | 'plain'
 
 export type Course = {
   id: string

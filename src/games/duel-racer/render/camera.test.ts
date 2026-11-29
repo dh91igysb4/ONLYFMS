@@ -58,5 +58,6 @@ test('while drifting (nose turned in), the camera follows the travel direction, 
   let p: CamPose | null = null
   for (let k = 0; k < 180; k++) p = chaseCamera(p, c, 1 / 60)
   // 카메라가 차 뒤(진행 반대쪽)에서 옆으로 크게 돌지 않는다: 머리를 따라가면 x ≈ +CAM_BACK·sin(0.35) ≈ 1.5
-  expect(Math.abs(p!.pos.x)).toBeLessThan(CAM_BACK * Math.sin(0.35) * 0.4)
+  // 진행 방향을 driftTune.camFollow(기본 0.6)만큼 따르므로 머리만 따라갈 때의 절반 아래
+  expect(Math.abs(p!.pos.x)).toBeLessThan(CAM_BACK * Math.sin(0.35) * 0.5)
 })

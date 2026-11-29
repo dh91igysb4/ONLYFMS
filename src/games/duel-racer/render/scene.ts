@@ -40,6 +40,9 @@ export type Scene3D = {
 const MAX_DPR = 2
 /** 차 몸체 원점에서 본 땅 높이(m): 바퀴 고정점 -0.3, 늘어진 서스펜션·바퀴 반지름을 뺀 어림값 */
 const GROUND_Y = -0.9
+/** 드리프트 시작 점프(그림만): 높이(m)와 시간(s) */
+const HOP_HEIGHT = 0.16
+const HOP_SEC = 0.25
 /** 모델 바퀴 반지름(m, 굴리는 속도) */
 const WHEEL_RADIUS_VIS = 0.325
 
@@ -162,6 +165,34 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   }
   dashes.count = dn
   scene.add(dashes)
+
+  // ---- 평지(연습): 속도·미끄러짐이 보이게 바닥에 20m 격자(옅은 선)
+  if (course.theme === 'plain') {
+    const GRID = 20
+    const len = course.centerline[course.centerline.length - 1].z
+    const half = course.width[0] / 2
+    const nx = Math.floor((half * 2) / GRID) + 1
+    const nz = Math.floor(len / GRID) + 1
+    const line = g(new PlaneGeometry(1, 1))
+    const gm = inst(line, m(new MeshBasicMaterial({ color: '#7b808a', polygonOffset: true, polygonOffsetFactor: -1 })), nx + nz)
+    let gi = 0
+    for (let k = 0; k < nx; k++) {
+      tmp.position.set(-half + k * GRID, 0.02, len / 2)
+      tmp.rotation.set(-Math.PI / 2, 0, 0)
+      tmp.scale.set(0.12, len, 1)
+      tmp.updateMatrix()
+      gm.setMatrixAt(gi++, tmp.matrix)
+    }
+    for (let k = 0; k < nz; k++) {
+      tmp.position.set(0, 0.02, k * GRID)
+      tmp.rotation.set(-Math.PI / 2, 0, 0)
+      tmp.scale.set(half * 2, 0.12, 1)
+      tmp.updateMatrix()
+      gm.setMatrixAt(gi++, tmp.matrix)
+    }
+    gm.count = gi
+    scene.add(gm)
+  }
 
   // ---- 굽은 곳 연석(빨강·흰 번갈아, 가장자리에 살짝 솟은 띠)
   {
@@ -905,6 +936,11 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     const dt = lastNow === 0 ? 1 / 60 : Math.min(0.1, (now - lastNow) / 1000)
     lastNow = now
     turnWheels(mine, s.speed, s.steer ?? 0, dt)
+    // 드리프트 시작 점프는 그림만(물리 차체는 땅에 붙어 있다): 처음 0.25초 동안 모델만 살짝 떴다 내려앉는다. 그림자는 땅에 남는다
+    const hopT = s.drift?.t ?? Infinity
+    const hop = hopT < HOP_SEC ? HOP_HEIGHT * Math.sin((Math.PI * hopT) / HOP_SEC) : 0
+    if (mine.model) mine.model.position.y = GROUND_Y + hop
+    else mine.placeholder.position.y = hop
     car.updateMatrixWorld()
     skid(myTrack, car, s, dt)
     flameRig(mine, snap.nitro.burning || s.boost === true, s.vel)
