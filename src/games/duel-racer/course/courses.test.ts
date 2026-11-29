@@ -22,7 +22,7 @@ function radiusAt(c: ReturnType<typeof getCourse>, i: number): number {
   return t < 1e-6 ? Infinity : len / t
 }
 
-test('touge is the hard map: corners most of the way, no long straight, 4 lanes, never crosses itself (2x scale)', () => {
+test('touge is the hard map: corners most of the way, no long straight, 4 lanes, never crosses itself', () => {
   const c = getCourse('touge')
   const n = c.centerline.length
   const s = arcLength(c)
@@ -32,27 +32,70 @@ test('touge is the hard map: corners most of the way, no long straight, 4 lanes,
   for (let i = 1; i < n; i++) {
     const r = radiusAt(c, i)
     const ds = s[i] - s[i - 1]
-    if (r < 120) cornerLen += ds
-    straight = r > 600 ? straight + ds : 0
+    if (r < 60) cornerLen += ds
+    straight = r > 300 ? straight + ds : 0
     longest = Math.max(longest, straight)
   }
   expect(cornerLen / s[n - 1]).toBeGreaterThan(0.45)
-  expect(longest).toBeLessThan(520)
+  expect(longest).toBeLessThan(260)
   for (const w of c.width) expect(w).toBeLessThanOrEqual(22)
-  // 급한 헤어핀(반지름 50m 아래)이 6개 넘게
+  // 급한 헤어핀(반지름 25m 아래)이 6개 넘게
   let pins = 0
   for (let i = 0; i < n; i += 1) {
-    if (radiusAt(c, i) < 50) { pins++; i += 30 }
+    if (radiusAt(c, i) < 25) { pins++; i += 15 }
   }
-  expect(pins).toBeGreaterThanOrEqual(6)
-  for (let i = 0; i < n; i += 2) for (let j = i + 80; j < n; j += 2) {
+  expect(pins).toBeGreaterThanOrEqual(12)
+  for (let i = 0; i < n; i += 2) for (let j = i + 40; j < n; j += 2) {
     const a = c.centerline[i], b = c.centerline[j]
     expect(Math.hypot(a.x - b.x, a.z - b.z), `${i}~${j}`).toBeGreaterThan((c.width[i] + c.width[j]) / 2 + 12)
   }
 })
 
+/**
+ * 4차선·2배 길이 변경(2026-11-29 사용자 지적: "폭을 넓히랬지 맵 전체를 키우랬냐")은 굽이를 펴지 않는다.
+ * 원래 코스(59b711a)의 굽이 비율(반지름 120m 아래 길이 비율)과 가장 긴 직선을 기준으로 둔다
+ */
+const ORIGINAL: Record<string, { length: number; corner: number; straight: number }> = {
+  'neon-1': { length: 3400, corner: 0.145, straight: 572 },
+  'neon-street': { length: 2700, corner: 0.16, straight: 392 },
+  coast: { length: 3000, corner: 0.139, straight: 204 },
+  canyon: { length: 3000, corner: 0.021, straight: 528 },
+  touge: { length: 2007, corner: 0.512, straight: 92 },
+}
+
 for (const id of COURSE_IDS) {
   const c = getCourse(id)
+
+  test(`${id}: twice the original length without straightening the corners`, () => {
+    const s = arcLength(c)
+    const o = ORIGINAL[id]
+    let corner = 0
+    let straight = 0
+    let longest = 0
+    for (let i = 1; i < c.centerline.length; i++) {
+      const r = radiusAt(c, i)
+      const ds = s[i] - s[i - 1]
+      if (r < 120) corner += ds
+      straight = r > 300 ? straight + ds : 0
+      longest = Math.max(longest, straight)
+    }
+    expect(s.at(-1)! / o.length).toBeGreaterThan(1.85)
+    expect(s.at(-1)! / o.length).toBeLessThan(2.15)
+    expect(corner / s.at(-1)!).toBeGreaterThanOrEqual(o.corner * 0.85)
+    expect(longest).toBeLessThanOrEqual(o.straight * 1.15)
+  })
+
+  test(`${id}: the road never runs into itself (two parts of the course stay apart)`, () => {
+    const s = arcLength(c)
+    const p = c.centerline
+    for (let i = 0; i < p.length; i += 3) for (let j = i + 1; j < p.length; j += 3) {
+      if (s[j] - s[i] < 150) continue
+      const gap = Math.hypot(p[i].x - p[j].x, p[i].z - p[j].z)
+      // 높이가 많이 다르면(고가 위·아래) 겹쳐도 된다
+      if (Math.abs(p[i].y - p[j].y) > 8) continue
+      expect(gap, `${id} ${i}~${j}`).toBeGreaterThan((c.width[i] + c.width[j]) / 2 + 10)
+    }
+  })
 
   test(`${id}: 4 lanes (≥ 20 m) and has a course rev`, () => {
     for (const w of c.width) expect(w).toBeGreaterThanOrEqual(20)

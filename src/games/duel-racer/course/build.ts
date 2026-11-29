@@ -7,10 +7,99 @@ export type Ctrl = [x: number, z: number, y: number, w: number]
 
 const STEP = 4
 
-/** 4차선 배율(2026-11-29): 모든 운영 코스는 도로 폭과 길이를 이만큼 키운다(코스 모양은 그대로 확대) */
+/**
+ * 4차선(2026-11-29): 도로 폭만 이만큼 키운다. 굽이 반지름(코스 좌표)은 그대로 둔다
+ * (사용자 지적: "폭을 넓히랬지 맵 전체를 키우랬냐")
+ */
 export const MAP_SCALE = 2
 /** 제어점 폭에 배율을 곱한다 */
 export const widen = (ctrl: Ctrl[]): Ctrl[] => ctrl.map(([x, z, y, w]) => [x, z, y, w * MAP_SCALE])
+
+const headingOf = (a: Ctrl, b: Ctrl) => Math.atan2(b[0] - a[0], b[1] - a[1])
+
+/**
+ * 같은 굽이 모양을 한 번 더 이어 붙여 길이를 두 배로(굽이를 펴지 않고 늘린다, 2026-11-29).
+ * 이어 붙이는 쪽은 원래 제어점을 끝점·끝 방향에 맞춰 돌린 것: 그대로·좌우 뒤집기·거꾸로·거꾸로 뒤집기 중
+ * 먼저 지난 길과 부딪히지 않는 것(같은 높이에서 중심선 사이가 폭 + 여유보다 넓다)을 고른다. 다 부딪히면 던진다
+ */
+export function doubled(ctrl: Ctrl[], targetLength?: number, clearance = 14): Ctrl[] {
+  const n = ctrl.length
+  const end = ctrl[n - 1]
+  const endH = headingOf(ctrl[n - 2], end)
+  const variants: Ctrl[][] = []
+  // 이음매 꺾기(라디안): 이음매에서 한 번 꺾어 앞쪽 끝 직선과 뒤쪽 시작 직선이 하나의 긴 직선으로 붙지 않게 한다.
+  // 꺾어서 모두 부딪히면 마지막으로 끝 방향 그대로(0) 이어 본다
+  for (const bend of [Math.PI / 2, -Math.PI / 2, (3 * Math.PI) / 4, (-3 * Math.PI) / 4, Math.PI / 4, -Math.PI / 4, 0]) {
+    for (const rev of [false, true]) {
+      for (const mirror of [false, true]) {
+        const src = rev ? [...ctrl].reverse() : ctrl
+        const base = src[0]
+        const pts = src.map(([x, z, y, w]): Ctrl => [mirror ? base[0] - (x - base[0]) : x, z, y, w])
+        const h0 = headingOf(pts[0], pts[1])
+        const rot = endH + bend - h0
+        const c = Math.cos(rot)
+        const sn = Math.sin(rot)
+        // 끝점에서 바로 꺾어 이어 붙인다(이음매가 굽이 하나가 된다)
+        const ox = end[0]
+        const oz = end[1]
+        const tail = pts.slice(1).map(([x, z, y, w]): Ctrl => {
+          const dx = x - pts[0][0]
+          const dz = z - pts[0][1]
+          // heading = atan2(x, z): (dx, dz)를 rot만큼 돌린다(x = sin, z = cos 기준)
+          return [ox + dx * c + dz * sn, oz - dx * sn + dz * c, end[2] + (y - pts[0][2]), w]
+        })
+        variants.push([...ctrl, ...tail])
+      }
+    }
+  }
+  // 부딪히지 않는 것 가운데 가장 긴 직선이 가장 짧은 것(이음매에서 앞뒤 직선이 이어지지 않게)
+  let best: Ctrl[] | null = null
+  let bestStraight = Infinity
+  for (const v of variants) {
+    if (!clear(v, n, clearance, targetLength)) continue
+    const st = longestStraight(targetLength ? sampleToLength(v, targetLength) : sample(v, 1))
+    if (st < bestStraight - 1) { best = v; bestStraight = st }
+  }
+  if (!best) throw new Error('doubled: every continuation runs into the first part')
+  return best
+}
+
+/** 가장 긴 직선(m): 앞뒤 8m 방향 변화로 본 굽이 반지름이 300m를 넘는 구간 */
+function longestStraight(s: Sample[]): number {
+  let run = 0
+  let longest = 0
+  for (let i = 2; i < s.length - 2; i++) {
+    const a = s[i - 2].p, b = s[i].p, d = s[i + 2].p
+    const h1 = Math.atan2(b.x - a.x, b.z - a.z)
+    const h2 = Math.atan2(d.x - b.x, d.z - b.z)
+    let t = Math.abs(h2 - h1)
+    if (t > Math.PI) t = 2 * Math.PI - t
+    const len = Math.hypot(d.x - a.x, d.z - a.z) / 2
+    const ds = Math.hypot(b.x - s[i - 1].p.x, b.z - s[i - 1].p.z)
+    run = t < 1e-6 || len / t > 300 ? run + ds : 0
+    longest = Math.max(longest, run)
+  }
+  return longest
+}
+
+/** 이어 붙인 뒤쪽(from부터) 표본이 앞쪽 표본과 같은 높이에서 폭 + 여유보다 가까우면 false */
+function clear(v: Ctrl[], from: number, clearance: number, targetLength?: number): boolean {
+  // 실제로 쓸 배율(목표 길이)로 펴서 본다
+  const s = targetLength ? sampleToLength(v, targetLength) : sample(v, 1)
+  // 이음 구간(앞쪽 끝점 → 뒤쪽 첫 점)부터 뒤쪽으로 본다
+  const cut = s.findIndex((q) => q.ctrl >= from - 1)
+  for (let i = 0; i < cut; i += 2) {
+    for (let j = cut; j < s.length; j += 2) {
+      // 이음매 근처(앞쪽 끝 · 뒤쪽 시작)는 원래 이어져 있다
+      if (s[j].ctrl - s[i].ctrl < 2.5) continue
+      const a = s[i].p
+      const b = s[j].p
+      if (Math.abs(a.y - b.y) > 8) continue
+      if (Math.hypot(a.x - b.x, a.z - b.z) < (s[i].w + s[j].w) / 2 + clearance) return false
+    }
+  }
+  return true
+}
 const CHECKPOINT_EVERY = 300
 
 function cr(p0: number, p1: number, p2: number, p3: number, t: number): number {
@@ -202,7 +291,27 @@ export function edgeBoxes(centerline: Vec3[], width: number[], o: EdgeOpts): Cou
       })
     }
   }
-  return out
+  // 도로(어느 구간이든) 위로 파고드는 상자는 뺀다: 4차선 안쪽 급굽이, 이어 붙인 코스의 다른 구간 옆
+  return out.filter((b) => !hitsRoad(b, centerline, width))
+}
+
+/** 상자(yaw만 돈) 가 어느 중심선 점의 도로 폭(+ 0.5m) 안으로 들어오는가 */
+function hitsRoad(b: CourseBox, centerline: Vec3[], width: number[]): boolean {
+  const cy = Math.cos(b.rot.yaw)
+  const sy = Math.sin(b.rot.yaw)
+  const reach = Math.hypot(b.half.x, b.half.z) + 30
+  for (let i = 0; i < centerline.length; i++) {
+    const p = centerline[i]
+    const dx = p.x - b.center.x
+    const dz = p.z - b.center.z
+    if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue
+    const lx = dx * cy - dz * sy
+    const lz = dx * sy + dz * cy
+    const ox = Math.max(0, Math.abs(lx) - b.half.x)
+    const oz = Math.max(0, Math.abs(lz) - b.half.z)
+    if (Math.hypot(ox, oz) < width[i] / 2 + 0.5) return true
+  }
+  return false
 }
 
 /** 코스 전체 밑에 깔리는 땅(평지 코스: 도로 밖으로 나가도 떨어지지 않게). 윗면이 도로보다 조금 낮다 */

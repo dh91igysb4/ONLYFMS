@@ -1,7 +1,7 @@
 // 첫 코스 neon-1 (레이싱 설계 §5.4): 도시 위 고가 도로. 도로 밖은 허공이라 떨어지면 체크포인트로 복귀한다.
 // 손으로 찍은 제어점을 Catmull-Rom으로 펴고, 길이를 목표 3,400m(85% 최고속으로 약 80초)에 맞춰 수평으로 늘린다.
 // 점프대 3개(출발 직선, 시케인 뒤 직선, 헤어핀 뒤 넓은 직선), 시케인을 가로지르는 지름길 1개(점프대 + 착지대).
-import { checkpointsOf, idxOfCtrl as idxIn, MAP_SCALE, rampBox, resample, sampleToLength, startOf, widen, type Ctrl } from './build.ts'
+import { checkpointsOf, doubled, idxOfCtrl as idxIn, MAP_SCALE, rampBox, resample, sampleToLength, startOf, widen, type Ctrl } from './build.ts'
 import type { Course, CourseBox } from './types.ts'
 
 
@@ -23,11 +23,11 @@ const CTRL: Ctrl[] = [
   [80, 600, 0, 12], [100, 400, 0, 14], [100, 250, 0, 14], [100, 150, 0, 14],
 ]
 
-const TARGET_LENGTH = 3400 * MAP_SCALE
+const TARGET_LENGTH = 3400 * 2
 
 // 길이를 목표에 맞춘다(수평 배율 한 번 보정 + 한 번 더 미세 보정)
 function build(): Course {
-  const s = resample(sampleToLength(widen(CTRL), TARGET_LENGTH))
+  const s = resample(sampleToLength(doubled(widen(CTRL), TARGET_LENGTH), TARGET_LENGTH))
   const centerline = s.map((q) => q.p)
   const width = s.map((q) => q.w)
   const bank = s.map(() => 0)
@@ -35,6 +35,7 @@ function build(): Course {
 
   const boxes: CourseBox[] = []
   // 도로 위 점프대: 도로 폭 전체, 앞이 올라간다(pitch 음수 = 앞이 위). 뒤끝 윗면이 노면 높이.
+  // 점프대: 앞쪽과 이어 붙인 뒤쪽 같은 자리(뒤쪽은 제어점 번호가 원래 개수만큼 밀린다. 거꾸로 이어 붙였으면 직선 위가 아닐 수 있어 앞쪽만)
   for (const ci of RAMP_AT) boxes.push(rampBox(centerline, width, idxOfCtrl(ci)))
 
   // 지름길: 시케인 입구의 오른쪽 절반(시케인이 휘는 반대쪽)에 점프대, 입구→출구 직선 위에 긴 착지대.
