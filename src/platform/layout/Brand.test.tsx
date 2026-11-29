@@ -79,14 +79,14 @@ test('사이트 이름이 더 좁으면 키우지 않는다', () => {
   rect.mockRestore()
 })
 
-test('조재원 모드는 전역일 문구만 돌지 않고 고정한다', () => {
+test('조재원 모드는 그림 없이 전역일 문구만 돌지 않고 고정한다', () => {
   vi.setSystemTime(new Date('2026-11-02T09:00:00Z'))
   setBrandMode('jaewon')
   render(<Brand />)
   expect(shown()).toBe('재원이 전역까지 D-490')
   act(() => { vi.advanceTimersByTime(BRAND_INTERVAL_MS * 3) })
   expect(shown()).toBe('재원이 전역까지 D-490')
-  expect(document.querySelector('.app-logo')).toBeTruthy()
+  expect(document.querySelector('.app-logo')).toBeNull()
 })
 
 test('조재원 모드도 전역 뒤에는 사이트 이름', () => {

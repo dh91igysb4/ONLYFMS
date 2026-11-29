@@ -1,10 +1,10 @@
 // 헤더 로고 표시 방식. 이 기기(브라우저)에만 기억한다(서버에 저장하지 않는다). React 없음.
-// all: 로고 그림 + 사이트 이름·전역일 문구를 번갈아
-// jaewon: 로고 그림 + 전역일 문구만 고정(전역 뒤에는 사이트 이름)
+// all(기본): 로고 그림 + 사이트 이름·전역일 문구를 번갈아
+// jaewon: 그림 없이 전역일 문구만 고정(전역 뒤에는 사이트 이름)
 // hidden: 그림 없이 HIDDEN_TEXT 글자만 고정
 export type BrandMode = 'all' | 'jaewon' | 'hidden'
 export const BRAND_MODES: BrandMode[] = ['all', 'jaewon', 'hidden']
-export const BRAND_MODE_LABEL: Record<BrandMode, string> = { all: '전체', jaewon: '조재원', hidden: '숨김' }
+export const BRAND_MODE_LABEL: Record<BrandMode, string> = { all: '기본', jaewon: '조재원', hidden: '숨김' }
 export const HIDDEN_TEXT = '온펨'
 
 const KEY = 'onlyfms.brandMode'

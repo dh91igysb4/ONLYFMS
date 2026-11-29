@@ -77,7 +77,7 @@ export function Brand() {
 
   return (
     <h1 className="app-title" aria-label={SITE_NAME}>
-      <img className="app-logo" src="/logo.png" alt="" width={145} height={96} />
+      {mode === 'all' && <img className="app-logo" src="/logo.png" alt="" width={145} height={96} />}
       <span className="brand-ticker" aria-hidden="true" ref={tickerRef}>
         {noteText !== null && (
           <>

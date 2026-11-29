@@ -87,7 +87,7 @@ test('error_shows_above_choices', async () => {
 
 test('logo_switch_saves_on_device_only', () => {
   render(<AppearanceSettings />)
-  expect(radio('전체').checked).toBe(true)
+  expect(radio('기본').checked).toBe(true)
   fireEvent.click(radio('숨김'))
   expect(radio('숨김').checked).toBe(true)
   expect(getBrandMode()).toBe('hidden')
