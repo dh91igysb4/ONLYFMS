@@ -1,9 +1,9 @@
 import { useId, useState, useSyncExternalStore } from 'react'
 import type { CSSProperties } from 'react'
 import { ApiError, errorMessage, rpc } from '../../lib/api.ts'
-import { PALETTES, PALETTE_IDS, isAppearance, isPaletteId } from '../../app/palettes.ts'
-import type { Appearance } from '../../app/palettes.ts'
-import { applyAppearance, resolveMode } from '../../app/appearance.ts'
+import { PALETTES, PALETTE_IDS, SKIN_IDS, isAppearance, isPaletteId, isSkinId } from '../../app/palettes.ts'
+import type { Appearance, PaletteId, SkinId } from '../../app/palettes.ts'
+import { applyAppearance, effectiveMode } from '../../app/appearance.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { BRAND_MODES, BRAND_MODE_LABEL, brandModeSnapshot, setBrandMode, subscribeBrandMode } from '../layout/brandMode.ts'
 import type { BrandMode } from '../layout/brandMode.ts'
@@ -38,6 +38,14 @@ const APPEARANCE_LABEL: Record<Appearance, string> = {
 }
 const APPEARANCE_ORDER: Appearance[] = ['system', 'light', 'dark']
 
+// 일반 팔레트(색만)와 FM 스킨(다크 전용, 머리글·판·표 모양도 바뀜)을 나눠 보인다
+const PLAIN_IDS = PALETTE_IDS.filter((id) => !isSkinId(id))
+const SKIN_NOTE: Record<SkinId, string> = {
+  fm23: '남색 판 · 시안 제목 · 청록 버튼',
+  fm24: '숯빛 판 · 호박색 제목 · 보라 버튼',
+  fm27: '검은 판 · 클럽색 머리글 · 분홍 버튼',
+}
+
 export function AppearanceSettings() {
   const { profile, refresh } = useAuth()
   const titleId = useId()
@@ -65,7 +73,8 @@ export function AppearanceSettings() {
     }
   }
 
-  const mode = resolveMode(isAppearance(appearance) ? appearance : 'dark')
+  const skin = isSkinId(palette)
+  const mode = effectiveMode(palette, isAppearance(appearance) ? appearance : 'dark')
 
   async function change(nextPalette: string, nextAppearance: string) {
     const prev = { palette, appearance }
@@ -90,6 +99,23 @@ export function AppearanceSettings() {
   // 미리보기 색 칸(theme.css .choice-swatch). 테두리가 글자색 반투명이라 칸 색이 지금 화면 판과 같아도 보인다.
   const dot = (color: string) => <span className="choice-swatch" style={{ background: color }} />
 
+  // 팔레트·스킨 고르기 카드 하나. 같은 name이라 두 묶음이 한 라디오 무리다
+  const option = (id: PaletteId, note?: string) => {
+    const t = PALETTES[id][isSkinId(id) ? 'dark' : mode]
+    const noteId = note ? `${titleId}-${id}` : undefined
+    return (
+      <label key={id} className="choice">
+        <input type="radio" name="palette" value={id} checked={palette === id} disabled={saving}
+          aria-describedby={noteId} onChange={() => change(id, appearance)} />
+        {/* 설명 줄은 이름이 아니라 설명으로 읽힌다(이름은 'FM23' 그대로) */}
+        {note ? <span className="choice-text"><span>{PALETTES[id].name}</span><span className="choice-sub" id={noteId} aria-hidden="true">{note}</span></span> : PALETTES[id].name}
+        <span className="choice-swatches" aria-hidden="true">
+          {dot(t.bg)}{dot(t.panel)}{dot(t.lime)}{note && dot(t.accentStrong)}
+        </span>
+      </label>
+    )
+  }
+
   return (
     <section className="stack" aria-labelledby={titleId}>
       <h3 className="section-title" id={titleId}>화면 설정</h3>
@@ -97,8 +123,10 @@ export function AppearanceSettings() {
 
       <fieldset className="field">
         <legend style={{ fontWeight: 700 }}>화면 모드</legend>
-        <Switch name="appearance" options={APPEARANCE_ORDER} labels={APPEARANCE_LABEL} value={appearance}
-          disabled={saving} onChange={(a) => change(palette, a)} />
+        {/* FM 스킨은 다크 전용: 다크로 보이고 잠근다. 저장된 모드는 그대로라 팔레트로 돌아가면 다시 적용된다 */}
+        <Switch name="appearance" options={APPEARANCE_ORDER} labels={APPEARANCE_LABEL} value={skin ? 'dark' : appearance}
+          disabled={saving || skin} onChange={(a) => change(palette, a)} />
+        {skin && <p className="muted appearance-note">FM 스킨은 다크 모드만 있어요. 팔레트로 바꾸면 고른 모드로 돌아가요.</p>}
       </fieldset>
 
       <fieldset className="field">
@@ -109,18 +137,13 @@ export function AppearanceSettings() {
 
       <fieldset className="field">
         <legend style={{ fontWeight: 700 }}>팔레트</legend>
-        <div className="choice-grid">
-          {PALETTE_IDS.map((id) => {
-            const t = PALETTES[id][mode]
-            return (
-              <label key={id} className="choice">
-                <input type="radio" name="palette" value={id} checked={palette === id} disabled={saving}
-                  onChange={() => change(id, appearance)} />{PALETTES[id].name}
-                <span className="choice-swatches" aria-hidden="true">{dot(t.bg)}{dot(t.panel)}{dot(t.lime)}</span>
-              </label>
-            )
-          })}
-        </div>
+        <div className="choice-grid">{PLAIN_IDS.map((id) => option(id))}</div>
+      </fieldset>
+
+      <fieldset className="field">
+        <legend style={{ fontWeight: 700 }}>FM 스킨</legend>
+        <p className="muted appearance-note">색과 함께 머리글·판·표 모양이 바뀌어요. 다크 모드 전용이에요.</p>
+        <div className="choice-grid">{SKIN_IDS.map((id) => option(id, SKIN_NOTE[id]))}</div>
       </fieldset>
 
     </section>

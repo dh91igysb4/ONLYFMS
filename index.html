@@ -11,6 +11,8 @@
           if (!raw) return
           var c = JSON.parse(raw)
           if (!c || typeof c !== 'object') return
+          // FM 스킨 모양(theme.css :root[data-skin=…]). 값은 영문 소문자·숫자만
+          if (typeof c.skin === 'string' && /^[a-z0-9]{1,16}$/.test(c.skin)) document.documentElement.setAttribute('data-skin', c.skin)
           var mode = c.appearance
           if (mode === 'system') {
             var dark = !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches

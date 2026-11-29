@@ -1,5 +1,10 @@
-export const PALETTE_IDS = ['classic', 'navy', 'claret', 'stadium', 'graphite', 'indigo', 'slate', 'mono', 'sand', 'ice'] as const;
+export const PALETTE_IDS = ['classic', 'navy', 'claret', 'stadium', 'graphite', 'indigo', 'slate', 'mono', 'sand', 'ice', 'fm23', 'fm24', 'fm27'] as const;
 export type PaletteId = (typeof PALETTE_IDS)[number];
+
+/** FM 스킨(설계 2026-11-29-fm-skins). 다크 전용 팔레트이고, 색 말고도 머리글·판·표 모양이 바뀐다
+ *  (appearance.ts가 `<html data-skin>`을 붙이고 theme.css `:root[data-skin=…]`가 그린다). */
+export const SKIN_IDS = ['fm23', 'fm24', 'fm27'] as const satisfies readonly PaletteId[];
+export type SkinId = (typeof SKIN_IDS)[number];
 
 export const APPEARANCES = ['dark', 'light', 'system'] as const;
 export type Appearance = (typeof APPEARANCES)[number];
@@ -17,9 +22,14 @@ export type Tokens = Record<TokenName, string>;
 type CardTokenName = 'cardInk' | 'cardMuted' | 'cardLine' | 'cardHover' | 'cardAccent';
 type BaseTokens = Omit<Tokens, CardTokenName>;
 
-function cardTokens(light: BaseTokens): Record<CardTokenName, string> {
+type CardTokens = Record<CardTokenName, string>;
+
+function cardTokens(light: BaseTokens): CardTokens {
   return { cardInk: light.ink, cardMuted: light.muted, cardLine: light.line, cardHover: light.bg, cardAccent: light.accentStrong };
 }
+
+// 일반 팔레트는 다크·라이트 두 벌, 스킨은 다크 한 벌과 흰 카드 값(라이트가 없어 cardTokens로 못 만든다)
+type PaletteDef = { name: string; dark: BaseTokens } & ({ light: BaseTokens } | { light: null; card: CardTokens });
 
 export const CSS_VAR: Record<TokenName, string> = {
   bg: '--bg',
@@ -51,7 +61,7 @@ export const CSS_VAR: Record<TokenName, string> = {
 };
 
 // 값은 WCAG 대비를 계산해 검증했다 (palettes.test.ts). 바꾸면 테스트가 막는다.
-const BASE: Record<PaletteId, { name: string; dark: BaseTokens; light: BaseTokens }> = {
+const BASE: Record<PaletteId, PaletteDef> = {
   classic: {
     name: '기본 보라',
     dark: { bg: '#1c1030', panel: '#2d2140', card: '#ffffff', ink: '#ffffff', muted: '#a79cb8', lime: '#c9f25c', onAccent: '#1c1030', accentStrong: '#c9f25c', warnText: '#e9a43c', winText: '#5cc169', loseText: '#ff8f7a', hit: '#5cc169', near: '#e9a43c', miss: '#97a3b8', liveBg: '#5cc169', onLive: '#1c1030', line: '#2d2140', edge: '#2d2140', accentEdge: '#c9f25c', shirtHit: '#3f9a4c', shirtMiss: '#6b7689' },
@@ -102,18 +112,46 @@ const BASE: Record<PaletteId, { name: string; dark: BaseTokens; light: BaseToken
     dark: { bg: '#1a1733', panel: '#26224a', card: '#ffffff', ink: '#ffffff', muted: '#b1abd6', lime: '#b3a3ff', onAccent: '#1a1733', accentStrong: '#b3a3ff', warnText: '#e9a43c', winText: '#5cc169', loseText: '#ff8f7a', hit: '#5cc169', near: '#e9a43c', miss: '#97a3b8', liveBg: '#5cc169', onLive: '#1c1030', line: '#26224a', edge: '#26224a', accentEdge: '#b3a3ff', shirtHit: '#3f9a4c', shirtMiss: '#6b7689' },
     light: { bg: '#f3f2fb', panel: '#ffffff', card: '#ffffff', ink: '#1a1733', muted: '#575273', lime: '#5b3fd6', onAccent: '#ffffff', accentStrong: '#5b3fd6', warnText: '#9a5800', winText: '#2b7d39', loseText: '#c4271c', hit: '#2f8a3e', near: '#b06a00', miss: '#5d6878', liveBg: '#237a33', onLive: '#ffffff', line: '#c4c2ce', edge: '#c4c2ce', accentEdge: '#5b3fd6', shirtHit: '#86d494', shirtMiss: '#a7b2c3' },
   },
+  // FM 스킨: 공식 스크린샷 픽셀 표본에서 골랐다(설계 §2·§4). 결과 타일·라이브 배지·셔츠는 다른 다크와 같다
+  fm23: {
+    name: 'FM23',
+    dark: { bg: '#1c1c2c', panel: '#242434', card: '#ffffff', ink: '#ffffff', muted: '#a9aec6', lime: '#007880', onAccent: '#ffffff', accentStrong: '#00e0f0', warnText: '#f0b030', winText: '#33dd77', loseText: '#ff6b7a', hit: '#5cc169', near: '#e9a43c', miss: '#97a3b8', liveBg: '#5cc169', onLive: '#1c1030', line: '#242434', edge: '#242434', accentEdge: '#007880', shirtHit: '#3f9a4c', shirtMiss: '#6b7689' },
+    light: null,
+    card: { cardInk: '#1c1c2c', cardMuted: '#4f5470', cardLine: '#c4c6d4', cardHover: '#f1f2f7', cardAccent: '#00707a' },
+  },
+  fm24: {
+    name: 'FM24',
+    dark: { bg: '#1e1e20', panel: '#2c2c30', card: '#ffffff', ink: '#ffffff', muted: '#adadb8', lime: '#7050d8', onAccent: '#ffffff', accentStrong: '#f0a020', warnText: '#ff8a65', winText: '#62cc6f', loseText: '#ff8f7a', hit: '#5cc169', near: '#e9a43c', miss: '#97a3b8', liveBg: '#5cc169', onLive: '#1c1030', line: '#2c2c30', edge: '#2c2c30', accentEdge: '#7050d8', shirtHit: '#3f9a4c', shirtMiss: '#6b7689' },
+    light: null,
+    card: { cardInk: '#1e1e20', cardMuted: '#55555f', cardLine: '#c6c6cc', cardHover: '#f3f3f5', cardAccent: '#5b3fc4' },
+  },
+  fm27: {
+    name: 'FM27',
+    dark: { bg: '#08080c', panel: '#141824', card: '#ffffff', ink: '#ffffff', muted: '#9ea6ba', lime: '#dc0062', onAccent: '#ffffff', accentStrong: '#f080f0', warnText: '#ffb020', winText: '#3ee07f', loseText: '#ff6e55', hit: '#5cc169', near: '#e9a43c', miss: '#97a3b8', liveBg: '#5cc169', onLive: '#1c1030', line: '#141824', edge: '#141824', accentEdge: '#dc0062', shirtHit: '#3f9a4c', shirtMiss: '#6b7689' },
+    light: null,
+    card: { cardInk: '#0c0e16', cardMuted: '#4f566a', cardLine: '#c3c7d2', cardHover: '#f2f3f7', cardAccent: '#c00052' },
+  },
 };
 
 export const PALETTES = Object.fromEntries(
   PALETTE_IDS.map((id) => {
-    const { name, dark, light } = BASE[id];
-    const card = cardTokens(light);
-    return [id, { name, dark: { ...dark, ...card }, light: { ...light, ...card } }];
+    const def = BASE[id];
+    if (def.light === null) {
+      // 다크 전용: 라이트를 물어도 다크를 준다
+      const dark = { ...def.dark, ...def.card };
+      return [id, { name: def.name, dark, light: dark }];
+    }
+    const card = cardTokens(def.light);
+    return [id, { name: def.name, dark: { ...def.dark, ...card }, light: { ...def.light, ...card } }];
   }),
 ) as Record<PaletteId, { name: string; dark: Tokens; light: Tokens }>;
 
 export function isPaletteId(x: unknown): x is PaletteId {
   return typeof x === 'string' && (PALETTE_IDS as readonly string[]).includes(x);
+}
+
+export function isSkinId(x: unknown): x is SkinId {
+  return typeof x === 'string' && (SKIN_IDS as readonly string[]).includes(x);
 }
 
 export function isAppearance(x: unknown): x is Appearance {

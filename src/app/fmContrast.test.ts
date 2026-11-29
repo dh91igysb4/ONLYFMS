@@ -25,7 +25,7 @@ function mix(a: string, b: string, p: number): string {
 const MODES: Mode[] = ['dark', 'light']
 
 describe('fm contrast', () => {
-  it('fm contrast: 판 제목 띠·내 줄 바탕·판 위 승무패 칸 글자가 20개 조합 모두 4.5 이상', () => {
+  it('fm contrast: 판 제목 띠·내 줄 바탕·판 위 승무패 칸 글자가 모든 팔레트·모드에서 4.5 이상', () => {
     for (const id of PALETTE_IDS) for (const mode of MODES) {
       const t = PALETTES[id][mode]
       const head = mix(t.panel, t.ink, 0.06)

@@ -26,6 +26,7 @@ describe('index.html 첫 렌더 전 스크립트', () => {
   beforeEach(() => {
     localStorage.clear()
     document.documentElement.removeAttribute('style')
+    document.documentElement.removeAttribute('data-skin')
     document.head.innerHTML = '<meta name="theme-color" content="#1c1030" />'
   })
   afterEach(() => {
@@ -103,6 +104,25 @@ describe('index.html 첫 렌더 전 스크립트', () => {
     localStorage.setItem(CACHE_KEY, '{not json')
     expect(() => run()).not.toThrow()
     expect(bg()).toBe('')
+  })
+
+  it('applies_cached_skin_attribute', () => {
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({ appearance: 'dark', skin: 'fm24', dark: { '--bg': '#1e1e20' }, light: { '--bg': '#1e1e20' } }),
+    )
+    run()
+    expect(document.documentElement.getAttribute('data-skin')).toBe('fm24')
+    expect(bg()).toBe('#1e1e20')
+  })
+
+  it('ignores_odd_skin_value', () => {
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({ appearance: 'dark', skin: '"]x{', dark: { '--bg': '#1e1e20' }, light: {} }),
+    )
+    run()
+    expect(document.documentElement.hasAttribute('data-skin')).toBe(false)
   })
 
   it('rejects_non_hex_values', () => {

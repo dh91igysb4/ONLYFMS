@@ -109,6 +109,8 @@
 2. 새 마이그레이션으로 `profiles_palette_check` 목록을 갱신한다.
 3. `npm test`의 대비·목록 테스트가 통과해야 한다.
 
+FM 스킨(`fm23`·`fm24`·`fm27`, 설계 `docs/superpowers/specs/2026-11-29-fm-skins-design.md`)은 팔레트 값으로 저장하는 다크 전용 팔레트(`SKIN_IDS`, `light: null`)다. 화면 모드는 `effectiveMode`가 다크로 정하고(저장된 `appearance`는 그대로), `appearance.ts`·`index.html`이 `<html data-skin>`을 붙이면 `theme.css`의 `:root[data-skin=…]` 블록이 머리글·판·표·탭 모양을 바꾼다. 스킨 규칙은 플랫폼 껍데기에만 두고 게임이 함께 쓰는 `.btn`·`.card`·`.input` 모양은 바꾸지 않는다(`skins.test.ts`가 막는다, 머리글 `.valley-btn`만 예외). 스킨별 `--skin-*` 색은 `skins.test.ts`가 대비를 잰다.
+
 ## 티키타카토 데이터 갱신 (`tiki-taka-toe`)
 1. 축구 데이터가 바뀌면 `npm run football:seasons` → `npm run football:honours` → `npm run ttt:generate` 순서로 돌려 `data/tiki-taka-toe/*.csv`를 다시 만들고 커밋한다. 축구 적재는 빠진 선수를 지우지 않고 `retired`로 표시하므로 FK로 실패하지 않는다 — 다시 생성하기 전까지 그 선수는 계속 정답으로 남으니, 축구 데이터를 갱신하면 꼭 다시 생성한다.
 2. 머지 뒤 운영 DB에 마이그레이션을 적용하고 `DATABASE_URL='…' npm run ttt:load`로 통째 교체 적재한다 (축구 적재가 먼저). 로컬 확인은 `scripts/db-up.sh`의 `TEST_DB_URL`로 `football:load` → `ttt:load`.
