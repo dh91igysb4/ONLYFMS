@@ -46,3 +46,25 @@ export function courseOfView(view: unknown): CourseId {
   const c = (view as { course?: unknown } | null)?.course
   return typeof c === 'string' && (COURSE_IDS as readonly string[]).includes(c) ? (c as CourseId) : COURSE_IDS[0]
 }
+
+const TUNE_KEY = 'racer.driftTune'
+
+/** 연습에서 맞춘 드리프트 조정값(없거나 깨졌으면 빈 값 = 기본값) */
+export function loadDriftTune(): Record<string, number> {
+  try {
+    const v = JSON.parse(localStorage.getItem(TUNE_KEY) ?? 'null')
+    return v && typeof v === 'object' ? v : {}
+  } catch {
+    return {}
+  }
+}
+
+/** null이면 지운다(기본값으로) */
+export function saveDriftTune(v: Record<string, number> | null): void {
+  try {
+    if (v === null) localStorage.removeItem(TUNE_KEY)
+    else localStorage.setItem(TUNE_KEY, JSON.stringify(v))
+  } catch {
+    /* 저장 못 하면 이번만 쓴다 */
+  }
+}

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import type { RealtimeGameProps, RealtimeResult } from '../ui.ts'
 import { CAR_IDS, CARS, COURSE_IDS, COURSE_NAMES, RANKED_CAR, TICK_HZ, type CarId, type CourseId } from './constants.ts'
-import { courseOfView, loadCar, loadPracticeCourse, saveCar, savePracticeCourse } from './prefs.ts'
+import { courseOfView, loadCar, loadDriftTune, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
+import { DRIFT_DEFAULTS, TUNE_SPECS, driftTune, resetDriftTune, setDriftTune, tuneChanged } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
 import type { MatchSession, MatchView } from './match.ts'
 import type { Race, RaceSnapshot } from './race.ts'
@@ -132,6 +133,13 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
   }, [])
   const { keys, airKeys, airborneRef, press, release } = useDrive(onExit, reset)
   useExitFullscreenOnUnmount(rootRef)
+  // 드리프트 조정값(연습 전용, 이 브라우저에 기억)
+  useState(() => {
+    resetDriftTune()
+    setDriftTune(loadDriftTune())
+    return 0
+  })
+  const [tuneOpen, setTuneOpen] = useState(false)
 
   // 불러오기 → 레이스·장면 만들기 → rAF 루프. round·맵·차가 바뀌면 새로. 메뉴에서는 차를 세워 둔 채 그리기만 한다
   useEffect(() => {
@@ -310,7 +318,71 @@ function PracticeGame({ onExit }: Extract<RealtimeGameProps, { mode: 'practice' 
         </>
       )}
       {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 방향, W/S 기울기 · R 복귀 · Esc 나가기</p>}
+      {!touch && (
+        <div className="dr-tune-bar">
+          <button type="button" className="btn btn-ghost" aria-expanded={tuneOpen} onClick={() => setTuneOpen((o) => !o)}>드리프트 조정</button>
+        </div>
+      )}
+      {!touch && tuneOpen && <TunePanel snap={racing ? snap : null} />}
     </div>
+  )
+}
+
+/**
+ * 드리프트 조정(연습 전용, 2026-11-29 사용자 요청): 슬라이더를 움직이면 달리는 중에도 바로 물리에 반영된다.
+ * 값은 이 브라우저에 기억하고, 값 복사로 글로 보낼 수 있다. 대국은 늘 기본값이다.
+ */
+function TunePanel({ snap }: { snap: RaceSnapshot | null }) {
+  const [, bump] = useState(0)
+  const save = () => saveDriftTune(tuneChanged() ? { ...driftTune } : null)
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(driftTune))
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+  const slip = snap?.car.slipDeg ?? 0
+  const level = snap?.car.drift?.level ?? 0
+  return (
+    <section className="dr-tune" aria-label="드리프트 조정">
+      <header className="dr-tune-head">
+        <h3>드리프트 조정 <small>연습 전용 · 바로 반영</small></h3>
+        <p className="dr-tune-live" data-testid="racer-tune-live">
+          {snap?.car.drift ? `미끄럼각 ${Math.round(slip)}° · 터보 ${level}단` : '드리프트 중이 아니에요'}
+        </p>
+      </header>
+      <div className="dr-tune-grid">
+        {TUNE_SPECS.map((t) => (
+          <label key={t.key} className="dr-tune-row" title={t.hint}>
+            <span className="dr-tune-label">{t.label}</span>
+            <input
+              type="range"
+              aria-label={t.label}
+              min={t.min}
+              max={t.max}
+              step={t.step}
+              value={driftTune[t.key]}
+              onChange={(e) => {
+                setDriftTune({ [t.key]: Number(e.target.value) })
+                save()
+                setCopied(false)
+                bump((n) => n + 1)
+              }}
+            />
+            <b className={driftTune[t.key] === DRIFT_DEFAULTS[t.key] ? 'dr-tune-val' : 'dr-tune-val dr-tune-changed'}>{driftTune[t.key]}</b>
+            <small className="dr-tune-hint">{t.hint}</small>
+          </label>
+        ))}
+      </div>
+      <div className="dr-tune-actions">
+        <button type="button" className="btn btn-ghost" onClick={() => { resetDriftTune(); save(); setCopied(false); bump((n) => n + 1) }}>기본값</button>
+        <button type="button" className="btn btn-ghost" onClick={() => void copy()}>값 복사</button>
+        {copied && <span className="dr-tune-copied">복사했어요</span>}
+      </div>
+    </section>
   )
 }
 
@@ -558,6 +630,11 @@ function MatchGame(props: MatchProps) {
   const sceneRef = useRef<Scene3D | null>(null)
   // 친선은 내가 고른 차, 랭크는 두 사람 모두 RANKED_CAR(사용자 요청 2026-11-29)
   const rated = props.rated === true
+  // 대국은 늘 기본 드리프트(연습 조정값을 쓰지 않는다)
+  useState(() => {
+    resetDriftTune()
+    return 0
+  })
   const [car, setCarState] = useState<CarId>(() => (rated ? RANKED_CAR : loadCar()))
   // 출발 전에 차를 바꾸면 물리 성능·모델을 바꾸고 다음 hello로 상대가 안다
   const chooseCar = useCallback((id: CarId) => {

@@ -2,6 +2,7 @@
 // 차의 yaw(앞으로 달릴 때는 주로 진행 방향)만 따라가고(공중에서 돌아도 화면은 수평), 위치는 지수 평활로 부드럽게. 차가 화면에 크게 보이게 가깝고 낮게 두고,
 // 속도에 따른 시야각 변화는 아주 작게(사용자 요청 2026-11-29: 차가 작아 보임).
 import type { Vec3 } from '../course/types.ts'
+import { driftTune } from '../physics/tune.ts'
 
 export type CamPose = { pos: Vec3; look: Vec3; fov: number }
 type Quat = { x: number; y: number; z: number; w: number }
@@ -22,8 +23,7 @@ function headingOf(q: Quat): { x: number; z: number } | null {
   return l < 0.2 ? null : { x: fx / l, z: fz / l }
 }
 
-/** 앞으로 달릴 때 진행 방향을 따르는 비율: 드리프트로 머리가 안쪽을 봐도 화면이 홱 돌지 않게(2026-11-29) */
-const FOLLOW_TRAVEL = 0.8
+/** 앞으로 달릴 때 진행 방향을 따르는 비율(driftTune.camFollow): 드리프트로 머리가 안쪽을 봐도 화면이 홱 돌지 않게(2026-11-29) */
 const TRAVEL_MIN_SPEED = 8
 
 export function chaseCamera(prev: CamPose | null, car: { pos: Vec3; quat: Quat; vel: Vec3 }, dt: number): CamPose {
@@ -33,7 +33,10 @@ export function chaseCamera(prev: CamPose | null, car: { pos: Vec3; quat: Quat; 
     const vx = car.vel.x / hv
     const vz = car.vel.z / hv
     // 앞으로 가고 있을 때만(후진·옆으로 튕김에는 머리를 따른다)
-    if (vx * h.x + vz * h.z > 0.5) h = normXZ(h.x * (1 - FOLLOW_TRAVEL) + vx * FOLLOW_TRAVEL, h.z * (1 - FOLLOW_TRAVEL) + vz * FOLLOW_TRAVEL)
+    if (vx * h.x + vz * h.z > 0.5) {
+      const f = driftTune.camFollow
+      h = normXZ(h.x * (1 - f) + vx * f, h.z * (1 - f) + vz * f)
+    }
   }
   const target = { x: car.pos.x - h.x * CAM_BACK, y: car.pos.y + CAM_UP, z: car.pos.z - h.z * CAM_BACK }
   const look = { x: car.pos.x + h.x * CAM_LOOK_AHEAD, y: car.pos.y + 1, z: car.pos.z + h.z * CAM_LOOK_AHEAD }

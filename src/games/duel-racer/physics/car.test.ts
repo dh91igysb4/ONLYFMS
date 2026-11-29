@@ -478,3 +478,21 @@ test('a full mini-turbo adds about 16% to top speed (not more than nitro)', () =
   expect(max).toBeLessThan(car.spec.top * 1.2)
 })
 function car0Top() { return CARS.bx300.top }
+
+test('drift tuning takes effect live: a stronger turn setting turns faster, reset brings it back', async () => {
+  const { setDriftTune, resetDriftTune } = await import('./tune.ts')
+  const rate = () => {
+    const { w, car } = cruise(35)
+    run(w, car, { ...GAS, steer: 1, drift: true }, 0.6)
+    let sum = 0
+    let n = 0
+    run(w, car, { ...GAS, steer: 0, drift: true }, 0.4, false, () => { sum += Math.abs(carState(car).angVel.y); n++ })
+    return sum / n
+  }
+  const base = rate()
+  setDriftTune({ turn: 1.9 })
+  const strong = rate()
+  resetDriftTune()
+  expect(strong).toBeGreaterThan(base * 1.25)
+  expect(rate()).toBeCloseTo(base, 1)
+})
