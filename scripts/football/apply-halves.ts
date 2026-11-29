@@ -12,7 +12,7 @@
 // 못 정한 줄은 그대로(시즌 계산이 1~6월로 추정). 위키백과·위키데이터 응답은 .cache/honours·.cache/wikidata에 캐시한다.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { halfFromNeighbours } from './gaps.ts'
+import { halfFromNeighbours, splitSameStart } from './gaps.ts'
 import { bodySentences, clubWords, halfFromBody } from './halves.ts'
 import { parsePlayerInfobox } from './honourParsers.ts'
 import { MANUAL_SPELL_COLUMNS } from './manualSpells.ts'
@@ -34,7 +34,7 @@ const aliases = new Map<string, string[]>()
 for (const r of read('aliases.csv')) if (teams.has(r.entity_id)) aliases.set(r.entity_id, [...(aliases.get(r.entity_id) ?? []), r.alias])
 const byHand = new Set(read('manual/spells.csv').filter((r) => r.action === 'fix').map((r) => r.source_ref))
 const refOf = (r: Record<string, string>) => `manual:${r.player_id}:${r.team_id}:${r.start_date}`
-const todo = read('wikipedia_spells.csv').filter((r) => r.action === 'add' && /^\d{4}$/.test(r.start_date) && r.start_date === r.end_date
+const todo = splitSameStart(read('wikipedia_spells.csv')).filter((r) => r.action === 'add' && /^\d{4}$/.test(r.start_date) && r.start_date === r.end_date
   && players.has(r.player_id) && Number(players.get(r.player_id)!.popularity || 0) >= minPop
   && calendarOf(teams.get(r.team_id)?.nation_id, Number(r.start_date)) === 'split' && !byHand.has(refOf(r)))
 log(`반 시즌을 못 정한 한 해짜리 경력 ${todo.length}줄 (인지도 ${minPop} 이상, 가을–봄 리그, 직접 고친 줄 제외)`)

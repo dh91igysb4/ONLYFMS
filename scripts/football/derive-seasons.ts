@@ -8,6 +8,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { HISTORY_FROM } from './leagues.ts'
+import { splitSameStart } from './gaps.ts'
 import { applyManualSpells, mergeTeams } from './manualSpells.ts'
 import { FILES, sortRows } from './schema.ts'
 import { deriveMemberships, MEMBERSHIP_COLUMNS } from './seasons.ts'
@@ -35,7 +36,7 @@ const known = {
 // 1-1. 위키백과 정보상자로 찾은 경력(wikipedia_spells.csv, 생성 파일: npm run football:gaps → football:apply-gaps). 사람 입력보다 먼저 반영한다.
 // 생성 파일이라 오류(그 뒤 지운 선수 등)는 멈추지 않고 건너뛴 줄 수만 알린다
 const wikiFile = join(dir, 'wikipedia_spells.csv')
-const wiki = applyManualSpells(parseCsv(before) as unknown as Spell[], existsSync(wikiFile) ? parseCsv(readFileSync(wikiFile, 'utf8')) : [], known)
+const wiki = applyManualSpells(parseCsv(before) as unknown as Spell[], existsSync(wikiFile) ? splitSameStart(parseCsv(readFileSync(wikiFile, 'utf8'))) : [], known)
 if (existsSync(wikiFile)) console.error(`위키백과 경력: 추가 ${wiki.added}, 수정 ${wiki.fixed}${wiki.problems.length ? `, 건너뜀 ${wiki.problems.length} (예: ${wiki.problems[0]})` : ''}`)
 // 1-1a. 한 해짜리 경력의 반 시즌(half_spells.csv, 생성 파일: npm run football:halves). 위키백과 경력의 날짜만 고치는 fix 줄
 const halfFile = join(dir, 'half_spells.csv')

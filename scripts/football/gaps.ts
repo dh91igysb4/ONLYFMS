@@ -158,3 +158,39 @@ export function halfFromNeighbours(stints: readonly Stint[], i: number): 'first'
   if (!t.loan && others.some(({ s, j }) => j < i && s.from < y && s.to === y) && others.some(({ s, j }) => j > i && s.from === y + 1)) return 'second'
   return null
 }
+
+/**
+ * 같은 선수·클럽·시작 연도의 add 줄이 여럿이면 source_ref(manual:선수:팀:시작일)가 겹쳐 앞 줄이 사라진다.
+ * 정보상자의 "임대 Y–Y → 같은 클럽 완전 이적 Y–"(겨울 임대 뒤 여름 완전 이적)를 두 줄로 나눈다:
+ * 임대는 Y-01-01~Y-06-30(날짜가 있으면 그대로), 나머지는 임대 끝 다음 날부터. 겹치던 옛 ref는 delete 줄로 지운다(spells.csv에 반영돼 있으므로).
+ * 임대가 없는 겹침은 끝이 가장 늦은 줄 하나만 남긴다. 겹치지 않는 줄은 그대로.
+ */
+export function splitSameStart(rows: readonly Record<string, string>[]): Record<string, string>[] {
+  const key = (r: Record<string, string>) => `${r.player_id}|${r.team_id}|${r.start_date}`
+  const groups = new Map<string, Record<string, string>[]>()
+  for (const r of rows) if (r.action === 'add') groups.set(key(r), [...(groups.get(key(r)) ?? []), r])
+  const endKey = (r: Record<string, string>) => r.end_date || '9999'
+  const nextDay = (d: string) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10) }
+  const out: Record<string, string>[] = []
+  const done = new Set<string>()
+  for (const r of rows) {
+    const g = r.action === 'add' ? groups.get(key(r))! : [r]
+    if (g.length === 1) { out.push(r); continue }
+    if (done.has(key(r))) continue
+    done.add(key(r))
+    const uniq = [...new Map(g.map((x) => [`${x.end_date}|${x.loan}`, x])).values()]
+    if (uniq.length === 1) { out.push(uniq[0]); continue }
+    const y = r.start_date.slice(0, 4)
+    const loans = uniq.filter((x) => x.loan === 'true' && (x.end_date === y || x.end_date.startsWith(`${y}-`)))
+    const rest = uniq.filter((x) => !loans.includes(x))
+    if (loans.length !== 1 || !rest.length) { out.push(uniq.reduce((a, b) => (endKey(b) > endKey(a) ? b : a))); continue }
+    const loan = { ...loans[0] }
+    if (/^\d{4}$/.test(loan.start_date)) { loan.start_date = `${y}-01-01`; if (loan.end_date === y) loan.end_date = `${y}-06-30` }
+    if (!/^\d{4}-/.test(loan.end_date)) { out.push(rest.reduce((a, b) => (endKey(b) > endKey(a) ? b : a))); continue }
+    const after: Record<string, string> = { ...rest.reduce((a, b) => (endKey(b) > endKey(a) ? b : a)), start_date: nextDay(loan.end_date) }
+    if (after.end_date && endKey(after).slice(0, 4) < after.start_date.slice(0, 4)) { out.push(rest.reduce((a, b) => (endKey(b) > endKey(a) ? b : a))); continue }
+    out.push({ ...r, action: 'delete', team_id: '', source_ref: `manual:${r.player_id}:${r.team_id}:${r.start_date}`, start_date: '', end_date: '', loan: '', note: `${r.note} (같은 해 임대·완전 이적을 두 줄로 나눔)` })
+    out.push(loan, after)
+  }
+  return out
+}

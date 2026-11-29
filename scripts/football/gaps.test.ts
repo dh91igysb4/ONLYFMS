@@ -1,6 +1,6 @@
 // 빠진 경력 찾기 (gaps.ts)
 import { describe, expect, test } from 'vitest'
-import { findGaps, sameSpellAtOtherClub, singleYearDates, squadPlayerTitles, staleOpenSpells, statsSeasons, wikiUrl, halfFromNeighbours } from './gaps.ts'
+import { findGaps, sameSpellAtOtherClub, singleYearDates, squadPlayerTitles, staleOpenSpells, statsSeasons, wikiUrl, halfFromNeighbours, splitSameStart } from './gaps.ts'
 
 const POOL = new Set(['Q18741', 'Q495299', 'Q81888'])
 const base = {
@@ -166,5 +166,29 @@ describe('halfFromNeighbours', () => {
   })
   test('unknown_without_neighbours_in_same_year', () => {
     expect(halfFromNeighbours([s('A', 2015, 2017), s('B', 2018, 2018), s('C', 2019, null)], 1)).toBeNull()
+  })
+})
+
+describe('splitSameStart', () => {
+  const add = (start: string, end: string, loan: boolean) => ({ action: 'add', player_id: 'Q1', team_id: 'Q9', source_ref: '', start_date: start, end_date: end, loan: String(loan), source_url: 'u', note: 'n' })
+  test('winter_loan_then_permanent_becomes_two_rows', () => {
+    const out = splitSameStart([add('2026', '2026', true), add('2026', '', false)])
+    expect(out.map((r) => [r.action, r.source_ref, r.start_date, r.end_date, r.loan])).toEqual([
+      ['delete', 'manual:Q1:Q9:2026', '', '', ''],
+      ['add', '', '2026-01-01', '2026-06-30', 'true'],
+      ['add', '', '2026-07-01', '', 'false'],
+    ])
+  })
+  test('dated_loan_keeps_its_dates', () => {
+    const out = splitSameStart([add('2024-01-01', '2024-06-30', true), add('2024-01-01', '2027', false)])
+    expect(out.slice(1).map((r) => [r.start_date, r.end_date])).toEqual([['2024-01-01', '2024-06-30'], ['2024-07-01', '2027']])
+  })
+  test('identical_or_permanent_only_keeps_one', () => {
+    expect(splitSameStart([add('2019', '2023', false), add('2019', '2023', false)])).toHaveLength(1)
+    expect(splitSameStart([add('2019', '2022', false), add('2019', '', false)]).map((r) => r.end_date)).toEqual([''])
+  })
+  test('other_rows_unchanged', () => {
+    const rows = [add('2019', '2020', false), { ...add('2021', '', false), team_id: 'Q8' }]
+    expect(splitSameStart(rows)).toEqual(rows)
   })
 })
