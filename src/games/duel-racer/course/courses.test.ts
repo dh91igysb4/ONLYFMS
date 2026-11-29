@@ -160,8 +160,8 @@ for (const id of COURSE_IDS) {
   })
 }
 
-test('no course has low walls (wall riding is not a line): off the road is grass or a drop, and only declared shortcuts skip', () => {
-  for (const id of COURSE_IDS) expect(getCourse(id).walls, id).toBe(false)
+test('only touge has guardrails (2026-11-30); elsewhere off the road is grass or a drop, and only declared shortcuts skip', () => {
+  for (const id of COURSE_IDS) expect(getCourse(id).walls, id).toBe(id === 'touge')
   // 땅 높이 맵은 도로 밖이 잔디(땅 상자)
   for (const id of ['neon-street', 'canyon', 'touge'] as const) expect(getCourse(id).boxes.some((b) => b.kind === 'ground'), id).toBe(true)
   // neon-1 지름길만 건너뛰기를 인정한다
@@ -178,3 +178,25 @@ test('street and canyon have side boxes and a ground', () => {
   }
   expect(getCourse('canyon').boxes.filter((b) => b.kind === 'ramp').length).toBeGreaterThanOrEqual(4)
 })
+
+// 산악 헤어핀은 굽이와 가드레일이 장애물이다(직선이 짧아 방호벽을 피할 틈이 없다)
+for (const id of COURSE_IDS.filter((x) => x !== 'touge')) {
+  test(`${id}: barriers on the road (2026-11-30) leave at least two lanes open, none near the start or finish`, () => {
+    const c = getCourse(id)
+    const s = arcLength(c)
+    const bars = c.boxes.filter((b) => b.kind === 'barrier')
+    expect(bars.length).toBeGreaterThanOrEqual(Math.floor(s.at(-1)! / 600))
+    for (const b of bars) {
+      // 가장 가까운 중심선 점
+      let k = 0
+      let best = Infinity
+      c.centerline.forEach((p, i) => { const d = Math.hypot(p.x - b.center.x, p.z - b.center.z); if (d < best) { best = d; k = i } })
+      expect(s[k]).toBeGreaterThan(150)
+      expect(s[c.finish] - s[k]).toBeGreaterThan(100)
+      // 막힌 폭(이 자리 장애물들의 옆 폭 합)이 도로 폭의 절반 아래
+      const here = bars.filter((o) => Math.hypot(o.center.x - b.center.x, o.center.z - b.center.z) < 4)
+      expect(here.reduce((a, o) => a + o.half.x * 2, 0)).toBeLessThanOrEqual(c.width[k] / 2)
+      expect(best).toBeLessThan(c.width[k] / 2)
+    }
+  })
+}

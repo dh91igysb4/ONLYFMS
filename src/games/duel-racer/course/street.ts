@@ -35,6 +35,7 @@ function build(): Course {
     theme: 'neon-street',
     ctrl: doubled(widen(routeCtrl()), 5400),
     targetLength: 5400,
+    barriers: { every: 340, seed: 23 },
     walls: false,
     ground: true,
   })

@@ -5,10 +5,10 @@ export type Vec3 = { x: number; y: number; z: number }
 
 /**
  * 정적 상자: 점프대(기울인 상자), 착지대, 지름길(코스를 벗어나 건너뛰는 점프대·착지대),
- * 건물·바위(도로 옆에 늘어서 벽이 되는 상자, 부딪힌다), 땅(평지 코스 밑)
+ * 건물·바위(도로 옆에 늘어서 벽이 되는 상자, 부딪힌다), 땅(평지 코스 밑), 장애물(도로 위 낮은 방호벽, 2026-11-30)
  */
 export type CourseBox = {
-  kind: 'ramp' | 'platform' | 'shortcut' | 'building' | 'rock' | 'ground'
+  kind: 'ramp' | 'platform' | 'shortcut' | 'building' | 'rock' | 'ground' | 'barrier'
   center: Vec3
   half: Vec3
   /** 적용 순서: yaw(y축) → pitch(x축) → roll(z축), 상자 로컬 기준 */

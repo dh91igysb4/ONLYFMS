@@ -291,9 +291,11 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   // ---- 점프대·착지대
   const rampMat = m(new MeshLambertMaterial({ color: theme.stars ? '#ff2bd6' : '#e8642c', emissive: theme.stars ? '#5a0a4c' : '#3a1206' }))
   const platMat = m(new MeshLambertMaterial({ color: '#3a3d52' }))
+  // 도로 위 장애물(방호벽): 눈에 띄는 주황, 테마 가장자리 빛을 조금 낸다
+  const barrierMat = m(new MeshLambertMaterial({ color: '#f2a516', emissive: theme.edge, emissiveIntensity: 0.25 }))
   for (const b of course.boxes) {
     if (b.kind === 'building' || b.kind === 'rock' || b.kind === 'ground') continue
-    const mesh = new Mesh(g(new BoxGeometry(b.half.x * 2, b.half.y * 2, b.half.z * 2)), b.kind === 'platform' || (b.kind === 'shortcut' && b.half.z > 10) ? platMat : rampMat)
+    const mesh = new Mesh(g(new BoxGeometry(b.half.x * 2, b.half.y * 2, b.half.z * 2)), b.kind === 'barrier' ? barrierMat : b.kind === 'platform' || (b.kind === 'shortcut' && b.half.z > 10) ? platMat : rampMat)
     const q = quatYPR(b.rot.yaw, b.rot.pitch, b.rot.roll)
     mesh.position.set(b.center.x, b.center.y, b.center.z)
     mesh.quaternion.set(q.x, q.y, q.z, q.w)

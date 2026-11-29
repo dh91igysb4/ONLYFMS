@@ -33,6 +33,23 @@ export function autopilot(race: Race): Controls {
   const q = s.car.quat
   const fx = 2 * (q.x * q.z + q.w * q.y)
   const fz = 1 - 2 * (q.x * q.x + q.y * q.y)
+  // 도로 위 장애물: 앞 80m 안에 있으면 막히지 않은 차로 가운데 가장 가운데 쪽을 노린다
+  const sd = sideAt(c, ti)
+  const p0 = c.centerline[ti]
+  const blocked: number[] = []
+  for (const b of c.boxes) {
+    if (b.kind !== 'barrier') continue
+    const bx = b.center.x - s.car.pos.x
+    const bz = b.center.z - s.car.pos.z
+    const ahead = bx * fx + bz * fz
+    if (ahead < -3 || ahead > 80) continue
+    blocked.push((b.center.x - p0.x) * sd.x + (b.center.z - p0.z) * sd.z)
+  }
+  if (blocked.length > 0) {
+    const lane = c.width[ti] / 4
+    const free = [0.5, -0.5, 1.5, -1.5].map((k) => k * lane).filter((o) => blocked.every((bo) => Math.abs(bo - o) > lane * 0.9))
+    if (free.length > 0) target = { x: p0.x + sd.x * free[0], y: p0.y, z: p0.z + sd.z * free[0] }
+  }
   const dx = target.x - s.car.pos.x
   const dz = target.z - s.car.pos.z
   // 왼쪽은 +x(앞 +z 기준). 목표가 왼쪽이면 cross < 0 → err < 0 → 왼쪽 조향(steer 음수). steer +1이 오른쪽
@@ -66,9 +83,18 @@ export function autopilot(race: Race): Controls {
 export function drive(race: Race, maxSeconds: number): { finishTicks: number | null; resets: number } {
   let resets = 0
   let lastCp = race.lastCheckpoint
+  // 장애물에 코를 박고 멈추면 사람처럼 잠깐 후진하며 반대로 꺾는다
+  let slow = 0
+  let backing = 0
   for (let t = 0; t < (maxSeconds + 4) * TICK_HZ && race.finishTicks === null; t++) {
     const before = race.stuck
-    advance(race, TICK_MS, race.elapsed < 1 ? NO_CONTROLS : autopilot(race))
+    const started = snapshot(race).countdown === null
+    const sp = Math.abs(snapshot(race).car.speed)
+    slow = started && sp < 1.5 && backing === 0 ? slow + 1 : 0
+    if (slow > TICK_HZ * 1.2) { backing = TICK_HZ; slow = 0 }
+    let ctl = race.elapsed < 1 ? NO_CONTROLS : autopilot(race)
+    if (backing > 0) { backing--; ctl = { ...ctl, throttle: 0, brake: 1, steer: -ctl.steer || 1 } }
+    advance(race, TICK_MS, ctl)
     if (race.stuck < before && before > 0) resets++
     lastCp = race.lastCheckpoint
   }
