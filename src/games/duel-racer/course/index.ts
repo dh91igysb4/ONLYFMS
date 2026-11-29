@@ -9,8 +9,7 @@ import { flat } from './flat.ts'
 
 export type { Course, CourseBox, Vec3 } from './types.ts'
 
-/** 코스 모양 번호: 모양이 바뀌면 그 코스만 올린다(타임어택 기록이 이 번호별로 쌓인다). 4차선·2배 변경이 1 */
-export const COURSE_REV: Record<string, number> = { 'neon-1': 1, 'neon-street': 1, coast: 1, canyon: 1, touge: 1 }
+export { COURSE_REV } from '../constants.ts'
 
 const COURSES: Record<string, Course> = { 'neon-1': neon1, 'neon-street': street, coast, canyon, touge, flat }
 

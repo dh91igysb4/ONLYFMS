@@ -640,3 +640,45 @@ test('practice offers the flat practice map (평지) and remembers it', async ()
   expect(h.courses.at(-1)).toBe('flat')
   expect(localStorage.getItem('racer.course')).toBe('flat')
 })
+
+// ---------------------------------------------------------------- 타임어택(멀티 설계 §2.4)
+describe('time attack', () => {
+  const submit = vi.fn()
+  const board = [{ course: 'coast', top: { handle: 'son', ticks: 9000 }, mine: 9600 }]
+  const mountTA = () => render(<RacerGame gameId="duel-racer" mode="practice" onExit={onExit} submitTime={submit} board={board} />)
+  beforeEach(() => { submit.mockReset() })
+
+  test('menu says 타임어택 and shows the course record and my best', async () => {
+    localStorage.setItem('racer.course', 'coast')
+    mountTA()
+    await loaded()
+    expect(screen.getByText('타임어택')).toBeTruthy()
+    expect(screen.getByTestId('racer-board').textContent).toBe('1위 son 02:30.00 · 내 기록 02:40.00')
+  })
+
+  test('finishing with the record car submits the time and shows 신기록', async () => {
+    localStorage.setItem('racer.course', 'coast')
+    localStorage.setItem('racer.car', RANKED_CAR)
+    submit.mockResolvedValue({ best: 8900, improved: true })
+    mountTA()
+    await loaded()
+    await start()
+    h.snap = { ...baseSnap(), tick: 8900, countdown: null, finishTicks: 8900, progress: 1 }
+    await frame()
+    await act(async () => { await Promise.resolve() })
+    expect(submit).toHaveBeenCalledWith('coast', 1, 8900)
+    expect(screen.getByTestId('racer-record').textContent).toBe('신기록!')
+  })
+
+  test('another car or the flat map: no record, with a note', async () => {
+    localStorage.setItem('racer.course', 'coast')
+    localStorage.setItem('racer.car', 'm5')
+    mountTA()
+    await loaded()
+    await start()
+    h.snap = { ...baseSnap(), tick: 8900, countdown: null, finishTicks: 8900, progress: 1 }
+    await frame()
+    expect(submit).not.toHaveBeenCalled()
+    expect(screen.getByTestId('racer-record').textContent).toBe(`기록은 ${CARS[RANKED_CAR].name}로 달릴 때만 남아요`)
+  })
+})

@@ -264,3 +264,5 @@
 .dr-pad-gas { grid-area: gas; background: color-mix(in srgb, var(--lime) 20%, var(--panel)); border-color: color-mix(in srgb, var(--lime) 45%, var(--fm-line)); }
 /* 터치 기기 메뉴: 조작 버튼이 없으니 화면 전체를 쓴다 */
 .dr-touch-menu { grid-template-rows: 1fr; }
+
+.dr-board { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }

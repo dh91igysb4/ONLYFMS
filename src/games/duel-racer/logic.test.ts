@@ -38,7 +38,8 @@ test('init picks a random course for random or unknown', () => {
 test('manifest: multi category, course and car options, 6 players, start delay', () => {
   expect(manifest.category).toBe('multi')
   expect(manifest.modes).toEqual({ daily: false, contest: false, free: false })
-  expect(manifest.multi).toEqual({ maxPlayers: 6, startDelaySec: START_DELAY_SEC, raceSeconds: RACE_SECONDS, matchSeconds: MATCH_SECONDS })
+  expect(manifest.multi).toMatchObject({ maxPlayers: 6, startDelaySec: START_DELAY_SEC, raceSeconds: RACE_SECONDS, matchSeconds: MATCH_SECONDS })
+  expect(manifest.multi!.timeAttack!.courses.map((c) => c.key)).toEqual([...COURSE_IDS])
   const course = manifest.options.find((o) => o.key === 'course')!
   expect(course.choices.map((c) => c.value)).toEqual(['random', ...COURSE_IDS])
   const car = manifest.options.find((o) => o.key === 'car')!

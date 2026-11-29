@@ -94,7 +94,14 @@ export type Manifest = {
    * 판 마감(시작부터 초, 지나면 보고 안 한 좌석은 `reportTimeout`). 화면은 `getMultiComponent`.
    * 방 설정은 manifest `options`(맵·차 등, 플랫폼은 내용을 모른다).
    */
-  multi?: { maxPlayers: number; startDelaySec: number; raceSeconds: number; matchSeconds: number }
+  multi?: {
+    maxPlayers: number
+    startDelaySec: number
+    raceSeconds: number
+    matchSeconds: number
+    /** 타임어택 기록(설계 §2.4): 틱 단위(초당)와 기록을 받는 코스. 명예의 전당이 코스마다 게시판을 그린다 */
+    timeAttack?: { tickHz: number; courses: { key: string; label: string }[] }
+  }
   /**
    * 자유 플레이 기록을 보여 주는 방식. 생략하면 'solve'(정답·정답률·연속).
    * 'score'는 점수 게임: 리더보드는 플레이·평균·최고만, 최고 점수 순으로 고정한다.

@@ -1,5 +1,5 @@
 import type { Manifest } from '../types.ts'
-import { CAR_IDS, CARS, COURSE_IDS, COURSE_NAMES, MATCH_SECONDS, RACE_SECONDS, START_DELAY_SEC } from './constants.ts'
+import { CAR_IDS, CARS, COURSE_IDS, COURSE_NAMES, MATCH_SECONDS, RACE_SECONDS, START_DELAY_SEC, TICK_HZ } from './constants.ts'
 
 // 멀티(방, 최대 6명, 멀티 설계 §2·§4): 방장이 맵·차를 고른다. matchSeconds가 판 마감(출발 지연 + 경주 + 보고 유예)이다.
 export const manifest: Manifest = {
@@ -27,5 +27,8 @@ export const manifest: Manifest = {
       default: 'free',
     },
   ],
-  multi: { maxPlayers: 6, startDelaySec: START_DELAY_SEC, raceSeconds: RACE_SECONDS, matchSeconds: MATCH_SECONDS },
+  multi: {
+    maxPlayers: 6, startDelaySec: START_DELAY_SEC, raceSeconds: RACE_SECONDS, matchSeconds: MATCH_SECONDS,
+    timeAttack: { tickHz: TICK_HZ, courses: COURSE_IDS.map((id) => ({ key: id, label: COURSE_NAMES[id] })) },
+  },
 }

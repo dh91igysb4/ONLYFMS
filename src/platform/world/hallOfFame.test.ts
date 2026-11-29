@@ -41,9 +41,9 @@ describe('buildHallOfFame', () => {
     expect(hof.records.find((b) => b.key === 'dex')!.rows).toEqual([])
   })
 
-  it('사이트: 자유 플레이 게임(등록부 순서) 다음 대전', () => {
-    expect(hof.site.map((b) => b.gameId)).toEqual(['who-are-ya', 'toothbrush', 'ball-run', 'sneak-exam', 'neon-rider', 'career-quiz', 'yacht', 'tiki-taka-toe'])
-    expect(hof.site.map((b) => b.group)).toEqual(['free', 'free', 'free', 'free', 'free', 'free', 'duel', 'duel'])
+  it('사이트: 자유 플레이 게임(등록부 순서) 다음 대전, 다음 멀티 타임어택 코스', () => {
+    expect(hof.site.map((b) => b.gameId)).toEqual(['who-are-ya', 'toothbrush', 'ball-run', 'sneak-exam', 'neon-rider', 'career-quiz', 'yacht', 'tiki-taka-toe', 'duel-racer', 'duel-racer', 'duel-racer', 'duel-racer', 'duel-racer'])
+    expect(hof.site.map((b) => b.group)).toEqual(['free', 'free', 'free', 'free', 'free', 'free', 'duel', 'duel', 'time', 'time', 'time', 'time', 'time'])
   })
 
   it('점수 게임은 best 행·최고 점수, 맞히기 게임은 wins 행·맞힌 수, 대전은 레이팅', () => {
@@ -64,7 +64,7 @@ describe('buildHallOfFame', () => {
     for (const bad of [null, 'x', { records: 3 }, { records: [{ game_id: 'fishing' }] }]) {
       const h = buildHallOfFame(bad, false)
       expect(h.records).toHaveLength(8)
-      expect(h.site).toHaveLength(8)
+      expect(h.site).toHaveLength(13)
       expect([...h.records, ...h.site].every((b) => b.rows.length === 0), JSON.stringify(bad)).toBe(true)
     }
   })
@@ -77,5 +77,28 @@ describe('loadHallOfFame', () => {
     const h = await loadHallOfFame('fishing', false)
     expect(supabase.rpc).toHaveBeenCalledWith('hall_of_fame', { p_avatar_game: 'fishing' })
     expect(h.records.find((b) => b.key === 'biggest')!.rows).toHaveLength(2)
+  })
+})
+
+describe('타임어택 게시판(멀티 설계 §2.4)', () => {
+  const hof = buildHallOfFame({
+    ...raw,
+    times: [
+      { game_id: 'duel-racer', course: 'coast', handle: 'son', ticks: 8100, avatar: null },
+      { game_id: 'duel-racer', course: 'coast', handle: 'kane', ticks: 8400, avatar: 'AV' },
+      { game_id: 'duel-racer', course: 'mars', handle: 'kane', ticks: 1, avatar: null },
+    ],
+  }, false)
+
+  it('멀티 게임 코스마다 게시판, 짧은 순, 분:초.백분초', () => {
+    const boards = hof.site.filter((b) => b.group === 'time')
+    expect(boards.map((b) => b.key)).toEqual(['neon-1', 'neon-street', 'coast', 'canyon', 'touge'])
+    const coast = boards.find((b) => b.key === 'coast')!
+    expect(coast.title).toBe('레이싱 · 해안 산길')
+    expect(coast.label).toBe('최단 기록')
+    expect(coast.rows).toEqual([
+      { handle: 'son', text: '02:15.00', detail: null, avatar: null },
+      { handle: 'kane', text: '02:20.00', detail: null, avatar: 'AV' },
+    ])
   })
 })

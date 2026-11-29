@@ -1,8 +1,8 @@
 // 레이싱 화면: 혼자 연습(설계 §5.5)과 온라인 대국(설계 §6). 물리(Rapier)·3D(Three)·레이스 코드는 여기서만 동적으로 불러온다.
 // HUD는 스냅숏을 몇 Hz로만 React 상태에 올린다(매 프레임 setState 금지). 차 그리기는 rAF 루프가 직접 한다.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
-import type { MultiGameProps, MultiResult } from '../ui.ts'
-import { CAR_IDS, CARS, COURSE_NAMES, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
+import type { MultiGameProps, MultiResult, TimeAttackResult } from '../ui.ts'
+import { CAR_IDS, CARS, COURSE_NAMES, COURSE_REV, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
 import { courseOfView, fixedCarOfView, loadCar, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
 import { resetDriftTune } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
@@ -101,7 +101,7 @@ function useDrive(onExit: () => void, reset: () => void): Drive {
   return { keys, airKeys, airborneRef, press, release }
 }
 
-function PracticeGame({ onExit }: Extract<MultiGameProps, { mode: 'practice' }>) {
+function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { mode: 'practice' }>) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [phase, setPhase] = useState<'loading' | 'error' | 'ready'>('loading')
@@ -111,6 +111,10 @@ function PracticeGame({ onExit }: Extract<MultiGameProps, { mode: 'practice' }>)
   stageRef.current = stage
   const [hud, setHud] = useState<RaceSnapshot | null>(null)
   const [best, setBest] = useState<number | null>(null)
+  // 타임어택 기록 결과(이번 완주): 올리는 중·결과·못 올림·기록 안 남는 차
+  const [record, setRecord] = useState<'sending' | TimeAttackResult | 'error' | 'car' | null>(null)
+  const submitRef = useRef(submitTime)
+  submitRef.current = submitTime
   const [round, setRound] = useState(0)
   const [course, setCourse] = useState<PracticeCourseId>(loadPracticeCourse)
   const [touch] = useState(isTouchDevice)
@@ -201,6 +205,16 @@ function PracticeGame({ onExit }: Extract<MultiGameProps, { mode: 'practice' }>)
         if (snap.finishTicks !== null && !finished) {
           finished = true
           setBest((b) => (b === null ? snap.finishTicks : Math.min(b, snap.finishTicks!)))
+          const send = submitRef.current
+          const rev = COURSE_REV[course]
+          if (send && rev) {
+            // 명전 기록은 랭크 고정 차로만(내 판단, 설계 §2.4)
+            if (car !== RANKED_CAR) setRecord('car')
+            else {
+              setRecord('sending')
+              send(course, rev, snap.finishTicks).then((r) => { if (alive) setRecord(r ?? 'error') }).catch(() => { if (alive) setRecord('error') })
+            }
+          }
           setHud(snap)
         } else if (t - lastHud >= HUD_MS) {
           lastHud = t
@@ -234,12 +248,14 @@ function PracticeGame({ onExit }: Extract<MultiGameProps, { mode: 'practice' }>)
   }, [])
   const again = useCallback(() => {
     keys.current.clear()
+    setRecord(null)
     setPhase('loading')
     setStage('race')
     setRound((n) => n + 1)
   }, [])
   const toMenu = useCallback(() => {
     keys.current.clear()
+    setRecord(null)
     setPhase('loading')
     setStage('menu')
     setRound((n) => n + 1)
@@ -270,10 +286,11 @@ function PracticeGame({ onExit }: Extract<MultiGameProps, { mode: 'practice' }>)
         {phase === 'ready' && stage === 'menu' && (
           <div className="dr-menu">
             <div className="dr-menu-panel">
-              <h2 className="dr-menu-title">레이싱 연습</h2>
+              <h2 className="dr-menu-title">{submitTime ? '타임어택' : '레이싱 연습'}</h2>
               <section className="dr-menu-sec">
                 <h3>맵</h3>
                 <CoursePicker value={course} onChange={chooseCourse} />
+                {submitTime && <BoardLine course={course} board={board} />}
               </section>
               <section className="dr-menu-sec">
                 <h3>차</h3>
@@ -294,6 +311,7 @@ function PracticeGame({ onExit }: Extract<MultiGameProps, { mode: 'practice' }>)
                 <p className="dr-result-title">완주</p>
                 <p className="dr-result-time" data-testid="racer-result-time">{formatTicks(finishedTicks)}</p>
                 {best !== null && <p className="dr-result-best">이번 최고 <span data-testid="racer-result-best">{formatTicks(best)}</span></p>}
+                {record !== null && <p className="dr-result-best" data-testid="racer-record">{recordText(record)}</p>}
                 <div className="dr-result-actions">
                   <button type="button" className="btn btn-primary" onClick={again}>다시 달리기</button>
                   <button type="button" className="btn btn-ghost" onClick={toMenu}>메뉴로</button>
@@ -505,6 +523,23 @@ function RaceHud({ snap, course = null, opps = [] }: {
       {snap.offCourse && <p className="dr-offcourse" role="status">코스로 돌아가요</p>}
     </>
   )
+}
+
+/** 타임어택 결과 한 줄 */
+function recordText(r: 'sending' | TimeAttackResult | 'error' | 'car'): string {
+  if (r === 'sending') return '기록 올리는 중…'
+  if (r === 'error') return '기록을 올리지 못했어요'
+  if (r === 'car') return `기록은 ${CARS[RANKED_CAR].name}로 달릴 때만 남아요`
+  return r.improved ? '신기록!' : `내 최고 ${formatTicks(r.best)}`
+}
+
+/** 메뉴의 고른 코스 기록: 1위와 내 기록 */
+function BoardLine({ course, board }: { course: string; board?: { course: string; top: { handle: string; ticks: number } | null; mine: number | null }[] }) {
+  if (!COURSE_REV[course]) return <p className="dr-board" data-testid="racer-board">이 맵은 기록이 없어요</p>
+  const b = board?.find((x) => x.course === course)
+  const top = b?.top ? `1위 ${b.top.handle} ${formatTicks(b.top.ticks)}` : '아직 기록 없음'
+  const mine = b?.mine ? ` · 내 기록 ${formatTicks(b.mine)}` : ''
+  return <p className="dr-board" data-testid="racer-board">{top}{mine}</p>
 }
 
 const LOAD_ERROR = '이 브라우저에서는 레이스를 열 수 없어요'
