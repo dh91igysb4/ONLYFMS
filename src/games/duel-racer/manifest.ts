@@ -7,7 +7,7 @@ export const manifest: Manifest = {
   // 화면 이름은 사용자가 정한다(설계 머리말). 정해지면 바꾼다.
   name: '레이싱',
   description: '친구와 1대1로 부딪히며 달린다',
-  hidden: true,
+  hidden: false,
   category: 'duel',
   modes: { daily: false, contest: false, free: false },
   puzzleSource: 'generate',

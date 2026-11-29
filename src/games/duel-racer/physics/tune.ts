@@ -25,17 +25,18 @@ export type DriftTune = {
   camFollow: number
 }
 
+/** 사용자가 평지에서 직접 맞춘 값(2026-11-29): 크게 미끄러지는 드리프트, 강한 미니 터보(최고속 +20m/s), 시속 108km 위에서만 시작 */
 export const DRIFT_DEFAULTS: Readonly<DriftTune> = {
-  turn: 1.35,
-  steer: 0.45,
-  ease: 0.25,
-  follow: 8,
-  grip: 0.12,
-  minSpeed: 12,
+  turn: 1.05,
+  steer: 0.55,
+  ease: 0.19,
+  follow: 2,
+  grip: 0.56,
+  minSpeed: 30,
   levelScale: 1,
-  turboBonus: 8,
-  turboAccel: 8,
-  camFollow: 0.8,
+  turboBonus: 20,
+  turboAccel: 15.5,
+  camFollow: 0.6,
 }
 
 export type TuneSpec = { key: keyof DriftTune; label: string; hint: string; min: number; max: number; step: number }

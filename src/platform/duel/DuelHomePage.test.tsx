@@ -362,9 +362,12 @@ test('home_practice: create form also offers realtime games (online match, 2단�
   expect(Array.from(game.options).map((o) => o.textContent)).toContain('실시간 대전')
 })
 
-test('home_practice: hidden realtime games are hidden from non-admins', async () => {
+test('home_practice: hidden realtime games are hidden from non-admins (public ones stay)', async () => {
   admin = false
   renderHome()
   await flush()
-  expect(screen.queryByRole('region', { name: '혼자 연습' })).toBeNull()
+  // 레이싱은 공개(2026-11-29)라 칸은 있고, 숨김 시험 게임 링크만 없다
+  const panel = screen.getByRole('region', { name: '혼자 연습' })
+  expect(within(panel).queryByRole('link', { name: /실시간 대전/ })).toBeNull()
+  expect(within(panel).getByRole('link', { name: /레이싱/ }).getAttribute('href')).toBe('/duel/practice/duel-racer')
 })

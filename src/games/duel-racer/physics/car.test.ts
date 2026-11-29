@@ -341,9 +341,11 @@ test('drift (Space + steer) turns tighter than normal steering and slides with t
   expect(maxY).toBeLessThan(y0 + 0.05)
   expect(maxRate).toBeGreaterThan(STEER_YAW_RATE * 1.3)
   // 오른쪽 드리프트: 머리가 진행 방향보다 안쪽(오른쪽 = yaw 작은 쪽)
-  expect(midSlip).toBeLessThan(-0.12)
-  expect(midSlip).toBeGreaterThan(-0.4)
-  expect(carState(car).speed).toBeGreaterThan(45 * 0.8)
+  // 기본값(2026-11-29 사용자 세팅)은 옆으로 크게 미끄러진다: 약 40°
+  expect(midSlip).toBeLessThan(-0.3)
+  expect(midSlip).toBeGreaterThan(-1.2)
+  // 바퀴 그립이 섞여(기본 0.56) 드리프트하면 속도가 조금 깎인다. 터보가 되돌려 준다
+  expect(carState(car).speed).toBeGreaterThan(45 * 0.75)
 })
 
 test('steering against the drift widens it, into the drift tightens it', () => {
@@ -459,8 +461,8 @@ test('going from normal steering into a drift turns smoothly: no straight gap, n
     prev = h
   })
   expect(carState(car).drift).not.toBeNull()
-  // 진행 방향이 멈추는(직진) 틱이 없다
-  expect(Math.min(...travel)).toBeGreaterThan(normal * 0.5)
+  // 진행 방향이 멈추는(직진) 틱이 없다. 크게 미끄러지는 세팅이라 진입 때 천천히 따라오지만 0으로 떨어지지는 않는다
+  expect(Math.min(...travel)).toBeGreaterThan(normal * 0.15)
   // 머리 회전은 일반 조향보다 떨어지지 않는다(0에서 다시 차오르지 않는다)
   expect(Math.min(...head)).toBeGreaterThan(normal * 0.85)
   // 한 틱 사이 진행 회전이 크게 튀지 않는다
@@ -469,13 +471,14 @@ test('going from normal steering into a drift turns smoothly: no straight gap, n
   expect(jump).toBeLessThan(0.35)
 })
 
-test('a full mini-turbo adds about 16% to top speed (not more than nitro)', () => {
+test('a full mini-turbo adds the tuned bonus to top speed', async () => {
+  const { driftTune } = await import('./tune.ts')
   const { w, car } = cruise(car0Top())
   run(w, car, { ...GAS, steer: 1, drift: true }, DRIFT_LEVELS[2] + 0.1)
   let max = 0
   run(w, car, GAS, 1.4, false, () => { max = Math.max(max, carState(car).speed) })
-  expect(max).toBeGreaterThan(car.spec.top * 1.08)
-  expect(max).toBeLessThan(car.spec.top * 1.2)
+  expect(max).toBeGreaterThan(car.spec.top + driftTune.turboBonus * 0.6)
+  expect(max).toBeLessThan(car.spec.top + driftTune.turboBonus + 1)
 })
 function car0Top() { return CARS.bx300.top }
 

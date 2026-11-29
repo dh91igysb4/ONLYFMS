@@ -26,3 +26,9 @@ test('unknown or broken values are ignored (from an old saved setting)', () => {
   setDriftTune({ turn: Number.NaN, nope: 3 } as never)
   expect({ ...driftTune }).toEqual(DRIFT_DEFAULTS)
 })
+
+test('defaults are the settings the user picked on the flat map (2026-11-29)', () => {
+  expect({ ...DRIFT_DEFAULTS }).toEqual({
+    turn: 1.05, steer: 0.55, follow: 2, grip: 0.56, ease: 0.19, minSpeed: 30, levelScale: 1, turboBonus: 20, turboAccel: 15.5, camFollow: 0.6,
+  })
+})
