@@ -38,7 +38,7 @@ type PostRow = ListRow & { body: string }
 /** 한 번에 읽는 글 수 */
 export const BOARD_PAGE = 30
 export const TITLE_MAX = 60
-export const BODY_MAX = 5000
+export const BODY_MAX = 20000
 
 const toItem = (r: ListRow): BoardListItem => ({
   id: r.id,

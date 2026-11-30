@@ -73,9 +73,9 @@ test('글쓰기: 주소의 말머리로 시작한다', () => {
 test('글쓰기: 입력칸 길이 제한과 글자 수', () => {
   renderAt('/board/new')
   expect(titleBox().getAttribute('maxlength')).toBe('60')
-  expect(bodyBox().getAttribute('maxlength')).toBe('5000')
+  expect(bodyBox().getAttribute('maxlength')).toBe('20000')
   fireEvent.change(bodyBox(), { target: { value: ' 다섯글자요 ' } })
-  expect(screen.getByText('5/5,000')).toBeTruthy()
+  expect(screen.getByText('5/20,000')).toBeTruthy()
 })
 
 test('글쓰기: 실패하면 오류 문구를 띄우고 머문다', async () => {

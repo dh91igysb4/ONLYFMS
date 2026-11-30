@@ -78,7 +78,7 @@ test('markBoardSeen·boardHasNew', async () => {
 test('오류 문구: 게시판 코드는 게시판 문구, 나머지는 공통 문구', () => {
   expect(boardErrorMessage('too_many')).toBe('글은 하루 20개까지 올릴 수 있어요')
   expect(boardErrorMessage('invalid_title')).toBe('제목은 1~60자로 적어 주세요')
-  expect(boardErrorMessage('invalid_body')).toBe('본문은 1~5,000자로 적어 주세요')
+  expect(boardErrorMessage('invalid_body')).toBe('본문은 1~20,000자로 적어 주세요')
   expect(boardErrorMessage('not_author')).toBe('내가 쓴 글만 고치거나 지울 수 있어요')
   expect(boardErrorMessage('forbidden')).toBe(errorMessage('forbidden'))
   expect(boardErrorOf(new ApiError('not_found', 400))).toBe('없거나 지워진 글이에요')
