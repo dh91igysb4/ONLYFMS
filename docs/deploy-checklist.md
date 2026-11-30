@@ -718,3 +718,11 @@ DB 변경 없음.
 - [ ] `npx supabase@2 functions deploy multi --no-verify-jwt` — 새 함수. 시크릿은 `duel`과 같은 `PLAY_SECRET`
 - [ ] `npx supabase@2 functions deploy duel --no-verify-jwt` — 레이싱이 등록부 `duels`에서 빠졌다
 - [ ] Vercel 배포 뒤 확인: `/multi`에서 방 만들기 → 다른 계정으로 초대 링크 참가 → 둘 다 준비 → 시작 → 완주 → 결과·판돈 → 재대결. `/multi/time-attack/duel-racer`에서 bx300 완주 기록이 명예의 전당에 뜨는지
+
+## 게시판 배포 (`feat/board`, 2026-11-30)
+설계 `docs/superpowers/specs/2026-11-30-board-design.md`. Edge Function은 다시 배포하지 않는다.
+
+- [ ] 마이그레이션 먼저: `npx supabase@2 db push --linked --dry-run`으로 `20261130052300_board.sql` 하나만 나오는지 본 뒤 `db push --linked` (표 `board_posts`·`board_likes`·`board_reads`, RPC `board_*`)
+- [ ] 그다음 Vercel 배포(머지). 프런트가 먼저 나가면 게시판 탭이 "문제가 생겼어요"를 띄운다
+- [ ] 확인(폰·PC): 글쓰기(말머리·제목·본문) → 목록·글 보기 → 추천 → 고치기(수정됨) → 삭제. 관리자 계정으로 공지 고정/해제, 남의 글 삭제
+- [ ] 다른 계정으로 글을 쓴 뒤 게시판 밖 탭에서 "게시판"에 점이 뜨고, 목록을 열면 꺼지는지

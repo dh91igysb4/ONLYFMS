@@ -6,6 +6,9 @@ import { Layout } from '../platform/layout/Layout.tsx'
 import { AdminPage } from '../platform/admin/AdminPage.tsx'
 import { LeaderboardPage } from '../platform/leaderboard/LeaderboardPage.tsx'
 import { SuggestPage } from '../platform/suggest/SuggestPage.tsx'
+import { BoardListPage } from '../platform/board/BoardListPage.tsx'
+import { BoardPostPage } from '../platform/board/BoardPostPage.tsx'
+import { BoardEditorPage } from '../platform/board/BoardEditorPage.tsx'
 import { ProfilePage } from '../platform/profile/ProfilePage.tsx'
 import { HomePage } from '../platform/home/HomePage.tsx'
 import { GamesPage } from '../platform/games/GamesPage.tsx'
@@ -62,6 +65,10 @@ export function AppRoutes() {
         <Route path="/multi/:id" element={<MultiRoomPage />} />
         <Route path="/world/:game" element={<WorldPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
+        <Route path="/board" element={<BoardListPage />} />
+        <Route path="/board/new" element={<BoardEditorPage key="new" />} />
+        <Route path="/board/:id" element={<BoardPostPage />} />
+        <Route path="/board/:id/edit" element={<BoardEditorPage key="edit" />} />
         <Route path="/suggest" element={<SuggestPage />} />
         <Route path="/u/:handle" element={<ProfilePage />} />
         <Route path="/admin" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
