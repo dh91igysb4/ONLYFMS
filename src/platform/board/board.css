@@ -1,0 +1,44 @@
+/* 게시판 (설계 2026-11-30 board §4). 색은 theme.css·palettes.ts 토큰만 쓴다. */
+
+/* 정렬 + 글쓰기 한 줄 */
+.board-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+/* 목록 */
+.board-list { list-style: none; margin: 0; padding: 0; }
+/* 줄마다 li 안의 첫 자식이라 .fm-row:first-child가 위 선을 지운다. 둘째 줄부터 다시 긋는다 */
+.board-list > li + li > .fm-row { border-top: 1px solid var(--fm-line); }
+.board-row { align-items: center; }
+.board-row.is-pinned { background: var(--fm-head); }
+.board-row-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 15px; font-weight: 700; }
+.board-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-label {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 34px; padding: 1px 6px;
+  border-radius: 2px; border: 1px solid var(--fm-line); font-size: 12px; color: var(--muted); white-space: nowrap;
+}
+.board-label.is-pinned { border-color: var(--accent-edge); background: var(--lime); color: var(--on-accent); font-weight: 700; }
+.board-new {
+  flex: none; padding: 0 5px; border-radius: 2px; background: var(--live-bg); color: var(--on-live);
+  font-size: 11px; font-weight: 700; line-height: 16px;
+}
+.board-likes { flex: none; min-width: 40px; text-align: right; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.board-likes.is-on { color: var(--ink); font-weight: 700; }
+a.fm-row:hover .board-likes { color: var(--ink); }
+.board-empty { padding: 24px 12px; text-align: center; }
+.board-more { display: flex; justify-content: center; }
+
+/* 글 보기 */
+.board-post { display: flex; flex-direction: column; gap: 12px; padding: 14px 12px; }
+.board-post-head { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--fm-line); }
+.board-post-labels { display: flex; gap: 6px; }
+.board-post-title { margin: 0; font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
+.board-post-meta { margin: 0; font-size: 13px; color: var(--muted); }
+.board-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.board-body a { color: var(--accent-strong); text-decoration: underline; }
+.board-post-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--fm-line); }
+.board-like { min-width: 64px; }
+.board-like[aria-pressed='true'] { background: var(--fm-me); color: var(--ink); border-color: var(--accent-strong); font-weight: 700; }
+
+/* 글쓰기·고치기 */
+.board-form select.input, .board-form input.input { width: 100%; box-sizing: border-box; }
+.board-form-body textarea.input { width: 100%; box-sizing: border-box; min-height: 220px; resize: vertical; font-family: inherit; line-height: 1.5; }
+.board-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
