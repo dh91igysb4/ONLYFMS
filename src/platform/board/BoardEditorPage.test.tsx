@@ -124,3 +124,16 @@ test('글쓰기 취소는 목록으로', () => {
   renderAt('/board/new')
   expect(screen.getByRole('link', { name: '취소' }).getAttribute('href')).toBe('/board')
 })
+
+test('문단 제목 넣기: 커서 줄 다음에 == 제목 == 줄을 넣는다', async () => {
+  renderAt('/board/new')
+  const box = bodyBox() as HTMLTextAreaElement
+  fireEvent.change(box, { target: { value: '첫 줄\n둘째 줄' } })
+  box.setSelectionRange(2, 2)
+  fireEvent.click(screen.getByRole('button', { name: '문단 제목 넣기' }))
+  expect(box.value).toBe('첫 줄\n== 제목 ==\n둘째 줄')
+  fireEvent.change(box, { target: { value: '' } })
+  fireEvent.click(screen.getByRole('button', { name: '문단 제목 넣기' }))
+  expect(box.value).toBe('== 제목 ==\n')
+  expect(screen.getByText(/목차가 생겨요/)).toBeTruthy()
+})

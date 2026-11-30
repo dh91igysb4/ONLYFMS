@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BODY_MAX, boardErrorOf, createPost, getPost, TITLE_MAX, updatePost } from './api.ts'
 import { BOARD_CATEGORIES, isBoardCategory, type BoardCategory } from './categories.ts'
@@ -20,6 +20,7 @@ export function BoardEditorPage() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const fid = useId()
+  const bodyRef = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {
     if (id === undefined) return
@@ -41,6 +42,25 @@ export function BoardEditorPage() {
       .catch((e) => { if (alive) setLoadError(boardErrorOf(e)) })
     return () => { alive = false }
   }, [id])
+
+  /** 커서가 있는 줄 다음에 `== 제목 ==` 줄을 넣고 "제목"을 골라 둔다 */
+  function insertHeading() {
+    const el = bodyRef.current
+    const at = el ? el.selectionEnd : body.length
+    const lineEnd = body.indexOf('\n', at)
+    const cut = lineEnd === -1 ? body.length : lineEnd
+    const before = body.slice(0, cut)
+    const lead = before.length === 0 || before.endsWith('\n') ? '' : '\n'
+    const line = `${lead}== 제목 ==\n`
+    const next = before + line + body.slice(cut).replace(/^\n/, '')
+    if (next.length > BODY_MAX) return
+    setBody(next)
+    const start = before.length + lead.length + 3
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(start, start + 2)
+    })
+  }
 
   const canSave = ready && !saving && title.trim().length > 0 && body.trim().length > 0
 
@@ -91,6 +111,8 @@ export function BoardEditorPage() {
           <label htmlFor={`${fid}-b`} className="sr-only">본문</label>
           <textarea
             id={`${fid}-b`}
+            ref={bodyRef}
+            aria-describedby={`${fid}-h`}
             className="input"
             rows={12}
             value={body}
@@ -98,6 +120,13 @@ export function BoardEditorPage() {
             placeholder="내용을 적어 주세요"
             onChange={(e) => setBody(e.target.value)}
           />
+          <div className="board-form-hint">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={insertHeading}>문단 제목 넣기</button>
+            <p className="muted" id={`${fid}-h`}>
+              한 줄에 <code>== 제목 ==</code>처럼 쓰면 문단 제목이 되고 글 위에 목차가 생겨요.
+              {' '}<code>=== 작은 제목 ===</code>은 그 아래 문단, <code>[목차]</code> 줄은 목차 자리예요.
+            </p>
+          </div>
         </div>
         {saveError && <p className="form-error" role="alert">{saveError}</p>}
         <div className="board-form-actions">

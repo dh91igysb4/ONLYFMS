@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useMemo, useState, type MouseEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { boardErrorOf, deletePost, getPost, likePost, pinPost, type BoardPost } from './api.ts'
 import { categoryName } from './categories.ts'
 import { boardFullTime, splitLinks } from './format.ts'
+import { parseBoardBody } from './sections.ts'
 import './board.css'
 
-/** 본문: 글자는 그대로(줄바꿈 유지), http(s) 주소만 새 창 링크 */
-export function BoardBody({ text }: { text: string }) {
+/** 글 한 덩어리: 글자는 그대로(줄바꿈 유지), http(s) 주소만 새 창 링크 */
+function BodyText({ text }: { text: string }) {
   return (
     <p className="board-body">
       {splitLinks(text).map((part, i) =>
@@ -16,6 +17,54 @@ export function BoardBody({ text }: { text: string }) {
           : <span key={i}>{part.text}</span>,
       )}
     </p>
+  )
+}
+
+/** 같은 쪽 안의 자리로 스크롤한다(주소는 바꾸지 않는다) */
+function jumpTo(e: MouseEvent<HTMLAnchorElement>, id: string) {
+  e.preventDefault()
+  document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+}
+
+/** 본문: 나무위키식 문단 제목(`== 제목 ==`)과 목차. 목차 번호를 누르면 그 문단으로, 문단 번호를 누르면 목차로 간다 */
+export function BoardBody({ text }: { text: string }) {
+  const { blocks, headings } = useMemo(() => parseBoardBody(text), [text])
+  const base = useId()
+  const secId = (num: string) => `${base}s-${num}`
+  const tocId = `${base}toc`
+  let tocSeen = false
+  return (
+    <div className="board-doc">
+      {blocks.map((b, i) => {
+        if (b.kind === 'text') return <BodyText key={i} text={b.text} />
+        if (b.kind === 'toc') {
+          const first = !tocSeen
+          tocSeen = true
+          return (
+            <nav key={i} id={first ? tocId : undefined} className="board-toc" aria-label="목차">
+              <p className="board-toc-title">목차</p>
+              <ol className="board-toc-list">
+                {headings.map((h) => (
+                  <li key={h.num} style={{ paddingLeft: `${(h.depth - 1) * 16}px` }}>
+                    <a href={`#${secId(h.num)}`} onClick={(e) => jumpTo(e, secId(h.num))}>
+                      <span className="board-sec-num">{h.num}.</span> {h.title}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          )
+        }
+        const h = b.heading
+        const Tag = h.depth === 1 ? 'h3' : h.depth === 2 ? 'h4' : 'h5'
+        return (
+          <Tag key={i} id={secId(h.num)} className={`board-sec board-sec-${Math.min(h.depth, 3)}`}>
+            <a className="board-sec-num" href={`#${tocId}`} title="목차로" onClick={(e) => jumpTo(e, tocId)}>{h.num}.</a>
+            {' '}{h.title}
+          </Tag>
+        )
+      })}
+    </div>
   )
 }
 
