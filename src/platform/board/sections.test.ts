@@ -1,8 +1,12 @@
 import { expect, test } from 'vitest'
 import { parseBoardBody } from './sections.ts'
 
-const kinds = (body: string) => parseBoardBody(body).blocks.map((b) =>
-  b.kind === 'heading' ? `h${b.heading.num} ${b.heading.title}` : b.kind === 'text' ? `t:${b.text}` : 'toc')
+const kinds = (body: string) => parseBoardBody(body).blocks.map((b) => {
+  if (b.kind === 'heading') return `h${b.heading.num} ${b.heading.title}`
+  if (b.kind === 'text') return `t:${b.text}`
+  if (b.kind === 'table') return `table${b.table.head ? '+head' : ''}:${b.table.rows.map((r) => r.map((c) => (c.span > 1 ? `${c.text}*${c.span}` : c.text)).join('|')).join('/')}`
+  return 'toc'
+})
 
 test('문단 제목이 없으면 본문 하나, 목차 없음', () => {
   expect(kinds('안녕\n\n반가워요')).toEqual(['t:안녕\n\n반가워요'])
@@ -39,4 +43,35 @@ test('제목 줄이 아닌 것은 글자 그대로', () => {
 
 test('CRLF 줄도 제목으로 읽는다', () => {
   expect(kinds('== 가 ==\r\n내용')).toEqual(['toc', 'h1 가', 't:내용'])
+})
+
+test('|| 칸 || 칸 || 줄이 이어지면 표 하나, 두 줄 이상이면 첫 줄이 머리줄', () => {
+  expect(kinds('지역\n|| 이름 || 여는 값 ||\n|| 산 호수 || 5,000 G ||\n|| 동굴 ||  15,000 G  ||\n끝')).toEqual([
+    't:지역', 'table+head:이름|여는 값/산 호수|5,000 G/동굴|15,000 G', 't:끝',
+  ])
+  expect(kinds('|| 한 줄뿐 || 표 ||')).toEqual(['table:한 줄뿐|표'])
+})
+
+test('표 앞뒤 빈 줄은 빼고, 빈 줄을 사이에 두면 다른 표', () => {
+  expect(kinds('위\n\n|| a || b ||\n|| c || d ||\n\n|| e ||\n\n아래')).toEqual([
+    't:위', 'table+head:a|b/c|d', 'table:e', 't:아래',
+  ])
+})
+
+test('빈 칸과 옆으로 늘린 칸(나무위키 ||||)', () => {
+  expect(kinds('|| 이름 || 값 || 비고 ||\n|| 대나무 || || 기본 ||\n||||합계 || 3 ||\n||||||전체 ||')).toEqual([
+    'table+head:이름|값|비고/대나무||기본/합계*2|3/전체*3',
+  ])
+})
+
+test('표 줄이 아닌 것은 글자 그대로', () => {
+  for (const line of ['||', '||||', '| a | b |', ' || a ||', '|| a', 'a || b ||', '|| a || b']) {
+    expect(kinds(line)).toEqual([`t:${line}`])
+  }
+})
+
+test('표는 문단 제목·목차와 함께 쓴다(CRLF 줄도)', () => {
+  expect(kinds('== 장비 ==\r\n|| 이름 || 가격 ||\r\n|| 코르크 찌 || 1,000 G ||\r\n== 다음 ==')).toEqual([
+    'toc', 'h1 장비', 'table+head:이름|가격/코르크 찌|1,000 G', 'h2 다음',
+  ])
 })
