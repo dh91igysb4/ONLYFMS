@@ -168,8 +168,19 @@ select is((select count(*)::int from public.my_items('neon-rider')), 0, '아무�
 reset role;
 
 -- 보유자가 있는 품목 행은 지울 수 없다 (on delete restrict)
-select throws_ok($$delete from public.shop_items where game_id = 'neon-rider' and item_id = 'skate'$$,
-  '23503', null, '보유자가 있는 shop_items 행은 못 지운다');
+-- RESTRICT 위반은 PG16에서 23503(foreign_key_violation), PG18부터 23001(restrict_violation)이고 메시지도 다르다.
+-- 그래서 두 코드를 다 받고, 막은 제약 이름으로 확인한다. 다른 오류는 그대로 터져 시험이 실패한다.
+create function pg_temp.fk_blocked_by(q text) returns text language plpgsql as $$
+declare c text;
+begin
+  execute q;
+  return null;
+exception when foreign_key_violation or restrict_violation then
+  get stacked diagnostics c = constraint_name;
+  return c;
+end $$;
+select is(pg_temp.fk_blocked_by($$delete from public.shop_items where game_id = 'neon-rider' and item_id = 'skate'$$),
+  'user_items_game_id_item_id_fkey', '보유자가 있는 shop_items 행은 못 지운다');
 
 select * from finish();
 rollback;
