@@ -66,3 +66,8 @@ test('spawn and hit packets round-trip', () => {
   bad[5] = 200 // 없는 아이템 번호
   expect(decode(bad.buffer)).toBeNull()
 })
+
+test('ping and pong round-trip', () => {
+  expect(decode(encode({ kind: 'ping', nonce: 0xfedcba98 }))).toEqual({ kind: 'ping', nonce: 0xfedcba98 })
+  expect(decode(encode({ kind: 'pong', to: 4, nonce: 12345 }))).toEqual({ kind: 'pong', to: 4, nonce: 12345 })
+})

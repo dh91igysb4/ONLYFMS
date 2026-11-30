@@ -353,3 +353,13 @@ test('item mode: a stunned car stops and ignores the gas', () => {
   run([a, b], START + 2501, START + 3000, [GAS, GAS])
   expect(Math.abs(snapshot(a.race).car.speed)).toBeLessThan(2)
 })
+
+test('ping/pong measures the round trip to each peer and feeds the ghost lead', () => {
+  const { a, b } = duo()
+  run([a, b], START - COUNTDOWN_MS, START + 3000, [GAS, GAS])
+  const rtt = a.peers.get(1)!.opp.rttMs
+  expect(rtt).not.toBeNull()
+  // 가짜 연결은 바로 닿으므로 왕복은 한 화면 진행 간격 남짓
+  expect(rtt!).toBeLessThan(50)
+  expect(b.peers.get(0)!.opp.rttMs).not.toBeNull()
+})

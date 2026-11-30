@@ -17,7 +17,10 @@ export type FinishPacket = { kind: 'finish'; ticks: number | null }
 export type SpawnPacket = { kind: 'spawn'; id: number; item: ItemId; tick: number; pos: Vec3; yaw: number; target: number | null }
 /** id: 맞은 물체(없으면 0), seat: 맞은 좌석 */
 export type HitPacket = { kind: 'hit'; id: number; seat: number; effect: 'stun' | 'freeze' }
-export type Packet = StatePacket | HelloPacket | FinishPacket | SpawnPacket | HitPacket
+/** 왕복 지연 재기: ping은 모두에게, pong은 보낸 사람(to)에게 같은 nonce로(2026-11-30 충돌 공평성) */
+export type PingPacket = { kind: 'ping'; nonce: number }
+export type PongPacket = { kind: 'pong'; to: number; nonce: number }
+export type Packet = StatePacket | HelloPacket | FinishPacket | SpawnPacket | HitPacket | PingPacket | PongPacket
 
 const K_STATE = 1
 const K_HELLO = 2
@@ -35,6 +38,10 @@ const K_HIT = 5
 const SPAWN_LEN = 27
 const HIT_LEN = 7
 const EFFECTS = ['stun', 'freeze'] as const
+const K_PING = 6
+const K_PONG = 7
+const PING_LEN = 5
+const PONG_LEN = 6
 
 export function encode(p: Packet): ArrayBuffer {
   if (p.kind === 'state') {
@@ -65,6 +72,21 @@ export function encode(p: Packet): ArrayBuffer {
     v.setUint32(6, Math.max(0, Math.floor(p.tick)) >>> 0)
     ;[p.pos.x, p.pos.y, p.pos.z, p.yaw].forEach((x, i) => v.setFloat32(10 + i * 4, x))
     v.setUint8(26, p.target === null ? 255 : p.target)
+    return b
+  }
+  if (p.kind === 'ping') {
+    const b = new ArrayBuffer(PING_LEN)
+    const v = new DataView(b)
+    v.setUint8(0, K_PING)
+    v.setUint32(1, p.nonce >>> 0)
+    return b
+  }
+  if (p.kind === 'pong') {
+    const b = new ArrayBuffer(PONG_LEN)
+    const v = new DataView(b)
+    v.setUint8(0, K_PONG)
+    v.setUint8(1, p.to)
+    v.setUint32(2, p.nonce >>> 0)
     return b
   }
   if (p.kind === 'hit') {
@@ -117,6 +139,8 @@ export function decode(b: ArrayBuffer): Packet | null {
     const t = v.getUint8(26)
     return { kind: 'spawn', id: v.getUint32(1), item, tick: v.getUint32(6), pos: { x: f[0], y: f[1], z: f[2] }, yaw: f[3], target: t === 255 ? null : t }
   }
+  if (k === K_PING && b.byteLength === PING_LEN) return { kind: 'ping', nonce: v.getUint32(1) }
+  if (k === K_PONG && b.byteLength === PONG_LEN) return { kind: 'pong', to: v.getUint8(1), nonce: v.getUint32(2) }
   if (k === K_HIT && b.byteLength === HIT_LEN) {
     const effect = EFFECTS[v.getUint8(6)]
     if (!effect) return null

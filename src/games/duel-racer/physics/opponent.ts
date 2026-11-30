@@ -3,8 +3,8 @@
 // 상대가 같은 일을 한다). 공식은 0단계 시험판(spike/duel.ts)의 placeGhost·resolve를 옮긴 것.
 import type { Collider, RigidBody } from '@dimforge/rapier3d-compat'
 import {
-  CAR_HALF, CAR_MASS, GHOST_EXTRAP_MAX_MS, GHOST_MARGIN, GHOST_STALE_TICKS, HIT_PUSH_OUT, HIT_RESTITUTION,
-  SPIN_HIT_SPEED, SPIN_KICK, TICK_HZ,
+  CAR_HALF, CAR_MASS, GHOST_EXTRAP_MAX_MS, GHOST_LEAD_MAX_MS, GHOST_MARGIN, GHOST_STALE_TICKS, HIT_PUSH_OUT, HIT_RESTITUTION,
+  TICK_HZ, TRUST_RTT_MS, TRUST_STALE_TICKS,
 } from '../constants.ts'
 import type { StatePacket } from '../net/codec.ts'
 import type { Pose } from '../race.ts'
@@ -23,9 +23,31 @@ export type Opponent = {
   pos: Pose['pos'] | null
   quat: Pose['quat']
   vel: StatePacket['vel']
+  /** 그 상대와의 왕복 지연(ms, 핑으로 잰다). 모르면 null */
+  rttMs: number | null
+  /** 이번 틱 유령이 마지막 소식에서 얼마나(틱) 지났는지 */
+  ageTicks: number
 }
 
-export type Contact = 'none' | 'touch' | 'hit' | 'spin'
+/** 상대 유령과의 접촉. 유령에 맞아 도는 일은 없다(2026-11-30: 연결 상태에 따라 한쪽만 돌았다) */
+export type Contact = 'none' | 'touch' | 'hit'
+
+/** 핑으로 잰 왕복 지연. 유령을 편도만큼 앞으로 민다 */
+export function setLatency(o: Opponent, rttMs: number | null): void {
+  o.rttMs = rttMs
+}
+
+/**
+ * 충돌을 얼마나 믿을지(0..1): 느린 연결이나 끊긴 소식의 유령은 실제 자리와 어긋났을 수 있어 약하게 민다.
+ * 왕복 TRUST_RTT_MS 넘으면 절반, 두 배 넘으면 1/4, 소식이 TRUST_STALE_TICKS 넘게 끊겼으면 다시 절반
+ */
+export function contactTrust(rttMs: number | null, ageTicks: number): number {
+  let t = 1
+  if (rttMs !== null && rttMs > 2 * TRUST_RTT_MS) t = 0.25
+  else if (rttMs !== null && rttMs > TRUST_RTT_MS) t = 0.5
+  if (ageTicks > TRUST_STALE_TICKS) t /= 2
+  return t
+}
 
 export function createOpponent(pw: PhysWorld): Opponent {
   const R = pw.R
@@ -34,7 +56,7 @@ export function createOpponent(pw: PhysWorld): Opponent {
     R.ColliderDesc.cuboid(CAR_HALF.x + GHOST_MARGIN, CAR_HALF.y + GHOST_MARGIN, CAR_HALF.z + GHOST_MARGIN).setSensor(true),
     body,
   )
-  return { pw, body, collider, latest: null, pos: null, quat: { x: 0, y: 0, z: 0, w: 1 }, vel: { x: 0, y: 0, z: 0 } }
+  return { pw, body, collider, latest: null, pos: null, quat: { x: 0, y: 0, z: 0, w: 1 }, vel: { x: 0, y: 0, z: 0 }, rttMs: null, ageTicks: 0 }
 }
 
 /** 받은 상태. atTick: 받은 때 내 틱. 이미 받은 것보다 옛 틱이면 버린다(순서 없는 전송) */
@@ -53,7 +75,11 @@ export function placeOpponent(o: Opponent, nowTick: number): { pose: Pose; fresh
   const l = o.latest
   if (!l) return null
   const m = l.p
-  const ageMs = Math.min(GHOST_EXTRAP_MAX_MS, Math.max(1, nowTick - l.atTick + 1) * TICK_MS)
+  // 받은 뒤 흐른 시간 + 편도 지연: 보낸 순간보다 지연만큼 앞, 곧 상대의 '지금' 자리에 가깝게 둔다(2026-11-30).
+  // 지연을 빼먹으면 양쪽 모두 상대를 뒤에 보고, 뒤차만 앞차 유령에 박혀 손해였다
+  const lead = o.rttMs === null ? 0 : Math.min(GHOST_LEAD_MAX_MS, o.rttMs / 2)
+  o.ageTicks = nowTick - l.atTick
+  const ageMs = Math.min(GHOST_EXTRAP_MAX_MS, Math.max(1, nowTick - l.atTick + 1) * TICK_MS + lead)
   const t = ageMs / 1000
   // yaw 회전 속도 w로 수평 속도가 돌면서 간다고 보고 적분한다(코너에서 바깥으로 곧게 빠졌다 튀지 않게).
   // y축 오른손 회전 R(θ): x' = x cosθ + z sinθ, z' = -x sinθ + z cosθ. ∫R(ws)ds = [S, C; -C, S], S = sin(wt)/w, C = (1-cos(wt))/w
@@ -106,25 +132,15 @@ export function resolveContact(o: Opponent, car: Car, _tick: number): Contact {
   nz /= nl
   const rel = (s.vel.x - o.vel.x) * nx + (s.vel.z - o.vel.z) * nz
   const body = car.body
+  const trust = contactTrust(o.rttMs, o.ageTicks)
   let out: Contact = 'touch'
   if (rel < 0) {
-    const j = (-(1 + HIT_RESTITUTION) / 2) * CAR_MASS * rel
+    const j = (-(1 + HIT_RESTITUTION) / 2) * CAR_MASS * rel * trust
     body.applyImpulse({ x: nx * j, y: 0, z: nz * j }, true)
     out = 'hit'
-    // 옆을 세게 맞으면 돈다
-    const q = s.quat
-    const fx = 2 * (q.x * q.z + q.w * q.y)
-    const fz = 1 - 2 * (q.x * q.x + q.y * q.y)
-    const fl = Math.hypot(fx, fz) || 1
-    const sideHit = Math.abs((fx * nx + fz * nz) / fl) < 0.5
-    if (sideHit && -rel > SPIN_HIT_SPEED) {
-      const cross = (fz * nx - fx * nz) / fl
-      const w0 = body.angvel()
-      body.setAngvel({ x: w0.x, y: w0.y + Math.sign(cross || 1) * SPIN_KICK, z: w0.z }, true)
-      out = 'spin'
-    }
   }
   const t = body.translation()
-  body.setTranslation({ x: t.x + nx * HIT_PUSH_OUT, y: t.y, z: t.z + nz * HIT_PUSH_OUT }, true)
+  const push = HIT_PUSH_OUT * trust
+  body.setTranslation({ x: t.x + nx * push, y: t.y, z: t.z + nz * push }, true)
   return out
 }

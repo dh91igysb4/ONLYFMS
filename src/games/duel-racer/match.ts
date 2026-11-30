@@ -13,7 +13,8 @@ import { catchUp } from './catchup.ts'
 import { paintIndex, paintOf, type PaintId } from './render/paint.ts'
 import { carState, resetCar } from './physics/car.ts'
 import type { Controls } from './physics/controls.ts'
-import { createOpponent, placeOpponent, receiveState, resolveContact, type Opponent } from './physics/opponent.ts'
+import { createOpponent, placeOpponent, receiveState, resolveContact, setLatency, type Opponent } from './physics/opponent.ts'
+import { addRtt, newRtt, rttOf, type Rtt } from './net/rtt.ts'
 import type { Rapier } from './physics/rapier.ts'
 import { advance, COUNTDOWN_TICKS, createRace, disposeRace, snapshot, type Pose, type Race, type RaceSnapshot } from './race.ts'
 import { EVENT_REPEAT, EVENT_REPEAT_MS, ITEM_USES, ROULETTE_SEC, type ItemId } from './items/constants.ts'
@@ -37,6 +38,13 @@ const GLIDE_SNAP = 5
 /** 상대 앞바퀴 각 어림: 축거(m)와 최대 각(rad) */
 const WHEELBASE_VIS = 2.6
 const STEER_VIS_MAX = 0.5
+/**
+ * 왕복 지연을 재는 간격(ms). ping은 모두에게, pong은 받은 사람마다(2026-11-30 충돌 공평성).
+ * 대체 경로(Supabase, 초당 100건 한도)에서 6명이면 ping 3건 + pong 15건/초라 2초로 둔다
+ */
+const PING_EVERY_MS = 2000
+/** 답을 기다리는 ping 수(오래된 것부터 버린다) */
+const PING_KEEP = 8
 /** 추격 부스트가 목표값으로 따라가는 시간(s): 순위가 바뀌어도 툭 끊기지 않게 */
 const DRAFT_EASE = 1
 
@@ -101,6 +109,8 @@ export type Peer = {
   hint: number
   /** 마지막으로 잰 진행도(0..1, 모르면 null). 추격 부스트가 쓴다 */
   progress: number | null
+  /** 왕복 지연 표본 */
+  rtt: Rtt
 }
 
 export type MatchSession = {
@@ -130,6 +140,11 @@ export type MatchSession = {
   events: { data: ArrayBuffer; left: number; next: number }[]
   /** 직전 틱에 복귀해 묶여 있었는지(복귀 순간을 찾는다) */
   wasHeld: boolean
+  /** 마지막 stepMatch의 서버 시각(받은 pong의 왕복 계산) */
+  now: number
+  lastPing: number
+  /** 답을 기다리는 ping: nonce → 보낸 시각 */
+  pings: Map<number, number>
 }
 
 /** 좌석의 출발 칸 옆 거리(m, 중심선 기준). 인원이 많으면 도로 폭 안에 들게 칸 사이를 줄인다 */
@@ -155,14 +170,14 @@ export function createMatch(R: Rapier, opts: MatchOpts): MatchSession {
     if (seat === opts.mySeat) continue
     peers.set(seat, {
       seat, opp: createOpponent(race.pw), version: null, car: null, paint: 'stock', heard: false, finish: undefined, view: null,
-      glide: { x: 0, y: 0, z: 0 }, glideFor: null, hint: 0, progress: null,
+      glide: { x: 0, y: 0, z: 0 }, glideFor: null, hint: 0, progress: null, rtt: newRtt(),
     })
   }
   const s: MatchSession = {
     race, peers, opts, version: opts.version ?? logic.version, unsub: () => {}, lastLateHello: -Infinity,
     myFinish: undefined, doneAt: null, reported: false, mismatch: false, stale: false, lastSlot: -1, lastUrgent: -Infinity, alpha: 0,
     items: opts.mode === 'item' ? createItems({ seed: opts.seed ?? 0, seat: opts.mySeat, course: race.course }) : null,
-    events: [], wasHeld: false,
+    events: [], wasHeld: false, now: 0, lastPing: -Infinity, pings: new Map(),
   }
   race.noNitro = s.items !== null
   s.unsub = opts.link.onMessage((d, from) => onPacket(s, d, from))
@@ -193,6 +208,15 @@ function onPacket(s: MatchSession, d: ArrayBuffer, from: number): void {
   const p = decode(d)
   if (!peer || !p) return
   peer.heard = true
+  if (p.kind === 'ping') { s.opts.link.send(encode({ kind: 'pong', to: from, nonce: p.nonce }), true); return }
+  if (p.kind === 'pong') {
+    const at = p.to === s.opts.mySeat ? s.pings.get(p.nonce) : undefined
+    if (at !== undefined) {
+      addRtt(peer.rtt, s.now - at)
+      setLatency(peer.opp, rttOf(peer.rtt))
+    }
+    return
+  }
   if (p.kind === 'state') receiveState(peer.opp, p, s.race.elapsed)
   else if (p.kind === 'finish') peer.finish = p.ticks
   else if (p.kind === 'spawn' || p.kind === 'hit') { if (s.items) onItemPacket(s.items, p, s.race.elapsed) }
@@ -257,6 +281,14 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
     return
   }
   const { race } = s
+  s.now = serverNow
+  if (serverNow - s.lastPing >= PING_EVERY_MS && s.peers.size > 0) {
+    s.lastPing = serverNow
+    const nonce = Math.floor(serverNow) >>> 0
+    s.pings.set(nonce, serverNow)
+    if (s.pings.size > PING_KEEP) s.pings.delete(s.pings.keys().next().value!)
+    s.opts.link.send(encode({ kind: 'ping', nonce }), true)
+  }
   const origin = s.opts.startAt - COUNTDOWN_TICKS * TICK_MS
   // 1/60 ms 나눗셈의 부동소수 오차로 한 틱 모자라지 않게
   const exact = ((serverNow - origin) * TICK_HZ) / 1000
