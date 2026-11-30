@@ -21,6 +21,7 @@
 - `src/platform/chat/` 데일리 채팅(데이터 계층·화면). 권한은 화면이 아니라 DB `can_chat`(RLS·RPC·Storage 정책)이 정한다. 사진은 비공개 Storage 버킷 `daily-chat`에 올리고 서명 주소로만 연다
 - `src/platform/suggest/` 제안 게시판(데이터 계층·화면). 읽기는 RLS, 쓰기는 RPC. 분류·진행 기록은 워커가 `supabase/functions/suggest/`로만 쓴다
 - `supabase/functions/suggest/` 제안 워커용 Edge Function. 브라우저는 부르지 않고 헤더 `x-worker-token`으로만 인증한다. 워커 절차는 `docs/suggest-worker.md`
+- `supabase/functions/turn/` 직접 연결(WebRTC)용 Cloudflare TURN 임시 자격 Edge Function. 로그인한 사람에게 `{ ice_servers, expires_at }`(6시간)을 준다. 키는 시크릿 `TURN_KEY_ID`·`TURN_KEY_API_TOKEN`에만 둔다. 화면은 대국·멀티 방에 들어올 때 `usePrefetchIce`로 받아 두고 `src/platform/duel/realtime/ice.ts`의 `currentIce()`를 연결마다 읽는다(없거나 실패하면 STUN만)
 - `supabase/functions/world/` 지속형 게임 Edge Function. 요청은 `{ game, action: 'load' }` 또는 `{ game, action: 'act', payload, action_id? }`이고(`action_id`가 있으면 테이블 `world_actions`로 같은 행동을 한 번만 처리하고 저장한 응답을 돌려준다. 화면 `world()`가 붙이고 응답을 잃으면 같은 id로 다시 보낸다), 트랜잭션에서 `world_saves` 행을 잠근 채 게임의 `WorldLogic`을 돌리고 `game_records`를 upsert한다. 테이블은 `world_saves`·`game_records`. `world_saves`는 클라이언트에서 읽을 수 없다. 화면에 필요한 값은 `WorldLogic.view`로만 내보낸다.
 - 등록부 `src/games/index.ts`의 `worlds`/`getWorld`(지속형 게임), 화면은 `src/games/ui.ts`의 `getWorldComponent`
 - 지속형 게임 프로필 캐릭터: manifest `avatar` + `WorldLogic.avatar(state)`(문자열) → `world` 함수가 `game_records` 키 `avatar`(값 0, detail)에 쓰고, 화면은 `src/games/ui.ts`의 `getAvatarComponent`, 플랫폼은 `src/platform/profile/AvatarSection.tsx`(요약 탭). 낚시 옷장 품목은 `src/games/fishing/wardrobe.ts`(서버 공용), 그림은 `wearArt.ts`, 합성은 `outfit.ts`(화면 전용)
@@ -147,7 +148,7 @@ FM 스킨(`fm23`·`fm24`·`fm27`, 설계 `docs/superpowers/specs/2026-11-29-fm-s
 
 ## 비밀값 위치
 - Vercel: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (공개용 키)
-- Supabase Edge Function 시크릿: `PLAY_SECRET`, `SUGGEST_WORKER_TOKEN` (제안 워커 토큰. 워커 예약 작업은 환경 변수나 맥의 `.env.local`에서 읽는다)
+- Supabase Edge Function 시크릿: `PLAY_SECRET`, `TURN_KEY_ID`·`TURN_KEY_API_TOKEN`(Cloudflare TURN 키, turn 함수), `SUGGEST_WORKER_TOKEN` (제안 워커 토큰. 워커 예약 작업은 환경 변수나 맥의 `.env.local`에서 읽는다)
 
 ## 개발 환경
 - `npm run dev`, `npm test`, `npm run typecheck`, `npm run build`

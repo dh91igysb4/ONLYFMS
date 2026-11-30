@@ -14,6 +14,7 @@ import { stakeOf, stakeOutcome } from './stake.ts'
 import { formatGold, signedGold } from '../wallet/format.ts'
 import { refreshWallet } from '../wallet/useWallet.ts'
 import '../wallet/wallet.css'
+import { usePrefetchIce } from './realtime/usePrefetchIce.ts'
 
 const RESIGN_CONFIRM_MS = 3000
 
@@ -213,6 +214,8 @@ function RealtimeMatch({ v, report, onExit }: { v: DuelView; report(r: unknown):
 
 export function DuelMatchPage() {
   const { id = '' } = useParams()
+  // 직접 연결용 TURN 자격을 미리 받아 둔다(2026-11-30)
+  usePrefetchIce()
   const loc = useLocation()
   const navigate = useNavigate()
   const { profile } = useAuth()

@@ -6,9 +6,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 const channel = { on: () => channel, subscribe: () => channel, send: () => Promise.resolve('ok'), unsubscribe: () => Promise.resolve('ok') }
 vi.mock('../../lib/supabase.ts', () => ({ supabase: { channel: () => channel, removeChannel: () => Promise.resolve() }, supabaseUrl: 'http://x', supabaseKey: 'k' }))
 const multiMock = vi.fn()
+const turnMock = vi.fn().mockResolvedValue({ ice_servers: [{ urls: ['turn:t:3478'], username: 'u', credential: 'c' }], expires_at: Date.now() + 6 * 3600_000 })
 vi.mock('../../lib/api.ts', async (orig) => ({
   ...(await orig<typeof import('../../lib/api.ts')>()),
   multi: (...a: unknown[]) => multiMock(...a),
+  turnCredentials: () => turnMock(),
 }))
 vi.mock('../auth/AuthProvider.tsx', () => ({
   useAuth: () => ({ profile: { id: 'u1', handle: 'kane', status: 'approved', is_admin: false } }),
@@ -73,6 +75,15 @@ function renderRoom() {
 
 beforeEach(() => { vi.useFakeTimers(); multiMock.mockReset(); screenProps.length = 0 })
 afterEach(() => { vi.useRealTimers() })
+
+test('entering a room fetches TURN credentials ahead of the race', async () => {
+  const { currentIce } = await import('../duel/realtime/ice.ts')
+  multiMock.mockResolvedValue(viewOf())
+  renderRoom()
+  await flush()
+  expect(turnMock).toHaveBeenCalled()
+  expect(currentIce()[0].urls).toEqual(['turn:t:3478'])
+})
 
 test('lobby: members with ready chips, map and car settings, start needs the host ready', async () => {
   multiMock.mockResolvedValue(viewOf())
