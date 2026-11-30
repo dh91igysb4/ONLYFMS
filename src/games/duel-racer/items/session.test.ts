@@ -4,7 +4,7 @@ import { TICK_HZ } from '../constants.ts'
 import { getCourse } from '../course/index.ts'
 import { tangentAt } from '../course/road.ts'
 import type { Vec3 } from '../course/types.ts'
-import { BANANA_MAX, BLUE_SEC, GEAR_PER_USE, ROULETTE_SEC, SHIELD_TOP } from './constants.ts'
+import { BANANA_MAX, BLUE_SEC, GEAR_PER_USE, ROULETTE_SEC, SHIELD_TOP, type ItemId } from './constants.ts'
 import { createItems, onItemPacket, stepItems, visibleBoxes, type ItemCtx, type ItemSession } from './session.ts'
 import { itemRandom } from './roll.ts'
 
@@ -23,7 +23,7 @@ function run(s: ItemSession, c: Partial<ItemCtx>, ticks: number) {
   return outs
 }
 /** 칸에 아이템을 바로 넣는다 */
-function holding(s: ItemSession, item: Parameters<typeof stepItems>[0]['slot'] extends infer T ? NonNullable<T>['item'] : never, uses = 1) {
+function holding(s: ItemSession, item: ItemId, uses = 1) {
   s.slot = { item, uses, gauge: 4 }
 }
 
