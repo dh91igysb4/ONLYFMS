@@ -30,9 +30,10 @@ import { drawWorld, releaseSceneCache, SCENE_H, SCENE_W, type Phase, type SceneP
 import { spriteDataUrl } from './sprites.ts'
 import {
   addHole, castTarget, interactionAt, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileOf,
-  type Facing, type FameSlot, type Interaction, type MapDef, type MapDynamic, type Opened, type TileFacing, type Vec,
+  type FameSlot, type Interaction, type MapDef, type MapDynamic, type Opened, type TileFacing, type Vec,
 } from './map.ts'
 import { mapFor } from './maps/index.ts'
+import { mapHere } from './mapHere.ts'
 import { VILLAGE } from './maps/village.ts'
 import { cameraFor, feetBlocked, keysVector, stepWalk, type MoveInput, type Player } from './walk.ts'
 import { loadPosition, savePosition, startPosition } from './position.ts'
@@ -386,21 +387,6 @@ const coarseQuery = (): MediaQueryList | null =>
 /** 서 있는 자리에서 할 수 있는 일(앞 타일·고정물로 정한다, interactionAt) */
 function interactionFor(map: MapDef, p: Pick<Player, 'pos' | 'facing'>, opened: Opened, dyn: MapDynamic = STATIC_DYNAMIC): Interaction {
   return interactionAt(map, p.pos, p.facing, opened, dyn)
-}
-/** 큰 지도에 보일 내 자리. 세계 지도 밖 맵(실내·섬)이면 첫 출구(없으면 첫 선착장)가 나가는 자리(마을회관 → 마을 문 앞) */
-function mapHere(map: MapDef, p: Pick<Player, 'pos' | 'facing'>, resolve: (area: AreaId) => MapDef | null): { area: AreaId; tx: number; ty: number; facing: Facing } {
-  // 세계 지도 밖 맵은 나가는 길을 따라 세계 지도 맵에 닿을 때까지 간다(집 안 → 섬 → 마을 선착장 앞). 선착장을 먼저 본다
-  let m = map
-  let here: { area: AreaId; tx: number; ty: number; facing: Facing } = { area: map.id, ...standTile(map, p.pos), facing: p.facing }
-  for (let i = 0; i < 4 && !m.onWorldMap; i++) {
-    const out = m.docks[0] ?? m.exits[0]
-    if (!out) break
-    here = { area: out.target, tx: out.entry.tx, ty: out.entry.ty, facing: out.entry.facing }
-    const next = resolve(out.target)
-    if (!next) break
-    m = next
-  }
-  return here
 }
 /** 고정물 행동(가게·안내판 등). 남의 섬에서는 고정물 행동을 하지 않는다 */
 const isFixtureAct = (i: Interaction): boolean =>
