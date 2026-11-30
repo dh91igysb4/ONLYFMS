@@ -43,24 +43,28 @@ export function BoardEditorPage() {
     return () => { alive = false }
   }, [id])
 
-  /** 커서가 있는 줄 다음에 `== 제목 ==` 줄을 넣고 "제목"을 골라 둔다 */
-  function insertHeading() {
+  /** 커서가 있는 줄 다음에 줄들(`lines`, 끝 줄바꿈 포함)을 넣고, 넣은 글의 `from`부터 `len`자를 골라 둔다 */
+  function insertLines(lines: string, from: number, len: number) {
     const el = bodyRef.current
     const at = el ? el.selectionEnd : body.length
     const lineEnd = body.indexOf('\n', at)
     const cut = lineEnd === -1 ? body.length : lineEnd
     const before = body.slice(0, cut)
     const lead = before.length === 0 || before.endsWith('\n') ? '' : '\n'
-    const line = `${lead}== 제목 ==\n`
-    const next = before + line + body.slice(cut).replace(/^\n/, '')
+    const next = before + lead + lines + body.slice(cut).replace(/^\n/, '')
     if (next.length > BODY_MAX) return
     setBody(next)
-    const start = before.length + lead.length + 3
+    const start = before.length + lead.length + from
     requestAnimationFrame(() => {
       el?.focus()
-      el?.setSelectionRange(start, start + 2)
+      el?.setSelectionRange(start, start + len)
     })
   }
+
+  /** `== 제목 ==` 줄을 넣고 "제목"을 골라 둔다 */
+  const insertHeading = () => insertLines('== 제목 ==\n', 3, 2)
+  /** 머리줄과 한 줄짜리 2칸 표를 넣고 첫 머리칸을 골라 둔다 */
+  const insertTable = () => insertLines('|| 항목 || 내용 ||\n|| 칸 || 칸 ||\n', 3, 2)
 
   const canSave = ready && !saving && title.trim().length > 0 && body.trim().length > 0
 
@@ -121,10 +125,15 @@ export function BoardEditorPage() {
             onChange={(e) => setBody(e.target.value)}
           />
           <div className="board-form-hint">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={insertHeading}>문단 제목 넣기</button>
+            <div className="board-form-tools">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={insertHeading}>문단 제목 넣기</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={insertTable}>표 넣기</button>
+            </div>
             <p className="muted" id={`${fid}-h`}>
               한 줄에 <code>== 제목 ==</code>처럼 쓰면 문단 제목이 되고 글 위에 목차가 생겨요.
               {' '}<code>=== 작은 제목 ===</code>은 그 아래 문단, <code>[목차]</code> 줄은 목차 자리예요.
+              {' '}<code>|| 칸 || 칸 ||</code> 줄을 이어 쓰면 표가 되고 첫 줄은 머리줄이에요.
+              {' '}<code>{"'''굵게'''"}</code>는 굵은 글씨예요.
             </p>
           </div>
         </div>

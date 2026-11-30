@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { boardFullTime, boardListTime, splitLinks } from './format.ts'
+import { boardFullTime, boardListTime, splitBold, splitLinks } from './format.ts'
 
 // 2026-11-30 15:00 KST
 const NOW = Date.parse('2026-11-30T06:00:00Z')
@@ -58,4 +58,23 @@ test('http(s)가 아닌 주소와 빈 주소는 링크가 아니다', () => {
     { text: 'https://x.io', href: 'https://x.io' },
     { text: '">' },
   ])
+})
+
+test("굵게: 한 줄 안의 '''글자'''만 굵게, 짝이 없으면 글자 그대로", () => {
+  expect(splitBold("팁 '''비 오는 날'''에만 '''이무기'''")).toEqual([
+    { text: '팁 ', bold: false },
+    { text: '비 오는 날', bold: true },
+    { text: '에만 ', bold: false },
+    { text: '이무기', bold: true },
+  ])
+  expect(splitBold("'''닫지 않음")).toEqual([{ text: "'''닫지 않음", bold: false }])
+  expect(splitBold("'''줄\n바꿈'''")).toEqual([{ text: "'''줄\n바꿈'''", bold: false }])
+  expect(splitBold("''''''")).toEqual([{ text: "''''''", bold: false }])
+  expect(splitBold('')).toEqual([])
+})
+
+test('굵게 안의 주소는 따옴표 앞에서 끊긴다', () => {
+  const [part] = splitBold("'''https://x.io/a'''")
+  expect(part).toEqual({ text: 'https://x.io/a', bold: true })
+  expect(splitLinks(part.text)).toEqual([{ text: 'https://x.io/a', href: 'https://x.io/a' }])
 })

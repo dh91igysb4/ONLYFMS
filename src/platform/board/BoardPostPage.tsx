@@ -1,22 +1,62 @@
-import { useEffect, useId, useMemo, useState, type MouseEvent } from 'react'
+import { Fragment, useEffect, useId, useMemo, useState, type MouseEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { boardErrorOf, deletePost, getPost, likePost, pinPost, type BoardPost } from './api.ts'
 import { categoryName } from './categories.ts'
-import { boardFullTime, splitLinks } from './format.ts'
-import { parseBoardBody } from './sections.ts'
+import { boardFullTime, splitBold, splitLinks } from './format.ts'
+import { parseBoardBody, type BoardTable } from './sections.ts'
 import './board.css'
 
-/** 글 한 덩어리: 글자는 그대로(줄바꿈 유지), http(s) 주소만 새 창 링크 */
-function BodyText({ text }: { text: string }) {
+/** 글자 조각: `'''굵게'''`는 굵은 글씨, http(s) 주소만 새 창 링크, 나머지는 글자 그대로 */
+function Inline({ text }: { text: string }) {
   return (
-    <p className="board-body">
-      {splitLinks(text).map((part, i) =>
-        part.href
-          ? <a key={i} href={part.href} target="_blank" rel="noopener noreferrer nofollow">{part.text}</a>
-          : <span key={i}>{part.text}</span>,
-      )}
-    </p>
+    <>
+      {splitBold(text).map((seg, i) => {
+        const parts = splitLinks(seg.text).map((part, j) =>
+          part.href
+            ? <a key={j} href={part.href} target="_blank" rel="noopener noreferrer nofollow">{part.text}</a>
+            : <span key={j}>{part.text}</span>,
+        )
+        return seg.bold ? <strong key={i}>{parts}</strong> : <Fragment key={i}>{parts}</Fragment>
+      })}
+    </>
+  )
+}
+
+/** 글 한 덩어리: 줄바꿈 유지 */
+function BodyText({ text }: { text: string }) {
+  return <p className="board-body"><Inline text={text} /></p>
+}
+
+const spanOf = (span: number) => (span > 1 ? span : undefined)
+/** 짧은 칸(12자 이하: `40,000 G`, `명장의 낚싯대`)은 한 줄로, 긴 칸은 너무 좁아지지 않게 줄을 바꾼다 */
+const cellClass = (text: string) => (text.length <= 12 ? 'is-short' : 'is-long')
+
+/** 표: 두 줄 이상이면 첫 줄이 머리줄. 좁은 화면에서는 표만 옆으로 밀어 본다 */
+function BodyTable({ table }: { table: BoardTable }) {
+  const [first, ...rest] = table.rows
+  const bodyRows = table.head ? rest : table.rows
+  return (
+    <div className="board-table-wrap" role="region" aria-label="표" tabIndex={0}>
+      <table className="board-table">
+        {table.head && (
+          <thead>
+            <tr>
+              {first.map((c, j) => <th key={j} scope="col" colSpan={spanOf(c.span)}><Inline text={c.text} /></th>)}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {bodyRows.map((row, i) => (
+            <tr key={i}>
+              {row.map((c, j) => (
+                <td key={j} className={cellClass(c.text)} colSpan={spanOf(c.span)}><Inline text={c.text} /></td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 
@@ -26,7 +66,7 @@ function jumpTo(e: MouseEvent<HTMLAnchorElement>, id: string) {
   document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
 
-/** 본문: 나무위키식 문단 제목(`== 제목 ==`)과 목차. 목차 번호를 누르면 그 문단으로, 문단 번호를 누르면 목차로 간다 */
+/** 본문: 나무위키식 문단 제목(`== 제목 ==`)·목차·표(`|| 칸 ||`). 목차 번호를 누르면 그 문단으로, 문단 번호를 누르면 목차로 간다 */
 export function BoardBody({ text }: { text: string }) {
   const { blocks, headings } = useMemo(() => parseBoardBody(text), [text])
   const base = useId()
@@ -37,6 +77,7 @@ export function BoardBody({ text }: { text: string }) {
     <div className="board-doc">
       {blocks.map((b, i) => {
         if (b.kind === 'text') return <BodyText key={i} text={b.text} />
+        if (b.kind === 'table') return <BodyTable key={i} table={b.table} />
         if (b.kind === 'toc') {
           const first = !tocSeen
           tocSeen = true

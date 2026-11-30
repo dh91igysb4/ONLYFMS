@@ -137,3 +137,13 @@ test('문단 제목 넣기: 커서 줄 다음에 == 제목 == 줄을 넣는다',
   expect(box.value).toBe('== 제목 ==\n')
   expect(screen.getByText(/목차가 생겨요/)).toBeTruthy()
 })
+
+test('표 넣기: 커서 줄 다음에 머리줄과 한 줄짜리 2칸 표를 넣는다', () => {
+  renderAt('/board/new')
+  const box = bodyBox() as HTMLTextAreaElement
+  fireEvent.change(box, { target: { value: '앞\n뒤' } })
+  box.setSelectionRange(0, 0)
+  fireEvent.click(screen.getByRole('button', { name: '표 넣기' }))
+  expect(box.value).toBe('앞\n|| 항목 || 내용 ||\n|| 칸 || 칸 ||\n뒤')
+  expect(screen.getByText(/첫 줄은 머리줄/)).toBeTruthy()
+})

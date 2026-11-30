@@ -58,3 +58,22 @@ export function splitLinks(text: string): BodyPart[] {
   if (last < text.length) out.push({ text: text.slice(last) })
   return out
 }
+
+export type BoldPart = { text: string; bold: boolean }
+
+// 나무위키식 굵게: 한 줄 안의 `'''글자'''`
+const BOLD_RE = /'''([^\n]+?)'''/g
+
+/** 글자를 보통·굵게 조각으로 나눈다. 짝이 맞지 않는 `'''`는 글자 그대로 둔다 */
+export function splitBold(text: string): BoldPart[] {
+  const out: BoldPart[] = []
+  let last = 0
+  for (const m of text.matchAll(BOLD_RE)) {
+    const start = m.index ?? 0
+    if (start > last) out.push({ text: text.slice(last, start), bold: false })
+    out.push({ text: m[1], bold: true })
+    last = start + m[0].length
+  }
+  if (last < text.length) out.push({ text: text.slice(last), bold: false })
+  return out
+}

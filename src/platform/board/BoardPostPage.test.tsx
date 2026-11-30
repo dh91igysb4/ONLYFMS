@@ -184,3 +184,57 @@ test('문단 제목이 없으면 목차가 없다', async () => {
   await screen.findByRole('heading', { name: '드리프트 어떻게 해요?' })
   expect(screen.queryByRole('navigation', { name: '목차' })).toBeNull()
 })
+
+test('표: 첫 줄은 머리칸, 나머지는 칸. 늘린 칸·굵게·링크도 그린다', async () => {
+  getMock.mockResolvedValue(post({
+    body: [
+      '지역 표',
+      "|| 지역 || 여는 값 || '''조건''' ||",
+      '|| 산 호수 || 5,000 G || 다리 수리 ||',
+      '|| 섬 || 50,000 G || https://x.io/boat ||',
+      '||||합계 || 2곳 ||',
+      '끝',
+    ].join('\n'),
+  }))
+  renderPage()
+  const region = await screen.findByRole('region', { name: '표' })
+  const table = within(region).getByRole('table')
+  const heads = within(table).getAllByRole('columnheader').map((th) => th.textContent)
+  expect(heads).toEqual(['지역', '여는 값', '조건'])
+  expect(table.querySelector('th strong')?.textContent).toBe('조건')
+  const rows = within(table).getAllByRole('row').slice(1)
+  expect(rows.map((r) => within(r).getAllByRole('cell').map((td) => td.textContent))).toEqual([
+    ['산 호수', '5,000 G', '다리 수리'],
+    ['섬', '50,000 G', 'https://x.io/boat'],
+    ['합계', '2곳'],
+  ])
+  expect(within(rows[2]).getAllByRole('cell')[0].getAttribute('colspan')).toBe('2')
+  expect(within(table).getByRole('link', { name: 'https://x.io/boat' }).getAttribute('target')).toBe('_blank')
+  const texts = [...document.querySelectorAll('.board-body')].map((p) => p.textContent)
+  expect(texts).toEqual(['지역 표', '끝'])
+})
+
+test("굵게: '''글자'''는 strong, 태그처럼 보이는 글자는 그대로", async () => {
+  getMock.mockResolvedValue(post({ body: "'''비 오는 날'''에만 <b>나와요</b>\n'''닫지 않음" }))
+  renderPage()
+  await screen.findByRole('heading', { name: '드리프트 어떻게 해요?' })
+  const body = document.querySelector('.board-body')
+  expect(body?.querySelector('strong')?.textContent).toBe('비 오는 날')
+  expect(body?.querySelector('b')).toBeNull()
+  expect(body?.textContent).toBe("비 오는 날에만 <b>나와요</b>\n'''닫지 않음")
+})
+
+test('한 줄짜리 표는 머리줄 없이 칸만', async () => {
+  getMock.mockResolvedValue(post({ body: '|| 혼자 || 줄 ||' }))
+  renderPage()
+  const table = await screen.findByRole('table')
+  expect(within(table).queryAllByRole('columnheader')).toEqual([])
+  expect(within(table).getAllByRole('cell').map((td) => td.textContent)).toEqual(['혼자', '줄'])
+})
+
+test('표 칸: 12자 이하는 한 줄(is-short), 더 길면 줄을 바꾼다(is-long)', async () => {
+  getMock.mockResolvedValue(post({ body: '|| 이름 || 조건 ||\n|| 명장의 낚싯대 || 수렁, 사계절, 20~5시, 비 ||' }))
+  renderPage()
+  const cells = within(await screen.findByRole('table')).getAllByRole('cell')
+  expect(cells.map((td) => td.className)).toEqual(['is-short', 'is-long'])
+})

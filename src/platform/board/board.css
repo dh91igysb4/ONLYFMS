@@ -55,6 +55,20 @@ a.fm-row:hover .board-likes { color: var(--ink); }
 .board-sec-3 { font-size: 15px; border-bottom: none; }
 a.board-sec-num { text-decoration: none; }
 a.board-sec-num:hover, a.board-sec-num:focus-visible { text-decoration: underline; }
+.board-body strong, .board-table strong { font-weight: 700; }
+
+/* 표 (나무위키식 `|| 칸 || 칸 ||`): 좁은 화면에서는 표만 옆으로 민다. 한글은 낱말 단위로 줄을 바꾼다 */
+.board-table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.board-table-wrap:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.board-table { border-collapse: collapse; font-size: 14px; line-height: 1.45; }
+.board-table th, .board-table td {
+  padding: 5px 8px; border: 1px solid var(--fm-line); text-align: left; vertical-align: top;
+  word-break: keep-all; overflow-wrap: normal;
+}
+.board-table th { background: var(--fm-head); font-weight: 700; white-space: nowrap; }
+.board-table td.is-short { white-space: nowrap; }
+.board-table td.is-long { min-width: 8em; }
+.board-table a { color: var(--accent-strong); text-decoration: underline; overflow-wrap: anywhere; }
 .board-post-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--fm-line); }
 .board-like { min-width: 64px; }
 .board-like[aria-pressed='true'] { background: var(--fm-me); color: var(--ink); border-color: var(--accent-strong); font-weight: 700; }
@@ -62,7 +76,8 @@ a.board-sec-num:hover, a.board-sec-num:focus-visible { text-decoration: underlin
 /* 글쓰기·고치기 */
 .board-form select.input, .board-form input.input { width: 100%; box-sizing: border-box; }
 .board-form-body textarea.input { width: 100%; box-sizing: border-box; min-height: 220px; resize: vertical; font-family: inherit; line-height: 1.5; }
-.board-form-hint { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; }
+.board-form-hint { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 6px; }
+.board-form-tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .board-form-hint .btn { flex: none; }
 .board-form-hint p { margin: 0; font-size: 12px; line-height: 1.5; }
 /* 문법 예시: 브라우저 기본 고정폭 글꼴(윈도우 Consolas, 한글 대체 글꼴로 벌어짐) 대신 사이트 글꼴, 진한 글자와 옅은 칸 */
