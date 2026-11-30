@@ -1,11 +1,47 @@
 import { Fragment, useEffect, useId, useMemo, useState, type MouseEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { boardErrorOf, deletePost, getPost, likePost, pinPost, type BoardPost } from './api.ts'
+import {
+  boardErrorOf, deletePost, getPost, likePost, pinPost, signedBoardPhotoUrls, type BoardImage, type BoardPost,
+} from './api.ts'
 import { categoryName } from './categories.ts'
 import { boardFullTime, splitBold, splitLinks } from './format.ts'
+import { pixelScale } from './photo.ts'
 import { parseBoardBody, type BoardTable } from './sections.ts'
 import './board.css'
+
+/** 화면에 그릴 사진: url이 undefined면 불러오는 중, null이면 실패 */
+export type BoardPhotoView = BoardImage & { url: string | null | undefined }
+
+const NO_PHOTOS: BoardPhotoView[] = []
+
+/** 사진 한 장. 누르면 원본을 새 창으로. 작은 PNG(픽셀 그림)는 정수배로 키워 또렷하게 그린다 */
+export function BoardPhoto({ photo }: { photo: BoardPhotoView }) {
+  const [width, setWidth] = useState<number | null>(null)
+  const [broken, setBroken] = useState(false)
+  if (photo.url === null || broken) return <p className="board-photo-note muted">사진을 불러오지 못했어요</p>
+  if (photo.url === undefined) return <p className="board-photo-note muted">사진 불러오는 중…</p>
+  return (
+    <figure className="board-photo">
+      <a href={photo.url} target="_blank" rel="noopener noreferrer" aria-label={`사진 ${photo.num} 원본 보기`}>
+        <img
+          src={photo.url}
+          alt={`사진 ${photo.num}`}
+          loading="lazy"
+          decoding="async"
+          className={width ? 'is-pixel' : undefined}
+          style={width ? { width } : undefined}
+          onLoad={(e) => {
+            const img = e.currentTarget
+            const k = pixelScale(photo.path, img.naturalWidth, img.naturalHeight)
+            setWidth(k > 1 ? img.naturalWidth * k : null)
+          }}
+          onError={() => setBroken(true)}
+        />
+      </a>
+    </figure>
+  )
+}
 
 /** 글자 조각: `'''굵게'''`는 굵은 글씨, http(s) 주소만 새 창 링크, 나머지는 글자 그대로 */
 function Inline({ text }: { text: string }) {
@@ -66,9 +102,17 @@ function jumpTo(e: MouseEvent<HTMLAnchorElement>, id: string) {
   document.getElementById(id)?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
 }
 
-/** 본문: 나무위키식 문단 제목(`== 제목 ==`)·목차·표(`|| 칸 ||`). 목차 번호를 누르면 그 문단으로, 문단 번호를 누르면 목차로 간다 */
-export function BoardBody({ text }: { text: string }) {
-  const { blocks, headings } = useMemo(() => parseBoardBody(text), [text])
+/**
+ * 본문: 나무위키식 문단 제목(`== 제목 ==`)·목차·표(`|| 칸 ||`)·사진 줄(`[[사진:1]]`).
+ * 목차 번호를 누르면 그 문단으로, 문단 번호를 누르면 목차로 간다. 본문에 놓지 않은 사진은 글 아래에 모은다.
+ */
+export function BoardBody({ text, photos = NO_PHOTOS }: { text: string; photos?: BoardPhotoView[] }) {
+  const byNum = useMemo(() => new Map(photos.map((p) => [p.num, p])), [photos])
+  const { blocks, headings } = useMemo(() => parseBoardBody(text, new Set(byNum.keys())), [text, byNum])
+  const rest = useMemo(() => {
+    const used = new Set(blocks.flatMap((b) => (b.kind === 'image' ? [b.num] : [])))
+    return photos.filter((p) => !used.has(p.num))
+  }, [blocks, photos])
   const base = useId()
   const secId = (num: string) => `${base}s-${num}`
   const tocId = `${base}toc`
@@ -78,6 +122,10 @@ export function BoardBody({ text }: { text: string }) {
       {blocks.map((b, i) => {
         if (b.kind === 'text') return <BodyText key={i} text={b.text} />
         if (b.kind === 'table') return <BodyTable key={i} table={b.table} />
+        if (b.kind === 'image') {
+          const p = byNum.get(b.num)
+          return p ? <BoardPhoto key={i} photo={p} /> : null
+        }
         if (b.kind === 'toc') {
           const first = !tocSeen
           tocSeen = true
@@ -105,8 +153,25 @@ export function BoardBody({ text }: { text: string }) {
           </Tag>
         )
       })}
+      {rest.length > 0 && (
+        <div className="board-photos-rest" aria-label="본문에 넣지 않은 사진">
+          {rest.map((p) => <BoardPhoto key={p.path} photo={p} />)}
+        </div>
+      )}
     </div>
   )
+}
+
+/** 글의 사진에 서명 주소를 붙인다(한 번에 서명). 불러오는 동안은 url이 undefined */
+function usePhotoViews(images: BoardImage[] | undefined): BoardPhotoView[] {
+  const [urls, setUrls] = useState<Record<string, string | null>>({})
+  useEffect(() => {
+    if (!images || images.length === 0) return
+    let alive = true
+    void signedBoardPhotoUrls(images.map((i) => i.path)).then((u) => { if (alive) setUrls(u) })
+    return () => { alive = false }
+  }, [images])
+  return useMemo(() => (images ?? []).map((i) => ({ ...i, url: urls[i.path] })), [images, urls])
 }
 
 /** /board/:id — 글 보기. 본인은 고치기·삭제, 관리자는 공지 고정·삭제 */
@@ -120,6 +185,7 @@ export function BoardPostPage() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const photos = usePhotoViews(post?.images)
 
   useEffect(() => {
     let alive = true
@@ -191,7 +257,7 @@ export function BoardPostPage() {
             {post.editedAt && <span title={boardFullTime(post.editedAt)}> · 수정됨</span>}
           </p>
         </header>
-        <BoardBody text={post.body} />
+        <BoardBody text={post.body} photos={photos} />
         <div className="board-post-actions">
           <button
             type="button"

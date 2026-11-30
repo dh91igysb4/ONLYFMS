@@ -241,7 +241,7 @@ select lives_ok($$select public.board_post('chat', '하루 지난 뒤', '본문'
 
 -- ---------------------------------------------------------------- privileges
 reset role;
-select ok(not has_function_privilege('anon', 'public.board_post(text, text, text)', 'execute'), 'anon cannot execute board_post');
+select ok(not has_function_privilege('anon', 'public.board_post(text, text, text, jsonb)', 'execute'), 'anon cannot execute board_post');
 select ok(not has_function_privilege('anon', 'public.board_list(text, text, int, int)', 'execute'), 'anon cannot execute board_list');
 select ok(has_function_privilege('authenticated', 'public.board_list(text, text, int, int)', 'execute'),
   'authenticated can execute board_list');

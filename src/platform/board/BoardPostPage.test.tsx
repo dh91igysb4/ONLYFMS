@@ -7,12 +7,14 @@ const getMock = vi.fn()
 const likeMock = vi.fn()
 const pinMock = vi.fn()
 const deleteMock = vi.fn()
+const signMock = vi.fn()
 vi.mock('./api.ts', async (orig) => ({
   ...(await orig<typeof import('./api.ts')>()),
   getPost: (...a: unknown[]) => getMock(...a),
   likePost: (...a: unknown[]) => likeMock(...a),
   pinPost: (...a: unknown[]) => pinMock(...a),
   deletePost: (...a: unknown[]) => deleteMock(...a),
+  signedBoardPhotoUrls: (...a: unknown[]) => signMock(...a),
 }))
 const auth = vi.hoisted(() => ({ isAdmin: false }))
 vi.mock('../auth/AuthProvider.tsx', () => ({
@@ -26,7 +28,7 @@ import { BoardPostPage } from './BoardPostPage.tsx'
 const post = (over: Partial<BoardPost> = {}): BoardPost => ({
   id: 'p1', category: 'question', title: '드리프트 어떻게 해요?', body: '스페이스를 누르면\n미끄러져요',
   handle: 'kane', createdAt: '2026-11-30T05:07:00Z', editedAt: null, pinned: false, likes: 1, liked: false, mine: false,
-  ...over,
+  images: [], ...over,
 })
 
 function Where() {
@@ -237,4 +239,73 @@ test('표 칸: 12자 이하는 한 줄(is-short), 더 길면 줄을 바꾼다(is
   renderPage()
   const cells = within(await screen.findByRole('table')).getAllByRole('cell')
   expect(cells.map((td) => td.className)).toEqual(['is-short', 'is-long'])
+})
+
+test('사진: [[사진:n]] 줄 자리에 놓고, 본문에 없는 사진은 글 아래에, 없는 번호 줄은 글자 그대로', async () => {
+  getMock.mockResolvedValue(post({
+    body: '물고기 도감\n[[사진:2]]\n설명\n[[사진:9]]',
+    images: [{ num: 1, path: 'u/a.jpg' }, { num: 2, path: 'u/b.png' }],
+  }))
+  signMock.mockResolvedValue({ 'u/a.jpg': 'https://s/a', 'u/b.png': 'https://s/b' })
+  renderPage()
+  const b = await screen.findByAltText('사진 2')
+  expect(signMock).toHaveBeenCalledWith(['u/a.jpg', 'u/b.png'])
+  const doc = document.querySelector('.board-doc')!
+  expect(Array.from(doc.children).map((el) => el.className)).toEqual([
+    'board-body', 'board-photo', 'board-body', 'board-photos-rest',
+  ])
+  expect(doc.children[2].textContent).toBe('설명\n[[사진:9]]')
+  expect(b.getAttribute('src')).toBe('https://s/b')
+  expect(b.getAttribute('loading')).toBe('lazy')
+  const link = screen.getByRole('link', { name: '사진 2 원본 보기' })
+  expect(link.getAttribute('href')).toBe('https://s/b')
+  expect(link.getAttribute('target')).toBe('_blank')
+  const rest = screen.getByLabelText('본문에 넣지 않은 사진')
+  expect(within(rest).getByAltText('사진 1').getAttribute('src')).toBe('https://s/a')
+})
+
+test('사진: 작은 PNG는 정수배로 키워 픽셀 그대로, 큰 사진·JPEG는 그대로', async () => {
+  getMock.mockResolvedValue(post({
+    body: '[[사진:1]]\n[[사진:2]]\n[[사진:3]]',
+    images: [{ num: 1, path: 'u/fish.png' }, { num: 2, path: 'u/shot.png' }, { num: 3, path: 'u/tiny.jpg' }],
+  }))
+  signMock.mockResolvedValue({ 'u/fish.png': 'https://s/1', 'u/shot.png': 'https://s/2', 'u/tiny.jpg': 'https://s/3' })
+  renderPage()
+  const load = (alt: string, w: number, h: number) => {
+    const img = screen.getByAltText(alt) as HTMLImageElement
+    Object.defineProperty(img, 'naturalWidth', { value: w })
+    Object.defineProperty(img, 'naturalHeight', { value: h })
+    fireEvent.load(img)
+    return img
+  }
+  await screen.findByAltText('사진 1')
+  const fish = load('사진 1', 32, 16)
+  expect(fish.className).toBe('is-pixel')
+  expect(fish.style.width).toBe('128px')
+  const shot = load('사진 2', 1600, 900)
+  expect(shot.className).toBe('')
+  expect(shot.style.width).toBe('')
+  expect(load('사진 3', 16, 16).style.width).toBe('')
+})
+
+test('사진: 서명에 실패하거나 열리지 않으면 안내 문구', async () => {
+  getMock.mockResolvedValue(post({
+    body: '[[사진:1]]\n[[사진:2]]',
+    images: [{ num: 1, path: 'u/a.png' }, { num: 2, path: 'u/b.png' }],
+  }))
+  let resolve!: (v: Record<string, string | null>) => void
+  signMock.mockReturnValue(new Promise((r) => { resolve = r }))
+  renderPage()
+  expect(await screen.findAllByText('사진 불러오는 중…')).toHaveLength(2)
+  resolve({ 'u/a.png': null, 'u/b.png': 'https://s/b' })
+  expect(await screen.findByText('사진을 불러오지 못했어요')).toBeTruthy()
+  fireEvent.error(screen.getByAltText('사진 2'))
+  expect(screen.getAllByText('사진을 불러오지 못했어요')).toHaveLength(2)
+})
+
+test('사진이 없는 글은 서명하지 않는다', async () => {
+  renderPage()
+  await screen.findByRole('heading', { name: '드리프트 어떻게 해요?' })
+  expect(signMock).not.toHaveBeenCalled()
+  expect(document.querySelector('.board-photos-rest')).toBeNull()
 })
