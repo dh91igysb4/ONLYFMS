@@ -7,6 +7,7 @@ import { decode, encode } from './net/codec.ts'
 import { NO_CONTROLS, type Controls } from './physics/controls.ts'
 import { loadRapier, type Rapier } from './physics/rapier.ts'
 import { COUNTDOWN_TICKS, snapshot } from './race.ts'
+import { NITRO_START } from './nitro.ts'
 
 let R: Rapier
 beforeAll(async () => { R = await loadRapier() })
@@ -312,7 +313,8 @@ test('item mode: no nitro and no catch-up boost; speed mode keeps them', () => {
   const { a, b } = itemDuo()
   run([a, b], START - COUNTDOWN_MS, START + 3000, [NITRO, GAS])
   expect(a.race.nitro.burning).toBe(false)
-  expect(snapshot(a.race).nitro.charge).toBe(snapshot(b.race).nitro.charge)
+  expect(snapshot(a.race).nitro).toEqual(NITRO_START)
+  expect(snapshot(b.race).nitro).toEqual(NITRO_START)
   expect(b.race.car.draft).toBe(0)
   expect(matchView(a).items).not.toBeNull()
   const sp = duo()
