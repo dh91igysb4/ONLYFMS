@@ -192,7 +192,7 @@
   - `MatchView`에 아이템 칸·상태·물체 목록을 더한다.
 - `logic.ts`·`manifest.ts`: 모드 옵션, `seed`, 버전 14.
 - `RacerGame.tsx`·`render/scene.ts`·`racer.css`: §6.
-- DB·Edge Function: 바꾸지 않는다. `multi` 함수가 `src/games`를 함께 번들하므로 다시 배포해야 한다.
+- DB·Edge Function: 아이템은 바꾸지 않는다. 봇의 혼자 출발만 바꾼다(§11.1: `minPlayers`, `players` 검사 마이그레이션, 1명 판 판돈 0). `multi` 함수가 `src/games`를 함께 번들하므로 단계마다 다시 배포한다.
 
 ## 8. 시험
 - 순수 모듈 단위 시험
