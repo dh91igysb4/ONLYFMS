@@ -59,9 +59,9 @@ select throws_ok($$select public.board_post('chat', repeat('가', 61), '본문')
 select lives_ok($$select public.board_post('chat', repeat('가', 60), '본문')$$, 'post: 60-char title ok');
 select throws_ok($$select public.board_post('chat', '제목', '   ')$$,
   'P0001', 'invalid_body', 'post: blank body invalid_body');
-select throws_ok($$select public.board_post('chat', '제목', repeat('x', 5001))$$,
-  'P0001', 'invalid_body', 'post: 5001-char body invalid_body');
-select lives_ok($$select public.board_post('chat', '제목', repeat('x', 5000))$$, 'post: 5000-char body ok');
+select throws_ok($$select public.board_post('chat', '제목', repeat('x', 20001))$$,
+  'P0001', 'invalid_body', 'post: 20001-char body invalid_body');
+select lives_ok($$select public.board_post('chat', '제목', repeat('x', 20000))$$, 'post: 20000-char body ok');
 select public.board_post('info', '<b>굵게</b>', E'<script>x</script>\n😀') as p_a3 \gset
 select results_eq(format('select title, body from public.board_posts where id = %L', :'p_a3'),
   $$values ('<b>굵게</b>'::text, E'<script>x</script>\n😀'::text)$$, 'post: markup and emoji stored verbatim');
