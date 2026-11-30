@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
 
@@ -150,4 +150,37 @@ test('고친 글은 수정됨', async () => {
   getMock.mockResolvedValue(post({ editedAt: '2026-11-30T06:00:00Z' }))
   renderPage()
   expect(await screen.findByText(/수정됨/)).toBeTruthy()
+})
+
+test('문단 제목이 있으면 목차가 뜨고, 목차 번호는 문단으로, 문단 번호는 목차로 간다', async () => {
+  getMock.mockResolvedValue(post({ body: '머리말\n== 개요 ==\n드리프트란\n=== 조작 ===\n스페이스\n== 공략 ==\n끝' }))
+  const scrolled: string[] = []
+  const orig = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this.textContent ?? '') }
+  try {
+    renderPage()
+    const toc = await screen.findByRole('navigation', { name: '목차' })
+    const items = Array.from(toc.querySelectorAll('li')).map((li) => li.textContent)
+    expect(items).toEqual(['1. 개요', '1.1. 조작', '2. 공략'])
+    expect(screen.getByRole('heading', { name: '1.1. 조작' }).tagName).toBe('H4')
+    expect(screen.getByRole('heading', { name: '2. 공략' }).tagName).toBe('H3')
+    // 머리말 → 목차 → 개요 순서
+    const doc = document.querySelector('.board-doc')!
+    expect(doc.firstElementChild?.textContent).toBe('머리말')
+    expect(doc.children[1]).toBe(toc)
+
+    fireEvent.click(within(toc).getByRole('link', { name: '2. 공략' }))
+    expect(scrolled.pop()).toBe('2. 공략')
+    fireEvent.click(within(screen.getByRole('heading', { name: '2. 공략' })).getByRole('link', { name: '2.' }))
+    expect(scrolled.pop()).toContain('목차')
+    expect(where()).toBe('/board/p1')
+  } finally {
+    Element.prototype.scrollIntoView = orig
+  }
+})
+
+test('문단 제목이 없으면 목차가 없다', async () => {
+  renderPage()
+  await screen.findByRole('heading', { name: '드리프트 어떻게 해요?' })
+  expect(screen.queryByRole('navigation', { name: '목차' })).toBeNull()
 })
