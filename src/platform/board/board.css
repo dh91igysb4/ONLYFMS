@@ -65,5 +65,9 @@ a.board-sec-num:hover, a.board-sec-num:focus-visible { text-decoration: underlin
 .board-form-hint { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; }
 .board-form-hint .btn { flex: none; }
 .board-form-hint p { margin: 0; font-size: 12px; line-height: 1.5; }
-.board-form-hint code { font-size: 12px; }
+/* 문법 예시: 브라우저 기본 고정폭 글꼴(윈도우 Consolas, 한글 대체 글꼴로 벌어짐) 대신 사이트 글꼴, 진한 글자와 옅은 칸 */
+.board-form-hint code {
+  font-family: inherit; font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap;
+  padding: 0 4px; border: 1px solid var(--fm-line); border-radius: 2px; background: var(--fm-head);
+}
 .board-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
