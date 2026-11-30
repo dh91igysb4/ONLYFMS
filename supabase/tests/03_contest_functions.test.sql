@@ -1,7 +1,7 @@
 -- 대회 개설·수정·취소·참가, 문제 은행 함수 (Task 6)
 -- 한 트랜잭션 안에서 now()는 고정이므로 시작 전/진행 중/종료는 starts_at·ends_at을 now() 기준으로 잡아 흉내낸다.
 begin;
-select plan(121);
+select plan(122);
 
 \set PU  '{"sub":"00000000-0000-0000-0000-0000000000a0","role":"authenticated"}'
 \set A1  '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated"}'
@@ -388,10 +388,17 @@ select results_eq($$select puzzle_key, puzzle from public.puzzle_bank where game
   'upload_skips_duplicates: existing rows unchanged, first of in-request duplicates kept, invalid uploads added nothing');
 set local role authenticated;
 
--- bank_status_counts_unused: open-game = k1,k2,k3 (used 제외), 나머지 0
-select results_eq($$select game_id, remaining from public.admin_bank_status() order by game_id$$,
-  $$values ('ball-run', 0), ('free-only', 0), ('neon-rider', 0), ('open-game', 3), ('sneak-exam', 0), ('test-guess', 0), ('toothbrush', 0), ('who-are-ya', 0)$$,
+-- bank_status_counts_unused: open-game = k1,k2,k3 (used 제외), 다른 픽스처 게임 0
+-- 실제 게임은 마이그레이션마다 늘어나므로 값은 픽스처 게임만 보고, 목록은 game_modes와 비교한다
+select results_eq($$select game_id, remaining from public.admin_bank_status()
+                    where game_id in ('free-only', 'open-game', 'test-guess') order by game_id$$,
+  $$values ('free-only', 0), ('open-game', 3), ('test-guess', 0)$$,
   'bank_status_counts_unused: per game_modes game, unused rows only');
+reset role;
+select set_eq($$select game_id from public.admin_bank_status()$$,
+  $$select game_id from public.game_modes where daily or contest or free$$,
+  'bank_status: lists every game_modes game with a solo mode');
+set local role authenticated;
 -- 솔로 모드가 하나도 없는 게임(대전 전용, 예: yacht)은 문제 은행 대상이 아니다
 select ok(not exists (select 1 from public.admin_bank_status() where game_id = 'yacht'),
   'bank_status: duel-only game (no daily/contest/free) not listed');
