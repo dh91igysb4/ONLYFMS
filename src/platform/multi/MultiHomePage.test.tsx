@@ -56,7 +56,7 @@ test('create a room with the chosen map and car, then go to it', async () => {
   fireEvent.change(screen.getByLabelText('차'), { target: { value: 'p993' } })
   fireEvent.click(screen.getByRole('button', { name: '방 만들기' }))
   await flush()
-  expect(multiMock).toHaveBeenCalledWith({ action: 'create', game_id: 'duel-racer', options: { course: 'canyon', car: 'p993' }, stake: 0, visibility: 'public' })
+  expect(multiMock).toHaveBeenCalledWith({ action: 'create', game_id: 'duel-racer', options: { mode: 'speed', course: 'canyon', car: 'p993' }, stake: 0, visibility: 'public' })
   expect(screen.getByTestId('where').textContent).toBe('/multi/new1')
 })
 

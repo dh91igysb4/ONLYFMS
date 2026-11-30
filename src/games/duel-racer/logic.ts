@@ -15,9 +15,10 @@ export type RacerReport = {
   met?: boolean
   abort?: boolean
 }
-/** car: 'free'(각자 고름) 또는 모두가 탈 차 id */
-export type RacerState = { course: string; car: string; reports: (RacerReport | null)[] }
-export type RacerView = { course: string; car: string; seats: number }
+export type RacerMode = 'speed' | 'item'
+/** car: 'free'(각자 고름) 또는 모두가 탈 차 id. mode: 스피드전·아이템전(아이템전 설계 §3). seed: 아이템 뽑기 씨앗(u32) */
+export type RacerState = { course: string; car: string; mode: RacerMode; seed: number; reports: (RacerReport | null)[] }
+export type RacerView = { course: string; car: string; mode: RacerMode; seed: number; seats: number }
 
 const MAX_TICKS = RACE_SECONDS * TICK_HZ
 const validTicks = (v: unknown): v is number | null =>
@@ -25,13 +26,15 @@ const validTicks = (v: unknown): v is number | null =>
 const isCar = (v: unknown): v is string => typeof v === 'string' && (CAR_IDS as readonly string[]).includes(v)
 
 export const logic: MultiLogic<RacerState, RacerView> = {
-  version: 13,
+  version: 14,
   init(rng, options, seats) {
     // 방장이 고른 맵, 무작위(또는 모르는 값)면 서버 난수로
     const chosen = (COURSE_IDS as readonly string[]).includes(options.course) ? options.course : null
     const course = chosen ?? COURSE_IDS[Math.min(COURSE_IDS.length - 1, Math.floor(rng() * COURSE_IDS.length))]
     const car = isCar(options.car) ? options.car : 'free'
-    return { course, car, reports: Array.from({ length: seats }, () => null) }
+    const mode: RacerMode = options.mode === 'item' ? 'item' : 'speed'
+    const seed = Math.min(2 ** 32 - 1, Math.floor(rng() * 2 ** 32))
+    return { course, car, mode, seed, reports: Array.from({ length: seats }, () => null) }
   },
   report(state, seat, payload) {
     const n = state.reports.length
@@ -86,6 +89,6 @@ export const logic: MultiLogic<RacerState, RacerView> = {
     return { over: true, ticks: rs.map((r) => r.my) }
   },
   view(state) {
-    return { course: state.course, car: state.car, seats: state.reports.length }
+    return { course: state.course, car: state.car, mode: state.mode ?? 'speed', seed: state.seed ?? 0, seats: state.reports.length }
   },
 }

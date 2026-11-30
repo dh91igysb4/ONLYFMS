@@ -15,6 +15,12 @@ export const manifest: Manifest = {
   // 맵: 방장이 고른다(무작위면 서버가 정한다, logic.init). 차: 자유(각자 고름) 또는 모두 같은 차
   options: [
     {
+      key: 'mode',
+      label: '모드',
+      choices: [{ value: 'speed', label: '스피드전' }, { value: 'item', label: '아이템전' }],
+      default: 'speed',
+    },
+    {
       key: 'course',
       label: '맵',
       choices: [{ value: 'random', label: '무작위' }, ...COURSE_IDS.map((id) => ({ value: id, label: COURSE_NAMES[id] }))],
