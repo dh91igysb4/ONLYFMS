@@ -204,6 +204,7 @@ npm run football:honours -- --no-cache                # 캐시(.cache/honours/) 
 - `ballon_dor_nominees.csv` (`name,nation_ko,years,best_rank,player_id`): 레전드 원본. 발롱도르 후보 2000~2025년 전원 + 1990~1999년 연도별 상위 5위(381명). `npm run football:legends`가 이름을 위키데이터 ID로 바꿔 `legends.csv`에 `[발롱도르]` 줄로 넣고, 판정을 `ballon_dor_resolved.csv`에 쓴다. 확인 필요·못 찾음은 이 파일의 `player_id` 칸에 ID를 적고 다시 돌린다.
 - `ballon_dor_resolved.csv`: 위 도구의 판정 결과(생성 파일, 손으로 고치지 않음).
 - `honour_winners.csv` (`honour,season,team_id,source_url`): 위키데이터 대회 우승팀이 틀리거나 둘 이상일 때 덮어쓴다(예: 유로 2004).
+- `manager_seasons.csv` (`manager_id,team_id,year,season,source_url,note`): 감독 정보상자에 시작·끝이 같은 해(`year`)로 적힌 재임의 시즌을 직접 정한다. 기본 규칙은 가을–봄 클럽의 같은 해 재임을 봄 대행으로 보고 직전 시즌으로 넣으므로, 가을에 부임한 재임(에메리 스파르타크 2012 → 2012–13 등)만 적는다. 맞는 재임이 없는 줄은 `football:honours`가 알린다.
 - `world_cup_final_scorers.csv` (`season,player_id,team_id,source_url`): 1990~2022 월드컵 결승 득점자(자책골·승부차기 제외). 1990 서독은 독일 대표팀 ID.
 - `openfootball_teams.csv` (`competition_id,name,team_id`): openfootball 팀 이름을 우리 ID로 직접 지정. `competition_id`가 비면 모든 리그.
 - `spells.csv` (`action,player_id,team_id,source_ref,start_date,end_date,loan,source_url,note`): 경력 추가·수정·삭제. 설계 2026-11-01 §5.3.

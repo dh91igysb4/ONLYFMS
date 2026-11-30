@@ -1,6 +1,6 @@
 // 선수 우승·대표팀 우승·감독 시즌 계산 (설계 2026-11-25-football-honours-design.md §3.1·§3.5)
 import { expect, test } from 'vitest'
-import { applyWinnerFixes, managerSeasons, nationalTeamFinder, nationalTitles, playerTitles, topTierSeason, winnerMismatches } from './honours.ts'
+import { applyWinnerFixes, managerSeasons, managerSeasonsWithFix, nationalTeamFinder, nationalTitles, playerTitles, topTierSeason, winnerMismatches } from './honours.ts'
 
 const m = (player_id: string, season: string, team_id: string) => ({ player_id, season, team_id, primary: 'true', days: '300', estimated: 'true' })
 const win = (honour: string, season: string, team_id: string) => ({ honour, season, team_id, player_id: '' })
@@ -32,6 +32,13 @@ test('manager_seasons', () => {
   expect(managerSeasons(2005, 2010, 'year', 2026)).toEqual({ from_season: 2005, to_season: 2010 })
   expect(managerSeasons(2019, 2019, 'split', 2026)).toEqual({ from_season: 2018, to_season: 2018 }) // 같은 해 짧은 대행은 봄(직전 시즌)
   expect(managerSeasons(2019, null, 'split', 2026)).toEqual({ from_season: 2019, to_season: 2026 })
+})
+test('manager_seasons 직접 지정: 같은 해 재임만 바꾼다', () => {
+  // 에메리 스파르타크 2012(6~11월, 가을 부임) → 2012–13
+  expect(managerSeasonsWithFix(2012, 2012, 'split', 2026, 2012)).toEqual({ from_season: 2012, to_season: 2012 })
+  expect(managerSeasonsWithFix(2012, 2012, 'split', 2026, undefined)).toEqual({ from_season: 2011, to_season: 2011 })
+  expect(managerSeasonsWithFix(2008, 2012, 'split', 2026, 2010)).toEqual({ from_season: 2008, to_season: 2011 })
+  expect(managerSeasonsWithFix(2019, null, 'split', 2026, 2010)).toEqual({ from_season: 2019, to_season: 2026 })
 })
 
 test('winner_fix_replaces_and_adds', () => {
