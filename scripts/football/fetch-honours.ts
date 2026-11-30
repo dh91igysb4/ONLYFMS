@@ -8,7 +8,7 @@
 // 선수 단위 우승(리그 포함)은 매번 팀 우승 전체와 시즌 소속으로 다시 계산한다(§3.1).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { applyWinnerFixes, managerSeasons, nationalTeamFinder, nationalTitles, playerTitles, topTierSeason, winnerMismatches } from './honours.ts'
+import { applyWinnerFixes, managerSeasonsWithFix, nationalTeamFinder, nationalTitles, playerTitles, topTierSeason, winnerMismatches } from './honours.ts'
 import { parseAwardList, parseFinals, parseManagerInfobox, parseSquads, type Hit } from './honourParsers.ts'
 import { FILES, sortRows } from './schema.ts'
 import { calendarOf, type Membership } from './seasons.ts'
@@ -36,6 +36,9 @@ const nationalIds = new Set(teams.filter((t) => t.kind === 'national').map((t) =
 const nationalByHeading = nationalTeamFinder(teams as unknown as { id: string; kind: string; name_en: string }[])
 const topTier = topTierSeason(read('competition_eras.csv') as unknown as { competition_id: string; from_season: string; to_season: string; tier: string }[])
 // 직접 고친 우승팀 (위키데이터가 틀리거나 비었을 때)
+// 같은 해 시작·끝 감독 재임의 시즌 직접 지정 (정보상자 연도만으로는 봄 대행인지 가을 부임인지 모른다)
+const seasonFixes = new Map(read('manual/manager_seasons.csv').map((r) => [`${r.manager_id}|${r.team_id}|${r.year}`, Number(r.season)]))
+const usedSeasonFixes = new Set<string>()
 const winnerFixes = read('manual/honour_winners.csv') as unknown as { honour: string; season: string; team_id: string }[]
 
 /** 리그 시즌 상(시즌 시작 연도). 나머지 상은 시상 연도 (설계 §3.4) */
@@ -191,7 +194,9 @@ async function collectManager(c: Row): Promise<Spell[]> {
     const t = team && teamById.get(team)
     if (!t) { rep(c.id).dropped++; continue }
     const cal = t.kind === 'national' ? 'year' : calendarOf(t.nation_id || undefined)
-    const { from_season, to_season } = managerSeasons(s.from, s.to, cal, current)
+    const fixKey = `${c.id}|${team}|${s.from}`
+    if (s.to !== null && s.to <= s.from && seasonFixes.has(fixKey)) usedSeasonFixes.add(fixKey)
+    const { from_season, to_season } = managerSeasonsWithFix(s.from, s.to, cal, current, s.to !== null && s.to <= s.from ? seasonFixes.get(fixKey) : undefined)
     if (to_season < Number(c.from)) continue
     const k = `${team}|${from_season}`
     const prev = by.get(k)
@@ -241,6 +246,9 @@ const teamWins = [
 const memberships = read('season_memberships.csv') as unknown as Membership[]
 extra.push(...playerTitles(teamWins, memberships, clubIds))
 extra.push(...nationalTitles(extra.filter((h) => h.honour.startsWith('squad:')), extra.filter((h) => h.player_id === '')))
+
+// 감독 시즌 직접 지정 중 맞는 재임이 없던 줄(오타·정보상자 변경)
+if (!only) for (const k of seasonFixes.keys()) if (!usedSeasonFixes.has(k)) log(`manual/manager_seasons.csv: 맞는 같은 해 재임 없음 ${k}`)
 
 // 쓰기 (키 중복 제거, 정렬)
 const uniq = <T extends object>(rows: T[], key: (r: T) => string) => [...new Map(rows.map((r) => [key(r), r])).values()]
