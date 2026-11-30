@@ -24,9 +24,19 @@ function agreed(my: (number | null)[]): RacerReport[] {
 }
 
 test('init: chosen course and car, empty reports per seat', () => {
-  expect(fresh(4, { course: 'canyon', car: 'm5' })).toEqual({ course: 'canyon', car: 'm5', reports: [null, null, null, null] })
+  expect(fresh(4, { course: 'canyon', car: 'm5' })).toEqual({ course: 'canyon', car: 'm5', mode: 'speed', seed: 0, reports: [null, null, null, null] })
   expect(fresh(2, { course: 'canyon' }).car).toBe('free')
   expect(fresh(2, { course: 'canyon', car: 'tank' }).car).toBe('free')
+})
+
+test('init: item mode and a 32-bit seed from the server rng', () => {
+  const vals = [0.5, 0.25]
+  const st = logic.init(() => vals.shift() ?? 0, { course: 'canyon', mode: 'item' }, 2)
+  expect(st.mode).toBe('item')
+  expect(st.seed).toBe(Math.floor(0.5 * 2 ** 32))
+  expect(logic.init(() => 0.999999999, { course: 'canyon', mode: 'turbo' }, 2)).toMatchObject({ mode: 'speed' })
+  expect(logic.init(() => 0.999999999, { course: 'canyon' }, 2).seed).toBeLessThan(2 ** 32)
+  expect(logic.view(st)).toEqual({ course: 'canyon', car: 'free', mode: 'item', seed: st.seed, seats: 2 })
 })
 
 test('init picks a random course for random or unknown', () => {
@@ -45,7 +55,10 @@ test('manifest: multi category, course and car options, 6 players, start delay',
   const car = manifest.options.find((o) => o.key === 'car')!
   expect(car.choices.map((c) => c.value)).toEqual(['free', ...CAR_IDS])
   expect(car.default).toBe('free')
-  expect(logic.version).toBe(13)
+  expect(logic.version).toBe(15)
+  const mode = manifest.options.find((o) => o.key === 'mode')!
+  expect(mode.choices.map((c) => c.value)).toEqual(['speed', 'item'])
+  expect(mode.default).toBe('speed')
 })
 
 test('report validation', () => {
@@ -113,6 +126,6 @@ test('reportTimeout is a DNF that saw nobody', () => {
   expect(logic.reportTimeout(fresh(3), 1)).toEqual({ my: null, seen: {} })
 })
 
-test('view exposes course, car and seat count only', () => {
-  expect(logic.view(fresh(5, { course: 'touge', car: 'p993' }))).toEqual({ course: 'touge', car: 'p993', seats: 5 })
+test('view exposes course, car, mode, seed and seat count only', () => {
+  expect(logic.view(fresh(5, { course: 'touge', car: 'p993' }))).toEqual({ course: 'touge', car: 'p993', mode: 'speed', seed: 0, seats: 5 })
 })

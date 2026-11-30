@@ -19,6 +19,7 @@ import { curbSpots, finishGate, lampSpots, pillarSpots, sceneryOpts, scenerySpot
 import { THEMES } from './themes.ts'
 import { createFlames, emitFlames, flameColor, flameSize, stepFlames } from './flames.ts'
 import { bodyHue, repaint, type Body, type PaintId } from './paint.ts'
+import { createItemsLayer, type CarMark, type ItemsDraw } from './items.ts'
 
 /**
  * 상대 차(온라인 대국). prev → pose를 alpha로 보간한다. fresh가 아니면(소식 끊김) 반투명.
@@ -42,6 +43,8 @@ export type Scene3D = {
    * 숨었거나 카메라 뒤면 null. 마지막 draw의 카메라 기준
    */
   labelAt(i: number): { x: number; y: number; dist: number } | null
+  /** 아이템전: 다음 draw에 그릴 상자·물체와 차 상태 표시(0 = 나, 1.. = 상대 칸 순서). null이면 숨김 */
+  setItems(d: ItemsDraw | null, marks: CarMark[]): void
   resize(w: number, h: number, dpr: number): void
   dispose(): void
 }
@@ -1014,6 +1017,9 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     return { rig, opp, vel, skidState, track, applyFade, set, nitro: () => nitro }
   }
   const slots = Array.from({ length: OPP_MAX }, makeOppSlot)
+  const itemsLayer = createItemsLayer(scene, g, m)
+  let itemsDraw: ItemsDraw | null = null
+  let itemMarks: CarMark[] = []
 
   // ---- 타이어 자국: 뒷바퀴 두 개 자리에 짧은 띠를 이어 붙인다(고리 버퍼, 오래된 것부터 덮어쓴다)
   const SKID_MAX = 900
@@ -1102,6 +1108,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       }
       flameRig(x.rig, x.opp.visible && x.nitro(), x.vel)
     }
+    itemsLayer.update(itemsDraw, itemMarks, now / 1000)
     drawLayer(flames, dt, (t) => flameColor(t), (t) => 0.8 * flameSize(t))
     drawLayer(sparks, dt, (t, tag) => {
       const c = SPARK_RGB[tag] ?? SPARK_RGB[0]
@@ -1160,6 +1167,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       if (p.z > 1 || p.z < -1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return null
       return { x: (p.x + 1) / 2, y: (1 - p.y) / 2, dist }
     },
+    setItems: (d, marks) => { itemsDraw = d; itemMarks = marks },
     setCarModel: (id, paint) => setModel(mine, id, paint),
     setOpponentModel: (i, id, paint) => { const x = slots[i]; if (x) setModel(x.rig, id, paint) },
     resize,

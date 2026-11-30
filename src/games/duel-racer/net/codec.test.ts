@@ -47,3 +47,27 @@ test('garbage or short buffers decode to null', () => {
   const bad = encode({ ...st, pos: { x: NaN, y: 0, z: 0 } })
   expect(decode(bad)).toBeNull()
 })
+
+test('state flags: boost, stun, freeze, shield bits round-trip; old packets read as no status', () => {
+  const d = decode(encode({ ...st, nitro: false, stun: true, shield: true })) as StatePacket
+  expect(d).toMatchObject({ nitro: false, stun: true, freeze: false, shield: true })
+  const e = decode(encode({ ...st, freeze: true })) as StatePacket
+  expect(e).toMatchObject({ nitro: true, stun: false, freeze: true, shield: false })
+  expect(decode(encode(st))).toMatchObject({ stun: false, freeze: false, shield: false })
+})
+
+test('spawn and hit packets round-trip', () => {
+  const sp = { kind: 'spawn' as const, id: (3 << 16) | 7, item: 'bow' as const, tick: 9876, pos: { x: 1.5, y: 2.25, z: -3 }, yaw: 1.25, target: null }
+  expect(decode(encode(sp))).toEqual(sp)
+  expect(decode(encode({ ...sp, item: 'banana', target: 4 }))).toEqual({ ...sp, item: 'banana', target: 4 })
+  expect(decode(encode({ kind: 'hit', id: 0x30007, seat: 2, effect: 'freeze' }))).toEqual({ kind: 'hit', id: 0x30007, seat: 2, effect: 'freeze' })
+  expect(decode(encode({ kind: 'hit', id: 0, seat: 5, effect: 'stun' }))).toEqual({ kind: 'hit', id: 0, seat: 5, effect: 'stun' })
+  const bad = new Uint8Array(encode(sp))
+  bad[5] = 200 // 없는 아이템 번호
+  expect(decode(bad.buffer)).toBeNull()
+})
+
+test('ping and pong round-trip', () => {
+  expect(decode(encode({ kind: 'ping', nonce: 0xfedcba98 }))).toEqual({ kind: 'ping', nonce: 0xfedcba98 })
+  expect(decode(encode({ kind: 'pong', to: 4, nonce: 12345 }))).toEqual({ kind: 'pong', to: 4, nonce: 12345 })
+})

@@ -45,7 +45,7 @@ vi.mock('./render/scene.ts', () => ({
   createScene: () => {
     if (h.sceneFail) throw new Error('webgl')
     return {
-      draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {},
+      draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {}, setItems: () => {},
       labelAt: (i: number) => (i === 0 ? { x: 0.25, y: 0.4, dist: 30 } : null),
       setCarModel: (c: string, paint?: string) => { h.carModels.push(c); h.paints.push(paint ?? 'stock') },
       setOpponentModel: (_i: number, c: string, paint?: string) => { h.oppModels.push(c); h.oppPaints.push(paint ?? 'stock') },
@@ -331,6 +331,30 @@ describe('match mode', () => {
       />,
     )
   beforeEach(() => { linkStatus = 'direct'; statusCbs.length = 0; report.mockReset(); serverTime = 1_000_000 })
+
+  test('item mode: mode and seed go into the session, item slot and gears show, no nitro gauge', async () => {
+    const r = render(
+      <RacerGame
+        gameId="duel-racer" mode="match" onExit={onExit} roundId="r1" mySeat={0} names={['kane', 'son']}
+        startAt={1_005_000} serverNow={() => serverTime} link={link} result={null} report={report} view={{ course: 'coast', car: 'free', mode: 'item', seed: 77 }}
+      />,
+    )
+    await loaded()
+    expect(h.matchOpts).toMatchObject({ mode: 'item', seed: 77 })
+    const items = { slot: { item: 'bow', uses: 3, max: 5, gauge: 4 }, roulette: null, gears: 4, lock: 'stun', lockLeft: 0.8, shield: 0, boxes: [], objects: [] }
+    h.view = matchViewOf({ phase: 'racing', heard: true, rank: 1, items, snap: { ...baseSnap(), countdown: null, tick: 600 } })
+    await frame()
+    expect(screen.getByTestId('racer-item').textContent).toContain('석궁')
+    expect(screen.getByTestId('racer-item').textContent).toContain('3/5')
+    expect(screen.getByTestId('racer-gears').textContent).toBe('⚙ 4')
+    expect(screen.getByTestId('racer-lock').textContent).toContain('기절!')
+    expect(screen.queryByTestId('racer-nitro-fill')).toBeNull()
+    expect(screen.getByText(/아이템전/)).toBeTruthy()
+    h.view = matchViewOf({ phase: 'racing', heard: true, rank: 1, items: { ...items, slot: null, roulette: 0.5, lock: null }, snap: { ...baseSnap(), countdown: null, tick: 610 } })
+    await frame()
+    expect(screen.getByTestId('racer-item').textContent).toContain('뽑는 중')
+    r.unmount()
+  })
 
   test('shows waiting, countdown, opponent name and rank', async () => {
     const r = mountMatch()

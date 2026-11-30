@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import type { MultiGameProps, MultiResult, TimeAttackResult } from '../ui.ts'
 import { CAR_IDS, CARS, COURSE_NAMES, COURSE_REV, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
 import { PAINTS, type PaintId } from './render/paint.ts'
-import { courseOfView, fixedCarOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
+import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
 import { resetDriftTune } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
-import type { MatchSession, MatchView } from './match.ts'
+import type { ItemsView, MatchSession, MatchView } from './match.ts'
+import { ITEM_NAMES } from './items/constants.ts'
 import type { Race, RaceSnapshot } from './race.ts'
 import type { Scene3D } from './render/scene.ts'
 import type { Course } from './course/types.ts'
@@ -520,10 +521,12 @@ function MiniMap({ course, me, opps }: { course: Course; me: { x: number; z: num
 }
 
 /** 시간·진행 막대(위), 속도·니트로 게이지(왼쪽 아래), 미니맵(오른쪽 아래), 카운트다운·터보·이탈 안내(가운데). 연습과 대국 공용 */
-function RaceHud({ snap, course = null, opps = [] }: {
+function RaceHud({ snap, course = null, opps = [], noNitro = false }: {
   snap: RaceSnapshot
   course?: Course | null
   opps?: HudOpp[]
+  /** 아이템전: 니트로 게이지를 숨긴다 */
+  noNitro?: boolean
 }) {
   const gauge = Math.max(0, Math.min(1, snap.nitro.gauge))
   const level = snap.car.drift?.level ?? 0
@@ -540,9 +543,11 @@ function RaceHud({ snap, course = null, opps = [] }: {
       </div>
       <div className="dr-meter">
         <p className="dr-speed"><span data-testid="racer-speed">{Math.round(Math.abs(Number(snap.car.speed)) * 3.6)}</span><small>km/h</small></p>
-        <div className={`dr-nitro${snap.nitro.burning ? ' dr-nitro-burn' : ''}${gauge >= 1 ? ' dr-nitro-full' : ''}`} aria-label="니트로">
-          <span className="dr-nitro-fill" data-testid="racer-nitro-fill" style={{ width: `${Math.round(gauge * 100)}%` }} />
-        </div>
+        {!noNitro && (
+          <div className={`dr-nitro${snap.nitro.burning ? ' dr-nitro-burn' : ''}${gauge >= 1 ? ' dr-nitro-full' : ''}`} aria-label="니트로">
+            <span className="dr-nitro-fill" data-testid="racer-nitro-fill" style={{ width: `${Math.round(gauge * 100)}%` }} />
+          </div>
+        )}
       </div>
       {course?.centerline?.length ? <MiniMap course={course} me={snap.car.pos} opps={opps} /> : null}
       {snap.countdown !== null && <p key={snap.countdown} className="dr-countdown" data-testid="racer-countdown">{snap.countdown}</p>}
@@ -579,6 +584,36 @@ const DRAFT_KMH = 14
 const TAG_MAX_DIST = 160
 /** 상대 차를 그리는 데 쓰는 HUD 갱신 간격과 같은 주기로 연결 상태도 읽는다 */
 type MatchHud = { view: MatchView; link: string }
+
+/** 아이템전 칸(위 가운데): 룰렛, 아이템 이름과 남은 횟수·게이지, 기어 수, 기절·빙결·실드 */
+function ItemHud({ items }: { items: ItemsView }) {
+  const slot = items.slot
+  return (
+    <>
+      <div className="dr-item" data-testid="racer-item" aria-label="아이템">
+        {items.roulette !== null ? (
+          <span className="dr-item-name dr-item-spin">뽑는 중…</span>
+        ) : slot ? (
+          <>
+            <span className="dr-item-name">{ITEM_NAMES[slot.item]}</span>
+            {slot.item === 'yellow'
+              ? <span className="dr-item-gauge"><span style={{ width: `${Math.round((slot.gauge / 4) * 100)}%` }} /></span>
+              : slot.max > 1 && <span className="dr-item-uses">{slot.uses}/{slot.max}</span>}
+          </>
+        ) : (
+          <span className="dr-item-empty">빈 칸</span>
+        )}
+        <span className="dr-item-gears" data-testid="racer-gears" aria-label="기어">⚙ {items.gears}</span>
+      </div>
+      {items.lock && (
+        <p className={`dr-item-lock dr-item-${items.lock}`} role="status" data-testid="racer-lock">
+          {items.lock === 'stun' ? '기절!' : '얼음!'} {items.lockLeft.toFixed(1)}
+        </p>
+      )}
+      {items.shield > 0 && <p className="dr-item-shield" data-testid="racer-shield">실드 {items.shield.toFixed(1)}</p>}
+    </>
+  )
+}
 
 /** 결과 글: 서버 판정(result)이 있으면 등수표(기록·받은 JWD), 없으면 내 기록과 기다림 */
 function MatchResult({ view, result, mySeat, names, onExit }: {
@@ -629,6 +664,9 @@ function MatchGame(props: MatchProps) {
   const { onExit, mySeat, names, startAt, link, report, result } = props
   // 서버가 대국을 시작할 때 정한 맵(로직 view)
   const course = courseOfView(props.view)
+  // 스피드전·아이템전과 아이템 뽑기 씨앗(아이템전 설계 §3)
+  const mode = modeOfView(props.view)
+  const seed = seedOfView(props.view)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [phase, setPhase] = useState<'loading' | 'error' | 'ready'>('loading')
@@ -690,7 +728,7 @@ function MatchGame(props: MatchProps) {
         ])
         const R = await rp.loadRapier()
         if (!alive) return
-        const s = mm.createMatch(R, { mySeat, seats: names.length, startAt, link, report: (r) => reportRef.current(r), car, paint, course })
+        const s = mm.createMatch(R, { mySeat, seats: names.length, startAt, link, report: (r) => reportRef.current(r), car, paint, course, mode, seed })
         const canvas = canvasRef.current
         if (!canvas) throw new Error('canvas')
         try {
@@ -737,6 +775,13 @@ function MatchGame(props: MatchProps) {
             scene?.setOpponentModel(i, oc, o.paint ?? 'stock')
           }
           scene?.setOpponent(i, o.view, view.alpha)
+        }
+        if (view.items) {
+          const it = view.items
+          scene?.setItems({ boxes: it.boxes, objects: it.objects }, [
+            { pos: view.snap.car.pos, stun: it.lock === 'stun', freeze: it.lock === 'freeze', shield: it.shield > 0 },
+            ...view.opponents.slice(0, OPP_SLOTS).map((o) => o.view?.fresh ? { pos: o.view.pose.pos, stun: o.view.stun, freeze: o.view.freeze, shield: o.view.shield } : null),
+          ])
         }
         scene?.draw(view.snap, view.alpha)
         for (let i = 0; i < OPP_SLOTS; i++) {
@@ -806,11 +851,12 @@ function MatchGame(props: MatchProps) {
                   <span key={o.seat} ref={(el) => { tagRefs.current[i] = el }} className="dr-tag" data-testid="racer-tag" style={{ display: 'none' }}>{names[o.seat]}</span>
                 ))}
               </div>
-              <RaceHud snap={view.snap} course={mapCourse} opps={view.opponents.map((o) => ({ seat: o.seat, progress: o.progress, pos: o.view?.pose.pos ?? null }))} />
+              <RaceHud snap={view.snap} course={mapCourse} noNitro={mode === 'item'} opps={view.opponents.map((o) => ({ seat: o.seat, progress: o.progress, pos: o.view?.pose.pos ?? null }))} />
+              {view.items && view.phase !== 'waiting' && <ItemHud items={view.items} />}
               <div className="dr-opp" aria-label="상대">
                 {view.rank !== null && <strong data-testid="racer-rank">{view.rank}/{view.field}위</strong>}
                 <span>{`${view.field}명`}</span>
-                <span className="dr-map">{COURSE_NAMES[course]}</span>
+                <span className="dr-map">{COURSE_NAMES[course]}{mode === 'item' ? ' · 아이템전' : ''}</span>
                 {hud?.link === 'relay' && <span className="dr-warn">연결이 느려요</span>}
               </div>
               {view.draft > 0.1 && view.phase === 'racing' && <p className="dr-draft" data-testid="racer-draft">추격 부스트 +{Math.round(view.draft * DRAFT_KMH)}km/h</p>}
@@ -834,10 +880,10 @@ function MatchGame(props: MatchProps) {
             <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
             <FullscreenButton target={rootRef} inline />
           </div>
-          <TouchPad press={press} release={release} onReset={reset} />
+          <TouchPad press={press} release={release} onReset={reset} item={mode === 'item'} />
         </>
       )}
-      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
+      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift {mode === 'item' ? '아이템' : '니트로'} · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
     </div>
   )
 }
@@ -857,11 +903,11 @@ const PAD: { code: string; label: string; text: string; area: string }[] = [
 ]
 
 /** 게임 화면 위에 겹치는 조작 버튼: 왼쪽 아래 방향 두 개(위에 복귀), 오른쪽 아래 큰 드리프트, 그 위 니트로, 왼쪽 브레이크 */
-function TouchPad({ press, release, onReset }: { press(code: string): void; release(code: string): void; onReset(): void }) {
+function TouchPad({ press, release, onReset, item = false }: { press(code: string): void; release(code: string): void; onReset(): void; item?: boolean }) {
   return (
     <div className="dr-pad">
       <button type="button" aria-label="복귀" className="dr-pad-btn dr-pad-reset" onClick={onReset} onContextMenu={(e) => e.preventDefault()}>↻</button>
-      {PAD.map((b) => (
+      {PAD.map((b) => item && b.area === 'nitro' ? { ...b, label: '아이템', text: '아이템' } : b).map((b) => (
         <button
           key={b.code}
           type="button"

@@ -1,0 +1,189 @@
+// 아이템 세션(아이템전 설계 §4·§5): 줍기·룰렛·사용·맞대기·받은 패킷
+import { expect, test } from 'vitest'
+import { TICK_HZ } from '../constants.ts'
+import { getCourse } from '../course/index.ts'
+import { tangentAt } from '../course/road.ts'
+import type { Vec3 } from '../course/types.ts'
+import { BANANA_MAX, BLUE_SEC, GEAR_PER_USE, ROULETTE_SEC, SHIELD_TOP, type ItemId } from './constants.ts'
+import { createItems, onItemPacket, stepItems, visibleBoxes, type ItemCtx, type ItemSession } from './session.ts'
+import { itemRandom } from './roll.ts'
+
+const course = getCourse('neon-1')
+const row = () => createItems({ seed: 1, seat: 0, course }).rows[0]
+const yawAt = (i: number) => { const t = tangentAt(course, i); return Math.atan2(t.x, t.z) }
+const far: Vec3 = { x: 1e5, y: 0, z: 1e5 }
+
+function ctx(over: Partial<ItemCtx> = {}): ItemCtx {
+  return { tick: 1000, racing: true, pos: far, yaw: 0, rank: 1, field: 4, press: false, respawned: false, others: [], ...over }
+}
+function run(s: ItemSession, c: Partial<ItemCtx>, ticks: number) {
+  const outs = []
+  const t0 = c.tick ?? 1000
+  for (let i = 0; i < ticks; i++) outs.push(stepItems(s, ctx({ ...c, tick: t0 + i })))
+  return outs
+}
+/** 칸에 아이템을 바로 넣는다 */
+function holding(s: ItemSession, item: ItemId, uses = 1) {
+  s.slot = { item, uses, gauge: 4 }
+}
+
+test('passing a box starts a 2 s roulette, then the item lands in the slot; the box hides for 1 s', () => {
+  const s = createItems({ seed: 5, seat: 2, course })
+  const box = row().boxes[1]
+  stepItems(s, ctx({ pos: box, tick: 500 }))
+  expect(s.roulette).not.toBeNull()
+  expect(s.opened).toBe(1)
+  expect(visibleBoxes(s, 501)).not.toContainEqual(box)
+  expect(visibleBoxes(s, 500 + TICK_HZ)).toContainEqual(box)
+  run(s, { tick: 501 }, ROULETTE_SEC * TICK_HZ)
+  expect(s.slot).not.toBeNull()
+  expect(s.roulette).toBeNull()
+})
+
+test('a box passed while holding an item gives nothing and does not use up a roll', () => {
+  const s = createItems({ seed: 5, seat: 2, course })
+  holding(s, 'banana')
+  stepItems(s, ctx({ pos: row().boxes[0] }))
+  expect(s.roulette).toBeNull()
+  expect(s.opened).toBe(0)
+  expect(s.slot!.item).toBe('banana')
+})
+
+test('rank 1 can roll a gear; using it adds gears and speeds up', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  holding(s, 'gear')
+  const [, o] = [stepItems(s, ctx()), stepItems(s, ctx({ press: true, tick: 1001 }))]
+  expect(s.status.gears).toBe(GEAR_PER_USE)
+  expect(o.topMul).toBeCloseTo(1 + GEAR_PER_USE * 0.01)
+  expect(s.slot).toBeNull()
+  // 같은 seed·좌석·횟수·순위면 같은 뽑기
+  expect(itemRandom(3, 1, 4)).toBe(itemRandom(3, 1, 4))
+})
+
+test('banana x3: one banana behind the car per press, sent as spawn packets', () => {
+  const s = createItems({ seed: 0, seat: 3, course })
+  holding(s, 'banana3', 3)
+  const i = 60
+  const pos = { ...course.centerline[i], y: course.centerline[i].y + 0.5 }
+  const sent = []
+  for (let k = 0; k < 3; k++) {
+    sent.push(...stepItems(s, ctx({ pos, yaw: yawAt(i), press: true, tick: 1000 + k * 2 })).send)
+    stepItems(s, ctx({ pos, yaw: yawAt(i), press: false, tick: 1001 + k * 2 }))
+  }
+  expect(sent.map((p) => p.kind)).toEqual(['spawn', 'spawn', 'spawn'])
+  expect(sent.every((p) => p.kind === 'spawn' && p.item === 'banana' && p.id >>> 16 === 3)).toBe(true)
+  expect(s.slot).toBeNull()
+  expect(s.objects.size).toBe(3)
+})
+
+test('my own banana spares me for 0.5 s, then trips me', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  const at = { x: 0, y: 0, z: 0 }
+  onItemPacket(s, { kind: 'spawn', id: (0 << 16) | 9, item: 'banana', tick: 1000, pos: at, yaw: 0, target: null }, 1000)
+  expect(stepItems(s, ctx({ pos: at, tick: 1010 })).lock).toBeNull()
+  const o = stepItems(s, ctx({ pos: at, tick: 1000 + TICK_HZ }))
+  expect(o.lock).toBe('stun')
+  expect(o.send).toEqual([{ kind: 'hit', id: 9, seat: 0, effect: 'stun' }])
+  expect(s.objects.size).toBe(0)
+})
+
+test("someone else's banana trips me at once; the same spawn twice makes one banana", () => {
+  const s = createItems({ seed: 0, seat: 1, course })
+  const at = { x: 5, y: 1, z: 5 }
+  const p = { kind: 'spawn' as const, id: (2 << 16) | 1, item: 'banana' as const, tick: 1000, pos: at, yaw: 0, target: null }
+  onItemPacket(s, p, 1000)
+  onItemPacket(s, p, 1001)
+  expect(s.objects.size).toBe(1)
+  expect(stepItems(s, ctx({ pos: { x: 5.5, y: 1.4, z: 5 }, tick: 1001 })).lock).toBe('stun')
+  // 지운 바나나의 늦은 spawn은 다시 만들지 않는다
+  onItemPacket(s, p, 1002)
+  expect(s.objects.size).toBe(0)
+})
+
+test('a hit packet from another screen removes the object', () => {
+  const s = createItems({ seed: 0, seat: 1, course })
+  onItemPacket(s, { kind: 'spawn', id: 0x20001, item: 'banana', tick: 1, pos: { x: 0, y: 0, z: 0 }, yaw: 0, target: null }, 1)
+  onItemPacket(s, { kind: 'hit', id: 0x20001, seat: 3, effect: 'stun' }, 2)
+  expect(s.objects.size).toBe(0)
+})
+
+test('bananas per owner are capped; the oldest goes first', () => {
+  const s = createItems({ seed: 0, seat: 1, course })
+  for (let k = 0; k < BANANA_MAX + 2; k++) onItemPacket(s, { kind: 'spawn', id: 0x20000 | (k + 1), item: 'banana', tick: k, pos: { x: k * 10, y: 0, z: 0 }, yaw: 0, target: null }, k)
+  expect(s.objects.size).toBe(BANANA_MAX)
+  expect(s.objects.has(0x20001)).toBe(false)
+  expect(s.objects.has(0x20000 | (BANANA_MAX + 2))).toBe(true)
+})
+
+test('crossbow bolt from another car stuns me when it reaches me; ice freezes', () => {
+  const i = 40
+  const p0 = course.centerline[i]
+  const yaw = yawAt(i)
+  const target = { x: p0.x + Math.sin(yaw) * 40, y: p0.y + 0.6, z: p0.z + Math.cos(yaw) * 40 }
+  for (const [item, effect] of [['bow', 'stun'], ['ice', 'freeze']] as const) {
+    const s = createItems({ seed: 0, seat: 1, course })
+    onItemPacket(s, { kind: 'spawn', id: 0x30001, item, tick: 1000, pos: p0, yaw, target: null }, 1000)
+    let got = null
+    for (let t = 1000; t < 1000 + TICK_HZ && !got; t++) got = stepItems(s, ctx({ pos: target, tick: t })).lock
+    expect(got).toBe(effect)
+  }
+})
+
+test('a late bolt spawn already past its range is ignored', () => {
+  const s = createItems({ seed: 0, seat: 1, course })
+  onItemPacket(s, { kind: 'spawn', id: 0x30002, item: 'bow', tick: 100, pos: course.centerline[40], yaw: yawAt(40), target: null }, 100 + 5 * TICK_HZ)
+  expect(s.objects.size).toBe(0)
+})
+
+test('firing: one shot per press, 5 shots, my bolts never hit me', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  holding(s, 'bow', 5)
+  const i = 40
+  let shots = 0
+  for (let k = 0; k < 10; k++) {
+    const t = 1000 + k * 30
+    shots += stepItems(s, ctx({ pos: course.centerline[i], yaw: yawAt(i), press: true, tick: t })).send.length
+    const o = stepItems(s, ctx({ pos: course.centerline[i], yaw: yawAt(i), press: false, tick: t + 1 }))
+    expect(o.lock).toBeNull()
+  }
+  expect(shots).toBe(5)
+  expect(s.slot).toBeNull()
+})
+
+test('blue booster asks for a BLUE_SEC boost; yellow boosts while held until the gauge runs out', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  holding(s, 'blue')
+  expect(stepItems(s, ctx({ press: true })).boost).toBe(BLUE_SEC)
+  holding(s, 'yellow')
+  const outs = run(s, { press: true, tick: 2000 }, 5 * TICK_HZ)
+  const boosted = outs.filter((o) => o.boost > 0).length
+  expect(boosted).toBeGreaterThan(3.9 * TICK_HZ)
+  expect(boosted).toBeLessThan(4.1 * TICK_HZ)
+  expect(s.slot).toBeNull()
+})
+
+test('shield: faster, blocks a banana (the banana is still used up), touching a shielded car stuns', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  holding(s, 'shield')
+  expect(stepItems(s, ctx({ press: true })).topMul).toBeCloseTo(SHIELD_TOP)
+  const at = { x: 0, y: 0, z: 0 }
+  onItemPacket(s, { kind: 'spawn', id: 0x10001, item: 'banana', tick: 900, pos: at, yaw: 0, target: null }, 1001)
+  const o = stepItems(s, ctx({ pos: at, tick: 1002 }))
+  expect(o.lock).toBeNull()
+  expect(s.objects.size).toBe(0)
+  const v = createItems({ seed: 0, seat: 1, course })
+  expect(stepItems(v, ctx({ pos: at, others: [{ seat: 0, pos: { x: 2, y: 0, z: 0 }, shield: true }] })).lock).toBe('stun')
+})
+
+test('stunned: cannot use items; respawn costs gears; nothing happens before the start', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  s.status.gears = 5
+  s.status.stun = 1
+  holding(s, 'blue')
+  expect(stepItems(s, ctx({ press: true })).boost).toBe(0)
+  stepItems(s, ctx({ respawned: true, tick: 1001 }))
+  expect(s.status.gears).toBe(2)
+  const pre = createItems({ seed: 0, seat: 0, course })
+  stepItems(pre, ctx({ racing: false, pos: row().boxes[0] }))
+  expect(pre.roulette).toBeNull()
+})

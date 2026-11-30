@@ -7,6 +7,7 @@ import { decode, encode } from './net/codec.ts'
 import { NO_CONTROLS, type Controls } from './physics/controls.ts'
 import { loadRapier, type Rapier } from './physics/rapier.ts'
 import { COUNTDOWN_TICKS, snapshot } from './race.ts'
+import { NITRO_START } from './nitro.ts'
 
 let R: Rapier
 beforeAll(async () => { R = await loadRapier() })
@@ -295,4 +296,70 @@ test('car colours travel in hello and can change before the start', () => {
   expect(matchView(a).opponents[0].paint).toBe('stock')
   disposeMatch(a)
   disposeMatch(b)
+})
+
+// 아이템전(아이템전 설계 §3·§5)
+function itemDuo() {
+  const [la, lb] = links()
+  const course = flatCourse()
+  const base = { seats: 2, startAt: START, course, car: 'bx300' as CarId, mode: 'item' as const, seed: 7 }
+  const a = createMatch(R, { ...base, mySeat: 0, link: la, report: () => {} })
+  const b = createMatch(R, { ...base, mySeat: 1, link: lb, report: () => {} })
+  return { a, b, la, lb }
+}
+const NITRO: Controls = { ...GAS, nitro: true }
+
+test('item mode: no nitro and no catch-up boost; speed mode keeps them', () => {
+  const { a, b } = itemDuo()
+  run([a, b], START - COUNTDOWN_MS, START + 3000, [NITRO, GAS])
+  expect(a.race.nitro.burning).toBe(false)
+  expect(snapshot(a.race).nitro).toEqual(NITRO_START)
+  expect(snapshot(b.race).nitro).toEqual(NITRO_START)
+  expect(b.race.car.draft).toBe(0)
+  expect(matchView(a).items).not.toBeNull()
+  const sp = duo()
+  expect(sp.a.items).toBeNull()
+  expect(matchView(sp.a).items).toBeNull()
+})
+
+test('item mode: a banana I drop shows up on the other screen with the same id', () => {
+  const { a, b } = itemDuo()
+  run([a, b], START - COUNTDOWN_MS, START + 1000, [GAS, GAS])
+  a.items!.slot = { item: 'banana', uses: 1, gauge: 4 }
+  run([a, b], START + 1001, START + 1100, [NITRO, GAS])
+  const [id] = [...a.items!.objects.keys()]
+  expect(id >>> 16).toBe(0)
+  expect([...b.items!.objects.keys()]).toEqual([id])
+})
+
+test('item mode: stepping on a banana stuns me, tells the other screen, and my flags carry the stun', () => {
+  const { a, b, la, lb } = itemDuo()
+  run([a, b], START - COUNTDOWN_MS, START + 1000, [NITRO, NO_CONTROLS])
+  const at = snapshot(b.race).car.pos
+  la.send(encode({ kind: 'spawn', id: 0x5, item: 'banana', tick: a.race.elapsed, pos: at, yaw: 0, target: null }), true)
+  expect(b.items!.objects.has(5)).toBe(true)
+  run([a, b], START + 1001, START + 1300, [NO_CONTROLS, NO_CONTROLS])
+  expect(b.items!.status.stun).toBeGreaterThan(0)
+  expect(b.items!.objects.has(5)).toBe(false)
+  expect(lb.sent).toContain('hit')
+  expect(matchView(a).opponents[0].view?.stun).toBe(true)
+})
+
+test('item mode: a stunned car stops and ignores the gas', () => {
+  const { a, b } = itemDuo()
+  run([a, b], START - COUNTDOWN_MS, START + 2500, [GAS, GAS])
+  expect(snapshot(a.race).car.speed).toBeGreaterThan(10)
+  a.items!.status.stun = 1.2
+  run([a, b], START + 2501, START + 3000, [GAS, GAS])
+  expect(Math.abs(snapshot(a.race).car.speed)).toBeLessThan(2)
+})
+
+test('ping/pong measures the round trip to each peer and feeds the ghost lead', () => {
+  const { a, b } = duo()
+  run([a, b], START - COUNTDOWN_MS, START + 3000, [GAS, GAS])
+  const rtt = a.peers.get(1)!.opp.rttMs
+  expect(rtt).not.toBeNull()
+  // 가짜 연결은 바로 닿으므로 왕복은 한 화면 진행 간격 남짓
+  expect(rtt!).toBeLessThan(50)
+  expect(b.peers.get(0)!.opp.rttMs).not.toBeNull()
 })

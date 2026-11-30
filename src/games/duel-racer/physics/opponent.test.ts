@@ -1,11 +1,11 @@
 import { beforeAll, expect, test } from 'vitest'
-import { CAR_HALF, GHOST_EXTRAP_MAX_MS, GHOST_MARGIN, SPIN_KICK, TICK_HZ } from '../constants.ts'
+import { CAR_HALF, GHOST_EXTRAP_MAX_MS, GHOST_LEAD_MAX_MS, GHOST_MARGIN, TICK_HZ } from '../constants.ts'
 import { flatCourse } from '../course/testCourses.ts'
 import type { StatePacket } from '../net/codec.ts'
 import { advance, COUNTDOWN_TICKS, createRace, type Race } from '../race.ts'
 import { carState, resetCar } from './car.ts'
 import { NO_CONTROLS } from './controls.ts'
-import { createOpponent, placeOpponent, receiveState, resolveContact, type Opponent } from './opponent.ts'
+import { contactTrust, createOpponent, placeOpponent, receiveState, resolveContact, setLatency, type Opponent } from './opponent.ts'
 import { loadRapier, type Rapier } from './rapier.ts'
 
 let R: Rapier
@@ -50,18 +50,51 @@ test('a faster opponent rear-ending me pushes me forward (equal-mass impulse)', 
   expect(v).toBeLessThan(16)
 })
 
-test('a side hit above SPIN_HIT_SPEED spins me; a slow side touch does not', () => {
+test('a hard side hit from a ghost pushes me sideways but never spins me (2026-11-30: unfair by connection)', () => {
   const a = setup()
   const me = carState(a.race.car)
   receiveState(a.opp, pkt(50, { x: me.pos.x - 2.1, y: me.pos.y, z: me.pos.z }, { x: 9, y: 0, z: 0 }), 50)
-  expect(stepWith(a.race, a.opp, 50)).toBe('spin')
-  expect(Math.abs(carState(a.race.car).angVel.y)).toBeGreaterThan(SPIN_KICK * 0.7)
+  expect(stepWith(a.race, a.opp, 50)).toBe('hit')
+  expect(carState(a.race.car).vel.x).toBeGreaterThan(3)
+  expect(Math.abs(carState(a.race.car).angVel.y)).toBeLessThan(1)
+})
 
-  const b = setup()
-  const me2 = carState(b.race.car)
-  receiveState(b.opp, pkt(50, { x: me2.pos.x - 2.1, y: me2.pos.y, z: me2.pos.z }, { x: 2, y: 0, z: 0 }), 50)
-  expect(stepWith(b.race, b.opp, 50)).toBe('hit')
-  expect(Math.abs(carState(b.race.car).angVel.y)).toBeLessThan(1)
+test('lead: the ghost is pushed ahead by the one-way latency too (capped), so both screens see each other near the present', () => {
+  const { opp } = setup()
+  receiveState(opp, pkt(10, { x: 0, y: 1, z: 100 }, { x: 0, y: 0, z: 30 }), 10)
+  setLatency(opp, 120) // 편도 60ms
+  // (11 - 10 + 1) = 2틱 + 60ms
+  expect(placeOpponent(opp, 11)!.pose.pos.z).toBeCloseTo(100 + 30 * (2 / TICK_HZ + 0.06), 5)
+  setLatency(opp, 2000)
+  expect(placeOpponent(opp, 11)!.pose.pos.z).toBeCloseTo(100 + 30 * (2 / TICK_HZ + GHOST_LEAD_MAX_MS / 1000), 5)
+  setLatency(opp, null)
+  expect(placeOpponent(opp, 11)!.pose.pos.z).toBeCloseTo(100 + 30 * (2 / TICK_HZ), 5)
+})
+
+test('trust: slow or stale ghosts hit softer', () => {
+  expect(contactTrust(null, 0)).toBe(1)
+  expect(contactTrust(150, 3)).toBe(1)
+  expect(contactTrust(300, 3)).toBe(0.5)
+  expect(contactTrust(600, 3)).toBe(0.25)
+  expect(contactTrust(150, 20)).toBe(0.5)
+  expect(contactTrust(600, 20)).toBe(0.125)
+})
+
+test('a ghost seen over a slow connection rear-ends me with half the impulse', () => {
+  const run = (rtt: number | null) => {
+    const { race, opp } = setup()
+    const me = carState(race.car)
+    setLatency(opp, rtt)
+    // 편도 지연만큼 앞으로 밀리므로 그만큼 뒤에 둔다
+    const back = rtt ? 20 * Math.min(GHOST_LEAD_MAX_MS, rtt / 2) / 1000 : 0
+    receiveState(opp, pkt(50, { x: me.pos.x, y: me.pos.y, z: me.pos.z - 4.2 - back }, { x: 0, y: 0, z: 20 }), 50)
+    expect(stepWith(race, opp, 50)).toBe('hit')
+    return carState(race.car).vel.z
+  }
+  const fast = run(100)
+  const slow = run(300)
+  expect(slow).toBeLessThan(fast * 0.6)
+  expect(slow).toBeGreaterThan(fast * 0.4)
 })
 
 test('extrapolation counts from when the packet arrived (not the sender tick) and caps at GHOST_EXTRAP_MAX_MS', () => {

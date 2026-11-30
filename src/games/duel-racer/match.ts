@@ -13,9 +13,15 @@ import { catchUp } from './catchup.ts'
 import { paintIndex, paintOf, type PaintId } from './render/paint.ts'
 import { carState, resetCar } from './physics/car.ts'
 import type { Controls } from './physics/controls.ts'
-import { createOpponent, placeOpponent, receiveState, resolveContact, type Opponent } from './physics/opponent.ts'
+import { createOpponent, placeOpponent, receiveState, resolveContact, setLatency, type Opponent } from './physics/opponent.ts'
+import { addRtt, newRtt, rttOf, type Rtt } from './net/rtt.ts'
 import type { Rapier } from './physics/rapier.ts'
 import { advance, COUNTDOWN_TICKS, createRace, disposeRace, snapshot, type Pose, type Race, type RaceSnapshot } from './race.ts'
+import { EVENT_REPEAT, EVENT_REPEAT_MS, ITEM_USES, ROULETTE_SEC, type ItemId } from './items/constants.ts'
+import { createItems, objectViews, onItemPacket, stepItems, visibleBoxes, type ItemSession, type OtherCar } from './items/session.ts'
+import type { Effect } from './items/status.ts'
+import type { RacerMode } from './logic.ts'
+import type { Vec3 } from './course/types.ts'
 
 const TICK_MS = 1000 / TICK_HZ
 const SEND_EVERY = Math.round(TICK_HZ / NET_HZ)
@@ -32,6 +38,13 @@ const GLIDE_SNAP = 5
 /** 상대 앞바퀴 각 어림: 축거(m)와 최대 각(rad) */
 const WHEELBASE_VIS = 2.6
 const STEER_VIS_MAX = 0.5
+/**
+ * 왕복 지연을 재는 간격(ms). ping은 모두에게, pong은 받은 사람마다(2026-11-30 충돌 공평성).
+ * 대체 경로(Supabase, 초당 100건 한도)에서 6명이면 ping 3건 + pong 15건/초라 2초로 둔다
+ */
+const PING_EVERY_MS = 2000
+/** 답을 기다리는 ping 수(오래된 것부터 버린다) */
+const PING_KEEP = 8
 /** 추격 부스트가 목표값으로 따라가는 시간(s): 순위가 바뀌어도 툭 끊기지 않게 */
 const DRAFT_EASE = 1
 
@@ -60,10 +73,17 @@ export type MatchOpts = {
   /** 시험용: 코스와 로직 버전 */
   course?: string | Course
   version?: number
+  /** 스피드전(기본)·아이템전과 아이템 뽑기 씨앗(판정 view, 아이템전 설계 §3) */
+  mode?: RacerMode
+  seed?: number
 }
 
 /** 그릴 상대 차: 자세와 바퀴 어림(앞 방향 속도, 앞바퀴 각 왼쪽 +) */
-export type OppView = { pose: Pose; prev: Pose; fresh: boolean; speed: number; steer: number; nitro: boolean }
+export type OppView = {
+  pose: Pose; prev: Pose; fresh: boolean; speed: number; steer: number; nitro: boolean
+  /** 아이템전 상태(받은 state 플래그) */
+  stun: boolean; freeze: boolean; shield: boolean
+}
 
 export type MatchPhase = 'waiting' | 'countdown' | 'racing' | 'done' | 'version_mismatch'
 
@@ -89,6 +109,8 @@ export type Peer = {
   hint: number
   /** 마지막으로 잰 진행도(0..1, 모르면 null). 추격 부스트가 쓴다 */
   progress: number | null
+  /** 왕복 지연 표본 */
+  rtt: Rtt
 }
 
 export type MatchSession = {
@@ -112,6 +134,17 @@ export type MatchSession = {
   lastUrgent: number
   /** 서버 시각이 지금 틱과 다음 틱 사이 어디쯤인지(그리기 보간, 0..1) */
   alpha: number
+  /** 아이템전 세션(스피드전이면 null) */
+  items: ItemSession | null
+  /** 되풀이해 보낼 아이템 이벤트 */
+  events: { data: ArrayBuffer; left: number; next: number }[]
+  /** 직전 틱에 복귀해 묶여 있었는지(복귀 순간을 찾는다) */
+  wasHeld: boolean
+  /** 마지막 stepMatch의 서버 시각(받은 pong의 왕복 계산) */
+  now: number
+  lastPing: number
+  /** 답을 기다리는 ping: nonce → 보낸 시각 */
+  pings: Map<number, number>
 }
 
 /** 좌석의 출발 칸 옆 거리(m, 중심선 기준). 인원이 많으면 도로 폭 안에 들게 칸 사이를 줄인다 */
@@ -137,13 +170,16 @@ export function createMatch(R: Rapier, opts: MatchOpts): MatchSession {
     if (seat === opts.mySeat) continue
     peers.set(seat, {
       seat, opp: createOpponent(race.pw), version: null, car: null, paint: 'stock', heard: false, finish: undefined, view: null,
-      glide: { x: 0, y: 0, z: 0 }, glideFor: null, hint: 0, progress: null,
+      glide: { x: 0, y: 0, z: 0 }, glideFor: null, hint: 0, progress: null, rtt: newRtt(),
     })
   }
   const s: MatchSession = {
     race, peers, opts, version: opts.version ?? logic.version, unsub: () => {}, lastLateHello: -Infinity,
     myFinish: undefined, doneAt: null, reported: false, mismatch: false, stale: false, lastSlot: -1, lastUrgent: -Infinity, alpha: 0,
+    items: opts.mode === 'item' ? createItems({ seed: opts.seed ?? 0, seat: opts.mySeat, course: race.course }) : null,
+    events: [], wasHeld: false, now: 0, lastPing: -Infinity, pings: new Map(),
   }
+  race.noNitro = s.items !== null
   s.unsub = opts.link.onMessage((d, from) => onPacket(s, d, from))
   return s
 }
@@ -172,8 +208,18 @@ function onPacket(s: MatchSession, d: ArrayBuffer, from: number): void {
   const p = decode(d)
   if (!peer || !p) return
   peer.heard = true
+  if (p.kind === 'ping') { s.opts.link.send(encode({ kind: 'pong', to: from, nonce: p.nonce }), true); return }
+  if (p.kind === 'pong') {
+    const at = p.to === s.opts.mySeat ? s.pings.get(p.nonce) : undefined
+    if (at !== undefined) {
+      addRtt(peer.rtt, s.now - at)
+      setLatency(peer.opp, rttOf(peer.rtt))
+    }
+    return
+  }
   if (p.kind === 'state') receiveState(peer.opp, p, s.race.elapsed)
   else if (p.kind === 'finish') peer.finish = p.ticks
+  else if (p.kind === 'spawn' || p.kind === 'hit') { if (s.items) onItemPacket(s.items, p, s.race.elapsed) }
   else if (p.kind === 'hello') {
     peer.version = p.version
     peer.car = CAR_IDS[p.car] ?? null
@@ -191,8 +237,11 @@ function onPacket(s: MatchSession, d: ArrayBuffer, from: number): void {
 
 function sendState(s: MatchSession): void {
   const st = carState(s.race.car)
+  const it = s.items?.status
   s.opts.link.send(encode({
-    kind: 'state', tick: s.race.elapsed, pos: st.pos, quat: st.quat, vel: st.vel, yawRate: st.angVel.y, nitro: s.race.nitro.burning,
+    kind: 'state', tick: s.race.elapsed, pos: st.pos, quat: st.quat, vel: st.vel, yawRate: st.angVel.y,
+    nitro: s.race.nitro.burning || (s.items !== null && st.boost),
+    stun: !!it && it.stun > 0, freeze: !!it && it.freeze > 0, shield: !!it && it.shield > 0,
   }))
 }
 
@@ -232,6 +281,14 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
     return
   }
   const { race } = s
+  s.now = serverNow
+  if (serverNow - s.lastPing >= PING_EVERY_MS && s.peers.size > 0) {
+    s.lastPing = serverNow
+    const nonce = Math.floor(serverNow) >>> 0
+    s.pings.set(nonce, serverNow)
+    if (s.pings.size > PING_KEEP) s.pings.delete(s.pings.keys().next().value!)
+    s.opts.link.send(encode({ kind: 'ping', nonce }), true)
+  }
   const origin = s.opts.startAt - COUNTDOWN_TICKS * TICK_MS
   // 1/60 ms 나눗셈의 부동소수 오차로 한 틱 모자라지 않게
   const exact = ((serverNow - origin) * TICK_HZ) / 1000
@@ -242,6 +299,7 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
     while (race.elapsed < target) {
       for (const p of s.peers.values()) placeIt(s, p)
       updateDraft(s)
+      if (s.items) stepItemTick(s, controls, origin)
       advance(race, TICK_MS, controls)
       for (const p of s.peers.values()) resolveContact(p.opp, race.car, race.elapsed)
       if (race.finishTicks !== null) finishRace(s, race.finishTicks, origin + race.elapsed * TICK_MS)
@@ -249,6 +307,7 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
     if (race.elapsed >= LIMIT_TICKS && race.finishTicks === null) finishRace(s, null, serverNow)
   }
   s.alpha = Math.min(1, Math.max(0, exact - race.elapsed))
+  flushEvents(s, serverNow)
 
   const slot = Math.floor(race.elapsed / SEND_EVERY)
   if (target >= 0 && slot !== s.lastSlot && race.elapsed < LIMIT_TICKS) {
@@ -274,11 +333,49 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
   }
 }
 
-/** 추격 부스트: 1등(코스를 따라 가장 앞선 사람)보다 뒤처진 거리에 비례(catchup.ts). 출발 전·도착 뒤에는 없다 */
+/** 아이템 한 틱: 줍기·사용·맞대기 결과를 차에 걸고, 보낼 이벤트를 쌓는다(아이템전 설계 §5) */
+function stepItemTick(s: MatchSession, controls: Controls, origin: number): void {
+  const it = s.items!
+  const race = s.race
+  const st = carState(race.car)
+  const held = race.hold > 0
+  const respawned = held && !s.wasHeld
+  s.wasHeld = held
+  const others: OtherCar[] = []
+  for (const p of s.peers.values()) if (p.view?.fresh) others.push({ seat: p.seat, pos: p.view.pose.pos, shield: p.view.shield })
+  const q = st.quat
+  const yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y))
+  const opps = [...s.peers.values()].map((p) => ({ seat: p.seat, view: p.view, progress: progressOf(s, p), car: p.car, paint: p.paint, finish: p.finish }))
+  const out = stepItems(it, {
+    tick: race.elapsed,
+    racing: race.elapsed >= COUNTDOWN_TICKS && race.finishTicks === null && !held,
+    pos: st.pos, yaw, rank: rankOf(s, snapshot(race), opps), field: s.opts.seats,
+    press: controls.nitro, respawned, others,
+  })
+  race.lock = out.lock
+  race.car.topMul = out.topMul
+  if (out.boost > 0) race.car.boostLeft = Math.max(race.car.boostLeft, out.boost)
+  const now = origin + race.elapsed * TICK_MS
+  for (const p of out.send) s.events.push({ data: encode(p), left: EVENT_REPEAT, next: now })
+}
+
+/** 아이템 이벤트를 EVENT_REPEAT번 되풀이해 보낸다(재전송 없는 길이라). 받는 쪽은 id로 중복을 버린다 */
+function flushEvents(s: MatchSession, now: number): void {
+  if (s.events.length === 0) return
+  for (const e of s.events) {
+    if (now < e.next) continue
+    s.opts.link.send(e.data, true)
+    e.left--
+    e.next = now + EVENT_REPEAT_MS
+  }
+  s.events = s.events.filter((e) => e.left > 0)
+}
+
+/** 추격 부스트: 1등(코스를 따라 가장 앞선 사람)보다 뒤처진 거리에 비례(catchup.ts). 출발 전·도착 뒤·아이템전에는 없다 */
 function updateDraft(s: MatchSession): void {
   const car = s.race.car
   let target = 0
-  if (s.race.elapsed > COUNTDOWN_TICKS && s.myFinish === undefined) {
+  if (s.race.elapsed > COUNTDOWN_TICKS && s.myFinish === undefined && !s.items) {
     const c = s.race.course
     const arc = arcLength(c)
     const total = arc[c.finish]
@@ -328,7 +425,11 @@ function placeIt(s: MatchSession, peer: Peer): void {
   const speed = o.vel.x * fx + o.vel.z * fz
   const w = o.latest?.p.yawRate ?? 0
   const steer = Math.max(-STEER_VIS_MAX, Math.min(STEER_VIS_MAX, Math.atan((w * WHEELBASE_VIS) / Math.max(3, Math.abs(speed)))))
-  peer.view = { pose, prev, fresh: p.fresh, speed, steer, nitro: p.fresh && (o.latest?.p.nitro ?? false) }
+  const lp = o.latest?.p
+  peer.view = {
+    pose, prev, fresh: p.fresh, speed, steer, nitro: p.fresh && (lp?.nitro ?? false),
+    stun: p.fresh && !!lp?.stun, freeze: p.fresh && !!lp?.freeze, shield: p.fresh && !!lp?.shield,
+  }
 }
 
 /** 그릴 상대 하나: 좌석, 유령 그림, 진행도(0..1, 소식 없으면 null, 도착하면 1), 차, 완주 */
@@ -350,6 +451,39 @@ export type MatchView = {
   alpha: number
   /** 추격 부스트 0..1(1등과 거리 비례) */
   draft: number
+  /** 아이템전 그림(스피드전이면 null) */
+  items: ItemsView | null
+}
+
+/** 아이템전 화면: 칸, 룰렛, 기어, 내 상태, 상자·물체 자리 */
+export type ItemsView = {
+  slot: { item: ItemId; uses: number; max: number; gauge: number } | null
+  /** 룰렛이 도는 중이면 남은 비율(1 → 0) */
+  roulette: number | null
+  gears: number
+  lock: Effect | null
+  /** 남은 시간(s) */
+  lockLeft: number
+  shield: number
+  boxes: Vec3[]
+  objects: { id: number; kind: 'banana' | 'ice' | 'bow'; pos: Vec3; yaw: number }[]
+}
+
+function itemsView(s: MatchSession): ItemsView | null {
+  const it = s.items
+  if (!it) return null
+  const t = s.race.elapsed
+  const st = it.status
+  return {
+    slot: it.slot ? { item: it.slot.item, uses: it.slot.uses, max: ITEM_USES[it.slot.item] ?? 1, gauge: it.slot.gauge } : null,
+    roulette: it.roulette ? Math.max(0, (it.roulette.until - t) / (ROULETTE_SEC * TICK_HZ)) : null,
+    gears: st.gears,
+    lock: st.stun > 0 ? 'stun' : st.freeze > 0 ? 'freeze' : null,
+    lockLeft: Math.max(st.stun, st.freeze),
+    shield: st.shield,
+    boxes: visibleBoxes(it, t),
+    objects: objectViews(it, t),
+  }
 }
 
 export function matchView(s: MatchSession): MatchView {
@@ -362,7 +496,7 @@ export function matchView(s: MatchSession): MatchView {
   else phase = 'racing'
   const opponents = [...s.peers.values()].map((p) => ({ seat: p.seat, view: p.view, progress: progressOf(s, p), car: p.car, paint: p.paint, finish: p.finish }))
   const heard = [...s.peers.values()].some((p) => p.heard)
-  return { phase, stale: s.stale, snap, opponents, rank: rankOf(s, snap, opponents), field: s.opts.seats, heard, myFinish: s.myFinish, alpha: s.alpha, draft: s.race.car.draft }
+  return { phase, stale: s.stale, snap, opponents, rank: rankOf(s, snap, opponents), field: s.opts.seats, heard, myFinish: s.myFinish, alpha: s.alpha, draft: s.race.car.draft, items: itemsView(s) }
 }
 
 function progressOf(s: MatchSession, p: Peer): number | null {

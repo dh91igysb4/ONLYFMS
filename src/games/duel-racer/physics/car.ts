@@ -63,6 +63,8 @@ export type Car = {
   boostLeft: number
   /** 추격 부스트 0..1(대국 세션이 틱마다 정한다, catchup.ts) */
   draft: number
+  /** 최고속도 배율(아이템전 기어·실드, 기본 1) */
+  topMul: number
   /** 드리프트를 시작할 때의 yaw 각속도(로컬 y): 여기서 드리프트 회전으로 이어 간다 */
   driftY0: number
 }
@@ -197,7 +199,7 @@ export function createCar(pw: PhysWorld, pose: { pos: Vec3; yaw: number }, roll 
   }
   return {
     pw, spec, body, vc, wasGrounded: false, assistLeft: 0, spinning: false, align: null, lastAirDir: null, air: { pitched: false, yawed: false },
-    drift: null, driftPressT: Infinity, airT: 0, boostLeft: 0, driftY0: 0, draft: 0,
+    drift: null, driftPressT: Infinity, airT: 0, boostLeft: 0, driftY0: 0, draft: 0, topMul: 1,
   }
 }
 
@@ -307,6 +309,8 @@ export function stepCar(car: Car, c: Controls, boost: boolean, dt: number): void
   if (turbo) vmax = Math.max(vmax, spec.top + driftTune.turboBonus)
   // 잔디: 터보가 아니면 최고 속도를 낮춘다(니트로로도 넘지 못한다)
   else if (s.offroad) vmax = Math.min(vmax, spec.top * OFFROAD_SPEED)
+  // 아이템전 기어·실드
+  vmax *= car.topMul
   // 추격 부스트(잔디 위에서는 없다)
   if (!s.offroad) vmax += DRAFT_SPEED * car.draft
   const K_ACCEL = Math.LN10 / spec.accel

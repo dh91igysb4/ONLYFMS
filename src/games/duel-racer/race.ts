@@ -5,6 +5,7 @@ import { FALL_Y, STUCK_SECONDS, TICK_HZ, type CarSpec } from './constants.ts'
 import { arcLength, getCourse, progressAt } from './course/index.ts'
 import { tangentAt } from './course/road.ts'
 import type { Course } from './course/types.ts'
+import { STUN_STOP_SEC } from './items/constants.ts'
 import { NITRO_START, stepNitro, type Nitro } from './nitro.ts'
 import { carState, createCar, resetCar, stepCar, type Car, type CarState } from './physics/car.ts'
 import { NO_CONTROLS, type Controls } from './physics/controls.ts'
@@ -24,6 +25,8 @@ export const OFF_COURSE_SECONDS = 0.5
 export const RESPAWN_HOLD_SECONDS = 2
 const HOLD_TICKS = Math.round(RESPAWN_HOLD_SECONDS * TICK_HZ)
 const OFF_TICKS = Math.round(OFF_COURSE_SECONDS * TICK_HZ)
+/** 기절 감속: 틱마다 곱해 STUN_STOP_SEC 뒤 2%가 남는다 */
+const STUN_DAMP = Math.exp(Math.log(0.02) / (STUN_STOP_SEC * TICK_HZ))
 /** 가장자리 밖 이만큼(m)까지는 잔디로 느려질 뿐 돌아가지 않는다 */
 const OFF_MARGIN = 8
 /** 도로 높이보다 이만큼(m) 아래로 떨어지면(벽 없는 고가에서 떨어짐) 벗어남 */
@@ -70,6 +73,10 @@ export type Race = {
   offTicks: number
   /** 복귀해 묶여 있는 남은 틱 */
   hold: number
+  /** 아이템전: 니트로가 없다(게이지·충전·분사 모두, 아이템전 설계 §2) */
+  noNitro: boolean
+  /** 아이템전 잠금: 조작 무시. 기절은 STUN_STOP_SEC 안에 멈춘다(아이템전 설계 §4.1) */
+  lock: 'stun' | 'freeze' | null
 }
 
 function poseAt(c: Course, i: number) {
@@ -86,7 +93,7 @@ export function createRace(R: Rapier, course: string | Course, spec?: CarSpec): 
   return {
     prevPose: { pos: s0.pos, quat: s0.quat },
     pw, course: c, car, elapsed: 0, acc: 0, nitro: NITRO_START,
-    progressIndex: 0, lastCheckpoint: 0, stuck: 0, resetRequested: false, finishTicks: null, offTicks: 0, hold: 0,
+    progressIndex: 0, lastCheckpoint: 0, stuck: 0, resetRequested: false, finishTicks: null, offTicks: 0, hold: 0, noNitro: false, lock: null,
   }
 }
 
@@ -127,13 +134,18 @@ function step(race: Race, input: Controls): void {
   }
   const held = race.hold > 0
   // 카운트다운 중·복귀 묶임에는 묶어 두고, 도착 뒤에는 서서히 멈춘다
-  const c: Controls = !started || held ? NO_CONTROLS : done ? { ...NO_CONTROLS, brake: 0.5 } : input
+  const c: Controls = !started || held || (race.lock && !done) ? NO_CONTROLS : done ? { ...NO_CONTROLS, brake: 0.5 } : input
   const before = carState(race.car)
   race.prevPose = { pos: before.pos, quat: before.quat }
   // 니트로는 출발 뒤부터만 쓰고 차오른다(자동 충전 대기는 출발 순간부터 센다)
-  if (started && !done) race.nitro = stepNitro(race.nitro, c.nitro, DT)
-  else race.nitro = { ...race.nitro, burning: false }
+  if (started && !done && !race.noNitro) race.nitro = stepNitro(race.nitro, c.nitro, DT)
+  else if (race.nitro.burning) race.nitro = { ...race.nitro, burning: false }
   stepCar(race.car, c, race.nitro.burning, DT)
+  if (race.lock === 'stun' && started && !done) {
+    // 기절: 수평 속도를 STUN_STOP_SEC 안에 거의 0으로
+    const v = race.car.body.linvel()
+    race.car.body.setLinvel({ x: v.x * STUN_DAMP, y: v.y, z: v.z * STUN_DAMP }, true)
+  }
   race.pw.world.step()
   race.elapsed++
 

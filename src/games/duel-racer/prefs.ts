@@ -74,6 +74,17 @@ export function fixedCarOfView(view: unknown): CarId | null {
   return typeof c === 'string' && (CAR_IDS as readonly string[]).includes(c) ? (c as CarId) : null
 }
 
+/** 방 모드(로직 view.mode): 아이템전이면 'item', 그 밖은 스피드전 */
+export function modeOfView(view: unknown): 'speed' | 'item' {
+  return (view as { mode?: unknown } | null)?.mode === 'item' ? 'item' : 'speed'
+}
+
+/** 아이템 뽑기 씨앗(로직 view.seed). 없으면 0 */
+export function seedOfView(view: unknown): number {
+  const s = (view as { seed?: unknown } | null)?.seed
+  return typeof s === 'number' && Number.isInteger(s) && s >= 0 ? s : 0
+}
+
 const TUNE_KEY = 'racer.driftTune'
 
 /** 옛 드리프트 조정값 저장(조정 패널은 공개 때 뺐다). null이면 지운다 */
