@@ -69,6 +69,16 @@ a.board-sec-num:hover, a.board-sec-num:focus-visible { text-decoration: underlin
 .board-table td.is-short { white-space: nowrap; }
 .board-table td.is-long { min-width: 8em; }
 .board-table a { color: var(--accent-strong); text-decoration: underline; overflow-wrap: anywhere; }
+/* 사진 (§3.1): 화면 폭을 넘지 않게, 작은 PNG(픽셀 그림)는 정수배로 키워 또렷하게 */
+.board-photo { margin: 0; align-self: flex-start; max-width: 100%; }
+.board-photo a { display: block; max-width: 100%; }
+.board-photo img {
+  display: block; max-width: 100%; height: auto; box-sizing: border-box;
+  border: 1px solid var(--fm-line); border-radius: 2px; background: var(--fm-head);
+}
+.board-photo img.is-pixel { image-rendering: pixelated; }
+.board-photo-note { margin: 0; font-size: 13px; }
+.board-photos-rest { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--fm-line); }
 .board-post-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--fm-line); }
 .board-like { min-width: 64px; }
 .board-like[aria-pressed='true'] { background: var(--fm-me); color: var(--ink); border-color: var(--accent-strong); font-weight: 700; }
@@ -85,4 +95,18 @@ a.board-sec-num:hover, a.board-sec-num:focus-visible { text-decoration: underlin
   font-family: inherit; font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap;
   padding: 0 4px; border: 1px solid var(--fm-line); border-radius: 2px; background: var(--fm-head);
 }
+.board-upload-status { margin: 6px 0 0; font-size: 13px; }
+/* 올린 사진 목록: 미리보기 · 번호 · 넣기/빼기 */
+.board-photo-tray { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--fm-line); }
+.board-photo-count { margin: 0 0 6px; font-size: 12px; }
+.board-photo-tray ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.board-photo-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.board-thumb {
+  flex: none; width: 48px; height: 48px; box-sizing: border-box; object-fit: contain;
+  border: 1px solid var(--fm-line); border-radius: 2px; background: var(--fm-head);
+}
+.board-thumb.is-pixel { image-rendering: pixelated; }
+.board-thumb.is-empty { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); }
+.board-photo-num { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; }
+.board-photo-btns { flex: none; display: flex; gap: 6px; }
 .board-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }

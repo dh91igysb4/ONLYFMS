@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseBoardBody } from './sections.ts'
+import { insertLineAfter, parseBoardBody, photoLine, removePhotoLines } from './sections.ts'
 
 const kinds = (body: string) => parseBoardBody(body).blocks.map((b) => {
   if (b.kind === 'heading') return `h${b.heading.num} ${b.heading.title}`
@@ -74,4 +74,44 @@ test('표는 문단 제목·목차와 함께 쓴다(CRLF 줄도)', () => {
   expect(kinds('== 장비 ==\r\n|| 이름 || 가격 ||\r\n|| 코르크 찌 || 1,000 G ||\r\n== 다음 ==')).toEqual([
     'toc', 'h1 장비', 'table+head:이름|가격/코르크 찌|1,000 G', 'h2 다음',
   ])
+})
+
+const withPhotos = (body: string, nums: number[]) => parseBoardBody(body, new Set(nums)).blocks.map((b) =>
+  b.kind === 'image' ? `img${b.num}` : b.kind === 'text' ? `t:${b.text}` : b.kind)
+
+test('사진 줄은 표 줄 사이에 오면 표를 끊는다', () => {
+  expect(withPhotos('|| a || b ||\n[[사진:1]]\n|| c || d ||', [1])).toEqual(['table', 'img1', 'table'])
+})
+
+test('[[사진:N]] 줄은 글에 그 번호 사진이 있을 때만 사진 자리가 된다', () => {
+  expect(withPhotos('앞\n[[사진:1]]\n뒤\n  [[사진 : 2]]  \n[[사진:3]]', [1, 2])).toEqual([
+    't:앞', 'img1', 't:뒤', 'img2', 't:[[사진:3]]',
+  ])
+  // 번호 목록을 주지 않으면 모두 글자 그대로
+  expect(kinds('[[사진:1]]')).toEqual(['t:[[사진:1]]'])
+})
+
+test('같은 사진을 두 번 놓을 수 있고, 문단 제목·목차와 섞인다', () => {
+  expect(withPhotos('[[사진:1]]\n== 가 ==\n[[사진:1]]\r\n끝', [1])).toEqual(['img1', 'toc', 'heading', 'img1', 't:끝'])
+})
+
+test('사진 줄이 아닌 것은 글자 그대로', () => {
+  for (const line of ['[[사진:0]]', '[[사진:1000]]', '[[사진:01]]', '[[사진:1]] 설명', '[사진:1]', '[[파일:1]]', '[[사진:a]]']) {
+    expect(withPhotos(line, [0, 1, 1000])).toEqual([`t:${line}`])
+  }
+})
+
+test('removePhotoLines는 그 번호 줄만 줄바꿈과 함께 뺀다', () => {
+  expect(removePhotoLines('앞\n[[사진:2]]\n뒤\n [[사진:2]] \n[[사진:12]]', 2)).toBe('앞\n뒤\n[[사진:12]]')
+  expect(removePhotoLines('[[사진:1]]\r\n끝', 1)).toBe('끝')
+  const same = '사진 없음'
+  expect(removePhotoLines(same, 1)).toBe(same)
+  expect(photoLine(7)).toBe('[[사진:7]]')
+})
+
+test('insertLineAfter는 위치가 있는 줄 다음에 한 줄을 넣고 그 줄의 시작을 돌려준다', () => {
+  expect(insertLineAfter('첫 줄\n둘째 줄', 1, '[[사진:1]]')).toEqual({ body: '첫 줄\n[[사진:1]]\n둘째 줄', start: 4 })
+  expect(insertLineAfter('끝', 1, 'x')).toEqual({ body: '끝\nx\n', start: 2 })
+  expect(insertLineAfter('', 0, 'x')).toEqual({ body: 'x\n', start: 0 })
+  expect(insertLineAfter('가\n', 2, 'x')).toEqual({ body: '가\nx\n', start: 2 })
 })
