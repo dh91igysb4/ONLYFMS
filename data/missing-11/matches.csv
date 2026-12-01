@@ -121,3 +121,48 @@ m117,2026-04-28,챔스,4강 1차전,PSG,바이에른 뮌헨,5,4,,#0a1f5c/#ffffff
 m122,2025-04-17,UEFA컵/유로파,8강 2차전,맨체스터 유나이티드,리옹,5,4,연장,#da291c/#ffffff,#ffffff/#1f3a93,https://www.uefa.com/newsfiles/uefacup/2025/2044830_LU.pdf , https://global.espn.com/football/match/_/gameId/734499 , https://www.fotmob.com/matches/lyon-vs-man-united/3b6jpk , https://en.wikipedia.org/wiki/2024%E2%80%9325_UEFA_Europa_League_knockout_phase
 m119,2010-03-18,UEFA컵/유로파,16강 2차전,풀럼,유벤투스,4,1,,#ffffff/#000000,#000000/#ffffff,https://www.espn.com/soccer/match/_/gameId/289302/juventus-fulham , https://www.goal.com/it/notizie/fulham-juventus-4-1-quando-il-mondo-si-capovolse-a-craven-cottage/blt3db5cf80092cf0fd , https://www.worldfootball.net/report/europa-league-2009-2010-achtelfinale-fulham-fc-juventus/liveticker/ , https://en.wikipedia.org/wiki/2009%E2%80%9310_Fulham_F.C._season , https://en.wikipedia.org/wiki/2009%E2%80%9310_Juventus_FC_season
 m120,2016-04-14,UEFA컵/유로파,8강 2차전,리버풀,도르트문트,4,3,,#c8102e/#ffffff,#ffe500/#000000,https://www.lfchistory.net/SeasonArchive/Game/5549 , https://en.wikipedia.org/wiki/2015%E2%80%9316_Borussia_Dortmund_season , https://www.espn.com/soccer/match/_/gameId/446403/borussia-dortmund-liverpool
+m123,2001-09-29,EPL,정규리그,토트넘,맨체스터 유나이티드,3,5,,#ffffff/#001c58,#da291c/#ffffff,https://spursodyssey.com/0102/mu290901.html 
+m124,2003-09-21,EPL,정규리그,맨체스터 유나이티드,아스널,0,0,,#e20e0e/#ffffff,#ffff00/#0000ee,https://en.wikipedia.org/wiki/Battle_of_Old_Trafford 
+m125,2004-04-25,EPL,정규리그,토트넘,아스널,2,2,,#ffffff/#001c58,#ef0107/#ffffff,https://spursodyssey.com/0304/ar250404.html 
+m126,2004-10-24,EPL,정규리그,맨체스터 유나이티드,아스널,2,0,,#e20e0e/#ffffff,#1144dc/#ffffff,https://en.wikipedia.org/wiki/Battle_of_the_Buffet 
+m127,2004-11-13,EPL,정규리그,토트넘,아스널,4,5,,#ffffff/#001c58,#ef0107/#ffffff,https://spursodyssey.com/0405/ar131104.html 
+m128,2008-10-29,EPL,정규리그,아스널,토트넘,4,4,,#ef0107/#ffffff,#ffffff/#001c58,https://thfcdb.com/matches/2008-09/arsenal-fc-29-oct-2008 
+m129,2009-03-14,EPL,정규리그,맨체스터 유나이티드,리버풀,1,4,,#da291c/#ffffff,#c0c0c0/#000000,https://www.lfchistory.net/SeasonArchive/Game/5136 
+m130,2009-04-21,EPL,정규리그,리버풀,아스널,4,4,,#c8102e/#ffffff,#ffff00/#0000ee,https://www.lfchistory.net/SeasonArchive/Game/5108 
+m131,2009-09-20,EPL,정규리그,맨체스터 유나이티드,맨체스터 시티,4,3,,#e20e0e/#ffffff,#9fcfff/#ffffff,https://en.wikipedia.org/wiki/Manchester_United_F.C._4%E2%80%933_Manchester_City_F.C._(2009) 
+m132,2011-02-05,EPL,정규리그,뉴캐슬,아스널,4,4,,#ffffff/#000000,#ef0107/#ffffff,https://www.nufc.com/html/2010-11html/2011-02-05arsenal-h.html 
+m133,2011-08-28,EPL,정규리그,맨체스터 유나이티드,아스널,8,2,,#e20e0e/#ffffff,#000040/#ffffff,https://en.wikipedia.org/wiki/Manchester_United_F.C._8%E2%80%932_Arsenal_F.C. 
+m134,2011-10-23,EPL,정규리그,맨체스터 유나이티드,맨체스터 시티,1,6,,#e20e0e/#ffffff,#9dcaf1/#ffffff,https://en.wikipedia.org/wiki/Manchester_United_F.C._1%E2%80%936_Manchester_City_F.C. 
+m135,2012-05-13,EPL,최종전,맨체스터 시티,QPR,3,2,,#9dcaf1/#ffffff,#ffffff/#0000ff,https://en.wikipedia.org/wiki/Manchester_City_F.C._3%E2%80%932_Queens_Park_Rangers_F.C. 
+m136,2013-05-19,EPL,최종전,웨스트브롬,맨체스터 유나이티드,5,5,,#ffffff/#000080,#000000/#ffffff,https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/summary?event=345531 
+m137,2014-04-13,EPL,정규리그,리버풀,맨체스터 시티,3,2,,#c8102e/#ffffff,#6cabdd/#ffffff,https://lfchistory.net/games/5414 
+m138,2014-04-27,EPL,정규리그,리버풀,첼시,0,2,,#c8102e/#ffffff,#034694/#ffffff,https://lfchistory.net/games/5416 
+m139,2014-05-05,EPL,정규리그,크리스털 팰리스,리버풀,3,3,,#1b458f/#ffffff,#c8102e/#ffffff,https://www.lfchistory.net/SeasonArchive/Game/5417 
+m140,2016-05-02,EPL,정규리그,첼시,토트넘,2,2,,#034694/#ffffff,#ffffff/#132257,https://thfcdb.com/matches/2015-16/chelsea-fc-02-may-2016/ 
+m141,2016-08-14,EPL,개막전,아스널,리버풀,3,4,,#ef0107/#ffffff,#ffffff/#c8102e,https://lfchistory.net/games/5553 
+m142,2018-01-14,EPL,정규리그,리버풀,맨체스터 시티,4,3,,#c8102e/#ffffff,#6cabdd/#ffffff,https://www.lfchistory.net/SeasonArchive/Game/5622 
+m143,2019-01-03,EPL,정규리그,맨체스터 시티,리버풀,2,1,,#6cabdd/#ffffff,#c8102e/#ffffff,https://sports.core.api.espn.com/v2/sports/soccer/leagues/eng.1/events/513635/competitions/513635/competitors/382/roster 
+m144,2020-10-04,EPL,정규리그,애스턴 빌라,리버풀,7,2,,#7a003c/#95bfe5,#c8102e/#ffffff,https://www.lfchistory.net/SeasonArchive/Game/5770 
+m145,2020-10-04,EPL,정규리그,맨체스터 유나이티드,토트넘,1,6,,#da291c/#ffffff,#ffffff/#132257,https://thfcdb.com/matches/2020-21/manchester-united-04-oct-2020/ 
+m146,2022-05-22,EPL,최종전,맨체스터 시티,애스턴 빌라,3,2,,#6cabdd/#ffffff,#7a003c/#95bfe5,https://datencenter.dfb.de/en/data-center/premier-league/18449/38-matchday/2324554 
+m147,2023-03-05,EPL,정규리그,리버풀,맨체스터 유나이티드,7,0,,#c8102e/#ffffff,#ffffff/#000000,https://www.skysports.com/football/liverpool-vs-manchester-united/teams/464890 
+m148,2023-11-12,EPL,정규리그,첼시,맨체스터 시티,4,4,,#034694/#ffffff,#6cabdd/#ffffff,https://www.skysports.com/football/chelsea-vs-manchester-city/teams/482705 
+m149,2024-04-04,EPL,정규리그,첼시,맨체스터 유나이티드,4,3,,#034694/#ffffff,#da291c/#ffffff,https://www1.skysports.com/football/chelsea-vs-manchester-united/teams/482897 
+m150,2024-12-04,EPL,정규리그,뉴캐슬,리버풀,3,3,,#ffffff/#000000,#c8102e/#ffffff,https://www.lfchistory.net/SeasonArchive/Game/6006 
+m151,2005-11-19,라리가,엘 클라시코,레알 마드리드,바르셀로나,0,3,,#ffffff/#000000,#a50044/#ffed00,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=188521 
+m152,2007-03-10,라리가,엘 클라시코,바르셀로나,레알 마드리드,3,3,,#a50044/#ffed00,#ffffff/#000000,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=204025 
+m153,2007-06-09,라리가,정규리그,바르셀로나,에스파뇰,2,2,,#a50044/#ffed00,#1f5fa8/#ffffff,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=204130 
+m154,2007-06-17,라리가,최종전,레알 마드리드,마요르카,3,1,,#ffffff/#000000,#c8102e/#ffed00,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=204147 
+m155,2009-05-02,라리가,엘 클라시코,레알 마드리드,바르셀로나,2,6,,#ffffff/#000000,#a50044/#ffed00,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=252775 
+m156,2010-11-29,라리가,엘 클라시코,바르셀로나,레알 마드리드,5,0,,#a50044/#ffed00,#ffffff/#000000,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=301858 
+m157,2012-04-21,라리가,엘 클라시코,바르셀로나,레알 마드리드,1,2,,#a50044/#ffed00,#ffffff/#000000,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=323721 
+m158,2014-10-25,라리가,엘 클라시코,레알 마드리드,바르셀로나,3,1,,#ffffff/#000000,#a50044/#ffed00,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=402541 
+m159,2014-05-17,라리가,최종전,바르셀로나,아틀레티코,1,1,,#a50044/#ffed00,#ffffff/#000000,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=372838 
+m160,2015-11-21,라리가,엘 클라시코,레알 마드리드,바르셀로나,0,4,,#ffffff/#000000,#a50044/#ffed00,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=433859 
+m161,2017-04-23,라리가,엘 클라시코,레알 마드리드,바르셀로나,2,3,,#ffffff/#000000,#a50044/#ffed00,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=458756 
+m162,2018-10-28,라리가,엘 클라시코,바르셀로나,레알 마드리드,5,1,,#a50044/#ffed00,#ffffff/#000000,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=521827 
+m163,2022-10-16,라리가,엘 클라시코,레알 마드리드,바르셀로나,3,1,,#ffffff/#000000,#a50044/#ffed00,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=643856 
+m164,2024-04-21,라리가,엘 클라시코,레알 마드리드,바르셀로나,3,2,,#ffffff/#000000,#a50044/#ffed00,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=674330 
+m165,2024-10-26,라리가,엘 클라시코,레알 마드리드,바르셀로나,0,4,,#ffffff/#000000,#a50044/#ffed00,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=704766 
+m166,2025-03-16,라리가,정규리그,아틀레티코,바르셀로나,2,4,,#cb3524/#ffffff,#a50044/#ffed00,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=704930 
+m167,2025-05-11,라리가,엘 클라시코,바르셀로나,레알 마드리드,4,3,,#a50044/#ffed00,#ffffff/#000000,https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/summary?event=705002 
