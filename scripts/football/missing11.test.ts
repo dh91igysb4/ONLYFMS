@@ -124,6 +124,19 @@ describe('missing-11 변환', () => {
     expect(draft.matches.length).toBe(2)
   })
 
+  it('excluded: 한 팀 11줄 전체면 허용, unverified로 안 센다, playable false', () => {
+    const r = run((i) => { rowsOf(i, 'm002', 'away').forEach((x) => { x.status = 'excluded' }) })
+    expect(r.errors).toEqual([])
+    expect(r.unverified).toEqual([])
+    const m = r.matches.find((x) => x.id === 'm002')!
+    expect(m.away.playable).toBe(false)
+    expect(m.home.playable).toBe(true)
+  })
+  it('excluded가 일부 줄만이면 오류', () => hasError((i) => { rowsOf(i, 'm002', 'away')[2].status = 'excluded' }, 'excluded'))
+  it('한 경기 양 팀 모두 excluded면 오류', () => hasError((i) => {
+    for (const s of ['home', 'away']) rowsOf(i, 'm002', s).forEach((x) => { x.status = 'excluded' })
+  }, '양 팀'))
+
   it('경기 수 검사는 opts.expect가 있을 때만', () => {
     expect(run(() => {}).errors).toEqual([])
     const r = run(() => {}, { draft: false, expect: 200 })

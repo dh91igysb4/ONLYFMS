@@ -49,3 +49,4 @@
 `player_qid,nation_id,note`. 위키데이터 국적에 국기가 없는 선수(카탈루냐·갈리시아·세르비아 몬테네그로 등)의 클럽 경기 힌트 국적을 빌드에서만 덮어쓴다. `players.csv`는 위키데이터 원본 그대로 두어 재수집해도 유지된다. 파일은 선택이고, 라인업에 없는 QID 줄은 무시된다.
 
 - P3 재확인(2026-12-01): 라리가 m151–153·m155–157·m159·m160·m166 양 팀과 m154 레알, 세리에A m169 로마·파르마를 두 번째 선발 출처(soccer-spain.com·trivela·goal.com·Sky·the42·Wikipedia 경기 문서·DFB·La Nación·laliga.com·asromaultras)와 시즌 스쿼드 표로 대조해 verified. 남은 unverified: m154 마요르카(2006-07 등번호 출처 없음), m168 페루자(번호를 footballsquads.co.uk 1999-00 표로 정정 — 보조 출처가 하나뿐). 정정: m168 페루자 번호 6개(비졸리 2→18, 칼로리 5→6, 에스포지토 7→8, 테데스코 6→10, 올리베 8→4, 알레니체프 10→28).
+- 사용자 결정(2026-12-01): m154 마요르카(원정)는 등번호 출처가 없어 출제에서 제외한다(CSV 11줄은 보존, status `excluded`; 라인업 자체는 확정). m168 페루자(홈)는 footballsquads.co.uk 단일 출처를 사용자가 받아들여 `verified`로 확정.

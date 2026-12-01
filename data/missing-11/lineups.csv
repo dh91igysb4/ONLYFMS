@@ -3376,17 +3376,17 @@ m154,home,4-2-3-1,RAM,Q10520,BECKHAM,David Beckham,23,,,,verified
 m154,home,4-2-3-1,CAM,Q11576,RAUL,Raul,7,1,,,verified
 m154,home,4-2-3-1,LAM,Q58441,ROBINHO,Robinho,10,,,,verified
 m154,home,4-2-3-1,ST,Q45626,V NISTELROOY,Ruud van Nistelrooy,17,,,,verified
-m154,away,4-4-1-1,GK,Q519654,MOYA,Miguel Angel Moya,1,,,,unverified
-m154,away,4-4-1-1,RB,Q304173,HECTOR,Hector,24,,,,unverified
-m154,away,4-4-1-1,RCB,Q643286,BALLESTEROS,Sergio Ballesteros,22,1,,,unverified
-m154,away,4-4-1-1,LCB,Q721149,NUNES,Nunes,16,,,,unverified
-m154,away,4-4-1-1,LB,Q310022,NAVARRO,Fernando Navarro,3,,,,unverified
-m154,away,4-4-1-1,RM,Q937192,VARELA,Fernando Varela,7,,1,,unverified
-m154,away,4-4-1-1,RCM,Q1372018,PEREYRA,Guillermo Pereyra,4,,,,unverified
-m154,away,4-4-1-1,LCM,Q221142,BASINAS,Angelos Basinas,6,,,,unverified
-m154,away,4-4-1-1,LM,Q208087,JONAS,Jonas Gutierrez,23,,,,unverified
-m154,away,4-4-1-1,CAM,Q313143,ARANGO,Juan Arango,18,,,,unverified
-m154,away,4-4-1-1,ST,Q2305996,VICTOR,Victor Casadesus,19,,,,unverified
+m154,away,4-4-1-1,GK,Q519654,MOYA,Miguel Angel Moya,1,,,,excluded
+m154,away,4-4-1-1,RB,Q304173,HECTOR,Hector,24,,,,excluded
+m154,away,4-4-1-1,RCB,Q643286,BALLESTEROS,Sergio Ballesteros,22,1,,,excluded
+m154,away,4-4-1-1,LCB,Q721149,NUNES,Nunes,16,,,,excluded
+m154,away,4-4-1-1,LB,Q310022,NAVARRO,Fernando Navarro,3,,,,excluded
+m154,away,4-4-1-1,RM,Q937192,VARELA,Fernando Varela,7,,1,,excluded
+m154,away,4-4-1-1,RCM,Q1372018,PEREYRA,Guillermo Pereyra,4,,,,excluded
+m154,away,4-4-1-1,LCM,Q221142,BASINAS,Angelos Basinas,6,,,,excluded
+m154,away,4-4-1-1,LM,Q208087,JONAS,Jonas Gutierrez,23,,,,excluded
+m154,away,4-4-1-1,CAM,Q313143,ARANGO,Juan Arango,18,,,,excluded
+m154,away,4-4-1-1,ST,Q2305996,VICTOR,Victor Casadesus,19,,,,excluded
 m155,home,4-4-2,GK,Q11584,CASILLAS,Iker Casillas,1,,,,verified
 m155,home,4-4-2,RB,Q483309,SERGIO RAMOS,Sergio Ramos,4,,1,,verified
 m155,home,4-4-2,RCB,Q102027,CANNAVARO,Fabio Cannavaro,5,,,,verified
@@ -3673,17 +3673,17 @@ m167,away,4-2-3-1,RAM,Q108159340,ARDA GULER,Arda Guler,15,,,,verified
 m167,away,4-2-3-1,CAM,Q66241169,BELLINGHAM,Jude Bellingham,5,,,,verified
 m167,away,4-2-3-1,LAM,Q28973866,VINI JR,Vinicius Junior,7,,,,verified
 m167,away,4-2-3-1,ST,Q21621995,MBAPPE,Kylian Mbappe,9,,3,,verified
-m168,home,3-4-1-2,GK,Q3615853,MAZZANTINI,Andrea Mazzantini,1,,,,unverified
-m168,home,3-4-1-2,RCB,Q1403552,BISOLI,Pierpaolo Bisoli,18,,,,unverified
-m168,home,3-4-1-2,CB,Q1492076,CALORI,Alessandro Calori,6,1,1,,unverified
-m168,home,3-4-1-2,LCB,Q185081,MATERAZZI,Marco Materazzi,23,,,,unverified
-m168,home,3-4-1-2,RWB,Q3851021,ESPOSITO,Massimiliano Esposito,8,,,,unverified
-m168,home,3-4-1-2,RCM,Q736304,TEDESCO,Giovanni Tedesco,10,,,,unverified
-m168,home,3-4-1-2,LCM,Q3932741,OLIVE,Renato Olive,4,,,,unverified
-m168,home,3-4-1-2,LWB,Q3852879,MILANESE,Mauro Milanese,3,,,,unverified
-m168,home,3-4-1-2,CAM,Q526233,ALENICHEV,Dmitri Alenichev,28,,,,unverified
-m168,home,3-4-1-2,RF,Q62244,AMORUSO,Nicola Amoruso,9,,,,unverified
-m168,home,3-4-1-2,LF,Q352297,RAPAIC,Milan Rapaić,11,,,,unverified
+m168,home,3-4-1-2,GK,Q3615853,MAZZANTINI,Andrea Mazzantini,1,,,,verified
+m168,home,3-4-1-2,RCB,Q1403552,BISOLI,Pierpaolo Bisoli,18,,,,verified
+m168,home,3-4-1-2,CB,Q1492076,CALORI,Alessandro Calori,6,1,1,,verified
+m168,home,3-4-1-2,LCB,Q185081,MATERAZZI,Marco Materazzi,23,,,,verified
+m168,home,3-4-1-2,RWB,Q3851021,ESPOSITO,Massimiliano Esposito,8,,,,verified
+m168,home,3-4-1-2,RCM,Q736304,TEDESCO,Giovanni Tedesco,10,,,,verified
+m168,home,3-4-1-2,LCM,Q3932741,OLIVE,Renato Olive,4,,,,verified
+m168,home,3-4-1-2,LWB,Q3852879,MILANESE,Mauro Milanese,3,,,,verified
+m168,home,3-4-1-2,CAM,Q526233,ALENICHEV,Dmitri Alenichev,28,,,,verified
+m168,home,3-4-1-2,RF,Q62244,AMORUSO,Nicola Amoruso,9,,,,verified
+m168,home,3-4-1-2,LF,Q352297,RAPAIC,Milan Rapaić,11,,,,verified
 m168,away,3-4-1-2,GK,Q482955,VAN DER SAR,Edwin van der Sar,1,,,,verified
 m168,away,3-4-1-2,RCB,Q314078,FERRARA,Ciro Ferrara,2,,,,verified
 m168,away,3-4-1-2,CB,Q342484,MONTERO,Paolo Montero,4,,,,verified

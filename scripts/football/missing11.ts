@@ -9,7 +9,7 @@ export const SLOTS = ['GK', 'RB', 'RWB', 'RCB', 'CB', 'LCB', 'LB', 'LWB', 'RDM',
 export type SlotCode = (typeof SLOTS)[number]
 export type Hint = { kind: 'nation'; iso: string; name: string } | { kind: 'club'; name: string }
 export type Player = { slot: SlotCode; shirt: number; shirtName: string; nameKo: string; captain: boolean; goals: number; hint: Hint }
-export type Team = { name: string; formation: string; kit: [shirt: string, number: string]; players: Player[] }
+export type Team = { name: string; formation: string; kit: [shirt: string, number: string]; players: Player[]; playable: boolean }
 export type Match = { id: string; date: string; comp: Comp; stage: string; homeGoals: number; awayGoals: number; note: string; home: Team; away: Team }
 
 /** data.ts 머리에 쓰는 타입 선언(Comp·SlotCode). COMPS·SLOTS에서 만들어 어긋나지 않게 한다 */
@@ -99,7 +99,7 @@ export function buildMatches(
         if (Number.isNaN(g)) errors.push(`${who}: goals는 정수 (${r.goals})`)
         else goalSum += g
         if (r.status === 'unverified') { /* 아래에서 팀 단위로 센다 */ }
-        else if (r.status !== 'verified') errors.push(`${who}: status는 verified/unverified (${r.status})`)
+        else if (r.status !== 'verified' && r.status !== 'excluded') errors.push(`${who}: status는 verified/unverified/excluded (${r.status})`)
         const p = players.get(r.player_qid)
         if (!p) errors.push(`${who}: players.csv에 없음`)
         let hint: Hint
@@ -125,15 +125,21 @@ export function buildMatches(
         })
       }
       if (goalSum > goals) errors.push(`${at}: 선수 골 합 ${goalSum}이 팀 득점 ${goals}보다 큼`)
-      if (rows.some((r) => r.status === 'unverified')) {
+      const excludedRows = rows.filter((r) => r.status === 'excluded').length
+      if (excludedRows > 0 && excludedRows !== rows.length) errors.push(`${at}: excluded는 팀의 모든 줄에 있거나 하나도 없어야 함 (${excludedRows}/${rows.length}줄)`)
+      const playable = excludedRows === 0
+      if (playable && rows.some((r) => r.status === 'unverified')) {
         unverified.push(`${id}-${side}`)
         if (!opts.draft) errors.push(`${at}: unverified (공개 빌드는 0개여야 함)`)
       }
       // GK 먼저, 나머지는 데이터 순서
       built.sort((a, b) => Number(b.slot === 'GK') - Number(a.slot === 'GK'))
-      return { name: m[`${side}_ko`], formation, kit: [kitShirt, kitNumber], players: built }
+      return { name: m[`${side}_ko`], formation, kit: [kitShirt, kitNumber], players: built, playable }
     }
 
+    const home = team('home')
+    const away = team('away')
+    if (!home.playable && !away.playable) errors.push(`${id}: 양 팀 모두 excluded (한 경기에 한 팀만 제외 가능)`)
     matches.push({
       id,
       date: m.date,
@@ -142,8 +148,8 @@ export function buildMatches(
       homeGoals: Number(m.home_goals),
       awayGoals: Number(m.away_goals),
       note: m.note ?? '',
-      home: team('home'),
-      away: team('away'),
+      home,
+      away,
     })
   }
   if (opts.expect !== undefined && input.matches.length !== opts.expect) {

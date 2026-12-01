@@ -180,4 +180,18 @@ describe('missing-11 pickPuzzle', () => {
     const sides = new Set([0.1, 0.9].map((r) => logic.pickPuzzle(() => r, {}).side))
     expect(sides.size).toBe(2)
   })
+  test.skipIf(MATCHES.length === 0)('excluded(playable false) 쪽은 절대 뽑히지 않고 반대쪽은 뽑힌다', () => {
+    const bad = MATCHES.flatMap((m) => (['home', 'away'] as const).filter((s) => !m[s].playable).map((s) => `${m.id}-${s}`))
+    const good = MATCHES.flatMap((m) => (['home', 'away'] as const).filter((s) => m[s].playable).map((s) => `${m.id}-${s}`))
+    expect(bad).toContain('m154-away')
+    expect(good).toContain('m154-home')
+    const seen = new Set<string>()
+    for (let i = 0; i < 4000; i++) {
+      for (const options of [{} as Record<string, string>, { competition: 'league' }]) seen.add(logic.pickPuzzle(() => i / 4000, options).key)
+    }
+    for (const k of bad) expect(seen.has(k)).toBe(false)
+    expect(seen.has('m154-home')).toBe(true)
+    // rng 한 번만 쓰는 균등 선택: 모든 playable 쌍이 나온다
+    expect(seen.size).toBe(good.length)
+  })
 })

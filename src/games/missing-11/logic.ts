@@ -81,10 +81,10 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
 
   pickPuzzle(rng, options) {
     const comps = COMP_GROUPS[options.competition ?? 'all']
-    let pool = comps ? MATCHES.filter((m) => comps.includes(m.comp)) : MATCHES
-    if (pool.length === 0) pool = MATCHES
-    const m = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]
-    const side: 'home' | 'away' = rng() < 0.5 ? 'home' : 'away'
+    const pairs = (ms: Match[]) => ms.flatMap((m) => (['home', 'away'] as const).filter((side) => m[side].playable).map((side) => ({ m, side })))
+    let pool = pairs(comps ? MATCHES.filter((m) => comps.includes(m.comp)) : MATCHES)
+    if (pool.length === 0) pool = pairs(MATCHES)
+    const { m, side } = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]
     const { home, away, ...rest } = m
     const team = side === 'home' ? home : away
     return {
