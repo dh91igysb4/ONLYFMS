@@ -271,3 +271,10 @@
 - Théo Hernández HERNANDEZ → **THEO**: m177 m179 m180 m220 (classicfootballshirts AC 밀란 2021-22 THEO, 수집 묶음 E). m227(2024-25)도 THEO.
 - Kasper Schmeichel SCHMEICEL(오타) → **SCHMEICHEL**: m236 m237.
 - Pau Torres TORRES → **PAU**: m244 (같은 시즌 빌라 m225·m231과 통일).
+
+## 유명 선수 200경기 추가 때 통일한 것 (2026-12-02)
+- Bernardo Silva 모나코 2016-17 SILVA → **BERNARDO**: m378 m379 (m450 BERNARDO 판매 근거와 통일)
+- Thiago Silva·David Luiz PSG 2015-16 → **T SILVA**·**DAVID LUIZ**: m449 (m194와 통일)
+- Pablo Ibáñez 스페인 2006 IBANEZ → **PABLO**: m264 (m271과 통일), David Villa 스페인 2006 → **DAVID VILLA**: m271
+- Mbia 마르세유 2009-10 → **M'BIA**: m446 (m192와 통일)
+- Iceland Gylfi/Ragnar Sigurðsson → G SIGURDSSON / R SIGURDSSON: m050 m341 (m296 근거와 통일)

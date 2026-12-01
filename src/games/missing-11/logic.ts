@@ -93,7 +93,7 @@ function finished(s: State): boolean {
 }
 
 export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
-  version: 2,
+  version: 3,
 
   pickPuzzle(rng, options) {
     const pool = selectPool(MATCHES, options)

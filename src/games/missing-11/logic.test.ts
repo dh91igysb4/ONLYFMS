@@ -177,7 +177,7 @@ describe('missing-11 pickPuzzle', () => {
     expect(logic.pickPuzzle(() => 0.5, { competition: 'nope' }).players).toHaveLength(11)
   })
   test.skipIf(MATCHES.length === 0)('home/away 모두 나올 수 있다', () => {
-    const sides = new Set([0.1, 0.9].map((r) => logic.pickPuzzle(() => r, {}).side))
+    const sides = new Set(Array.from({ length: 50 }, (_, i) => logic.pickPuzzle(() => i / 50, {}).side))
     expect(sides.size).toBe(2)
   })
   test.skipIf(MATCHES.length === 0)('excluded(playable false) 쪽은 절대 뽑히지 않고 반대쪽은 뽑힌다', () => {
@@ -197,7 +197,7 @@ describe('missing-11 pickPuzzle', () => {
 })
 
 describe('missing-11 난이도 옵션', () => {
-  test('logic.version 2', () => expect(logic.version).toBe(2))
+  test('logic.version 3', () => expect(logic.version).toBe(3))
 
   const keysOf = (pred: (m: Match, s: 'home' | 'away') => boolean) =>
     MATCHES.flatMap((m) => (['home', 'away'] as const).filter((s) => m[s].playable && pred(m, s)).map((s) => `${m.id}-${s}`))
