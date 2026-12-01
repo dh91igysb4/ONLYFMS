@@ -4,11 +4,12 @@
 // 게임은 내용을 모른다: 바이트만 나른다. 직접 연결은 재전송이 없고 대체 경로는 최신 것만 남기므로,
 // 꼭 닿아야 하는 드문 메시지는 게임이 urgent로 되풀이해 보낸다.
 
+import { currentIce } from './ice.ts'
+
 /** 이 안에 DataChannel이 안 열리면 대체 경로 */
 export const CONNECT_TIMEOUT_MS = 4000
 /** 대체 경로 보내기 상한(초당). Supabase 무료 한도 초당 100건(낚시 80건)을 넘지 않게 */
 export const RELAY_HZ = 10
-const ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }]
 /** 주소 모으기를 기다리는 최대 시간(ms). 넘으면 모은 데까지 보낸다 */
 const GATHER_MAX_MS = 2000
 const log = (...a: unknown[]) => console.info('duel rtc:', ...a)
@@ -96,8 +97,9 @@ function fromB64(s: string): ArrayBuffer {
   return out.buffer
 }
 
+// ICE 서버: turn 함수가 준 TURN 자격이 있으면 그것, 없으면 STUN만(ice.ts). 연결을 만들 때마다 지금 값을 읽는다
 const defaultRtc = () =>
-  new RTCPeerConnection({ iceServers: ICE_SERVERS }) as unknown as RTCPeerConnectionLike
+  new RTCPeerConnection({ iceServers: currentIce() }) as unknown as RTCPeerConnectionLike
 
 export function openLink(opts: LinkOpts): RealtimeLink {
   const { mySeat, channel } = opts

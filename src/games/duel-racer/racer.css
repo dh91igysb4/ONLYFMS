@@ -322,3 +322,30 @@
 }
 .dr-touch .dr-item { top: 8px; }
 @keyframes dr-item-blink { 50% { opacity: 0.4; } }
+.dr-item-cat { top: 112px; color: var(--lime); }
+.dr-item-invert {
+  position: absolute; left: 50%; top: 30%; transform: translateX(-50%); margin: 0; pointer-events: none;
+  font-size: 20px; font-weight: 900; color: var(--lose-text); text-shadow: var(--dr-shadow);
+}
+/* 갈매기: 화면 가운데 70%를 가린다(아이템전 설계 §4.1) */
+.dr-item-blind {
+  position: absolute; left: 15%; top: 15%; width: 70%; height: 70%; pointer-events: none; display: grid; place-items: center;
+  border-radius: 40%; background: radial-gradient(circle, var(--panel) 0 55%, transparent 75%); opacity: 0.94;
+}
+.dr-item-blind > span { font-size: 28px; font-weight: 900; color: var(--muted); }
+
+/* 아이템 칸 2개(2026-12-01): 앞 칸이 크고 먼저 쓴다 */
+.dr-item { gap: 8px; min-width: 0; padding: 6px 10px; }
+.dr-slot {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px;
+  background: var(--dr-hair); border: 1px solid var(--dr-hair);
+}
+.dr-slot-big { width: 54px; height: 54px; border: 2px solid var(--lime); }
+.dr-slot-empty { width: 40%; height: 40%; border-radius: 50%; border: 2px dashed var(--muted); opacity: 0.6; }
+.dr-slot-spin { animation: dr-item-blink 0.15s steps(2) infinite; }
+.dr-slot-uses {
+  position: absolute; right: 2px; bottom: 0; font-size: 12px; font-weight: 900; font-variant-numeric: tabular-nums; text-shadow: var(--dr-shadow);
+}
+.dr-slot .dr-item-gauge { position: absolute; left: 6px; right: 6px; bottom: 4px; width: auto; height: 4px; }
+.dr-item-icon { display: block; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35)); }
+.dr-item-gears { display: flex; align-items: center; gap: 3px; margin-left: 4px; font-size: 14px; }

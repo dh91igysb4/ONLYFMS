@@ -18,7 +18,8 @@ import { addRtt, newRtt, rttOf, type Rtt } from './net/rtt.ts'
 import type { Rapier } from './physics/rapier.ts'
 import { advance, COUNTDOWN_TICKS, createRace, disposeRace, snapshot, type Pose, type Race, type RaceSnapshot } from './race.ts'
 import { EVENT_REPEAT, EVENT_REPEAT_MS, ITEM_USES, ROULETTE_SEC, type ItemId } from './items/constants.ts'
-import { createItems, objectViews, onItemPacket, stepItems, visibleBoxes, type ItemSession, type OtherCar } from './items/session.ts'
+import { blastViews, createItems, objectViews, onItemPacket, stepItems, visibleBoxes, type ItemSession, type ObjectView, type OtherCar } from './items/session.ts'
+import { autopilot } from './course/autopilot.ts'
 import type { Effect } from './items/status.ts'
 import type { RacerMode } from './logic.ts'
 import type { Vec3 } from './course/types.ts'
@@ -82,7 +83,7 @@ export type MatchOpts = {
 export type OppView = {
   pose: Pose; prev: Pose; fresh: boolean; speed: number; steer: number; nitro: boolean
   /** 아이템전 상태(받은 state 플래그) */
-  stun: boolean; freeze: boolean; shield: boolean
+  stun: boolean; freeze: boolean; shield: boolean; cat: boolean
 }
 
 export type MatchPhase = 'waiting' | 'countdown' | 'racing' | 'done' | 'version_mismatch'
@@ -219,7 +220,7 @@ function onPacket(s: MatchSession, d: ArrayBuffer, from: number): void {
   }
   if (p.kind === 'state') receiveState(peer.opp, p, s.race.elapsed)
   else if (p.kind === 'finish') peer.finish = p.ticks
-  else if (p.kind === 'spawn' || p.kind === 'hit') { if (s.items) onItemPacket(s.items, p, s.race.elapsed) }
+  else if (p.kind === 'spawn' || p.kind === 'hit' || p.kind === 'boom') { if (s.items) onItemPacket(s.items, p, s.race.elapsed) }
   else if (p.kind === 'hello') {
     peer.version = p.version
     peer.car = CAR_IDS[p.car] ?? null
@@ -241,7 +242,7 @@ function sendState(s: MatchSession): void {
   s.opts.link.send(encode({
     kind: 'state', tick: s.race.elapsed, pos: st.pos, quat: st.quat, vel: st.vel, yawRate: st.angVel.y,
     nitro: s.race.nitro.burning || (s.items !== null && st.boost),
-    stun: !!it && it.stun > 0, freeze: !!it && it.freeze > 0, shield: !!it && it.shield > 0,
+    stun: !!it && it.stun > 0, freeze: !!it && it.freeze > 0, shield: !!it && it.shield > 0, cat: !!it && it.cat > 0,
   }))
 }
 
@@ -299,8 +300,8 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
     while (race.elapsed < target) {
       for (const p of s.peers.values()) placeIt(s, p)
       updateDraft(s)
-      if (s.items) stepItemTick(s, controls, origin)
-      advance(race, TICK_MS, controls)
+      const c = s.items ? stepItemTick(s, controls, origin) : controls
+      advance(race, TICK_MS, c)
       for (const p of s.peers.values()) resolveContact(p.opp, race.car, race.elapsed)
       if (race.finishTicks !== null) finishRace(s, race.finishTicks, origin + race.elapsed * TICK_MS)
     }
@@ -333,8 +334,11 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
   }
 }
 
-/** 아이템 한 틱: 줍기·사용·맞대기 결과를 차에 걸고, 보낼 이벤트를 쌓는다(아이템전 설계 §5) */
-function stepItemTick(s: MatchSession, controls: Controls, origin: number): void {
+/**
+ * 아이템 한 틱: 줍기·사용·맞대기 결과를 차에 걸고, 보낼 이벤트를 쌓는다(아이템전 설계 §5).
+ * 이번 틱에 쓸 조작을 돌려준다: 로봇고양이 중에는 자동 운전, 리모콘에 걸리면 좌우 반대
+ */
+function stepItemTick(s: MatchSession, controls: Controls, origin: number): Controls {
   const it = s.items!
   const race = s.race
   const st = carState(race.car)
@@ -342,21 +346,36 @@ function stepItemTick(s: MatchSession, controls: Controls, origin: number): void
   const respawned = held && !s.wasHeld
   s.wasHeld = held
   const others: OtherCar[] = []
-  for (const p of s.peers.values()) if (p.view?.fresh) others.push({ seat: p.seat, pos: p.view.pose.pos, shield: p.view.shield })
+  for (const p of s.peers.values()) if (p.view?.fresh) others.push({ seat: p.seat, pos: p.view.pose.pos, shield: p.view.shield, cat: p.view.cat })
   const q = st.quat
   const yaw = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y))
   const opps = [...s.peers.values()].map((p) => ({ seat: p.seat, view: p.view, progress: progressOf(s, p), car: p.car, paint: p.paint, finish: p.finish }))
+  // 로켓 표적(바로 앞 순위)과 드론 표적(1등): 진행도로 고른다. 도착한 사람은 1
+  const snap = snapshot(race)
+  const mine = s.myFinish !== undefined ? 1 : snap.progress
+  let ahead: { seat: number; p: number } | null = null
+  let leader: { seat: number; p: number } | null = null
+  for (const o of opps) {
+    const p = typeof o.finish === 'number' ? 1 : o.progress
+    if (p === null || p <= mine) continue
+    if (!ahead || p < ahead.p) ahead = { seat: o.seat, p }
+    if (!leader || p > leader.p) leader = { seat: o.seat, p }
+  }
   const out = stepItems(it, {
     tick: race.elapsed,
     racing: race.elapsed >= COUNTDOWN_TICKS && race.finishTicks === null && !held,
-    pos: st.pos, yaw, rank: rankOf(s, snapshot(race), opps), field: s.opts.seats,
+    pos: st.pos, yaw, rank: rankOf(s, snap, opps), field: s.opts.seats,
     press: controls.nitro, respawned, others,
+    ahead: ahead?.seat ?? null, leader: leader?.seat ?? null, arc: arcLength(race.course)[race.progressIndex],
   })
   race.lock = out.lock
   race.car.topMul = out.topMul
   if (out.boost > 0) race.car.boostLeft = Math.max(race.car.boostLeft, out.boost)
   const now = origin + race.elapsed * TICK_MS
   for (const p of out.send) s.events.push({ data: encode(p), left: EVENT_REPEAT, next: now })
+  let c = out.cat ? { ...autopilot(race), nitro: controls.nitro } : controls
+  if (out.invert) c = { ...c, steer: -c.steer, yaw: -c.yaw, airX: c.airX === undefined ? undefined : -c.airX }
+  return c
 }
 
 /** 아이템 이벤트를 EVENT_REPEAT번 되풀이해 보낸다(재전송 없는 길이라). 받는 쪽은 id로 중복을 버린다 */
@@ -428,7 +447,7 @@ function placeIt(s: MatchSession, peer: Peer): void {
   const lp = o.latest?.p
   peer.view = {
     pose, prev, fresh: p.fresh, speed, steer, nitro: p.fresh && (lp?.nitro ?? false),
-    stun: p.fresh && !!lp?.stun, freeze: p.fresh && !!lp?.freeze, shield: p.fresh && !!lp?.shield,
+    stun: p.fresh && !!lp?.stun, freeze: p.fresh && !!lp?.freeze, shield: p.fresh && !!lp?.shield, cat: p.fresh && !!lp?.cat,
   }
 }
 
@@ -457,7 +476,8 @@ export type MatchView = {
 
 /** 아이템전 화면: 칸, 룰렛, 기어, 내 상태, 상자·물체 자리 */
 export type ItemsView = {
-  slot: { item: ItemId; uses: number; max: number; gauge: number } | null
+  /** 칸 2개: 앞 칸부터(2026-12-01) */
+  slots: { item: ItemId; uses: number; max: number; gauge: number }[]
   /** 룰렛이 도는 중이면 남은 비율(1 → 0) */
   roulette: number | null
   gears: number
@@ -466,7 +486,12 @@ export type ItemsView = {
   lockLeft: number
   shield: number
   boxes: Vec3[]
-  objects: { id: number; kind: 'banana' | 'ice' | 'bow'; pos: Vec3; yaw: number }[]
+  objects: ObjectView[]
+  blasts: { pos: Vec3; r: number; age: number }[]
+  /** 남은 시간(s): 갈매기 시야 가림, 리모콘 좌우 반전, 로봇고양이 */
+  blind: number
+  invert: number
+  cat: number
 }
 
 function itemsView(s: MatchSession): ItemsView | null {
@@ -475,7 +500,7 @@ function itemsView(s: MatchSession): ItemsView | null {
   const t = s.race.elapsed
   const st = it.status
   return {
-    slot: it.slot ? { item: it.slot.item, uses: it.slot.uses, max: ITEM_USES[it.slot.item] ?? 1, gauge: it.slot.gauge } : null,
+    slots: it.slots.map((x) => ({ item: x.item, uses: x.uses, max: ITEM_USES[x.item] ?? 1, gauge: x.gauge })),
     roulette: it.roulette ? Math.max(0, (it.roulette.until - t) / (ROULETTE_SEC * TICK_HZ)) : null,
     gears: st.gears,
     lock: st.stun > 0 ? 'stun' : st.freeze > 0 ? 'freeze' : null,
@@ -483,6 +508,10 @@ function itemsView(s: MatchSession): ItemsView | null {
     shield: st.shield,
     boxes: visibleBoxes(it, t),
     objects: objectViews(it, t),
+    blasts: blastViews(it),
+    blind: st.blind,
+    invert: st.invert,
+    cat: st.cat,
   }
 }
 

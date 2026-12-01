@@ -259,6 +259,11 @@ export type MultiRoomItem = {
 }
 export type MultiList = { rooms: MultiRoomItem[]; my_room: string | null }
 
+/** 직접 연결용 Cloudflare TURN 임시 자격(Edge Function turn). { ice_servers, expires_at } */
+export async function turnCredentials(): Promise<unknown> {
+  return callFunction('turn', {})
+}
+
 export async function multi<T = MultiRoomView>(body: Record<string, unknown>): Promise<T> {
   return (await callFunction('multi', body)) as T
 }

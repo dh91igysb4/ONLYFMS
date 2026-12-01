@@ -1,13 +1,17 @@
 // 아이템 뽑기(아이템전 설계 §4.3): 순위 칸별 표, 같은 입력이면 같은 결과
 import { expect, test } from 'vitest'
-import { P1_ITEMS } from './constants.ts'
+import { ITEM_IDS } from './constants.ts'
 import { bucketOf, rollItem, ROLL_TABLE } from './roll.ts'
 
-test('every column of the table sums to 100 and only uses phase-1 items', () => {
-  for (const col of Object.values(ROLL_TABLE)) {
-    expect(Object.values(col).reduce((a, b) => a + (b ?? 0), 0)).toBe(100)
-    for (const id of Object.keys(col)) expect(P1_ITEMS as readonly string[]).toContain(id)
-  }
+test('every column of the table sums to 100; every item appears somewhere', () => {
+  for (const col of Object.values(ROLL_TABLE)) expect(Object.values(col).reduce((a, b) => a + (b ?? 0), 0)).toBe(100)
+  const all = new Set(Object.values(ROLL_TABLE).flatMap((c) => Object.keys(c)))
+  for (const id of ITEM_IDS) expect(all.has(id)).toBe(true)
+})
+
+test('cat and drone only for the back of the field; gull and remote never for the front', () => {
+  for (const k of ['first', 'front', 'mid'] as const) { expect(ROLL_TABLE[k].cat ?? 0).toBe(0); expect(ROLL_TABLE[k].drone ?? 0).toBe(0) }
+  for (const k of ['first', 'front'] as const) { expect(ROLL_TABLE[k].gull ?? 0).toBe(0); expect(ROLL_TABLE[k].remote ?? 0).toBe(0) }
 })
 
 test('gear only in the first-place column', () => {

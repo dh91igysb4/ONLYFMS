@@ -45,6 +45,8 @@ export type Scene3D = {
   labelAt(i: number): { x: number; y: number; dist: number } | null
   /** 아이템전: 다음 draw에 그릴 상자·물체와 차 상태 표시(0 = 나, 1.. = 상대 칸 순서). null이면 숨김 */
   setItems(d: ItemsDraw | null, marks: CarMark[]): void
+  /** 기절 회전 그림: 차 모델만 돌린다(0 = 나, 1.. = 상대 칸). 물리 차체는 그대로 */
+  setSpin(i: number, angle: number): void
   resize(w: number, h: number, dpr: number): void
   dispose(): void
 }
@@ -1020,6 +1022,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const itemsLayer = createItemsLayer(scene, g, m)
   let itemsDraw: ItemsDraw | null = null
   let itemMarks: CarMark[] = []
+  const spins = Array.from({ length: OPP_MAX + 1 }, () => 0)
 
   // ---- 타이어 자국: 뒷바퀴 두 개 자리에 짧은 띠를 이어 붙인다(고리 버퍼, 오래된 것부터 덮어쓴다)
   const SKID_MAX = 900
@@ -1095,12 +1098,13 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     // 드리프트 시작 점프는 그림만(물리 차체는 땅에 붙어 있다): 처음 0.25초 동안 모델만 살짝 떴다 내려앉는다. 그림자는 땅에 남는다
     const hopT = s.drift?.t ?? Infinity
     const hop = hopT < HOP_SEC ? HOP_HEIGHT * Math.sin((Math.PI * hopT) / HOP_SEC) : 0
-    if (mine.model) mine.model.position.y = GROUND_Y + hop
+    if (mine.model) { mine.model.position.y = GROUND_Y + hop; mine.model.rotation.y = spins[0] }
     else mine.placeholder.position.y = hop
     car.updateMatrixWorld()
     skid(myTrack, car, s, dt)
     flameRig(mine, snap.nitro.burning || s.boost === true, s.vel)
     sparkRig(s.drift ?? null, s.vel)
+    slots.forEach((x, i) => { if (x.rig.model) x.rig.model.rotation.y = spins[i + 1] })
     for (const x of slots) {
       if (x.opp.visible) {
         x.opp.updateMatrixWorld()
@@ -1168,6 +1172,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       return { x: (p.x + 1) / 2, y: (1 - p.y) / 2, dist }
     },
     setItems: (d, marks) => { itemsDraw = d; itemMarks = marks },
+    setSpin: (i, angle) => { if (i >= 0 && i < spins.length) spins[i] = angle },
     setCarModel: (id, paint) => setModel(mine, id, paint),
     setOpponentModel: (i, id, paint) => { const x = slots[i]; if (x) setModel(x.rig, id, paint) },
     resize,

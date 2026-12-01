@@ -16,6 +16,7 @@ import { parseStake, stakeProblem } from '../duel/stake.ts'
 import type { ChannelLike } from '../duel/realtime/peer.ts'
 import { meshChannelName, openMesh, type MeshLink } from './realtime/mesh.ts'
 import { useMultiRoom } from './data.ts'
+import { usePrefetchIce } from '../duel/realtime/usePrefetchIce.ts'
 import { optionText } from './MultiHomePage.tsx'
 
 const CLOSED_LINK: MultiLink = { send() {}, onMessage: () => () => {}, status: () => 'closed' }
@@ -94,6 +95,8 @@ function Settings({ v, busy, onSave }: { v: MultiRoomView; busy: boolean; onSave
  */
 export function MultiRoomPage() {
   const { id = '' } = useParams()
+  // 직접 연결용 TURN 자격을 미리 받아 둔다(2026-11-30)
+  usePrefetchIce()
   const navigate = useNavigate()
   const { profile } = useAuth()
   const room = useMultiRoom(id)

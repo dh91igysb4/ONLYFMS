@@ -55,6 +55,33 @@ export const SHIELD_TOUCH_R = 3
 /** 벽 없는 맵에서 탄이 사라지는 도로 가장자리 밖 거리 (m) */
 export const BOLT_EDGE_OUT = 8
 
+// 2단계 아이템
+export const BOMB_SPEED = 30
+export const BOMB_FUSE_SEC = 3
+export const BOMB_R = 7
+export const ORB_SPEED = 25
+export const ORB_UP = 8
+export const ORB_R = 6
+export const GRAVITY = 9.8
+export const ROCKET_SPEED = 65
+/** 로켓이 표적 쪽으로 도는 최대 각속도 (rad/s) */
+export const ROCKET_TURN = 4
+export const ROCKET_LIFE_SEC = 6
+export const ROCKET_R = 6
+/** 로켓이 차에 닿았다고 보는 거리 */
+export const ROCKET_HIT_R = 2.5
+/** 쏜 직후 이 시간은 쏜 사람에게 닿지 않는다 (s) */
+export const OWNER_GRACE_SEC = 0.3
+export const DRONE_SPEED = 75
+export const DRONE_HEIGHT = 3
+export const DRONE_PATH_R = 2.5
+export const DRONE_LIFE_SEC = 15
+export const CAT_SEC = 4
+export const CAT_TOP = 1.4
+export const CAT_TOUCH_R = 3
+export const GULL_SEC = 3
+export const REMOTE_SEC = 4
+
 // 상자·뽑기
 export const ROULETTE_SEC = 2
 export const BOX_GAP = 350

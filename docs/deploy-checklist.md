@@ -623,6 +623,13 @@ DB 변경 없음.
 3. Vercel 배포를 확인하고, 낚시 상점에 "오늘 판 물고기 n마리 · 지금 판매가 x%"가 보이는지, 백골 낚싯대가 448,000 G인지 본다.
 4. 순서가 바뀌어 Vercel이 먼저 뜨면 화면 예상가와 실제 판매가가 잠깐 다를 수 있다(서버가 원본).
 
+## TURN 서버 (`turn` 함수, Cloudflare Realtime TURN)
+직접 연결(WebRTC)이 안 되는 망(휴대폰 통신사 일부, 막힌 와이파이)을 TURN으로 잇는다. 없으면 Supabase 대체 경로로 돈다.
+1. Cloudflare 대시보드 → Realtime → TURN Server에서 키를 만든다. 나오는 Turn Token ID와 API Token을 적어 둔다(API Token은 한 번만 보인다).
+2. 시크릿: `npx supabase@2 secrets set TURN_KEY_ID=… TURN_KEY_API_TOKEN=…`
+3. 배포: `npx supabase@2 functions deploy turn --no-verify-jwt`
+4. 확인: 멀티 방에 들어간 뒤 브라우저 개발자 도구 네트워크 탭에서 `functions/v1/turn`이 200이고 `ice_servers`에 `turn:` 주소가 있으면 된다. 503이면 시크릿을 본다. 무료 1,000GB/월, 넘으면 GB당 $0.05.
+
 ## 마이그레이션이 건너뛰어졌을 때 (`inserted before the last migration`)
 두 사람이 따로 만든 마이그레이션 중 이름이 늦은 쪽이 먼저 운영에 적용되면, 이름이 앞선 파일은 보통의 `db push`가 건너뛴다(2026-11-24 `free_gold_tenth`가 이렇게 빠져 미니게임 골드가 10배로 나갔다).
 1. `npx -y supabase@2 db push --dry-run`에 `Found local migration files to be inserted before the last migration`이 나오면 그 파일을 연다.
