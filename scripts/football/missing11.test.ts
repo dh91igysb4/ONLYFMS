@@ -1,0 +1,110 @@
+// Missing 11 라인업 검사·변환 (missing11.ts)
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { buildMatches, letters } from './missing11.ts'
+import { parseCsv, type Row } from './wikidata.ts'
+
+const fx = (f: string) => parseCsv(readFileSync(`scripts/football/fixtures/missing-11/${f}`, 'utf8'))
+const nations: Row[] = [{ id: 'Q21', name_ko: '잉글랜드', name_en: 'England', iso2: 'gb-eng' }]
+const base = () => {
+  const lineups = fx('lineups.csv')
+  const players: Row[] = lineups.map((l) => ({ id: l.player_qid, name_ko: `${l.shirt_name} 한글`, name_en: l.name_en, nation_id: 'Q21' }))
+  return { matches: fx('matches.csv'), lineups, players, nations, namesKo: [] as Row[] }
+}
+type In = ReturnType<typeof base>
+const run = (edit: (i: In) => void, opts: { draft: boolean; expect?: number } = { draft: false }) => {
+  const i = base()
+  edit(i)
+  return buildMatches(i, opts)
+}
+const rowsOf = (i: In, id: string, side: string) => i.lineups.filter((l) => l.match_id === id && l.side === side)
+const hasError = (edit: (i: In) => void, text: string) => {
+  const r = run(edit)
+  expect(r.errors.join('\n')).toContain(text)
+}
+
+describe('missing-11 변환', () => {
+  it('픽스처 2경기가 Match 2개로 변환된다', () => {
+    const r = run(() => {})
+    expect(r.errors).toEqual([])
+    expect(r.matches.length).toBe(2)
+    for (const m of r.matches) for (const t of [m.home, m.away]) {
+      expect(t.players.length).toBe(11)
+      expect(t.players[0].slot).toBe('GK')
+    }
+    const [club, wc] = r.matches
+    expect(club.comp).toBe('EPL')
+    expect(club.home.players[0].hint).toEqual({ kind: 'nation', iso: 'gb-eng', name: '잉글랜드' })
+    expect(club.home.kit).toEqual(['#cc0000', '#ffffff'])
+    expect(club.home.players.find((p) => p.captain)?.shirt).toBe(10)
+    expect(club.home.players[10].goals).toBe(2)
+    expect(wc.comp).toBe('월드컵')
+    expect(wc.note).toBe('PK 4-2')
+    expect(wc.home.players[0].hint).toEqual({ kind: 'club', name: 'Test FC' })
+    expect(wc.home.players[0].nameKo).toBe('ADAMS 한글')
+  })
+
+  it('nameKo는 names_ko.csv가 players.csv보다 먼저, 둘 다 없으면 빈 문자열', () => {
+    const r = run((i) => {
+      i.namesKo.push({ entity_id: 'Q9001', name_ko: '직접' })
+      i.players[1].name_ko = ''
+    })
+    expect(r.matches[0].home.players[0].nameKo).toBe('직접')
+    expect(r.matches[0].home.players[1].nameKo).toBe('')
+  })
+
+  it('팀 안에서 GK가 먼저 오고 나머지는 데이터 순서', () => {
+    const r = run((i) => {
+      const rows = rowsOf(i, 'm001', 'home')
+      const gk = rows[0]
+      i.lineups.splice(i.lineups.indexOf(gk), 1)
+      i.lineups.splice(i.lineups.indexOf(rows[10]) , 0, gk)
+    })
+    expect(r.errors).toEqual([])
+    expect(r.matches[0].home.players.map((p) => p.shirt)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+  })
+
+  it('11명이 아니면 오류', () => hasError((i) => { i.lineups.splice(i.lineups.indexOf(rowsOf(i, 'm001', 'home')[5]), 1) }, '11명'))
+  it('GK 0명', () => hasError((i) => { rowsOf(i, 'm001', 'home')[0].slot = 'CB' }, 'GK'))
+  it('GK 2명', () => hasError((i) => { rowsOf(i, 'm001', 'home')[1].slot = 'GK' }, 'GK'))
+  it('모르는 slot', () => hasError((i) => { rowsOf(i, 'm001', 'home')[1].slot = 'XX' }, 'slot'))
+  it('팀 안 QID 중복', () => hasError((i) => { const r = rowsOf(i, 'm001', 'home'); r[1].player_qid = r[2].player_qid }, 'QID 중복'))
+  it('등번호 중복', () => hasError((i) => { const r = rowsOf(i, 'm001', 'home'); r[1].shirt = r[2].shirt }, '등번호 중복'))
+  it('등번호 빈칸', () => hasError((i) => { rowsOf(i, 'm001', 'home')[1].shirt = '' }, '등번호'))
+  it('주장 0명', () => hasError((i) => { rowsOf(i, 'm001', 'home').forEach((r) => { r.captain = '' }) }, '주장'))
+  it('주장 2명', () => hasError((i) => { rowsOf(i, 'm001', 'home')[0].captain = '1' }, '주장'))
+  it('shirt_name 소문자', () => hasError((i) => { rowsOf(i, 'm001', 'home')[1].shirt_name = 'Baker' }, 'shirt_name'))
+  it('shirt_name 숫자', () => hasError((i) => { rowsOf(i, 'm001', 'home')[1].shirt_name = 'BAKER2' }, 'shirt_name'))
+  it('shirt_name 악센트', () => hasError((i) => { rowsOf(i, 'm001', 'home')[1].shirt_name = 'BÄKER' }, 'shirt_name'))
+  it('글자 2개 미만', () => hasError((i) => { rowsOf(i, 'm001', 'home')[1].shirt_name = "A-'" }, '2개'))
+  it('팀 골 합이 득점보다 크면 오류', () => hasError((i) => { rowsOf(i, 'm001', 'home')[1].goals = '1' }, '골'))
+  it('월드컵인데 club 빈칸', () => hasError((i) => { rowsOf(i, 'm002', 'home')[1].club = '' }, 'club'))
+  it('클럽 경기인데 club 있음', () => hasError((i) => { rowsOf(i, 'm001', 'home')[1].club = 'X FC' }, 'club'))
+  it('클럽 경기 선수 국적 없음', () => hasError((i) => { i.players.find((p) => p.id === 'Q9002')!.nation_id = '' }, '국적'))
+  it('players.csv에 없는 QID', () => hasError((i) => { i.players.splice(i.players.findIndex((p) => p.id === 'Q9002'), 1) }, 'players.csv'))
+  it('formation 합 ≠ 10', () => hasError((i) => { rowsOf(i, 'm001', 'home').forEach((r) => { r.formation = '4-4-3' }) }, 'formation'))
+  it('kit 형식', () => hasError((i) => { i.matches[0].home_kit = '#12345/#fff' }, 'kit'))
+
+  it('draft: false면 unverified가 오류, draft: true면 포함하고 목록만', () => {
+    const mark = (i: In) => { rowsOf(i, 'm002', 'away')[3].status = 'unverified' }
+    const strict = run(mark)
+    expect(strict.errors.join('\n')).toContain('unverified')
+    expect(strict.unverified).toEqual(['m002-away'])
+    const draft = run(mark, { draft: true })
+    expect(draft.errors).toEqual([])
+    expect(draft.unverified).toEqual(['m002-away'])
+    expect(draft.matches.length).toBe(2)
+  })
+
+  it('경기 수 검사는 opts.expect가 있을 때만', () => {
+    expect(run(() => {}).errors).toEqual([])
+    const r = run(() => {}, { draft: false, expect: 200 })
+    expect(r.errors.join('\n')).toContain('200')
+  })
+
+  it('letters', () => {
+    expect(letters("O'SHEA")).toBe('OSHEA')
+    expect(letters('VAN DIJK')).toBe('VANDIJK')
+    expect(letters('ALEXANDER-ARNOLD')).toBe('ALEXANDERARNOLD')
+  })
+})
