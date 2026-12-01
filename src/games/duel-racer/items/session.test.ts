@@ -1,12 +1,13 @@
 // 아이템 세션(아이템전 설계 §4·§5): 줍기·룰렛·사용·맞대기·받은 패킷
 import { expect, test } from 'vitest'
 import { TICK_HZ } from '../constants.ts'
-import { getCourse } from '../course/index.ts'
+import { arcLength, getCourse } from '../course/index.ts'
 import { tangentAt } from '../course/road.ts'
 import type { Vec3 } from '../course/types.ts'
 import { BANANA_MAX, BLUE_SEC, GEAR_PER_USE, ROULETTE_SEC, SHIELD_TOP, type ItemId } from './constants.ts'
 import { createItems, onItemPacket, stepItems, visibleBoxes, type ItemCtx, type ItemSession } from './session.ts'
 import { itemRandom } from './roll.ts'
+import { lobPos, makeLob } from './sim.ts'
 
 const course = getCourse('neon-1')
 const row = () => createItems({ seed: 1, seat: 0, course }).rows[0]
@@ -186,4 +187,142 @@ test('stunned: cannot use items; respawn costs gears; nothing happens before the
   const pre = createItems({ seed: 0, seat: 0, course })
   stepItems(pre, ctx({ racing: false, pos: row().boxes[0] }))
   expect(pre.roulette).toBeNull()
+})
+
+// 2단계(설계 §4.2)
+const spawnP = (id: number, item: ItemId, tick: number, pos: Vec3, yaw = 0, target: number | null = null) =>
+  ({ kind: 'spawn' as const, id, item, tick, pos, yaw, target })
+
+test('bomb: thrown, then the next press blows it up where it is; I am hit too if close', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  holding(s, 'bomb')
+  const i = 60
+  const pos = course.centerline[i]
+  const yaw = yawAt(i)
+  const o1 = stepItems(s, ctx({ pos, yaw, press: true, tick: 1000 }))
+  expect(o1.send.map((p) => p.kind)).toEqual(['spawn'])
+  expect(s.slot).toBeNull()
+  stepItems(s, ctx({ pos, yaw, tick: 1001 }))
+  // 0.1초 뒤 터뜨림: 폭탄은 아직 3m 남짓, 반경 안이라 나도 기절
+  const o2 = stepItems(s, ctx({ pos, yaw, press: true, tick: 1006 }))
+  expect(o2.send.map((p) => p.kind)).toContain('boom')
+  expect(o2.lock).toBe('stun')
+  expect(s.objects.size).toBe(0)
+})
+
+test('bomb left alone blows at the fuse on every screen; someone far away is safe', () => {
+  const s = createItems({ seed: 0, seat: 1, course })
+  const i = 60
+  onItemPacket(s, spawnP(0x20001, 'bomb', 1000, course.centerline[i], yawAt(i)), 1000)
+  const fuse = 1000 + 3 * TICK_HZ
+  const safe = stepItems(s, ctx({ pos: far, tick: fuse }))
+  expect(safe.lock).toBeNull()
+  expect(s.objects.size).toBe(0)
+  const v = createItems({ seed: 0, seat: 1, course })
+  onItemPacket(v, spawnP(0x20001, 'bomb', 1000, course.centerline[i], yawAt(i)), 1000)
+  // 폭탄이 심지가 다 탈 때 있는 자리 근처에 있으면 기절
+  const at = lobPos(makeLob(course, { id: 1, kind: 'bomb', owner: 2, tick: 1000, pos: course.centerline[i], yaw: yawAt(i) }), fuse)!
+  let lock = null
+  for (let t = 1000; t <= fuse && !lock; t++) lock = stepItems(v, ctx({ pos: at, tick: t })).lock
+  expect(lock).toBe('stun')
+})
+
+test('a boom from another screen stuns me only inside its radius, and only once', () => {
+  const s = createItems({ seed: 0, seat: 1, course })
+  onItemPacket(s, { kind: 'boom', id: 0x30009, pos: { x: 0, y: 0, z: 0 } }, 1000)
+  expect(stepItems(s, ctx({ pos: { x: 4, y: 0, z: 0 }, tick: 1001 })).lock).toBe('stun')
+  const t = createItems({ seed: 0, seat: 1, course })
+  onItemPacket(t, { kind: 'boom', id: 0x30009, pos: { x: 0, y: 0, z: 0 } }, 1000)
+  onItemPacket(t, { kind: 'boom', id: 0x30009, pos: { x: 0, y: 0, z: 0 } }, 1000)
+  expect(t.booms).toHaveLength(1)
+  const u = createItems({ seed: 0, seat: 1, course })
+  onItemPacket(u, { kind: 'boom', id: 0x30009, pos: { x: 0, y: 0, z: 0 } }, 1000)
+  expect(stepItems(u, ctx({ pos: { x: 30, y: 0, z: 0 }, tick: 1001 })).lock).toBeNull()
+})
+
+test('orb: three throws, each lands and blows', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  holding(s, 'orb', 3)
+  const i = 60
+  let sent = 0
+  for (let k = 0; k < 3; k++) {
+    sent += stepItems(s, ctx({ pos: course.centerline[i], yaw: yawAt(i), press: true, tick: 1000 + k * 30 })).send.length
+    stepItems(s, ctx({ pos: course.centerline[i], yaw: yawAt(i), tick: 1001 + k * 30 }))
+  }
+  expect(sent).toBe(3)
+  expect(s.slot).toBeNull()
+  run(s, { pos: far, tick: 1100 }, 5 * TICK_HZ)
+  expect(s.objects.size).toBe(0)
+})
+
+test('rocket homes onto me (its target) and blows at my car, telling the others', () => {
+  const s = createItems({ seed: 0, seat: 2, course })
+  const me = { x: 30, y: 0, z: 40 }
+  onItemPacket(s, spawnP(0x10001, 'rocket', 1000, { x: 0, y: 0, z: 0 }, 0, 2), 1000)
+  let got = null
+  let sent: string[] = []
+  for (let t = 1001; t < 1000 + 3 * TICK_HZ && !got; t++) {
+    const o = stepItems(s, ctx({ pos: me, tick: t }))
+    got = o.lock
+    sent = o.send.map((p) => p.kind)
+  }
+  expect(got).toBe('stun')
+  expect(sent).toContain('boom')
+})
+
+test('using a rocket in first place fires straight (no target); a drone in first place just vanishes', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  holding(s, 'rocket')
+  const o = stepItems(s, ctx({ press: true, ahead: null }))
+  expect(o.send[0]).toMatchObject({ kind: 'spawn', item: 'rocket', target: null })
+  holding(s, 'drone')
+  stepItems(s, ctx({ tick: 1001 }))
+  const d = stepItems(s, ctx({ press: true, tick: 1002, leader: null }))
+  expect(d.send).toEqual([])
+  expect(s.slot).toBeNull()
+})
+
+test('drone: hits cars on its path once, and the leader when it reaches them (shield blocks)', () => {
+  const i = 40
+  const p0 = course.centerline[i]
+  const path = createItems({ seed: 0, seat: 1, course })
+  onItemPacket(path, spawnP(0x30001, 'drone', 1000, p0, 0, 0), 1000)
+  const outs = run(path, { pos: course.centerline[i + 15], tick: 1000, arc: 0 }, 2 * TICK_HZ)
+  expect(outs.filter((o) => o.send.some((p) => p.kind === 'hit')).length).toBe(1)
+  const leader = createItems({ seed: 0, seat: 0, course })
+  onItemPacket(leader, spawnP(0x30001, 'drone', 1000, p0, 0, 0), 1000)
+  let lock = null
+  const myArc = arcLength(course)[i + 30]
+  for (let t = 1000; t < 1000 + 5 * TICK_HZ && !lock; t++) lock = stepItems(leader, ctx({ pos: far, tick: t, arc: myArc })).lock
+  expect(lock).toBe('stun')
+  const shielded = createItems({ seed: 0, seat: 0, course })
+  shielded.status.shield = 99
+  onItemPacket(shielded, spawnP(0x30001, 'drone', 1000, p0, 0, 0), 1000)
+  for (let t = 1000; t < 1000 + 5 * TICK_HZ; t++) expect(stepItems(shielded, ctx({ pos: far, tick: t, arc: myArc })).lock).toBeNull()
+})
+
+test('gull and remote hit everyone but the user; robot cat makes me fast, invincible, and dangerous to touch', () => {
+  const a = createItems({ seed: 0, seat: 0, course })
+  holding(a, 'gull')
+  const [p] = stepItems(a, ctx({ press: true })).send
+  expect(a.status.blind).toBe(0)
+  const b = createItems({ seed: 0, seat: 1, course })
+  onItemPacket(b, p as Parameters<typeof onItemPacket>[1], 1001)
+  expect(b.status.blind).toBeGreaterThan(0)
+  holding(a, 'remote')
+  stepItems(a, ctx({ tick: 1001 }))
+  const [q] = stepItems(a, ctx({ press: true, tick: 1002 })).send
+  onItemPacket(b, q as Parameters<typeof onItemPacket>[1], 1003)
+  expect(stepItems(b, ctx({ tick: 1004 })).invert).toBe(true)
+  expect(stepItems(a, ctx({ tick: 1005 })).invert).toBe(false)
+
+  const cat = createItems({ seed: 0, seat: 0, course })
+  holding(cat, 'cat')
+  const o = stepItems(cat, ctx({ press: true }))
+  expect(o.cat).toBe(true)
+  expect(o.topMul).toBeCloseTo(1.4)
+  onItemPacket(cat, spawnP(0x20002, 'banana', 900, { x: 0, y: 0, z: 0 }), 1001)
+  expect(stepItems(cat, ctx({ pos: { x: 0, y: 0, z: 0 }, tick: 1002 })).lock).toBeNull()
+  const victim = createItems({ seed: 0, seat: 1, course })
+  expect(stepItems(victim, ctx({ pos: { x: 0, y: 0, z: 0 }, others: [{ seat: 0, pos: { x: 2, y: 0, z: 0 }, shield: false, cat: true }] })).lock).toBe('stun')
 })
