@@ -17,6 +17,8 @@ import { manifest as neonRiderManifest } from './neon-rider/manifest.ts'
 import { logic as neonRiderLogic } from './neon-rider/logic.ts'
 import { manifest as careerQuizManifest } from './career-quiz/manifest.ts'
 import { logic as careerQuizLogic } from './career-quiz/logic.ts'
+import { manifest as missing11Manifest } from './missing-11/manifest.ts'
+import { logic as missing11Logic } from './missing-11/logic.ts'
 import { manifest as duelRacerManifest } from './duel-racer/manifest.ts'
 import { logic as duelRacerLogic } from './duel-racer/logic.ts'
 
@@ -28,6 +30,7 @@ export const games: GameModule[] = [
   { manifest: sneakExamManifest, logic: sneakExamLogic },
   { manifest: neonRiderManifest, logic: neonRiderLogic },
   { manifest: careerQuizManifest, logic: careerQuizLogic },
+  { manifest: missing11Manifest, logic: missing11Logic },
 ]
 
 export function getGame(id: string): GameModule | undefined {
