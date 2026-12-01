@@ -417,3 +417,421 @@ m019,away,4-2-3-1,RW,Q926353,PEREZ,Enzo Pérez,8,,,Benfica,verified
 m019,away,4-2-3-1,CAM,Q615,MESSI,Lionel Messi,10,1,,Barcelona,verified
 m019,away,4-2-3-1,LW,Q275415,LAVEZZI,Ezequiel Lavezzi,22,,,Paris Saint-Germain,verified
 m019,away,4-2-3-1,ST,Q483846,HIGUAIN,Gonzalo Higuaín,9,,,Napoli,verified
+m020,home,4-2-3-1,GK,Q294980,PATRICIO,Rui Patrício,1,,,Sporting CP,verified
+m020,home,4-2-3-1,RB,Q481330,CEDRIC,Cédric,21,,,Southampton,verified
+m020,home,4-2-3-1,RCB,Q485697,PEPE,Pepe,3,,,Beşiktaş,verified
+m020,home,4-2-3-1,LCB,Q2736254,FONTE,José Fonte,6,,,Dalian Yifang,verified
+m020,home,4-2-3-1,LB,Q4241680,GUERREIRO,Raphaël Guerreiro,5,,,Borussia Dortmund,verified
+m020,home,4-2-3-1,RCM,Q304416,CARVALHO,William Carvalho,14,,,Sporting CP,verified
+m020,home,4-2-3-1,LCM,Q222151,MOUTINHO,João Moutinho,8,,,Monaco,verified
+m020,home,4-2-3-1,RW,Q15521306,SILVA,Bernardo Silva,11,,,Manchester City,verified
+m020,home,4-2-3-1,CAM,Q16729477,GUEDES,Gonçalo Guedes,17,,,Valencia,verified
+m020,home,4-2-3-1,LW,Q4979316,FERNANDES,Bruno Fernandes,16,,,Sporting CP,verified
+m020,home,4-2-3-1,CF,Q11571,RONALDO,Cristiano Ronaldo,7,1,3,Real Madrid,verified
+m020,away,4-2-3-1,GK,Q150268,DE GEA,David de Gea,1,,,Manchester United,verified
+m020,away,4-2-3-1,RB,Q503137,NACHO,Nacho,4,,1,Real Madrid,verified
+m020,away,4-2-3-1,RCB,Q17507,PIQUE,Gerard Piqué,3,,,Barcelona,verified
+m020,away,4-2-3-1,LCB,Q483309,RAMOS,Sergio Ramos,15,1,,Real Madrid,verified
+m020,away,4-2-3-1,LB,Q187159,ALBA,Jordi Alba,18,,,Barcelona,verified
+m020,away,4-2-3-1,RCM,Q49704,BUSQUETS,Sergio Busquets,5,,,Barcelona,verified
+m020,away,4-2-3-1,LCM,Q276091,KOKE,Koke,8,,,Atlético Madrid,verified
+m020,away,4-2-3-1,RW,Q161069,SILVA,David Silva,21,,,Manchester City,verified
+m020,away,4-2-3-1,CAM,Q80892,ISCO,Isco,22,,,Real Madrid,verified
+m020,away,4-2-3-1,LW,Q43729,INIESTA,Andrés Iniesta,6,,,Barcelona,verified
+m020,away,4-2-3-1,CF,Q459707,COSTA,Diego Costa,19,,2,Atlético Madrid,verified
+m021,home,4-4-2,GK,Q15622446,JO,Jo Hyeon-woo,23,,,Daegu FC,verified
+m021,home,4-4-2,RB,Q6515614,LEE,Lee Yong,2,,,Jeonbuk Hyundai Motors,verified
+m021,home,4-4-2,RCB,Q8061211,YUN,Yun Young-sun,5,,,Seongnam FC,verified
+m021,home,4-4-2,LCB,Q168530,KIM,Kim Young-gwon,19,,1,Guangzhou Evergrande,verified
+m021,home,4-4-2,LB,Q497837,HONG,Hong Chul,14,,,Sangju Sangmu,verified
+m021,home,4-4-2,RM,Q16234741,LEE,Lee Jae-sung,17,,,Jeonbuk Hyundai Motors,verified
+m021,home,4-4-2,RCM,Q180941,JUNG,Jung Woo-young,15,,,Vissel Kobe,verified
+m021,home,4-4-2,LCM,Q168448,JANG,Jang Hyun-soo,20,,,FC Tokyo,verified
+m021,home,4-4-2,LM,Q16235005,MOON,Moon Seon-min,18,,,Incheon United,verified
+m021,home,4-4-2,RF,Q348543,KOO,Koo Ja-cheol,13,,,FC Augsburg,verified
+m021,home,4-4-2,LF,Q439722,SON,Son Heung-min,7,1,1,Tottenham Hotspur,verified
+m021,away,4-2-3-1,GK,Q107365,NEUER,Manuel Neuer,1,1,,Bayern Munich,verified
+m021,away,4-2-3-1,RB,Q13865408,KIMMICH,Joshua Kimmich,18,,,Bayern Munich,verified
+m021,away,4-2-3-1,RCB,Q110053,HUMMELS,Mats Hummels,5,,,Bayern Munich,verified
+m021,away,4-2-3-1,LCB,Q13365847,SULE,Niklas Süle,15,,,Bayern Munich,verified
+m021,away,4-2-3-1,LB,Q994561,HECTOR,Jonas Hector,3,,,1. FC Köln,verified
+m021,away,4-2-3-1,RCM,Q54094,KHEDIRA,Sami Khedira,6,,,Juventus,verified
+m021,away,4-2-3-1,LCM,Q131234,KROOS,Toni Kroos,8,,,Real Madrid,verified
+m021,away,4-2-3-1,RW,Q520721,GORETZKA,Leon Goretzka,14,,,Schalke 04,verified
+m021,away,4-2-3-1,CAM,Q83488,OZIL,Mesut Özil,10,,,Arsenal,verified
+m021,away,4-2-3-1,LW,Q152377,REUS,Marco Reus,11,,,Borussia Dortmund,verified
+m021,away,4-2-3-1,CF,Q3529022,WERNER,Timo Werner,9,,,RB Leipzig,verified
+m022,home,4-2-3-1,GK,Q1907,LLORIS,Hugo Lloris,1,1,,Tottenham Hotspur,verified
+m022,home,4-2-3-1,RB,Q19599124,PAVARD,Benjamin Pavard,2,,1,VfB Stuttgart,verified
+m022,home,4-2-3-1,RCB,Q489039,VARANE,Raphaël Varane,4,,,Real Madrid,verified
+m022,home,4-2-3-1,LCB,Q13308,UMTITI,Samuel Umtiti,5,,,Barcelona,verified
+m022,home,4-2-3-1,LB,Q18924954,HERNANDEZ,Lucas Hernandez,21,,,Atlético Madrid,verified
+m022,home,4-2-3-1,RCM,Q16665941,KANTE,N'Golo Kanté,13,,,Chelsea,verified
+m022,home,4-2-3-1,LCM,Q129027,POGBA,Paul Pogba,6,,,Manchester United,verified
+m022,home,4-2-3-1,RW,Q21621995,MBAPPE,Kylian Mbappé,10,,2,Paris Saint-Germain,verified
+m022,home,4-2-3-1,CAM,Q455462,GRIEZMANN,Antoine Griezmann,7,,1,Atlético Madrid,verified
+m022,home,4-2-3-1,LW,Q1921,MATUIDI,Blaise Matuidi,14,,,Juventus,verified
+m022,home,4-2-3-1,CF,Q1911,GIROUD,Olivier Giroud,9,,,Chelsea,verified
+m022,away,4-3-3,GK,Q5484508,ARMANI,Franco Armani,12,,,River Plate,verified
+m022,away,4-3-3,RB,Q1372491,MERCADO,Gabriel Mercado,2,,1,Sevilla,verified
+m022,away,4-3-3,RCB,Q182063,OTAMENDI,Nicolás Otamendi,17,,,Manchester City,verified
+m022,away,4-3-3,LCB,Q507890,ROJO,Marcos Rojo,16,,,Manchester United,verified
+m022,away,4-3-3,LB,Q3876530,TAGLIAFICO,Nicolás Tagliafico,3,,,Ajax,verified
+m022,away,4-3-3,RCM,Q926353,PEREZ,Enzo Pérez,15,,,River Plate,verified
+m022,away,4-3-3,CM,Q161571,MASCHERANO,Javier Mascherano,14,,,Hebei China Fortune,verified
+m022,away,4-3-3,LCM,Q19392,BANEGA,Éver Banega,7,,,Sevilla,verified
+m022,away,4-3-3,RF,Q16553648,PAVON,Cristian Pavón,22,,,Boca Juniors,verified
+m022,away,4-3-3,CF,Q615,MESSI,Lionel Messi,10,1,,Barcelona,verified
+m022,away,4-3-3,LF,Q251683,DI MARIA,Ángel Di María,11,,1,Paris Saint-Germain,verified
+m023,home,3-4-3,GK,Q73360,COURTOIS,Thibaut Courtois,1,,,Chelsea,verified
+m023,home,3-4-3,RCB,Q128840,ALDERWEIRELD,Toby Alderweireld,2,,,Tottenham Hotspur,verified
+m023,home,3-4-3,CB,Q201381,KOMPANY,Vincent Kompany,4,,,Manchester City,verified
+m023,home,3-4-3,LCB,Q313170,VERTONGHEN,Jan Vertonghen,5,,1,Tottenham Hotspur,verified
+m023,home,3-4-3,RM,Q2036160,MEUNIER,Thomas Meunier,15,,,Paris Saint-Germain,verified
+m023,home,3-4-3,RCM,Q357984,DE BRUYNE,Kevin De Bruyne,7,,,Manchester City,verified
+m023,home,3-4-3,LCM,Q151838,WITSEL,Axel Witsel,6,,,Tianjin Quanjian,verified
+m023,home,3-4-3,LM,Q4284482,CARRASCO,Yannick Carrasco,11,,,Dalian Yifang,verified
+m023,home,3-4-3,RF,Q11954,MERTENS,Dries Mertens,14,,,Napoli,verified
+m023,home,3-4-3,CF,Q313316,LUKAKU,Romelu Lukaku,9,,,Manchester United,verified
+m023,home,3-4-3,LF,Q214204,HAZARD,Eden Hazard,10,1,,Chelsea,verified
+m023,away,4-2-3-1,GK,Q310610,KAWASHIMA,Eiji Kawashima,1,,,Metz,verified
+m023,away,4-2-3-1,RB,Q558887,SAKAI,Hiroki Sakai,19,,,Marseille,verified
+m023,away,4-2-3-1,RCB,Q248141,YOSHIDA,Maya Yoshida,22,,,Southampton,verified
+m023,away,4-2-3-1,LCB,Q5530861,SHOJI,Gen Shoji,3,,,Kashima Antlers,verified
+m023,away,4-2-3-1,LB,Q281734,NAGATOMO,Yuto Nagatomo,5,,,Galatasaray,verified
+m023,away,4-2-3-1,RCM,Q164676,HASEBE,Makoto Hasebe,17,1,,Eintracht Frankfurt,verified
+m023,away,4-2-3-1,LCM,Q2011456,SHIBASAKI,Gaku Shibasaki,7,,,Getafe,verified
+m023,away,4-2-3-1,RW,Q982163,HARAGUCHI,Genki Haraguchi,8,,1,Fortuna Düsseldorf,verified
+m023,away,4-2-3-1,CAM,Q154708,KAGAWA,Shinji Kagawa,10,,,Borussia Dortmund,verified
+m023,away,4-2-3-1,LW,Q61886,INUI,Takashi Inui,14,,1,Eibar,verified
+m023,away,4-2-3-1,CF,Q195620,OSAKO,Yuya Osako,15,,,1. FC Köln,verified
+m024,home,4-2-3-1,GK,Q203002,AKINFEEV,Igor Akinfeev,1,1,,CSKA Moscow,verified
+m024,home,4-2-3-1,RB,Q2444565,FERNANDES,Mário Fernandes,2,,1,CSKA Moscow,verified
+m024,home,4-2-3-1,RCB,Q4249487,KUTEPOV,Ilya Kutepov,3,,,Spartak Moscow,verified
+m024,home,4-2-3-1,LCB,Q213980,IGNASHEVICH,Sergei Ignashevich,4,,,CSKA Moscow,verified
+m024,home,4-2-3-1,LB,Q2701361,KUDRYASHOV,Fyodor Kudryashov,13,,,Rubin Kazan,verified
+m024,home,4-2-3-1,RCM,Q116922,ZOBNIN,Roman Zobnin,11,,,Spartak Moscow,verified
+m024,home,4-2-3-1,LCM,Q5210783,KUZYAEV,Daler Kuzyayev,7,,,Zenit Saint Petersburg,verified
+m024,home,4-2-3-1,RW,Q2416149,SAMEDOV,Aleksandr Samedov,19,,,Spartak Moscow,verified
+m024,home,4-2-3-1,CAM,Q15065431,GOLOVIN,Aleksandr Golovin,17,,,CSKA Moscow,verified
+m024,home,4-2-3-1,LW,Q246417,CHERYSHEV,Denis Cheryshev,6,,1,Villarreal,verified
+m024,home,4-2-3-1,CF,Q713439,DZYUBA,Artem Dzyuba,22,,,Arsenal Tula,verified
+m024,away,4-2-3-1,GK,Q358075,SUBASIC,Danijel Subašić,23,,,Monaco,verified
+m024,away,4-2-3-1,RB,Q391628,VRSALJKO,Šime Vrsaljko,2,,,Atlético Madrid,verified
+m024,away,4-2-3-1,RCB,Q349125,LOVREN,Dejan Lovren,6,,,Liverpool,verified
+m024,away,4-2-3-1,LCB,Q314227,VIDA,Domagoj Vida,21,,1,Beşiktaş,verified
+m024,away,4-2-3-1,LB,Q314083,STRINIC,Ivan Strinić,3,,,Sampdoria,verified
+m024,away,4-2-3-1,RCM,Q115453,RAKITIC,Ivan Rakitić,7,,,Barcelona,verified
+m024,away,4-2-3-1,LCM,Q483837,MODRIC,Luka Modrić,10,1,,Real Madrid,verified
+m024,away,4-2-3-1,RW,Q3209607,REBIC,Ante Rebić,18,,,Eintracht Frankfurt,verified
+m024,away,4-2-3-1,CAM,Q502898,KRAMARIC,Andrej Kramarić,9,,1,TSG Hoffenheim,verified
+m024,away,4-2-3-1,LW,Q161054,PERISIC,Ivan Perišić,4,,,Inter Milan,verified
+m024,away,4-2-3-1,CF,Q187171,MANDZUKIC,Mario Mandžukić,17,,,Juventus,verified
+m025,home,4-2-3-1,GK,Q358075,SUBASIC,Danijel Subašić,23,,,Monaco,verified
+m025,home,4-2-3-1,RB,Q391628,VRSALJKO,Šime Vrsaljko,2,,,Atlético Madrid,verified
+m025,home,4-2-3-1,RCB,Q349125,LOVREN,Dejan Lovren,6,,,Liverpool,verified
+m025,home,4-2-3-1,LCB,Q314227,VIDA,Domagoj Vida,21,,,Beşiktaş,verified
+m025,home,4-2-3-1,LB,Q314083,STRINIC,Ivan Strinić,3,,,Sampdoria,verified
+m025,home,4-2-3-1,RCM,Q115453,RAKITIC,Ivan Rakitić,7,,,Barcelona,verified
+m025,home,4-2-3-1,LCM,Q3845710,BROZOVIC,Marcelo Brozović,11,,,Inter Milan,verified
+m025,home,4-2-3-1,RW,Q3209607,REBIC,Ante Rebić,18,,,Eintracht Frankfurt,verified
+m025,home,4-2-3-1,CAM,Q483837,MODRIC,Luka Modrić,10,1,,Real Madrid,verified
+m025,home,4-2-3-1,LW,Q161054,PERISIC,Ivan Perišić,4,,1,Inter Milan,verified
+m025,home,4-2-3-1,CF,Q187171,MANDZUKIC,Mario Mandžukić,17,,1,Juventus,verified
+m025,away,3-1-4-2,GK,Q13014035,PICKFORD,Jordan Pickford,1,,,Everton,verified
+m025,away,3-1-4-2,RCB,Q59108,WALKER,Kyle Walker,2,,,Manchester City,verified
+m025,away,3-1-4-2,CB,Q2025900,STONES,John Stones,5,,,Manchester City,verified
+m025,away,3-1-4-2,LCB,Q165772,MAGUIRE,Harry Maguire,6,,,Leicester City,verified
+m025,away,3-1-4-2,CDM,Q273715,HENDERSON,Jordan Henderson,8,,,Liverpool,verified
+m025,away,3-1-4-2,RM,Q1083432,TRIPPIER,Kieran Trippier,12,,1,Tottenham Hotspur,verified
+m025,away,3-1-4-2,RCM,Q10553748,ALLI,Dele Alli,20,,,Tottenham Hotspur,verified
+m025,away,3-1-4-2,LCM,Q6186603,LINGARD,Jesse Lingard,7,,,Manchester United,verified
+m025,away,3-1-4-2,LM,Q10602,YOUNG,Ashley Young,18,,,Manchester United,verified
+m025,away,3-1-4-2,RF,Q312157,STERLING,Raheem Sterling,10,,,Manchester City,verified
+m025,away,3-1-4-2,LF,Q969725,KANE,Harry Kane,9,1,,Tottenham Hotspur,verified
+m026,home,4-2-3-1,GK,Q1907,LLORIS,Hugo Lloris,1,1,,Tottenham Hotspur,verified
+m026,home,4-2-3-1,RB,Q19599124,PAVARD,Benjamin Pavard,2,,,VfB Stuttgart,verified
+m026,home,4-2-3-1,RCB,Q489039,VARANE,Raphaël Varane,4,,,Real Madrid,verified
+m026,home,4-2-3-1,LCB,Q13308,UMTITI,Samuel Umtiti,5,,,Barcelona,verified
+m026,home,4-2-3-1,LB,Q18924954,HERNANDEZ,Lucas Hernandez,21,,,Atlético Madrid,verified
+m026,home,4-2-3-1,RCM,Q129027,POGBA,Paul Pogba,6,,1,Manchester United,verified
+m026,home,4-2-3-1,LCM,Q16665941,KANTE,N'Golo Kanté,13,,,Chelsea,verified
+m026,home,4-2-3-1,RW,Q21621995,MBAPPE,Kylian Mbappé,10,,1,Paris Saint-Germain,verified
+m026,home,4-2-3-1,CAM,Q455462,GRIEZMANN,Antoine Griezmann,7,,1,Atlético Madrid,verified
+m026,home,4-2-3-1,LW,Q1921,MATUIDI,Blaise Matuidi,14,,,Juventus,verified
+m026,home,4-2-3-1,CF,Q1911,GIROUD,Olivier Giroud,9,,,Chelsea,verified
+m026,away,4-2-3-1,GK,Q358075,SUBASIC,Danijel Subašić,23,,,Monaco,verified
+m026,away,4-2-3-1,RB,Q391628,VRSALJKO,Šime Vrsaljko,2,,,Atlético Madrid,verified
+m026,away,4-2-3-1,RCB,Q349125,LOVREN,Dejan Lovren,6,,,Liverpool,verified
+m026,away,4-2-3-1,LCB,Q314227,VIDA,Domagoj Vida,21,,,Beşiktaş,verified
+m026,away,4-2-3-1,LB,Q314083,STRINIC,Ivan Strinić,3,,,Sampdoria,verified
+m026,away,4-2-3-1,RCM,Q115453,RAKITIC,Ivan Rakitić,7,,,Barcelona,verified
+m026,away,4-2-3-1,LCM,Q3845710,BROZOVIC,Marcelo Brozović,11,,,Inter Milan,verified
+m026,away,4-2-3-1,RW,Q3209607,REBIC,Ante Rebić,18,,,Eintracht Frankfurt,verified
+m026,away,4-2-3-1,CAM,Q483837,MODRIC,Luka Modrić,10,1,,Real Madrid,verified
+m026,away,4-2-3-1,LW,Q161054,PERISIC,Ivan Perišić,4,,1,Inter Milan,verified
+m026,away,4-2-3-1,CF,Q187171,MANDZUKIC,Mario Mandžukić,17,,1,Juventus,verified
+m027,home,4-2-2-2,GK,Q3275904,MARTINEZ,Emiliano Martínez,23,,,Aston Villa,verified
+m027,home,4-2-2-2,RB,Q22082590,MOLINA,Nahuel Molina,26,,,Atlético Madrid,verified
+m027,home,4-2-2-2,RCB,Q28058687,ROMERO,Cristian Romero,13,,,Tottenham Hotspur,verified
+m027,home,4-2-2-2,LCB,Q182063,OTAMENDI,Nicolás Otamendi,19,,,Benfica,verified
+m027,home,4-2-2-2,LB,Q3876530,TAGLIAFICO,Nicolás Tagliafico,3,,,Lyon,verified
+m027,home,4-2-2-2,RCM,Q6110670,DE PAUL,Rodrigo De Paul,7,,,Atlético Madrid,verified
+m027,home,4-2-2-2,LCM,Q630170,PAREDES,Leandro Paredes,5,,,Juventus,verified
+m027,home,4-2-2-2,RW,Q251683,DI MARIA,Ángel Di María,11,,,Juventus,verified
+m027,home,4-2-2-2,LW,Q965846,GOMEZ,Papu Gómez,17,,,Sevilla,verified
+m027,home,4-2-2-2,RF,Q615,MESSI,Lionel Messi,10,1,1,Paris Saint-Germain,verified
+m027,home,4-2-2-2,LF,Q21484126,MARTINEZ,Lautaro Martínez,22,,,Inter Milan,verified
+m027,away,4-1-4-1,GK,Q22677970,AL-OWAIS,Mohammed Al-Owais,21,,,Al-Hilal,verified
+m027,away,4-1-4-1,RB,Q60407856,ABDULHAMID,Saud Abdulhamid,12,,,Al-Hilal,verified
+m027,away,4-1-4-1,RCB,Q45108287,AL-TOMBAKTI,Hassan Al-Tombakti,17,,,Al-Shabab,verified
+m027,away,4-1-4-1,LCB,Q22673980,AL-BULAIHI,Ali Al-Bulaihi,5,,,Al-Hilal,verified
+m027,away,4-1-4-1,LB,Q2888773,AL-SHAHRANI,Yasser Al-Shahrani,13,,,Al-Hilal,verified
+m027,away,4-1-4-1,CDM,Q22947419,AL-MALKI,Abdulellah Al-Malki,8,,,Al-Hilal,verified
+m027,away,4-1-4-1,RM,Q30082508,AL-BURAIKAN,Firas Al-Buraikan,9,,,Al-Fateh,verified
+m027,away,4-1-4-1,RCM,Q7405407,AL-FARAJ,Salman Al-Faraj,7,1,,Al-Hilal,verified
+m027,away,4-1-4-1,LCM,Q22278509,KANNO,Mohamed Kanno,23,,,Al-Hilal,verified
+m027,away,4-1-4-1,LM,Q3945419,AL-DAWSARI,Salem Al-Dawsari,10,,1,Al-Hilal,verified
+m027,away,4-1-4-1,CF,Q7403894,AL-SHEHRI,Saleh Al-Shehri,11,,1,Al-Hilal,verified
+m028,home,4-2-3-1,GK,Q107365,NEUER,Manuel Neuer,1,1,,Bayern Munich,verified
+m028,home,4-2-3-1,RB,Q13365847,SULE,Niklas Süle,15,,,Borussia Dortmund,verified
+m028,home,4-2-3-1,RCB,Q96755,RUDIGER,Antonio Rüdiger,2,,,Real Madrid,verified
+m028,home,4-2-3-1,LCB,Q62015814,SCHLOTTERBECK,Nico Schlotterbeck,23,,,Borussia Dortmund,verified
+m028,home,4-2-3-1,LB,Q28540571,RAUM,David Raum,3,,,RB Leipzig,verified
+m028,home,4-2-3-1,RCM,Q13865408,KIMMICH,Joshua Kimmich,6,,,Bayern Munich,verified
+m028,home,4-2-3-1,LCM,Q161089,GUNDOGAN,İlkay Gündoğan,21,,1,Manchester City,verified
+m028,home,4-2-3-1,RW,Q59490,GNABRY,Serge Gnabry,10,,,Bayern Munich,verified
+m028,home,4-2-3-1,CAM,Q43666,MULLER,Thomas Müller,13,,,Bayern Munich,verified
+m028,home,4-2-3-1,LW,Q96072055,MUSIALA,Jamal Musiala,14,,,Bayern Munich,verified
+m028,home,4-2-3-1,CF,Q27310755,HAVERTZ,Kai Havertz,7,,,Chelsea,verified
+m028,away,4-2-3-1,GK,Q558874,GONDA,Shūichi Gonda,12,,,Shimizu S-Pulse,verified
+m028,away,4-2-3-1,RB,Q558887,SAKAI,Hiroki Sakai,19,,,Urawa Red Diamonds,verified
+m028,away,4-2-3-1,RCB,Q20038711,ITAKURA,Kō Itakura,4,,,Borussia Mönchengladbach,verified
+m028,away,4-2-3-1,LCB,Q248141,YOSHIDA,Maya Yoshida,22,1,,Schalke 04,verified
+m028,away,4-2-3-1,LB,Q281734,NAGATOMO,Yūto Nagatomo,5,,,FC Tokyo,verified
+m028,away,4-2-3-1,RCM,Q10526787,ENDO,Wataru Endo,6,,,VfB Stuttgart,verified
+m028,away,4-2-3-1,LCM,Q27920148,TANAKA,Ao Tanaka,17,,,Fortuna Düsseldorf,verified
+m028,away,4-2-3-1,RW,Q21913126,ITO,Junya Itō,14,,,Reims,verified
+m028,away,4-2-3-1,CAM,Q20039495,KAMADA,Daichi Kamada,15,,,Eintracht Frankfurt,verified
+m028,away,4-2-3-1,LW,Q27067753,KUBO,Takefusa Kubo,11,,,Real Sociedad,verified
+m028,away,4-2-3-1,CF,Q27990906,MAEDA,Daizen Maeda,25,,,Celtic,verified
+m029,home,4-1-2-3,GK,Q6409355,KIM,Kim Seung-gyu,1,,,Al-Shabab,verified
+m029,home,4-1-2-3,RB,Q31146726,KIM,Kim Moon-hwan,15,,,Jeonbuk Hyundai Motors,verified
+m029,home,4-1-2-3,RCB,Q15622824,KWON,Kwon Kyung-won,20,,,Gamba Osaka,verified
+m029,home,4-1-2-3,LCB,Q168530,KIM,Kim Young-gwon,19,,1,Ulsan Hyundai,verified
+m029,home,4-1-2-3,LB,Q492597,KIM,Kim Jin-su,3,,,Jeonbuk Hyundai Motors,verified
+m029,home,4-1-2-3,CDM,Q180941,JUNG,Jung Woo-young,5,,,Al-Sadd,verified
+m029,home,4-1-2-3,RCM,Q19603924,HWANG,Hwang In-beom,6,,,Olympiacos,verified
+m029,home,4-1-2-3,LCM,Q16174734,LEE,Lee Kang-in,18,,,Mallorca,verified
+m029,home,4-1-2-3,RF,Q16234741,LEE,Lee Jae-sung,10,,,Mainz 05,verified
+m029,home,4-1-2-3,CF,Q69696822,CHO,Cho Gue-sung,9,,,Jeonbuk Hyundai Motors,verified
+m029,home,4-1-2-3,LF,Q439722,SON,Son Heung-min,7,1,,Tottenham Hotspur,verified
+m029,away,4-1-2-3,GK,Q26255578,COSTA,Diogo Costa,22,,,Porto,verified
+m029,away,4-1-2-3,RB,Q26255506,DALOT,Diogo Dalot,2,,,Manchester United,verified
+m029,away,4-1-2-3,RCB,Q485697,PEPE,Pepe,3,,,Porto,verified
+m029,away,4-1-2-3,LCB,Q111962649,SILVA,António Silva,24,,,Benfica,verified
+m029,away,4-1-2-3,LB,Q6298063,CANCELO,João Cancelo,20,,,Manchester City,verified
+m029,away,4-1-2-3,CDM,Q17486599,NEVES,Rúben Neves,18,,,Wolverhampton Wanderers,verified
+m029,away,4-1-2-3,RCM,Q96211488,NUNES,Matheus Nunes,23,,,Wolverhampton Wanderers,verified
+m029,away,4-1-2-3,LCM,Q66818509,VITINHA,Vitinha,16,,,Paris Saint-Germain,verified
+m029,away,4-1-2-3,RF,Q14258335,HORTA,Ricardo Horta,21,,1,Braga,verified
+m029,away,4-1-2-3,CF,Q11571,RONALDO,Cristiano Ronaldo,7,1,,Manchester United,verified
+m029,away,4-1-2-3,LF,Q6298271,JOAO MARIO,João Mário,17,,,Benfica,verified
+m030,home,4-1-2-3,GK,Q3571952,BOUNOU,Yassine Bounou,1,,,Sevilla,verified
+m030,home,4-1-2-3,RB,Q26932598,HAKIMI,Achraf Hakimi,2,,,Paris Saint-Germain,verified
+m030,home,4-1-2-3,RCB,Q28856040,EL YAMIQ,Jawad El Yamiq,18,,,Valladolid,verified
+m030,home,4-1-2-3,LCB,Q3440768,SAISS,Romain Saïss,6,1,,Beşiktaş,verified
+m030,home,4-1-2-3,LB,Q80020069,ATTIYAT ALLAH,Yahia Attiyat Allah,25,,,Wydad AC,verified
+m030,home,4-1-2-3,CDM,Q18428483,AMRABAT,Sofyan Amrabat,4,,,Fiorentina,verified
+m030,home,4-1-2-3,RCM,Q108109586,OUNAHI,Azzedine Ounahi,8,,,Angers,verified
+m030,home,4-1-2-3,LCM,Q22003119,AMALLAH,Selim Amallah,15,,,Standard Liège,verified
+m030,home,4-1-2-3,RF,Q327456,ZIYECH,Hakim Ziyech,7,,,Chelsea,verified
+m030,home,4-1-2-3,CF,Q26262219,EN-NESYRI,Youssef En-Nesyri,19,,1,Sevilla,verified
+m030,home,4-1-2-3,LF,Q18637185,BOUFAL,Sofiane Boufal,17,,,Angers,verified
+m030,away,4-1-2-3,GK,Q26255578,COSTA,Diogo Costa,22,,,Porto,verified
+m030,away,4-1-2-3,RB,Q26255506,DALOT,Diogo Dalot,2,,,Manchester United,verified
+m030,away,4-1-2-3,RCB,Q485697,PEPE,Pepe,3,1,,Porto,verified
+m030,away,4-1-2-3,LCB,Q21621168,DIAS,Rúben Dias,4,,,Manchester City,verified
+m030,away,4-1-2-3,LB,Q4241680,GUERREIRO,Raphaël Guerreiro,5,,,Borussia Dortmund,verified
+m030,away,4-1-2-3,CDM,Q17486599,NEVES,Rúben Neves,18,,,Wolverhampton Wanderers,verified
+m030,away,4-1-2-3,RCM,Q15521306,SILVA,Bernardo Silva,10,,,Manchester City,verified
+m030,away,4-1-2-3,LCM,Q3887042,OTAVIO,Otávio,25,,,Porto,verified
+m030,away,4-1-2-3,RF,Q4979316,FERNANDES,Bruno Fernandes,8,,,Manchester United,verified
+m030,away,4-1-2-3,CF,Q60621615,RAMOS,Gonçalo Ramos,26,,,Benfica,verified
+m030,away,4-1-2-3,LF,Q27049064,FELIX,João Félix,11,,,Atlético Madrid,verified
+m031,home,4-1-2-3,GK,Q18207229,LIVAKOVIC,Dominik Livaković,1,,,Dinamo Zagreb,verified
+m031,home,4-1-2-3,RB,Q19968645,JURANOVIC,Josip Juranović,22,,,Celtic,verified
+m031,home,4-1-2-3,RCB,Q349125,LOVREN,Dejan Lovren,6,,,Zenit Saint Petersburg,verified
+m031,home,4-1-2-3,LCB,Q73400656,GVARDIOL,Joško Gvardiol,20,,,RB Leipzig,verified
+m031,home,4-1-2-3,LB,Q20093885,SOSA,Borna Sosa,19,,,VfB Stuttgart,verified
+m031,home,4-1-2-3,CDM,Q3845710,BROZOVIC,Marcelo Brozović,11,,,Inter Milan,verified
+m031,home,4-1-2-3,RCM,Q483837,MODRIC,Luka Modrić,10,1,,Real Madrid,verified
+m031,home,4-1-2-3,LCM,Q701297,KOVACIC,Mateo Kovačić,8,,,Chelsea,verified
+m031,home,4-1-2-3,RF,Q14625183,PASALIC,Mario Pašalić,15,,,Atalanta,verified
+m031,home,4-1-2-3,CF,Q502898,KRAMARIC,Andrej Kramarić,9,,,1899 Hoffenheim,verified
+m031,home,4-1-2-3,LF,Q161054,PERISIC,Ivan Perišić,4,,,Tottenham Hotspur,verified
+m031,away,4-2-3-1,GK,Q18237361,ALISSON,Alisson,1,,,Liverpool,verified
+m031,away,4-2-3-1,RB,Q29950055,MILITAO,Éder Militão,14,,,Real Madrid,verified
+m031,away,4-2-3-1,RCB,Q39230,MARQUINHOS,Marquinhos,4,,,Paris Saint-Germain,verified
+m031,away,4-2-3-1,LCB,Q210453,THIAGO SILVA,Thiago Silva,3,1,,Chelsea,verified
+m031,away,4-2-3-1,LB,Q437329,DANILO,Danilo,2,,,Juventus,verified
+m031,away,4-2-3-1,RCM,Q30089624,PAQUETA,Lucas Paquetá,7,,,West Ham United,verified
+m031,away,4-2-3-1,LCM,Q616664,CASEMIRO,Casemiro,5,,,Manchester United,verified
+m031,away,4-2-3-1,RW,Q28861547,RAPHINHA,Raphinha,11,,,Barcelona,verified
+m031,away,4-2-3-1,CAM,Q142794,NEYMAR JR,Neymar,10,,1,Paris Saint-Germain,verified
+m031,away,4-2-3-1,LW,Q28973866,VINI JR,Vinícius Júnior,20,,,Real Madrid,verified
+m031,away,4-2-3-1,CF,Q20806743,RICHARLISON,Richarlison,9,,,Tottenham Hotspur,verified
+m032,home,4-1-2-3,GK,Q13014035,PICKFORD,Jordan Pickford,1,,,Everton,verified
+m032,home,4-1-2-3,RB,Q59108,WALKER,Kyle Walker,2,,,Manchester City,verified
+m032,home,4-1-2-3,RCB,Q2025900,STONES,John Stones,5,,,Manchester City,verified
+m032,home,4-1-2-3,LCB,Q165772,MAGUIRE,Harry Maguire,6,,,Manchester United,verified
+m032,home,4-1-2-3,LB,Q93563,SHAW,Luke Shaw,3,,,Manchester United,verified
+m032,home,4-1-2-3,CDM,Q30007142,RICE,Declan Rice,4,,,West Ham United,verified
+m032,home,4-1-2-3,RCM,Q273715,HENDERSON,Jordan Henderson,8,,,Liverpool,verified
+m032,home,4-1-2-3,LCM,Q66241169,BELLINGHAM,Jude Bellingham,22,,,Borussia Dortmund,verified
+m032,home,4-1-2-3,RF,Q59306386,SAKA,Bukayo Saka,17,,,Arsenal,verified
+m032,home,4-1-2-3,CF,Q969725,KANE,Harry Kane,9,1,1,Tottenham Hotspur,verified
+m032,home,4-1-2-3,LF,Q30729096,FODEN,Phil Foden,20,,,Manchester City,verified
+m032,away,4-2-3-1,GK,Q1907,LLORIS,Hugo Lloris,1,1,,Tottenham Hotspur,verified
+m032,away,4-2-3-1,RB,Q47170176,KOUNDE,Jules Koundé,5,,,Barcelona,verified
+m032,away,4-2-3-1,RCB,Q489039,VARANE,Raphaël Varane,4,,,Manchester United,verified
+m032,away,4-2-3-1,LCB,Q20723878,UPAMECANO,Dayot Upamecano,18,,,Bayern Munich,verified
+m032,away,4-2-3-1,LB,Q23703372,HERNANDEZ,Théo Hernandez,22,,,Milan,verified
+m032,away,4-2-3-1,RCM,Q46951844,TCHOUAMENI,Aurélien Tchouaméni,8,,1,Real Madrid,verified
+m032,away,4-2-3-1,LCM,Q18962,RABIOT,Adrien Rabiot,14,,,Juventus,verified
+m032,away,4-2-3-1,RW,Q20851003,DEMBELE,Ousmane Dembélé,11,,,Barcelona,verified
+m032,away,4-2-3-1,CAM,Q455462,GRIEZMANN,Antoine Griezmann,7,,,Atlético Madrid,verified
+m032,away,4-2-3-1,LW,Q21621995,MBAPPE,Kylian Mbappé,10,,,Paris Saint-Germain,verified
+m032,away,4-2-3-1,CF,Q1911,GIROUD,Olivier Giroud,9,,1,Milan,verified
+m033,home,3-4-1-2,GK,Q23905451,NOPPERT,Andries Noppert,23,,,Heerenveen,verified
+m033,home,3-4-1-2,RCB,Q53952196,TIMBER,Jurriën Timber,2,,,Ajax,verified
+m033,home,3-4-1-2,CB,Q133903,VAN DIJK,Virgil van Dijk,4,1,,Liverpool,verified
+m033,home,3-4-1-2,LCB,Q1755683,AKE,Nathan Aké,5,,,Manchester City,verified
+m033,home,3-4-1-2,RWB,Q19882816,DUMFRIES,Denzel Dumfries,22,,,Inter Milan,verified
+m033,home,3-4-1-2,LWB,Q128912,BLIND,Daley Blind,17,,,Ajax,verified
+m033,home,3-4-1-2,RCM,Q285684,DE ROON,Marten de Roon,15,,,Atalanta,verified
+m033,home,3-4-1-2,LCM,Q19898898,DE JONG,Frenkie de Jong,21,,,Barcelona,verified
+m033,home,3-4-1-2,CAM,Q28801927,GAKPO,Cody Gakpo,8,,,PSV Eindhoven,verified
+m033,home,3-4-1-2,RF,Q1894,DEPAY,Memphis Depay,10,,,Barcelona,verified
+m033,home,3-4-1-2,LF,Q17496653,BERGWIJN,Steven Bergwijn,7,,,Ajax,verified
+m033,away,3-5-2,GK,Q3275904,MARTINEZ,Emiliano Martínez,23,,,Aston Villa,verified
+m033,away,3-5-2,RCB,Q28058687,ROMERO,Cristian Romero,13,,,Tottenham Hotspur,verified
+m033,away,3-5-2,CB,Q182063,OTAMENDI,Nicolás Otamendi,19,,,Benfica,verified
+m033,away,3-5-2,LCB,Q30881092,MARTINEZ,Lisandro Martínez,25,,,Manchester United,verified
+m033,away,3-5-2,RWB,Q22082590,MOLINA,Nahuel Molina,26,,1,Atlético Madrid,verified
+m033,away,3-5-2,LWB,Q17462635,ACUNA,Marcos Acuña,8,,,Sevilla,verified
+m033,away,3-5-2,RCM,Q6110670,DE PAUL,Rodrigo De Paul,7,,,Atlético Madrid,verified
+m033,away,3-5-2,CM,Q96105248,FERNANDEZ,Enzo Fernández,24,,,Benfica,verified
+m033,away,3-5-2,LCM,Q33297140,MAC ALLISTER,Alexis Mac Allister,20,,,Brighton & Hove Albion,verified
+m033,away,3-5-2,RF,Q59381180,ALVAREZ,Julián Alvarez,9,,,Manchester City,verified
+m033,away,3-5-2,LF,Q615,MESSI,Lionel Messi,10,1,1,Paris Saint-Germain,verified
+m034,home,4-1-2-3,GK,Q3275904,MARTINEZ,Emiliano Martínez,23,,,Aston Villa,verified
+m034,home,4-1-2-3,RB,Q22082590,MOLINA,Nahuel Molina,26,,,Atlético Madrid,verified
+m034,home,4-1-2-3,RCB,Q28058687,ROMERO,Cristian Romero,13,,,Tottenham Hotspur,verified
+m034,home,4-1-2-3,LCB,Q182063,OTAMENDI,Nicolás Otamendi,19,,,Benfica,verified
+m034,home,4-1-2-3,LB,Q3876530,TAGLIAFICO,Nicolás Tagliafico,3,,,Lyon,verified
+m034,home,4-1-2-3,CDM,Q96105248,FERNANDEZ,Enzo Fernández,24,,,Benfica,verified
+m034,home,4-1-2-3,RCM,Q33297140,MAC ALLISTER,Alexis Mac Allister,20,,,Brighton & Hove Albion,verified
+m034,home,4-1-2-3,LCM,Q6110670,DE PAUL,Rodrigo De Paul,7,,,Atlético Madrid,verified
+m034,home,4-1-2-3,RF,Q615,MESSI,Lionel Messi,10,1,2,Paris Saint-Germain,verified
+m034,home,4-1-2-3,CF,Q59381180,ALVAREZ,Julián Alvarez,9,,,Manchester City,verified
+m034,home,4-1-2-3,LF,Q251683,DI MARIA,Ángel Di María,11,,1,Juventus,verified
+m034,away,4-2-3-1,GK,Q1907,LLORIS,Hugo Lloris,1,1,,Tottenham Hotspur,verified
+m034,away,4-2-3-1,RB,Q47170176,KOUNDE,Jules Koundé,5,,,Barcelona,verified
+m034,away,4-2-3-1,RCB,Q489039,VARANE,Raphaël Varane,4,,,Manchester United,verified
+m034,away,4-2-3-1,LCB,Q20723878,UPAMECANO,Dayot Upamecano,18,,,Bayern Munich,verified
+m034,away,4-2-3-1,LB,Q23703372,HERNANDEZ,Théo Hernandez,22,,,Milan,verified
+m034,away,4-2-3-1,RCM,Q46951844,TCHOUAMENI,Aurélien Tchouaméni,8,,,Real Madrid,verified
+m034,away,4-2-3-1,LCM,Q18962,RABIOT,Adrien Rabiot,14,,,Juventus,verified
+m034,away,4-2-3-1,RW,Q20851003,DEMBELE,Ousmane Dembélé,11,,,Barcelona,verified
+m034,away,4-2-3-1,CAM,Q455462,GRIEZMANN,Antoine Griezmann,7,,,Atlético Madrid,verified
+m034,away,4-2-3-1,LW,Q21621995,MBAPPE,Kylian Mbappé,10,,3,Paris Saint-Germain,verified
+m034,away,4-2-3-1,CF,Q1911,GIROUD,Olivier Giroud,9,,,Milan,verified
+m035,home,4-2-3-1,GK,Q84601192,BENBOT,Oussama Benbot,16,,,USM Alger,verified
+m035,home,4-2-3-1,RB,Q106030853,BELGHALI,Rafik Belghali,17,,1,Hellas Verona,verified
+m035,home,4-2-3-1,RCB,Q2876432,MANDI,Aïssa Mandi,2,,,Lille,verified
+m035,home,4-2-3-1,LCB,Q17484446,BENSEBAINI,Ramy Bensebaini,21,,,Borussia Dortmund,verified
+m035,home,4-2-3-1,LB,Q98561102,HADJAM,Jaouen Hadjam,13,,,Young Boys,verified
+m035,home,4-2-3-1,RCM,Q113474248,CHAIBI,Farès Chaïbi,10,,,Eintracht Frankfurt,verified
+m035,home,4-2-3-1,LCM,Q15410320,BENTALEB,Nabil Bentaleb,19,,,Lille,verified
+m035,home,4-2-3-1,RW,Q8338725,MAHREZ,Riyad Mahrez,7,1,2,Al-Ahli,verified
+m035,home,4-2-3-1,CAM,Q118118504,MAZA,Ibrahim Maza,22,,,Bayer Leverkusen,verified
+m035,home,4-2-3-1,LW,Q27927442,AOUAR,Houssem Aouar,8,,,Al-Ittihad,verified
+m035,home,4-2-3-1,CF,Q30045780,GOUIRI,Amine Gouiri,9,,,Marseille,verified
+m035,away,4-2-3-1,GK,Q20745286,SCHLAGER,Alexander Schlager,1,,,Red Bull Salzburg,verified
+m035,away,4-2-3-1,RB,Q41447930,POSCH,Stefan Posch,5,,,Mainz 05,verified
+m035,away,4-2-3-1,RCB,Q20078774,LIENHART,Philipp Lienhart,15,,,SC Freiburg,verified
+m035,away,4-2-3-1,LCB,Q31981,ALABA,David Alaba,8,1,,Real Madrid,verified
+m035,away,4-2-3-1,LB,Q11634138,MWENE,Phillipp Mwene,16,,,Mainz 05,verified
+m035,away,4-2-3-1,RCM,Q64010197,SEIWALD,Nicolas Seiwald,6,,,RB Leipzig,verified
+m035,away,4-2-3-1,LCM,Q20190657,SCHLAGER,Xaver Schlager,4,,,RB Leipzig,verified
+m035,away,4-2-3-1,RW,Q18670270,LAIMER,Konrad Laimer,20,,,Bayern Munich,verified
+m035,away,4-2-3-1,CAM,Q30080273,SCHMID,Romano Schmid,18,,,Werder Bremen,verified
+m035,away,4-2-3-1,LW,Q472300,SABITZER,Marcel Sabitzer,9,,1,Borussia Dortmund,verified
+m035,away,4-2-3-1,CF,Q313575,ARNAUTOVIC,Marko Arnautović,7,,1,Red Star Belgrade,verified
+m036,home,4-4-2,GK,Q3275904,MARTINEZ,Emiliano Martínez,23,,,Aston Villa,verified
+m036,home,4-4-2,RB,Q22082590,MOLINA,Nahuel Molina,26,,,Atlético Madrid,verified
+m036,home,4-4-2,RCB,Q28058687,ROMERO,Cristian Romero,13,,,Tottenham Hotspur,verified
+m036,home,4-4-2,LCB,Q30881092,MARTINEZ,Lisandro Martínez,6,,1,Manchester United,verified
+m036,home,4-4-2,LB,Q28056787,MEDINA,Facundo Medina,25,,,Marseille,verified
+m036,home,4-4-2,RM,Q6110670,DE PAUL,Rodrigo De Paul,7,,,Inter Miami CF,verified
+m036,home,4-4-2,RCM,Q33297140,MAC ALLISTER,Alexis Mac Allister,20,,,Liverpool,verified
+m036,home,4-4-2,LCM,Q96105248,FERNANDEZ,Enzo Fernández,24,,,Chelsea,verified
+m036,home,4-4-2,LM,Q57293140,ALMADA,Thiago Almada,16,,,Atlético Madrid,verified
+m036,home,4-4-2,RF,Q615,MESSI,Lionel Messi,10,1,1,Inter Miami CF,verified
+m036,home,4-4-2,LF,Q21484126,MARTINEZ,Lautaro Martínez,22,,,Inter Milan,verified
+m036,away,4-1-4-1,GK,Q3018091,VOZINHA,Vozinha,1,,,Chaves,verified
+m036,away,4-1-4-1,RB,Q14371131,MOREIRA,Steven Moreira,22,,,Columbus Crew,verified
+m036,away,4-1-4-1,RCB,Q85797565,PICO,Pico,4,,,Shamrock Rovers,verified
+m036,away,4-1-4-1,LCB,Q18637312,DINEY,Diney,3,,,Al Bataeh,verified
+m036,away,4-1-4-1,LB,Q124382289,CABRAL,Sidny Lopes Cabral,13,,1,Benfica,verified
+m036,away,4-1-4-1,CDM,Q108395046,PINA,Kevin Pina,6,,,Krasnodar,verified
+m036,away,4-1-4-1,RM,Q1392925,MENDES,Ryan Mendes,20,1,,Iğdır,verified
+m036,away,4-1-4-1,RCM,Q20676495,DUARTE,Laros Duarte,15,,,Puskás Akadémia,verified
+m036,away,4-1-4-1,LCM,Q39082970,DUARTE,Deroy Duarte,14,,1,Ludogorets Razgrad,verified
+m036,away,4-1-4-1,LM,Q26704562,CABRAL,Jovane Cabral,7,,,Estrela Amadora,verified
+m036,away,4-1-4-1,CF,Q23007684,DA COSTA,Nuno da Costa,21,,,İstanbul Başakşehir,verified
+m037,home,4-1-3-2,GK,Q3275904,MARTINEZ,Emiliano Martínez,23,,,Aston Villa,verified
+m037,home,4-1-3-2,RB,Q22082590,MOLINA,Nahuel Molina,26,,,Atlético Madrid,verified
+m037,home,4-1-3-2,RCB,Q28058687,ROMERO,Cristian Romero,13,,1,Tottenham Hotspur,verified
+m037,home,4-1-3-2,LCB,Q30881092,MARTINEZ,Lisandro Martínez,6,,,Manchester United,verified
+m037,home,4-1-3-2,LB,Q3876530,TAGLIAFICO,Nicolás Tagliafico,3,,,Lyon,verified
+m037,home,4-1-3-2,CDM,Q630170,PAREDES,Leandro Paredes,5,,,Boca Juniors,verified
+m037,home,4-1-3-2,RCM,Q6110670,DE PAUL,Rodrigo De Paul,7,,,Inter Miami CF,verified
+m037,home,4-1-3-2,CM,Q96105248,FERNANDEZ,Enzo Fernández,24,,1,Chelsea,verified
+m037,home,4-1-3-2,LCM,Q33297140,MAC ALLISTER,Alexis Mac Allister,20,,,Liverpool,verified
+m037,home,4-1-3-2,RF,Q615,MESSI,Lionel Messi,10,1,1,Inter Miami CF,verified
+m037,home,4-1-3-2,LF,Q59381180,ALVAREZ,Julián Alvarez,9,,,Atlético Madrid,verified
+m037,away,4-2-3-1,GK,Q110263543,SHOBEIR,Mostafa Shobeir,23,,,Al Ahly,verified
+m037,away,4-2-3-1,RB,Q18705249,HANY,Mohamed Hany,3,,,Al Ahly,verified
+m037,away,4-2-3-1,RCB,Q501274,RABIA,Ramy Rabia,5,,,Al Ain,verified
+m037,away,4-2-3-1,LCB,Q17386078,IBRAHIM,Yasser Ibrahim,2,,1,Al Ahly,verified
+m037,away,4-2-3-1,LB,Q18225149,HAFEZ,Karim Hafez,15,,,Pyramids,verified
+m037,away,4-2-3-1,RCM,Q41023561,LASHEEN,Mohanad Lasheen,17,,,Pyramids,verified
+m037,away,4-2-3-1,LCM,Q116621640,ATTIA,Marwan Attia,19,,,Al Ahly,verified
+m037,away,4-2-3-1,RW,Q58303188,HASSAN,Haissem Hassan,12,,,Oviedo,verified
+m037,away,4-2-3-1,CAM,Q1354960,SALAH,Mohamed Salah,10,1,,Liverpool,verified
+m037,away,4-2-3-1,LW,Q64681287,ASHOUR,Emam Ashour,8,,,Al Ahly,verified
+m037,away,4-2-3-1,CF,Q121537482,ZIKO,Mostafa Ziko,11,,1,Pyramids,verified
+m038,home,4-1-2-3,GK,Q120753803,RANGEL,Raúl Rangel,1,,,Guadalajara,verified
+m038,home,4-1-2-3,RB,Q24034870,SANCHEZ,Jorge Sánchez,2,,,PAOK,verified
+m038,home,4-1-2-3,RCB,Q20816441,MONTES,César Montes,3,1,,Lokomotiv Moscow,verified
+m038,home,4-1-2-3,LCB,Q39161128,VASQUEZ,Johan Vásquez,5,,,Genoa,verified
+m038,home,4-1-2-3,LB,Q22092356,GALLARDO,Jesús Gallardo,23,,,Toluca,verified
+m038,home,4-1-2-3,CDM,Q98593181,LIRA,Érik Lira,6,,,Cruz Azul,verified
+m038,home,4-1-2-3,RCM,Q129652337,MORA,Gilberto Mora,19,,,Tijuana,verified
+m038,home,4-1-2-3,LCM,Q56433831,ROMO,Luis Romo,7,,,Guadalajara,verified
+m038,home,4-1-2-3,RF,Q21004804,ALVARADO,Roberto Alvarado,25,,,Guadalajara,verified
+m038,home,4-1-2-3,CF,Q1925465,JIMENEZ,Raúl Jiménez,9,,1,Fulham,verified
+m038,home,4-1-2-3,LF,Q22082627,QUINONES,Julián Quiñones,16,,1,Al-Qadsiah,verified
+m038,away,4-2-3-1,GK,Q13014035,PICKFORD,Jordan Pickford,1,,,Everton,verified
+m038,away,4-2-3-1,RB,Q112813857,QUANSAH,Jarell Quansah,26,,,Bayer Leverkusen,verified
+m038,away,4-2-3-1,RCB,Q27063854,KONSA,Ezri Konsa,2,,,Aston Villa,verified
+m038,away,4-2-3-1,LCB,Q44737396,GUEHI,Marc Guéhi,6,,,Manchester City,verified
+m038,away,4-2-3-1,LB,Q118645253,O'REILLY,Nico O'Reilly,3,,,Manchester City,verified
+m038,away,4-2-3-1,RCM,Q104762954,ANDERSON,Elliot Anderson,8,,,Nottingham Forest,verified
+m038,away,4-2-3-1,LCM,Q30007142,RICE,Declan Rice,4,,,Arsenal,verified
+m038,away,4-2-3-1,RW,Q59306386,SAKA,Bukayo Saka,7,,,Arsenal,verified
+m038,away,4-2-3-1,CAM,Q66241169,BELLINGHAM,Jude Bellingham,10,,2,Real Madrid,verified
+m038,away,4-2-3-1,LW,Q45179405,GORDON,Anthony Gordon,18,,,Newcastle United,verified
+m038,away,4-2-3-1,CF,Q969725,KANE,Harry Kane,9,1,1,Bayern Munich,verified
