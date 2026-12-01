@@ -23,6 +23,17 @@ export const manifest: Manifest = {
       ],
       default: 'all',
     },
+    {
+      key: 'tier',
+      label: '난이도',
+      choices: [
+        { value: 'all', label: '전체' },
+        { value: 'easy', label: '쉬움' },
+        { value: 'normal', label: '보통' },
+        { value: 'hard', label: '어려움' },
+      ],
+      default: 'all',
+    },
   ],
   gold: { perPoint: 19, playCap: 200, dailyCap: FREE_DAILY_CAP },
 }
