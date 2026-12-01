@@ -25,7 +25,7 @@ function run(s: ItemSession, c: Partial<ItemCtx>, ticks: number) {
 }
 /** 칸에 아이템을 바로 넣는다 */
 function holding(s: ItemSession, item: ItemId, uses = 1) {
-  s.slot = { item, uses, gauge: 4 }
+  s.slots = [{ item, uses, gauge: 4 }]
 }
 
 test('passing a box starts a 2 s roulette, then the item lands in the slot; the box hides for 1 s', () => {
@@ -37,17 +37,35 @@ test('passing a box starts a 2 s roulette, then the item lands in the slot; the 
   expect(visibleBoxes(s, 501)).not.toContainEqual(box)
   expect(visibleBoxes(s, 500 + TICK_HZ)).toContainEqual(box)
   run(s, { tick: 501 }, ROULETTE_SEC * TICK_HZ)
-  expect(s.slot).not.toBeNull()
+  expect(s.slots).toHaveLength(1)
   expect(s.roulette).toBeNull()
 })
 
-test('a box passed while holding an item gives nothing and does not use up a roll', () => {
+test('two slots (2026-12-01): holding one item, a box rolls the second; holding two, a box gives nothing and keeps the roll', () => {
   const s = createItems({ seed: 5, seat: 2, course })
   holding(s, 'banana')
   stepItems(s, ctx({ pos: row().boxes[0] }))
-  expect(s.roulette).toBeNull()
-  expect(s.opened).toBe(0)
-  expect(s.slot!.item).toBe('banana')
+  expect(s.roulette).not.toBeNull()
+  expect(s.opened).toBe(1)
+  run(s, { tick: 1001 }, ROULETTE_SEC * TICK_HZ)
+  expect(s.slots).toHaveLength(2)
+  expect(s.slots[0].item).toBe('banana')
+  const full = createItems({ seed: 5, seat: 2, course })
+  full.slots = [{ item: 'banana', uses: 1, gauge: 4 }, { item: 'blue', uses: 1, gauge: 4 }]
+  stepItems(full, ctx({ pos: row().boxes[0] }))
+  expect(full.roulette).toBeNull()
+  expect(full.opened).toBe(0)
+})
+
+test('two slots: the front item is used first, then the second moves up', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  s.slots = [{ item: 'blue', uses: 1, gauge: 4 }, { item: 'gear', uses: 1, gauge: 4 }]
+  expect(stepItems(s, ctx({ press: true })).boost).toBeGreaterThan(0)
+  expect(s.slots.map((x) => x.item)).toEqual(['gear'])
+  stepItems(s, ctx({ tick: 1001 }))
+  stepItems(s, ctx({ press: true, tick: 1002 }))
+  expect(s.status.gears).toBe(2)
+  expect(s.slots).toEqual([])
 })
 
 test('rank 1 can roll a gear; using it adds gears and speeds up', () => {
@@ -56,7 +74,7 @@ test('rank 1 can roll a gear; using it adds gears and speeds up', () => {
   const [, o] = [stepItems(s, ctx()), stepItems(s, ctx({ press: true, tick: 1001 }))]
   expect(s.status.gears).toBe(GEAR_PER_USE)
   expect(o.topMul).toBeCloseTo(1 + GEAR_PER_USE * 0.01)
-  expect(s.slot).toBeNull()
+  expect(s.slots).toEqual([])
   // 같은 seed·좌석·횟수·순위면 같은 뽑기
   expect(itemRandom(3, 1, 4)).toBe(itemRandom(3, 1, 4))
 })
@@ -73,7 +91,7 @@ test('banana x3: one banana behind the car per press, sent as spawn packets', ()
   }
   expect(sent.map((p) => p.kind)).toEqual(['spawn', 'spawn', 'spawn'])
   expect(sent.every((p) => p.kind === 'spawn' && p.item === 'banana' && p.id >>> 16 === 3)).toBe(true)
-  expect(s.slot).toBeNull()
+  expect(s.slots).toEqual([])
   expect(s.objects.size).toBe(3)
 })
 
@@ -148,7 +166,7 @@ test('firing: one shot per press, 5 shots, my bolts never hit me', () => {
     expect(o.lock).toBeNull()
   }
   expect(shots).toBe(5)
-  expect(s.slot).toBeNull()
+  expect(s.slots).toEqual([])
 })
 
 test('blue booster asks for a BLUE_SEC boost; yellow boosts while held until the gauge runs out', () => {
@@ -160,7 +178,7 @@ test('blue booster asks for a BLUE_SEC boost; yellow boosts while held until the
   const boosted = outs.filter((o) => o.boost > 0).length
   expect(boosted).toBeGreaterThan(3.9 * TICK_HZ)
   expect(boosted).toBeLessThan(4.1 * TICK_HZ)
-  expect(s.slot).toBeNull()
+  expect(s.slots).toEqual([])
 })
 
 test('shield: faster, blocks a banana (the banana is still used up), touching a shielded car stuns', () => {
@@ -201,7 +219,7 @@ test('bomb: thrown, then the next press blows it up where it is; I am hit too if
   const yaw = yawAt(i)
   const o1 = stepItems(s, ctx({ pos, yaw, press: true, tick: 1000 }))
   expect(o1.send.map((p) => p.kind)).toEqual(['spawn'])
-  expect(s.slot).toBeNull()
+  expect(s.slots).toEqual([])
   stepItems(s, ctx({ pos, yaw, tick: 1001 }))
   // 0.1초 뒤 터뜨림: 폭탄은 아직 3m 남짓, 반경 안이라 나도 기절
   const o2 = stepItems(s, ctx({ pos, yaw, press: true, tick: 1006 }))
@@ -250,7 +268,7 @@ test('orb: three throws, each lands and blows', () => {
     stepItems(s, ctx({ pos: course.centerline[i], yaw: yawAt(i), tick: 1001 + k * 30 }))
   }
   expect(sent).toBe(3)
-  expect(s.slot).toBeNull()
+  expect(s.slots).toEqual([])
   run(s, { pos: far, tick: 1100 }, 5 * TICK_HZ)
   expect(s.objects.size).toBe(0)
 })
@@ -279,7 +297,7 @@ test('using a rocket in first place fires straight (no target); a drone in first
   stepItems(s, ctx({ tick: 1001 }))
   const d = stepItems(s, ctx({ press: true, tick: 1002, leader: null }))
   expect(d.send).toEqual([])
-  expect(s.slot).toBeNull()
+  expect(s.slots).toEqual([])
 })
 
 test('drone: hits cars on its path once, and the leader when it reaches them (shield blocks)', () => {

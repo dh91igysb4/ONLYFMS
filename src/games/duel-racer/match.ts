@@ -476,7 +476,8 @@ export type MatchView = {
 
 /** 아이템전 화면: 칸, 룰렛, 기어, 내 상태, 상자·물체 자리 */
 export type ItemsView = {
-  slot: { item: ItemId; uses: number; max: number; gauge: number } | null
+  /** 칸 2개: 앞 칸부터(2026-12-01) */
+  slots: { item: ItemId; uses: number; max: number; gauge: number }[]
   /** 룰렛이 도는 중이면 남은 비율(1 → 0) */
   roulette: number | null
   gears: number
@@ -499,7 +500,7 @@ function itemsView(s: MatchSession): ItemsView | null {
   const t = s.race.elapsed
   const st = it.status
   return {
-    slot: it.slot ? { item: it.slot.item, uses: it.slot.uses, max: ITEM_USES[it.slot.item] ?? 1, gauge: it.slot.gauge } : null,
+    slots: it.slots.map((x) => ({ item: x.item, uses: x.uses, max: ITEM_USES[x.item] ?? 1, gauge: x.gauge })),
     roulette: it.roulette ? Math.max(0, (it.roulette.until - t) / (ROULETTE_SEC * TICK_HZ)) : null,
     gears: st.gears,
     lock: st.stun > 0 ? 'stun' : st.freeze > 0 ? 'freeze' : null,

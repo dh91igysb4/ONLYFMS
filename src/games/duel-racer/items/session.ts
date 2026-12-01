@@ -43,7 +43,8 @@ export type ItemSession = {
   picked: Map<number, number>
   /** 연 상자 수(뽑기 난수) */
   opened: number
-  slot: Slot | null
+  /** 아이템 칸 2개(마리오카트처럼, 2026-12-01). 앞 칸부터 쓰고, 다 쓰면 뒤 칸이 앞으로 온다 */
+  slots: Slot[]
   roulette: { item: ItemId; until: number } | null
   status: Status
   objects: Map<number, ItemObject>
@@ -104,13 +105,15 @@ export type ItemOut = {
 export function createItems(o: { seed: number; seat: number; course: Course }): ItemSession {
   return {
     seed: o.seed, seat: o.seat, course: o.course, rows: itemBoxes(o.course), picked: new Map(), opened: 0,
-    slot: null, roulette: null, status: newStatus(), objects: new Map(), gone: new Set(), seq: 0, lastShot: -Infinity, prevPress: false,
+    slots: [], roulette: null, status: newStatus(), objects: new Map(), gone: new Set(), seq: 0, lastShot: -Infinity, prevPress: false,
     myBomb: null, booms: [], struck: new Set(), blasts: [], tick: 0,
   }
 }
 
 const near = (a: Vec3, b: Vec3, r: number) => Math.abs(a.y - b.y) < HIT_DY && Math.hypot(a.x - b.x, a.z - b.z) < r
 const near2 = (a: Vec3, b: Vec3, r: number) => Math.hypot(a.x - b.x, a.z - b.z) < r
+/** 칸 수 */
+export const SLOT_MAX = 2
 const nextId = (s: ItemSession) => ((s.seat & 0xff) << 16) | (++s.seq & 0xffff)
 const radiusOf = (o: ItemObject | undefined) => (o?.kind === 'bomb' ? BOMB_R : o?.kind === 'orb' ? ORB_R : ROCKET_R)
 
@@ -199,19 +202,19 @@ function blast(s: ItemSession, out: ItemOut, pos: Vec3, r: number, me: Vec3): vo
 }
 
 function useSlot(s: ItemSession, c: ItemCtx, out: ItemOut, edge: boolean): void {
-  const slot = s.slot
+  const slot = s.slots[0]
   if (!slot) return
   const fx = Math.sin(c.yaw)
   const fz = Math.cos(c.yaw)
   const front = (d: number) => ({ x: c.pos.x + fx * d, y: c.pos.y, z: c.pos.z + fz * d })
-  const spend = () => { if (--slot.uses <= 0) s.slot = null }
+  const spend = () => { if (--slot.uses <= 0) s.slots.shift() }
   switch (slot.item) {
     case 'yellow':
       // 누르는 동안 부스트, 게이지를 다 쓰면 사라진다
       if (!c.press) return
       out.boost = Math.max(out.boost, DT * 2)
       slot.gauge -= DT
-      if (slot.gauge <= 0) s.slot = null
+      if (slot.gauge <= 0) s.slots.shift()
       return
     case 'ice':
     case 'bow':
@@ -352,15 +355,15 @@ export function stepItems(s: ItemSession, c: ItemCtx): ItemOut {
     // 룰렛이 멈추면 칸에 넣는다
     if (s.roulette && c.tick >= s.roulette.until) {
       const item = s.roulette.item
-      s.slot = { item, uses: ITEM_USES[item] ?? 1, gauge: YELLOW_GAUGE }
+      s.slots.push({ item, uses: ITEM_USES[item] ?? 1, gauge: YELLOW_GAUGE })
       s.roulette = null
     }
-    // 상자 줍기: 들고 있거나 룰렛 중이면 상자만 사라지고 아무것도 얻지 않는다(뽑기 난수도 쓰지 않는다)
+    // 상자 줍기: 칸이 다 찼거나(룰렛 중인 칸 포함) 하면 상자만 사라지고 아무것도 얻지 않는다(뽑기 난수도 쓰지 않는다)
     s.rows.forEach((row, r) => row.boxes.forEach((b, k) => {
       const key = r * 4 + k
       if ((s.picked.get(key) ?? -Infinity) > c.tick || !near(b, c.pos, BOX_PICK_R)) return
       s.picked.set(key, c.tick + BOX_RESPAWN_SEC * TICK_HZ)
-      if (s.slot || s.roulette) return
+      if (s.roulette || s.slots.length >= SLOT_MAX) return
       s.roulette = { item: rollItem(s.seed, s.seat, s.opened, c.rank, c.field), until: c.tick + ROULETTE_SEC * TICK_HZ }
       s.opened++
     }))

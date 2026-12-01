@@ -8,7 +8,8 @@ import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPain
 import { resetDriftTune } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
 import type { ItemsView, MatchSession, MatchView } from './match.ts'
-import { ITEM_NAMES, STUN_SEC } from './items/constants.ts'
+import { ITEM_IDS, STUN_SEC } from './items/constants.ts'
+import { ItemIcon } from './items/icons.tsx'
 import type { Race, RaceSnapshot } from './race.ts'
 import type { Scene3D } from './render/scene.ts'
 import type { Course } from './course/types.ts'
@@ -585,25 +586,40 @@ const TAG_MAX_DIST = 160
 /** 상대 차를 그리는 데 쓰는 HUD 갱신 간격과 같은 주기로 연결 상태도 읽는다 */
 type MatchHud = { view: MatchView; link: string }
 
-/** 아이템전 칸(위 가운데): 룰렛, 아이템 이름과 남은 횟수·게이지, 기어 수, 기절·빙결·실드 */
+/** 칸 하나: 아이콘과 남은 횟수·노란 부스터 게이지. 룰렛 중이면 아이콘이 돌아간다 */
+function SlotBox({ slot, spin, big }: { slot: ItemsView['slots'][number] | null; spin: number | null; big: boolean }) {
+  const size = big ? 40 : 28
+  return (
+    <span className={`dr-slot${big ? ' dr-slot-big' : ''}`} data-testid={big ? 'racer-slot-0' : 'racer-slot-1'}>
+      {spin !== null ? (
+        <span className="dr-slot-spin" aria-label="뽑는 중"><ItemIcon item={ITEM_IDS[Math.floor(spin * 24) % ITEM_IDS.length]} size={size} /></span>
+      ) : slot ? (
+        <>
+          <ItemIcon item={slot.item} size={size} />
+          {slot.item === 'yellow'
+            ? <span className="dr-item-gauge"><span style={{ width: `${Math.round((slot.gauge / 4) * 100)}%` }} /></span>
+            : slot.max > 1 && <span className="dr-slot-uses">×{slot.uses}</span>}
+        </>
+      ) : (
+        <span className="dr-slot-empty" aria-label="빈 칸" />
+      )}
+    </span>
+  )
+}
+
+/** 아이템전 칸(위 가운데): 칸 2개(앞 칸이 크고 먼저 쓴다), 기어 수, 기절·빙결·실드 등 상태 */
 function ItemHud({ items }: { items: ItemsView }) {
-  const slot = items.slot
+  const [a, b] = items.slots
+  // 룰렛은 비어 있는 첫 칸에서 돈다
+  const spinAt = items.roulette === null ? -1 : items.slots.length
   return (
     <>
       <div className="dr-item" data-testid="racer-item" aria-label="아이템">
-        {items.roulette !== null ? (
-          <span className="dr-item-name dr-item-spin">뽑는 중…</span>
-        ) : slot ? (
-          <>
-            <span className="dr-item-name">{ITEM_NAMES[slot.item]}</span>
-            {slot.item === 'yellow'
-              ? <span className="dr-item-gauge"><span style={{ width: `${Math.round((slot.gauge / 4) * 100)}%` }} /></span>
-              : slot.max > 1 && <span className="dr-item-uses">{slot.uses}/{slot.max}</span>}
-          </>
-        ) : (
-          <span className="dr-item-empty">빈 칸</span>
-        )}
-        <span className="dr-item-gears" data-testid="racer-gears" aria-label="기어">⚙ {items.gears}</span>
+        <SlotBox slot={a ?? null} spin={spinAt === 0 ? items.roulette : null} big />
+        <SlotBox slot={b ?? null} spin={spinAt === 1 ? items.roulette : null} big={false} />
+        <span className="dr-item-gears" data-testid="racer-gears" aria-label={`기어 ${items.gears}`}>
+          <ItemIcon item="gear" size={18} />{items.gears}
+        </span>
       </div>
       {items.lock && (
         <p className={`dr-item-lock dr-item-${items.lock}`} role="status" data-testid="racer-lock">
