@@ -71,3 +71,9 @@ test('ping and pong round-trip', () => {
   expect(decode(encode({ kind: 'ping', nonce: 0xfedcba98 }))).toEqual({ kind: 'ping', nonce: 0xfedcba98 })
   expect(decode(encode({ kind: 'pong', to: 4, nonce: 12345 }))).toEqual({ kind: 'pong', to: 4, nonce: 12345 })
 })
+
+test('boom packet and the cat state bit round-trip', () => {
+  expect(decode(encode({ kind: 'boom', id: 0x20003, pos: { x: 1.5, y: -2, z: 3.25 } }))).toEqual({ kind: 'boom', id: 0x20003, pos: { x: 1.5, y: -2, z: 3.25 } })
+  expect(decode(encode({ ...st, cat: true }))).toMatchObject({ cat: true, shield: false })
+  expect(decode(encode(st))).toMatchObject({ cat: false })
+})

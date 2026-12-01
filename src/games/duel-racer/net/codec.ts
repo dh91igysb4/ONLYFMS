@@ -8,7 +8,7 @@ export type Quat = { x: number; y: number; z: number; w: number }
 /** nitro: 니트로·부스트 불꽃. stun·freeze·shield: 아이템전 상태(없으면 false) */
 export type StatePacket = {
   kind: 'state'; tick: number; pos: Vec3; quat: Quat; vel: Vec3; yawRate: number; nitro: boolean
-  stun?: boolean; freeze?: boolean; shield?: boolean
+  stun?: boolean; freeze?: boolean; shield?: boolean; cat?: boolean
 }
 /** hello: 로직 버전, 내 차(CAR_IDS 번호), 차 색(PAINTS 번호, 0 = 기본) */
 export type HelloPacket = { kind: 'hello'; version: number; car: number; paint: number }
@@ -20,7 +20,9 @@ export type HitPacket = { kind: 'hit'; id: number; seat: number; effect: 'stun' 
 /** 왕복 지연 재기: ping은 모두에게, pong은 보낸 사람(to)에게 같은 nonce로(2026-11-30 충돌 공평성) */
 export type PingPacket = { kind: 'ping'; nonce: number }
 export type PongPacket = { kind: 'pong'; to: number; nonce: number }
-export type Packet = StatePacket | HelloPacket | FinishPacket | SpawnPacket | HitPacket | PingPacket | PongPacket
+/** 폭발(손으로 터뜨린 폭탄, 차에 닿은 로켓): 받은 화면은 자기 차가 반경 안이면 기절 */
+export type BoomPacket = { kind: 'boom'; id: number; pos: Vec3 }
+export type Packet = StatePacket | HelloPacket | FinishPacket | SpawnPacket | HitPacket | PingPacket | PongPacket | BoomPacket
 
 const K_STATE = 1
 const K_HELLO = 2
@@ -42,6 +44,8 @@ const K_PING = 6
 const K_PONG = 7
 const PING_LEN = 5
 const PONG_LEN = 6
+const K_BOOM = 8
+const BOOM_LEN = 17
 
 export function encode(p: Packet): ArrayBuffer {
   if (p.kind === 'state') {
@@ -51,7 +55,7 @@ export function encode(p: Packet): ArrayBuffer {
     v.setUint32(1, Math.max(0, Math.floor(p.tick)) >>> 0)
     const f = [p.pos.x, p.pos.y, p.pos.z, p.quat.x, p.quat.y, p.quat.z, p.quat.w, p.vel.x, p.vel.y, p.vel.z, p.yawRate]
     f.forEach((x, i) => v.setFloat32(5 + i * 4, x))
-    v.setUint8(STATE_LEN - 1, (p.nitro ? 1 : 0) | (p.stun ? 2 : 0) | (p.freeze ? 4 : 0) | (p.shield ? 8 : 0))
+    v.setUint8(STATE_LEN - 1, (p.nitro ? 1 : 0) | (p.stun ? 2 : 0) | (p.freeze ? 4 : 0) | (p.shield ? 8 : 0) | (p.cat ? 16 : 0))
     return b
   }
   if (p.kind === 'hello') {
@@ -72,6 +76,14 @@ export function encode(p: Packet): ArrayBuffer {
     v.setUint32(6, Math.max(0, Math.floor(p.tick)) >>> 0)
     ;[p.pos.x, p.pos.y, p.pos.z, p.yaw].forEach((x, i) => v.setFloat32(10 + i * 4, x))
     v.setUint8(26, p.target === null ? 255 : p.target)
+    return b
+  }
+  if (p.kind === 'boom') {
+    const b = new ArrayBuffer(BOOM_LEN)
+    const v = new DataView(b)
+    v.setUint8(0, K_BOOM)
+    v.setUint32(1, p.id >>> 0)
+    ;[p.pos.x, p.pos.y, p.pos.z].forEach((x, i) => v.setFloat32(5 + i * 4, x))
     return b
   }
   if (p.kind === 'ping') {
@@ -127,6 +139,7 @@ export function decode(b: ArrayBuffer): Packet | null {
       stun: (v.getUint8(STATE_LEN - 1) & 2) !== 0,
       freeze: (v.getUint8(STATE_LEN - 1) & 4) !== 0,
       shield: (v.getUint8(STATE_LEN - 1) & 8) !== 0,
+      cat: (v.getUint8(STATE_LEN - 1) & 16) !== 0,
     }
   }
   if (k === K_HELLO && (b.byteLength === HELLO_LEN || b.byteLength === HELLO_LEN_OLD)) {
@@ -138,6 +151,11 @@ export function decode(b: ArrayBuffer): Packet | null {
     if (!item || !f.every(Number.isFinite)) return null
     const t = v.getUint8(26)
     return { kind: 'spawn', id: v.getUint32(1), item, tick: v.getUint32(6), pos: { x: f[0], y: f[1], z: f[2] }, yaw: f[3], target: t === 255 ? null : t }
+  }
+  if (k === K_BOOM && b.byteLength === BOOM_LEN) {
+    const f = [0, 1, 2].map((i) => v.getFloat32(5 + i * 4))
+    if (!f.every(Number.isFinite)) return null
+    return { kind: 'boom', id: v.getUint32(1), pos: { x: f[0], y: f[1], z: f[2] } }
   }
   if (k === K_PING && b.byteLength === PING_LEN) return { kind: 'ping', nonce: v.getUint32(1) }
   if (k === K_PONG && b.byteLength === PONG_LEN) return { kind: 'pong', to: v.getUint8(1), nonce: v.getUint32(2) }

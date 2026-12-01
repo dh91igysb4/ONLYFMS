@@ -3,12 +3,12 @@ import type { ItemId } from './constants.ts'
 
 export type Bucket = 'first' | 'front' | 'mid' | 'back'
 
-/** 칸별 확률(%). 1단계 임시 표: 1단계 아이템만 쓴다(최종 표는 2단계, 설계 §4.3) */
+/** 칸별 확률(%, 설계 §4.3 최종 표) */
 export const ROLL_TABLE: Record<Bucket, Partial<Record<ItemId, number>>> = {
   first: { gear: 35, banana: 25, banana3: 15, blue: 10, shield: 15 },
-  front: { banana: 20, banana3: 15, blue: 20, ice: 15, bow: 15, shield: 15 },
-  mid: { banana3: 10, blue: 10, blue3: 20, yellow: 15, ice: 15, bow: 15, shield: 15 },
-  back: { blue3: 25, yellow: 25, ice: 15, bow: 15, shield: 20 },
+  front: { banana: 15, banana3: 10, bomb: 15, blue: 15, ice: 10, bow: 10, orb: 10, rocket: 5, shield: 10 },
+  mid: { bomb: 10, blue3: 15, yellow: 10, ice: 10, bow: 10, orb: 10, rocket: 15, shield: 10, gull: 5, remote: 5 },
+  back: { blue3: 15, yellow: 15, rocket: 15, shield: 10, cat: 15, drone: 10, gull: 10, remote: 10 },
 }
 
 /** 순위(1부터)와 인원으로 칸. 순위를 모르면 중간 */
