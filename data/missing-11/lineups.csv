@@ -13,22 +13,22 @@ m001,home,4-2-3-1,ST,Q183967,TREZEGUET,David Trezeguet,20,,,Juventus,verified
 m001,away,4-1-4-1,GK,Q504393,SYLVA,Tony Sylva,1,,,Monaco,verified
 m001,away,4-1-4-1,RB,Q612823,COLY,Ferdinand Coly,17,,,Lens,verified
 m001,away,4-1-4-1,RCB,Q462792,DIATTA,Lamine Diatta,13,,,Rennes,verified
-m001,away,4-1-4-1,LCB,Q2604264,PM DIOP,Pape Malick Diop,4,,,Lorient,verified
+m001,away,4-1-4-1,LCB,Q2604264,DIOP,Pape Malick Diop,4,,,Lorient,verified
 m001,away,4-1-4-1,LB,Q465144,DAF,Omar Daf,2,,,Sochaux,verified
 m001,away,4-1-4-1,CDM,Q2604671,CISSE,Aliou Cissé,6,1,,Montpellier,verified
 m001,away,4-1-4-1,RM,Q2602947,N'DIAYE,Moussa N'Diaye,14,,,Sedan,verified
-m001,away,4-1-4-1,RCM,Q313753,PB DIOP,Papa Bouba Diop,19,,1,Lens,verified
+m001,away,4-1-4-1,RCM,Q313753,DIOP,Papa Bouba Diop,19,,1,Lens,verified
 m001,away,4-1-4-1,LCM,Q350785,DIAO,Salif Diao,15,,,Sedan,verified
 m001,away,4-1-4-1,LM,Q381378,FADIGA,Khalilou Fadiga,10,,,Auxerre,verified
 m001,away,4-1-4-1,ST,Q988626,DIOUF,El Hadji Diouf,11,,,Lens,verified
-m002,home,3-4-3,GK,Q314728,LEE W J,Lee Woon-jae,1,,,Suwon Samsung Bluewings,verified
-m002,home,3-4-3,RCB,Q483068,CHOI,Choi Jin-cheul,4,,,Jeonbuk Hyundai Motors,verified
+m002,home,3-4-3,GK,Q314728,LEE,Lee Woon-jae,1,,,Suwon Samsung Bluewings,verified
+m002,home,3-4-3,RCB,Q483068,CHOI,Choi Jin-cheul,4,,,Jeonbuk Hyundai Dinos,verified
 m002,home,3-4-3,CB,Q313940,HONG,Hong Myung-bo,20,1,,Pohang Steelers,verified
-m002,home,3-4-3,LCB,Q486397,KIM T Y,Kim Tae-young,7,,,Jeonnam Dragons,verified
+m002,home,3-4-3,LCB,Q486397,KIM,Kim Tae-young,7,,,Jeonnam Dragons,verified
 m002,home,3-4-3,RM,Q461374,SONG,Song Chong-gug,22,,,Busan I'Cons,verified
 m002,home,3-4-3,RCM,Q484533,YOO,Yoo Sang-chul,6,,,Kashiwa Reysol,verified
-m002,home,3-4-3,LCM,Q356065,KIM N I,Kim Nam-il,5,,,Jeonnam Dragons,verified
-m002,home,3-4-3,LM,Q312512,LEE Y P,Lee Young-pyo,10,,,FC Seoul,verified
+m002,home,3-4-3,LCM,Q356065,KIM,Kim Nam-il,5,,,Jeonnam Dragons,verified
+m002,home,3-4-3,LM,Q312512,LEE,Lee Young-pyo,10,,,Anyang LG Cheetahs,verified
 m002,home,3-4-3,RF,Q50603,PARK,Park Ji-sung,21,,,Kyoto Purple Sanga,verified
 m002,home,3-4-3,CF,Q313968,AHN,Ahn Jung-hwan,19,,1,Perugia,verified
 m002,home,3-4-3,LF,Q359789,SEOL,Seol Ki-hyeon,9,,1,Anderlecht,verified
@@ -54,14 +54,14 @@ m003,home,4-1-4-1,RCM,Q311089,VALERON,Juan Carlos Valerón,17,,,Deportivo,verifi
 m003,home,4-1-4-1,LCM,Q299488,BARAJA,Rubén Baraja,8,,,Valencia,verified
 m003,home,4-1-4-1,LM,Q462237,DE PEDRO,Javier de Pedro,11,,,Real Sociedad,verified
 m003,home,4-1-4-1,ST,Q45567,MORIENTES,Fernando Morientes,9,,,Real Madrid,verified
-m003,away,3-4-3,GK,Q314728,LEE W J,Lee Woon-jae,1,,,Suwon Samsung Bluewings,verified
-m003,away,3-4-3,RCB,Q483068,CHOI,Choi Jin-cheul,4,,,Jeonbuk Hyundai Motors,verified
+m003,away,3-4-3,GK,Q314728,LEE,Lee Woon-jae,1,,,Suwon Samsung Bluewings,verified
+m003,away,3-4-3,RCB,Q483068,CHOI,Choi Jin-cheul,4,,,Jeonbuk Hyundai Dinos,verified
 m003,away,3-4-3,CB,Q313940,HONG,Hong Myung-bo,20,1,,Pohang Steelers,verified
-m003,away,3-4-3,LCB,Q486397,KIM T Y,Kim Tae-young,7,,,Jeonnam Dragons,verified
+m003,away,3-4-3,LCB,Q486397,KIM,Kim Tae-young,7,,,Jeonnam Dragons,verified
 m003,away,3-4-3,RM,Q461374,SONG,Song Chong-gug,22,,,Busan I'Cons,verified
-m003,away,3-4-3,RCM,Q356065,KIM N I,Kim Nam-il,5,,,Jeonnam Dragons,verified
+m003,away,3-4-3,RCM,Q356065,KIM,Kim Nam-il,5,,,Jeonnam Dragons,verified
 m003,away,3-4-3,LCM,Q484533,YOO,Yoo Sang-chul,6,,,Kashiwa Reysol,verified
-m003,away,3-4-3,LM,Q312512,LEE Y P,Lee Young-pyo,10,,,FC Seoul,verified
+m003,away,3-4-3,LM,Q312512,LEE,Lee Young-pyo,10,,,Anyang LG Cheetahs,verified
 m003,away,3-4-3,RF,Q50603,PARK,Park Ji-sung,21,,,Kyoto Purple Sanga,verified
 m003,away,3-4-3,CF,Q313968,AHN,Ahn Jung-hwan,19,,,Perugia,verified
 m003,away,3-4-3,LF,Q359789,SEOL,Seol Ki-hyeon,9,,,Anderlecht,verified
@@ -126,7 +126,7 @@ m006,away,4-1-3-2,RCB,Q189535,AYALA,Roberto Ayala,2,,1,Valencia,verified
 m006,away,4-1-3-2,LCB,Q63659,HEINZE,Gabriel Heinze,6,,,Manchester United,verified
 m006,away,4-1-3-2,LB,Q220746,SORIN,Juan Pablo Sorín,3,1,,Villarreal,verified
 m006,away,4-1-3-2,CDM,Q161571,MASCHERANO,Javier Mascherano,8,,,Corinthians,verified
-m006,away,4-1-3-2,RM,Q190929,M RODRIGUEZ,Maxi Rodríguez,18,,,Atlético Madrid,verified
+m006,away,4-1-3-2,RM,Q190929,RODRIGUEZ,Maxi Rodríguez,18,,,Atlético Madrid,verified
 m006,away,4-1-3-2,LM,Q244894,GONZALEZ,Lucho González,22,,,Porto,verified
 m006,away,4-1-3-2,CAM,Q192965,RIQUELME,Juan Román Riquelme,10,,,Villarreal,verified
 m006,away,4-1-3-2,RF,Q160206,CRESPO,Hernán Crespo,9,,,Chelsea,verified
@@ -242,7 +242,7 @@ m011,away,4-4-2,LM,Q459830,GERRARD,Steven Gerrard,4,1,,Liverpool,verified
 m011,away,4-4-2,RF,Q188746,DEFOE,Jermain Defoe,19,,,Tottenham Hotspur,verified
 m011,away,4-4-2,LF,Q266613,ROONEY,Wayne Rooney,10,,,Manchester United,verified
 m012,home,4-4-2,GK,Q203749,MUSLERA,Fernando Muslera,1,,,Lazio,verified
-m012,home,4-4-2,RB,Q214886,M PEREIRA,Maxi Pereira,16,,,Benfica,verified
+m012,home,4-4-2,RB,Q214886,PEREIRA,Maxi Pereira,16,,,Benfica,verified
 m012,home,4-4-2,RCB,Q373547,LUGANO,Diego Lugano,2,1,,Fenerbahçe,verified
 m012,home,4-4-2,LCB,Q285111,VICTORINO,Mauricio Victorino,6,,,Universidad de Chile,verified
 m012,home,4-4-2,LB,Q178599,FUCILE,Jorge Fucile,4,,,Porto,verified
@@ -358,7 +358,7 @@ m017,home,4-4-2,LCB,Q309778,YEPES,Mario Yepes,3,1,,Atalanta,verified
 m017,home,4-4-2,LB,Q371305,ARMERO,Pablo Armero,7,,,West Ham United,verified
 m017,home,4-4-2,RM,Q509374,CUADRADO,Juan Cuadrado,11,,,Fiorentina,verified
 m017,home,4-4-2,RCM,Q318416,AGUILAR,Abel Aguilar,8,,,Toulouse,verified
-m017,home,4-4-2,LCM,Q116602,C SANCHEZ,Carlos Sánchez,6,,,Elche,verified
+m017,home,4-4-2,LCM,Q116602,SANCHEZ,Carlos Sánchez,6,,,Elche,verified
 m017,home,4-4-2,LM,Q368441,JAMES,James Rodríguez,10,,2,Monaco,verified
 m017,home,4-4-2,RF,Q369056,GUTIERREZ,Teófilo Gutiérrez,9,,,River Plate,verified
 m017,home,4-4-2,LF,Q356142,MARTINEZ,Jackson Martínez,21,,,Porto,verified
@@ -366,11 +366,11 @@ m017,away,4-4-2,GK,Q203749,MUSLERA,Fernando Muslera,1,,,Galatasaray,verified
 m017,away,4-4-2,RB,Q194107,CACERES,Martín Cáceres,22,,,Juventus,verified
 m017,away,4-4-2,RCB,Q13634114,GIMENEZ,José María Giménez,13,,,Atlético Madrid,verified
 m017,away,4-4-2,LCB,Q214903,GODIN,Diego Godín,3,1,,Atlético Madrid,verified
-m017,away,4-4-2,LB,Q214898,A PEREIRA,Álvaro Pereira,6,,,São Paulo,verified
-m017,away,4-4-2,RM,Q214886,M PEREIRA,Maxi Pereira,16,,,Benfica,verified
+m017,away,4-4-2,LB,Q214898,PEREIRA,Álvaro Pereira,6,,,São Paulo,verified
+m017,away,4-4-2,RM,Q214886,PEREIRA,Maxi Pereira,16,,,Benfica,verified
 m017,away,4-4-2,RCM,Q1380874,GONZALEZ,Álvaro González,20,,,Lazio,verified
 m017,away,4-4-2,LCM,Q315674,AREVALO RIOS,Egidio Arévalo,17,,,Morelia,verified
-m017,away,4-4-2,LM,Q314376,C RODRIGUEZ,Cristian Rodríguez,7,,,Atlético Madrid,verified
+m017,away,4-4-2,LM,Q314376,RODRIGUEZ,Cristian Rodríguez,7,,,Atlético Madrid,verified
 m017,away,4-4-2,RF,Q167790,CAVANI,Edinson Cavani,21,,,Paris Saint-Germain,verified
 m017,away,4-4-2,LF,Q261534,FORLAN,Diego Forlán,10,,,Cerezo Osaka,verified
 m018,home,4-2-3-1,GK,Q182459,JULIO CESAR,Júlio César,12,,,Toronto FC,verified
