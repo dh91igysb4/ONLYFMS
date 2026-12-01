@@ -152,8 +152,10 @@ function Row({ mask, word, colors, label, active }: {
   mask: string; word: string; colors: Color[] | null; label: string; active?: boolean
 }) {
   let k = 0
+  const cols = mask.split('').filter((ch) => ch === '.').length
   return (
-    <div className="m11-row" role="group" aria-label={label} data-active={active || undefined}>
+    <div className="m11-row" role="group" aria-label={label} data-active={active || undefined}
+      style={{ ['--cols' as string]: cols }}>
       {mask.split('').map((ch, i) => {
         if (ch !== '.') return <span key={i} className="m11-sym">{ch === ' ' ? '' : ch}</span>
         const j = k++

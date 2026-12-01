@@ -147,5 +147,5 @@ export function gkKit(kit: [string, string]): [string, string] {
 
 /** 이름 칸에서 한 줄에 들어가야 하는 가장 긴 덩어리 글자 수. 공백에서, 또 `-` 뒤에서 줄이 바뀐다 */
 export function longestChunk(name: string): number {
-  return Math.max(...name.split(' ').flatMap((w) => w.split(/(?<=-)/)).map((c) => c.length))
+  return Math.max(...name.split(' ').flatMap((w) => w.replace(/-/g, '- ').split(' ')).map((c) => c.length))
 }

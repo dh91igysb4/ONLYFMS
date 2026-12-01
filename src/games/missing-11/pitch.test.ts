@@ -81,6 +81,9 @@ describe('missing-11 pitch', () => {
     expect(longestChunk('VAN BRONCKHORST')).toBe(11)
     expect(longestChunk('ALEXANDER-ARNOLD')).toBe(10)
     expect(longestChunk("D'TREZE-GUET")).toBe(8)
+    // 정규식 lookbehind 없이도 이전과 같은 덩어리(- 는 앞 덩어리에 붙는다)
+    expect(longestChunk('OXLADE-CHAMBERLAIN')).toBe(11)
+    expect(longestChunk('A-B-CDE FG')).toBe(3)
   })
 
   test('gkKit은 팀 셔츠와 다른 색', () => {
