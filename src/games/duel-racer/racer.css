@@ -322,3 +322,14 @@
 }
 .dr-touch .dr-item { top: 8px; }
 @keyframes dr-item-blink { 50% { opacity: 0.4; } }
+.dr-item-cat { top: 112px; color: var(--lime); }
+.dr-item-invert {
+  position: absolute; left: 50%; top: 30%; transform: translateX(-50%); margin: 0; pointer-events: none;
+  font-size: 20px; font-weight: 900; color: var(--lose-text); text-shadow: var(--dr-shadow);
+}
+/* 갈매기: 화면 가운데 70%를 가린다(아이템전 설계 §4.1) */
+.dr-item-blind {
+  position: absolute; left: 15%; top: 15%; width: 70%; height: 70%; pointer-events: none; display: grid; place-items: center;
+  border-radius: 40%; background: radial-gradient(circle, var(--panel) 0 55%, transparent 75%); opacity: 0.94;
+}
+.dr-item-blind > span { font-size: 28px; font-weight: 900; color: var(--muted); }

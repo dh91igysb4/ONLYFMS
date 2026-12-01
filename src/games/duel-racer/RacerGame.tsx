@@ -8,7 +8,7 @@ import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPain
 import { resetDriftTune } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
 import type { ItemsView, MatchSession, MatchView } from './match.ts'
-import { ITEM_NAMES } from './items/constants.ts'
+import { ITEM_NAMES, STUN_SEC } from './items/constants.ts'
 import type { Race, RaceSnapshot } from './race.ts'
 import type { Scene3D } from './render/scene.ts'
 import type { Course } from './course/types.ts'
@@ -611,6 +611,9 @@ function ItemHud({ items }: { items: ItemsView }) {
         </p>
       )}
       {items.shield > 0 && <p className="dr-item-shield" data-testid="racer-shield">실드 {items.shield.toFixed(1)}</p>}
+      {items.cat > 0 && <p className="dr-item-shield dr-item-cat" data-testid="racer-cat">로봇고양이 돌진! {items.cat.toFixed(1)}</p>}
+      {items.invert > 0 && <p className="dr-item-invert" role="status" data-testid="racer-invert">좌우 반대! {items.invert.toFixed(1)}</p>}
+      {items.blind > 0 && <div className="dr-item-blind" data-testid="racer-blind" aria-label="갈매기에 가려짐"><span>갈매기!</span></div>}
     </>
   )
 }
@@ -778,10 +781,14 @@ function MatchGame(props: MatchProps) {
         }
         if (view.items) {
           const it = view.items
-          scene?.setItems({ boxes: it.boxes, objects: it.objects }, [
-            { pos: view.snap.car.pos, stun: it.lock === 'stun', freeze: it.lock === 'freeze', shield: it.shield > 0 },
-            ...view.opponents.slice(0, OPP_SLOTS).map((o) => o.view?.fresh ? { pos: o.view.pose.pos, stun: o.view.stun, freeze: o.view.freeze, shield: o.view.shield } : null),
+          scene?.setItems({ boxes: it.boxes, objects: it.objects, blasts: it.blasts }, [
+            { pos: view.snap.car.pos, stun: it.lock === 'stun', freeze: it.lock === 'freeze', shield: it.shield > 0, cat: it.cat > 0 },
+            ...view.opponents.slice(0, OPP_SLOTS).map((o) => o.view?.fresh ? { pos: o.view.pose.pos, stun: o.view.stun, freeze: o.view.freeze, shield: o.view.shield, cat: o.view.cat } : null),
           ])
+          // 기절: 차 모델만 한 바퀴 돈다(나는 남은 시간으로, 상대는 기절 비트가 켜진 동안 시계로)
+          const spinOf = (left: number) => (left > 0 ? (1 - left / STUN_SEC) * Math.PI * 2 : 0)
+          scene?.setSpin(0, it.lock === 'stun' ? spinOf(it.lockLeft) : 0)
+          view.opponents.slice(0, OPP_SLOTS).forEach((o, i) => scene?.setSpin(i + 1, o.view?.stun ? (performance.now() / 1000) * Math.PI * 2 / STUN_SEC : 0))
         }
         scene?.draw(view.snap, view.alpha)
         for (let i = 0; i < OPP_SLOTS; i++) {

@@ -45,7 +45,7 @@ vi.mock('./render/scene.ts', () => ({
   createScene: () => {
     if (h.sceneFail) throw new Error('webgl')
     return {
-      draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {}, setItems: () => {},
+      draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {}, setItems: () => {}, setSpin: () => {},
       labelAt: (i: number) => (i === 0 ? { x: 0.25, y: 0.4, dist: 30 } : null),
       setCarModel: (c: string, paint?: string) => { h.carModels.push(c); h.paints.push(paint ?? 'stock') },
       setOpponentModel: (_i: number, c: string, paint?: string) => { h.oppModels.push(c); h.oppPaints.push(paint ?? 'stock') },
@@ -341,7 +341,7 @@ describe('match mode', () => {
     )
     await loaded()
     expect(h.matchOpts).toMatchObject({ mode: 'item', seed: 77 })
-    const items = { slot: { item: 'bow', uses: 3, max: 5, gauge: 4 }, roulette: null, gears: 4, lock: 'stun', lockLeft: 0.8, shield: 0, boxes: [], objects: [] }
+    const items = { slot: { item: 'bow', uses: 3, max: 5, gauge: 4 }, roulette: null, gears: 4, lock: 'stun', lockLeft: 0.8, shield: 0, boxes: [], objects: [], blasts: [], blind: 0, invert: 0, cat: 0 }
     h.view = matchViewOf({ phase: 'racing', heard: true, rank: 1, items, snap: { ...baseSnap(), countdown: null, tick: 600 } })
     await frame()
     expect(screen.getByTestId('racer-item').textContent).toContain('석궁')
@@ -353,6 +353,12 @@ describe('match mode', () => {
     h.view = matchViewOf({ phase: 'racing', heard: true, rank: 1, items: { ...items, slot: null, roulette: 0.5, lock: null }, snap: { ...baseSnap(), countdown: null, tick: 610 } })
     await frame()
     expect(screen.getByTestId('racer-item').textContent).toContain('뽑는 중')
+    expect(screen.queryByTestId('racer-blind')).toBeNull()
+    h.view = matchViewOf({ phase: 'racing', heard: true, rank: 1, items: { ...items, lock: null, blind: 2, invert: 3.2, cat: 1.5 }, snap: { ...baseSnap(), countdown: null, tick: 620 } })
+    await frame()
+    expect(screen.getByTestId('racer-blind')).toBeTruthy()
+    expect(screen.getByTestId('racer-invert').textContent).toContain('좌우 반대!')
+    expect(screen.getByTestId('racer-cat').textContent).toContain('로봇고양이')
     r.unmount()
   })
 

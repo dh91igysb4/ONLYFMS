@@ -363,3 +363,38 @@ test('ping/pong measures the round trip to each peer and feeds the ghost lead', 
   expect(rtt!).toBeLessThan(50)
   expect(b.peers.get(0)!.opp.rttMs).not.toBeNull()
 })
+
+test('item mode: robot cat drives itself even with no input; a gull from the other screen blinds only me', () => {
+  const { a, b } = itemDuo()
+  run([a, b], START - COUNTDOWN_MS, START + 500, [NO_CONTROLS, NO_CONTROLS])
+  a.items!.slot = { item: 'cat', uses: 1, gauge: 4 }
+  run([a, b], START + 501, START + 2500, [{ ...NO_CONTROLS, nitro: true }, NO_CONTROLS])
+  expect(snapshot(a.race).car.speed).toBeGreaterThan(10)
+  expect(Math.abs(snapshot(b.race).car.speed)).toBeLessThan(1)
+  expect(matchView(b).opponents[0].view?.cat).toBe(true)
+  b.items!.slot = { item: 'gull', uses: 1, gauge: 4 }
+  run([a, b], START + 2501, START + 2600, [NO_CONTROLS, { ...NO_CONTROLS, nitro: true }])
+  expect(matchView(a).items!.blind).toBeGreaterThan(0)
+  expect(matchView(b).items!.blind).toBe(0)
+})
+
+const yawOf = (m: ReturnType<typeof itemDuo>['a']) => {
+  const q = snapshot(m.race).car.quat
+  return Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y))
+}
+
+test('item mode: remote inverts my steering', () => {
+  const { a, b } = itemDuo()
+  run([a, b], START - COUNTDOWN_MS, START + 2000, [GAS, GAS])
+  a.items!.status.invert = 4
+  const yaw0 = yawOf(a)
+  run([a, b], START + 2001, START + 2600, [{ ...GAS, steer: 1 }, GAS])
+  const left = yawOf(a) - yaw0
+  const c = itemDuo()
+  run([c.a, c.b], START - COUNTDOWN_MS, START + 2000, [GAS, GAS])
+  const y1 = yawOf(c.a)
+  run([c.a, c.b], START + 2001, START + 2600, [{ ...GAS, steer: 1 }, GAS])
+  const right = yawOf(c.a) - y1
+  expect(Math.abs(right)).toBeGreaterThan(0.05)
+  expect(Math.sign(left)).toBe(-Math.sign(right))
+})
