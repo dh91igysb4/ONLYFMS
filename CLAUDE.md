@@ -115,6 +115,12 @@
 
 FM 스킨(`fm23`·`fm24`·`fm27`, 설계 `docs/superpowers/specs/2026-11-29-fm-skins-design.md`)은 팔레트 값으로 저장하는 다크 전용 팔레트(`SKIN_IDS`, `light: null`)다. 화면 모드는 `effectiveMode`가 다크로 정하고(저장된 `appearance`는 그대로), `appearance.ts`·`index.html`이 `<html data-skin>`을 붙이면 `theme.css`의 `:root[data-skin=…]` 블록이 머리글·판·표·탭 모양을 바꾼다. 스킨 규칙은 플랫폼 껍데기에만 두고 게임이 함께 쓰는 `.btn`·`.card`·`.input` 모양은 바꾸지 않는다(`skins.test.ts`가 막는다, 머리글 `.valley-btn`만 예외). 스킨별 `--skin-*` 색은 `skins.test.ts`가 대비를 잰다.
 
+## Missing 11 데이터 갱신 (`missing-11`)
+1. 손으로 고치는 원본은 `data/missing-11/matches.csv`·`lineups.csv`(국적 보정은 `nations_override.csv`). status는 `verified`/`unverified`/`excluded`이고 `excluded`는 한쪽 팀을 출제하지 않는다(CSV 줄은 보존).
+2. `npm run football:missing-11`(정식, 검증 통과 필요. 작업 중에만 `-- --draft`) → `src/games/missing-11/data.ts` 재생성 (직접 고치지 않는다).
+3. 출제·판정이 바뀌면 `logic.version`을 올리고 `play` 함수를 다시 배포한다 (`npx supabase@2 functions deploy play --no-verify-jwt`).
+4. 절차 세부와 출처 기록은 `data/missing-11/README.md`.
+
 ## 티키타카토 데이터 갱신 (`tiki-taka-toe`)
 1. 축구 데이터가 바뀌면 `npm run football:seasons` → `npm run football:honours` → `npm run ttt:generate` 순서로 돌려 `data/tiki-taka-toe/*.csv`를 다시 만들고 커밋한다. 축구 적재는 빠진 선수를 지우지 않고 `retired`로 표시하므로 FK로 실패하지 않는다 — 다시 생성하기 전까지 그 선수는 계속 정답으로 남으니, 축구 데이터를 갱신하면 꼭 다시 생성한다.
 2. 머지 뒤 운영 DB에 마이그레이션을 적용하고 `DATABASE_URL='…' npm run ttt:load`로 통째 교체 적재한다 (축구 적재가 먼저). 로컬 확인은 `scripts/db-up.sh`의 `TEST_DB_URL`로 `football:load` → `ttt:load`.
@@ -145,7 +151,7 @@ FM 스킨(`fm23`·`fm24`·`fm27`, 설계 `docs/superpowers/specs/2026-11-29-fm-s
 - 플랫폼 코드에 게임별 분기 금지. 게임마다 다른 점은 manifest·등록부로 푼다.
 - 골드는 `_gold_move`로만 바꾼다. `wallets`·`gold_ledger`를 직접 update/insert하지 않는다(테스트 픽스처 제외).
 - 화면에 보이는 화폐 단위는 `JWD`다("1,234 JWD", "JWD가 부족해요"). 코드·DB·장부의 이름(gold, wallet)은 그대로 둔다.
-- 모든 화면 문구는 한국어, 모바일 우선. 색은 theme.css·src/app/palettes.ts 토큰만 쓴다 (후알야 카드 내부·킷 색, 양치 캔버스 내부 색, 볼 런·몰래 수능 3D 장면 내부 색, 레이싱 3D 장면 내부 색과 차 색 고르기 단추 색(`CAR_COLORS`), 네온 라이더 캔버스 내부 색, 낚시 캔버스 내부 색, 낚시 캔버스 위 게임 안 글상자(안내 줄·알림·잡은 결과·이름표·말풍선·터치 행동 버튼)의 `--px-*` 어두운 나무 상자 팔레트와 픽셀 글꼴 갈무리(`src/games/fishing/fonts/`, SIL OFL 1.1) 예외). 문구 예외는 네온 라이더 착지 감탄 문구(영어 소문자) 하나뿐이다.
+- 모든 화면 문구는 한국어, 모바일 우선. 색은 theme.css·src/app/palettes.ts 토큰만 쓴다 (후알야 카드 내부·킷 색, 양치 캔버스 내부 색, 볼 런·몰래 수능 3D 장면 내부 색, 레이싱 3D 장면 내부 색과 차 색 고르기 단추 색(`CAR_COLORS`), 네온 라이더 캔버스 내부 색, 낚시 캔버스 내부 색, Missing 11 유니폼 색(데이터 킷 hex, `src/games/missing-11/pitch.ts`의 GK 후보·등번호 색), 낚시 캔버스 위 게임 안 글상자(안내 줄·알림·잡은 결과·이름표·말풍선·터치 행동 버튼)의 `--px-*` 어두운 나무 상자 팔레트와 픽셀 글꼴 갈무리(`src/games/fishing/fonts/`, SIL OFL 1.1) 예외). 문구 예외는 네온 라이더 착지 감탄 문구(영어 소문자) 하나뿐이다.
 
 ## 비밀값 위치
 - Vercel: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (공개용 키)

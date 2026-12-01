@@ -1,0 +1,45 @@
+match_id,side,formation,slot,player_qid,shirt_name,name_en,shirt,captain,goals,club,status
+m001,home,4-2-3-1,GK,Q9001,ADAMS,ADAMS Test,1,,,,verified
+m001,home,4-2-3-1,RB,Q9002,BAKER,BAKER Test,2,,,,verified
+m001,home,4-2-3-1,RCB,Q9003,CLARK,CLARK Test,3,,,,verified
+m001,home,4-2-3-1,LCB,Q9004,DAVIS,DAVIS Test,4,,,,verified
+m001,home,4-2-3-1,LB,Q9005,EVANS,EVANS Test,5,,,,verified
+m001,home,4-2-3-1,RDM,Q9006,FOSTER,FOSTER Test,6,,,,verified
+m001,home,4-2-3-1,LDM,Q9007,GRANT,GRANT Test,7,,,,verified
+m001,home,4-2-3-1,RW,Q9008,HALL,HALL Test,8,,,,verified
+m001,home,4-2-3-1,CAM,Q9009,IRVING,IRVING Test,9,,,,verified
+m001,home,4-2-3-1,LW,Q9010,JONES,JONES Test,10,1,,,verified
+m001,home,4-2-3-1,ST,Q9011,KING,KING Test,11,,2,,verified
+m001,away,4-2-3-1,GK,Q9012,ADAMS,ADAMS Test,1,,,,verified
+m001,away,4-2-3-1,RB,Q9013,BAKER,BAKER Test,2,,,,verified
+m001,away,4-2-3-1,RCB,Q9014,CLARK,CLARK Test,3,,,,verified
+m001,away,4-2-3-1,LCB,Q9015,DAVIS,DAVIS Test,4,,,,verified
+m001,away,4-2-3-1,LB,Q9016,EVANS,EVANS Test,5,,,,verified
+m001,away,4-2-3-1,RDM,Q9017,FOSTER,FOSTER Test,6,,,,verified
+m001,away,4-2-3-1,LDM,Q9018,GRANT,GRANT Test,7,,,,verified
+m001,away,4-2-3-1,RW,Q9019,HALL,HALL Test,8,,,,verified
+m001,away,4-2-3-1,CAM,Q9020,IRVING,IRVING Test,9,,,,verified
+m001,away,4-2-3-1,LW,Q9021,JONES,JONES Test,10,1,,,verified
+m001,away,4-2-3-1,ST,Q9022,KING,KING Test,11,,1,,verified
+m002,home,4-2-3-1,GK,Q9023,ADAMS,ADAMS Test,1,,,Test FC,verified
+m002,home,4-2-3-1,RB,Q9024,BAKER,BAKER Test,2,,,Test FC,verified
+m002,home,4-2-3-1,RCB,Q9025,CLARK,CLARK Test,3,,,Test FC,verified
+m002,home,4-2-3-1,LCB,Q9026,DAVIS,DAVIS Test,4,,,Test FC,verified
+m002,home,4-2-3-1,LB,Q9027,EVANS,EVANS Test,5,,,Test FC,verified
+m002,home,4-2-3-1,RDM,Q9028,FOSTER,FOSTER Test,6,,,Test FC,verified
+m002,home,4-2-3-1,LDM,Q9029,GRANT,GRANT Test,7,,,Test FC,verified
+m002,home,4-2-3-1,RW,Q9030,HALL,HALL Test,8,,,Test FC,verified
+m002,home,4-2-3-1,CAM,Q9031,IRVING,IRVING Test,9,,,Test FC,verified
+m002,home,4-2-3-1,LW,Q9032,JONES,JONES Test,10,1,,Test FC,verified
+m002,home,4-2-3-1,ST,Q9033,KING,KING Test,11,,1,Test FC,verified
+m002,away,4-2-3-1,GK,Q9034,ADAMS,ADAMS Test,1,,,Sample United,verified
+m002,away,4-2-3-1,RB,Q9035,BAKER,BAKER Test,2,,,Sample United,verified
+m002,away,4-2-3-1,RCB,Q9036,CLARK,CLARK Test,3,,,Sample United,verified
+m002,away,4-2-3-1,LCB,Q9037,DAVIS,DAVIS Test,4,,,Sample United,verified
+m002,away,4-2-3-1,LB,Q9038,EVANS,EVANS Test,5,,,Sample United,verified
+m002,away,4-2-3-1,RDM,Q9039,FOSTER,FOSTER Test,6,,,Sample United,verified
+m002,away,4-2-3-1,LDM,Q9040,GRANT,GRANT Test,7,,,Sample United,verified
+m002,away,4-2-3-1,RW,Q9041,HALL,HALL Test,8,,,Sample United,verified
+m002,away,4-2-3-1,CAM,Q9042,IRVING,IRVING Test,9,,,Sample United,verified
+m002,away,4-2-3-1,LW,Q9043,JONES,JONES Test,10,1,,Sample United,verified
+m002,away,4-2-3-1,ST,Q9044,KING,KING Test,11,,1,Sample United,verified
