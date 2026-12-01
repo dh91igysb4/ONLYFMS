@@ -236,3 +236,11 @@ describe('missing-11 난이도 옵션', () => {
   })
 })
 
+
+describe('missing-11 옵션 표시', () => {
+  test('옵션 이름이 숨겨지므로 대회·난이도의 "전체" 글자가 서로 달라야 한다', async () => {
+    const { manifest } = await import('./manifest.ts')
+    const labels = (manifest.options ?? []).map((o) => o.choices.find((c) => c.value === o.default)?.label)
+    expect(new Set(labels).size).toBe(labels.length)
+  })
+})

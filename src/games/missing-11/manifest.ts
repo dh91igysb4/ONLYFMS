@@ -16,7 +16,7 @@ export const manifest: Manifest = {
       key: 'competition',
       label: '대회',
       choices: [
-        { value: 'all', label: '전체' },
+        { value: 'all', label: '모든 대회' },
         { value: 'intl', label: '월드컵·유로' },
         { value: 'europe', label: '챔스·유로파' },
         { value: 'league', label: '리그' },
@@ -27,7 +27,7 @@ export const manifest: Manifest = {
       key: 'tier',
       label: '난이도',
       choices: [
-        { value: 'all', label: '전체' },
+        { value: 'all', label: '모든 난이도' },
         { value: 'easy', label: '쉬움' },
         { value: 'normal', label: '보통' },
         { value: 'hard', label: '어려움' },
