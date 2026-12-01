@@ -1,7 +1,7 @@
 // Missing 11 라인업 검사·변환 (missing11.ts)
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { buildMatches, COMPS, letters, SLOTS, typeLines } from './missing11.ts'
+import { assignTiers, buildMatches, COMPS, letters, SLOTS, teamScore, typeLines } from './missing11.ts'
 import { parseCsv, type Row } from './wikidata.ts'
 
 const fx = (f: string) => parseCsv(readFileSync(`scripts/football/fixtures/missing-11/${f}`, 'utf8'))
@@ -9,7 +9,10 @@ const nations: Row[] = [{ id: 'Q21', name_ko: '잉글랜드', name_en: 'England'
 const base = () => {
   const lineups = fx('lineups.csv')
   const players: Row[] = lineups.map((l) => ({ id: l.player_qid, name_ko: `${l.shirt_name} 한글`, name_en: l.name_en, nation_id: 'Q21' }))
-  return { matches: fx('matches.csv'), lineups, players, nations: nations.map((n) => ({ ...n })), namesKo: [] as Row[], nationsOverride: [] as Row[] }
+  // 팀마다 문서 수를 다르게: m001 home 400, m001 away 300, m002 home 200, m002 away 100
+  const linkOf: Record<string, number> = { 'm001-home': 400, 'm001-away': 300, 'm002-home': 200, 'm002-away': 100 }
+  const sitelinks: Row[] = lineups.map((l) => ({ player_qid: l.player_qid, sitelinks: String(linkOf[`${l.match_id}-${l.side}`]) }))
+  return { matches: fx('matches.csv'), lineups, players, nations: nations.map((n) => ({ ...n })), namesKo: [] as Row[], nationsOverride: [] as Row[], sitelinks, tierOverride: [] as Row[] }
 }
 type In = ReturnType<typeof base>
 const run = (edit: (i: In) => void, opts: { draft: boolean; expect?: number } = { draft: false }) => {
@@ -148,4 +151,53 @@ describe('missing-11 변환', () => {
     expect(letters('VAN DIJK')).toBe('VANDIJK')
     expect(letters('ALEXANDER-ARNOLD')).toBe('ALEXANDERARNOLD')
   })
+})
+
+describe('missing-11 난이도', () => {
+  it('teamScore는 ln(1+문서 수) 평균', () => {
+    expect(teamScore([0, Math.E - 1])).toBeCloseTo(0.5)
+  })
+  it('assignTiers: 점수 내림차순 위 ⌈n/3⌉ easy, 나머지의 ⌈절반⌉ normal, 나머지 hard, 동점은 key 순', () => {
+    const t = assignTiers([
+      { key: 'm003-away', score: 5 }, { key: 'm001-home', score: 5 }, { key: 'm002-home', score: 4 },
+      { key: 'm004-home', score: 3 }, { key: 'm005-home', score: 2 }, { key: 'm006-home', score: 1 }, { key: 'm007-home', score: 0 },
+    ])
+    expect([...t].filter(([, v]) => v === 'easy').map(([k]) => k).sort()).toEqual(['m001-home', 'm002-home', 'm003-away'])
+    expect(t.get('m004-home')).toBe('normal')
+    expect(t.get('m005-home')).toBe('normal')
+    expect(t.get('m006-home')).toBe('hard')
+    expect(t.get('m007-home')).toBe('hard')
+    const tie = assignTiers([{ key: 'm002-home', score: 1 }, { key: 'm001-away', score: 1 }, { key: 'm001-home', score: 1 }, { key: 'm003-home', score: 1 }])
+    expect(tie.get('m001-home')).toBe('easy')
+    expect(tie.get('m001-away')).toBe('easy')
+    expect(tie.get('m002-home')).toBe('normal')
+    expect(tie.get('m003-home')).toBe('hard')
+  })
+  it('빌드: 팀마다 tier (4팀 → easy 2, normal 1, hard 1)', () => {
+    const r = run(() => {})
+    expect(r.errors).toEqual([])
+    const [a, b] = r.matches
+    expect([a.home.tier, a.away.tier, b.home.tier, b.away.tier]).toEqual(['easy', 'easy', 'normal', 'hard'])
+  })
+  it('excluded 팀은 등분에서 빠지고 hard로 채운다', () => {
+    const r = run((i) => { rowsOf(i, 'm001', 'home').forEach((x) => { x.status = 'excluded' }) })
+    expect(r.errors).toEqual([])
+    const [a, b] = r.matches
+    expect([a.home.tier, a.away.tier, b.home.tier, b.away.tier]).toEqual(['hard', 'easy', 'normal', 'hard'])
+  })
+  it('보정 CSV가 자동 결과를 덮는다', () => {
+    const r = run((i) => { i.tierOverride.push({ match_id: 'm001', side: 'home', tier: 'hard', note: '테스트' }) })
+    expect(r.errors).toEqual([])
+    expect(r.matches[0].home.tier).toBe('hard')
+  })
+  it('보정 오류: 없는 팀', () => hasError((i) => { i.tierOverride.push({ match_id: 'm999', side: 'home', tier: 'hard', note: '' }) }, 'tier_override'))
+  it('보정 오류: 잘못된 tier', () => hasError((i) => { i.tierOverride.push({ match_id: 'm001', side: 'home', tier: 'x', note: '' }) }, 'tier_override'))
+  it('보정 오류: 중복', () => hasError((i) => {
+    i.tierOverride.push({ match_id: 'm001', side: 'home', tier: 'hard', note: '' }, { match_id: 'm001', side: 'home', tier: 'easy', note: '' })
+  }, 'tier_override'))
+  it('보정 오류: excluded 팀', () => hasError((i) => {
+    rowsOf(i, 'm001', 'home').forEach((x) => { x.status = 'excluded' })
+    i.tierOverride.push({ match_id: 'm001', side: 'home', tier: 'hard', note: '' })
+  }, 'tier_override'))
+  it('출제 팀 선수의 문서 수가 없으면 오류', () => hasError((i) => { i.sitelinks.shift() }, 'sitelinks'))
 })

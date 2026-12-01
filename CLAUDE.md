@@ -119,7 +119,8 @@ FM 스킨(`fm23`·`fm24`·`fm27`, 설계 `docs/superpowers/specs/2026-11-29-fm-s
 1. 손으로 고치는 원본은 `data/missing-11/matches.csv`·`lineups.csv`(국적 보정은 `nations_override.csv`). status는 `verified`/`unverified`/`excluded`이고 `excluded`는 한쪽 팀을 출제하지 않는다(CSV 줄은 보존).
 2. `npm run football:missing-11`(정식, 검증 통과 필요. 작업 중에만 `-- --draft`) → `src/games/missing-11/data.ts` 재생성 (직접 고치지 않는다).
 3. 출제·판정이 바뀌면 `logic.version`을 올리고 `play` 함수를 다시 배포한다 (`npx supabase@2 functions deploy play --no-verify-jwt`).
-4. 절차 세부와 출처 기록은 `data/missing-11/README.md`.
+4. 난이도(쉬움·보통·어려움, 팀마다): 선수 위키 문서 수 `data/missing-11/sitelinks.csv`(`npm run football:missing-11-sitelinks`로 다시 받는다, 선수가 바뀌면 필수) → 생성기가 팀 점수(ln(1+문서 수) 평균)로 출제 팀을 3등분하고 `tier_override.csv`(`match_id,side,tier,note`)가 덮는다. 재수집·보정으로 등급이 바뀌면 `logic.version`을 올린다. 설계 `docs/superpowers/specs/2026-12-01-missing-11-difficulty-design.md`
+5. 절차 세부와 출처 기록은 `data/missing-11/README.md`.
 
 ## 티키타카토 데이터 갱신 (`tiki-taka-toe`)
 1. 축구 데이터가 바뀌면 `npm run football:seasons` → `npm run football:honours` → `npm run ttt:generate` 순서로 돌려 `data/tiki-taka-toe/*.csv`를 다시 만들고 커밋한다. 축구 적재는 빠진 선수를 지우지 않고 `retired`로 표시하므로 FK로 실패하지 않는다 — 다시 생성하기 전까지 그 선수는 계속 정답으로 남으니, 축구 데이터를 갱신하면 꼭 다시 생성한다.

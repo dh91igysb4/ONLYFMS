@@ -39,6 +39,22 @@ const COMP_GROUPS: Record<string, Comp[]> = {
   league: ['EPL', '라리가', '세리에A', '분데스리가', '리그1'],
 }
 
+const TIERS: readonly string[] = ['easy', 'normal', 'hard']
+
+/** 출제 후보(match, side): 대회로 거르고(비면 전체) 그 안에서 난이도로 거른다(비면 대회만). excluded 팀은 뺀다 */
+export function selectPool(matches: Match[], options: Record<string, string>): { m: Match; side: 'home' | 'away' }[] {
+  const pairs = (ms: Match[]) => ms.flatMap((m) => (['home', 'away'] as const).filter((side) => m[side].playable).map((side) => ({ m, side })))
+  const comps = COMP_GROUPS[options.competition ?? 'all']
+  let pool = pairs(comps ? matches.filter((m) => comps.includes(m.comp)) : matches)
+  if (pool.length === 0) pool = pairs(matches)
+  const tier = options.tier
+  if (tier && TIERS.includes(tier)) {
+    const byTier = pool.filter(({ m, side }) => m[side].tier === tier)
+    if (byTier.length) pool = byTier
+  }
+  return pool
+}
+
 /** 대문자, 악센트 제거, A–Z 밖 문자 제거 */
 export function normalizeWord(input: string): string {
   return input.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '')
@@ -77,13 +93,10 @@ function finished(s: State): boolean {
 }
 
 export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
-  version: 1,
+  version: 2,
 
   pickPuzzle(rng, options) {
-    const comps = COMP_GROUPS[options.competition ?? 'all']
-    const pairs = (ms: Match[]) => ms.flatMap((m) => (['home', 'away'] as const).filter((side) => m[side].playable).map((side) => ({ m, side })))
-    let pool = pairs(comps ? MATCHES.filter((m) => comps.includes(m.comp)) : MATCHES)
-    if (pool.length === 0) pool = pairs(MATCHES)
+    const pool = selectPool(MATCHES, options)
     const { m, side } = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))]
     const { home, away, ...rest } = m
     const team = side === 'home' ? home : away

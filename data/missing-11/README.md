@@ -50,3 +50,9 @@
 
 - P3 재확인(2026-12-01): 라리가 m151–153·m155–157·m159·m160·m166 양 팀과 m154 레알, 세리에A m169 로마·파르마를 두 번째 선발 출처(soccer-spain.com·trivela·goal.com·Sky·the42·Wikipedia 경기 문서·DFB·La Nación·laliga.com·asromaultras)와 시즌 스쿼드 표로 대조해 verified. 남은 unverified: m154 마요르카(2006-07 등번호 출처 없음), m168 페루자(번호를 footballsquads.co.uk 1999-00 표로 정정 — 보조 출처가 하나뿐) (→ 아래 2026-12-01 사용자 결정으로 해소). 정정: m168 페루자 번호 6개(비졸리 2→18, 칼로리 5→6, 에스포지토 7→8, 테데스코 6→10, 올리베 8→4, 알레니체프 10→28).
 - 사용자 결정(2026-12-01): m154 마요르카(원정)는 등번호 출처가 없어 출제에서 제외한다(CSV 11줄은 보존, status `excluded`; 라인업 자체는 확정). m168 페루자(홈)는 footballsquads.co.uk 단일 출처를 사용자가 받아들여 `verified`로 확정.
+
+## 난이도 (sitelinks.csv, tier_override.csv)
+- `sitelinks.csv`: `npm run football:missing-11-sitelinks`가 lineups의 선수마다 위키데이터 문서 수를 받아 쓴다(2026-12-02 첫 수집, 1,700명). 손으로 고치지 않는다.
+- 생성기가 출제 팀(399)을 점수(선발 11명 ln(1+문서 수) 평균) 내림차순으로 3등분한다: 쉬움 133 / 보통 133 / 어려움 133.
+- `tier_override.csv`(`match_id,side,tier,note`)가 자동 결과를 덮는다. 한국 축구팬 체감과 어긋나는 팀만 적고 note에 이유를 남긴다.
+

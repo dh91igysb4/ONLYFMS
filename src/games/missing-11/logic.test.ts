@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { HINT_PENALTY, judge, logic, MAX_TRIES, normalizeWord, type Action, type Puzzle, type State } from './logic.ts'
-import { MATCHES, type Player, type SlotCode } from './data.ts'
+import { HINT_PENALTY, judge, logic, MAX_TRIES, normalizeWord, selectPool, type Action, type Puzzle, type State } from './logic.ts'
+import { MATCHES, type Match, type Player, type SlotCode } from './data.ts'
 
 const ctx = { now: 0, startedAt: 0, deadline: null }
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -193,5 +193,54 @@ describe('missing-11 pickPuzzle', () => {
     expect(seen.has('m154-home')).toBe(true)
     // rng 한 번만 쓰는 균등 선택: 모든 playable 쌍이 나온다
     expect(seen.size).toBe(good.length)
+  })
+})
+
+describe('missing-11 난이도 옵션', () => {
+  test('logic.version 2', () => expect(logic.version).toBe(2))
+
+  const keysOf = (pred: (m: Match, s: 'home' | 'away') => boolean) =>
+    MATCHES.flatMap((m) => (['home', 'away'] as const).filter((s) => m[s].playable && pred(m, s)).map((s) => `${m.id}-${s}`))
+  const sweep = (options: Record<string, string>) => {
+    const seen = new Set<string>()
+    for (let i = 0; i < 4000; i++) seen.add(logic.pickPuzzle(() => i / 4000, options).key)
+    return seen
+  }
+
+  test.skipIf(MATCHES.length === 0)('tier hard: hard 팀만, hard 팀 전부 도달', () => {
+    const hard = keysOf((m, s) => m[s].tier === 'hard')
+    expect(hard.length).toBeGreaterThan(100)
+    expect([...sweep({ tier: 'hard' })].sort()).toEqual([...hard].sort())
+  })
+
+  test.skipIf(MATCHES.length === 0)('대회 + 난이도를 함께 거른다', () => {
+    const want = keysOf((m, s) => (m.comp === '월드컵' || m.comp === '유로') && m[s].tier === 'easy')
+    expect([...sweep({ competition: 'intl', tier: 'easy' })].sort()).toEqual([...want].sort())
+  })
+
+  test.skipIf(MATCHES.length === 0)('이상한 난이도 값은 전체', () => {
+    expect(sweep({ tier: 'x' }).size).toBe(keysOf(() => true).length)
+  })
+
+  const team = (tier: 'easy' | 'normal' | 'hard', playable = true) => ({ ...MATCHES[0].home, tier, playable })
+  const fake = (id: string, comp: Match['comp'], home: 'easy' | 'normal' | 'hard', away: 'easy' | 'normal' | 'hard'): Match =>
+    ({ ...MATCHES[0], id, comp, home: team(home), away: team(away) })
+
+  test.skipIf(MATCHES.length === 0)('조합이 비면 대회만, 대회도 비면 전체 playable', () => {
+    const ms = [fake('a', '월드컵', 'easy', 'easy'), fake('b', 'EPL', 'hard', 'normal')]
+    const keys = (o: Record<string, string>) => selectPool(ms, o).map(({ m, side }) => `${m.id}-${side}`).sort()
+    expect(keys({ competition: 'intl', tier: 'hard' })).toEqual(['a-away', 'a-home'])
+    expect(keys({ competition: 'europe', tier: 'hard' })).toEqual(['b-home'])
+    expect(keys({ competition: 'europe', tier: 'normal' })).toEqual(['b-away'])
+    expect(keys({ competition: 'league', tier: 'easy' })).toEqual(['b-away', 'b-home'])
+  })
+})
+
+
+describe('missing-11 옵션 표시', () => {
+  test('옵션 이름이 숨겨지므로 대회·난이도의 "전체" 글자가 서로 달라야 한다', async () => {
+    const { manifest } = await import('./manifest.ts')
+    const labels = (manifest.options ?? []).map((o) => o.choices.find((c) => c.value === o.default)?.label)
+    expect(new Set(labels).size).toBe(labels.length)
   })
 })
