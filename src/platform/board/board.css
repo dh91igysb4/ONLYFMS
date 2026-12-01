@@ -1,35 +1,20 @@
-/* 게시판 (설계 2026-11-30 board §4). 색은 theme.css·palettes.ts 토큰만 쓴다. */
-
-/* 정렬 + 글쓰기 한 줄 */
-.board-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+/* 게시판 문서 (설계 2026-11-30 board §4·§6). 색은 theme.css·palettes.ts 토큰만 쓴다. */
 
 /* 목록 */
 .board-list { list-style: none; margin: 0; padding: 0; }
 /* 줄마다 li 안의 첫 자식이라 .fm-row:first-child가 위 선을 지운다. 둘째 줄부터 다시 긋는다 */
 .board-list > li + li > .fm-row { border-top: 1px solid var(--fm-line); }
 .board-row { align-items: center; }
-.board-row.is-pinned { background: var(--fm-head); }
 .board-row-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 15px; font-weight: 700; }
 .board-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-label {
   flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 34px; padding: 1px 6px;
   border-radius: 2px; border: 1px solid var(--fm-line); font-size: 12px; color: var(--muted); white-space: nowrap;
 }
-.board-label.is-pinned { border-color: var(--accent-edge); background: var(--lime); color: var(--on-accent); font-weight: 700; }
-.board-new {
-  flex: none; padding: 0 5px; border-radius: 2px; background: var(--live-bg); color: var(--on-live);
-  font-size: 11px; font-weight: 700; line-height: 16px;
-}
-.board-likes { flex: none; min-width: 40px; text-align: right; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.board-likes.is-on { color: var(--ink); font-weight: 700; }
-a.fm-row:hover .board-likes { color: var(--ink); }
-.board-empty { padding: 24px 12px; text-align: center; }
-.board-more { display: flex; justify-content: center; }
 
 /* 글 보기 */
 .board-post { display: flex; flex-direction: column; gap: 12px; padding: 14px 12px; }
 .board-post-head { display: flex; flex-direction: column; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--fm-line); }
-.board-post-labels { display: flex; gap: 6px; }
 .board-post-title { margin: 0; font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
 .board-post-meta { margin: 0; font-size: 13px; color: var(--muted); }
 .board-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
@@ -69,44 +54,13 @@ a.board-sec-num:hover, a.board-sec-num:focus-visible { text-decoration: underlin
 .board-table td.is-short { white-space: nowrap; }
 .board-table td.is-long { min-width: 8em; }
 .board-table a { color: var(--accent-strong); text-decoration: underline; overflow-wrap: anywhere; }
-/* 사진 (§3.1): 화면 폭을 넘지 않게, 작은 PNG(픽셀 그림)는 정수배로 키워 또렷하게 */
-.board-photo { margin: 0; align-self: flex-start; max-width: 100%; }
-.board-photo a { display: block; max-width: 100%; }
-.board-photo img {
-  display: block; max-width: 100%; height: auto; box-sizing: border-box;
-  border: 1px solid var(--fm-line); border-radius: 2px; background: var(--fm-head);
-}
-.board-photo img.is-pixel { image-rendering: pixelated; }
-.board-photo-note { margin: 0; font-size: 13px; }
-.board-photos-rest { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--fm-line); }
-.board-post-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px solid var(--fm-line); }
-.board-like { min-width: 64px; }
-.board-like[aria-pressed='true'] { background: var(--fm-me); color: var(--ink); border-color: var(--accent-strong); font-weight: 700; }
+.board-anchor { color: var(--accent-strong); text-decoration: underline; }
 
-/* 글쓰기·고치기 */
-.board-form select.input, .board-form input.input { width: 100%; box-sizing: border-box; }
-.board-form-body textarea.input { width: 100%; box-sizing: border-box; min-height: 220px; resize: vertical; font-family: inherit; line-height: 1.5; }
-.board-form-hint { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 6px; }
-.board-form-tools { display: flex; flex-wrap: wrap; gap: 6px; }
-.board-form-hint .btn { flex: none; }
-.board-form-hint p { margin: 0; font-size: 12px; line-height: 1.5; }
-/* 문법 예시: 브라우저 기본 고정폭 글꼴(윈도우 Consolas, 한글 대체 글꼴로 벌어짐) 대신 사이트 글꼴, 진한 글자와 옅은 칸 */
-.board-form-hint code {
-  font-family: inherit; font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap;
-  padding: 0 4px; border: 1px solid var(--fm-line); border-radius: 2px; background: var(--fm-head);
+/* 분류 줄과 안내 상자(한 줄 한 칸 표) — 나무위키 모양 */
+.board-cat { margin: 0; padding: 6px 10px; border: 1px solid var(--fm-line); border-radius: 2px; font-size: 13px; color: var(--muted); }
+.board-cat-name { color: var(--ink); font-weight: 700; }
+.board-box {
+  padding: 8px 12px; border: 1px solid var(--fm-line); border-left: 3px solid var(--accent-strong); border-radius: 2px;
+  background: var(--fm-head); line-height: 1.6; overflow-wrap: anywhere;
 }
-.board-upload-status { margin: 6px 0 0; font-size: 13px; }
-/* 올린 사진 목록: 미리보기 · 번호 · 넣기/빼기 */
-.board-photo-tray { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--fm-line); }
-.board-photo-count { margin: 0 0 6px; font-size: 12px; }
-.board-photo-tray ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.board-photo-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.board-thumb {
-  flex: none; width: 48px; height: 48px; box-sizing: border-box; object-fit: contain;
-  border: 1px solid var(--fm-line); border-radius: 2px; background: var(--fm-head);
-}
-.board-thumb.is-pixel { image-rendering: pixelated; }
-.board-thumb.is-empty { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); }
-.board-photo-num { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; }
-.board-photo-btns { flex: none; display: flex; gap: 6px; }
-.board-form-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.board-box a { color: var(--accent-strong); text-decoration: underline; }

@@ -1,21 +1,5 @@
 import { expect, test } from 'vitest'
-import { boardFullTime, boardListTime, splitBold, splitLinks } from './format.ts'
-
-// 2026-11-30 15:00 KST
-const NOW = Date.parse('2026-11-30T06:00:00Z')
-
-test('목록 시각: 오늘(KST)은 시:분, 올해는 월/일, 그 전은 연/월/일', () => {
-  expect(boardListTime('2026-11-30T00:05:00Z', NOW)).toBe('09:05')
-  // UTC로는 11/29지만 KST로는 11/30 오전 1시
-  expect(boardListTime('2026-11-29T16:00:00Z', NOW)).toBe('01:00')
-  // KST 11/29 23:59
-  expect(boardListTime('2026-11-29T14:59:00Z', NOW)).toBe('11/29')
-  expect(boardListTime('2025-12-31T03:00:00Z', NOW)).toBe('25/12/31')
-})
-
-test('글 보기 시각', () => {
-  expect(boardFullTime('2026-11-30T05:07:00Z')).toBe('2026. 11. 30. 14:07')
-})
+import { docDate, splitAnchors, splitBold, splitLinks } from './format.ts'
 
 test('본문 주소는 링크로, 나머지는 글자 그대로', () => {
   expect(splitLinks('그냥 글')).toEqual([{ text: '그냥 글' }])
@@ -77,4 +61,21 @@ test('굵게 안의 주소는 따옴표 앞에서 끊긴다', () => {
   const [part] = splitBold("'''https://x.io/a'''")
   expect(part).toEqual({ text: 'https://x.io/a', bold: true })
   expect(splitLinks(part.text)).toEqual([{ text: 'https://x.io/a', href: 'https://x.io/a' }])
+})
+
+test('문서 안 링크: [[#제목]]과 [[#제목|글자]]', () => {
+  expect(splitAnchors('자세한 건 [[#전시관과 경제]] 참고')).toEqual([
+    { text: '자세한 건 ' }, { text: '전시관과 경제', anchor: '전시관과 경제' }, { text: ' 참고' },
+  ])
+  expect(splitAnchors('[[# 장비 |낚싯대 표]]')).toEqual([{ text: '낚싯대 표', anchor: '장비' }])
+})
+
+test('문서 안 링크가 아닌 것은 글자 그대로', () => {
+  for (const s of ['[[#]]', '[[# ]]', '[[장비]]', '[#장비]', '[[#장비', '[[#가\n나]]']) {
+    expect(splitAnchors(s)).toEqual([{ text: s }])
+  }
+})
+
+test('문서 수정일', () => {
+  expect(docDate('2026-12-01')).toBe('2026. 12. 1.')
 })
