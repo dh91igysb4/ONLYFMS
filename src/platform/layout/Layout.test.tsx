@@ -17,8 +17,6 @@ vi.mock('../wallet/enabled.ts', () => ({ walletEnabled: () => wallet.enabled }))
 vi.mock('../wallet/api.ts', () => ({ fetchMyWallet }))
 const pendingCount = vi.hoisted(() => vi.fn())
 vi.mock('../suggest/adminApi.ts', () => ({ suggestionPendingCount: pendingCount }))
-const boardHasNew = vi.hoisted(() => vi.fn())
-vi.mock('../board/api.ts', () => ({ boardHasNew }))
 
 import { Layout } from './Layout.tsx'
 import { resetFreeQueue } from '../games/freeQueue.ts'
@@ -34,8 +32,6 @@ beforeEach(() => {
   signOut.mockClear()
   pendingCount.mockReset()
   pendingCount.mockResolvedValue(0)
-  boardHasNew.mockReset()
-  boardHasNew.mockResolvedValue(false)
   auth.isAdmin = false
   auth.status = 'approved'
   wallet.enabled = true
@@ -169,47 +165,6 @@ test('주 메뉴 탭은 홈·게임·대전·멀티·순위·대회·게시판·
     ['홈', '/'], ['게임', '/games'], ['대전', '/duel'], ['멀티', '/multi'], ['순위', '/leaderboard'], ['대회', '/contests'],
     ['게시판', '/board'], ['제안', '/suggest'],
   ])
-})
-
-const nav = () => within(screen.getByRole('navigation', { name: '주 메뉴' }))
-
-test('게시판에 새 글이 있으면 게시판 탭에 점이 붙는다', async () => {
-  boardHasNew.mockResolvedValue(true)
-  mount()
-  expect(await nav().findByRole('img', { name: '새 글' })).toBeTruthy()
-  expect(nav().getByRole('link', { name: /게시판/ }).querySelector('.nav-dot')).toBeTruthy()
-})
-
-test('새 글이 없으면 점이 없다', async () => {
-  mount()
-  await vi.waitFor(() => expect(boardHasNew).toHaveBeenCalledTimes(1))
-  expect(nav().queryByRole('img', { name: '새 글' })).toBeNull()
-})
-
-test('게시판에 들어가면 점을 끄고 게시판 안에서는 다시 읽지 않는다. 나오면 다시 읽는다', async () => {
-  boardHasNew.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
-  mount()
-  expect(await nav().findByRole('img', { name: '새 글' })).toBeTruthy()
-  fireEvent.click(nav().getByRole('link', { name: /게시판/ }))
-  await vi.waitFor(() => expect(where()).toBe('/board'))
-  expect(nav().queryByRole('img', { name: '새 글' })).toBeNull()
-  expect(boardHasNew).toHaveBeenCalledTimes(1)
-  fireEvent.click(nav().getByRole('link', { name: '순위' }))
-  await vi.waitFor(() => expect(boardHasNew).toHaveBeenCalledTimes(2))
-  expect(nav().queryByRole('img', { name: '새 글' })).toBeNull()
-})
-
-test('새 글 조회가 실패해도 조용히 점만 없다', async () => {
-  boardHasNew.mockRejectedValue(new Error('boom'))
-  mount()
-  await vi.waitFor(() => expect(boardHasNew).toHaveBeenCalledTimes(1))
-  expect(nav().getByRole('link', { name: '게시판' })).toBeTruthy()
-})
-
-test('승인 전이면 새 글을 읽지 않는다', async () => {
-  auth.status = 'pending'
-  mount()
-  expect(boardHasNew).not.toHaveBeenCalled()
 })
 
 test('관리자 링크는 주 메뉴가 아니라 계정 메뉴 안에 있다', async () => {

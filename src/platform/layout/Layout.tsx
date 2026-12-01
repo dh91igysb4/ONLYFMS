@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { boardHasNew } from '../board/api.ts'
 import { useFreeQueueFlush } from '../games/freeQueue.ts'
 import { suggestionPendingCount } from '../suggest/adminApi.ts'
 import { PrizeNotice } from '../wallet/PrizeNotice.tsx'
@@ -34,19 +33,6 @@ export function Layout() {
     suggestionPendingCount().then((n) => { if (alive) setPending(n) }).catch(() => {})
     return () => { alive = false }
   }, [isAdmin, pathname])
-  // 게시판 새 글 점(설계 2026-11-30 board §4): 게시판 밖에서 경로가 바뀔 때 읽는다. 게시판 안에서는 끈다(목록이 본 것으로 적는다)
-  const onBoard = pathname === '/board' || pathname.startsWith('/board/')
-  const [boardNew, setBoardNew] = useState(false)
-  useEffect(() => {
-    if (!approved) return
-    if (onBoard) {
-      setBoardNew(false)
-      return
-    }
-    let alive = true
-    boardHasNew().then((v) => { if (alive) setBoardNew(v) }).catch(() => {})
-    return () => { alive = false }
-  }, [approved, onBoard, pathname])
   return (
     <div className="layout">
       <header className="app-header">
@@ -66,7 +52,7 @@ export function Layout() {
             <NavLink to="/multi">멀티</NavLink>
             <NavLink to="/leaderboard">순위</NavLink>
             <NavLink to="/contests">대회</NavLink>
-            <NavLink to="/board">게시판{boardNew && <span className="nav-dot" role="img" aria-label="새 글" />}</NavLink>
+            <NavLink to="/board">게시판</NavLink>
             <NavLink to="/suggest">제안</NavLink>
           </nav>
         </div>

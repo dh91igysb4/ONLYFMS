@@ -1,27 +1,9 @@
-/** 게시판 시각·본문 표시 도우미 (설계 2026-11-30 board §4). 시각은 KST */
+/** 게시판 문서 본문 표시 도우미 (설계 2026-11-30 board §4) */
 
-const PARTS = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-})
-
-function kst(ms: number) {
-  const p = Object.fromEntries(PARTS.formatToParts(new Date(ms)).map((x) => [x.type, x.value]))
-  return { y: p.year, m: p.month, d: p.day, hm: `${p.hour}:${p.minute}` }
-}
-
-/** 목록 칸: 오늘(KST) 쓴 글은 `HH:MM`, 올해는 `M/D`, 그 전은 `YY/M/D` */
-export function boardListTime(iso: string, nowMs: number = Date.now()): string {
-  const t = kst(Date.parse(iso))
-  const n = kst(nowMs)
-  if (t.y === n.y && t.m === n.m && t.d === n.d) return t.hm
-  if (t.y === n.y) return `${t.m}/${t.d}`
-  return `${t.y.slice(-2)}/${t.m}/${t.d}`
-}
-
-/** 글 보기: `YYYY. M. D. HH:MM` */
-export function boardFullTime(iso: string): string {
-  const t = kst(Date.parse(iso))
-  return `${t.y}. ${t.m}. ${t.d}. ${t.hm}`
+/** 문서 수정일 `YYYY-MM-DD` → `YYYY. M. D.` */
+export function docDate(ymd: string): string {
+  const [y, m, d] = ymd.split('-').map(Number)
+  return `${y}. ${m}. ${d}.`
 }
 
 export type BodyPart = { text: string; href?: string }
@@ -75,5 +57,26 @@ export function splitBold(text: string): BoldPart[] {
     last = start + m[0].length
   }
   if (last < text.length) out.push({ text: text.slice(last), bold: false })
+  return out
+}
+
+export type AnchorPart = { text: string; anchor?: string }
+
+// 나무위키식 문서 안 링크: `[[#문단 제목]]` 또는 `[[#문단 제목|보이는 글자]]`
+const ANCHOR_RE = /\[\[#([^\]|\n]+?)(?:\|([^\]\n]+?))?\]\]/g
+
+/** 글자를 보통·문서 안 링크 조각으로 나눈다. anchor는 가리키는 문단 제목(앞뒤 빈칸 없음) */
+export function splitAnchors(text: string): AnchorPart[] {
+  const out: AnchorPart[] = []
+  let last = 0
+  for (const m of text.matchAll(ANCHOR_RE)) {
+    const start = m.index ?? 0
+    const anchor = m[1].trim()
+    if (!anchor) continue
+    if (start > last) out.push({ text: text.slice(last, start) })
+    out.push({ text: (m[2] ?? anchor).trim() || anchor, anchor })
+    last = start + m[0].length
+  }
+  if (last < text.length) out.push({ text: text.slice(last) })
   return out
 }
