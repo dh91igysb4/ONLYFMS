@@ -9,7 +9,7 @@ const nations: Row[] = [{ id: 'Q21', name_ko: '잉글랜드', name_en: 'England'
 const base = () => {
   const lineups = fx('lineups.csv')
   const players: Row[] = lineups.map((l) => ({ id: l.player_qid, name_ko: `${l.shirt_name} 한글`, name_en: l.name_en, nation_id: 'Q21' }))
-  return { matches: fx('matches.csv'), lineups, players, nations: nations.map((n) => ({ ...n })), namesKo: [] as Row[] }
+  return { matches: fx('matches.csv'), lineups, players, nations: nations.map((n) => ({ ...n })), namesKo: [] as Row[], nationsOverride: [] as Row[] }
 }
 type In = ReturnType<typeof base>
 const run = (edit: (i: In) => void, opts: { draft: boolean; expect?: number } = { draft: false }) => {
@@ -82,6 +82,19 @@ describe('missing-11 변환', () => {
   it('클럽 경기인데 club 있음', () => hasError((i) => { rowsOf(i, 'm001', 'home')[1].club = 'X FC' }, 'club'))
   it('클럽 경기 선수 국적 없음', () => hasError((i) => { i.players.find((p) => p.id === 'Q9002')!.nation_id = '' }, '국적'))
   it('국기 없는 국적(iso2 빈칸)', () => hasError((i) => { i.nations[0].iso2 = '' }, '국기'))
+  it('국적 덮어쓰기는 국기 없는 국적을 대신하고 힌트에 쓰인다', () => {
+    const r = run((i) => {
+      i.nations[0].iso2 = ''
+      i.nations.push({ id: 'Q29', name_ko: '스페인', name_en: 'Spain', iso2: 'es' })
+      for (const p of i.players) i.nationsOverride.push({ player_qid: p.id, nation_id: 'Q29', note: '' })
+    })
+    expect(r.errors).toEqual([])
+    expect(r.matches[0].home.players[0].hint).toEqual({ kind: 'nation', iso: 'es', name: '스페인' })
+  })
+  it('라인업에 없는 QID의 덮어쓰기는 무해', () => {
+    const r = run((i) => { i.nationsOverride.push({ player_qid: 'Q999999999', nation_id: 'Q404', note: '' }) })
+    expect(r.errors).toEqual([])
+  })
   it('shirt_name 앞뒤·연속 공백', () => {
     for (const bad of [' BAKER', 'BAKER ', 'VAN  DIJK']) hasError((i) => { rowsOf(i, 'm001', 'home')[1].shirt_name = bad }, 'shirt_name')
   })

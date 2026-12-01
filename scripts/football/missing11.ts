@@ -31,7 +31,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 const INT = /^\d+$/
 
 export function buildMatches(
-  input: { matches: Row[]; lineups: Row[]; players: Row[]; nations: Row[]; namesKo: Row[] },
+  input: { matches: Row[]; lineups: Row[]; players: Row[]; nations: Row[]; namesKo: Row[]; nationsOverride: Row[] },
   opts: { draft: boolean; expect?: number },
 ): { matches: Match[]; errors: string[]; unverified: string[] } {
   const errors: string[] = []
@@ -39,6 +39,8 @@ export function buildMatches(
   const players = new Map(input.players.map((p) => [p.id, p]))
   const namesKo = new Map(input.namesKo.map((r) => [r.entity_id, r.name_ko]))
   const nations = nationCodes(input.nations)
+  // 국기 없는 국적(카탈루냐 등)을 경기 데이터에서만 덮어쓴다 (players.csv는 위키데이터 원본 그대로)
+  const nationOverride = new Map(input.nationsOverride.map((r) => [r.player_qid, r.nation_id]))
   const knownIds = new Set(input.matches.map((m) => m.match_id))
   const byTeam = new Map<string, Row[]>()
   for (const l of input.lineups) {
@@ -106,7 +108,8 @@ export function buildMatches(
           hint = { kind: 'club', name: r.club }
         } else {
           if (r.club) errors.push(`${who}: 클럽 경기는 club이 빈칸이어야 함 (${r.club})`)
-          const n = p?.nation_id ? nations[p.nation_id] : undefined
+          const nid = nationOverride.get(r.player_qid) || p?.nation_id
+          const n = nid ? nations[nid] : undefined
           if (p && !n) errors.push(`${who}: 클럽 경기 선수 국적(nation_id) 없음`)
           else if (n && !n[0]) errors.push(`${who}: 클럽 경기 선수 국적 ${n[1]}에 국기(iso2)가 없음`)
           hint = { kind: 'nation', iso: n?.[0] ?? '', name: n?.[1] ?? '' }
