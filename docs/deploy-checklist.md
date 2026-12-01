@@ -745,3 +745,11 @@ DB 변경 없음.
 
 - [ ] 미리보기에서: 게시판 탭에 "글쓰기"가 없고 「펨타듀 밸리 가이드북」 한 줄만 보이는지, 누르면 목차·번호 문단·표가 뜨는지, 목차 번호·문단 번호·문서 안 링크가 제자리로 가는지, 폰에서 표가 옆으로 밀리는지
 - [ ] 옛 주소 `/board/new`·`/board/<옛 글 id>`는 "없는 문서예요"가 뜬다(일부러)
+
+### 옛 게시판 DB 지우기 (`chore/drop-board-db`, 2026-12-01)
+설계 `docs/superpowers/specs/2026-11-30-board-design.md` §8. 화면은 이미 DB를 부르지 않으므로(§7) 순서는 상관없다. Edge Function 없음.
+
+- [ ] 되돌릴 수 없다: 옛 글을 남겨 둘 거면 먼저 대시보드 Table Editor에서 `board_posts`를 CSV로 내려받는다
+- [ ] `npx supabase@2 db push --linked --dry-run`으로 `20261201044404_drop_board.sql` 하나만 나오는지 본다(`--include-all` 금지). 확인되면 `db push --linked`
+- [ ] 대시보드 Storage에서 `board` 버킷을 비우고(Empty bucket) 지운다(Delete bucket). Policies에 `board_objects_*`가 없는지 본다
+- [ ] 운영 게시판 탭과 가이드북 문서가 그대로 열리는지
