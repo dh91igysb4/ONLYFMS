@@ -1,7 +1,7 @@
 // Missing 11 라인업 검사·변환 (missing11.ts)
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { buildMatches, letters } from './missing11.ts'
+import { buildMatches, COMPS, letters, SLOTS, typeLines } from './missing11.ts'
 import { parseCsv, type Row } from './wikidata.ts'
 
 const fx = (f: string) => parseCsv(readFileSync(`scripts/football/fixtures/missing-11/${f}`, 'utf8'))
@@ -9,7 +9,7 @@ const nations: Row[] = [{ id: 'Q21', name_ko: '잉글랜드', name_en: 'England'
 const base = () => {
   const lineups = fx('lineups.csv')
   const players: Row[] = lineups.map((l) => ({ id: l.player_qid, name_ko: `${l.shirt_name} 한글`, name_en: l.name_en, nation_id: 'Q21' }))
-  return { matches: fx('matches.csv'), lineups, players, nations, namesKo: [] as Row[] }
+  return { matches: fx('matches.csv'), lineups, players, nations: nations.map((n) => ({ ...n })), namesKo: [] as Row[] }
 }
 type In = ReturnType<typeof base>
 const run = (edit: (i: In) => void, opts: { draft: boolean; expect?: number } = { draft: false }) => {
@@ -81,6 +81,21 @@ describe('missing-11 변환', () => {
   it('월드컵인데 club 빈칸', () => hasError((i) => { rowsOf(i, 'm002', 'home')[1].club = '' }, 'club'))
   it('클럽 경기인데 club 있음', () => hasError((i) => { rowsOf(i, 'm001', 'home')[1].club = 'X FC' }, 'club'))
   it('클럽 경기 선수 국적 없음', () => hasError((i) => { i.players.find((p) => p.id === 'Q9002')!.nation_id = '' }, '국적'))
+  it('국기 없는 국적(iso2 빈칸)', () => hasError((i) => { i.nations[0].iso2 = '' }, '국기'))
+  it('shirt_name 앞뒤·연속 공백', () => {
+    for (const bad of [' BAKER', 'BAKER ', 'VAN  DIJK']) hasError((i) => { rowsOf(i, 'm001', 'home')[1].shirt_name = bad }, 'shirt_name')
+  })
+  it('팀 이름·stage 빈칸', () => {
+    hasError((i) => { i.matches[0].home_ko = '' }, 'home_ko')
+    hasError((i) => { i.matches[0].stage = '' }, 'stage')
+  })
+  it('typeLines는 COMPS·SLOTS와 같은 값', () => {
+    const [c, sl] = typeLines()
+    for (const x of COMPS) expect(c).toContain(`'${x}'`)
+    for (const x of SLOTS) expect(sl).toContain(`'${x}'`)
+    expect(c.split(' | ').length).toBe(COMPS.length)
+    expect(sl.split(' | ').length).toBe(SLOTS.length)
+  })
   it('players.csv에 없는 QID', () => hasError((i) => { i.players.splice(i.players.findIndex((p) => p.id === 'Q9002'), 1) }, 'players.csv'))
   it('formation 합 ≠ 10', () => hasError((i) => { rowsOf(i, 'm001', 'home').forEach((r) => { r.formation = '4-4-3' }) }, 'formation'))
   it('kit 형식', () => hasError((i) => { i.matches[0].home_kit = '#12345/#fff' }, 'kit'))

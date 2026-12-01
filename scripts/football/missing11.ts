@@ -12,6 +12,12 @@ export type Player = { slot: SlotCode; shirt: number; shirtName: string; nameKo:
 export type Team = { name: string; formation: string; kit: [shirt: string, number: string]; players: Player[] }
 export type Match = { id: string; date: string; comp: Comp; stage: string; homeGoals: number; awayGoals: number; note: string; home: Team; away: Team }
 
+/** data.ts 머리에 쓰는 타입 선언(Comp·SlotCode). COMPS·SLOTS에서 만들어 어긋나지 않게 한다 */
+export function typeLines(): string[] {
+  const union = (xs: readonly string[]) => xs.map((x) => `'${x}'`).join(' | ')
+  return [`export type Comp = ${union(COMPS)}`, `export type SlotCode = ${union(SLOTS)}`]
+}
+
 /** 월드컵·유로는 선수 힌트가 당시 소속 클럽, 클럽 경기는 국적 */
 const NATIONAL: readonly string[] = ['월드컵', '유로']
 
@@ -19,7 +25,7 @@ export function letters(shirtName: string): string {
   return shirtName.replace(/[^A-Z]/g, '')
 }
 
-const SHIRT_NAME = /^[A-Z][A-Z '-]*$/
+const SHIRT_NAME = /^[A-Z](?:[A-Z'-]| (?=[A-Z'-]))*$/
 const KIT = /^#[0-9a-fA-F]{6}\/#[0-9a-fA-F]{6}$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const INT = /^\d+$/
@@ -50,6 +56,7 @@ export function buildMatches(
     const id = m.match_id
     if (seenIds.has(id)) errors.push(`${id}: match_id 중복`)
     seenIds.add(id)
+    for (const k of ['home_ko', 'away_ko', 'stage'] as const) if (!m[k]?.trim()) errors.push(`${id}: ${k} 빈칸`)
     const national = NATIONAL.includes(m.competition)
     if (!(COMPS as readonly string[]).includes(m.competition)) errors.push(`${id}: competition 값 ${m.competition}`)
     if (!DATE.test(m.date)) errors.push(`${id}: date 형식 (${m.date})`)
@@ -101,6 +108,7 @@ export function buildMatches(
           if (r.club) errors.push(`${who}: 클럽 경기는 club이 빈칸이어야 함 (${r.club})`)
           const n = p?.nation_id ? nations[p.nation_id] : undefined
           if (p && !n) errors.push(`${who}: 클럽 경기 선수 국적(nation_id) 없음`)
+          else if (n && !n[0]) errors.push(`${who}: 클럽 경기 선수 국적 ${n[1]}에 국기(iso2)가 없음`)
           hint = { kind: 'nation', iso: n?.[0] ?? '', name: n?.[1] ?? '' }
         }
         built.push({
