@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameProps } from '../ui.ts'
 import type { Hint } from './data.ts'
 import { HINT_PENALTY, MAX_TRIES, type Color, type PublicCell, type PublicState, type Reveal } from './logic.ts'
-import { gkKit, layout } from './pitch.ts'
+import { gkKit, layout, longestChunk, nameWidths } from './pitch.ts'
 import './m11.css'
 
 // 설계 §5–§6. 경기장(11칸) → 유니폼 누르기 → 그 선수 워들 → 돌아오기.
@@ -23,8 +23,6 @@ function flagEmoji(iso: string): string {
 
 const letterCount = (mask: string) => mask.split('').filter((c) => c === '.').length
 const dots = (mask: string) => mask.replace(/\./g, '•')
-/** 공백으로 나눈 가장 긴 덩어리 길이 — 좁은 경기장 칸에서 글자를 줄일지 정한다 */
-const longest = (mask: string) => Math.max(...mask.split(' ').map((w) => w.length))
 const fmtDate = (d: string) => d.replace(/-/g, '.')
 
 function Shirt({ kit, number, className }: { kit: [string, string]; number?: number; className?: string }) {
@@ -89,6 +87,8 @@ function Pitch({ s, names, onPick }: { s: PublicState; names: string[] | null; o
   const kit = s.side === 'home' ? s.match.homeKit : s.match.awayKit
   const gk = useMemo(() => gkKit(kit), [kit])
   const pts = useMemo(() => layout(s.cells.map((c) => c.slot)), [s.cells])
+  // 이름 칸 너비는 같은 줄 이웃과 겹치지 않게(pitch.ts), 글자 크기는 m11.css가 --w·--len으로 맞춘다
+  const widths = useMemo(() => nameWidths(pts), [pts])
   return (
     <div className="m11-pitch">
       <svg className="m11-lines" viewBox="0 0 68 100" preserveAspectRatio="none" aria-hidden="true">
@@ -107,7 +107,13 @@ function Pitch({ s, names, onPick }: { s: PublicState; names: string[] | null; o
           const status = c.status === 'solved' ? '맞힘' : c.status === 'failed' ? '실패' : `시도 ${c.tries.length}/${MAX_TRIES}`
           const shown = c.name ?? names?.[i] ?? null
           return (
-            <li key={i} style={{ left: `${pts[i].x * 100}%`, top: `${pts[i].y * 100}%` }}>
+            <li
+              key={i}
+              style={{
+                left: `${pts[i].x * 100}%`, top: `${pts[i].y * 100}%`, width: `${widths[i] * 100}%`,
+                ['--w' as string]: widths[i], ['--len' as string]: longestChunk(shown ?? c.mask),
+              }}
+            >
               <button
                 type="button"
                 className="m11-player"
@@ -128,7 +134,6 @@ function Pitch({ s, names, onPick }: { s: PublicState; names: string[] | null; o
                 <span
                   className="m11-name"
                   data-reveal={c.name === null && shown !== null ? true : undefined}
-                  data-long={longest(c.mask) > 8 || undefined}
                 >
                   {shown ?? dots(c.mask)}
                 </span>
@@ -247,7 +252,7 @@ function Wordle({ cell, slot, kit, answer, busy, finished, error, onAction, onBa
         <p className="m11-answer" data-status={cell.status}>{cell.name ?? answer}</p>
       )}
 
-      <div className="m11-grid" style={{ ['--n' as string]: cell.mask.length }}>{rows}</div>
+      <div className="m11-grid">{rows}</div>
 
       <div className="m11-hintbar">
         {cell.hint ? (
@@ -321,6 +326,10 @@ export function Game({ publicState, finished, score, reveal, busy, error, onActi
   const kit = s.side === 'home' ? s.match.homeKit : s.match.awayKit
   const gk = useMemo(() => gkKit(kit), [kit])
 
+  // 서버 오류는 그 오류가 났을 때 보던 칸에서만 보인다(다른 칸으로 옮기면 숨긴다). sel은 일부러 의존성에서 뺀다
+  const [errSlot, setErrSlot] = useState<number | null>(null)
+  useEffect(() => { if (error) setErrSlot(sel) }, [error])
+
   if (sel !== null && cur) {
     return (
       <div className="m11">
@@ -331,7 +340,7 @@ export function Game({ publicState, finished, score, reveal, busy, error, onActi
           answer={names?.[sel] ?? null}
           busy={busy}
           finished={finished}
-          error={error}
+          error={errSlot === sel ? error : null}
           onAction={onAction}
           onBack={() => setSel(null)}
         />
