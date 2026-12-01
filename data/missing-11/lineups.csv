@@ -2340,7 +2340,7 @@ m103,home,4-3-3,RCM,Q483837,MODRIC,Luka Modrić,10,,,,verified
 m103,home,4-3-3,CDM,Q616664,CASEMIRO,Casemiro,14,,,,verified
 m103,home,4-3-3,LCM,Q131234,KROOS,Toni Kroos,8,,,,verified
 m103,home,4-3-3,RW,Q19509544,VALVERDE,Federico Valverde,15,,,,verified
-m103,home,4-3-3,ST,Q1912,BENZEMA,Karim Benzema,9,1,,,verified
+m103,home,4-3-3,ST,Q1912,BENZEMA,Karim Benzema,9,1,1,,verified
 m103,home,4-3-3,LW,Q28973866,VINI JR,Vinícius Júnior,20,,,,verified
 m103,away,4-3-3,GK,Q17074511,EDERSON,Ederson,31,,,,verified
 m103,away,4-3-3,RB,Q59108,WALKER,Kyle Walker,2,,,,verified
@@ -2369,7 +2369,7 @@ m105,away,4-3-3,RB,Q26932598,HAKIMI,Achraf Hakimi,2,,,,verified
 m105,away,4-3-3,RCB,Q39230,MARQUINHOS,Marquinhos,5,1,,,verified
 m105,away,4-3-3,LCB,Q18924954,LUCAS HERNANDEZ,Lucas Hernández,21,,,,verified
 m105,away,4-3-3,LB,Q96396963,NUNO MENDES,Nuno Mendes,25,,,,verified
-m105,away,4-3-3,CDM,Q66818509,VITINHA,Vitinha,17,,,,verified
+m105,away,4-3-3,CDM,Q66818509,VITINHA,Vitinha,17,,1,,verified
 m105,away,4-3-3,RCM,Q111280241,ZAIRE-EMERY,Warren Zaïre-Emery,33,,,,verified
 m105,away,4-3-3,LCM,Q18637930,FABIAN,Fabián Ruiz,8,,,,verified
 m105,away,4-3-3,RW,Q20851003,DEMBELE,Ousmane Dembélé,10,,1,,verified
