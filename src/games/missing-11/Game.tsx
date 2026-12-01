@@ -220,9 +220,15 @@ function Wordle({ cell, slot, kit, answer, busy, finished, error, onAction, onBa
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const t = e.target as HTMLElement | null
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return
-      if (e.key === 'Enter' || e.key === 'Backspace' || e.key === 'Escape' || /^[a-z]$/i.test(e.key)) {
+      if (e.key === 'Enter' || e.key === 'Backspace' || e.key === 'Escape') {
         e.preventDefault()
-        press.current(e.key)
+        return press.current(e.key)
+      }
+      // 한글 입력 상태에서는 e.key가 자모(ㅠ 등)로 온다. 물리 키 위치(e.code)로 영문을 읽는다
+      const letter = /^Key([A-Z])$/.exec(e.code)?.[1] ?? (/^[a-z]$/i.test(e.key) ? e.key : null)
+      if (letter) {
+        e.preventDefault()
+        press.current(letter)
       }
     }
     window.addEventListener('keydown', onKey)

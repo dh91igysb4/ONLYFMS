@@ -87,6 +87,15 @@ describe('missing-11 Game', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'guess', slot: 0, word: 'BARTHEZ' })
   })
 
+  test('한글 입력 상태(e.key가 자모)여도 물리 키(e.code)로 영문 입력', () => {
+    render(<Game {...props({ onAction: vi.fn() })} />)
+    fireEvent.click(shirtBtn(16))
+    const rows = screen.getAllByRole('group', { name: /^시도 / })
+    const ko: Record<string, string> = { B: 'ㅠ', A: 'ㅁ', R: 'ㄱ', T: 'ㅅ', H: 'ㅗ', E: 'ㄷ', Z: 'ㅋ' }
+    for (const ch of 'BARTHEZ') fireEvent.keyDown(window, { key: ko[ch], code: `Key${ch}` })
+    expect(rows[0]).toHaveTextContent('BARTHEZ')
+  })
+
   test('화면 키보드: 글자별 최고 색, 누르면 입력', () => {
     const onAction = vi.fn()
     const s = run({ type: 'guess', slot: 7, word: 'PIETT' })
