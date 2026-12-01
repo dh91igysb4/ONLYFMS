@@ -265,3 +265,9 @@
 근거를 찾아 남긴 것: 라모스 2005-06(m151)·2008-09(m073 m155)·2010-11(m079 m156)·2011-12(m081 m157)·2012-13(m084); DAVID LUIZ PSG 2015-16(m194, `david-luiz-32`); LAMINE YAMAL 2023-24(m105 m164, `lamine-yamal-27`); B FERNANDES 맨유 2023-25; ARDA GULER 2025-26.
 
 판정 범위 밖이라 그대로 두었지만 같은 기준으로 보면 사이 시즌인 것(컨트롤러 판단 필요): DANI ALVES 바르사 2008-10·2011-12·2013-16(근거 2010-11·2012-13), V VALDES 2011-12·2013-14(근거 2008-11·2012-13), A INIESTA 2014-15(slug 섞임), ARDA GULER 2024-25(m167), R LEAO 2021-22(m177), THIAGO MOTTA PSG 2011-12(m193), V PERSIE 2011-12(m133), CHICHARITO 2012-13(m136), N MENDES 2021-22·2024-26, LUCAS V 2023-25.
+
+## 최근 10년 50경기 추가 때 고친 것 (2026-12-02)
+- Dele Alli ALLI → **DELE**: m096 m098 m204 (토트넘 2016-17·2018-19 셔츠 DELE 근거, 수집 묶음 B). 잉글랜드 대표팀(m025·m050)은 ALLI 그대로.
+- Théo Hernández HERNANDEZ → **THEO**: m177 m179 m180 m220 (classicfootballshirts AC 밀란 2021-22 THEO, 수집 묶음 E). m227(2024-25)도 THEO.
+- Kasper Schmeichel SCHMEICEL(오타) → **SCHMEICHEL**: m236 m237.
+- Pau Torres TORRES → **PAU**: m244 (같은 시즌 빌라 m225·m231과 통일).

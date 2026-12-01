@@ -2196,7 +2196,7 @@ m096,away,4-1-3-2,LB,Q83498,ROSE,Danny Rose,3,,,,verified
 m096,away,4-1-3-2,CDM,Q459897,WANYAMA,Victor Wanyama,12,,,,verified
 m096,away,4-1-3-2,RM,Q60545,SISSOKO,Moussa Sissoko,17,,,,verified
 m096,away,4-1-3-2,CAM,Q294951,ERIKSEN,Christian Eriksen,23,,,,verified
-m096,away,4-1-3-2,LM,Q10553748,ALLI,Dele Alli,20,,,,verified
+m096,away,4-1-3-2,LM,Q10553748,DELE,Dele Alli,20,,,,verified
 m096,away,4-1-3-2,RF,Q439722,SON,Son Heung-min,7,,2,,verified
 m096,away,4-1-3-2,LF,Q312886,LUCAS,Lucas Moura,27,,,,verified
 m097,home,4-3-3,GK,Q18237361,ALISSON,Alisson Becker,13,,,,verified
@@ -2240,7 +2240,7 @@ m098,away,4-2-3-1,LB,Q83498,ROSE,Danny Rose,3,,,,verified
 m098,away,4-2-3-1,RDM,Q60545,SISSOKO,Moussa Sissoko,17,,,,verified
 m098,away,4-2-3-1,LDM,Q459897,WANYAMA,Victor Wanyama,12,,,,verified
 m098,away,4-2-3-1,RAM,Q294951,ERIKSEN,Christian Eriksen,23,,,,verified
-m098,away,4-2-3-1,CAM,Q10553748,ALLI,Dele Alli,20,,,,verified
+m098,away,4-2-3-1,CAM,Q10553748,DELE,Dele Alli,20,,,,verified
 m098,away,4-2-3-1,LAM,Q439722,SON,Son Heung-min,7,,,,verified
 m098,away,4-2-3-1,ST,Q312886,LUCAS,Lucas Moura,27,,3,,verified
 m099,home,4-4-2,GK,Q160472,TER STEGEN,Marc-André ter Stegen,1,,,,verified
@@ -3886,7 +3886,7 @@ m177,away,4-2-3-1,GK,Q17274709,MAIGNAN,Mike Maignan,16,,,,verified
 m177,away,4-2-3-1,RB,Q20019273,CALABRIA,Davide Calabria,2,,,,verified
 m177,away,4-2-3-1,RCB,Q98815671,KALULU,Pierre Kalulu,20,,,,verified
 m177,away,4-2-3-1,LCB,Q795017,ROMAGNOLI,Alessio Romagnoli,13,1,,,verified
-m177,away,4-2-3-1,LB,Q23703372,HERNANDEZ,Théo Hernandez,19,,,,verified
+m177,away,4-2-3-1,LB,Q23703372,THEO,Théo Hernandez,19,,,,verified
 m177,away,4-2-3-1,RDM,Q43402334,TONALI,Sandro Tonali,8,,,,verified
 m177,away,4-2-3-1,LDM,Q20740627,BENNACER,Ismaël Bennacer,4,,,,verified
 m177,away,4-2-3-1,RAM,Q49166190,SAELEMAEKERS,Alexis Saelemaekers,56,,,,verified
@@ -3930,7 +3930,7 @@ m179,away,4-3-3,GK,Q17274709,MAIGNAN,Mike Maignan,16,,,,verified
 m179,away,4-3-3,RB,Q20019273,CALABRIA,Davide Calabria,2,1,,,verified
 m179,away,4-3-3,RCB,Q208638,KJAER,Simon Kjær,24,,,,verified
 m179,away,4-3-3,LCB,Q87268125,THIAW,Malick Thiaw,28,,,,verified
-m179,away,4-3-3,LB,Q23703372,HERNANDEZ,Théo Hernandez,19,,,,verified
+m179,away,4-3-3,LB,Q23703372,THEO,Théo Hernandez,19,,,,verified
 m179,away,4-3-3,CDM,Q16235543,KRUNIC,Rade Krunić,33,,,,verified
 m179,away,4-3-3,RCM,Q18616995,LOFTUS-CHEEK,Ruben Loftus-Cheek,8,,,,verified
 m179,away,4-3-3,LCM,Q39500352,REIJNDERS,Tijjani Reijnders,14,,,,verified
@@ -3941,7 +3941,7 @@ m180,home,4-2-3-1,GK,Q17274709,MAIGNAN,Mike Maignan,16,,,,verified
 m180,home,4-2-3-1,RB,Q20019273,CALABRIA,Davide Calabria,2,1,,,verified
 m180,home,4-2-3-1,RCB,Q37893002,GABBIA,Matteo Gabbia,46,,,,verified
 m180,home,4-2-3-1,LCB,Q24068577,TOMORI,Fikayo Tomori,23,,1,,verified
-m180,home,4-2-3-1,LB,Q23703372,HERNANDEZ,Théo Hernandez,19,,,,verified
+m180,home,4-2-3-1,LB,Q23703372,THEO,Théo Hernandez,19,,,,verified
 m180,home,4-2-3-1,RDM,Q99304192,MUSAH,Yunus Musah,80,,,,verified
 m180,home,4-2-3-1,LDM,Q39500352,REIJNDERS,Tijjani Reijnders,14,,,,verified
 m180,home,4-2-3-1,RAM,Q22279773,PULISIC,Christian Pulisic,11,,,,verified
@@ -4399,3 +4399,1103 @@ m200,away,3-4-2-1,LWB,Q107742783,ADINGRA,Simon Adingra,24,,,,verified
 m200,away,3-4-2-1,RAM,Q108910786,AKLIOUCHE,Maghnes Akliouche,11,,,,verified
 m200,away,3-4-2-1,LAM,Q66743376,FATI,Ansu Fati,31,,1,,verified
 m200,away,3-4-2-1,ST,Q101035007,BALOGUN,Folarin Balogun,9,,,,verified
+m201,home,4-3-3,GK,Q19116103,ONANA,André Onana,24,,,,verified
+m201,home,4-3-3,RB,Q129077,VELTMAN,Joël Veltman,3,,,,verified
+m201,home,4-3-3,RCB,Q20737387,SANCHEZ,Davinson Sánchez,5,,,,verified
+m201,home,4-3-3,LCB,Q26259982,DE LIGT,Matthijs de Ligt,36,,,,verified
+m201,home,4-3-3,LB,Q15402202,RIEDEWALD,Jaïro Riedewald,4,,,,verified
+m201,home,4-3-3,RCM,Q129101,KLAASSEN,Davy Klaassen,10,1,,,verified
+m201,home,4-3-3,CM,Q313112,SCHONE,Lasse Schöne,20,,,,verified
+m201,home,4-3-3,LCM,Q327456,ZIYECH,Hakim Ziyech,22,,,,verified
+m201,home,4-3-3,RW,Q828627,TRAORE,Bertrand Traoré,9,,,,verified
+m201,home,4-3-3,CF,Q19973862,DOLBERG,Kasper Dolberg,25,,,,verified
+m201,home,4-3-3,LW,Q471403,YOUNES,Amin Younes,11,,,,verified
+m201,away,4-2-3-1,GK,Q215463,ROMERO,Sergio Romero,20,,,,verified
+m201,away,4-2-3-1,RB,Q174486,VALENCIA,Antonio Valencia,25,1,,,verified
+m201,away,4-2-3-1,RCB,Q29491,SMALLING,Chris Smalling,12,,,,verified
+m201,away,4-2-3-1,LCB,Q128912,BLIND,Daley Blind,17,,,,verified
+m201,away,4-2-3-1,LB,Q44788,DARMIAN,Matteo Darmian,36,,,,verified
+m201,away,4-2-3-1,RDM,Q1639968,HERRERA,Ander Herrera,21,,,,verified
+m201,away,4-2-3-1,LDM,Q129027,POGBA,Paul Pogba,6,,1,,verified
+m201,away,4-2-3-1,RAM,Q168740,MATA,Juan Mata,8,,,,verified
+m201,away,4-2-3-1,CAM,Q275169,FELLAINI,Marouane Fellaini,27,,,,verified
+m201,away,4-2-3-1,LAM,Q196219,MKHITARYAN,Henrikh Mkhitaryan,22,,1,,verified
+m201,away,4-2-3-1,ST,Q22951255,RASHFORD,Marcus Rashford,19,,,,verified
+m202,home,4-2-3-1,GK,Q68060,BUFFON,Gianluigi Buffon,1,1,,,verified
+m202,home,4-2-3-1,RB,Q107051,BARZAGLI,Andrea Barzagli,15,,,,verified
+m202,home,4-2-3-1,RCB,Q208050,BONUCCI,Leonardo Bonucci,19,,,,verified
+m202,home,4-2-3-1,LCB,Q80306,CHIELLINI,Giorgio Chiellini,3,,,,verified
+m202,home,4-2-3-1,LB,Q551192,ALEX SANDRO,Alex Sandro,12,,,,verified
+m202,home,4-2-3-1,RDM,Q146907,PJANIC,Miralem Pjanić,5,,,,verified
+m202,home,4-2-3-1,LDM,Q54094,KHEDIRA,Sami Khedira,6,,,,verified
+m202,home,4-2-3-1,RAM,Q172720,DANI ALVES,Dani Alves,23,,,,verified
+m202,home,4-2-3-1,CAM,Q166317,DYBALA,Paulo Dybala,21,,,,verified
+m202,home,4-2-3-1,LAM,Q187171,MANDZUKIC,Mario Mandžukić,17,,1,,verified
+m202,home,4-2-3-1,ST,Q483846,HIGUAIN,Gonzalo Higuaín,9,,,,verified
+m202,away,4-3-1-2,GK,Q969423,NAVAS,Keylor Navas,1,,,,verified
+m202,away,4-3-1-2,RB,Q127452,CARVAJAL,Dani Carvajal,2,,,,verified
+m202,away,4-3-1-2,RCB,Q483309,SERGIO RAMOS,Sergio Ramos,4,1,,,verified
+m202,away,4-3-1-2,LCB,Q489039,VARANE,Raphaël Varane,5,,,,verified
+m202,away,4-3-1-2,LB,Q38136,MARCELO,Marcelo,12,,,,verified
+m202,away,4-3-1-2,CDM,Q616664,CASEMIRO,Casemiro,14,,1,,verified
+m202,away,4-3-1-2,RCM,Q131234,KROOS,Toni Kroos,8,,,,verified
+m202,away,4-3-1-2,LCM,Q483837,MODRIC,Luka Modrić,19,,,,verified
+m202,away,4-3-1-2,CAM,Q80892,ISCO,Isco,22,,,,verified
+m202,away,4-3-1-2,RF,Q1912,BENZEMA,Karim Benzema,9,,,,verified
+m202,away,4-3-1-2,LF,Q11571,RONALDO,Cristiano Ronaldo,7,,2,,verified
+m203,home,4-3-3,GK,Q3195361,KEPA,Kepa Arrizabalaga,1,,,,verified
+m203,home,4-3-3,RB,Q294806,AZPILICUETA,César Azpilicueta,28,1,,,verified
+m203,home,4-3-3,RCB,Q16063229,CHRISTENSEN,Andreas Christensen,27,,,,verified
+m203,home,4-3-3,LCB,Q193706,DAVID LUIZ,David Luiz,30,,,,verified
+m203,home,4-3-3,LB,Q5370912,EMERSON,Emerson Palmieri,33,,,,verified
+m203,home,4-3-3,CDM,Q3810078,JORGINHO,Jorginho,5,,,,verified
+m203,home,4-3-3,RCM,Q16665941,KANTE,N'Golo Kanté,7,,,,verified
+m203,home,4-3-3,LCM,Q701297,KOVACIC,Mateo Kovačić,17,,,,verified
+m203,home,4-3-3,RW,Q179773,PEDRO,Pedro,11,,1,,verified
+m203,home,4-3-3,CF,Q1911,GIROUD,Olivier Giroud,18,,1,,verified
+m203,home,4-3-3,LW,Q214204,HAZARD,Eden Hazard,10,,2,,verified
+m203,away,3-4-1-2,GK,Q483137,CECH,Petr Čech,1,,,,verified
+m203,away,3-4-1-2,RCB,Q192923,SOKRATIS,Sokratis Papastathopoulos,5,,,,verified
+m203,away,3-4-1-2,CB,Q1915,KOSCIELNY,Laurent Koscielny,6,1,,,verified
+m203,away,3-4-1-2,LCB,Q342219,MONREAL,Nacho Monreal,18,,,,verified
+m203,away,3-4-1-2,RWB,Q18614641,MAITLAND-NILES,Ainsley Maitland-Niles,15,,,,verified
+m203,away,3-4-1-2,RCM,Q16302330,TORREIRA,Lucas Torreira,11,,,,verified
+m203,away,3-4-1-2,LCM,Q514427,XHAKA,Granit Xhaka,34,,,,verified
+m203,away,3-4-1-2,LWB,Q127914,KOLASINAC,Sead Kolašinac,31,,,,verified
+m203,away,3-4-1-2,CAM,Q83488,OZIL,Mesut Özil,10,,,,verified
+m203,away,3-4-1-2,RF,Q13306,LACAZETTE,Alexandre Lacazette,9,,,,verified
+m203,away,3-4-1-2,LF,Q44977,AUBAMEYANG,Pierre-Emerick Aubameyang,14,,,,verified
+m204,home,4-2-3-1,GK,Q1907,LLORIS,Hugo Lloris,1,1,,,verified
+m204,home,4-2-3-1,RB,Q1083432,TRIPPIER,Kieran Trippier,2,,,,verified
+m204,home,4-2-3-1,RCB,Q128840,ALDERWEIRELD,Toby Alderweireld,4,,,,verified
+m204,home,4-2-3-1,LCB,Q313170,VERTONGHEN,Jan Vertonghen,5,,,,verified
+m204,home,4-2-3-1,LB,Q83498,ROSE,Danny Rose,3,,,,verified
+m204,home,4-2-3-1,RDM,Q60545,SISSOKO,Moussa Sissoko,17,,,,verified
+m204,home,4-2-3-1,LDM,Q18638184,WINKS,Harry Winks,8,,,,verified
+m204,home,4-2-3-1,RAM,Q294951,ERIKSEN,Christian Eriksen,23,,,,verified
+m204,home,4-2-3-1,CAM,Q10553748,DELE,Dele Alli,20,,,,verified
+m204,home,4-2-3-1,LAM,Q439722,SON,Son Heung-min,7,,,,verified
+m204,home,4-2-3-1,ST,Q969725,KANE,Harry Kane,10,,,,verified
+m204,away,4-3-3,GK,Q18237361,ALISSON,Alisson,13,,,,verified
+m204,away,4-3-3,RB,Q27569376,ALEXANDER-ARNOLD,Trent Alexander-Arnold,66,,,,verified
+m204,away,4-3-3,RCB,Q57567,MATIP,Joël Matip,32,,,,verified
+m204,away,4-3-3,LCB,Q133903,VAN DIJK,Virgil van Dijk,4,,,,verified
+m204,away,4-3-3,LB,Q15915040,ROBERTSON,Andy Robertson,26,,,,verified
+m204,away,4-3-3,CDM,Q641425,FABINHO,Fabinho,3,,,,verified
+m204,away,4-3-3,RCM,Q273715,HENDERSON,Jordan Henderson,14,1,,,verified
+m204,away,4-3-3,LCM,Q372379,WIJNALDUM,Georginio Wijnaldum,5,,,,verified
+m204,away,4-3-3,RW,Q1354960,SALAH,Mohamed Salah,11,,1,,verified
+m204,away,4-3-3,CF,Q602525,FIRMINO,Roberto Firmino,9,,,,verified
+m204,away,4-3-3,LW,Q209942,MANE,Sadio Mané,10,,,,verified
+m205,home,4-3-3,GK,Q969423,NAVAS,Keylor Navas,1,,,,verified
+m205,home,4-3-3,RB,Q20823439,KEHRER,Thilo Kehrer,4,,,,verified
+m205,home,4-3-3,RCB,Q210453,T SILVA,Thiago Silva,2,1,,,verified
+m205,home,4-3-3,LCB,Q18325379,KIMPEMBE,Presnel Kimpembe,3,,,,verified
+m205,home,4-3-3,LB,Q19367,BERNAT,Juan Bernat,14,,,,verified
+m205,home,4-3-3,CDM,Q39230,MARQUINHOS,Marquinhos,5,,,,verified
+m205,home,4-3-3,RCM,Q1639968,HERRERA,Ander Herrera,21,,,,verified
+m205,home,4-3-3,LCM,Q630170,PAREDES,Leandro Paredes,8,,,,verified
+m205,home,4-3-3,RW,Q251683,DI MARIA,Ángel Di María,11,,,,verified
+m205,home,4-3-3,CF,Q21621995,MBAPPE,Kylian Mbappé,7,,,,verified
+m205,home,4-3-3,LW,Q142794,NEYMAR JR,Neymar,10,,,,verified
+m205,away,4-2-3-1,GK,Q107365,NEUER,Manuel Neuer,1,1,,,verified
+m205,away,4-2-3-1,RB,Q13865408,KIMMICH,Joshua Kimmich,32,,,,verified
+m205,away,4-2-3-1,RCB,Q151260,BOATENG,Jérôme Boateng,17,,,,verified
+m205,away,4-2-3-1,LCB,Q31981,ALABA,David Alaba,27,,,,verified
+m205,away,4-2-3-1,LB,Q23540953,DAVIES,Alphonso Davies,19,,,,verified
+m205,away,4-2-3-1,RDM,Q520721,GORETZKA,Leon Goretzka,18,,,,verified
+m205,away,4-2-3-1,LDM,Q17493,THIAGO,Thiago Alcântara,6,,,,verified
+m205,away,4-2-3-1,RAM,Q59490,GNABRY,Serge Gnabry,22,,,,verified
+m205,away,4-2-3-1,CAM,Q43666,MULLER,Thomas Müller,25,,,,verified
+m205,away,4-2-3-1,LAM,Q6413296,COMAN,Kingsley Coman,29,,1,,verified
+m205,away,4-2-3-1,ST,Q151269,LEWANDOWSKI,Robert Lewandowski,9,,,,verified
+m206,home,4-3-3,GK,Q17074511,EDERSON,Ederson,31,,,,verified
+m206,home,4-3-3,RB,Q59108,WALKER,Kyle Walker,2,,,,verified
+m206,home,4-3-3,RCB,Q2025900,STONES,John Stones,5,,,,verified
+m206,home,4-3-3,LCB,Q21621168,RUBEN,Rúben Dias,3,,,,verified
+m206,home,4-3-3,LB,Q19636859,ZINCHENKO,Oleksandr Zinchenko,11,,,,verified
+m206,home,4-3-3,CDM,Q161089,GUNDOGAN,İlkay Gündoğan,8,,,,verified
+m206,home,4-3-3,RCM,Q15521306,BERNARDO,Bernardo Silva,20,,,,verified
+m206,home,4-3-3,LCM,Q30729096,FODEN,Phil Foden,47,,,,verified
+m206,home,4-3-3,RW,Q8338725,MAHREZ,Riyad Mahrez,26,,,,verified
+m206,home,4-3-3,CF,Q357984,DE BRUYNE,Kevin De Bruyne,17,1,,,verified
+m206,home,4-3-3,LW,Q312157,STERLING,Raheem Sterling,7,,,,verified
+m206,away,3-4-2-1,GK,Q27736107,MENDY,Édouard Mendy,16,,,,verified
+m206,away,3-4-2-1,RCB,Q294806,AZPILICUETA,César Azpilicueta,28,1,,,verified
+m206,away,3-4-2-1,CB,Q210453,T SILVA,Thiago Silva,6,,,,verified
+m206,away,3-4-2-1,LCB,Q96755,RUDIGER,Antonio Rüdiger,2,,,,verified
+m206,away,3-4-2-1,RWB,Q39076401,JAMES,Reece James,24,,,,verified
+m206,away,3-4-2-1,RCM,Q3810078,JORGINHO,Jorginho,5,,,,verified
+m206,away,3-4-2-1,LCM,Q16665941,KANTE,N'Golo Kanté,7,,,,verified
+m206,away,3-4-2-1,LWB,Q21621029,CHILWELL,Ben Chilwell,21,,,,verified
+m206,away,3-4-2-1,RAM,Q27310755,HAVERTZ,Kai Havertz,29,,1,,verified
+m206,away,3-4-2-1,LAM,Q38000669,MOUNT,Mason Mount,19,,,,verified
+m206,away,3-4-2-1,ST,Q3529022,WERNER,Timo Werner,11,,,,verified
+m207,home,4-3-3,GK,Q18237361,ALISSON,Alisson,1,,,,verified
+m207,home,4-3-3,RB,Q27569376,ALEXANDER-ARNOLD,Trent Alexander-Arnold,66,,,,verified
+m207,home,4-3-3,RCB,Q30301454,KONATE,Ibrahima Konaté,5,,,,verified
+m207,home,4-3-3,LCB,Q133903,VAN DIJK,Virgil van Dijk,4,,,,verified
+m207,home,4-3-3,LB,Q15915040,ROBERTSON,Andrew Robertson,26,,,,verified
+m207,home,4-3-3,CDM,Q641425,FABINHO,Fabinho,3,,,,verified
+m207,home,4-3-3,RCM,Q273715,HENDERSON,Jordan Henderson,14,1,,,verified
+m207,home,4-3-3,LCM,Q17493,THIAGO,Thiago Alcântara,6,,,,verified
+m207,home,4-3-3,RW,Q1354960,SALAH,Mohamed Salah,11,,,,verified
+m207,home,4-3-3,CF,Q209942,MANE,Sadio Mané,10,,,,verified
+m207,home,4-3-3,LW,Q28531111,DIAZ,Luis Díaz,23,,,,verified
+m207,away,4-3-3,GK,Q73360,COURTOIS,Thibaut Courtois,1,,,,verified
+m207,away,4-3-3,RB,Q127452,CARVAJAL,Dani Carvajal,2,,,,verified
+m207,away,4-3-3,RCB,Q29950055,MILITAO,Éder Militão,3,,,,verified
+m207,away,4-3-3,LCB,Q31981,ALABA,David Alaba,4,,,,verified
+m207,away,4-3-3,LB,Q23884186,MENDY,Ferland Mendy,23,,,,verified
+m207,away,4-3-3,CDM,Q616664,CASEMIRO,Casemiro,14,,,,verified
+m207,away,4-3-3,RCM,Q483837,MODRIC,Luka Modrić,10,,,,verified
+m207,away,4-3-3,LCM,Q131234,KROOS,Toni Kroos,8,,,,verified
+m207,away,4-3-3,RW,Q19509544,VALVERDE,Federico Valverde,15,,,,verified
+m207,away,4-3-3,CF,Q1912,BENZEMA,Karim Benzema,9,1,,,verified
+m207,away,4-3-3,LW,Q28973866,VINI JR,Vinícius Júnior,20,,1,,verified
+m208,home,4-2-3-1,GK,Q36184031,KOBEL,Gregor Kobel,1,,,,verified
+m208,home,4-2-3-1,RB,Q28717698,RYERSON,Julian Ryerson,26,,,,verified
+m208,home,4-2-3-1,RCB,Q110053,HUMMELS,Mats Hummels,15,,,,verified
+m208,home,4-2-3-1,LCB,Q62015814,SCHLOTTERBECK,Nico Schlotterbeck,4,,,,verified
+m208,home,4-2-3-1,LB,Q69495231,MAATSEN,Ian Maatsen,22,,,,verified
+m208,home,4-2-3-1,RDM,Q27694,CAN,Emre Can,23,1,,,verified
+m208,home,4-2-3-1,LDM,Q472300,SABITZER,Marcel Sabitzer,20,,,,verified
+m208,home,4-2-3-1,RAM,Q30148558,SANCHO,Jadon Sancho,10,,,,verified
+m208,home,4-2-3-1,CAM,Q3189078,BRANDT,Julian Brandt,19,,,,verified
+m208,home,4-2-3-1,LAM,Q56424307,ADEYEMI,Karim Adeyemi,27,,,,verified
+m208,home,4-2-3-1,ST,Q326159,FULLKRUG,Niclas Füllkrug,14,,,,verified
+m208,away,4-3-1-2,GK,Q73360,COURTOIS,Thibaut Courtois,1,,,,verified
+m208,away,4-3-1-2,RB,Q127452,CARVAJAL,Dani Carvajal,2,,1,,verified
+m208,away,4-3-1-2,RCB,Q96755,RUDIGER,Antonio Rüdiger,22,,,,verified
+m208,away,4-3-1-2,LCB,Q503137,NACHO,Nacho,6,1,,,verified
+m208,away,4-3-1-2,LB,Q23884186,MENDY,Ferland Mendy,23,,,,verified
+m208,away,4-3-1-2,CDM,Q62960177,CAMAVINGA,Eduardo Camavinga,12,,,,verified
+m208,away,4-3-1-2,RCM,Q19509544,VALVERDE,Federico Valverde,15,,,,verified
+m208,away,4-3-1-2,LCM,Q131234,KROOS,Toni Kroos,8,,,,verified
+m208,away,4-3-1-2,CAM,Q66241169,BELLINGHAM,Jude Bellingham,5,,,,verified
+m208,away,4-3-1-2,RF,Q42728914,RODRYGO,Rodrygo,11,,,,verified
+m208,away,4-3-1-2,LF,Q28973866,VINI JR,Vinícius Júnior,7,,1,,verified
+m209,home,4-2-3-1,GK,Q44083681,VICARIO,Guglielmo Vicario,1,,,,verified
+m209,home,4-2-3-1,RB,Q44080929,PORRO,Pedro Porro,23,,,,verified
+m209,home,4-2-3-1,RCB,Q28058687,ROMERO,Cristian Romero,17,1,,,verified
+m209,home,4-2-3-1,LCB,Q69812902,VAN DE VEN,Micky van de Ven,37,,,,verified
+m209,home,4-2-3-1,LB,Q73825355,UDOGIE,Destiny Udogie,13,,,,verified
+m209,home,4-2-3-1,RDM,Q18817134,BENTANCUR,Rodrigo Bentancur,30,,,,verified
+m209,home,4-2-3-1,LDM,Q22683033,BISSOUMA,Yves Bissouma,8,,,,verified
+m209,home,4-2-3-1,RAM,Q66108160,JOHNSON,Brennan Johnson,22,,1,,verified
+m209,home,4-2-3-1,CAM,Q104877690,SARR,Pape Matar Sarr,29,,,,verified
+m209,home,4-2-3-1,LAM,Q20806743,RICHARLISON,Richarlison,9,,,,verified
+m209,home,4-2-3-1,ST,Q18336397,SOLANKE,Dominic Solanke,19,,,,verified
+m209,away,3-4-2-1,GK,Q19116103,ONANA,André Onana,24,,,,verified
+m209,away,3-4-2-1,RCB,Q112039295,YORO,Leny Yoro,15,,,,verified
+m209,away,3-4-2-1,CB,Q165772,MAGUIRE,Harry Maguire,5,,,,verified
+m209,away,3-4-2-1,LCB,Q93563,SHAW,Luke Shaw,23,,,,verified
+m209,away,3-4-2-1,RWB,Q26266244,MAZRAOUI,Noussair Mazraoui,3,,,,verified
+m209,away,3-4-2-1,RCM,Q616664,CASEMIRO,Casemiro,18,,,,verified
+m209,away,3-4-2-1,LCM,Q4979316,B FERNANDES,Bruno Fernandes,8,1,,,verified
+m209,away,3-4-2-1,LWB,Q121903982,DORGU,Patrick Dorgu,13,,,,verified
+m209,away,3-4-2-1,RAM,Q72603655,AMAD,Amad Diallo,16,,,,verified
+m209,away,3-4-2-1,LAM,Q38000669,MOUNT,Mason Mount,7,,,,verified
+m209,away,3-4-2-1,ST,Q66467324,HOJLUND,Rasmus Højlund,9,,,,verified
+m210,home,4-4-2,GK,Q295797,SCHMEICHEL,Kasper Schmeichel,1,,,,verified
+m210,home,4-4-2,RB,Q315294,SIMPSON,Danny Simpson,17,,,,verified
+m210,home,4-4-2,RCB,Q1392500,MORGAN,Wes Morgan,5,1,1,,verified
+m210,home,4-4-2,LCB,Q155461,HUTH,Robert Huth,6,,,,verified
+m210,home,4-4-2,LB,Q355837,FUCHS,Christian Fuchs,28,,,,verified
+m210,home,4-4-2,RM,Q8338725,MAHREZ,Riyad Mahrez,26,,,,verified
+m210,home,4-4-2,RCM,Q19587938,NDIDI,Wilfred Ndidi,25,,,,verified
+m210,home,4-4-2,LCM,Q1862778,DRINKWATER,Danny Drinkwater,4,,,,verified
+m210,home,4-4-2,LM,Q311377,ALBRIGHTON,Marc Albrighton,11,,1,,verified
+m210,home,4-4-2,RF,Q310612,OKAZAKI,Shinji Okazaki,20,,,,verified
+m210,home,4-4-2,LF,Q6147586,VARDY,Jamie Vardy,9,,,,verified
+m210,away,4-2-3-1,GK,Q6125605,RICO,Sergio Rico,1,,,,verified
+m210,away,4-2-3-1,RB,Q1372491,MERCADO,Gabriel Mercado,24,,,,verified
+m210,away,4-2-3-1,RCB,Q357766,PAREJA,Nicolás Pareja,21,,,,verified
+m210,away,4-2-3-1,LCB,Q1909,RAMI,Adil Rami,23,,,,verified
+m210,away,4-2-3-1,LB,Q714546,ESCUDERO,Sergio Escudero,18,,,,verified
+m210,away,4-2-3-1,RDM,Q442492,N'ZONZI,Steven N'Zonzi,15,,,,verified
+m210,away,4-2-3-1,LDM,Q2531122,IBORRA,Vicente Iborra,8,1,,,verified
+m210,away,4-2-3-1,RAM,Q510165,SARABIA,Pablo Sarabia,17,,,,verified
+m210,away,4-2-3-1,CAM,Q1920,NASRI,Samir Nasri,10,,,,verified
+m210,away,4-2-3-1,LAM,Q7944670,VITOLO,Vitolo,20,,,,verified
+m210,away,4-2-3-1,ST,Q137128,BEN YEDDER,Wissam Ben Yedder,12,,,,verified
+m211,home,4-2-3-1,GK,Q68060,BUFFON,Gianluigi Buffon,1,1,,,verified
+m211,home,4-2-3-1,RB,Q172720,DANI ALVES,Dani Alves,23,,,,verified
+m211,home,4-2-3-1,RCB,Q208050,BONUCCI,Leonardo Bonucci,19,,,,verified
+m211,home,4-2-3-1,LCB,Q80306,CHIELLINI,Giorgio Chiellini,3,,1,,verified
+m211,home,4-2-3-1,LB,Q551192,ALEX SANDRO,Alex Sandro,12,,,,verified
+m211,home,4-2-3-1,RDM,Q146907,PJANIC,Miralem Pjanić,5,,,,verified
+m211,home,4-2-3-1,LDM,Q54094,KHEDIRA,Sami Khedira,6,,,,verified
+m211,home,4-2-3-1,RAM,Q509374,CUADRADO,Juan Cuadrado,7,,,,verified
+m211,home,4-2-3-1,CAM,Q166317,DYBALA,Paulo Dybala,21,,2,,verified
+m211,home,4-2-3-1,LAM,Q187171,MANDZUKIC,Mario Mandžukić,17,,,,verified
+m211,home,4-2-3-1,ST,Q483846,HIGUAIN,Gonzalo Higuaín,9,,,,verified
+m211,away,3-4-3,GK,Q160472,TER STEGEN,Marc-André ter Stegen,1,,,,verified
+m211,away,3-4-3,RCB,Q17507,PIQUE,Gerard Piqué,3,,,,verified
+m211,away,3-4-3,CB,Q13308,UMTITI,Samuel Umtiti,23,,,,verified
+m211,away,3-4-3,LCB,Q312892,MATHIEU,Jérémy Mathieu,24,,,,verified
+m211,away,3-4-3,CDM,Q161571,MASCHERANO,Javier Mascherano,14,,,,verified
+m211,away,3-4-3,RM,Q703269,SERGI ROBERTO,Sergi Roberto,20,,,,verified
+m211,away,3-4-3,CAM,Q115453,RAKITIC,Ivan Rakitić,4,,,,verified
+m211,away,3-4-3,LM,Q43729,INIESTA,Andrés Iniesta,8,1,,,verified
+m211,away,3-4-3,RF,Q615,MESSI,Lionel Messi,10,,,,verified
+m211,away,3-4-3,CF,Q26517,SUAREZ,Luis Suárez,9,,,,verified
+m211,away,3-4-3,LF,Q142794,NEYMAR JR,Neymar,11,,,,verified
+m212,home,3-4-2-1,GK,Q1907,LLORIS,Hugo Lloris,1,1,,,verified
+m212,home,3-4-2-1,RCB,Q128840,ALDERWEIRELD,Toby Alderweireld,4,,,,verified
+m212,home,3-4-2-1,CB,Q20737387,SANCHEZ,Davinson Sánchez,6,,,,verified
+m212,home,3-4-2-1,LCB,Q313170,VERTONGHEN,Jan Vertonghen,5,,,,verified
+m212,home,3-4-2-1,RWB,Q1083432,TRIPPIER,Kieran Trippier,2,,,,verified
+m212,home,3-4-2-1,RCM,Q1439915,DIER,Eric Dier,15,,,,verified
+m212,home,3-4-2-1,LCM,Q18638184,WINKS,Harry Winks,29,,,,verified
+m212,home,3-4-2-1,LWB,Q93555,DAVIES,Ben Davies,33,,,,verified
+m212,home,3-4-2-1,RAM,Q294951,ERIKSEN,Christian Eriksen,23,,1,,verified
+m212,home,3-4-2-1,LAM,Q10553748,DELE,Dele Alli,20,,2,,verified
+m212,home,3-4-2-1,ST,Q969725,KANE,Harry Kane,10,,,,verified
+m212,away,4-1-2-1-2,GK,Q721600,CASILLA,Kiko Casilla,13,,,,verified
+m212,away,4-1-2-1-2,RB,Q26932598,HAKIMI,Achraf Hakimi,19,,,,verified
+m212,away,4-1-2-1-2,RCB,Q503137,NACHO,Nacho,6,,,,verified
+m212,away,4-1-2-1-2,LCB,Q483309,SERGIO RAMOS,Sergio Ramos,4,1,,,verified
+m212,away,4-1-2-1-2,LB,Q38136,MARCELO,Marcelo,12,,,,verified
+m212,away,4-1-2-1-2,CDM,Q616664,CASEMIRO,Casemiro,14,,,,verified
+m212,away,4-1-2-1-2,RCM,Q483837,MODRIC,Luka Modrić,10,,,,verified
+m212,away,4-1-2-1-2,LCM,Q131234,KROOS,Toni Kroos,8,,,,verified
+m212,away,4-1-2-1-2,CAM,Q80892,ISCO,Isco,22,,,,verified
+m212,away,4-1-2-1-2,RF,Q1912,BENZEMA,Karim Benzema,9,,,,verified
+m212,away,4-1-2-1-2,LF,Q11571,RONALDO,Cristiano Ronaldo,7,,1,,verified
+m213,home,4-3-3,GK,Q339252,KARIUS,Loris Karius,1,,,,verified
+m213,home,4-3-3,RB,Q27569376,ALEXANDER-ARNOLD,Trent Alexander-Arnold,66,,,,verified
+m213,home,4-3-3,RCB,Q349125,LOVREN,Dejan Lovren,6,,,,verified
+m213,home,4-3-3,LCB,Q133903,VAN DIJK,Virgil van Dijk,4,,,,verified
+m213,home,4-3-3,LB,Q15915040,ROBERTSON,Andy Robertson,26,,,,verified
+m213,home,4-3-3,RCM,Q194149,OXLADE-CHAMBERLAIN,Alex Oxlade-Chamberlain,21,,1,,verified
+m213,home,4-3-3,CM,Q273715,HENDERSON,Jordan Henderson,14,1,,,verified
+m213,home,4-3-3,LCM,Q191136,MILNER,James Milner,7,,,,verified
+m213,home,4-3-3,RW,Q1354960,SALAH,Mohamed Salah,11,,1,,verified
+m213,home,4-3-3,ST,Q602525,FIRMINO,Roberto Firmino,9,,,,verified
+m213,home,4-3-3,LW,Q209942,MANE,Sadio Mané,19,,1,,verified
+m213,away,4-1-4-1,GK,Q17074511,EDERSON,Ederson,31,,,,verified
+m213,away,4-1-4-1,RB,Q59108,WALKER,Kyle Walker,2,,,,verified
+m213,away,4-1-4-1,RCB,Q182063,OTAMENDI,Nicolás Otamendi,30,,,,verified
+m213,away,4-1-4-1,LCB,Q201381,KOMPANY,Vincent Kompany,4,1,,,verified
+m213,away,4-1-4-1,LB,Q3855340,LAPORTE,Aymeric Laporte,14,,,,verified
+m213,away,4-1-4-1,CDM,Q459356,FERNANDINHO,Fernandinho,25,,,,verified
+m213,away,4-1-4-1,RM,Q161069,SILVA,David Silva,21,,,,verified
+m213,away,4-1-4-1,RCM,Q357984,DE BRUYNE,Kevin De Bruyne,17,,,,verified
+m213,away,4-1-4-1,LCM,Q161089,GUNDOGAN,İlkay Gündoğan,8,,,,verified
+m213,away,4-1-4-1,LM,Q16499882,SANE,Leroy Sané,19,,,,verified
+m213,away,4-1-4-1,ST,Q19708656,G JESUS,Gabriel Jesus,33,,,,verified
+m214,home,4-1-2-1-2,GK,Q969423,NAVAS,Keylor Navas,1,,,,verified
+m214,home,4-1-2-1-2,RB,Q127452,CARVAJAL,Dani Carvajal,2,,,,verified
+m214,home,4-1-2-1-2,RCB,Q489039,VARANE,Raphaël Varane,5,,,,verified
+m214,home,4-1-2-1-2,LCB,Q17987582,VALLEJO,Jesús Vallejo,3,,,,verified
+m214,home,4-1-2-1-2,LB,Q38136,MARCELO,Marcelo,12,1,,,verified
+m214,home,4-1-2-1-2,CDM,Q616664,CASEMIRO,Casemiro,14,,,,verified
+m214,home,4-1-2-1-2,RCM,Q483837,MODRIC,Luka Modrić,10,,,,verified
+m214,home,4-1-2-1-2,LCM,Q131234,KROOS,Toni Kroos,8,,,,verified
+m214,home,4-1-2-1-2,CAM,Q80892,ISCO,Isco,22,,,,verified
+m214,home,4-1-2-1-2,RF,Q184586,BALE,Gareth Bale,11,,,,verified
+m214,home,4-1-2-1-2,LF,Q11571,RONALDO,Cristiano Ronaldo,7,,1,,verified
+m214,away,4-3-3,GK,Q68060,BUFFON,Gianluigi Buffon,1,1,,,verified
+m214,away,4-3-3,RB,Q379805,DE SCIGLIO,Mattia De Sciglio,2,,,,verified
+m214,away,4-3-3,RCB,Q462779,BENATIA,Medhi Benatia,4,,,,verified
+m214,away,4-3-3,LCB,Q80306,CHIELLINI,Giorgio Chiellini,3,,,,verified
+m214,away,4-3-3,LB,Q551192,ALEX SANDRO,Alex Sandro,12,,,,verified
+m214,away,4-3-3,RCM,Q54094,KHEDIRA,Sami Khedira,6,,,,verified
+m214,away,4-3-3,CM,Q146907,PJANIC,Miralem Pjanić,5,,,,verified
+m214,away,4-3-3,LCM,Q1921,MATUIDI,Blaise Matuidi,14,,1,,verified
+m214,away,4-3-3,RW,Q391680,DOUGLAS COSTA,Douglas Costa,11,,,,verified
+m214,away,4-3-3,ST,Q483846,HIGUAIN,Gonzalo Higuaín,9,,,,verified
+m214,away,4-3-3,LW,Q187171,MANDZUKIC,Mario Mandžukić,17,,2,,verified
+m215,home,4-3-3,GK,Q339252,KARIUS,Loris Karius,1,,,,verified
+m215,home,4-3-3,RB,Q27569376,ALEXANDER-ARNOLD,Trent Alexander-Arnold,66,,,,verified
+m215,home,4-3-3,RCB,Q349125,LOVREN,Dejan Lovren,6,,,,verified
+m215,home,4-3-3,LCB,Q133903,VAN DIJK,Virgil van Dijk,4,,,,verified
+m215,home,4-3-3,LB,Q15915040,ROBERTSON,Andy Robertson,26,,,,verified
+m215,home,4-3-3,RCM,Q194149,OXLADE-CHAMBERLAIN,Alex Oxlade-Chamberlain,21,,,,verified
+m215,home,4-3-3,CM,Q273715,HENDERSON,Jordan Henderson,14,1,,,verified
+m215,home,4-3-3,LCM,Q191136,MILNER,James Milner,7,,,,verified
+m215,home,4-3-3,RW,Q1354960,SALAH,Mohamed Salah,11,,2,,verified
+m215,home,4-3-3,ST,Q602525,FIRMINO,Roberto Firmino,9,,2,,verified
+m215,home,4-3-3,LW,Q209942,MANE,Sadio Mané,19,,1,,verified
+m215,away,3-4-2-1,GK,Q4727251,ALISSON,Alisson,1,,,,verified
+m215,away,3-4-2-1,RCB,Q342350,FAZIO,Federico Fazio,20,,,,verified
+m215,away,3-4-2-1,CB,Q650452,MANOLAS,Kostas Manolas,44,,,,verified
+m215,away,3-4-2-1,LCB,Q454910,JUAN JESUS,Juan Jesus,5,,,,verified
+m215,away,3-4-2-1,RWB,Q1378371,FLORENZI,Alessandro Florenzi,24,,,,verified
+m215,away,3-4-2-1,RCM,Q168497,DE ROSSI,Daniele De Rossi,16,1,,,verified
+m215,away,3-4-2-1,LCM,Q310548,STROOTMAN,Kevin Strootman,6,,,,verified
+m215,away,3-4-2-1,LWB,Q211451,KOLAROV,Aleksandar Kolarov,11,,,,verified
+m215,away,3-4-2-1,RAM,Q19613570,UNDER,Cengiz Ünder,17,,,,verified
+m215,away,3-4-2-1,LAM,Q517192,NAINGGOLAN,Radja Nainggolan,4,,,,verified
+m215,away,3-4-2-1,ST,Q153786,DZEKO,Edin Džeko,9,,1,,verified
+m216,home,4-4-2,GK,Q188997,SZCZESNY,Wojciech Szczęsny,1,,,,verified
+m216,home,4-4-2,RB,Q379805,DE SCIGLIO,Mattia De Sciglio,2,,,,verified
+m216,home,4-4-2,RCB,Q208050,BONUCCI,Leonardo Bonucci,19,,,,verified
+m216,home,4-4-2,LCB,Q80306,CHIELLINI,Giorgio Chiellini,3,1,,,verified
+m216,home,4-4-2,LB,Q551192,ALEX SANDRO,Alex Sandro,12,,,,verified
+m216,home,4-4-2,RM,Q509374,CUADRADO,Juan Cuadrado,16,,,,verified
+m216,home,4-4-2,RCM,Q54094,KHEDIRA,Sami Khedira,6,,,,verified
+m216,home,4-4-2,LCM,Q146907,PJANIC,Miralem Pjanić,5,,,,verified
+m216,home,4-4-2,LM,Q18817134,BENTANCUR,Rodrigo Bentancur,30,,,,verified
+m216,home,4-4-2,RF,Q166317,DYBALA,Paulo Dybala,10,,,,verified
+m216,home,4-4-2,LF,Q11571,RONALDO,Cristiano Ronaldo,7,,1,,verified
+m216,away,4-3-3,GK,Q150268,DE GEA,David de Gea,1,,,,verified
+m216,away,4-3-3,RB,Q10602,YOUNG,Ashley Young,18,1,,,verified
+m216,away,4-3-3,RCB,Q29491,SMALLING,Chris Smalling,12,,,,verified
+m216,away,4-3-3,LCB,Q4125587,LINDELOF,Victor Lindelöf,2,,,,verified
+m216,away,4-3-3,LB,Q93563,SHAW,Luke Shaw,23,,,,verified
+m216,away,4-3-3,RCM,Q1639968,HERRERA,Ander Herrera,21,,,,verified
+m216,away,4-3-3,CM,Q297603,MATIC,Nemanja Matić,31,,,,verified
+m216,away,4-3-3,LCM,Q129027,POGBA,Paul Pogba,6,,,,verified
+m216,away,4-3-3,RW,Q6186603,LINGARD,Jesse Lingard,14,,,,verified
+m216,away,4-3-3,ST,Q180553,ALEXIS,Alexis Sánchez,7,,,,verified
+m216,away,4-3-3,LW,Q2091463,MARTIAL,Anthony Martial,11,,,,verified
+m217,home,3-4-1-2,GK,Q188997,SZCZESNY,Wojciech Szczęsny,1,,,,verified
+m217,home,3-4-1-2,RCB,Q27694,CAN,Emre Can,23,,,,verified
+m217,home,3-4-1-2,CB,Q208050,BONUCCI,Leonardo Bonucci,19,,,,verified
+m217,home,3-4-1-2,LCB,Q80306,CHIELLINI,Giorgio Chiellini,3,1,,,verified
+m217,home,3-4-1-2,RWB,Q6298063,CANCELO,João Cancelo,20,,,,verified
+m217,home,3-4-1-2,RCM,Q1921,MATUIDI,Blaise Matuidi,14,,,,verified
+m217,home,3-4-1-2,LCM,Q146907,PJANIC,Miralem Pjanić,5,,,,verified
+m217,home,3-4-1-2,LWB,Q6526099,SPINAZZOLA,Leonardo Spinazzola,37,,,,verified
+m217,home,3-4-1-2,CAM,Q15220993,BERNARDESCHI,Federico Bernardeschi,33,,,,verified
+m217,home,3-4-1-2,RF,Q11571,RONALDO,Cristiano Ronaldo,7,,3,,verified
+m217,home,3-4-1-2,LF,Q187171,MANDZUKIC,Mario Mandžukić,17,,,,verified
+m217,away,4-4-2,GK,Q2058682,OBLAK,Jan Oblak,13,,,,verified
+m217,away,4-4-2,RB,Q2502118,ARIAS,Santiago Arias,4,,,,verified
+m217,away,4-4-2,RCB,Q13634114,GIMENEZ,José María Giménez,24,,,,verified
+m217,away,4-4-2,LCB,Q214903,GODIN,Diego Godín,2,1,,,verified
+m217,away,4-4-2,LB,Q210914,JUANFRAN,Juanfran,20,,,,verified
+m217,away,4-4-2,RM,Q276091,KOKE,Koke,6,,,,verified
+m217,away,4-4-2,RCM,Q20994118,RODRI,Rodri,14,,,,verified
+m217,away,4-4-2,LCM,Q912172,SAUL,Saúl Ñíguez,8,,,,verified
+m217,away,4-4-2,LM,Q15081905,LEMAR,Thomas Lemar,11,,,,verified
+m217,away,4-4-2,RF,Q455462,GRIEZMANN,Antoine Griezmann,7,,,,verified
+m217,away,4-4-2,LF,Q48770,MORATA,Álvaro Morata,22,,,,verified
+m218,home,4-3-3,GK,Q3557182,ADRIAN,Adrián,13,,,,verified
+m218,home,4-3-3,RB,Q27569376,ALEXANDER-ARNOLD,Trent Alexander-Arnold,66,,,,verified
+m218,home,4-3-3,RCB,Q17505113,GOMEZ,Joe Gomez,12,,,,verified
+m218,home,4-3-3,LCB,Q133903,VAN DIJK,Virgil van Dijk,4,,,,verified
+m218,home,4-3-3,LB,Q15915040,ROBERTSON,Andy Robertson,26,,,,verified
+m218,home,4-3-3,RCM,Q194149,OXLADE-CHAMBERLAIN,Alex Oxlade-Chamberlain,15,,,,verified
+m218,home,4-3-3,CM,Q273715,HENDERSON,Jordan Henderson,14,1,,,verified
+m218,home,4-3-3,LCM,Q372379,WIJNALDUM,Georginio Wijnaldum,5,,1,,verified
+m218,home,4-3-3,RW,Q1354960,SALAH,Mohamed Salah,11,,,,verified
+m218,home,4-3-3,ST,Q602525,FIRMINO,Roberto Firmino,9,,1,,verified
+m218,home,4-3-3,LW,Q209942,MANE,Sadio Mané,10,,,,verified
+m218,away,4-4-2,GK,Q2058682,OBLAK,Jan Oblak,13,,,,verified
+m218,away,4-4-2,RB,Q1083432,TRIPPIER,Kieran Trippier,23,,,,verified
+m218,away,4-4-2,RCB,Q219884,SAVIC,Stefan Savić,15,,,,verified
+m218,away,4-4-2,LCB,Q1839524,FELIPE,Felipe,18,,,,verified
+m218,away,4-4-2,LB,Q55055451,LODI,Renan Lodi,12,,,,verified
+m218,away,4-4-2,RM,Q10855654,CORREA,Ángel Correa,10,,,,verified
+m218,away,4-4-2,RCM,Q276091,KOKE,Koke,6,1,,,verified
+m218,away,4-4-2,LCM,Q15963873,THOMAS,Thomas Partey,5,,,,verified
+m218,away,4-4-2,LM,Q912172,SAUL,Saúl Ñíguez,8,,,,verified
+m218,away,4-4-2,RF,Q459707,DIEGO COSTA,Diego Costa,19,,,,verified
+m218,away,4-4-2,LF,Q27049064,JOAO FELIX,João Félix,7,,,,verified
+m219,home,3-4-1-2,GK,Q27736107,MENDY,Édouard Mendy,16,,,,verified
+m219,home,3-4-1-2,RCB,Q16063229,CHRISTENSEN,Andreas Christensen,4,,,,verified
+m219,home,3-4-1-2,CB,Q210453,T SILVA,Thiago Silva,6,,,,verified
+m219,home,3-4-1-2,LCB,Q96755,RUDIGER,Antonio Rüdiger,2,,,,verified
+m219,home,3-4-1-2,RWB,Q294806,AZPILICUETA,César Azpilicueta,28,1,,,verified
+m219,home,3-4-1-2,RCM,Q16665941,KANTE,N'Golo Kanté,7,,,,verified
+m219,home,3-4-1-2,LCM,Q3810078,JORGINHO,Jorginho,5,,,,verified
+m219,home,3-4-1-2,LWB,Q21621029,CHILWELL,Ben Chilwell,21,,,,verified
+m219,home,3-4-1-2,CAM,Q38000669,MOUNT,Mason Mount,19,,1,,verified
+m219,home,3-4-1-2,RF,Q27310755,HAVERTZ,Kai Havertz,29,,,,verified
+m219,home,3-4-1-2,LF,Q3529022,WERNER,Timo Werner,11,,1,,verified
+m219,away,4-3-3,GK,Q73360,COURTOIS,Thibaut Courtois,1,,,,verified
+m219,away,4-3-3,RB,Q29950055,MILITAO,Éder Militão,3,,,,verified
+m219,away,4-3-3,RCB,Q483309,SERGIO RAMOS,Sergio Ramos,4,1,,,verified
+m219,away,4-3-3,LCB,Q503137,NACHO,Nacho,6,,,,verified
+m219,away,4-3-3,LB,Q23884186,MENDY,Ferland Mendy,23,,,,verified
+m219,away,4-3-3,RCM,Q483837,MODRIC,Luka Modrić,10,,,,verified
+m219,away,4-3-3,CM,Q616664,CASEMIRO,Casemiro,14,,,,verified
+m219,away,4-3-3,LCM,Q131234,KROOS,Toni Kroos,8,,,,verified
+m219,away,4-3-3,RW,Q214204,HAZARD,Eden Hazard,7,,,,verified
+m219,away,4-3-3,ST,Q1912,BENZEMA,Karim Benzema,9,,,,verified
+m219,away,4-3-3,LW,Q28973866,VINI JR,Vinícius Júnior,20,,,,verified
+m220,home,4-2-3-1,GK,Q17274709,MAIGNAN,Mike Maignan,16,,,,verified
+m220,home,4-2-3-1,RB,Q20019273,CALABRIA,Davide Calabria,2,1,,,verified
+m220,home,4-2-3-1,RCB,Q208638,KJAER,Simon Kjær,24,,,,verified
+m220,home,4-2-3-1,LCB,Q24068577,TOMORI,Fikayo Tomori,23,,,,verified
+m220,home,4-2-3-1,LB,Q23703372,THEO,Theo Hernández,19,,,,verified
+m220,home,4-2-3-1,RDM,Q20740627,BENNACER,Ismaël Bennacer,4,,1,,verified
+m220,home,4-2-3-1,LDM,Q43402334,TONALI,Sandro Tonali,8,,,,verified
+m220,home,4-2-3-1,RAM,Q16235543,KRUNIC,Rade Krunić,33,,,,verified
+m220,home,4-2-3-1,CAM,Q26973015,BRAHIM,Brahim Díaz,10,,,,verified
+m220,home,4-2-3-1,LAM,Q30055335,R LEAO,Rafael Leão,17,,,,verified
+m220,home,4-2-3-1,ST,Q1911,GIROUD,Olivier Giroud,9,,,,verified
+m220,away,4-3-3,GK,Q21622039,MERET,Alex Meret,1,,,,verified
+m220,away,4-3-3,RB,Q14831282,DI LORENZO,Giovanni Di Lorenzo,22,1,,,verified
+m220,away,4-3-3,RCB,Q16147481,RRAHMANI,Amir Rrahmani,13,,,,verified
+m220,away,4-3-3,LCB,Q28699707,KIM,Kim Min-jae,3,,,,verified
+m220,away,4-3-3,LB,Q3869208,MARIO RUI,Mário Rui,6,,,,verified
+m220,away,4-3-3,RCM,Q7197034,ZIELINSKI,Piotr Zieliński,20,,,,verified
+m220,away,4-3-3,CM,Q7599020,LOBOTKA,Stanislav Lobotka,68,,,,verified
+m220,away,4-3-3,LCM,Q21039587,ANGUISSA,André-Frank Zambo Anguissa,99,,,,verified
+m220,away,4-3-3,RW,Q17633812,LOZANO,Hirving Lozano,11,,,,verified
+m220,away,4-3-3,ST,Q25409292,ELMAS,Eljif Elmas,7,,,,verified
+m220,away,4-3-3,LW,Q61780902,KVARATSKHELIA,Khvicha Kvaratskhelia,77,,,,verified
+m221,home,3-2-4-1,GK,Q17074511,EDERSON,Ederson,31,,,,verified
+m221,home,3-2-4-1,RCB,Q59108,WALKER,Kyle Walker,2,,,,verified
+m221,home,3-2-4-1,CB,Q21621168,RUBEN,Rúben Dias,3,,,,verified
+m221,home,3-2-4-1,LCB,Q19938984,AKANJI,Manuel Akanji,25,,1,,verified
+m221,home,3-2-4-1,RDM,Q2025900,STONES,John Stones,5,,,,verified
+m221,home,3-2-4-1,LDM,Q20994118,RODRIGO,Rodri,16,,,,verified
+m221,home,3-2-4-1,RW,Q15521306,BERNARDO,Bernardo Silva,20,,2,,verified
+m221,home,3-2-4-1,RAM,Q357984,DE BRUYNE,Kevin De Bruyne,17,,,,verified
+m221,home,3-2-4-1,LAM,Q161089,GUNDOGAN,İlkay Gündoğan,8,1,,,verified
+m221,home,3-2-4-1,LW,Q16056053,GREALISH,Jack Grealish,10,,,,verified
+m221,home,3-2-4-1,ST,Q28967995,HAALAND,Erling Haaland,9,,,,verified
+m221,away,4-3-3,GK,Q73360,COURTOIS,Thibaut Courtois,1,,,,verified
+m221,away,4-3-3,RB,Q127452,CARVAJAL,Dani Carvajal,2,,,,verified
+m221,away,4-3-3,RCB,Q29950055,MILITAO,Éder Militão,3,,,,verified
+m221,away,4-3-3,LCB,Q31981,ALABA,David Alaba,4,,,,verified
+m221,away,4-3-3,LB,Q62960177,CAMAVINGA,Eduardo Camavinga,12,,,,verified
+m221,away,4-3-3,CDM,Q131234,KROOS,Toni Kroos,8,,,,verified
+m221,away,4-3-3,RCM,Q19509544,VALVERDE,Federico Valverde,15,,,,verified
+m221,away,4-3-3,LCM,Q483837,MODRIC,Luka Modrić,10,,,,verified
+m221,away,4-3-3,RW,Q42728914,RODRYGO,Rodrygo,21,,,,verified
+m221,away,4-3-3,CF,Q1912,BENZEMA,Karim Benzema,9,1,,,verified
+m221,away,4-3-3,LW,Q28973866,VINI JR,Vinícius Júnior,20,,,,verified
+m222,home,4-3-3,GK,Q15999945,POPE,Nick Pope,22,,,,verified
+m222,home,4-3-3,RB,Q1083432,TRIPPIER,Kieran Trippier,2,,,,verified
+m222,home,4-3-3,RCB,Q1679812,LASCELLES,Jamaal Lascelles,6,1,,,verified
+m222,home,4-3-3,LCB,Q673691,SCHAR,Fabian Schär,5,,1,,verified
+m222,home,4-3-3,LB,Q5213217,BURN,Dan Burn,33,,1,,verified
+m222,home,4-3-3,CDM,Q58323172,BRUNO G,Bruno Guimarães,39,,,,verified
+m222,home,4-3-3,RCM,Q28542599,LONGSTAFF,Sean Longstaff,36,,1,,verified
+m222,home,4-3-3,LCM,Q43402334,TONALI,Sandro Tonali,8,,,,verified
+m222,home,4-3-3,RW,Q16145667,ALMIRON,Miguel Almirón,24,,1,,verified
+m222,home,4-3-3,CF,Q23759917,ISAK,Alexander Isak,14,,,,verified
+m222,home,4-3-3,LW,Q45179405,GORDON,Anthony Gordon,10,,,,verified
+m222,away,4-2-3-1,GK,Q20830808,DONNARUMMA,Gianluigi Donnarumma,99,,,,verified
+m222,away,4-2-3-1,RB,Q26932598,HAKIMI,Achraf Hakimi,2,,,,verified
+m222,away,4-2-3-1,RCB,Q39230,MARQUINHOS,Marquinhos,5,1,,,verified
+m222,away,4-2-3-1,LCB,Q891520,SKRINIAR,Milan Škriniar,37,,,,verified
+m222,away,4-2-3-1,LB,Q18924954,LUCAS HERNANDEZ,Lucas Hernández,21,,1,,verified
+m222,away,4-2-3-1,RDM,Q27960175,UGARTE,Manuel Ugarte,4,,,,verified
+m222,away,4-2-3-1,LDM,Q111280241,ZAIRE-EMERY,Warren Zaïre-Emery,33,,,,verified
+m222,away,4-2-3-1,RAM,Q20851003,DEMBELE,Ousmane Dembélé,10,,,,verified
+m222,away,4-2-3-1,CAM,Q21621995,MBAPPE,Kylian Mbappé,7,,,,verified
+m222,away,4-2-3-1,LAM,Q59655998,KOLO MUANI,Randal Kolo Muani,23,,,,verified
+m222,away,4-2-3-1,ST,Q60621615,RAMOS,Gonçalo Ramos,9,,,,verified
+m223,home,4-2-3-1,GK,Q36184031,KOBEL,Gregor Kobel,1,,,,verified
+m223,home,4-2-3-1,RB,Q28717698,RYERSON,Julian Ryerson,26,,,,verified
+m223,home,4-2-3-1,RCB,Q110053,HUMMELS,Mats Hummels,15,,,,verified
+m223,home,4-2-3-1,LCB,Q62015814,SCHLOTTERBECK,Nico Schlotterbeck,4,,,,verified
+m223,home,4-2-3-1,LB,Q69495231,MAATSEN,Ian Maatsen,22,,1,,verified
+m223,home,4-2-3-1,RDM,Q472300,SABITZER,Marcel Sabitzer,20,,1,,verified
+m223,home,4-2-3-1,LDM,Q27694,CAN,Emre Can,23,1,,,verified
+m223,home,4-2-3-1,RAM,Q30148558,SANCHO,Jadon Sancho,10,,,,verified
+m223,home,4-2-3-1,CAM,Q3189078,BRANDT,Julian Brandt,19,,1,,verified
+m223,home,4-2-3-1,LAM,Q56424307,ADEYEMI,Karim Adeyemi,27,,,,verified
+m223,home,4-2-3-1,ST,Q326159,FULLKRUG,Niclas Füllkrug,14,,1,,verified
+m223,away,3-5-2,GK,Q2058682,OBLAK,Jan Oblak,13,,,,verified
+m223,away,3-5-2,RCB,Q151838,WITSEL,Axel Witsel,20,,,,verified
+m223,away,3-5-2,CB,Q13634114,GIMENEZ,José María Giménez,2,,,,verified
+m223,away,3-5-2,LCB,Q20719582,HERMOSO,Mario Hermoso,22,,,,verified
+m223,away,3-5-2,RWB,Q22082590,MOLINA,Nahuel Molina,16,,,,verified
+m223,away,3-5-2,RCM,Q21130285,LLORENTE,Marcos Llorente,14,,,,verified
+m223,away,3-5-2,CM,Q276091,KOKE,Koke,6,1,,,verified
+m223,away,3-5-2,LCM,Q6110670,DE PAUL,Rodrigo De Paul,5,,,,verified
+m223,away,3-5-2,LWB,Q294806,AZPILICUETA,César Azpilicueta,3,,,,verified
+m223,away,3-5-2,RF,Q48770,MORATA,Álvaro Morata,19,,,,verified
+m223,away,3-5-2,LF,Q455462,GRIEZMANN,Antoine Griezmann,7,,,,verified
+m224,home,4-3-3,GK,Q20830808,DONNARUMMA,Gianluigi Donnarumma,99,,,,verified
+m224,home,4-3-3,RB,Q26932598,HAKIMI,Achraf Hakimi,2,,,,verified
+m224,home,4-3-3,RCB,Q39230,MARQUINHOS,Marquinhos,5,1,,,verified
+m224,home,4-3-3,LCB,Q112604843,BERALDO,Lucas Beraldo,35,,,,verified
+m224,home,4-3-3,LB,Q96396963,N MENDES,Nuno Mendes,25,,,,verified
+m224,home,4-3-3,CDM,Q66818509,VITINHA,Vitinha,17,,,,verified
+m224,home,4-3-3,RCM,Q111280241,ZAIRE-EMERY,Warren Zaïre-Emery,33,,,,verified
+m224,home,4-3-3,LCM,Q18637930,FABIAN,Fabián Ruiz,8,,,,verified
+m224,home,4-3-3,RW,Q20851003,DEMBELE,Ousmane Dembélé,10,,,,verified
+m224,home,4-3-3,CF,Q60621615,RAMOS,Gonçalo Ramos,9,,,,verified
+m224,home,4-3-3,LW,Q21621995,MBAPPE,Kylian Mbappé,7,,,,verified
+m224,away,4-2-3-1,GK,Q36184031,KOBEL,Gregor Kobel,1,,,,verified
+m224,away,4-2-3-1,RB,Q28717698,RYERSON,Julian Ryerson,26,,,,verified
+m224,away,4-2-3-1,RCB,Q110053,HUMMELS,Mats Hummels,15,,1,,verified
+m224,away,4-2-3-1,LCB,Q62015814,SCHLOTTERBECK,Nico Schlotterbeck,4,,,,verified
+m224,away,4-2-3-1,LB,Q69495231,MAATSEN,Ian Maatsen,22,,,,verified
+m224,away,4-2-3-1,RDM,Q472300,SABITZER,Marcel Sabitzer,20,,,,verified
+m224,away,4-2-3-1,LDM,Q27694,CAN,Emre Can,23,1,,,verified
+m224,away,4-2-3-1,RAM,Q30148558,SANCHO,Jadon Sancho,10,,,,verified
+m224,away,4-2-3-1,CAM,Q3189078,BRANDT,Julian Brandt,19,,,,verified
+m224,away,4-2-3-1,LAM,Q56424307,ADEYEMI,Karim Adeyemi,27,,,,verified
+m224,away,4-2-3-1,ST,Q326159,FULLKRUG,Niclas Füllkrug,14,,,,verified
+m225,home,4-2-3-1,GK,Q3275904,MARTINEZ,Emiliano Martínez,23,1,,,verified
+m225,home,4-2-3-1,RB,Q27063854,KONSA,Ezri Konsa,4,,,,verified
+m225,home,4-2-3-1,RCB,Q15830968,DIEGO CARLOS,Diego Carlos,3,,,,verified
+m225,home,4-2-3-1,LCB,Q43384100,PAU,Pau Torres,14,,,,verified
+m225,home,4-2-3-1,LB,Q72648,DIGNE,Lucas Digne,12,,,,verified
+m225,home,4-2-3-1,RDM,Q99328435,ONANA,Amadou Onana,24,,,,verified
+m225,home,4-2-3-1,LDM,Q14327453,TIELEMANS,Youri Tielemans,8,,,,verified
+m225,home,4-2-3-1,RAM,Q106916429,PHILOGENE,Jaden Philogene,19,,,,verified
+m225,home,4-2-3-1,CAM,Q61598452,ROGERS,Morgan Rogers,27,,,,verified
+m225,home,4-2-3-1,LAM,Q63228677,RAMSEY,Jacob Ramsey,41,,,,verified
+m225,home,4-2-3-1,ST,Q16911979,WATKINS,Ollie Watkins,11,,,,verified
+m225,away,4-2-3-1,GK,Q107365,NEUER,Manuel Neuer,1,1,,,verified
+m225,away,4-2-3-1,RB,Q18670270,LAIMER,Konrad Laimer,27,,,,verified
+m225,away,4-2-3-1,RCB,Q20723878,UPAMECANO,Dayot Upamecano,2,,,,verified
+m225,away,4-2-3-1,LCB,Q28699707,KIM,Kim Min-jae,3,,,,verified
+m225,away,4-2-3-1,LB,Q23540953,DAVIES,Alphonso Davies,19,,,,verified
+m225,away,4-2-3-1,RDM,Q13865408,KIMMICH,Joshua Kimmich,6,,,,verified
+m225,away,4-2-3-1,LDM,Q121068701,PAVLOVIC,Aleksandar Pavlović,45,,,,verified
+m225,away,4-2-3-1,RAM,Q59490,GNABRY,Serge Gnabry,7,,,,verified
+m225,away,4-2-3-1,CAM,Q62050484,OLISE,Michael Olise,17,,,,verified
+m225,away,4-2-3-1,LAM,Q6413296,COMAN,Kingsley Coman,11,,,,verified
+m225,away,4-2-3-1,ST,Q969725,KANE,Harry Kane,9,,,,verified
+m226,home,4-2-3-1,GK,Q77237821,PENA,Iñaki Peña,13,,,,verified
+m226,home,4-2-3-1,RB,Q47170176,KOUNDE,Jules Koundé,23,,,,verified
+m226,home,4-2-3-1,RCB,Q118473161,CUBARSI,Pau Cubarsí,2,,,,verified
+m226,home,4-2-3-1,LCB,Q1028020,MARTINEZ,Iñigo Martínez,5,,,,verified
+m226,home,4-2-3-1,LB,Q105681392,BALDE,Alejandro Balde,3,,,,verified
+m226,home,4-2-3-1,RDM,Q114085673,CASADO,Marc Casado,17,,,,verified
+m226,home,4-2-3-1,LDM,Q66606355,PEDRI,Pedri,8,,,,verified
+m226,home,4-2-3-1,RAM,Q113704154,LAMINE YAMAL,Lamine Yamal,19,,,,verified
+m226,home,4-2-3-1,CAM,Q117312887,FERMIN,Fermín López,16,,,,verified
+m226,home,4-2-3-1,LAM,Q28861547,RAPHINHA,Raphinha,11,1,3,,verified
+m226,home,4-2-3-1,ST,Q151269,LEWANDOWSKI,Robert Lewandowski,9,,1,,verified
+m226,away,4-2-3-1,GK,Q107365,NEUER,Manuel Neuer,1,1,,,verified
+m226,away,4-2-3-1,RB,Q4241680,GUERREIRO,Raphaël Guerreiro,22,,,,verified
+m226,away,4-2-3-1,RCB,Q20723878,UPAMECANO,Dayot Upamecano,2,,,,verified
+m226,away,4-2-3-1,LCB,Q28699707,KIM,Kim Min-jae,3,,,,verified
+m226,away,4-2-3-1,LB,Q23540953,DAVIES,Alphonso Davies,19,,,,verified
+m226,away,4-2-3-1,RDM,Q16236952,PALHINHA,João Palhinha,16,,,,verified
+m226,away,4-2-3-1,LDM,Q13865408,KIMMICH,Joshua Kimmich,6,,,,verified
+m226,away,4-2-3-1,RAM,Q62050484,OLISE,Michael Olise,17,,,,verified
+m226,away,4-2-3-1,CAM,Q43666,MULLER,Thomas Müller,25,,,,verified
+m226,away,4-2-3-1,LAM,Q59490,GNABRY,Serge Gnabry,7,,,,verified
+m226,away,4-2-3-1,ST,Q969725,KANE,Harry Kane,9,,1,,verified
+m227,home,4-4-2,GK,Q27342447,LUNIN,Andriy Lunin,13,,,,verified
+m227,home,4-4-2,RB,Q5981954,LUCAS V,Lucas Vázquez,17,,,,verified
+m227,home,4-4-2,RCB,Q29950055,MILITAO,Éder Militão,3,,,,verified
+m227,home,4-4-2,LCB,Q96755,RUDIGER,Antonio Rüdiger,22,,,,verified
+m227,home,4-4-2,LB,Q23884186,MENDY,Ferland Mendy,23,,,,verified
+m227,home,4-4-2,RM,Q19509544,VALVERDE,Federico Valverde,8,,,,verified
+m227,home,4-4-2,RCM,Q46951844,TCHOUAMENI,Aurélien Tchouaméni,14,,,,verified
+m227,home,4-4-2,LCM,Q483837,MODRIC,Luka Modrić,10,1,,,verified
+m227,home,4-4-2,LM,Q66241169,BELLINGHAM,Jude Bellingham,5,,,,verified
+m227,home,4-4-2,RF,Q21621995,MBAPPE,Kylian Mbappé,9,,,,verified
+m227,home,4-4-2,LF,Q28973866,VINI JR,Vinícius Júnior,7,,1,,verified
+m227,away,4-2-3-1,GK,Q17274709,MAIGNAN,Mike Maignan,16,,,,verified
+m227,away,4-2-3-1,RB,Q30123152,EMERSON,Emerson,22,,,,verified
+m227,away,4-2-3-1,RCB,Q87268125,THIAW,Malick Thiaw,28,,1,,verified
+m227,away,4-2-3-1,LCB,Q24068577,TOMORI,Fikayo Tomori,23,,,,verified
+m227,away,4-2-3-1,LB,Q23703372,THEO,Theo Hernández,19,1,,,verified
+m227,away,4-2-3-1,RDM,Q56282611,FOFANA,Youssouf Fofana,29,,,,verified
+m227,away,4-2-3-1,LDM,Q39500352,REIJNDERS,Tijjani Reijnders,14,,1,,verified
+m227,away,4-2-3-1,RAM,Q99304192,MUSAH,Yunus Musah,80,,,,verified
+m227,away,4-2-3-1,CAM,Q22279773,PULISIC,Christian Pulisic,11,,,,verified
+m227,away,4-2-3-1,LAM,Q30055335,RAFA LEAO,Rafael Leão,10,,,,verified
+m227,away,4-2-3-1,ST,Q48770,MORATA,Álvaro Morata,7,,1,,verified
+m228,home,4-2-3-1,GK,Q18237361,ALISSON,Alisson Becker,1,,,,verified
+m228,home,4-2-3-1,RB,Q27569376,ALEXANDER-ARNOLD,Trent Alexander-Arnold,66,,,,verified
+m228,home,4-2-3-1,RCB,Q30301454,KONATE,Ibrahima Konaté,5,,,,verified
+m228,home,4-2-3-1,LCB,Q133903,VAN DIJK,Virgil van Dijk,4,1,,,verified
+m228,home,4-2-3-1,LB,Q15915040,ROBERTSON,Andy Robertson,26,,,,verified
+m228,home,4-2-3-1,RDM,Q56257870,GRAVENBERCH,Ryan Gravenberch,38,,,,verified
+m228,home,4-2-3-1,LDM,Q33297140,MAC ALLISTER,Alexis Mac Allister,10,,,,verified
+m228,home,4-2-3-1,RAM,Q1354960,SALAH,Mohamed Salah,11,,,,verified
+m228,home,4-2-3-1,CAM,Q30134278,SZOBOSZLAI,Dominik Szoboszlai,8,,,,verified
+m228,home,4-2-3-1,LAM,Q28531111,LUIS DIAZ,Luis Díaz,7,,,,verified
+m228,home,4-2-3-1,ST,Q19518278,JOTA,Diogo Jota,20,,,,verified
+m228,away,4-3-3,GK,Q20830808,DONNARUMMA,Gianluigi Donnarumma,1,,,,verified
+m228,away,4-3-3,RB,Q26932598,HAKIMI,Achraf Hakimi,2,,,,verified
+m228,away,4-3-3,RCB,Q39230,MARQUINHOS,Marquinhos,5,1,,,verified
+m228,away,4-3-3,LCB,Q87767569,PACHO,Willian Pacho,51,,,,verified
+m228,away,4-3-3,LB,Q96396963,N MENDES,Nuno Mendes,25,,,,verified
+m228,away,4-3-3,CDM,Q66818509,VITINHA,Vitinha,17,,,,verified
+m228,away,4-3-3,RCM,Q113551733,JOAO NEVES,João Neves,87,,,,verified
+m228,away,4-3-3,LCM,Q18637930,FABIAN,Fabián Ruiz,8,,,,verified
+m228,away,4-3-3,RW,Q99670930,BARCOLA,Bradley Barcola,29,,,,verified
+m228,away,4-3-3,CF,Q20851003,DEMBELE,Ousmane Dembélé,10,,1,,verified
+m228,away,4-3-3,LW,Q61780902,KVARATSKHELIA,Khvicha Kvaratskhelia,7,,,,verified
+m229,home,4-2-3-1,GK,Q17064018,BENITEZ,Walter Benítez,1,,,,verified
+m229,home,4-2-3-1,RB,Q51841199,LEDEZMA,Richard Ledezma,37,,,,verified
+m229,home,4-2-3-1,RCB,Q113173947,FLAMINGO,Ryan Flamingo,6,,,,verified
+m229,home,4-2-3-1,LCB,Q19968607,BOSCAGLI,Olivier Boscagli,18,,,,verified
+m229,home,4-2-3-1,LB,Q44845374,MALACIA,Tyrell Malacia,3,,,,verified
+m229,home,4-2-3-1,RDM,Q28038574,SCHOUTEN,Jerdy Schouten,22,,,,verified
+m229,home,4-2-3-1,LDM,Q98784065,SAIBARI,Ismael Saibari,34,,,,verified
+m229,home,4-2-3-1,RAM,Q161054,PERISIC,Ivan Perišić,5,,,,verified
+m229,home,4-2-3-1,CAM,Q26385193,TIL,Guus Til,20,,,,verified
+m229,home,4-2-3-1,LAM,Q29441778,LANG,Noa Lang,10,,1,,verified
+m229,home,4-2-3-1,ST,Q313911,DE JONG,Luuk de Jong,9,1,,,verified
+m229,away,4-3-3,GK,Q19665907,RAYA,David Raya,22,,,,verified
+m229,away,4-3-3,RB,Q53952196,TIMBER,Jurriën Timber,12,,1,,verified
+m229,away,4-3-3,RCB,Q56868118,SALIBA,William Saliba,2,,,,verified
+m229,away,4-3-3,LCB,Q25175970,GABRIEL,Gabriel Magalhães,6,,,,verified
+m229,away,4-3-3,LB,Q118571844,LEWIS-SKELLY,Myles Lewis-Skelly,49,,,,verified
+m229,away,4-3-3,CDM,Q15963873,PARTEY,Thomas Partey,5,,,,verified
+m229,away,4-3-3,RCM,Q16902219,ODEGAARD,Martin Ødegaard,8,1,2,,verified
+m229,away,4-3-3,LCM,Q30007142,RICE,Declan Rice,41,,,,verified
+m229,away,4-3-3,RW,Q114027518,NWANERI,Ethan Nwaneri,53,,1,,verified
+m229,away,4-3-3,CF,Q17612631,MERINO,Mikel Merino,23,,1,,verified
+m229,away,4-3-3,LW,Q6509762,TROSSARD,Leandro Trossard,19,,1,,verified
+m230,home,4-2-3-1,GK,Q116752839,URBIG,Jonas Urbig,40,,,,verified
+m230,home,4-2-3-1,RB,Q18670270,LAIMER,Konrad Laimer,27,,,,verified
+m230,home,4-2-3-1,RCB,Q28699707,KIM,Kim Min-jae,3,,,,verified
+m230,home,4-2-3-1,LCB,Q1439915,DIER,Eric Dier,15,,,,verified
+m230,home,4-2-3-1,LB,Q65950201,STANISIC,Josip Stanišić,44,,,,verified
+m230,home,4-2-3-1,RDM,Q520721,GORETZKA,Leon Goretzka,8,,,,verified
+m230,home,4-2-3-1,LDM,Q13865408,KIMMICH,Joshua Kimmich,6,1,,,verified
+m230,home,4-2-3-1,RAM,Q62050484,OLISE,Michael Olise,17,,,,verified
+m230,home,4-2-3-1,CAM,Q4241680,GUERREIRO,Raphaël Guerreiro,22,,,,verified
+m230,home,4-2-3-1,LAM,Q16499882,SANE,Leroy Sané,10,,,,verified
+m230,home,4-2-3-1,ST,Q969725,KANE,Harry Kane,9,,,,verified
+m230,away,3-5-2,GK,Q667596,SOMMER,Yann Sommer,1,,,,verified
+m230,away,3-5-2,RCB,Q19599124,PAVARD,Benjamin Pavard,28,,,,verified
+m230,away,3-5-2,CB,Q531302,ACERBI,Francesco Acerbi,15,,,,verified
+m230,away,3-5-2,LCB,Q28561068,BASTONI,Alessandro Bastoni,95,,,,verified
+m230,away,3-5-2,RWB,Q44788,DARMIAN,Matteo Darmian,36,,,,verified
+m230,away,3-5-2,RCM,Q20090225,BARELLA,Nicolò Barella,23,,,,verified
+m230,away,3-5-2,CM,Q763465,CALHANOGLU,Hakan Çalhanoğlu,20,,,,verified
+m230,away,3-5-2,LCM,Q196219,MKHITARYAN,Henrikh Mkhitaryan,22,,,,verified
+m230,away,3-5-2,LWB,Q56223006,CARLOS AUGUSTO,Carlos Augusto,30,,,,verified
+m230,away,3-5-2,RF,Q19903718,THURAM,Marcus Thuram,9,,,,verified
+m230,away,3-5-2,LF,Q21484126,MARTINEZ,Lautaro Martínez,10,1,1,,verified
+m231,home,4-2-3-1,GK,Q3275904,MARTINEZ,Emiliano Martínez,23,,,,verified
+m231,home,4-2-3-1,RB,Q23041943,CASH,Matty Cash,2,,,,verified
+m231,home,4-2-3-1,RCB,Q27063854,KONSA,Ezri Konsa,4,,1,,verified
+m231,home,4-2-3-1,LCB,Q43384100,PAU,Pau Torres,14,,,,verified
+m231,home,4-2-3-1,LB,Q72648,DIGNE,Lucas Digne,12,,,,verified
+m231,home,4-2-3-1,RDM,Q29962926,KAMARA,Boubacar Kamara,44,,,,verified
+m231,home,4-2-3-1,LDM,Q99328435,ONANA,Amadou Onana,24,,,,verified
+m231,home,4-2-3-1,RAM,Q61598452,ROGERS,Morgan Rogers,27,,,,verified
+m231,home,4-2-3-1,CAM,Q14327453,TIELEMANS,Youri Tielemans,8,,1,,verified
+m231,home,4-2-3-1,LAM,Q10547335,MCGINN,John McGinn,7,1,1,,verified
+m231,home,4-2-3-1,ST,Q22951255,RASHFORD,Marcus Rashford,9,,,,verified
+m231,away,4-3-3,GK,Q20830808,DONNARUMMA,Gianluigi Donnarumma,1,,,,verified
+m231,away,4-3-3,RB,Q26932598,HAKIMI,Achraf Hakimi,2,,1,,verified
+m231,away,4-3-3,RCB,Q39230,MARQUINHOS,Marquinhos,5,1,,,verified
+m231,away,4-3-3,LCB,Q87767569,PACHO,Willian Pacho,51,,,,verified
+m231,away,4-3-3,LB,Q96396963,N MENDES,Nuno Mendes,25,,1,,verified
+m231,away,4-3-3,CDM,Q66818509,VITINHA,Vitinha,17,,,,verified
+m231,away,4-3-3,RCM,Q113551733,JOAO NEVES,João Neves,87,,,,verified
+m231,away,4-3-3,LCM,Q18637930,FABIAN,Fabián Ruiz,8,,,,verified
+m231,away,4-3-3,RW,Q61780902,KVARATSKHELIA,Khvicha Kvaratskhelia,7,,,,verified
+m231,away,4-3-3,CF,Q20851003,DEMBELE,Ousmane Dembélé,10,,,,verified
+m231,away,4-3-3,LW,Q99670930,BARCOLA,Bradley Barcola,29,,,,verified
+m232,home,4-2-3-1,GK,Q188997,SZCZESNY,Wojciech Szczęsny,25,,,,verified
+m232,home,4-2-3-1,RB,Q47170176,KOUNDE,Jules Koundé,23,,,,verified
+m232,home,4-2-3-1,RCB,Q118473161,CUBARSI,Pau Cubarsí,2,,,,verified
+m232,home,4-2-3-1,LCB,Q1028020,MARTINEZ,Iñigo Martínez,5,,,,verified
+m232,home,4-2-3-1,LB,Q121943745,MARTIN,Gerard Martín,35,,,,verified
+m232,home,4-2-3-1,RDM,Q19898898,DE JONG,Frenkie de Jong,21,1,,,verified
+m232,home,4-2-3-1,LDM,Q66606355,PEDRI,Pedri,8,,,,verified
+m232,home,4-2-3-1,RAM,Q113704154,LAMINE YAMAL,Lamine Yamal,19,,1,,verified
+m232,home,4-2-3-1,CAM,Q19560313,OLMO,Dani Olmo,20,,,,verified
+m232,home,4-2-3-1,LAM,Q28861547,RAPHINHA,Raphinha,11,,,,verified
+m232,home,4-2-3-1,ST,Q44297797,FERRAN,Ferran Torres,7,,1,,verified
+m232,away,3-5-2,GK,Q667596,SOMMER,Yann Sommer,1,,,,verified
+m232,away,3-5-2,RCB,Q43769705,BISSECK,Yann Bisseck,31,,,,verified
+m232,away,3-5-2,CB,Q531302,ACERBI,Francesco Acerbi,15,,,,verified
+m232,away,3-5-2,LCB,Q28561068,BASTONI,Alessandro Bastoni,95,,,,verified
+m232,away,3-5-2,RWB,Q19882816,DUMFRIES,Denzel Dumfries,2,,2,,verified
+m232,away,3-5-2,RCM,Q20090225,BARELLA,Nicolò Barella,23,,,,verified
+m232,away,3-5-2,CM,Q763465,CALHANOGLU,Hakan Çalhanoğlu,20,,,,verified
+m232,away,3-5-2,LCM,Q196219,MKHITARYAN,Henrikh Mkhitaryan,22,,,,verified
+m232,away,3-5-2,LWB,Q20204829,DIMARCO,Federico Dimarco,32,,,,verified
+m232,away,3-5-2,RF,Q19903718,THURAM,Marcus Thuram,9,,1,,verified
+m232,away,3-5-2,LF,Q21484126,MARTINEZ,Lautaro Martínez,10,1,,,verified
+m233,home,4-3-3,GK,Q20830808,DONNARUMMA,Gianluigi Donnarumma,1,,,,verified
+m233,home,4-3-3,RB,Q26932598,HAKIMI,Achraf Hakimi,2,,1,,verified
+m233,home,4-3-3,RCB,Q39230,MARQUINHOS,Marquinhos,5,1,,,verified
+m233,home,4-3-3,LCB,Q87767569,PACHO,Willian Pacho,51,,,,verified
+m233,home,4-3-3,LB,Q96396963,N MENDES,Nuno Mendes,25,,,,verified
+m233,home,4-3-3,CDM,Q66818509,VITINHA,Vitinha,17,,,,verified
+m233,home,4-3-3,RCM,Q113551733,JOAO NEVES,João Neves,87,,,,verified
+m233,home,4-3-3,LCM,Q18637930,FABIAN,Fabián Ruiz,8,,1,,verified
+m233,home,4-3-3,RW,Q112170256,DOUE,Désiré Doué,14,,,,verified
+m233,home,4-3-3,CF,Q99670930,BARCOLA,Bradley Barcola,29,,,,verified
+m233,home,4-3-3,LW,Q61780902,KVARATSKHELIA,Khvicha Kvaratskhelia,7,,,,verified
+m233,away,4-3-3,GK,Q19665907,RAYA,David Raya,22,,,,verified
+m233,away,4-3-3,RB,Q53952196,TIMBER,Jurriën Timber,12,,,,verified
+m233,away,4-3-3,RCB,Q56868118,SALIBA,William Saliba,2,,,,verified
+m233,away,4-3-3,LCB,Q61744153,KIWIOR,Jakub Kiwior,15,,,,verified
+m233,away,4-3-3,LB,Q118571844,LEWIS-SKELLY,Myles Lewis-Skelly,49,,,,verified
+m233,away,4-3-3,CDM,Q15963873,PARTEY,Thomas Partey,5,,,,verified
+m233,away,4-3-3,RCM,Q16902219,ODEGAARD,Martin Ødegaard,8,1,,,verified
+m233,away,4-3-3,LCM,Q30007142,RICE,Declan Rice,41,,,,verified
+m233,away,4-3-3,RW,Q59306386,SAKA,Bukayo Saka,7,,1,,verified
+m233,away,4-3-3,CF,Q17612631,MERINO,Mikel Merino,23,,,,verified
+m233,away,4-3-3,LW,Q61460651,MARTINELLI,Gabriel Martinelli,11,,,,verified
+m234,home,4-3-3,GK,Q17074511,EDERSON,Ederson,31,,,,verified
+m234,home,4-3-3,RB,Q437329,DANILO,Danilo,3,,,,verified
+m234,home,4-3-3,RCB,Q201381,KOMPANY,Vincent Kompany,4,1,1,,verified
+m234,home,4-3-3,LCB,Q182063,OTAMENDI,Nicolás Otamendi,30,,,,verified
+m234,home,4-3-3,LB,Q166285,DELPH,Fabian Delph,18,,,,verified
+m234,home,4-3-3,CDM,Q459356,FERNANDINHO,Fernandinho,25,,,,verified
+m234,home,4-3-3,RCM,Q161089,GUNDOGAN,İlkay Gündoğan,8,,1,,verified
+m234,home,4-3-3,LCM,Q161069,SILVA,David Silva,21,,,,verified
+m234,home,4-3-3,RW,Q312157,STERLING,Raheem Sterling,7,,,,verified
+m234,home,4-3-3,CF,Q15521306,BERNARDO,Bernardo Silva,20,,,,verified
+m234,home,4-3-3,LW,Q16499882,SANE,Leroy Sané,19,,,,verified
+m234,away,4-3-3,GK,Q150268,DE GEA,David de Gea,1,,,,verified
+m234,away,4-3-3,RB,Q174486,VALENCIA,Antonio Valencia,25,1,,,verified
+m234,away,4-3-3,RCB,Q18637352,BAILLY,Eric Bailly,3,,,,verified
+m234,away,4-3-3,LCB,Q29491,SMALLING,Chris Smalling,12,,1,,verified
+m234,away,4-3-3,LB,Q10602,YOUNG,Ashley Young,18,,,,verified
+m234,away,4-3-3,CDM,Q297603,MATIC,Nemanja Matić,31,,,,verified
+m234,away,4-3-3,RCM,Q1639968,HERRERA,Ander Herrera,21,,,,verified
+m234,away,4-3-3,LCM,Q129027,POGBA,Paul Pogba,6,,2,,verified
+m234,away,4-3-3,RW,Q6186603,LINGARD,Jesse Lingard,14,,,,verified
+m234,away,4-3-3,CF,Q313316,LUKAKU,Romelu Lukaku,9,,,,verified
+m234,away,4-3-3,LW,Q180553,ALEXIS,Alexis Sánchez,7,,,,verified
+m235,home,4-5-1,GK,Q1587689,RYAN,Mathew Ryan,1,,,,verified
+m235,home,4-5-1,RB,Q440431,BRUNO,Bruno,2,1,,,verified
+m235,home,4-5-1,RCB,Q2627900,DUFFY,Shane Duffy,4,,,,verified
+m235,home,4-5-1,LCB,Q6536506,DUNK,Lewis Dunk,5,,,,verified
+m235,home,4-5-1,LB,Q22675674,BERNARDO,Bernardo,30,,,,verified
+m235,home,4-5-1,RM,Q326365,KNOCKAERT,Anthony Knockaert,11,,,,verified
+m235,home,4-5-1,RCM,Q509489,GROSS,Pascal Groß,13,,,,verified
+m235,home,4-5-1,CM,Q713904,KAYAL,Beram Kayal,7,,,,verified
+m235,home,4-5-1,LCM,Q22683033,BISSOUMA,Yves Bissouma,8,,,,verified
+m235,home,4-5-1,LM,Q4406552,JAHANBAKHSH,Alireza Jahanbakhsh,16,,,,verified
+m235,home,4-5-1,ST,Q93391,MURRAY,Glenn Murray,17,,1,,verified
+m235,away,4-4-1-1,GK,Q17074511,EDERSON,Ederson,31,,,,verified
+m235,away,4-4-1-1,RB,Q59108,WALKER,Kyle Walker,2,,,,verified
+m235,away,4-4-1-1,RCB,Q201381,KOMPANY,Vincent Kompany,4,1,,,verified
+m235,away,4-4-1-1,LCB,Q3855340,LAPORTE,Aymeric Laporte,14,,1,,verified
+m235,away,4-4-1-1,LB,Q19636859,ZINCHENKO,Oleksandr Zinchenko,35,,,,verified
+m235,away,4-4-1-1,RM,Q15521306,BERNARDO,Bernardo Silva,20,,,,verified
+m235,away,4-4-1-1,RCM,Q161089,GUNDOGAN,İlkay Gündoğan,8,,1,,verified
+m235,away,4-4-1-1,LCM,Q161069,SILVA,David Silva,21,,,,verified
+m235,away,4-4-1-1,LM,Q8338725,MAHREZ,Riyad Mahrez,26,,1,,verified
+m235,away,4-4-1-1,CAM,Q312157,STERLING,Raheem Sterling,7,,,,verified
+m235,away,4-4-1-1,ST,Q119562,AGUERO,Sergio Agüero,10,,1,,verified
+m236,home,3-5-2,GK,Q20807705,GUNN,Angus Gunn,28,,,,verified
+m236,home,3-5-2,RCB,Q16212492,BEDNAREK,Jan Bednarek,35,,,,verified
+m236,home,3-5-2,CB,Q248141,YOSHIDA,Maya Yoshida,3,,,,verified
+m236,home,3-5-2,LCB,Q66358,VESTERGAARD,Jannik Vestergaard,4,,,,verified
+m236,home,3-5-2,RWB,Q59268317,VALERY,Yan Valery,43,,,,verified
+m236,home,3-5-2,RCM,Q2643777,WARD-PROWSE,James Ward-Prowse,16,,,,verified
+m236,home,3-5-2,CM,Q274523,ROMEU,Oriol Romeu,14,,,,verified
+m236,home,3-5-2,LCM,Q11059683,HOJBJERG,Pierre-Emile Højbjerg,23,1,,,verified
+m236,home,3-5-2,LWB,Q296391,BERTRAND,Ryan Bertrand,21,,,,verified
+m236,home,3-5-2,RF,Q5220475,INGS,Danny Ings,9,,,,verified
+m236,home,3-5-2,LF,Q327536,REDMOND,Nathan Redmond,22,,,,verified
+m236,away,4-1-4-1,GK,Q295797,SCHMEICHEL,Kasper Schmeichel,1,1,,,verified
+m236,away,4-1-4-1,RB,Q3718523,RICARDO,Ricardo Pereira,21,,,,verified
+m236,away,4-1-4-1,RCB,Q29495,EVANS,Jonny Evans,6,,,,verified
+m236,away,4-1-4-1,LCB,Q19612578,SOYUNCU,Çağlar Söyüncü,4,,,,verified
+m236,away,4-1-4-1,LB,Q21621029,CHILWELL,Ben Chilwell,3,,1,,verified
+m236,away,4-1-4-1,CDM,Q19587938,NDIDI,Wilfred Ndidi,25,,,,verified
+m236,away,4-1-4-1,RM,Q15427728,AYOZE,Ayoze Pérez,17,,3,,verified
+m236,away,4-1-4-1,RCM,Q14327453,TIELEMANS,Youri Tielemans,8,,1,,verified
+m236,away,4-1-4-1,LCM,Q17517177,MADDISON,James Maddison,10,,1,,verified
+m236,away,4-1-4-1,LM,Q27974879,BARNES,Harvey Barnes,15,,,,verified
+m236,away,4-1-4-1,ST,Q6147586,VARDY,Jamie Vardy,9,,3,,verified
+m237,home,4-2-3-1,GK,Q17074511,EDERSON,Ederson,31,,,,verified
+m237,home,4-2-3-1,RB,Q59108,WALKER,Kyle Walker,2,,,,verified
+m237,home,4-2-3-1,RCB,Q59938996,GARCIA,Eric García,50,,,,verified
+m237,home,4-2-3-1,LCB,Q1755683,AKE,Nathan Aké,6,,1,,verified
+m237,home,4-2-3-1,LB,Q2896171,MENDY,Benjamin Mendy,22,,,,verified
+m237,home,4-2-3-1,RDM,Q459356,FERNANDINHO,Fernandinho,25,1,,,verified
+m237,home,4-2-3-1,LDM,Q20994118,RODRIGO,Rodri,16,,,,verified
+m237,home,4-2-3-1,RAM,Q8338725,MAHREZ,Riyad Mahrez,26,,1,,verified
+m237,home,4-2-3-1,CAM,Q357984,DE BRUYNE,Kevin De Bruyne,17,,,,verified
+m237,home,4-2-3-1,LAM,Q30729096,FODEN,Phil Foden,47,,,,verified
+m237,home,4-2-3-1,ST,Q312157,STERLING,Raheem Sterling,7,,,,verified
+m237,away,5-4-1,GK,Q295797,SCHMEICHEL,Kasper Schmeichel,1,1,,,verified
+m237,away,5-4-1,RWB,Q18041089,CASTAGNE,Timothy Castagne,27,,,,verified
+m237,away,5-4-1,RCB,Q5548517,AMARTEY,Daniel Amartey,18,,,,verified
+m237,away,5-4-1,CB,Q29495,EVANS,Jonny Evans,6,,,,verified
+m237,away,5-4-1,LCB,Q19612578,SOYUNCU,Çağlar Söyüncü,4,,,,verified
+m237,away,5-4-1,LWB,Q26251403,JUSTIN,James Justin,2,,,,verified
+m237,away,5-4-1,RM,Q1189443,PRAET,Dennis Praet,26,,,,verified
+m237,away,5-4-1,RCM,Q14327453,TIELEMANS,Youri Tielemans,8,,1,,verified
+m237,away,5-4-1,LCM,Q3335491,MENDY,Nampalys Mendy,24,,,,verified
+m237,away,5-4-1,LM,Q27974879,BARNES,Harvey Barnes,15,,,,verified
+m237,away,5-4-1,ST,Q6147586,VARDY,Jamie Vardy,9,,3,,verified
+m238,home,4-2-3-1,GK,Q150268,DE GEA,David de Gea,1,,,,verified
+m238,home,4-2-3-1,RB,Q50137347,WAN-BISSAKA,Aaron Wan-Bissaka,29,,,,verified
+m238,home,4-2-3-1,RCB,Q4125587,LINDELOF,Victor Lindelöf,2,,,,verified
+m238,home,4-2-3-1,LCB,Q165772,MAGUIRE,Harry Maguire,5,1,,,verified
+m238,home,4-2-3-1,LB,Q93563,SHAW,Luke Shaw,23,,,,verified
+m238,home,4-2-3-1,RDM,Q29624459,MCTOMINAY,Scott McTominay,39,,,,verified
+m238,home,4-2-3-1,LDM,Q965448,FRED,Fred,17,,,,verified
+m238,home,4-2-3-1,RAM,Q61986758,GREENWOOD,Mason Greenwood,11,,,,verified
+m238,home,4-2-3-1,CAM,Q4979316,B FERNANDES,Bruno Fernandes,18,,,,verified
+m238,home,4-2-3-1,LAM,Q22951255,RASHFORD,Marcus Rashford,10,,,,verified
+m238,home,4-2-3-1,ST,Q11571,RONALDO,Cristiano Ronaldo,7,,,,verified
+m238,away,4-3-3,GK,Q4727251,ALISSON,Alisson,1,,,,verified
+m238,away,4-3-3,RB,Q27569376,ALEXANDER-ARNOLD,Trent Alexander-Arnold,66,,,,verified
+m238,away,4-3-3,RCB,Q30301454,KONATE,Ibrahima Konaté,5,,,,verified
+m238,away,4-3-3,LCB,Q133903,VAN DIJK,Virgil van Dijk,4,,,,verified
+m238,away,4-3-3,LB,Q15915040,ROBERTSON,Andy Robertson,26,,,,verified
+m238,away,4-3-3,CDM,Q273715,HENDERSON,Jordan Henderson,14,1,,,verified
+m238,away,4-3-3,RCM,Q17325280,KEITA,Naby Keïta,8,,1,,verified
+m238,away,4-3-3,LCM,Q191136,MILNER,James Milner,7,,,,verified
+m238,away,4-3-3,RW,Q1354960,SALAH,Mohamed Salah,11,,3,,verified
+m238,away,4-3-3,CF,Q602525,FIRMINO,Roberto Firmino,9,,,,verified
+m238,away,4-3-3,LW,Q19518278,JOTA,Diogo Jota,20,,1,,verified
+m239,home,4-3-3,GK,Q17074511,EDERSON,Ederson,31,,,,verified
+m239,home,4-3-3,RB,Q59108,WALKER,Kyle Walker,2,,,,verified
+m239,home,4-3-3,RCB,Q2025900,STONES,John Stones,5,,1,,verified
+m239,home,4-3-3,LCB,Q21621168,RUBEN,Rúben Dias,3,,,,verified
+m239,home,4-3-3,LB,Q19938984,AKANJI,Manuel Akanji,25,,,,verified
+m239,home,4-3-3,CDM,Q20994118,RODRIGO,Rodri,16,,,,verified
+m239,home,4-3-3,RCM,Q357984,DE BRUYNE,Kevin De Bruyne,17,,2,,verified
+m239,home,4-3-3,LCM,Q161089,GUNDOGAN,İlkay Gündoğan,8,1,,,verified
+m239,home,4-3-3,RW,Q15521306,BERNARDO,Bernardo Silva,20,,,,verified
+m239,home,4-3-3,CF,Q28967995,HAALAND,Erling Haaland,9,,1,,verified
+m239,home,4-3-3,LW,Q16056053,GREALISH,Jack Grealish,10,,,,verified
+m239,away,4-3-3,GK,Q27967807,RAMSDALE,Aaron Ramsdale,1,,,,verified
+m239,away,4-3-3,RB,Q27839155,WHITE,Ben White,4,,,,verified
+m239,away,4-3-3,RCB,Q21061767,HOLDING,Rob Holding,16,,1,,verified
+m239,away,4-3-3,LCB,Q25175970,GABRIEL,Gabriel Magalhães,6,,,,verified
+m239,away,4-3-3,LB,Q19636859,ZINCHENKO,Oleksandr Zinchenko,35,,,,verified
+m239,away,4-3-3,CDM,Q15963873,PARTEY,Thomas Partey,5,,,,verified
+m239,away,4-3-3,RCM,Q16902219,ODEGAARD,Martin Ødegaard,8,1,,,verified
+m239,away,4-3-3,LCM,Q514427,XHAKA,Granit Xhaka,34,,,,verified
+m239,away,4-3-3,RW,Q59306386,SAKA,Bukayo Saka,7,,,,verified
+m239,away,4-3-3,CF,Q19708656,G JESUS,Gabriel Jesus,9,,,,verified
+m239,away,4-3-3,LW,Q61460651,MARTINELLI,Gabriel Martinelli,11,,,,verified
+m240,home,4-3-3,GK,Q15999945,POPE,Nick Pope,22,,,,verified
+m240,home,4-3-3,RB,Q1083432,TRIPPIER,Kieran Trippier,2,,,,verified
+m240,home,4-3-3,RCB,Q1679812,LASCELLES,Jamaal Lascelles,6,1,,,verified
+m240,home,4-3-3,LCB,Q673691,SCHAR,Fabian Schär,5,,,,verified
+m240,home,4-3-3,LB,Q5213217,BURN,Dan Burn,33,,,,verified
+m240,home,4-3-3,CDM,Q58323172,BRUNO G,Bruno Guimarães,39,,,,verified
+m240,home,4-3-3,RCM,Q28542599,LONGSTAFF,Sean Longstaff,36,,,,verified
+m240,home,4-3-3,LCM,Q20047360,JOELINTON,Joelinton,7,,,,verified
+m240,home,4-3-3,RW,Q16145667,ALMIRON,Miguel Almirón,24,,,,verified
+m240,home,4-3-3,CF,Q5022998,WILSON,Callum Wilson,9,,,,verified
+m240,home,4-3-3,LW,Q45179405,GORDON,Anthony Gordon,10,,1,,verified
+m240,away,4-3-3,GK,Q19665907,RAYA,David Raya,22,,,,verified
+m240,away,4-3-3,RB,Q27839155,WHITE,Ben White,4,,,,verified
+m240,away,4-3-3,RCB,Q56868118,SALIBA,William Saliba,2,,,,verified
+m240,away,4-3-3,LCB,Q25175970,GABRIEL,Gabriel Magalhães,6,,,,verified
+m240,away,4-3-3,LB,Q21286402,TOMIYASU,Takehiro Tomiyasu,18,,,,verified
+m240,away,4-3-3,CDM,Q3810078,JORGINHO,Jorginho,20,1,,,verified
+m240,away,4-3-3,RCM,Q27310755,HAVERTZ,Kai Havertz,29,,,,verified
+m240,away,4-3-3,LCM,Q30007142,RICE,Declan Rice,41,,,,verified
+m240,away,4-3-3,RW,Q59306386,SAKA,Bukayo Saka,7,,,,verified
+m240,away,4-3-3,CF,Q41259115,NKETIAH,Eddie Nketiah,14,,,,verified
+m240,away,4-3-3,LW,Q61460651,MARTINELLI,Gabriel Martinelli,11,,,,verified
+m241,home,4-3-3,GK,Q19665907,RAYA,David Raya,22,,,,verified
+m241,home,4-3-3,RB,Q27839155,WHITE,Ben White,4,,,,verified
+m241,home,4-3-3,RCB,Q56868118,SALIBA,William Saliba,2,,,,verified
+m241,home,4-3-3,LCB,Q25175970,GABRIEL,Gabriel Magalhães,6,,,,verified
+m241,home,4-3-3,LB,Q19636859,ZINCHENKO,Oleksandr Zinchenko,35,,,,verified
+m241,home,4-3-3,CDM,Q30007142,RICE,Declan Rice,41,,,,verified
+m241,home,4-3-3,RCM,Q16902219,ODEGAARD,Martin Ødegaard,8,1,,,verified
+m241,home,4-3-3,LCM,Q3810078,JORGINHO,Jorginho,20,,,,verified
+m241,home,4-3-3,RW,Q59306386,SAKA,Bukayo Saka,7,,1,,verified
+m241,home,4-3-3,CF,Q27310755,HAVERTZ,Kai Havertz,29,,,,verified
+m241,home,4-3-3,LW,Q61460651,MARTINELLI,Gabriel Martinelli,11,,1,,verified
+m241,away,4-3-3,GK,Q4727251,ALISSON,Alisson,1,,,,verified
+m241,away,4-3-3,RB,Q27569376,ALEXANDER-ARNOLD,Trent Alexander-Arnold,66,,,,verified
+m241,away,4-3-3,RCB,Q30301454,KONATE,Ibrahima Konaté,5,,,,verified
+m241,away,4-3-3,LCB,Q133903,VAN DIJK,Virgil van Dijk,4,1,,,verified
+m241,away,4-3-3,LB,Q17505113,GOMEZ,Joe Gomez,2,,,,verified
+m241,away,4-3-3,CDM,Q33297140,MAC ALLISTER,Alexis Mac Allister,10,,,,verified
+m241,away,4-3-3,RCM,Q56257870,GRAVENBERCH,Ryan Gravenberch,38,,,,verified
+m241,away,4-3-3,LCM,Q59913917,JONES,Curtis Jones,17,,,,verified
+m241,away,4-3-3,RW,Q28801927,GAKPO,Cody Gakpo,18,,,,verified
+m241,away,4-3-3,CF,Q19518278,JOTA,Diogo Jota,20,,,,verified
+m241,away,4-3-3,LW,Q28531111,DIAZ,Luis Díaz,7,,,,verified
+m242,home,4-3-3,GK,Q17074511,EDERSON,Ederson,31,,,,verified
+m242,home,4-3-3,RB,Q59108,WALKER,Kyle Walker,2,1,,,verified
+m242,home,4-3-3,RCB,Q21621168,RUBEN,Rúben Dias,3,,,,verified
+m242,home,4-3-3,LCB,Q19938984,AKANJI,Manuel Akanji,25,,,,verified
+m242,home,4-3-3,LB,Q73400656,GVARDIOL,Joško Gvardiol,24,,,,verified
+m242,home,4-3-3,CDM,Q20994118,RODRIGO,Rodri,16,,,,verified
+m242,home,4-3-3,RCM,Q15521306,BERNARDO,Bernardo Silva,20,,,,verified
+m242,home,4-3-3,LCM,Q161089,GUNDOGAN,İlkay Gündoğan,19,,,,verified
+m242,home,4-3-3,RW,Q99485542,SAVINHO,Sávio,26,,,,verified
+m242,home,4-3-3,CF,Q28967995,HAALAND,Erling Haaland,9,,1,,verified
+m242,home,4-3-3,LW,Q59209505,DOKU,Jérémy Doku,11,,,,verified
+m242,away,4-4-2,GK,Q19665907,RAYA,David Raya,22,,,,verified
+m242,away,4-4-2,RB,Q53952196,TIMBER,Jurriën Timber,12,,,,verified
+m242,away,4-4-2,RCB,Q56868118,SALIBA,William Saliba,2,,,,verified
+m242,away,4-4-2,LCB,Q25175970,GABRIEL,Gabriel Magalhães,6,,1,,verified
+m242,away,4-4-2,LB,Q97999586,CALAFIORI,Riccardo Calafiori,33,,1,,verified
+m242,away,4-4-2,RM,Q59306386,SAKA,Bukayo Saka,7,1,,,verified
+m242,away,4-4-2,RCM,Q30007142,RICE,Declan Rice,41,,,,verified
+m242,away,4-4-2,LCM,Q15963873,PARTEY,Thomas Partey,5,,,,verified
+m242,away,4-4-2,LM,Q61460651,MARTINELLI,Gabriel Martinelli,11,,,,verified
+m242,away,4-4-2,RF,Q27310755,HAVERTZ,Kai Havertz,29,,,,verified
+m242,away,4-4-2,LF,Q6509762,TROSSARD,Leandro Trossard,19,,,,verified
+m243,home,4-3-3,GK,Q17074511,EDERSON,Ederson,31,,,,verified
+m243,home,4-3-3,RB,Q59108,WALKER,Kyle Walker,2,1,,,verified
+m243,home,4-3-3,RCB,Q2025900,STONES,John Stones,5,,,,verified
+m243,home,4-3-3,LCB,Q19938984,AKANJI,Manuel Akanji,25,,,,verified
+m243,home,4-3-3,LB,Q73400656,GVARDIOL,Joško Gvardiol,24,,,,verified
+m243,home,4-3-3,CDM,Q161089,GUNDOGAN,İlkay Gündoğan,19,,,,verified
+m243,home,4-3-3,RCM,Q113509374,LEWIS,Rico Lewis,82,,,,verified
+m243,home,4-3-3,LCM,Q15521306,BERNARDO,Bernardo Silva,20,,,,verified
+m243,home,4-3-3,RW,Q30729096,FODEN,Phil Foden,47,,,,verified
+m243,home,4-3-3,CF,Q28967995,HAALAND,Erling Haaland,9,,,,verified
+m243,home,4-3-3,LW,Q99485542,SAVINHO,Sávio,26,,,,verified
+m243,away,4-3-3,GK,Q44083681,VICARIO,Guglielmo Vicario,1,,,,verified
+m243,away,4-3-3,RB,Q44080929,PORRO,Pedro Porro,23,,1,,verified
+m243,away,4-3-3,RCB,Q86835512,DRAGUSIN,Radu Drăgușin,6,,,,verified
+m243,away,4-3-3,LCB,Q93555,DAVIES,Ben Davies,33,,,,verified
+m243,away,4-3-3,LB,Q73825355,UDOGIE,Destiny Udogie,13,,,,verified
+m243,away,4-3-3,CDM,Q22683033,BISSOUMA,Yves Bissouma,8,,,,verified
+m243,away,4-3-3,RCM,Q104877690,SARR,Pape Matar Sarr,29,,,,verified
+m243,away,4-3-3,LCM,Q17517177,MADDISON,James Maddison,10,,2,,verified
+m243,away,4-3-3,RW,Q59914139,KULUSEVSKI,Dejan Kulusevski,21,,,,verified
+m243,away,4-3-3,CF,Q18336397,SOLANKE,Dominic Solanke,19,,,,verified
+m243,away,4-3-3,LW,Q439722,SON,Son Heung-min,7,1,,,verified
+m244,home,4-2-3-1,GK,Q3275904,MARTINEZ,Emiliano Martínez,23,,,,verified
+m244,home,4-2-3-1,RB,Q23041943,CASH,Matty Cash,2,,,,verified
+m244,home,4-2-3-1,RCB,Q27063854,KONSA,Ezri Konsa,4,,,,verified
+m244,home,4-2-3-1,LCB,Q43384100,PAU,Pau Torres,14,,,,verified
+m244,home,4-2-3-1,LB,Q72648,DIGNE,Lucas Digne,12,,,,verified
+m244,home,4-2-3-1,LDM,Q19116103,ONANA,André Onana,24,,,,verified
+m244,home,4-2-3-1,RDM,Q29962926,KAMARA,Boubacar Kamara,44,,,,verified
+m244,home,4-2-3-1,RAM,Q10547335,MCGINN,John McGinn,7,1,,,verified
+m244,home,4-2-3-1,CAM,Q14327453,TIELEMANS,Youri Tielemans,8,,,,verified
+m244,home,4-2-3-1,LAM,Q61598452,ROGERS,Morgan Rogers,27,,1,,verified
+m244,home,4-2-3-1,ST,Q64748320,DURAN,Jhon Durán,9,,1,,verified
+m244,away,4-2-3-1,GK,Q821646,ORTEGA,Stefan Ortega,18,,,,verified
+m244,away,4-2-3-1,RB,Q113509374,LEWIS,Rico Lewis,82,,,,verified
+m244,away,4-2-3-1,RCB,Q19938984,AKANJI,Manuel Akanji,25,,,,verified
+m244,away,4-2-3-1,LCB,Q2025900,STONES,John Stones,5,,,,verified
+m244,away,4-2-3-1,LB,Q73400656,GVARDIOL,Joško Gvardiol,24,,,,verified
+m244,away,4-2-3-1,LDM,Q701297,KOVACIC,Mateo Kovačić,8,,,,verified
+m244,away,4-2-3-1,RDM,Q161089,GUNDOGAN,İlkay Gündoğan,19,,,,verified
+m244,away,4-2-3-1,RAM,Q15521306,BERNARDO,Bernardo Silva,20,1,,,verified
+m244,away,4-2-3-1,CAM,Q30729096,FODEN,Phil Foden,47,,1,,verified
+m244,away,4-2-3-1,LAM,Q16056053,GREALISH,Jack Grealish,10,,,,verified
+m244,away,4-2-3-1,ST,Q28967995,HAALAND,Erling Haaland,9,,,,verified
+m245,home,4-3-3,GK,Q19665907,RAYA,David Raya,22,,,,verified
+m245,home,4-3-3,RB,Q53952196,TIMBER,Jurriën Timber,12,,,,verified
+m245,home,4-3-3,RCB,Q56868118,SALIBA,William Saliba,2,,,,verified
+m245,home,4-3-3,LCB,Q25175970,GABRIEL,Gabriel Magalhães,6,,,,verified
+m245,home,4-3-3,LB,Q118571844,LEWIS-SKELLY,Myles Lewis-Skelly,49,,1,,verified
+m245,home,4-3-3,CDM,Q15963873,PARTEY,Thomas Partey,5,,1,,verified
+m245,home,4-3-3,RCM,Q16902219,ODEGAARD,Martin Ødegaard,8,1,1,,verified
+m245,home,4-3-3,LCM,Q30007142,RICE,Declan Rice,41,,,,verified
+m245,home,4-3-3,RW,Q61460651,MARTINELLI,Gabriel Martinelli,11,,,,verified
+m245,home,4-3-3,CF,Q27310755,HAVERTZ,Kai Havertz,29,,1,,verified
+m245,home,4-3-3,LW,Q6509762,TROSSARD,Leandro Trossard,19,,,,verified
+m245,away,4-2-3-1,GK,Q821646,ORTEGA,Stefan Ortega,18,,,,verified
+m245,away,4-2-3-1,RB,Q96211488,NUNES,Matheus Nunes,27,,,,verified
+m245,away,4-2-3-1,RCB,Q19938984,AKANJI,Manuel Akanji,25,,,,verified
+m245,away,4-2-3-1,LCB,Q2025900,STONES,John Stones,5,,,,verified
+m245,away,4-2-3-1,LB,Q73400656,GVARDIOL,Joško Gvardiol,24,,,,verified
+m245,away,4-2-3-1,LDM,Q701297,KOVACIC,Mateo Kovačić,8,,,,verified
+m245,away,4-2-3-1,RDM,Q15521306,BERNARDO,Bernardo Silva,20,1,,,verified
+m245,away,4-2-3-1,RAM,Q30729096,FODEN,Phil Foden,47,,,,verified
+m245,away,4-2-3-1,CAM,Q28065104,MARMOUSH,Omar Marmoush,7,,,,verified
+m245,away,4-2-3-1,LAM,Q99485542,SAVINHO,Sávio,26,,,,verified
+m245,away,4-2-3-1,ST,Q28967995,HAALAND,Erling Haaland,9,,1,,verified
+m246,home,4-2-3-1,GK,Q107365,NEUER,Manuel Neuer,1,1,,,verified
+m246,home,4-2-3-1,RB,Q13365847,SULE,Niklas Süle,4,,,,verified
+m246,home,4-2-3-1,RCB,Q151260,BOATENG,Jérôme Boateng,17,,,,verified
+m246,home,4-2-3-1,LCB,Q31981,ALABA,David Alaba,27,,,,verified
+m246,home,4-2-3-1,LB,Q23540953,DAVIES,Alphonso Davies,19,,,,verified
+m246,home,4-2-3-1,LDM,Q520721,GORETZKA,Leon Goretzka,18,,1,,verified
+m246,home,4-2-3-1,RDM,Q13865408,KIMMICH,Joshua Kimmich,6,,,,verified
+m246,home,4-2-3-1,RAM,Q16499882,SANE,Leroy Sané,10,,,,verified
+m246,home,4-2-3-1,CAM,Q43666,MULLER,Thomas Müller,25,,,,verified
+m246,home,4-2-3-1,LAM,Q6413296,COMAN,Kingsley Coman,29,,,,verified
+m246,home,4-2-3-1,ST,Q151269,LEWANDOWSKI,Robert Lewandowski,9,,3,,verified
+m246,away,3-4-2-1,GK,Q691193,HITZ,Marwin Hitz,35,,,,verified
+m246,away,3-4-2-1,RCB,Q27694,CAN,Emre Can,23,,,,verified
+m246,away,3-4-2-1,CB,Q110053,HUMMELS,Mats Hummels,15,,,,verified
+m246,away,3-4-2-1,LCB,Q30131952,ZAGADOU,Dan-Axel Zagadou,5,,,,verified
+m246,away,3-4-2-1,RWB,Q2036160,MEUNIER,Thomas Meunier,24,,,,verified
+m246,away,3-4-2-1,LWB,Q1350685,SCHULZ,Nico Schulz,14,,,,verified
+m246,away,3-4-2-1,RCM,Q961878,DELANEY,Thomas Delaney,6,,,,verified
+m246,away,3-4-2-1,LCM,Q17659996,DAHOUD,Mahmoud Dahoud,8,,,,verified
+m246,away,3-4-2-1,RAM,Q152377,REUS,Marco Reus,11,1,,,verified
+m246,away,3-4-2-1,LAM,Q714116,HAZARD,Thorgan Hazard,10,,,,verified
+m246,away,3-4-2-1,ST,Q28967995,HAALAND,Erling Haaland,9,,2,,verified
+m247,home,4-2-3-1,GK,Q107365,NEUER,Manuel Neuer,1,1,,,verified
+m247,home,4-2-3-1,RB,Q19599124,PAVARD,Benjamin Pavard,5,,,,verified
+m247,home,4-2-3-1,RCB,Q151260,BOATENG,Jérôme Boateng,17,,,,verified
+m247,home,4-2-3-1,LCB,Q18924954,HERNANDEZ,Lucas Hernandez,21,,,,verified
+m247,home,4-2-3-1,LB,Q23540953,DAVIES,Alphonso Davies,19,,,,verified
+m247,home,4-2-3-1,LDM,Q31981,ALABA,David Alaba,27,,,,verified
+m247,home,4-2-3-1,RDM,Q13865408,KIMMICH,Joshua Kimmich,6,,1,,verified
+m247,home,4-2-3-1,RAM,Q6413296,COMAN,Kingsley Coman,29,,1,,verified
+m247,home,4-2-3-1,CAM,Q43666,MULLER,Thomas Müller,25,,,,verified
+m247,home,4-2-3-1,LAM,Q59490,GNABRY,Serge Gnabry,7,,1,,verified
+m247,home,4-2-3-1,ST,Q151269,LEWANDOWSKI,Robert Lewandowski,9,,1,,verified
+m247,away,4-2-3-1,GK,Q7282431,GIKIEWICZ,Rafał Gikiewicz,1,,,,verified
+m247,away,4-2-3-1,RB,Q24452152,GUMNY,Robert Gumny,2,,,,verified
+m247,away,4-2-3-1,RCB,Q2062157,GOUWELEEUW,Jeffrey Gouweleeuw,6,1,,,verified
+m247,away,4-2-3-1,LCB,Q20641277,OXFORD,Reece Oxford,36,,,,verified
+m247,away,4-2-3-1,LB,Q21622342,PEDERSEN,Mads Pedersen,3,,,,verified
+m247,away,4-2-3-1,LDM,Q12156405,GRUEZO,Carlos Gruezo,25,,,,verified
+m247,away,4-2-3-1,RDM,Q18921423,BENES,László Bénes,18,,,,verified
+m247,away,4-2-3-1,RAM,Q519462,HAHN,André Hahn,28,,1,,verified
+m247,away,4-2-3-1,CAM,Q42148629,RICHTER,Marco Richter,23,,,,verified
+m247,away,4-2-3-1,LAM,Q128788,CALIGIURI,Daniel Caligiuri,20,,,,verified
+m247,away,4-2-3-1,ST,Q1429837,NIEDERLECHNER,Florian Niederlechner,7,,1,,verified
+m248,home,4-4-2,GK,Q3187831,MASIP,Jordi Masip,1,1,,,verified
+m248,home,4-4-2,RB,Q17619317,JANKO,Saidy Janko,18,,,,verified
+m248,home,4-4-2,RCB,Q2318645,KIKO,Kiko Olivas,4,,,,verified
+m248,home,4-4-2,LCB,Q28856040,EL YAMIQ,Jawad El Yamiq,15,,,,verified
+m248,home,4-4-2,LB,Q15117644,OLAZA,Lucas Olaza,25,,,,verified
+m248,home,4-4-2,RM,Q4027141,PLANO,Óscar Plano,10,,1,,verified
+m248,home,4-4-2,RCM,Q17364511,FEDE,Fede San Emeterio,20,,,,verified
+m248,home,4-4-2,LCM,Q16232770,ROQUE MESA,Roque Mesa,17,,,,verified
+m248,home,4-4-2,LM,Q28501370,TONI VILLA,Toni Villa,19,,,,verified
+m248,home,4-4-2,RF,Q16854411,WEISSMAN,Shon Weissman,9,,,,verified
+m248,home,4-4-2,LF,Q66973697,MARCOS ANDRE,Marcos André,16,,,,verified
+m248,away,4-3-3,GK,Q2058682,OBLAK,Jan Oblak,13,,,,verified
+m248,away,4-3-3,RB,Q1083432,TRIPPIER,Kieran Trippier,23,,,,verified
+m248,away,4-3-3,RCB,Q1839524,FELIPE,Felipe,18,,,,verified
+m248,away,4-3-3,LCB,Q13634114,GIMENEZ,José María Giménez,2,,,,verified
+m248,away,4-3-3,LB,Q20719582,HERMOSO,Mario Hermoso,22,,,,verified
+m248,away,4-3-3,CDM,Q276091,KOKE,Koke,6,1,,,verified
+m248,away,4-3-3,RCM,Q21130285,LLORENTE,Marcos Llorente,14,,,,verified
+m248,away,4-3-3,LCM,Q912172,SAUL,Saúl Ñíguez,8,,,,verified
+m248,away,4-3-3,RW,Q10855654,CORREA,Ángel Correa,10,,1,,verified
+m248,away,4-3-3,CF,Q26517,SUAREZ,Luis Suárez,9,,1,,verified
+m248,away,4-3-3,LW,Q4284482,CARRASCO,Yannick Carrasco,21,,,,verified
+m249,home,4-3-3,GK,Q1873932,CONSIGLI,Andrea Consigli,47,,,,verified
+m249,home,4-3-3,RB,Q53394040,MULDUR,Mert Müldür,17,,,,verified
+m249,home,4-3-3,RCB,Q3191617,AYHAN,Kaan Ayhan,5,,,,verified
+m249,home,4-3-3,LCB,Q5558173,FERRARI,Gian Marco Ferrari,31,1,,,verified
+m249,home,4-3-3,LB,Q56562247,KYRIAKOPOULOS,Georgios Kyriakopoulos,77,,,,verified
+m249,home,4-3-3,CDM,Q26704596,LOPEZ,Maxime López,8,,,,verified
+m249,home,4-3-3,RCM,Q55366763,FRATTESI,Davide Frattesi,16,,,,verified
+m249,home,4-3-3,LCM,Q56633268,MATHEUS HENRIQUE,Matheus Henrique,97,,,,verified
+m249,home,4-3-3,RW,Q348407,BERARDI,Domenico Berardi,25,,,,verified
+m249,home,4-3-3,CF,Q22237703,SCAMACCA,Gianluca Scamacca,91,,,,verified
+m249,home,4-3-3,LW,Q59914562,RASPADORI,Giacomo Raspadori,18,,,,verified
+m249,away,4-2-3-1,GK,Q17274709,MAIGNAN,Mike Maignan,16,,,,verified
+m249,away,4-2-3-1,RB,Q20019273,CALABRIA,Davide Calabria,2,1,,,verified
+m249,away,4-2-3-1,RCB,Q98815671,KALULU,Pierre Kalulu,20,,,,verified
+m249,away,4-2-3-1,LCB,Q24068577,TOMORI,Fikayo Tomori,23,,,,verified
+m249,away,4-2-3-1,LB,Q23703372,THEO,Theo Hernández,19,,,,verified
+m249,away,4-2-3-1,LDM,Q18044401,KESSIE,Franck Kessié,79,,1,,verified
+m249,away,4-2-3-1,RDM,Q43402334,TONALI,Sandro Tonali,8,,,,verified
+m249,away,4-2-3-1,RAM,Q49166190,SAELEMAEKERS,Alexis Saelemaekers,56,,,,verified
+m249,away,4-2-3-1,CAM,Q16235543,KRUNIC,Rade Krunić,33,,,,verified
+m249,away,4-2-3-1,LAM,Q30055335,R LEAO,Rafael Leão,17,,,,verified
+m249,away,4-2-3-1,ST,Q1911,GIROUD,Olivier Giroud,9,,2,,verified
+m250,home,4-4-2,GK,Q2058682,OBLAK,Jan Oblak,13,,,,verified
+m250,home,4-4-2,RB,Q21130285,LLORENTE,Marcos Llorente,14,,,,verified
+m250,home,4-4-2,RCB,Q27469970,LE NORMAND,Robin Le Normand,24,,1,,verified
+m250,home,4-4-2,LCB,Q16236859,LENGLET,Clément Lenglet,15,,,,verified
+m250,home,4-4-2,LB,Q23771427,HANCKO,Dávid Hancko,17,,,,verified
+m250,home,4-4-2,RM,Q111672750,GIULIANO,Giuliano Simeone,20,,,,verified
+m250,home,4-4-2,RCM,Q276091,KOKE,Koke,6,1,,,verified
+m250,home,4-4-2,LCM,Q114924158,BARRIOS,Pablo Barrios,8,,,,verified
+m250,home,4-4-2,LM,Q43381082,NICO GONZALEZ,Nico González,23,,,,verified
+m250,home,4-4-2,RF,Q13784739,SORLOTH,Alexander Sørloth,9,,1,,verified
+m250,home,4-4-2,LF,Q59381180,ALVAREZ,Julián Álvarez,19,,2,,verified
+m250,away,4-2-3-1,GK,Q73360,COURTOIS,Thibaut Courtois,1,,,,verified
+m250,away,4-2-3-1,RB,Q127452,CARVAJAL,Dani Carvajal,2,1,,,verified
+m250,away,4-2-3-1,RCB,Q29950055,MILITAO,Éder Militão,3,,,,verified
+m250,away,4-2-3-1,LCB,Q112184628,HUIJSEN,Dean Huijsen,24,,,,verified
+m250,away,4-2-3-1,LB,Q110001765,CARRERAS,Álvaro Carreras,18,,,,verified
+m250,away,4-2-3-1,LDM,Q46951844,TCHOUAMENI,Aurélien Tchouaméni,14,,,,verified
+m250,away,4-2-3-1,RDM,Q19509544,VALVERDE,Federico Valverde,8,,,,verified
+m250,away,4-2-3-1,RAM,Q108159340,ARDA GULER,Arda Güler,15,,1,,verified
+m250,away,4-2-3-1,CAM,Q66241169,BELLINGHAM,Jude Bellingham,5,,,,verified
+m250,away,4-2-3-1,LAM,Q28973866,VINI JR,Vinícius Júnior,7,,,,verified
+m250,away,4-2-3-1,ST,Q21621995,MBAPPE,Kylian Mbappé,10,,1,,verified
