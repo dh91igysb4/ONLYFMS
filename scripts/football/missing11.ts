@@ -9,8 +9,28 @@ export const SLOTS = ['GK', 'RB', 'RWB', 'RCB', 'CB', 'LCB', 'LB', 'LWB', 'RDM',
 export type SlotCode = (typeof SLOTS)[number]
 export type Hint = { kind: 'nation'; iso: string; name: string } | { kind: 'club'; name: string }
 export type Player = { slot: SlotCode; shirt: number; shirtName: string; nameKo: string; captain: boolean; goals: number; hint: Hint }
-export type Team = { name: string; formation: string; kit: [shirt: string, number: string]; players: Player[]; playable: boolean }
+export const TIERS = ['easy', 'normal', 'hard'] as const
+export type Tier = (typeof TIERS)[number]
+export type Team = { name: string; formation: string; kit: [shirt: string, number: string]; players: Player[]; playable: boolean; tier: Tier }
 export type Match = { id: string; date: string; comp: Comp; stage: string; homeGoals: number; awayGoals: number; note: string; home: Team; away: Team }
+
+/** 팀 인지도 점수: 선발 선수 ln(1 + 위키 문서 수)의 평균 (난이도 설계 2026-12-01-missing-11-difficulty-design.md) */
+export function teamScore(sitelinks: number[]): number {
+  return sitelinks.reduce((a, n) => a + Math.log1p(n), 0) / sitelinks.length
+}
+
+/** 팀 키(`<match_id>-<side>`)를 점수 내림차순으로 3등분. 동점은 match_id, home 먼저 */
+export function assignTiers(teams: { key: string; score: number }[]): Map<string, Tier> {
+  const order = (k: string) => { const [id, side] = k.split('-'); return [id, side === 'home' ? 0 : 1] as const }
+  const sorted = [...teams].sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score
+    const [ia, sa] = order(a.key), [ib, sb] = order(b.key)
+    return ia < ib ? -1 : ia > ib ? 1 : sa - sb
+  })
+  const easy = Math.ceil(sorted.length / 3)
+  const normal = Math.ceil((sorted.length - easy) / 2)
+  return new Map(sorted.map((t, i) => [t.key, i < easy ? 'easy' : i < easy + normal ? 'normal' : 'hard']))
+}
 
 /** data.ts 머리에 쓰는 타입 선언(Comp·SlotCode). COMPS·SLOTS에서 만들어 어긋나지 않게 한다 */
 export function typeLines(): string[] {
@@ -31,7 +51,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 const INT = /^\d+$/
 
 export function buildMatches(
-  input: { matches: Row[]; lineups: Row[]; players: Row[]; nations: Row[]; namesKo: Row[]; nationsOverride: Row[] },
+  input: { matches: Row[]; lineups: Row[]; players: Row[]; nations: Row[]; namesKo: Row[]; nationsOverride: Row[]; sitelinks: Row[]; tierOverride: Row[] },
   opts: { draft: boolean; expect?: number },
 ): { matches: Match[]; errors: string[]; unverified: string[] } {
   const errors: string[] = []
@@ -41,6 +61,8 @@ export function buildMatches(
   const nations = nationCodes(input.nations)
   // 국기 없는 국적(카탈루냐 등)을 경기 데이터에서만 덮어쓴다 (players.csv는 위키데이터 원본 그대로)
   const nationOverride = new Map(input.nationsOverride.map((r) => [r.player_qid, r.nation_id]))
+  const links = new Map(input.sitelinks.map((r) => [r.player_qid, Number(r.sitelinks)]))
+  const scores: { key: string; score: number }[] = []
   const knownIds = new Set(input.matches.map((m) => m.match_id))
   const byTeam = new Map<string, Row[]>()
   for (const l of input.lineups) {
@@ -132,9 +154,15 @@ export function buildMatches(
         unverified.push(`${id}-${side}`)
         if (!opts.draft) errors.push(`${at}: unverified (공개 빌드는 0개여야 함)`)
       }
+      if (playable) {
+        const nums = rows.map((r) => links.get(r.player_qid))
+        const lost = rows.filter((_, j) => !Number.isInteger(nums[j])).map((r) => r.player_qid)
+        if (lost.length) errors.push(`${at}: sitelinks.csv에 문서 수 없음 (${lost.join(' ')}) → npm run football:missing-11-sitelinks`)
+        else scores.push({ key: `${id}-${side}`, score: teamScore(nums as number[]) })
+      }
       // GK 먼저, 나머지는 데이터 순서
       built.sort((a, b) => Number(b.slot === 'GK') - Number(a.slot === 'GK'))
-      return { name: m[`${side}_ko`], formation, kit: [kitShirt, kitNumber], players: built, playable }
+      return { name: m[`${side}_ko`], formation, kit: [kitShirt, kitNumber], players: built, playable, tier: 'hard' }
     }
 
     const home = team('home')
@@ -152,6 +180,20 @@ export function buildMatches(
       away,
     })
   }
+  // 난이도: 출제 팀만 3등분, 보정 CSV가 덮는다. excluded 팀은 'hard'로 남는다(출제 안 됨)
+  const tiers = assignTiers(scores)
+  const teamOf = new Map<string, Team>(matches.flatMap((m): [string, Team][] => [[`${m.id}-home`, m.home], [`${m.id}-away`, m.away]]))
+  const overridden = new Set<string>()
+  for (const r of input.tierOverride) {
+    const k = `${r.match_id}-${r.side}`
+    const t = teamOf.get(k)
+    if (!t) errors.push(`tier_override: 없는 팀 ${k}`)
+    else if (!t.playable) errors.push(`tier_override: excluded 팀 ${k}`)
+    else if (!(TIERS as readonly string[]).includes(r.tier)) errors.push(`tier_override: ${k} tier는 easy/normal/hard (${r.tier})`)
+    else if (overridden.has(k)) errors.push(`tier_override: ${k} 중복`)
+    else { overridden.add(k); tiers.set(k, r.tier as Tier) }
+  }
+  for (const [k, t] of teamOf) if (t.playable) t.tier = tiers.get(k) ?? 'hard'
   if (opts.expect !== undefined && input.matches.length !== opts.expect) {
     errors.push(`경기 수는 ${opts.expect}개여야 함 (${input.matches.length}개)`)
   }
