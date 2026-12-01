@@ -5,7 +5,7 @@ export const manifest: Manifest = {
   id: 'missing-11',
   name: 'Missing 11',
   description: '명경기 선발 라인업의 빈칸 11명을 워들로 맞힌다',
-  hidden: true,
+  hidden: false,
   topic: 'football',
   modes: { daily: false, contest: false, free: true },
   puzzleSource: 'generate',
