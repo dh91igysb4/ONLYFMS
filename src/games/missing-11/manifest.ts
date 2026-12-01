@@ -1,0 +1,26 @@
+import type { Manifest } from '../types.ts'
+
+export const manifest: Manifest = {
+  id: 'missing-11',
+  name: 'Missing 11',
+  description: '명경기 선발 라인업의 빈칸 11명을 워들로 맞힌다',
+  hidden: true,
+  topic: 'football',
+  modes: { daily: false, contest: false, free: true },
+  puzzleSource: 'generate',
+  dailyTimeLimitSec: null,
+  freeStats: 'score',
+  options: [
+    {
+      key: 'competition',
+      label: '대회',
+      choices: [
+        { value: 'all', label: '전체' },
+        { value: 'intl', label: '월드컵·유로' },
+        { value: 'europe', label: '챔스·유로파' },
+        { value: 'league', label: '리그' },
+      ],
+      default: 'all',
+    },
+  ],
+}
