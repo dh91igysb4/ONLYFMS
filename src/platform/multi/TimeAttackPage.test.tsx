@@ -37,6 +37,6 @@ test('passes the board and submits times with the logic version', async () => {
   ])
   let r: unknown
   await act(async () => { r = await (props.at(-1)!.submitTime as (c: string, rev: number, t: number) => Promise<unknown>)('coast', 1, 8900) })
-  expect(rpcMock).toHaveBeenCalledWith('submit_time', { p_game: 'duel-racer', p_course: 'coast', p_course_rev: 1, p_ticks: 8900, p_version: 19 })
+  expect(rpcMock).toHaveBeenCalledWith('submit_time', { p_game: 'duel-racer', p_course: 'coast', p_course_rev: 1, p_ticks: 8900, p_version: 20 })
   expect(r).toEqual({ best: 8900, improved: true })
 })
