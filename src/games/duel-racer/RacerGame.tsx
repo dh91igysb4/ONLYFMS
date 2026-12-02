@@ -8,7 +8,7 @@ import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPain
 import { resetDriftTune } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
 import type { ItemsView, MatchSession, MatchView } from './match.ts'
-import { ITEM_IDS, STUN_SEC } from './items/constants.ts'
+import { ITEM_IDS, STUN_SEC, YELLOW_GAUGE } from './items/constants.ts'
 import { ItemIcon } from './items/icons.tsx'
 import type { Race, RaceSnapshot } from './race.ts'
 import type { Scene3D } from './render/scene.ts'
@@ -588,6 +588,7 @@ type MatchHud = { view: MatchView; link: string }
 
 /** 칸 하나: 아이콘과 남은 횟수·노란 부스터 게이지. 룰렛 중이면 아이콘이 돌아간다 */
 function SlotBox({ slot, spin, big }: { slot: ItemsView['slots'][number] | null; spin: number | null; big: boolean }) {
+  const key = big ? 'Z' : 'X'
   const size = big ? 40 : 28
   return (
     <span className={`dr-slot${big ? ' dr-slot-big' : ''}`} data-testid={big ? 'racer-slot-0' : 'racer-slot-1'}>
@@ -597,12 +598,13 @@ function SlotBox({ slot, spin, big }: { slot: ItemsView['slots'][number] | null;
         <>
           <ItemIcon item={slot.item} size={size} />
           {slot.item === 'yellow'
-            ? <span className="dr-item-gauge"><span style={{ width: `${Math.round((slot.gauge / 4) * 100)}%` }} /></span>
+            ? <span className="dr-item-gauge"><span style={{ width: `${Math.round((slot.gauge / YELLOW_GAUGE) * 100)}%` }} /></span>
             : slot.max > 1 && <span className="dr-slot-uses">×{slot.uses}</span>}
         </>
       ) : (
         <span className="dr-slot-empty" aria-label="빈 칸" />
       )}
+      <span className="dr-slot-key" aria-hidden="true">{key}</span>
     </span>
   )
 }
@@ -629,6 +631,19 @@ function ItemHud({ items }: { items: ItemsView }) {
       {items.shield > 0 && <p className="dr-item-shield" data-testid="racer-shield">실드 {items.shield.toFixed(1)}</p>}
       {items.cat > 0 && <p className="dr-item-shield dr-item-cat" data-testid="racer-cat">로봇고양이 돌진! {items.cat.toFixed(1)}</p>}
       {items.invert > 0 && <p className="dr-item-invert" role="status" data-testid="racer-invert">좌우 반대! {items.invert.toFixed(1)}</p>}
+      {items.warn && (
+        <p className="dr-item-warn" role="alert" data-testid="racer-warn" aria-label={`경고: ${items.warn.kind}`}>
+          <span className="dr-item-warn-mark">!</span>
+          {items.warn.kind === 'rocket' || items.warn.kind === 'drone' || items.warn.kind === 'ice' || items.warn.kind === 'bow' || items.warn.kind === 'orb' || items.warn.kind === 'bomb'
+            ? <ItemIcon item={items.warn.kind} size={26} /> : null}
+          <span>{Math.round(items.warn.dist)}m</span>
+        </p>
+      )}
+      {(items.slip > 0.05 || items.slipFired) && (
+        <p className={`dr-item-slip${items.slipFired ? ' dr-item-slip-on' : ''}`} data-testid="racer-slip">
+          {items.slipFired ? '슬립스트림!' : <span className="dr-item-gauge"><span style={{ width: `${Math.round(items.slip * 100)}%` }} /></span>}
+        </p>
+      )}
       {items.blind > 0 && <div className="dr-item-blind" data-testid="racer-blind" aria-label="갈매기에 가려짐"><span>갈매기!</span></div>}
     </>
   )
@@ -906,7 +921,7 @@ function MatchGame(props: MatchProps) {
           <TouchPad press={press} release={release} onReset={reset} item={mode === 'item'} />
         </>
       )}
-      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift {mode === 'item' ? '아이템' : '니트로'} · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
+      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · {mode === 'item' ? 'Z·X 아이템 1·2번 칸' : 'Shift 니트로'} · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
     </div>
   )
 }
@@ -925,12 +940,18 @@ const PAD: { code: string; label: string; text: string; area: string }[] = [
   { code: 'Space', label: '드리프트', text: 'DRIFT', area: 'drift' },
 ]
 
+/** 아이템전: 니트로 자리에 1번 칸(Z), 그 옆에 2번 칸(X) 버튼(2026-12-03) */
+const ITEM_PAD: { code: string; label: string; text: string; area: string }[] = [
+  { code: 'KeyZ', label: '아이템 1', text: '1', area: 'nitro' },
+  { code: 'KeyX', label: '아이템 2', text: '2', area: 'item2' },
+]
+
 /** 게임 화면 위에 겹치는 조작 버튼: 왼쪽 아래 방향 두 개(위에 복귀), 오른쪽 아래 큰 드리프트, 그 위 니트로, 왼쪽 브레이크 */
 function TouchPad({ press, release, onReset, item = false }: { press(code: string): void; release(code: string): void; onReset(): void; item?: boolean }) {
   return (
     <div className="dr-pad">
       <button type="button" aria-label="복귀" className="dr-pad-btn dr-pad-reset" onClick={onReset} onContextMenu={(e) => e.preventDefault()}>↻</button>
-      {PAD.map((b) => item && b.area === 'nitro' ? { ...b, label: '아이템', text: '아이템' } : b).map((b) => (
+      {(item ? [...PAD.filter((b) => b.area !== 'nitro'), ...ITEM_PAD] : PAD).map((b) => (
         <button
           key={b.code}
           type="button"

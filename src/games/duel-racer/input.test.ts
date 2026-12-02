@@ -59,3 +59,9 @@ test('touch in the air: auto gas speeds up, brake slows down', () => {
   expect(controlsFrom(new Set(), true, new Set(), true)).toMatchObject({ airZ: 1, airX: 0 })
   expect(controlsFrom(new Set(['ArrowDown', 'ArrowLeft']), true, new Set(), true)).toMatchObject({ airZ: -1, airX: -1 })
 })
+
+test('item keys (2026-12-03): Z is slot 1, X is slot 2, both are game keys', () => {
+  expect(controlsFrom(new Set(['KeyZ']))).toMatchObject({ item1: true, item2: false })
+  expect(controlsFrom(new Set(['KeyX']))).toMatchObject({ item1: false, item2: true })
+  expect(GAME_KEYS.has('KeyZ') && GAME_KEYS.has('KeyX')).toBe(true)
+})

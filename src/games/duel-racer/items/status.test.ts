@@ -1,6 +1,6 @@
 // 내 차 상태 이상(아이템전 설계 §4.1): 기절·빙결·면역·실드·기어
 import { expect, test } from 'vitest'
-import { CAT_SEC, CAT_TOP, FREEZE_SEC, GEAR_LOSS, GEAR_MAX, GULL_SEC, IMMUNE_SEC, REMOTE_SEC, SHIELD_SEC, STUN_SEC } from './constants.ts'
+import { CAT_SEC, CAT_TOP, FREEZE_SEC, GEAR_LOSS, GEAR_MAX, GULL_SEC, IMMUNE_SEC, REMOTE_SEC, SHIELD_SEC, SHIELD_TOP, STUN_SEC } from './constants.ts'
 import { addGears, applyCast, applyHit, lockOf, loseGears, newStatus, startCat, startShield, tickStatus, topMulOf } from './status.ts'
 
 const run = (s: ReturnType<typeof newStatus>, sec: number) => { for (let t = 0; t < Math.round(sec * 60); t++) tickStatus(s, 1 / 60) }
@@ -30,10 +30,10 @@ test('a hit while locked replaces the remaining time, it does not add up', () =>
   expect(s.stun).toBeCloseTo(STUN_SEC)
 })
 
-test('shield blocks stun and freeze while it lasts and speeds up a little', () => {
+test('shield blocks stun and freeze while it lasts and speeds up', () => {
   const s = newStatus()
   startShield(s)
-  expect(topMulOf(s)).toBeCloseTo(1.05)
+  expect(topMulOf(s)).toBeCloseTo(SHIELD_TOP)
   expect(applyHit(s, 'stun')).toBe(false)
   expect(applyHit(s, 'freeze')).toBe(false)
   run(s, SHIELD_SEC + 0.05)

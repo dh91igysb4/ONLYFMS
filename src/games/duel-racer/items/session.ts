@@ -6,8 +6,8 @@ import type { Course, Vec3 } from '../course/types.ts'
 import type { BoomPacket, HitPacket, SpawnPacket } from '../net/codec.ts'
 import { itemBoxes, type BoxRow } from './boxes.ts'
 import {
-  BANANA_BACK, BANANA_HIT_R, BANANA_MAX, BANANA_SELF_GRACE, BLUE_SEC, BOLT_AHEAD, BOLT_HIT_R, BOMB_R, BOX_PICK_R, BOX_RESPAWN_SEC,
-  CAT_TOUCH_R, DRONE_PATH_R, GEAR_PER_USE, GULL_SEC, ITEM_USES, ORB_R, OWNER_GRACE_SEC, REMOTE_SEC, ROCKET_HIT_R, ROCKET_LIFE_SEC,
+  BANANA_BACK, BANANA_HIT_R, BANANA_MAX, BANANA_SELF_GRACE, BLUE_SEC, BOLT_AHEAD, BOLT_HIT_R, BOMB_R, BOOST_KICK, BOX_PICK_R, BOX_RESPAWN_SEC,
+  CAT_KICK, CAT_TOUCH_R, DRONE_WARN, WARN_R, DRONE_PATH_R, GEAR_PER_USE, GULL_SEC, ITEM_USES, ORB_R, OWNER_GRACE_SEC, REMOTE_SEC, ROCKET_HIT_R, ROCKET_LIFE_SEC,
   ROCKET_R, ROCKET_SPEED, ROCKET_TURN, ROULETTE_SEC, SHIELD_TOUCH_R, SHOT_GAP, YELLOW_GAUGE, type ItemId,
 } from './constants.ts'
 import { rollItem } from './roll.ts'
@@ -53,6 +53,7 @@ export type ItemSession = {
   seq: number
   lastShot: number
   prevPress: boolean
+  prevPress2: boolean
   /** 던져 두고 아직 안 터진 내 폭탄(다시 누르면 터진다) */
   myBomb: number | null
   /** 받은 폭발: 다음 틱에 내 자리와 맞대 본다 */
@@ -76,8 +77,10 @@ export type ItemCtx = {
   yaw: number
   rank: number | null
   field: number
-  /** 아이템 버튼을 누르고 있다 */
+  /** 1번 칸 버튼(Z·Shift)을 누르고 있다 */
   press: boolean
+  /** 2번 칸 버튼(X)을 누르고 있다(2026-12-03: 두 칸을 따로 쓴다) */
+  press2?: boolean
   /** 이번 틱에 복귀했다(기어를 잃는다) */
   respawned: boolean
   others: OtherCar[]
@@ -100,12 +103,16 @@ export type ItemOut = {
   cat: boolean
   /** 리모콘: 좌우 반전 */
   invert: boolean
+  /** 쓰는 순간 앞으로 더할 속도(m/s, 부스터·고양이) */
+  kick: number
+  /** 나를 향해 오는 것 가운데 가장 가까운 것(경고 표시) */
+  warn: { kind: 'rocket' | 'drone' | 'ice' | 'bow' | 'orb' | 'bomb'; dist: number } | null
 }
 
 export function createItems(o: { seed: number; seat: number; course: Course }): ItemSession {
   return {
     seed: o.seed, seat: o.seat, course: o.course, rows: itemBoxes(o.course), picked: new Map(), opened: 0,
-    slots: [], roulette: null, status: newStatus(), objects: new Map(), gone: new Set(), seq: 0, lastShot: -Infinity, prevPress: false,
+    slots: [], roulette: null, status: newStatus(), objects: new Map(), gone: new Set(), seq: 0, lastShot: -Infinity, prevPress: false, prevPress2: false,
     myBomb: null, booms: [], struck: new Set(), blasts: [], tick: 0,
   }
 }
@@ -201,20 +208,23 @@ function blast(s: ItemSession, out: ItemOut, pos: Vec3, r: number, me: Vec3): vo
   if (near(pos, me, r)) hit(s, out, 0, 'stun')
 }
 
-function useSlot(s: ItemSession, c: ItemCtx, out: ItemOut, edge: boolean): void {
-  const slot = s.slots[0]
+/** index번 칸을 쓴다. edge: 그 칸 버튼을 이번 틱에 눌렀다, held: 누르고 있다 */
+function useSlot(s: ItemSession, c: ItemCtx, out: ItemOut, index: number, edge: boolean, held: boolean): void {
+  const slot = s.slots[index]
   if (!slot) return
   const fx = Math.sin(c.yaw)
   const fz = Math.cos(c.yaw)
   const front = (d: number) => ({ x: c.pos.x + fx * d, y: c.pos.y, z: c.pos.z + fz * d })
-  const spend = () => { if (--slot.uses <= 0) s.slots.shift() }
+  const drop = () => { const k = s.slots.indexOf(slot); if (k >= 0) s.slots.splice(k, 1) }
+  const spend = () => { if (--slot.uses <= 0) drop() }
   switch (slot.item) {
     case 'yellow':
       // 누르는 동안 부스트, 게이지를 다 쓰면 사라진다
-      if (!c.press) return
+      if (!held) return
+      if (edge) out.kick = Math.max(out.kick, BOOST_KICK / 2)
       out.boost = Math.max(out.boost, DT * 2)
       slot.gauge -= DT
-      if (slot.gauge <= 0) s.slots.shift()
+      if (slot.gauge <= 0) drop()
       return
     case 'ice':
     case 'bow':
@@ -238,6 +248,7 @@ function useSlot(s: ItemSession, c: ItemCtx, out: ItemOut, edge: boolean): void 
     case 'blue':
     case 'blue3':
       out.boost = Math.max(out.boost, BLUE_SEC)
+      out.kick = Math.max(out.kick, BOOST_KICK)
       break
     case 'shield':
       startShield(s.status)
@@ -255,6 +266,7 @@ function useSlot(s: ItemSession, c: ItemCtx, out: ItemOut, edge: boolean): void 
       break
     case 'cat':
       startCat(s.status)
+      out.kick = Math.max(out.kick, CAT_KICK)
       break
     case 'gull':
     case 'remote':
@@ -341,9 +353,12 @@ function stepObjects(s: ItemSession, c: ItemCtx, out: ItemOut): void {
 }
 
 export function stepItems(s: ItemSession, c: ItemCtx): ItemOut {
-  const out: ItemOut = { send: [], lock: null, topMul: 1, boost: 0, cat: false, invert: false }
+  const out: ItemOut = { send: [], lock: null, topMul: 1, boost: 0, cat: false, invert: false, kick: 0, warn: null }
   const edge = c.press && !s.prevPress
+  const press2 = c.press2 ?? false
+  const edge2 = press2 && !s.prevPress2
   s.prevPress = c.press
+  s.prevPress2 = press2
   s.tick = c.tick
   tickStatus(s.status, DT)
   if (c.respawned) loseGears(s.status)
@@ -370,12 +385,16 @@ export function stepItems(s: ItemSession, c: ItemCtx): ItemOut {
     if (!lockOf(s.status)) {
       // 던져 둔 폭탄이 있으면 누름은 터뜨리기
       const bomb = s.myBomb !== null ? s.objects.get(s.myBomb) : undefined
-      if (edge && bomb && bomb.kind === 'bomb') {
+      if ((edge || edge2) && bomb && bomb.kind === 'bomb') {
         const p = lobPos(bomb, c.tick) ?? bomb.pos
         remove(s, bomb.id)
         out.send.push({ kind: 'boom', id: bomb.id, pos: p })
         blast(s, out, p, BOMB_R, c.pos)
-      } else useSlot(s, c, out, edge)
+      } else {
+        // 두 칸을 따로 쓴다: 1번(Z·Shift)이 앞 칸, 2번(X)이 뒤 칸. 같은 틱이면 뒤 칸부터 써서 칸 번호가 밀리지 않게
+        if (s.slots[1]) useSlot(s, c, out, 1, edge2, press2)
+        useSlot(s, c, out, 0, edge, c.press)
+      }
     }
   }
   stepObjects(s, c, out)
@@ -390,7 +409,41 @@ export function stepItems(s: ItemSession, c: ItemCtx): ItemOut {
   out.topMul = topMulOf(s.status)
   out.cat = s.status.cat > 0
   out.invert = s.status.invert > 0
+  out.warn = c.racing ? threat(s, c) : null
   return out
+}
+
+/** 나를 향해 오는 것 가운데 가장 가까운 것: 나를 노리는 로켓·드론, 나 쪽으로 날아오는 탄·던진 것 */
+function threat(s: ItemSession, c: ItemCtx): ItemOut['warn'] {
+  let best: ItemOut['warn'] = null
+  const consider = (kind: NonNullable<ItemOut['warn']>['kind'], dist: number) => { if (!best || dist < best.dist) best = { kind, dist } }
+  const toward = (p: Vec3, yaw: number) => {
+    const dx = c.pos.x - p.x
+    const dz = c.pos.z - p.z
+    const d = Math.hypot(dx, dz)
+    return { d, cos: d > 0 ? (dx * Math.sin(yaw) + dz * Math.cos(yaw)) / d : 1 }
+  }
+  for (const o of s.objects.values()) {
+    if (o.owner === s.seat) continue
+    if (o.kind === 'rocket') {
+      const t = toward(o.pos, o.yaw)
+      if (t.d < WARN_R && (o.target === s.seat || t.cos > 0.8)) consider('rocket', t.d)
+    } else if (o.kind === 'drone') {
+      if (o.target === s.seat && c.arc !== undefined && dronePos(s.course, o, c.tick)) {
+        const gap = c.arc - droneArc(o, c.tick)
+        if (gap >= 0 && gap < DRONE_WARN) consider('drone', gap)
+      }
+    } else if (o.kind === 'ice' || o.kind === 'bow') {
+      const p = boltPos(o, c.tick)
+      if (!p) continue
+      const t = toward(p, o.yaw)
+      if (t.d < WARN_R && t.cos > 0.97) consider(o.kind, t.d)
+    } else if (o.kind === 'bomb' || o.kind === 'orb') {
+      const p = lobPos(o, c.tick)
+      if (p && Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < 25) consider(o.kind, Math.hypot(p.x - c.pos.x, p.z - c.pos.z))
+    }
+  }
+  return best
 }
 
 /** 그리기: 지금 보이는 상자(줄·칸·자리) */
