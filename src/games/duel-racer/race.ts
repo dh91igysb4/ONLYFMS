@@ -1,10 +1,10 @@
 // 레이스 세션 (레이싱 설계 §5.4, §6.3): 고정 60Hz 틱, 카운트다운, 진행도·체크포인트, 복귀, 도착.
 // 기록은 출발 뒤 물리 틱 수다. advance는 받은 시간을 모두 틱으로 돌린다. 연습 화면(RacerGame)은 프레임당 250ms까지만
 // 넘겨서 탭을 숨기면 레이스가 멈춘다. 2단계 대국 화면은 서버 시각 기준 경과로 따라잡아야 한다(설계 §6.3, 2단계 차단 사항).
-import { FALL_Y, STUCK_SECONDS, TICK_HZ, type CarSpec } from './constants.ts'
+import { CAR_HALF, FALL_Y, STUCK_SECONDS, TICK_HZ, type CarSpec } from './constants.ts'
 import { arcLength, getCourse, progressAt } from './course/index.ts'
 import { tangentAt } from './course/road.ts'
-import type { Course } from './course/types.ts'
+import type { Course, Vec3 } from './course/types.ts'
 import { STUN_STOP_SEC } from './items/constants.ts'
 import { NITRO_START, stepNitro, type Nitro } from './nitro.ts'
 import { carState, createCar, resetCar, stepCar, type Car, type CarState } from './physics/car.ts'
@@ -27,6 +27,38 @@ const HOLD_TICKS = Math.round(RESPAWN_HOLD_SECONDS * TICK_HZ)
 const OFF_TICKS = Math.round(OFF_COURSE_SECONDS * TICK_HZ)
 /** 기절 감속: 틱마다 곱해 STUN_STOP_SEC 뒤 2%가 남는다 */
 const STUN_DAMP = Math.exp(Math.log(0.02) / (STUN_STOP_SEC * TICK_HZ))
+/** 장애물에 부딪히면 수평 속도를 이만큼만 남기고(2026-12-03), 옆으로 BUMP_PUSH m/s 비켜 준다. BUMP_HOLD_SEC 동안 다시 세지 않는다 */
+export const BUMP_KEEP = 0.65
+const BUMP_PUSH = 3
+const BUMP_HOLD_SEC = 0.6
+
+/** 차 자리가 장애물 상자(+ 차 크기 여유) 안인지: 상자 yaw 기준 수평으로 잰다 */
+export function insideBarrier(b: { center: Vec3; half: Vec3; rot: { yaw: number } }, p: Vec3, margin: number): boolean {
+  const dx = p.x - b.center.x
+  const dz = p.z - b.center.z
+  const c = Math.cos(b.rot.yaw)
+  const sn = Math.sin(b.rot.yaw)
+  const lx = dx * c - dz * sn
+  const lz = dx * sn + dz * c
+  return Math.abs(lx) <= b.half.x + margin && Math.abs(lz) <= b.half.z + margin && Math.abs(p.y - b.center.y) <= b.half.y + 1.5
+}
+
+function bumpBarriers(race: Race): void {
+  if (race.bumpHold > 0) { race.bumpHold--; return }
+  const body = race.car.body
+  const t = body.translation()
+  for (const b of race.course.boxes) {
+    if (b.kind !== 'barrier' || !insideBarrier(b, t, CAR_HALF.z * 0.6)) continue
+    const v = body.linvel()
+    // 상자 중심에서 먼 쪽으로 비켜 준다
+    const ax = t.x - b.center.x
+    const az = t.z - b.center.z
+    const al = Math.hypot(ax, az) || 1
+    body.setLinvel({ x: v.x * BUMP_KEEP + (ax / al) * BUMP_PUSH, y: v.y, z: v.z * BUMP_KEEP + (az / al) * BUMP_PUSH }, true)
+    race.bumpHold = Math.round(BUMP_HOLD_SEC * TICK_HZ)
+    return
+  }
+}
 /** 가장자리 밖 이만큼(m)까지는 잔디로 느려질 뿐 돌아가지 않는다 */
 const OFF_MARGIN = 8
 /** 도로 높이보다 이만큼(m) 아래로 떨어지면(벽 없는 고가에서 떨어짐) 벗어남 */
@@ -77,6 +109,8 @@ export type Race = {
   noNitro: boolean
   /** 아이템전 잠금: 조작 무시. 기절은 STUN_STOP_SEC 안에 멈춘다(아이템전 설계 §4.1) */
   lock: 'stun' | 'freeze' | null
+  /** 장애물에 부딪힌 뒤 다시 부딪힘으로 치지 않는 남은 틱 */
+  bumpHold: number
 }
 
 function poseAt(c: Course, i: number) {
@@ -93,7 +127,7 @@ export function createRace(R: Rapier, course: string | Course, spec?: CarSpec): 
   return {
     prevPose: { pos: s0.pos, quat: s0.quat },
     pw, course: c, car, elapsed: 0, acc: 0, nitro: NITRO_START,
-    progressIndex: 0, lastCheckpoint: 0, stuck: 0, resetRequested: false, finishTicks: null, offTicks: 0, hold: 0, noNitro: false, lock: null,
+    progressIndex: 0, lastCheckpoint: 0, stuck: 0, resetRequested: false, finishTicks: null, offTicks: 0, hold: 0, noNitro: false, lock: null, bumpHold: 0,
   }
 }
 
@@ -148,6 +182,7 @@ function step(race: Race, input: Controls): void {
   }
   race.pw.world.step()
   race.elapsed++
+  if (started) bumpBarriers(race)
 
   let s = carState(race.car)
   if (!finite(s) || s.pos.y < FALL_Y) {

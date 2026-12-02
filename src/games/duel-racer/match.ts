@@ -21,7 +21,7 @@ import { EVENT_REPEAT, EVENT_REPEAT_MS, ITEM_USES, ROULETTE_SEC, type ItemId } f
 import { blastViews, createItems, objectViews, onItemPacket, stepItems, visibleBoxes, type ItemSession, type ObjectView, type OtherCar } from './items/session.ts'
 import { railPose } from './items/rail.ts'
 import { CAT_TOP } from './items/constants.ts'
-import { SLIP_BOOST_SEC, SLIP_KICK, inWake, stepSlip } from './items/slip.ts'
+import { SLIP_BOOST_SEC, SLIP_KICK, inWake, slipReady, stepSlip } from './items/slip.ts'
 import type { Effect } from './items/status.ts'
 import type { RacerMode } from './logic.ts'
 import type { Vec3 } from './course/types.ts'
@@ -229,7 +229,7 @@ function onPacket(s: MatchSession, d: ArrayBuffer, from: number): void {
   }
   if (p.kind === 'state') receiveState(peer.opp, p, s.race.elapsed)
   else if (p.kind === 'finish') peer.finish = p.ticks
-  else if (p.kind === 'spawn' || p.kind === 'hit' || p.kind === 'boom') { if (s.items) onItemPacket(s.items, p, s.race.elapsed) }
+  else if (p.kind === 'spawn' || p.kind === 'hit' || p.kind === 'boom' || p.kind === 'pick') { if (s.items) onItemPacket(s.items, p, s.race.elapsed) }
   else if (p.kind === 'hello') {
     peer.version = p.version
     peer.car = CAR_IDS[p.car] ?? null
@@ -382,7 +382,8 @@ function stepItemTick(s: MatchSession, controls: Controls, origin: number): Cont
   race.car.topMul = out.topMul
   // 슬립스트림(아이템전): 앞차 바로 뒤를 따라가면 게이지가 차고 가득 차면 부스트
   const speed = Math.hypot(st.vel.x, st.vel.z)
-  const slip = stepSlip(s.slip, out.lock === null && inWake({ pos: st.pos, yaw, speed }, others.map((o) => o.pos)), 1 / TICK_HZ)
+  const ready = slipReady(race.elapsed / TICK_HZ, s.slipAt / TICK_HZ)
+  const slip = stepSlip(s.slip, ready && out.lock === null && inWake({ pos: st.pos, yaw, speed }, others.map((o) => o.pos)), 1 / TICK_HZ)
   s.slip = slip.charge
   let boost = out.boost
   let kick = out.kick
@@ -447,11 +448,11 @@ function flushEvents(s: MatchSession, now: number): void {
   s.events = s.events.filter((e) => e.left > 0)
 }
 
-/** 추격 부스트: 1등(코스를 따라 가장 앞선 사람)보다 뒤처진 거리에 비례(catchup.ts). 출발 전·도착 뒤·아이템전에는 없다 */
+/** 추격 부스트: 1등(코스를 따라 가장 앞선 사람)보다 뒤처진 거리에 비례(catchup.ts). 출발 전·도착 뒤에는 없다. 아이템전에도 있다(2026-12-03) */
 function updateDraft(s: MatchSession): void {
   const car = s.race.car
   let target = 0
-  if (s.race.elapsed > COUNTDOWN_TICKS && s.myFinish === undefined && !s.items) {
+  if (s.race.elapsed > COUNTDOWN_TICKS && s.myFinish === undefined) {
     const c = s.race.course
     const arc = arcLength(c)
     const total = arc[c.finish]

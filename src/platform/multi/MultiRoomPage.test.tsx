@@ -157,5 +157,5 @@ test('missing room shows a message', async () => {
   multiMock.mockRejectedValue(new ApiError('room_not_found', 404, { error: 'room_not_found' }))
   renderRoom()
   await flush()
-  expect(screen.getByText('없는 방이에요')).toBeTruthy()
+  expect(screen.getByText('없거나 닫힌 방이에요. 10분 동안 레이스가 없으면 방이 닫혀요')).toBeTruthy()
 })

@@ -22,7 +22,9 @@ export type PingPacket = { kind: 'ping'; nonce: number }
 export type PongPacket = { kind: 'pong'; to: number; nonce: number }
 /** 폭발(손으로 터뜨린 폭탄, 차에 닿은 로켓): 받은 화면은 자기 차가 반경 안이면 기절 */
 export type BoomPacket = { kind: 'boom'; id: number; pos: Vec3 }
-export type Packet = StatePacket | HelloPacket | FinishPacket | SpawnPacket | HitPacket | PingPacket | PongPacket | BoomPacket
+/** 상자를 먹었다(2026-12-03): 받은 화면도 그 상자를 같은 시간 동안 숨긴다. key: 줄 × 4 + 칸 */
+export type PickPacket = { kind: 'pick'; key: number; tick: number }
+export type Packet = StatePacket | HelloPacket | FinishPacket | SpawnPacket | HitPacket | PingPacket | PongPacket | BoomPacket | PickPacket
 
 const K_STATE = 1
 const K_HELLO = 2
@@ -46,6 +48,8 @@ const PING_LEN = 5
 const PONG_LEN = 6
 const K_BOOM = 8
 const BOOM_LEN = 17
+const K_PICK = 9
+const PICK_LEN = 7
 
 export function encode(p: Packet): ArrayBuffer {
   if (p.kind === 'state') {
@@ -76,6 +80,14 @@ export function encode(p: Packet): ArrayBuffer {
     v.setUint32(6, Math.max(0, Math.floor(p.tick)) >>> 0)
     ;[p.pos.x, p.pos.y, p.pos.z, p.yaw].forEach((x, i) => v.setFloat32(10 + i * 4, x))
     v.setUint8(26, p.target === null ? 255 : p.target)
+    return b
+  }
+  if (p.kind === 'pick') {
+    const b = new ArrayBuffer(PICK_LEN)
+    const v = new DataView(b)
+    v.setUint8(0, K_PICK)
+    v.setUint16(1, p.key)
+    v.setUint32(3, Math.max(0, Math.floor(p.tick)) >>> 0)
     return b
   }
   if (p.kind === 'boom') {
@@ -152,6 +164,7 @@ export function decode(b: ArrayBuffer): Packet | null {
     const t = v.getUint8(26)
     return { kind: 'spawn', id: v.getUint32(1), item, tick: v.getUint32(6), pos: { x: f[0], y: f[1], z: f[2] }, yaw: f[3], target: t === 255 ? null : t }
   }
+  if (k === K_PICK && b.byteLength === PICK_LEN) return { kind: 'pick', key: v.getUint16(1), tick: v.getUint32(3) }
   if (k === K_BOOM && b.byteLength === BOOM_LEN) {
     const f = [0, 1, 2].map((i) => v.getFloat32(5 + i * 4))
     if (!f.every(Number.isFinite)) return null

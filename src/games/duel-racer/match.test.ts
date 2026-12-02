@@ -311,13 +311,12 @@ function itemDuo() {
 }
 const NITRO: Controls = { ...GAS, nitro: true }
 
-test('item mode: no nitro and no catch-up boost; speed mode keeps them', () => {
+test('item mode: no nitro; speed mode keeps it', () => {
   const { a, b } = itemDuo()
   run([a, b], START - COUNTDOWN_MS, START + 3000, [NITRO, GAS])
   expect(a.race.nitro.burning).toBe(false)
   expect(snapshot(a.race).nitro).toEqual(NITRO_START)
   expect(snapshot(b.race).nitro).toEqual(NITRO_START)
-  expect(b.race.car.draft).toBe(0)
   expect(matchView(a).items).not.toBeNull()
   const sp = duo()
   expect(sp.a.items).toBeNull()
@@ -328,7 +327,9 @@ test('item mode: a banana I drop shows up on the other screen with the same id',
   const { a, b } = itemDuo()
   run([a, b], START - COUNTDOWN_MS, START + 1000, [GAS, GAS])
   a.items!.slots = [{ item: 'banana', uses: 1, gauge: 4 }]
-  run([a, b], START + 1001, START + 1100, [NITRO, GAS])
+  // 짧게 눌렀다 떼면 뒤에 놓는다
+  run([a, b], START + 1001, START + 1050, [NITRO, GAS])
+  run([a, b], START + 1051, START + 1100, [GAS, GAS])
   const [id] = [...a.items!.objects.keys()]
   expect(id >>> 16).toBe(0)
   expect([...b.items!.objects.keys()]).toEqual([id])
@@ -430,4 +431,11 @@ test('item mode: robot cat rides the course at full speed through hairpins witho
   const q = c.centerline[a.race.progressIndex]
   expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeLessThan(c.width[a.race.progressIndex] / 2)
   expect(a.race.resetRequested).toBe(false)
+})
+
+test('item mode has the catch-up boost too (2026-12-03): the car behind the leader gets it, the leader does not', () => {
+  const { a, b } = itemDuo()
+  run([a, b], START - COUNTDOWN_MS, START + 6000, [GAS, NO_CONTROLS])
+  expect(b.race.car.draft).toBeGreaterThan(0)
+  expect(a.race.car.draft).toBe(0)
 })

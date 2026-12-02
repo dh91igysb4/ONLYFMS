@@ -3,15 +3,15 @@
 // 맞았는지는 내 차만 판정한다(맞은 쪽이 판정, 설계 §5.1). 남의 화면에서 온 spawn·hit·boom은 onItemPacket이 받는다.
 import { TICK_HZ } from '../constants.ts'
 import type { Course, Vec3 } from '../course/types.ts'
-import type { BoomPacket, HitPacket, SpawnPacket } from '../net/codec.ts'
+import type { BoomPacket, HitPacket, PickPacket, SpawnPacket } from '../net/codec.ts'
 import { itemBoxes, type BoxRow } from './boxes.ts'
 import {
-  BANANA_BACK, BANANA_HIT_R, BANANA_MAX, BANANA_SELF_GRACE, BLUE_SEC, BOLT_AHEAD, BOLT_HIT_R, BOMB_R, BOOST_KICK, BOX_PICK_R, BOX_RESPAWN_SEC,
+  BANANA_BACK, BANANA_HIT_R, BANANA_MAX, BANANA_SELF_GRACE, BANANA_THROW_DIST, BANANA_THROW_GRACE, BANANA_THROW_HOLD, BLUE_SEC, BOLT_AHEAD, BOLT_HIT_R, BOMB_R, BOOST_KICK, BOX_PICK_R, BOX_RESPAWN_SEC,
   CAT_KICK, CAT_TOUCH_R, DRONE_WARN, WARN_R, DRONE_PATH_R, GEAR_PER_USE, GULL_SEC, ITEM_USES, ORB_R, OWNER_GRACE_SEC, REMOTE_SEC, ROCKET_HIT_R, ROCKET_LIFE_SEC,
   ROCKET_R, ROCKET_SPEED, ROCKET_TURN, ROULETTE_SEC, SHIELD_TOUCH_R, SHOT_GAP, YELLOW_GAUGE, type ItemId,
 } from './constants.ts'
 import { rollItem } from './roll.ts'
-import { boltPos, droneArc, dronePos, lobPos, makeBolt, makeDrone, makeLob, type Bolt, type Drone, type Lob } from './sim.ts'
+import { boltPos, droneArc, dronePos, groundAt, lobPos, makeBolt, makeDrone, makeLob, type Bolt, type Drone, type Lob } from './sim.ts'
 import {
   addGears, applyCast, applyHit, lockOf, loseGears, newStatus, startCat, startShield, tickStatus, topMulOf, type Effect, type Status,
 } from './status.ts'
@@ -64,6 +64,10 @@ export type ItemSession = {
   blasts: { pos: Vec3; r: number; tick: number }[]
   /** 마지막 틱 */
   tick: number
+  /** 바나나 칸 버튼을 누른 틱(칸 번호 → 틱): 떼면 짧게 누른 건 뒤에, 길게 누른 건 앞으로 */
+  charge: Map<number, number>
+  /** 내 바나나가 나에게 걸리지 않는 끝 틱(id → 틱) */
+  grace: Map<number, number>
 }
 
 export type OtherCar = { seat: number; pos: Vec3; shield: boolean; cat?: boolean }
@@ -93,7 +97,7 @@ export type ItemCtx = {
 }
 
 export type ItemOut = {
-  send: (SpawnPacket | HitPacket | BoomPacket)[]
+  send: (SpawnPacket | HitPacket | BoomPacket | PickPacket)[]
   /** 잠금(조작 무시) */
   lock: Effect | null
   topMul: number
@@ -106,14 +110,14 @@ export type ItemOut = {
   /** 쓰는 순간 앞으로 더할 속도(m/s, 부스터·고양이) */
   kick: number
   /** 나를 향해 오는 것 가운데 가장 가까운 것(경고 표시) */
-  warn: { kind: 'rocket' | 'drone' | 'ice' | 'bow' | 'orb' | 'bomb'; dist: number } | null
+  warn: { kind: 'rocket' | 'drone'; dist: number } | null
 }
 
 export function createItems(o: { seed: number; seat: number; course: Course }): ItemSession {
   return {
     seed: o.seed, seat: o.seat, course: o.course, rows: itemBoxes(o.course), picked: new Map(), opened: 0,
     slots: [], roulette: null, status: newStatus(), objects: new Map(), gone: new Set(), seq: 0, lastShot: -Infinity, prevPress: false, prevPress2: false,
-    myBomb: null, booms: [], struck: new Set(), blasts: [], tick: 0,
+    myBomb: null, booms: [], struck: new Set(), blasts: [], tick: 0, charge: new Map(), grace: new Map(),
   }
 }
 
@@ -178,7 +182,12 @@ function addObject(s: ItemSession, p: SpawnPacket, now: number): void {
 }
 
 /** 남의 화면에서 온 아이템 패킷 */
-export function onItemPacket(s: ItemSession, p: SpawnPacket | HitPacket | BoomPacket, now: number): void {
+export function onItemPacket(s: ItemSession, p: SpawnPacket | HitPacket | BoomPacket | PickPacket, now: number): void {
+  if (p.kind === 'pick') {
+    // 다른 사람이 먹은 상자: 같은 시간 동안 내 화면에서도 숨긴다
+    s.picked.set(p.key, Math.max(s.picked.get(p.key) ?? -Infinity, p.tick + BOX_RESPAWN_SEC * TICK_HZ))
+    return
+  }
   if (p.kind === 'spawn') addObject(s, p, now)
   else if (p.kind === 'boom') {
     if (s.gone.has(p.id)) return
@@ -243,8 +252,9 @@ function useSlot(s: ItemSession, c: ItemCtx, out: ItemOut, index: number, edge: 
       break
     case 'banana':
     case 'banana3':
-      spawn(s, out, 'banana', c, { x: c.pos.x - fx * BANANA_BACK, y: c.pos.y - BANANA_DROP, z: c.pos.z - fz * BANANA_BACK })
-      break
+      // 누르는 순간은 세기만 하고, 떼는 순간 던진다(throwBanana)
+      s.charge.set(index, c.tick)
+      return
     case 'blue':
     case 'blue3':
       out.boost = Math.max(out.boost, BLUE_SEC)
@@ -278,6 +288,30 @@ function useSlot(s: ItemSession, c: ItemCtx, out: ItemOut, index: number, edge: 
   spend()
 }
 
+/**
+ * 바나나 칸 버튼을 뗐다: 짧게 눌렀으면 차 뒤에 놓고, BANANA_THROW_HOLD 넘게 눌렀으면 BANANA_THROW_DIST 앞 도로에 던진다.
+ * 앞으로 던진 것은 BANANA_THROW_GRACE 동안 나에게 걸리지 않는다(달려가다 바로 밟지 않게)
+ */
+function throwBanana(s: ItemSession, c: ItemCtx, out: ItemOut, index: number, since: number): void {
+  const slot = s.slots[index]
+  if (!slot || (slot.item !== 'banana' && slot.item !== 'banana3')) return
+  const fx = Math.sin(c.yaw)
+  const fz = Math.cos(c.yaw)
+  const far = (c.tick - since) / TICK_HZ >= BANANA_THROW_HOLD
+  let id: number
+  if (far) {
+    const x = c.pos.x + fx * BANANA_THROW_DIST
+    const z = c.pos.z + fz * BANANA_THROW_DIST
+    const lift = c.pos.y - groundAt(s.course, c.pos.x, c.pos.z)
+    id = spawn(s, out, 'banana', c, { x, y: groundAt(s.course, x, z) + lift - BANANA_DROP, z })
+    s.grace.set(id, c.tick + BANANA_THROW_GRACE * TICK_HZ)
+  } else {
+    id = spawn(s, out, 'banana', c, { x: c.pos.x - fx * BANANA_BACK, y: c.pos.y - BANANA_DROP, z: c.pos.z - fz * BANANA_BACK })
+    s.grace.set(id, c.tick + BANANA_SELF_GRACE * TICK_HZ)
+  }
+  if (--slot.uses <= 0) s.slots.splice(s.slots.indexOf(slot), 1)
+}
+
 /** 로켓 한 틱: 표적(나면 내 자리, 남이면 받은 유령 자리) 쪽으로 ROCKET_TURN까지 돌며 난다 */
 function stepRocket(o: RocketObj, c: ItemCtx, seat: number): void {
   while (o.at < c.tick) {
@@ -302,7 +336,7 @@ function stepObjects(s: ItemSession, c: ItemCtx, out: ItemOut): void {
     switch (o.kind) {
       case 'banana':
         if (!c.racing) break
-        if (o.owner === s.seat && (c.tick - o.tick) / TICK_HZ < BANANA_SELF_GRACE) break
+        if (o.owner === s.seat && c.tick < (s.grace.get(o.id) ?? o.tick + BANANA_SELF_GRACE * TICK_HZ)) break
         if (near(o.pos, me, BANANA_HIT_R)) hit(s, out, o.id, 'stun')
         break
       case 'ice':
@@ -378,11 +412,25 @@ export function stepItems(s: ItemSession, c: ItemCtx): ItemOut {
       const key = r * 4 + k
       if ((s.picked.get(key) ?? -Infinity) > c.tick || !near(b, c.pos, BOX_PICK_R)) return
       s.picked.set(key, c.tick + BOX_RESPAWN_SEC * TICK_HZ)
+      // 다른 사람 화면에서도 숨긴다
+      out.send.push({ kind: 'pick', key, tick: c.tick })
       if (s.roulette || s.slots.length >= SLOT_MAX) return
       s.roulette = { item: rollItem(s.seed, s.seat, s.opened, c.rank, c.field), until: c.tick + ROULETTE_SEC * TICK_HZ }
       s.opened++
     }))
-    if (!lockOf(s.status)) {
+    // 바나나: 누르고 있던 칸 버튼을 떼면 던진다(잠겨 있으면 그냥 버튼만 놓은 것으로)
+    for (const [k, since] of [...s.charge]) {
+      if ((k === 0 ? c.press : press2)) continue
+      s.charge.delete(k)
+      if (!lockOf(s.status)) throwBanana(s, c, out, k, since)
+    }
+    // 잠겨 있어도 실드는 쓸 수 있다(켜면 풀린다, 2026-12-03). 그 틱에는 다른 칸을 쓰지 않는다
+    const wasLocked = lockOf(s.status) !== null
+    if (wasLocked) {
+      if (edge2 && s.slots[1]?.item === 'shield') useSlot(s, c, out, 1, edge2, press2)
+      else if (edge && s.slots[0]?.item === 'shield') useSlot(s, c, out, 0, edge, c.press)
+    }
+    if (!wasLocked) {
       // 던져 둔 폭탄이 있으면 누름은 터뜨리기
       const bomb = s.myBomb !== null ? s.objects.get(s.myBomb) : undefined
       if ((edge || edge2) && bomb && bomb.kind === 'bomb') {
@@ -413,7 +461,7 @@ export function stepItems(s: ItemSession, c: ItemCtx): ItemOut {
   return out
 }
 
-/** 나를 향해 오는 것 가운데 가장 가까운 것: 나를 노리는 로켓·드론, 나 쪽으로 날아오는 탄·던진 것 */
+/** 나를 향해 오는 것 가운데 가장 가까운 것: 나를 노리거나 나 쪽으로 오는 로켓, 나를 노리는 드론 */
 function threat(s: ItemSession, c: ItemCtx): ItemOut['warn'] {
   let best: ItemOut['warn'] = null
   const consider = (kind: NonNullable<ItemOut['warn']>['kind'], dist: number) => { if (!best || dist < best.dist) best = { kind, dist } }
@@ -433,15 +481,8 @@ function threat(s: ItemSession, c: ItemCtx): ItemOut['warn'] {
         const gap = c.arc - droneArc(o, c.tick)
         if (gap >= 0 && gap < DRONE_WARN) consider('drone', gap)
       }
-    } else if (o.kind === 'ice' || o.kind === 'bow') {
-      const p = boltPos(o, c.tick)
-      if (!p) continue
-      const t = toward(p, o.yaw)
-      if (t.d < WARN_R && t.cos > 0.97) consider(o.kind, t.d)
-    } else if (o.kind === 'bomb' || o.kind === 'orb') {
-      const p = lobPos(o, c.tick)
-      if (p && Math.hypot(p.x - c.pos.x, p.z - c.pos.z) < 25) consider(o.kind, Math.hypot(p.x - c.pos.x, p.z - c.pos.z))
     }
+    // 논타깃(석궁·아이스 건·구체·폭탄)은 경고하지 않는다(2026-12-03)
   }
   return best
 }

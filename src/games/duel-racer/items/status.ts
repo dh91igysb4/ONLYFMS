@@ -44,8 +44,13 @@ export function startCat(s: Status): void {
   s.freeze = 0
 }
 
+/** 실드: 켜는 순간 기절·빙결·시야 가림·좌우 반전을 푼다(2026-12-03) */
 export function startShield(s: Status): void {
   s.shield = SHIELD_SEC
+  s.stun = 0
+  s.freeze = 0
+  s.blind = 0
+  s.invert = 0
 }
 
 export function addGears(s: Status, n: number): void {

@@ -921,7 +921,7 @@ function MatchGame(props: MatchProps) {
           <TouchPad press={press} release={release} onReset={reset} item={mode === 'item'} />
         </>
       )}
-      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · {mode === 'item' ? 'Z·X 아이템 1·2번 칸' : 'Shift 니트로'} · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
+      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · {mode === 'item' ? 'Z·X 아이템 1·2번 칸(바나나는 길게 눌렀다 떼면 앞으로)' : 'Shift 니트로'} · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
     </div>
   )
 }

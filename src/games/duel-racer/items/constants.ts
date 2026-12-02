@@ -53,6 +53,11 @@ export const BANANA_HIT_R = 1.8
 export const BANANA_SELF_GRACE = 0.5
 /** 사람당 남기는 바나나 수. 넘으면 가장 오래된 것부터 지운다 */
 export const BANANA_MAX = 6
+/** 길게 눌렀다 떼면 앞으로 던진다(2026-12-03): 이만큼(s) 이상 누르면, 이만큼(m) 앞에 */
+export const BANANA_THROW_HOLD = 0.35
+export const BANANA_THROW_DIST = 45
+/** 앞으로 던진 내 바나나가 나에게 걸리지 않는 시간 (s) */
+export const BANANA_THROW_GRACE = 1.5
 /** 실드 중인 차에 닿았다고 보는 거리 (m) */
 export const SHIELD_TOUCH_R = 3.5
 /** 벽 없는 맵에서 탄이 사라지는 도로 가장자리 밖 거리 (m) */
@@ -80,7 +85,7 @@ export const DRONE_HEIGHT = 3
 export const DRONE_PATH_R = 2.5
 export const DRONE_LIFE_SEC = 15
 export const CAT_SEC = 5
-export const CAT_TOP = 1.5
+export const CAT_TOP = 1.8
 export const CAT_TOUCH_R = 4
 export const GULL_SEC = 3
 export const REMOTE_SEC = 4
@@ -100,8 +105,12 @@ export const BOX_END_SKIP = 60
 export const BOX_AVOID = 15
 /** 상자를 지났다고 보는 거리 (m) */
 export const BOX_PICK_R = 2.2
-export const BOX_RESPAWN_SEC = 1
+/** 먹은 상자가 모두의 화면에서 숨는 시간(2026-12-03: 1→3초, 다른 사람에게도 숨는다) */
+export const BOX_RESPAWN_SEC = 3
 export const BOX_HEIGHT = 1.1
+/** 점프대 앞뒤로 상자 줄을 두지 않는 거리(코스 거리 m, 2026-12-03: 점프 중이라 못 먹었다) */
+export const RAMP_BEFORE = 25
+export const RAMP_AFTER = 80
 
 // 패킷
 /** 아이템 이벤트(spawn·hit)를 되풀이해 보내는 횟수와 간격 */

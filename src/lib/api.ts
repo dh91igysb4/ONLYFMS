@@ -269,7 +269,7 @@ export async function multi<T = MultiRoomView>(body: Record<string, unknown>): P
 }
 
 const MULTI_MESSAGES: Record<string, string> = {
-  room_not_found: '없는 방이에요',
+  room_not_found: '없거나 닫힌 방이에요. 10분 동안 레이스가 없으면 방이 닫혀요',
   room_full: '방이 꽉 찼어요',
   not_host: '방장만 할 수 있어요',
   not_ready: '방장을 포함해 2명 이상 준비해야 시작할 수 있어요',

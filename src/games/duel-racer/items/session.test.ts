@@ -4,7 +4,7 @@ import { TICK_HZ } from '../constants.ts'
 import { arcLength, getCourse } from '../course/index.ts'
 import { tangentAt } from '../course/road.ts'
 import type { Vec3 } from '../course/types.ts'
-import { BANANA_MAX, BLUE_SEC, CAT_TOP, GEAR_PER_USE, ROULETTE_SEC, SHIELD_TOP, YELLOW_GAUGE, type ItemId } from './constants.ts'
+import { BANANA_MAX, BLUE_SEC, BOX_RESPAWN_SEC, CAT_TOP, GEAR_PER_USE, ROULETTE_SEC, SHIELD_TOP, YELLOW_GAUGE, type ItemId } from './constants.ts'
 import { createItems, onItemPacket, stepItems, visibleBoxes, type ItemCtx, type ItemSession } from './session.ts'
 import { itemRandom } from './roll.ts'
 import { lobPos, makeLob } from './sim.ts'
@@ -28,14 +28,14 @@ function holding(s: ItemSession, item: ItemId, uses = 1) {
   s.slots = [{ item, uses, gauge: 4 }]
 }
 
-test('passing a box starts a 2 s roulette, then the item lands in the slot; the box hides for 1 s', () => {
+test('passing a box starts a 2 s roulette, then the item lands in the slot; the box hides for a while', () => {
   const s = createItems({ seed: 5, seat: 2, course })
   const box = row().boxes[1]
   stepItems(s, ctx({ pos: box, tick: 500 }))
   expect(s.roulette).not.toBeNull()
   expect(s.opened).toBe(1)
   expect(visibleBoxes(s, 501)).not.toContainEqual(box)
-  expect(visibleBoxes(s, 500 + TICK_HZ)).toContainEqual(box)
+  expect(visibleBoxes(s, 500 + BOX_RESPAWN_SEC * TICK_HZ)).toContainEqual(box)
   run(s, { tick: 501 }, ROULETTE_SEC * TICK_HZ)
   expect(s.slots).toHaveLength(1)
   expect(s.roulette).toBeNull()
@@ -87,7 +87,7 @@ test('banana x3: one banana behind the car per press, sent as spawn packets', ()
   const sent = []
   for (let k = 0; k < 3; k++) {
     sent.push(...stepItems(s, ctx({ pos, yaw: yawAt(i), press: true, tick: 1000 + k * 2 })).send)
-    stepItems(s, ctx({ pos, yaw: yawAt(i), press: false, tick: 1001 + k * 2 }))
+    sent.push(...stepItems(s, ctx({ pos, yaw: yawAt(i), press: false, tick: 1001 + k * 2 })).send)
   }
   expect(sent.map((p) => p.kind)).toEqual(['spawn', 'spawn', 'spawn'])
   expect(sent.every((p) => p.kind === 'spawn' && p.item === 'banana' && p.id >>> 16 === 3)).toBe(true)
@@ -378,7 +378,7 @@ test('robot cat starts with a kick', () => {
   expect(stepItems(s, ctx({ press: true })).kick).toBeGreaterThan(0)
 })
 
-test('warning: a rocket chasing me, a drone coming for me, a bolt flying at me from behind', () => {
+test('warning: a rocket chasing me, a drone coming for me', () => {
   const me = { x: 0, y: 0, z: 0 }
   const r = createItems({ seed: 0, seat: 2, course })
   onItemPacket(r, spawnP(0x10001, 'rocket', 1000, { x: 0, y: 0, z: -40 }, 0, 2), 1000)
@@ -394,11 +394,71 @@ test('warning: a rocket chasing me, a drone coming for me, a bolt flying at me f
   const d = createItems({ seed: 0, seat: 0, course })
   onItemPacket(d, spawnP(0x30001, 'drone', 1000, course.centerline[i], 0, 0), 1000)
   expect(stepItems(d, ctx({ pos: far, tick: 1001, arc: arcLength(course)[i + 30] })).warn).toMatchObject({ kind: 'drone' })
-  // 뒤에서 날아오는 석궁
-  const b = createItems({ seed: 0, seat: 1, course })
+})
+
+// 2026-12-03 두 번째 피드백
+test('a box I take disappears for everyone for a while: pick packet sent, others hide the same box', () => {
+  const a = createItems({ seed: 1, seat: 0, course })
+  const box = a.rows[0].boxes[2]
+  const o = stepItems(a, ctx({ pos: box, tick: 500 }))
+  const pick = o.send.find((p) => p.kind === 'pick')
+  expect(pick).toMatchObject({ kind: 'pick', key: 2, tick: 500 })
+  const b = createItems({ seed: 1, seat: 1, course })
+  onItemPacket(b, pick as Parameters<typeof onItemPacket>[1], 501)
+  expect(visibleBoxes(b, 502)).not.toContainEqual(box)
+  expect(visibleBoxes(b, 500 + BOX_RESPAWN_SEC * TICK_HZ)).toContainEqual(box)
+  // 숨은 상자는 b가 지나가도 아무것도 주지 않는다
+  stepItems(b, ctx({ pos: box, tick: 503 }))
+  expect(b.roulette).toBeNull()
+  expect(BOX_RESPAWN_SEC).toBeGreaterThanOrEqual(3)
+})
+
+test('banana: a tap drops it behind; holding then releasing throws it far ahead, and it spares me while I drive through', () => {
+  const i = 60
+  const pos = { ...course.centerline[i], y: course.centerline[i].y + 0.5 }
+  const yaw = yawAt(i)
+  const tap = createItems({ seed: 0, seat: 0, course })
+  holding(tap, 'banana')
+  stepItems(tap, ctx({ pos, yaw, press: true, tick: 1000 }))
+  const [p1] = stepItems(tap, ctx({ pos, yaw, press: false, tick: 1002 })).send
+  expect(p1).toMatchObject({ kind: 'spawn', item: 'banana' })
+  const back = (p1 as { pos: Vec3 }).pos
+  expect((back.x - pos.x) * Math.sin(yaw) + (back.z - pos.z) * Math.cos(yaw)).toBeLessThan(0)
+
+  const hold = createItems({ seed: 0, seat: 0, course })
+  holding(hold, 'banana')
+  for (let t = 1000; t < 1000 + TICK_HZ / 2; t++) expect(stepItems(hold, ctx({ pos, yaw, press: true, tick: t })).send).toEqual([])
+  const [p2] = stepItems(hold, ctx({ pos, yaw, press: false, tick: 1000 + TICK_HZ / 2 })).send
+  const ahead = (p2 as { pos: Vec3 }).pos
+  expect((ahead.x - pos.x) * Math.sin(yaw) + (ahead.z - pos.z) * Math.cos(yaw)).toBeGreaterThan(30)
+  // 1초 뒤 그 자리를 지나도 내 바나나에 걸리지 않는다
+  expect(stepItems(hold, ctx({ pos: ahead, yaw, tick: 1000 + TICK_HZ * 1.5 })).lock).toBeNull()
+})
+
+test('shield clears stun, freeze, blind and invert, and can be used while stunned', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  s.status.stun = 1
+  s.status.blind = 2
+  s.status.invert = 2
+  holding(s, 'shield')
+  const o = stepItems(s, ctx({ press: true }))
+  expect(o.lock).toBeNull()
+  expect(o.invert).toBe(false)
+  expect(s.status.blind).toBe(0)
+  expect(s.status.shield).toBeGreaterThan(0)
+  // 잠긴 동안 다른 아이템은 여전히 못 쓴다
+  const t = createItems({ seed: 0, seat: 0, course })
+  t.status.freeze = 1
+  holding(t, 'blue')
+  expect(stepItems(t, ctx({ press: true })).boost).toBe(0)
+})
+
+test('no warning for untargeted shots (bow, ice, orb, bomb); rockets and drones still warn', () => {
+  const i = 40
   const p0 = course.centerline[i]
   const yaw = yawAt(i)
+  const b = createItems({ seed: 0, seat: 1, course })
   onItemPacket(b, spawnP(0x30002, 'bow', 1000, p0, yaw), 1000)
   const ahead = { x: p0.x + Math.sin(yaw) * 40, y: p0.y + 0.6, z: p0.z + Math.cos(yaw) * 40 }
-  expect(stepItems(b, ctx({ pos: ahead, tick: 1001 })).warn).toMatchObject({ kind: 'bow' })
+  expect(stepItems(b, ctx({ pos: ahead, tick: 1001 })).warn).toBeNull()
 })
