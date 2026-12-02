@@ -448,11 +448,11 @@ function flushEvents(s: MatchSession, now: number): void {
   s.events = s.events.filter((e) => e.left > 0)
 }
 
-/** 추격 부스트: 1등(코스를 따라 가장 앞선 사람)보다 뒤처진 거리에 비례(catchup.ts). 출발 전·도착 뒤·아이템전에는 없다 */
+/** 추격 부스트: 1등(코스를 따라 가장 앞선 사람)보다 뒤처진 거리에 비례(catchup.ts). 출발 전·도착 뒤에는 없다. 아이템전에도 있다(2026-12-03) */
 function updateDraft(s: MatchSession): void {
   const car = s.race.car
   let target = 0
-  if (s.race.elapsed > COUNTDOWN_TICKS && s.myFinish === undefined && !s.items) {
+  if (s.race.elapsed > COUNTDOWN_TICKS && s.myFinish === undefined) {
     const c = s.race.course
     const arc = arcLength(c)
     const total = arc[c.finish]
