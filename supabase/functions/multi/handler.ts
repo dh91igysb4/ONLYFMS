@@ -97,6 +97,7 @@ async function route(req: Request, deps: MultiDeps): Promise<Out> {
   const reg: Registry = deps.registry ?? { getMulti, walletEnabled }
   const roomId = typeof b.room_id === 'string' && UUID_RE.test(b.room_id) ? b.room_id : null
 
+  if (b.action === 'list' || b.action === 'join' || b.action === 'view') await sweepIdle(deps)
   switch (b.action) {
     case 'list':
       return await list(deps, reg, me)
@@ -346,6 +347,8 @@ const signalOf = (room: RoomRow) => ({ roomId: room.id, round_no: room.round_no,
 // ---------------------------------------------------------------- actions
 /** 한 번에 정리할 마감 지난 판 수(목록을 열 때마다) */
 const SWEEP_LIMIT = 5
+/** 대기실에서 이만큼 레이스가 없으면(마지막 판이 끝나거나 방을 만든 뒤) 방을 닫는다(2026-12-03) */
+export const ROOM_IDLE_MS = 10 * 60 * 1000
 
 /**
  * 마감이 지났는데 아무도 방을 보지 않은 판(모두 나간 방 등)을 정리한다. 판돈이 묶이지 않게 목록을 열 때마다 몇 개씩.
@@ -366,6 +369,34 @@ async function sweep(deps: MultiDeps, reg: Registry): Promise<void> {
       })
     } catch (e) {
       console.error('multi: sweep failed', room_id, e)
+    }
+  }
+}
+
+/**
+ * 오래 레이스가 없는 대기실을 닫는다: 멤버를 빼고 closed로 둔다(대기실에는 판돈이 묶여 있지 않다).
+ * 마지막 레이스 = 가장 최근 판의 끝난 시각(없으면 출발 시각), 판이 없으면 방을 만든 시각.
+ * 목록·입장·보기 요청 때마다 몇 개씩. 방 행을 skip locked로 잡아 다시 확인한 뒤 닫는다
+ */
+async function sweepIdle(deps: MultiDeps): Promise<void> {
+  const cutoff = new Date(deps.now() - ROOM_IDLE_MS)
+  const idleSql = `r.status = 'lobby' and coalesce(
+      (select max(coalesce(x.finished_at, x.start_at)) from public.multi_rounds x where x.room_id = r.id), r.created_at) < $1`
+  const due = await deps.sql.unsafe<{ id: string }[]>(
+    `select r.id from public.multi_rooms r where ${idleSql} order by r.updated_at limit ${SWEEP_LIMIT}`, [cutoff])
+  for (const { id } of due) {
+    try {
+      await run(deps, async (tx) => {
+        const [room] = await tx.unsafe<RoomRow[]>(
+          `select ${ROOM_COLS} from public.multi_rooms r where r.id = $2 and ${idleSql} for update skip locked`, [cutoff, id])
+        if (!room) return { out: out(200, {}) }
+        await tx`delete from public.multi_members where room_id = ${room.id}`
+        await tx`update public.multi_rooms set status = 'closed', host = null, updated_at = now() where id = ${room.id}`
+        room.status = 'closed'
+        return { out: out(200, {}), signal: signalOf(room) }
+      })
+    } catch (e) {
+      console.error('multi: idle sweep failed', id, e)
     }
   }
 }

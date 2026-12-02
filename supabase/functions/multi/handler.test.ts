@@ -251,7 +251,8 @@ t('deadline: unreported seats become DNF on the next view (Review Focus 4)', asy
   assert.equal(v.body.round.status, 'finished')
   assert.deepEqual(v.body.round.players.map((p: { ticks: number | null }) => p.ticks), [null, 700, null])
   assert.equal(await balance(ids[1]), 102000)
-  assert.equal(bcasts.length, 1)
+  // 이 방 신호는 한 번(같은 시각에 다른 시험의 오래된 대기실이 닫히며 나는 신호는 세지 않는다)
+  assert.equal(bcasts.filter((b) => b.roomId === roomId).length, 1)
 })
 
 t('void round refunds everybody', async () => {
@@ -321,6 +322,36 @@ t('everybody leaves mid-race: opening the room list settles the overdue round (n
   const [r] = await sql`select status from public.multi_rounds where id = ${s.body.round.id}`
   assert.equal(r.status, 'finished')
   assert.equal(await balance(ids[0]), 100700)
+})
+
+t('idle rooms (2026-12-03): a lobby with no race for 10 minutes closes on the next list/join/view; recent races keep it', async () => {
+  const idle = await room(2)
+  const fresh = await room(1)
+  const raced = await room(2)
+  // raced: 판이 4분 전에 끝났다(만든 지는 오래)
+  await sql`update public.multi_rooms set created_at = ${new Date(T0 - 30 * 60_000)} where id in (${idle.roomId}, ${raced.roomId})`
+  await sql`update public.multi_rooms set created_at = ${new Date(T0 - 9 * 60_000)} where id = ${fresh.roomId}`
+  await sql`insert into public.multi_rounds (room_id, round_no, game_id, logic_version, players, start_at, deadline, status, finished_at)
+            values (${raced.roomId}, 1, 'mrace', 1, ${sql.array(raced.ids)}::uuid[], ${new Date(T0 - 8 * 60_000)}, ${new Date(T0 - 4 * 60_000)}, 'finished', ${new Date(T0 - 4 * 60_000)})`
+  bcasts = []
+  const l = await call(await user(), { action: 'list' })
+  assert.equal(l.status, 200)
+  const status = async (id: string) => (await sql`select status from public.multi_rooms where id = ${id}`)[0].status
+  assert.equal(await status(idle.roomId), 'closed')
+  assert.equal(await status(fresh.roomId), 'lobby')
+  assert.equal(await status(raced.roomId), 'lobby')
+  assert.equal(Number((await sql`select count(*) from public.multi_members where room_id = ${idle.roomId}`)[0].count), 0)
+  assert.ok(bcasts.some((b) => b.roomId === idle.roomId))
+  // 닫힌 방은 들어갈 수도 볼 수도 없다
+  assert.equal((await call(idle.ids[0], { action: 'view', room_id: idle.roomId })).status, 404)
+  assert.equal((await call(await user(), { action: 'join', code: idle.code })).status, 404)
+})
+
+t('idle rooms: a room in the middle of a race is never closed', async () => {
+  const r = await room(2)
+  await sql`update public.multi_rooms set created_at = ${new Date(T0 - 60 * 60_000)}, status = 'racing' where id = ${r.roomId}`
+  await call(await user(), { action: 'list' })
+  assert.equal((await sql`select status from public.multi_rooms where id = ${r.roomId}`)[0].status, 'racing')
 })
 
 t('teardown', async () => {
