@@ -110,6 +110,13 @@ describe('missing-11 Game', () => {
     expect(onAction).toHaveBeenCalledWith({ type: 'guess', slot: 7, word: 'PETIT' })
   })
 
+  test('화면 키보드 아랫줄: 왼쪽 Delete, 오른쪽 Enter', () => {
+    render(<Game {...props({ onAction: vi.fn() })} />)
+    fireEvent.click(shirtBtn(16))
+    const rows = within(screen.getByRole('group', { name: '자판' })).getAllByRole('button')
+    expect(rows.map((b) => b.textContent).slice(19)).toEqual(['Delete', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'Enter'])
+  })
+
   test('기호가 있는 이름은 기호를 칸에 고정하고 글자만 입력', () => {
     const onAction = vi.fn()
     render(<Game {...props({ onAction })} />)
