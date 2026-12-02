@@ -398,3 +398,13 @@ test('item mode: remote inverts my steering', () => {
   expect(Math.abs(right)).toBeGreaterThan(0.05)
   expect(Math.sign(left)).toBe(-Math.sign(right))
 })
+
+test('item mode: X uses the second slot through the match; a booster kicks the car forward at once', () => {
+  const { a, b } = itemDuo()
+  run([a, b], START - COUNTDOWN_MS, START + 1500, [GAS, GAS])
+  a.items!.slots = [{ item: 'gear', uses: 1, gauge: 4 }, { item: 'blue', uses: 1, gauge: 4 }]
+  const v0 = snapshot(a.race).car.speed
+  run([a, b], START + 1501, START + 1520, [{ ...GAS, item2: true }, GAS])
+  expect(a.items!.slots.map((x) => x.item)).toEqual(['gear'])
+  expect(snapshot(a.race).car.speed - v0).toBeGreaterThan(5)
+})

@@ -20,6 +20,7 @@ import { advance, COUNTDOWN_TICKS, createRace, disposeRace, snapshot, type Pose,
 import { EVENT_REPEAT, EVENT_REPEAT_MS, ITEM_USES, ROULETTE_SEC, type ItemId } from './items/constants.ts'
 import { blastViews, createItems, objectViews, onItemPacket, stepItems, visibleBoxes, type ItemSession, type ObjectView, type OtherCar } from './items/session.ts'
 import { autopilot } from './course/autopilot.ts'
+import { SLIP_BOOST_SEC, SLIP_KICK, inWake, stepSlip } from './items/slip.ts'
 import type { Effect } from './items/status.ts'
 import type { RacerMode } from './logic.ts'
 import type { Vec3 } from './course/types.ts'
@@ -141,6 +142,11 @@ export type MatchSession = {
   events: { data: ArrayBuffer; left: number; next: number }[]
   /** 직전 틱에 복귀해 묶여 있었는지(복귀 순간을 찾는다) */
   wasHeld: boolean
+  /** 슬립스트림 게이지 0..1, 마지막으로 터진 틱 */
+  slip: number
+  slipAt: number
+  /** 아이템 경고 */
+  warn: { kind: string; dist: number } | null
   /** 마지막 stepMatch의 서버 시각(받은 pong의 왕복 계산) */
   now: number
   lastPing: number
@@ -178,7 +184,7 @@ export function createMatch(R: Rapier, opts: MatchOpts): MatchSession {
     race, peers, opts, version: opts.version ?? logic.version, unsub: () => {}, lastLateHello: -Infinity,
     myFinish: undefined, doneAt: null, reported: false, mismatch: false, stale: false, lastSlot: -1, lastUrgent: -Infinity, alpha: 0,
     items: opts.mode === 'item' ? createItems({ seed: opts.seed ?? 0, seat: opts.mySeat, course: race.course }) : null,
-    events: [], wasHeld: false, now: 0, lastPing: -Infinity, pings: new Map(),
+    events: [], wasHeld: false, slip: 0, slipAt: -Infinity, warn: null, now: 0, lastPing: -Infinity, pings: new Map(),
   }
   race.noNitro = s.items !== null
   s.unsub = opts.link.onMessage((d, from) => onPacket(s, d, from))
@@ -365,15 +371,33 @@ function stepItemTick(s: MatchSession, controls: Controls, origin: number): Cont
     tick: race.elapsed,
     racing: race.elapsed >= COUNTDOWN_TICKS && race.finishTicks === null && !held,
     pos: st.pos, yaw, rank: rankOf(s, snap, opps), field: s.opts.seats,
-    press: controls.nitro, respawned, others,
+    press: controls.nitro || !!controls.item1, press2: !!controls.item2, respawned, others,
     ahead: ahead?.seat ?? null, leader: leader?.seat ?? null, arc: arcLength(race.course)[race.progressIndex],
   })
   race.lock = out.lock
   race.car.topMul = out.topMul
-  if (out.boost > 0) race.car.boostLeft = Math.max(race.car.boostLeft, out.boost)
+  // 슬립스트림(아이템전): 앞차 바로 뒤를 따라가면 게이지가 차고 가득 차면 부스트
+  const speed = Math.hypot(st.vel.x, st.vel.z)
+  const slip = stepSlip(s.slip, out.lock === null && inWake({ pos: st.pos, yaw, speed }, others.map((o) => o.pos)), 1 / TICK_HZ)
+  s.slip = slip.charge
+  let boost = out.boost
+  let kick = out.kick
+  if (slip.fire) {
+    boost = Math.max(boost, SLIP_BOOST_SEC)
+    kick = Math.max(kick, SLIP_KICK)
+    s.slipAt = race.elapsed
+  }
+  if (boost > 0) race.car.boostLeft = Math.max(race.car.boostLeft, boost)
+  if (kick > 0) {
+    // 쓰는 순간 앞으로 밀어 준다(부스터가 약하다, 2026-12-03)
+    const v = race.car.body.linvel()
+    race.car.body.setLinvel({ x: v.x + Math.sin(yaw) * kick, y: v.y, z: v.z + Math.cos(yaw) * kick }, true)
+  }
+  s.warn = out.warn
   const now = origin + race.elapsed * TICK_MS
   for (const p of out.send) s.events.push({ data: encode(p), left: EVENT_REPEAT, next: now })
-  let c = out.cat ? { ...autopilot(race), nitro: controls.nitro } : controls
+  // 고양이: 방향은 자동 운전, 가속은 끝까지(브레이크 없음)
+  let c = out.cat ? { ...autopilot(race), throttle: 1, brake: 0, nitro: false } : controls
   if (out.invert) c = { ...c, steer: -c.steer, yaw: -c.yaw, airX: c.airX === undefined ? undefined : -c.airX }
   return c
 }
@@ -492,6 +516,11 @@ export type ItemsView = {
   blind: number
   invert: number
   cat: number
+  /** 나를 향해 오는 것(경고) */
+  warn: { kind: string; dist: number } | null
+  /** 슬립스트림 게이지 0..1, 방금(1초 안) 터졌는지 */
+  slip: number
+  slipFired: boolean
 }
 
 function itemsView(s: MatchSession): ItemsView | null {
@@ -512,6 +541,9 @@ function itemsView(s: MatchSession): ItemsView | null {
     blind: st.blind,
     invert: st.invert,
     cat: st.cat,
+    warn: s.warn,
+    slip: s.slip,
+    slipFired: t - s.slipAt < TICK_HZ,
   }
 }
 

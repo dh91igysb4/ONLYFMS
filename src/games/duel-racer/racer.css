@@ -349,3 +349,24 @@
 .dr-slot .dr-item-gauge { position: absolute; left: 6px; right: 6px; bottom: 4px; width: auto; height: 4px; }
 .dr-item-icon { display: block; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35)); }
 .dr-item-gears { display: flex; align-items: center; gap: 3px; margin-left: 4px; font-size: 14px; }
+
+/* 2026-12-03: 2번 칸 터치 버튼, 칸 키 표시, 경고, 슬립스트림 */
+.dr-pad-item2 {
+  right: calc(var(--pad-r) + 14px + 68px + 10px); bottom: calc(var(--pad-b) + var(--pad-drift) + 12px); width: 58px; height: 58px;
+  color: var(--lose-text); border-color: color-mix(in srgb, var(--lose-text) 60%, transparent); font-size: 16px;
+}
+.dr-slot-key { position: absolute; left: 3px; top: 1px; font-size: 10px; font-weight: 800; color: var(--muted); }
+.dr-touch .dr-slot-key { display: none; }
+.dr-item-warn {
+  position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); margin: 0; pointer-events: none;
+  display: flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px;
+  background: color-mix(in srgb, var(--lose-text) 30%, transparent); border: 2px solid var(--lose-text);
+  font-weight: 900; font-size: 15px; text-shadow: var(--dr-shadow); animation: dr-item-blink 0.35s steps(2) infinite;
+}
+.dr-item-warn-mark { font-size: 20px; color: var(--lose-text); }
+.dr-item-slip {
+  position: absolute; left: 50%; top: 128px; transform: translateX(-50%); margin: 0; pointer-events: none;
+  font-size: 15px; font-weight: 900; font-style: italic; color: var(--accent-strong); text-shadow: var(--dr-shadow);
+}
+.dr-item-slip .dr-item-gauge { display: block; width: 70px; }
+.dr-item-slip .dr-item-gauge > span { background: var(--accent-strong); }

@@ -25,10 +25,13 @@ export const IMMUNE_SEC = 0.8
 export const STUN_STOP_SEC = 0.3
 
 // 아이템
-export const SHIELD_SEC = 5
-export const SHIELD_TOP = 1.05
-export const BLUE_SEC = 1.5
-export const YELLOW_GAUGE = 4
+export const SHIELD_SEC = 7
+export const SHIELD_TOP = 1.1
+export const BLUE_SEC = 2.5
+/** 부스터·고양이를 쓰는 순간 앞으로 더하는 속도(m/s, 2026-12-03: 부스터가 약하다) */
+export const BOOST_KICK = 8
+export const CAT_KICK = 10
+export const YELLOW_GAUGE = 6
 export const GEAR_PER_USE = 2
 export const GEAR_MAX = 10
 /** 기어 1개당 최고속도 배율 */
@@ -51,7 +54,7 @@ export const BANANA_SELF_GRACE = 0.5
 /** 사람당 남기는 바나나 수. 넘으면 가장 오래된 것부터 지운다 */
 export const BANANA_MAX = 6
 /** 실드 중인 차에 닿았다고 보는 거리 (m) */
-export const SHIELD_TOUCH_R = 3
+export const SHIELD_TOUCH_R = 3.5
 /** 벽 없는 맵에서 탄이 사라지는 도로 가장자리 밖 거리 (m) */
 export const BOLT_EDGE_OUT = 8
 
@@ -76,11 +79,17 @@ export const DRONE_SPEED = 75
 export const DRONE_HEIGHT = 3
 export const DRONE_PATH_R = 2.5
 export const DRONE_LIFE_SEC = 15
-export const CAT_SEC = 4
-export const CAT_TOP = 1.4
-export const CAT_TOUCH_R = 3
+export const CAT_SEC = 5
+export const CAT_TOP = 1.5
+export const CAT_TOUCH_R = 4
 export const GULL_SEC = 3
 export const REMOTE_SEC = 4
+
+// 경고(2026-12-03): 나를 향해 오는 것
+/** 이 거리 안에서 나를 향해 오는 탄·로켓은 경고한다 (m) */
+export const WARN_R = 80
+/** 나를 노리는 드론이 코스를 따라 이만큼 안이면 경고한다 (m) */
+export const DRONE_WARN = 400
 
 // 상자·뽑기
 export const ROULETTE_SEC = 2

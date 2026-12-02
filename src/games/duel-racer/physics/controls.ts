@@ -16,6 +16,9 @@ export type Controls = {
   /** 공중 이동(2026-11-30, 기울기와 함께): 옆 -1(왼쪽)..1(오른쪽), 앞뒤 -1(뒤)..1(앞). 누르고 있는 방향키 그대로 */
   airX?: number
   airZ?: number
+  /** 아이템전 칸 버튼(2026-12-03): 1번(Z, Shift도 1번), 2번(X) */
+  item1?: boolean
+  item2?: boolean
 }
 
 export const NO_CONTROLS: Controls = { throttle: 0, brake: 0, steer: 0, nitro: false, pitch: 0, yaw: 0, drift: false }

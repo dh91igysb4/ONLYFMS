@@ -11,8 +11,11 @@ const LEFT = ['ArrowLeft', 'KeyA']
 const RIGHT = ['ArrowRight', 'KeyD']
 const NITRO = ['ShiftLeft', 'ShiftRight']
 const DRIFT = ['Space']
+/** 아이템전 칸 버튼(2026-12-03): Z 1번 칸, X 2번 칸. Shift도 1번 칸 */
+const ITEM1 = ['KeyZ']
+const ITEM2 = ['KeyX']
 
-export const GAME_KEYS: ReadonlySet<string> = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT, ...NITRO, ...DRIFT])
+export const GAME_KEYS: ReadonlySet<string> = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT, ...NITRO, ...DRIFT, ...ITEM1, ...ITEM2])
 
 /** autoGas: 터치 조작(카트라이더 러쉬플러스처럼, 2026-11-29)은 늘 가속하고 브레이크를 누르는 동안만 가속을 뗀다 */
 export function controlsFrom(down: ReadonlySet<string>, airborne = false, _airKeys: ReadonlySet<string> = down, autoGas = false): Controls {
@@ -31,5 +34,7 @@ export function controlsFrom(down: ReadonlySet<string>, airborne = false, _airKe
     airX: airborne ? lr : 0,
     airZ: airborne ? throttle - back : 0,
     drift: any(DRIFT),
+    item1: any(ITEM1),
+    item2: any(ITEM2),
   }
 }

@@ -315,11 +315,13 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const glow = (c: string, k = 0.9) => m(new MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: k }))
   const lam = (c: string) => m(new MeshLambertMaterial({ color: c }))
   const OB = {
-    pylonBody: lam('#1a1830'), pylonGlow: glow(theme.edge), holo: m(new MeshBasicMaterial({ color: theme.edge, transparent: true, opacity: 0.45 })),
+    pylonBody: lam('#3a3560'), pylonGlow: glow(theme.edge), holo: m(new MeshBasicMaterial({ color: theme.edge, transparent: true, opacity: 0.45 })),
     holoEdge: glow(theme.edge, 1.2), cone: lam('#ff6a13'), coneBand: lam('#f4f4f4'), taxiBody: lam('#f2c318'), taxiDark: lam('#20222a'),
     taxiSign: glow('#ffe36b', 0.8), hazard: glow('#ff9a1a', 1), barrierStripe: lam('#e63b2e'), barrierWhite: lam('#f1efe8'), leg: lam('#2b2b2b'),
     crate: lam('#9a6a3a'), crateEdge: lam('#6b4523'), barrel: lam('#b3261e'), barrelBand: lam('#3a3a3a'), rock: lam('#8a8278'),
     boulder: lam('#b7835a'), cactus: lam('#3f7d3a'),
+    // 잘 보이게(2026-12-03): 바닥 테두리와 위에서 깜빡이는 경고등
+    outline: glow('#ffd23a', 1.1), beacon: glow('#ff3b30', 1.2),
   }
   const part = (geo: BufferGeometry, mat: Material, x = 0, y = 0, z = 0, ry = 0) => {
     const mesh = new Mesh(g(geo), mat)
@@ -399,6 +401,16 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       default:
         gr.add(part(new BoxGeometry(hx * 2, hy * 2, hz * 2), OB.barrierStripe))
     }
+    // 모든 장애물: 바닥에 노란 테두리(조금 크게), 위에 깜빡이는 빨간 경고등
+    const ox = hx + 0.5
+    const oz = hz + 0.5
+    const y0 = -hy + 0.06
+    gr.add(part(new BoxGeometry(ox * 2, 0.1, 0.25), OB.outline, 0, y0, oz))
+    gr.add(part(new BoxGeometry(ox * 2, 0.1, 0.25), OB.outline, 0, y0, -oz))
+    gr.add(part(new BoxGeometry(0.25, 0.1, oz * 2), OB.outline, ox, y0))
+    gr.add(part(new BoxGeometry(0.25, 0.1, oz * 2), OB.outline, -ox, y0))
+    gr.add(part(new CylinderGeometry(0.05, 0.05, 1.2, 6), OB.leg, 0, hy + 0.6))
+    gr.add(part(new SphereGeometry(0.28, 10, 8), OB.beacon, 0, hy + 1.3))
     return gr
   }
   for (const b of course.boxes) {
@@ -1113,6 +1125,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       flameRig(x.rig, x.opp.visible && x.nitro(), x.vel)
     }
     itemsLayer.update(itemsDraw, itemMarks, now / 1000)
+    OB.beacon.emissiveIntensity = 0.3 + 1.4 * (Math.sin(now / 160) > 0 ? 1 : 0)
     drawLayer(flames, dt, (t) => flameColor(t), (t) => 0.8 * flameSize(t))
     drawLayer(sparks, dt, (t, tag) => {
       const c = SPARK_RGB[tag] ?? SPARK_RGB[0]

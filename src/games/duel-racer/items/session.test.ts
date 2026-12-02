@@ -4,7 +4,7 @@ import { TICK_HZ } from '../constants.ts'
 import { arcLength, getCourse } from '../course/index.ts'
 import { tangentAt } from '../course/road.ts'
 import type { Vec3 } from '../course/types.ts'
-import { BANANA_MAX, BLUE_SEC, GEAR_PER_USE, ROULETTE_SEC, SHIELD_TOP, type ItemId } from './constants.ts'
+import { BANANA_MAX, BLUE_SEC, CAT_TOP, GEAR_PER_USE, ROULETTE_SEC, SHIELD_TOP, YELLOW_GAUGE, type ItemId } from './constants.ts'
 import { createItems, onItemPacket, stepItems, visibleBoxes, type ItemCtx, type ItemSession } from './session.ts'
 import { itemRandom } from './roll.ts'
 import { lobPos, makeLob } from './sim.ts'
@@ -338,9 +338,67 @@ test('gull and remote hit everyone but the user; robot cat makes me fast, invinc
   holding(cat, 'cat')
   const o = stepItems(cat, ctx({ press: true }))
   expect(o.cat).toBe(true)
-  expect(o.topMul).toBeCloseTo(1.4)
+  expect(o.topMul).toBeCloseTo(CAT_TOP)
   onItemPacket(cat, spawnP(0x20002, 'banana', 900, { x: 0, y: 0, z: 0 }), 1001)
   expect(stepItems(cat, ctx({ pos: { x: 0, y: 0, z: 0 }, tick: 1002 })).lock).toBeNull()
   const victim = createItems({ seed: 0, seat: 1, course })
   expect(stepItems(victim, ctx({ pos: { x: 0, y: 0, z: 0 }, others: [{ seat: 0, pos: { x: 2, y: 0, z: 0 }, shield: false, cat: true }] })).lock).toBe('stun')
+})
+
+// 2026-12-03 피드백
+test('Z uses slot 1 and X uses slot 2 independently; the other slot stays put', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  s.slots = [{ item: 'gear', uses: 1, gauge: 4 }, { item: 'blue', uses: 1, gauge: 4 }]
+  const o = stepItems(s, ctx({ press2: true }))
+  expect(o.boost).toBeGreaterThan(0)
+  expect(s.slots.map((x) => x.item)).toEqual(['gear'])
+  stepItems(s, ctx({ tick: 1001 }))
+  stepItems(s, ctx({ press: true, tick: 1002 }))
+  expect(s.status.gears).toBe(2)
+  expect(s.slots).toEqual([])
+  // 뒤 칸이 비어 있으면 X는 아무것도 안 한다
+  s.slots = [{ item: 'blue', uses: 1, gauge: 4 }]
+  expect(stepItems(s, ctx({ press2: true, tick: 1004 })).boost).toBe(0)
+  expect(s.slots).toHaveLength(1)
+})
+
+test('boosters kick the car forward at once and last longer', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  holding(s, 'blue')
+  const o = stepItems(s, ctx({ press: true }))
+  expect(o.boost).toBe(BLUE_SEC)
+  expect(BLUE_SEC).toBeGreaterThanOrEqual(2.5)
+  expect(o.kick).toBeGreaterThan(0)
+  expect(YELLOW_GAUGE).toBeGreaterThanOrEqual(6)
+})
+
+test('robot cat starts with a kick', () => {
+  const s = createItems({ seed: 0, seat: 0, course })
+  holding(s, 'cat')
+  expect(stepItems(s, ctx({ press: true })).kick).toBeGreaterThan(0)
+})
+
+test('warning: a rocket chasing me, a drone coming for me, a bolt flying at me from behind', () => {
+  const me = { x: 0, y: 0, z: 0 }
+  const r = createItems({ seed: 0, seat: 2, course })
+  onItemPacket(r, spawnP(0x10001, 'rocket', 1000, { x: 0, y: 0, z: -40 }, 0, 2), 1000)
+  expect(stepItems(r, ctx({ pos: me, tick: 1001 })).warn).toMatchObject({ kind: 'rocket' })
+  const n = createItems({ seed: 0, seat: 2, course })
+  expect(stepItems(n, ctx({ pos: me, tick: 1001 })).warn).toBeNull()
+  // 나를 노리지 않고 멀리 떨어진 로켓은 경고하지 않는다
+  const f = createItems({ seed: 0, seat: 2, course })
+  onItemPacket(f, spawnP(0x10002, 'rocket', 1000, { x: 500, y: 0, z: 500 }, 0, 4), 1000)
+  expect(stepItems(f, ctx({ pos: me, tick: 1001 })).warn).toBeNull()
+  // 드론 표적이 나
+  const i = 40
+  const d = createItems({ seed: 0, seat: 0, course })
+  onItemPacket(d, spawnP(0x30001, 'drone', 1000, course.centerline[i], 0, 0), 1000)
+  expect(stepItems(d, ctx({ pos: far, tick: 1001, arc: arcLength(course)[i + 30] })).warn).toMatchObject({ kind: 'drone' })
+  // 뒤에서 날아오는 석궁
+  const b = createItems({ seed: 0, seat: 1, course })
+  const p0 = course.centerline[i]
+  const yaw = yawAt(i)
+  onItemPacket(b, spawnP(0x30002, 'bow', 1000, p0, yaw), 1000)
+  const ahead = { x: p0.x + Math.sin(yaw) * 40, y: p0.y + 0.6, z: p0.z + Math.cos(yaw) * 40 }
+  expect(stepItems(b, ctx({ pos: ahead, tick: 1001 })).warn).toMatchObject({ kind: 'bow' })
 })
