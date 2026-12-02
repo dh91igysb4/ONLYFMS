@@ -21,7 +21,7 @@ import { EVENT_REPEAT, EVENT_REPEAT_MS, ITEM_USES, ROULETTE_SEC, type ItemId } f
 import { blastViews, createItems, objectViews, onItemPacket, stepItems, visibleBoxes, type ItemSession, type ObjectView, type OtherCar } from './items/session.ts'
 import { railPose } from './items/rail.ts'
 import { CAT_TOP } from './items/constants.ts'
-import { SLIP_BOOST_SEC, SLIP_KICK, inWake, stepSlip } from './items/slip.ts'
+import { SLIP_BOOST_SEC, SLIP_KICK, inWake, slipReady, stepSlip } from './items/slip.ts'
 import type { Effect } from './items/status.ts'
 import type { RacerMode } from './logic.ts'
 import type { Vec3 } from './course/types.ts'
@@ -382,7 +382,8 @@ function stepItemTick(s: MatchSession, controls: Controls, origin: number): Cont
   race.car.topMul = out.topMul
   // 슬립스트림(아이템전): 앞차 바로 뒤를 따라가면 게이지가 차고 가득 차면 부스트
   const speed = Math.hypot(st.vel.x, st.vel.z)
-  const slip = stepSlip(s.slip, out.lock === null && inWake({ pos: st.pos, yaw, speed }, others.map((o) => o.pos)), 1 / TICK_HZ)
+  const ready = slipReady(race.elapsed / TICK_HZ, s.slipAt / TICK_HZ)
+  const slip = stepSlip(s.slip, ready && out.lock === null && inWake({ pos: st.pos, yaw, speed }, others.map((o) => o.pos)), 1 / TICK_HZ)
   s.slip = slip.charge
   let boost = out.boost
   let kick = out.kick

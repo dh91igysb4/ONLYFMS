@@ -1,6 +1,6 @@
 // 슬립스트림(2026-12-03, 아이템전): 앞차 바로 뒤를 따라가면 게이지가 차고, 가득 차면 부스트
 import { expect, test } from 'vitest'
-import { SLIP_FAR, SLIP_FILL_SEC, SLIP_NEAR, inWake, stepSlip } from './slip.ts'
+import { SLIP_BOOST_SEC, SLIP_COOLDOWN_SEC, SLIP_FAR, SLIP_FILL_SEC, SLIP_KICK, SLIP_NEAR, inWake, slipReady, stepSlip } from './slip.ts'
 
 const me = { pos: { x: 0, y: 0, z: 0 }, yaw: 0, speed: 30 }
 
@@ -30,4 +30,14 @@ test('charge fills over SLIP_FILL_SEC in the wake, fires once, drains outside', 
   c = stepSlip(c, false, 0.25).charge
   expect(c).toBeLessThan(0.5)
   expect(stepSlip(0, false, 1).charge).toBe(0)
+})
+
+test('nerf (2026-12-03): fills slower, shorter boost, smaller kick, shorter range, and a cooldown after firing', () => {
+  expect(SLIP_FILL_SEC).toBeGreaterThanOrEqual(2)
+  expect(SLIP_BOOST_SEC).toBeLessThanOrEqual(1)
+  expect(SLIP_KICK).toBeLessThanOrEqual(2)
+  expect(SLIP_FAR).toBeLessThanOrEqual(20)
+  expect(slipReady(10, 10 - SLIP_COOLDOWN_SEC + 0.5)).toBe(false)
+  expect(slipReady(10, 10 - SLIP_COOLDOWN_SEC - 0.1)).toBe(true)
+  expect(slipReady(0, -Infinity)).toBe(true)
 })
