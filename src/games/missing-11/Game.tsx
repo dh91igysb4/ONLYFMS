@@ -290,13 +290,13 @@ function Wordle({ cell, slot, kit, answer, busy, finished, error, onAction, onBa
           {ROWS.map((r, ri) => (
             <div key={ri} className="m11-kbrow">
               {ri === 2 && (
-                <button type="button" className="m11-key m11-key-wide" disabled={busy} onClick={() => press.current('Enter')}>입력</button>
+                <button type="button" className="m11-key m11-key-wide" aria-label="지우기" onClick={() => press.current('Backspace')}>Delete</button>
               )}
               {r.split('').map((ch) => (
                 <button key={ch} type="button" className="m11-key" data-color={best[ch]} onClick={() => press.current(ch)}>{ch}</button>
               ))}
               {ri === 2 && (
-                <button type="button" className="m11-key m11-key-wide" aria-label="지우기" onClick={() => press.current('Backspace')}>⌫</button>
+                <button type="button" className="m11-key m11-key-wide" aria-label="입력" disabled={busy} onClick={() => press.current('Enter')}>Enter</button>
               )}
             </div>
           ))}
