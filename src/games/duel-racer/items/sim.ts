@@ -15,6 +15,11 @@ export type Bolt = BoltSpawn & { dx: number; dz: number; range: number; heights:
 const STEP = 1
 const WINDOW = 30
 
+/** 가장 가까운 중심선 점의 높이(앞으로 던진 바나나가 놓일 도로 높이) */
+export function groundAt(c: Course, x: number, z: number): number {
+  return c.centerline[nearestFull(c, x, z)].y
+}
+
 function nearestFull(c: Course, x: number, z: number): number {
   let best = 0
   let bd = Infinity

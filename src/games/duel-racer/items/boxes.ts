@@ -2,7 +2,7 @@
 import { arcLength } from '../course/index.ts'
 import { sideAt } from '../course/road.ts'
 import type { Course, Vec3 } from '../course/types.ts'
-import { BOX_AVOID, BOX_END_SKIP, BOX_GAP, BOX_HEIGHT, BOX_PER_ROW, BOX_START_SKIP } from './constants.ts'
+import { BOX_AVOID, BOX_END_SKIP, BOX_GAP, BOX_HEIGHT, BOX_PER_ROW, BOX_START_SKIP, RAMP_AFTER, RAMP_BEFORE } from './constants.ts'
 
 /** 한 줄: 중심선 인덱스와 상자 자리들(옆으로 고르게) */
 export type BoxRow = { index: number; boxes: Vec3[] }
@@ -36,10 +36,22 @@ function clearOf(c: Course, boxes: Vec3[]): boolean {
   return true
 }
 
+const JUMP_KINDS = new Set(['ramp', 'shortcut', 'platform'])
+
+function nearestIndex(c: Course, x: number, z: number): number {
+  let best = 0
+  let bd = Infinity
+  c.centerline.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; best = i } })
+  return best
+}
+
 export function itemBoxes(c: Course): BoxRow[] {
   const hit = cache.get(c)
   if (hit) return hit
   const arc = arcLength(c)
+  // 점프대 앞 RAMP_BEFORE ~ 뒤 RAMP_AFTER(코스 거리)에는 줄을 두지 않는다: 그 사이 차는 떠 있다
+  const jumps = c.boxes.filter((o) => JUMP_KINDS.has(o.kind)).map((o) => arc[nearestIndex(c, o.center.x, o.center.z)])
+  const airborne = (d: number) => jumps.some((j) => d - j >= -RAMP_BEFORE && d - j <= RAMP_AFTER)
   const end = arc[c.finish] - BOX_END_SKIP
   const rows: BoxRow[] = []
   const indexAt = (d: number) => {
@@ -53,7 +65,7 @@ export function itemBoxes(c: Course): BoxRow[] {
       if (dd > end) break
       const i = indexAt(dd)
       const boxes = rowAt(c, i)
-      if (clearOf(c, boxes)) {
+      if (!airborne(arc[i]) && clearOf(c, boxes)) {
         rows.push({ index: i, boxes })
         break
       }

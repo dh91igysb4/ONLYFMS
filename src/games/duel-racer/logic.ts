@@ -26,7 +26,7 @@ const validTicks = (v: unknown): v is number | null =>
 const isCar = (v: unknown): v is string => typeof v === 'string' && (CAR_IDS as readonly string[]).includes(v)
 
 export const logic: MultiLogic<RacerState, RacerView> = {
-  version: 22,
+  version: 23,
   init(rng, options, seats) {
     // 방장이 고른 맵, 무작위(또는 모르는 값)면 서버 난수로
     const chosen = (COURSE_IDS as readonly string[]).includes(options.course) ? options.course : null

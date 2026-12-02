@@ -37,10 +37,10 @@ export function createWorld(R: Rapier, course: Course): PhysWorld {
   const offroad = new Set<number>()
   for (const b of course.boxes) {
     const q = quatYPR(b.rot.yaw, b.rot.pitch, b.rot.roll)
-    const col = world.createCollider(
-      R.ColliderDesc.cuboid(b.half.x, b.half.y, b.half.z).setTranslation(b.center.x, b.center.y, b.center.z).setRotation(q).setFriction(0.9),
-      ground,
-    )
+    // 도로 위 장애물은 막지 않는 감지 상자(2026-12-03: 걸리면 멈춰 손해가 너무 컸다). 부딪힘은 race.ts가 감속으로 처리한다
+    const desc = R.ColliderDesc.cuboid(b.half.x, b.half.y, b.half.z).setTranslation(b.center.x, b.center.y, b.center.z).setRotation(q).setFriction(0.9)
+    if (b.kind === 'barrier') desc.setSensor(true)
+    const col = world.createCollider(desc, ground)
     if (b.kind === 'ground') offroad.add(col.handle)
   }
   return { R, world, course, offroad }

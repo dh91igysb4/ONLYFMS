@@ -253,3 +253,22 @@ test('respawn holds the car for RESPAWN_HOLD_SECONDS (마리오카트처럼), th
   expect(snapshot(race).respawn).toBeNull()
   expect(Math.hypot(snapshot(race).car.pos.x - at.x, snapshot(race).car.pos.z - at.z)).toBeGreaterThan(2)
 })
+
+test('barriers (2026-12-03): driving into one slows the car instead of stopping it dead', () => {
+  const c = flatCourse()
+  c.boxes = [{ kind: 'barrier', center: { x: 0, y: 1, z: 300 }, half: { x: 3, y: 1, z: 1 }, rot: { yaw: 0, pitch: 0, roll: 0 }, look: 'crate' }]
+  const race = createRace(R, c)
+  pastCountdown(race)
+  let before = 0
+  let t = 0
+  while (snapshot(race).car.pos.z < 290 && t++ < 60 * 20) { advance(race, TICK_MS, GAS); before = snapshot(race).car.speed }
+  for (let k = 0; k < 60; k++) advance(race, TICK_MS, GAS)
+  const after = snapshot(race).car
+  expect(after.pos.z).toBeGreaterThan(302)
+  expect(after.speed).toBeGreaterThan(before * 0.5)
+  // 그래도 손해는 있다: 같은 시간 장애물 없이 간 차보다 뒤
+  const free = createRace(R, flatCourse())
+  pastCountdown(free)
+  advance(free, (race.elapsed - free.elapsed) * TICK_MS, GAS)
+  expect(snapshot(free).car.pos.z).toBeGreaterThan(after.pos.z + 3)
+})

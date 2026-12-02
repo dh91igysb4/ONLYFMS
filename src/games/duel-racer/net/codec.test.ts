@@ -77,3 +77,7 @@ test('boom packet and the cat state bit round-trip', () => {
   expect(decode(encode({ ...st, cat: true }))).toMatchObject({ cat: true, shield: false })
   expect(decode(encode(st))).toMatchObject({ cat: false })
 })
+
+test('pick packet round-trips (a box someone took)', () => {
+  expect(decode(encode({ kind: 'pick', key: 37, tick: 123456 }))).toEqual({ kind: 'pick', key: 37, tick: 123456 })
+})

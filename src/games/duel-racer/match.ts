@@ -229,7 +229,7 @@ function onPacket(s: MatchSession, d: ArrayBuffer, from: number): void {
   }
   if (p.kind === 'state') receiveState(peer.opp, p, s.race.elapsed)
   else if (p.kind === 'finish') peer.finish = p.ticks
-  else if (p.kind === 'spawn' || p.kind === 'hit' || p.kind === 'boom') { if (s.items) onItemPacket(s.items, p, s.race.elapsed) }
+  else if (p.kind === 'spawn' || p.kind === 'hit' || p.kind === 'boom' || p.kind === 'pick') { if (s.items) onItemPacket(s.items, p, s.race.elapsed) }
   else if (p.kind === 'hello') {
     peer.version = p.version
     peer.car = CAR_IDS[p.car] ?? null

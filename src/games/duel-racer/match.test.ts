@@ -327,7 +327,9 @@ test('item mode: a banana I drop shows up on the other screen with the same id',
   const { a, b } = itemDuo()
   run([a, b], START - COUNTDOWN_MS, START + 1000, [GAS, GAS])
   a.items!.slots = [{ item: 'banana', uses: 1, gauge: 4 }]
-  run([a, b], START + 1001, START + 1100, [NITRO, GAS])
+  // 짧게 눌렀다 떼면 뒤에 놓는다
+  run([a, b], START + 1001, START + 1050, [NITRO, GAS])
+  run([a, b], START + 1051, START + 1100, [GAS, GAS])
   const [id] = [...a.items!.objects.keys()]
   expect(id >>> 16).toBe(0)
   expect([...b.items!.objects.keys()]).toEqual([id])
