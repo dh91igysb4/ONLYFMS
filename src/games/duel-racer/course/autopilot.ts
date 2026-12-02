@@ -1,5 +1,5 @@
 // 시험용 자동 운전: 중심선 앞쪽 점을 보고 조향하고, 급한 굽이에서는 늦춘다. 코스가 끝까지 달릴 수 있는지 재는 데 쓴다.
-// 아이템전 로봇고양이(4초 자동 돌진)도 이 조작을 쓴다. 서버에는 쓰지 않는다.
+// 게임 화면·서버에는 쓰지 않는다(로봇고양이는 2026-12-03부터 레일 items/rail.ts).
 import { TICK_HZ, TOP_SPEED } from '../constants.ts'
 import type { Controls } from '../physics/controls.ts'
 import { NO_CONTROLS } from '../physics/controls.ts'

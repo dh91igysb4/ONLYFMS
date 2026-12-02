@@ -12,14 +12,15 @@ import { decode, encode } from './net/codec.ts'
 import { catchUp } from './catchup.ts'
 import { paintIndex, paintOf, type PaintId } from './render/paint.ts'
 import { carState, resetCar } from './physics/car.ts'
-import type { Controls } from './physics/controls.ts'
+import { NO_CONTROLS, type Controls } from './physics/controls.ts'
 import { createOpponent, placeOpponent, receiveState, resolveContact, setLatency, type Opponent } from './physics/opponent.ts'
 import { addRtt, newRtt, rttOf, type Rtt } from './net/rtt.ts'
 import type { Rapier } from './physics/rapier.ts'
 import { advance, COUNTDOWN_TICKS, createRace, disposeRace, snapshot, type Pose, type Race, type RaceSnapshot } from './race.ts'
 import { EVENT_REPEAT, EVENT_REPEAT_MS, ITEM_USES, ROULETTE_SEC, type ItemId } from './items/constants.ts'
 import { blastViews, createItems, objectViews, onItemPacket, stepItems, visibleBoxes, type ItemSession, type ObjectView, type OtherCar } from './items/session.ts'
-import { autopilot } from './course/autopilot.ts'
+import { railPose } from './items/rail.ts'
+import { CAT_TOP } from './items/constants.ts'
 import { SLIP_BOOST_SEC, SLIP_KICK, inWake, stepSlip } from './items/slip.ts'
 import type { Effect } from './items/status.ts'
 import type { RacerMode } from './logic.ts'
@@ -142,6 +143,8 @@ export type MatchSession = {
   events: { data: ArrayBuffer; left: number; next: number }[]
   /** 직전 틱에 복귀해 묶여 있었는지(복귀 순간을 찾는다) */
   wasHeld: boolean
+  /** 로봇고양이 레일: 코스 거리, 올라탈 때 어긋남, 올라탄 틱 */
+  rail: { d: number; off: Vec3; at: number } | null
   /** 슬립스트림 게이지 0..1, 마지막으로 터진 틱 */
   slip: number
   slipAt: number
@@ -184,7 +187,7 @@ export function createMatch(R: Rapier, opts: MatchOpts): MatchSession {
     race, peers, opts, version: opts.version ?? logic.version, unsub: () => {}, lastLateHello: -Infinity,
     myFinish: undefined, doneAt: null, reported: false, mismatch: false, stale: false, lastSlot: -1, lastUrgent: -Infinity, alpha: 0,
     items: opts.mode === 'item' ? createItems({ seed: opts.seed ?? 0, seat: opts.mySeat, course: race.course }) : null,
-    events: [], wasHeld: false, slip: 0, slipAt: -Infinity, warn: null, now: 0, lastPing: -Infinity, pings: new Map(),
+    events: [], wasHeld: false, rail: null, slip: 0, slipAt: -Infinity, warn: null, now: 0, lastPing: -Infinity, pings: new Map(),
   }
   race.noNitro = s.items !== null
   s.unsub = opts.link.onMessage((d, from) => onPacket(s, d, from))
@@ -308,6 +311,7 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
       updateDraft(s)
       const c = s.items ? stepItemTick(s, controls, origin) : controls
       advance(race, TICK_MS, c)
+      if (s.items) rideRail(s)
       for (const p of s.peers.values()) resolveContact(p.opp, race.car, race.elapsed)
       if (race.finishTicks !== null) finishRace(s, race.finishTicks, origin + race.elapsed * TICK_MS)
     }
@@ -396,10 +400,39 @@ function stepItemTick(s: MatchSession, controls: Controls, origin: number): Cont
   s.warn = out.warn
   const now = origin + race.elapsed * TICK_MS
   for (const p of out.send) s.events.push({ data: encode(p), left: EVENT_REPEAT, next: now })
-  // 고양이: 방향은 자동 운전, 가속은 끝까지(브레이크 없음)
-  let c = out.cat ? { ...autopilot(race), throttle: 1, brake: 0, nitro: false } : controls
+  // 고양이: 레일(rideRail)이 차를 옮기므로 조작은 가속만
+  let c = out.cat ? { ...NO_CONTROLS, throttle: 1 } : controls
   if (out.invert) c = { ...c, steer: -c.steer, yaw: -c.yaw, airX: c.airX === undefined ? undefined : -c.airX }
   return c
+}
+
+/** 레일에 올라탈 때 중심선 옆 어긋남이 0으로 줄어드는 시간 (s) */
+const RAIL_EASE_SEC = 0.5
+
+/**
+ * 로봇고양이(2026-12-03): 굽이 제한 없이 코스 중심선을 따라 최고 속도(차 최고속도 × CAT_TOP)로 간다.
+ * 물리 한 틱 뒤에 차를 레일 위 자리로 옮기고 속도를 진행 방향으로 맞춘다. 끝나면 그 속도 그대로 물리로 돌아간다
+ */
+function rideRail(s: MatchSession): void {
+  const it = s.items!
+  const race = s.race
+  if (it.status.cat <= 0 || race.finishTicks !== null) { s.rail = null; return }
+  const body = race.car.body
+  const t = body.translation()
+  if (!s.rail) {
+    const d = arcLength(race.course)[race.progressIndex]
+    const p = railPose(race.course, d).pos
+    s.rail = { d, off: { x: t.x - p.x, y: t.y - p.y, z: t.z - p.z }, at: race.elapsed }
+  }
+  const speed = race.car.spec.top * CAT_TOP
+  s.rail.d += speed / TICK_HZ
+  const { pos, yaw } = railPose(race.course, s.rail.d)
+  const k = Math.max(0, 1 - (race.elapsed - s.rail.at) / (RAIL_EASE_SEC * TICK_HZ))
+  const o = s.rail.off
+  body.setTranslation({ x: pos.x + o.x * k, y: pos.y + o.y, z: pos.z + o.z * k }, true)
+  body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true)
+  body.setLinvel({ x: Math.sin(yaw) * speed, y: 0, z: Math.cos(yaw) * speed }, true)
+  body.setAngvel({ x: 0, y: 0, z: 0 }, true)
 }
 
 /** 아이템 이벤트를 EVENT_REPEAT번 되풀이해 보낸다(재전송 없는 길이라). 받는 쪽은 id로 중복을 버린다 */

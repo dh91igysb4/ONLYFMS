@@ -1,5 +1,7 @@
 import { beforeAll, expect, test } from 'vitest'
-import { NET_HZ, RACE_SECONDS, TICK_HZ, type CarId } from './constants.ts'
+import { CARS, NET_HZ, RACE_SECONDS, TICK_HZ, type CarId } from './constants.ts'
+import { arcLength } from './course/index.ts'
+import { CAT_TOP } from './items/constants.ts'
 import { flatCourse } from './course/testCourses.ts'
 import type { RacerReport } from './logic.ts'
 import { createMatch, disposeMatch, matchView, setMatchCar, setMatchPaint, stepMatch, type LinkLike, type MatchSession, type MatchView } from './match.ts'
@@ -407,4 +409,25 @@ test('item mode: X uses the second slot through the match; a booster kicks the c
   run([a, b], START + 1501, START + 1520, [{ ...GAS, item2: true }, GAS])
   expect(a.items!.slots.map((x) => x.item)).toEqual(['gear'])
   expect(snapshot(a.race).car.speed - v0).toBeGreaterThan(5)
+})
+
+test('item mode: robot cat rides the course at full speed through hairpins without leaving the road (2026-12-03)', () => {
+  const [la, lb] = links()
+  const base = { seats: 2, startAt: START, course: 'touge', car: 'bx300' as CarId, mode: 'item' as const, seed: 7 }
+  const a = createMatch(R, { ...base, mySeat: 0, link: la, report: () => {} })
+  const b = createMatch(R, { ...base, mySeat: 1, link: lb, report: () => {} })
+  run([a, b], START - COUNTDOWN_MS, START + 500, [NO_CONTROLS, NO_CONTROLS])
+  const arc = arcLength(a.race.course)
+  const d0 = arc[a.race.progressIndex]
+  a.items!.slots = [{ item: 'cat', uses: 1, gauge: 4 }]
+  run([a, b], START + 501, START + 4500, [{ ...NO_CONTROLS, item1: true }, NO_CONTROLS])
+  const top = CARS.bx300.top * CAT_TOP
+  const gone = arc[a.race.progressIndex] - d0
+  expect(gone).toBeGreaterThan(top * 3.5)
+  // 중심선에서 벗어나지 않았다
+  const c = a.race.course
+  const p = snapshot(a.race).car.pos
+  const q = c.centerline[a.race.progressIndex]
+  expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeLessThan(c.width[a.race.progressIndex] / 2)
+  expect(a.race.resetRequested).toBe(false)
 })
