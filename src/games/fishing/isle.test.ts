@@ -163,6 +163,14 @@ describe('내 섬 B: 자원 칸·구역·작업대 (설계 2026-11-26-my-isle-b 
   }
 })
 
+describe('철광 구역 (농장 설계 §6)', () => {
+  const ironZones = (id: 'crescent' | 'twin') => isleNodes(id).filter((n) => n.kind === 'iron').map((n) => n.zone).sort((a, b) => a - b)
+  it('초승달 둘째 철광은 4구역, 쌍둥이 만은 그대로', () => {
+    expect(ironZones('crescent')).toEqual([2, 4, 6])
+    expect(ironZones('twin')).toEqual([1, 4, 7])
+  })
+})
+
 describe('내 섬 구역·자원 칸 고정(세이브의 cleared·자원 칸 id가 가리키는 것이 바뀌면 안 된다)', () => {
   it('자원 칸 id·위치·구역과 구역 칸 수가 그대로', () => {
     for (const { id } of ISLE_LAYOUTS) {

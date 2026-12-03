@@ -423,7 +423,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(31)
+    expect(logic.version).toBe(32)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -2278,7 +2278,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(31)
+    expect(logic.version).toBe(32)
   })
 })
 
@@ -2445,6 +2445,17 @@ describe('내 섬 A단계(v22, 내 섬 설계 §5)', () => {
     expect(logic.migrate({ ...logic.init(), isle: { layout: 'zzz' } }, 22).isle).toBeNull()
     expect(logic.migrate({ ...logic.init(), isle: 'twin' }, 22).isle).toBeNull()
   })
+  it('migrate v31 → v32: 초승달 둘째 철광이 4구역으로 옮겨져도 자원 칸 id·치운 구역·가져간 기록은 그대로', () => {
+    const iron = isleNodes('crescent').filter((n) => n.kind === 'iron').sort((a, b) => a.zone - b.zone)
+    expect(iron[1].zone).toBe(4)
+    const old = { ...ISLE0, cleared: 4, gathered: { day: '2026-12-03', ids: ['c1', iron[1].id, 'zzz'] }, house: 1 }
+    const m = logic.migrate({ ...logic.init(), isle: old }, 31).isle!
+    expect(m.cleared).toBe(4)
+    expect(m.house).toBe(1)
+    // 모르는 id만 지워지고 옛 철광 id(c15)는 같은 번호 칸으로 남는다
+    expect(m.gathered).toEqual({ day: '2026-12-03', ids: ['c1', iron[1].id] })
+    expect(isleMap('crescent', 4).nodes?.map((n) => n.id)).toContain(iron[1].id)
+  })
   it('isle은 기본 지역이고 낚시터가 아니다: 던지기 거절', () => {
     expect(DEFAULT_AREAS).toContain('isle')
     expect(FISHING_AREAS.map((a) => a.id)).not.toContain('isle')
@@ -2536,8 +2547,8 @@ describe('내 섬 B단계 (v23, 설계 2026-11-26-my-isle-b §5.3)', () => {
 describe('내 섬 C단계 집 (v24, 설계 2026-11-26-my-isle-c §4.4)', () => {
   const isle = (over: Record<string, unknown> = {}) => ({ ...ISLE0, ...over }) as NonNullable<State['isle']>
   const rich = { wood: 999, stone: 999, iron: 999 }
-  it('build: 1단계 34,850G·나무30·돌20, 결과 house', () => {
-    const r = ok(play(fresh({ gold: 34850, isle: isle({ mats: { wood: 30, stone: 20, iron: 0 } }) }), { type: 'build', level: 1, price: 34850 }, ctx()))
+  it('build: 1단계 34,850G·나무20·돌12, 결과 house', () => {
+    const r = ok(play(fresh({ gold: 34850, isle: isle({ mats: { wood: 20, stone: 12, iron: 0 } }) }), { type: 'build', level: 1, price: 34850 }, ctx()))
     expect(r.state.isle!.house).toBe(1)
     expect(r.state.isle!.mats).toEqual({ wood: 0, stone: 0, iron: 0 })
     expect(r.state.gold).toBe(0)

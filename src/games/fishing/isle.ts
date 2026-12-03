@@ -21,7 +21,7 @@ const NODE_SPOTS: Readonly<Record<IsleLayoutId, readonly (readonly [number, numb
   crescent: [
     [16, 8, 'tree'], [14, 8, 'tree'], [34, 22, 'tree'], [18, 8, 'tree'], [17, 8, 'rock'], [9, 15, 'rock'], [18, 7, 'rock'],
     [30, 24, 'tree'], [29, 25, 'iron'], [31, 25, 'tree'], [28, 26, 'rock'], [19, 11, 'tree'], [18, 12, 'rock'],
-    [20, 14, 'tree'], [18, 17, 'iron'], [16, 18, 'tree'], [19, 13, 'iron'], [18, 14, 'tree'],
+    [20, 14, 'tree'], [14, 17, 'iron'], [16, 18, 'tree'], [19, 13, 'iron'], [18, 14, 'tree'],
   ],
   twin: [
     [23, 5, 'tree'], [25, 6, 'tree'], [13, 23, 'tree'], [35, 23, 'tree'], [26, 6, 'rock'], [15, 22, 'rock'], [36, 24, 'rock'],
