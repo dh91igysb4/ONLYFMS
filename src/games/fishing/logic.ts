@@ -15,7 +15,8 @@ import { econInvest } from './invest.ts'
 import { econRate } from '../economy.ts'
 import { migrateFarm, newFarm, type FarmState } from './farm/state.ts'
 import { buySeeds, harvestBed, plantBed, sellItems } from './farm/crops.ts'
-import type { CropId, ItemId } from './farm/data.ts'
+import { build as buildFacility, canBuild, facilityOf } from './farm/build.ts'
+import { FACILITIES, type CropId, type FacilityId, type ItemId } from './farm/data.ts'
 import { goalEvents } from './goalEvents.ts'
 import { ensureDaily, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
 import { achvScore, grantAchievements, hasTitle, migrateAchv, newAchv, titleText, type Achv } from './achievements.ts'
@@ -373,6 +374,8 @@ export type Action =
   | { type: 'farmHarvest'; bed: number }
   | { type: 'farmSell'; items: Partial<Record<ItemId, number>>; seen: number }
   | { type: 'farmBuySeeds'; crop: CropId; n: number }
+  // 농장 시설 짓기(v34): seen은 화면이 본 시설 JWD
+  | { type: 'farmBuild'; id: FacilityId; seen: number }
 // pending의 어종·크기는 `hook` 뒤에만 내보낸다. 다시 던져 어종을 고르는 것을 막는다.
 // buffs는 v11 서버부터 나간다: 옛 서버 응답에는 없으니 화면은 없으면 빈 목록으로 본다.
 // gold는 지갑 잔액(ctx.gold). v13까지는 세이브의 골드였고 화면은 그대로 view.gold를 읽는다.
@@ -1170,6 +1173,8 @@ function records(state: State): WorldRecord[] {
       const a = achvScore(state.achv)
       return a.count > 0 ? [{ key: 'achv', value: a.score, detail: `${a.count}단계` }] : []
     })(),
+    // 개인 농장(v34): 지은 시설이 있는 사람만
+    ...(state.farm && state.farm.built.length > 0 ? [{ key: 'farm_built', value: state.farm.built.length, detail: `${state.farm.built.length}/${FACILITIES.length}` }] : []),
   ]
 }
 
@@ -1208,6 +1213,16 @@ function farmAction(state: State, a: Record<string, unknown>, ctx: Ctx): Out {
       if ('error' in r) return r
       if (ctx.gold < r.cost) return { error: 'not_enough_gold' }
       return { state: { ...state, farm: r.farm }, gold: -r.cost }
+    }
+    case 'farmBuild': {
+      const f = FACILITIES.some((x) => x.id === a.id) ? facilityOf(a.id as FacilityId) : undefined
+      if (!f) return { error: 'bad_facility' }
+      const isle = state.isle
+      const c = canBuild(farm, isle, f.id, a.seen as number)
+      if ('error' in c) return c
+      if (ctx.gold < f.gold) return { error: 'not_enough_gold' }
+      const r = buildFacility(farm, isle, f.id)
+      return { state: { ...state, farm: r.farm, isle: r.isle }, gold: -f.gold }
     }
     default:
       return { error: 'bad_action' }
@@ -1287,7 +1302,8 @@ export const logic: WorldLogic<State, Action, View> = {
   //     세이브 형식도 31과 같다(농장 설계 2026-12-04-personal-farm-design.md §6)
   // 33: 개인 농장 밭·출하(세이브 farm, farmStart·farmPlant·farmHarvest·farmSell·farmBuySeeds, 판매는 baseGold). v32 세이브는 farm null.
   //     행동은 research.ts FARM_FLAGS.farm이 켜져야 동작(개인 농장 설계 2026-12-04-personal-farm-design.md)
-  version: 33,
+  // 34: 농장 시설 짓기(farmBuild: 시설 JWD는 지갑, 재료는 섬 mats, 밭 12·18칸은 plots 확장). 투자액에 지은 시설 합산, 기록 farm_built. 세이브 형식은 33과 같다
+  version: 34,
   wallet: true,
   init,
   migrate,
@@ -1791,6 +1807,7 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
     case 'farmHarvest':
     case 'farmSell':
     case 'farmBuySeeds':
+    case 'farmBuild':
       return farmAction(state, action, ctx)
     default:
       return { error: 'bad_action' }

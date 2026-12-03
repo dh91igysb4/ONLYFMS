@@ -1,8 +1,9 @@
 // 낚시 투자액(밸리 경제 설계 docs/superpowers/specs/2026-12-03-valley-economy-design.md §5.2).
-// 영구로 남는 것(장비·해금·섬 시설·도전과제)만 JWD로 더한다. 순수 모듈.
+// 영구로 남는 것(장비·해금·섬 시설·농장 시설·도전과제)만 JWD로 더한다. 순수 모듈.
 import { BAGS, CHALLENGES, RODS, TACKLES, UNLOCKS } from './data.ts'
 import { HOUSE_MAX, TOOL_IDS, clearCost, houseCost, toolCost, type Cost, type Mats } from './isleEcon.ts'
 import type { State } from './logic.ts'
+import { farmInvest } from './farm/build.ts'
 
 /**
  * 재료 하나의 JWD 환산(설계 §5.2는 "모으는 시간 × econRate(0)"). 섬 채집(logic.ts `gather`)은 칸마다 하루 한 번
@@ -40,5 +41,6 @@ export function econInvest(state: State): number {
     for (let n = 1; n <= Math.min(isle.house, HOUSE_MAX); n++) sum += costWorth(houseCost(n))
   }
   for (const c of CHALLENGES) if (state.challenges[c.id]?.done === true) sum += c.freeBonusPct * CHALLENGE_VALUE_PER_PCT
+  if (state.farm) sum += farmInvest(state.farm)
   return Math.max(0, Math.floor(sum))
 }
