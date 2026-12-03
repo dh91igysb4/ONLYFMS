@@ -133,9 +133,9 @@ select is((select count(*)::int from public.gold_ledger where user_id = :'f6'), 
   'f6: 점수 0·free=false·숨김·설정 0·설정 없음 → 지급 없음');
 select is((select count(*)::int from public.wallets where user_id = :'f6' and balance <> 0), 0, 'f6: 잔액 없음');
 
--- ---------------------------------------------------------------- f4: 사이트 하루 상한과 함께 (Review Focus 6)
--- 사이트 합계는 free·daily_prize만 센다(2026-11-25부터 낚시 world 제외): 상금으로 채운다(today에는 안 듦)
-select public._gold_move(:'f4', 30750, 'daily_prize', 'w1', 'g-other');
+-- ---------------------------------------------------------------- f4: 활동 한도와 함께 (Review Focus 6)
+-- 활동 한도(밸리 경제 개편): f4의 남은 한도를 100으로 둔다(37 → 50 → 13만 남음). 게임별 하루 상한은 그대로
+insert into public.wallets (user_id, allowance, allowance_at) values (:'f4', 100, now());
 set local role authenticated;
 set local request.jwt.claims = :'F4';
 insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count) values
@@ -150,14 +150,14 @@ insert into public.free_plays (client_id, user_id, game_id, logic_version, solve
 select is(public.my_wallet()->'today', '{"g-free":120}'::jsonb, 'f4 my_wallet.today: 37 + 50 + 33 = 120 (줄기 전)');
 reset role;
 select is((select row(delta, raw_delta)::text from public.gold_ledger where user_id = :'f4' and ref = '44444444-0000-0000-0000-000000000001'),
-  row(27::bigint, 37::bigint)::text, 'f4: 상한 뒤 37 → floor(27.75) = 27, raw_delta 37');
+  row(37::bigint, null::bigint)::text, 'f4: 한도 100 안의 37은 전액');
 select is((select row(delta, raw_delta)::text from public.gold_ledger where user_id = :'f4' and ref = '44444444-0000-0000-0000-000000000002'),
-  row(37::bigint, 50::bigint)::text, 'f4: 판당 50 → 37');
+  row(50::bigint, null::bigint)::text, 'f4: 판당 50 전액 (남은 한도 13)');
 select is((select row(delta, raw_delta)::text from public.gold_ledger where user_id = :'f4' and ref = '44444444-0000-0000-0000-000000000003'),
-  row(24::bigint, 33::bigint)::text, 'f4: 게임별 남은 몫 120 − 87 = 33(줄기 전으로 셈) → 24');
+  row(13::bigint, 33::bigint)::text, 'f4: 게임별 남은 몫 120 − 87 = 33 중 남은 한도 13만, raw_delta 33');
 select is((select count(*)::int from public.gold_ledger where user_id = :'f4' and ref = '44444444-0000-0000-0000-000000000004'), 0,
   'f4: 그다음 판은 장부 줄 없음');
-select is((select balance from public.wallets where user_id = :'f4'), (30750 + 27 + 37 + 24)::bigint, 'f4: 잔액');
+select is((select balance from public.wallets where user_id = :'f4'), 100::bigint, 'f4: 잔액 = 한도 100');
 
 -- ---------------------------------------------------------------- f6: 한 문장 여러 행 (행마다 트리거가 앞 행의 장부를 본다)
 set local role authenticated;

@@ -1,7 +1,6 @@
--- 지갑·골드 장부·사이트 하루 상한 (지갑 1단계 Task 1, 설계 §5)
+-- 지갑·골드 장부·활동 한도 (지갑 1단계 Task 1, 설계 §5)
 -- 장부·지갑 변경은 슈퍼유저(= Edge Function의 소유자 연결)로 _gold_move를 부른다.
--- 사이트 상한 경우마다 새 사용자(c1~c9)로 시작한다. cap 30,750 · rate 0.75 기준(2026-11-24 개정).
--- 2026-11-25부터 상한은 free에만 걸리고 world는 줄지 않으며 합계에도 들지 않는다(설계 2026-11-25-fishing-sell-decay).
+-- 한도 경우마다 새 사용자(c1~c9)로 시작한다. 새 지갑 첫 지급 한도 C = 8,180(2026-12-03 밸리 경제 개편).
 begin;
 select plan(104);
 
@@ -47,8 +46,8 @@ select has_function('public', 'my_wallet', 'has my_wallet');
 select has_function('public', 'user_wallet', array['text'], 'has user_wallet');
 select has_function('public', 'admin_gold_adjust', array['text', 'bigint', 'text'], 'has admin_gold_adjust');
 select has_function('public', 'admin_gold_ledger', array['integer'], 'has admin_gold_ledger');
-select ok(public._economy() @> '{"daily_soft_cap":30750,"soft_cap_rate":0.75,"daily_soft_cap_2":41000,"soft_cap_rate_2":0.5}'::jsonb,
-  '_economy: economy.ts 사본 상한 키 (2단 상한은 16_soft_cap_tier2, 상금·판돈·참가비는 18_settle_daily)');
+select ok(public._economy() @> '{"stake_max":41000,"fee_max":41000,"bank_days":3,"over_per_mille_world":500}'::jsonb,
+  '_economy: economy.ts 사본 키 (곡선·한도는 28_valley_allowance, 상금·판돈·참가비는 18_settle_daily)');
 
 -- ---------------------------------------------------------------- _gold_move 기본 (Review Focus 2)
 select is(public._gold_move(:'ua', 100, 'admin', 'r1', 'g-x', '메모'), 100::bigint, 'move: 지갑 없던 사람 +100 → 100');
@@ -90,67 +89,65 @@ select throws_ok($$insert into public.gold_ledger (user_id, delta, balance_after
   values ('00000000-0000-0000-0000-0000000000f1', 0, 1, 'free', 'x')$$, '23514', null, 'check: delta 0 거절');
 rollback to savepoint s_c4;
 
--- ---------------------------------------------------------------- 사이트 하루 상한 (Review Focus 6)
--- c1: free 20,000 → 20,000; free 20,000 → 17,687; world 100 → 100(줄지 않음); free 1 → 0
-select is(public._gold_move(:'c1', 20000, 'free', 'a', 'g1'), 20000::bigint, 'cap: free +20,000 다 들어감');
+-- ---------------------------------------------------------------- 활동 한도 (밸리 경제 개편: 사이트 하루 상한 대체, 상세는 28_valley_allowance)
+-- 새 지갑(allowance_at null)의 첫 지급은 C = 8,180까지 전액. free는 넘은 몫 0, world는 50%.
+-- c1: free 5,000 → 5,000; free 5,000 → 3,180; world 100 → 50(한도 0이라 넘은 몫 50%); free 1 → 0
+select is(public._gold_move(:'c1', 5000, 'free', 'a', 'g1'), 5000::bigint, 'cap: free +5,000 다 들어감');
 select is((select raw_delta from public.gold_ledger where user_id = :'c1' and ref = 'a'), null::bigint, 'cap: 안 줄면 raw_delta null');
-select is(public._gold_move(:'c1', 20000, 'free', 'b', 'g1'), 37687::bigint, 'cap: free +20,000 → 17,687 (10,750 + 6,937)');
+select is(public._gold_move(:'c1', 5000, 'free', 'b', 'g1'), 8180::bigint, 'cap: free +5,000 → 3,180 (남은 한도까지)');
 select is((select row(delta, raw_delta)::text from public.gold_ledger where user_id = :'c1' and ref = 'b'),
-  row(17687::bigint, 20000::bigint)::text, 'cap: 장부 delta 17,687 · raw_delta 20,000');
-select is(public._gold_move(:'c1', 100, 'world', 'c', 'g2'), 37787::bigint, 'cap: world +100 → 100 (낚시는 상한 밖)');
-select is(public._gold_move(:'c1', 1, 'free', 'd', 'g1'), 37787::bigint, 'cap: free +1 → floor(0.75) = 0, 잔액 그대로');
+  row(3180::bigint, 5000::bigint)::text, 'cap: 장부 delta 3,180 · raw_delta 5,000');
+select is(public._gold_move(:'c1', 100, 'world', 'c', 'g2'), 8230::bigint, 'cap: 한도 0에서 world +100 → 50');
+select is(public._gold_move(:'c1', 1, 'free', 'd', 'g1'), 8230::bigint, 'cap: 한도 0에서 free +1 → 0, 잔액 그대로');
 select is((select count(*)::int from public.gold_ledger where user_id = :'c1' and ref = 'd'), 0, 'cap: got 0 → 장부 줄 없음');
 
--- c2: 지출은 합계를 줄이지 않는다
-select is(public._gold_move(:'c2', 30000, 'free', 'a', 'g1'), 30000::bigint, 'cap: free +30,000');
-select is(public._gold_move(:'c2', -10000, 'world', 'b'), 20000::bigint, 'cap: world −10,000');
-select is(public._gold_move(:'c2', 1000, 'free', 'c', 'g1'), 20937::bigint, 'cap: free +1,000 → 937 (지출은 합계를 줄이지 않음)');
+-- c2: 지출은 한도를 되돌리지 않는다
+select is(public._gold_move(:'c2', 8000, 'free', 'a', 'g1'), 8000::bigint, 'cap: free +8,000');
+select is(public._gold_move(:'c2', -3000, 'world', 'b'), 5000::bigint, 'cap: world −3,000');
+select is(public._gold_move(:'c2', 1000, 'free', 'c', 'g1'), 5180::bigint, 'cap: free +1,000 → 180 (지출은 한도를 되돌리지 않음)');
 
--- c3: daily_prize는 세되 줄이지 않는다
-select is(public._gold_move(:'c3', 30000, 'free', 'a', 'g1'), 30000::bigint, 'cap: free +30,000');
-select is(public._gold_move(:'c3', 6150, 'daily_prize', 'k1', 'g1'), 36150::bigint, 'cap: daily_prize +6,150 그대로');
+-- c3: daily_prize는 한도와 무관하다
+select is(public._gold_move(:'c3', 8000, 'free', 'a', 'g1'), 8000::bigint, 'cap: free +8,000');
+select is(public._gold_move(:'c3', 6150, 'daily_prize', 'k1', 'g1'), 14150::bigint, 'cap: daily_prize +6,150 그대로');
 select is((select raw_delta from public.gold_ledger where user_id = :'c3' and ref = 'k1'), null::bigint, 'cap: daily_prize raw_delta null');
-select is(public._gold_move(:'c3', 100, 'free', 'b', 'g1'), 36225::bigint, 'cap: 상금 뒤 free +100 → 75 (상금도 합계에 듦)');
+select is(public._gold_move(:'c3', 200, 'free', 'b', 'g1'), 14330::bigint, 'cap: 상금은 한도를 쓰지 않는다 → free +200 중 180');
 
--- c4: migrate·admin·duel_payout·contest_prize는 세지 않는다
+-- c4: migrate·admin·duel_payout·contest_prize는 한도를 쓰지 않는다
 select is(public._gold_move(:'c4', 100000, 'migrate', 'fishing', 'fishing'), 100000::bigint, 'cap: migrate 그대로');
 select is(public._gold_move(:'c4', 100000, 'admin', 'x1'), 200000::bigint, 'cap: admin 그대로');
 select is(public._gold_move(:'c4', 50000, 'duel_payout', 'm1', 'g1'), 250000::bigint, 'cap: duel_payout 그대로');
 select is(public._gold_move(:'c4', 50000, 'contest_prize', 'k1'), 300000::bigint, 'cap: contest_prize 그대로');
 select is(public._gold_move(:'c4', 100, 'free', 'a', 'g1'), 300100::bigint, 'cap: 옮기는 돈 뒤 free +100 → 100');
 
--- c5: 합계가 넘은 상태에서도 옮기는 돈은 줄이지 않는다
-select is(public._gold_move(:'c5', 40000, 'free', 'a', 'g1'), 37687::bigint, 'cap: free +40,000 → 37,687');
-select is(public._gold_move(:'c5', 500, 'duel_refund', 'm1'), 38187::bigint, 'cap: duel_refund 그대로');
-select is(public._gold_move(:'c5', 500, 'contest_refund', 'k1'), 38687::bigint, 'cap: contest_refund 그대로');
-select is(public._gold_move(:'c5', 500, 'duel_payout', 'm2'), 39187::bigint, 'cap: duel_payout 그대로');
+-- c5: 한도를 다 쓴 뒤에도 옮기는 돈은 줄이지 않는다
+select is(public._gold_move(:'c5', 40000, 'free', 'a', 'g1'), 8180::bigint, 'cap: free +40,000 → 8,180');
+select is(public._gold_move(:'c5', 500, 'duel_refund', 'm1'), 8680::bigint, 'cap: duel_refund 그대로');
+select is(public._gold_move(:'c5', 500, 'contest_refund', 'k1'), 9180::bigint, 'cap: contest_refund 그대로');
+select is(public._gold_move(:'c5', 500, 'duel_payout', 'm2'), 9680::bigint, 'cap: duel_payout 그대로');
 
--- c6·c7: KST 자정 경계
-insert into public.gold_ledger (user_id, delta, balance_after, reason, ref, game_id, created_at) values
-  (:'c6', 30750, 30750, 'free', 'old', 'g1',
-   ((date_trunc('day', now() at time zone 'Asia/Seoul')) at time zone 'Asia/Seoul') - interval '1 second'),
-  (:'c7', 30750, 30750, 'free', 'old', 'g1',
-   ((date_trunc('day', now() at time zone 'Asia/Seoul')) at time zone 'Asia/Seoul'));
-select is(public._gold_move(:'c6', 100, 'free', 'a', 'g1'), 100::bigint, 'cap: 어제(KST 0시 − 1초) 줄은 세지 않음');
-select is(public._gold_move(:'c7', 100, 'free', 'a', 'g1'), 75::bigint, 'cap: 오늘 KST 0시 정각 줄은 셈');
+-- c6·c7: 시간이 지나면 충전된다 (C × 지난 시간 / 하루)
+insert into public.wallets (user_id, allowance, allowance_at) values
+  (:'c6', 0, now() - interval '1 day'), (:'c7', 0, now() - interval '12 hours');
+select is(public._gold_move(:'c6', 10000, 'free', 'a', 'g1'), 8180::bigint, 'cap: 하루 전 → C 8,180 충전');
+select is(public._gold_move(:'c7', 10000, 'free', 'a', 'g1'), 4090::bigint, 'cap: 12시간 전 → 4,090 충전');
 
--- c8: 중복은 상한 계산보다 먼저
+-- c8: 중복은 한도 계산보다 먼저
 select is(public._gold_move(:'c8', 1000, 'free', 'a', 'g1'), 1000::bigint, 'dup: free +1,000');
 select is(public._gold_move(:'c8', 5000, 'free', 'a', 'g1'), 1000::bigint, 'dup: 같은 ref 금액 바꿔도 무시');
 select is((select count(*)::int from public.gold_ledger where user_id = :'c8'), 1, 'dup: 장부 1줄');
 
--- 잠금 순서: 지갑을 잠근 뒤 합계를 읽는다 (동시성 자체는 world 함수 테스트의 두 게임 동시 요청이 확인)
+-- 잠금 순서: 지갑을 잠근 뒤 한도를 읽는다 (동시성 자체는 world 함수 테스트의 두 게임 동시 요청이 확인)
 select ok(position('public._wallet_lock(' in pg_get_functiondef('public._gold_move(uuid,bigint,text,text,text,text)'::regprocedure))
-        < position('public._earned_today(' in pg_get_functiondef('public._gold_move(uuid,bigint,text,text,text,text)'::regprocedure))
+        < position('public._allowance_now(' in pg_get_functiondef('public._gold_move(uuid,bigint,text,text,text,text)'::regprocedure))
       and position('public._wallet_lock(' in pg_get_functiondef('public._gold_move(uuid,bigint,text,text,text,text)'::regprocedure)) > 0,
-  'cap: _wallet_lock이 합계(_earned_today)보다 먼저');
+  'cap: _wallet_lock이 한도(_allowance_now)보다 먼저');
 
 -- c9: my_wallet earned_today·today (어제 줄과 world 줄 today에서 빠짐)
 insert into public.gold_ledger (user_id, delta, balance_after, reason, ref, game_id, created_at) values
   (:'c9', 999, 999, 'free', 'yday', 'g1', now() - interval '1 day');
-select public._gold_move(:'c9', 20000, 'free', 'a', 'g1');
-select public._gold_move(:'c9', 20000, 'free', 'b', 'g1');
+select public._gold_move(:'c9', 5000, 'free', 'a', 'g1');
 select public._gold_move(:'c9', 300, 'free', 'c', 'g2');
+select public._gold_move(:'c9', 5000, 'free', 'b', 'g1');
 select public._gold_move(:'c9', 500, 'world', 'd', 'g3');
 
 -- ---------------------------------------------------------------- 권한·읽기 (승인 사용자 A)
@@ -183,15 +180,15 @@ select throws_ok($$select * from public.admin_gold_ledger(5)$$, 'P0001', 'forbid
 
 -- c9 본인
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000c9","role":"authenticated"}';
-select is(public.my_wallet()->'today', '{"g1":40000,"g2":300}'::jsonb, 'my_wallet.today: 오늘 free 게임별 줄기 전 합계 (어제·world 제외)');
-select is((public.my_wallet()->>'earned_today')::bigint, 37912::bigint,
+select is(public.my_wallet()->'today', '{"g1":10000,"g2":300}'::jsonb, 'my_wallet.today: 오늘 free 게임별 줄기 전 합계 (어제·world 제외)');
+select is((public.my_wallet()->>'earned_today')::bigint, 8180::bigint,
   'my_wallet.earned_today: 실제 들어간 free 수입 합계 (world 제외)');
 select is((public.my_wallet()->>'balance')::bigint, (select balance from public.wallets where user_id = auth.uid()), 'my_wallet.balance');
 
 -- c1 본인: today는 raw 기준 40,001이 아니라 장부에 남은 줄 기준 40,000
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated"}';
-select is(public.my_wallet()->'today', '{"g1":40000}'::jsonb, 'my_wallet.today: c1 free 40,000');
-select is((public.my_wallet()->>'earned_today')::bigint, 37687::bigint, 'my_wallet.earned_today: c1 37,687 (world 제외)');
+select is(public.my_wallet()->'today', '{"g1":10000}'::jsonb, 'my_wallet.today: c1 free 10,000');
+select is((public.my_wallet()->>'earned_today')::bigint, 8180::bigint, 'my_wallet.earned_today: c1 8,180 (world 제외)');
 
 -- ---------------------------------------------------------------- 대기 사용자
 set local request.jwt.claims = :'PU';

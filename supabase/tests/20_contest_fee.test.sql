@@ -477,7 +477,7 @@ insert into public.contest_items (id, contest_id, position, game_id) values
 insert into public.attempts (item_id, user_id, state, logic_version, finished, score, action_count) values
   ('00000000-0000-0000-0000-00000000fe01', :'f1', '{}', 1, true, 9, 1);
 select is((select string_agg(reason || ':' || amount, ',') from public._contest_payouts('00000000-0000-0000-0000-00000000fd01')),
-  'daily_prize:6150', '데일리는 서버 상금(daily_prize)만, 참가비 분배와 섞이지 않는다');
+  'daily_prize:12300', '데일리는 서버 상금(daily_prize)만, 참가비 분배와 섞이지 않는다');
 
 select * from finish();
 rollback;

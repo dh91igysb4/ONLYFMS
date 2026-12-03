@@ -77,7 +77,7 @@ insert into public.attempts (item_id, user_id, state, logic_version, finished, s
   ('00000000-0000-0000-0000-00000000e006', :'d2', '{}', 1, true, 9, 1),
   ('00000000-0000-0000-0000-00000000e007', :'d2', '{}', 1, true, 9, 1);
 
--- d1은 오늘 이미 사이트 상한을 넘었다: free +100,000 → 68,791 들어감(75%·50%, 2026-11-25부터 world는 상한 밖이라 free로)
+-- d1은 오늘 이미 활동 한도를 다 썼다: free +100,000 → 첫 한도 C 8,180만 들어감
 select public._gold_move(:'d1', 100000, 'free', 'sd-world', 'g-other');
 -- d2의 4일 전 상금 줄(prizes에서 빠져야 한다)
 insert into public.gold_ledger (user_id, delta, balance_after, reason, ref, game_id, note, created_at)
@@ -91,7 +91,7 @@ select has_function('public', '_contest_payouts', array['uuid'], 'has _contest_p
 select has_function('public', 'settle_due', 'has settle_due');
 select has_function('public', 'contest_prizes', array['uuid'], 'has contest_prizes');
 select has_function('public', 'user_prize_total', array['text'], 'has user_prize_total');
-select is(public._economy() -> 'daily_prizes', '[6150, 5120, 4100, 3070, 2460, 2050]'::jsonb, '_economy daily_prizes');
+select is(public._economy() -> 'daily_prizes', '[12300, 10240, 8200, 6140, 4920, 4100]'::jsonb, '_economy daily_prizes');
 select ok(position('for no key update skip locked' in pg_get_functiondef('public.settle_due()'::regprocedure)) > 0,
   'settle_due: for no key update skip locked (다른 정산이 잡은 대회는 건너뛴다)');
 select ok(position('order by p.user_id' in pg_get_functiondef('public._settle_contests(uuid[])'::regprocedure)) > 0,
@@ -112,16 +112,16 @@ reset role;
 -- ---------------------------------------------------------------- _contest_payouts (계산만)
 select results_eq(
   $$select user_id, amount, reason, game_id, note from public._contest_payouts('00000000-0000-0000-0000-000000000d01')$$,
-  $$values ('00000000-0000-0000-0000-0000000005d1'::uuid, 6150::bigint, 'daily_prize'::text, 'g-daily'::text, '1등'::text),
-           ('00000000-0000-0000-0000-0000000005d2'::uuid, 5120::bigint, 'daily_prize'::text, 'g-daily'::text, '2등'::text),
-           ('00000000-0000-0000-0000-0000000005d3'::uuid, 4100::bigint, 'daily_prize'::text, 'g-daily'::text, '3등'::text),
-           ('00000000-0000-0000-0000-0000000005d4'::uuid, 3070::bigint, 'daily_prize'::text, 'g-daily'::text, '4등'::text),
-           ('00000000-0000-0000-0000-0000000005d5'::uuid, 2460::bigint, 'daily_prize'::text, 'g-daily'::text, '5등'::text),
-           ('00000000-0000-0000-0000-0000000005d7'::uuid, 2050::bigint, 'daily_prize'::text, 'g-daily'::text, '6등'::text),
-           ('00000000-0000-0000-0000-0000000005d8'::uuid, 2050::bigint, 'daily_prize'::text, 'g-daily'::text, '7등'::text)$$,
-  'k1: 행동 0(열기만)·대기 사용자 빼고 다시 센 등수, 7등도 2,050');
+  $$values ('00000000-0000-0000-0000-0000000005d1'::uuid, 12300::bigint, 'daily_prize'::text, 'g-daily'::text, '1등'::text),
+           ('00000000-0000-0000-0000-0000000005d2'::uuid, 10240::bigint, 'daily_prize'::text, 'g-daily'::text, '2등'::text),
+           ('00000000-0000-0000-0000-0000000005d3'::uuid, 8200::bigint, 'daily_prize'::text, 'g-daily'::text, '3등'::text),
+           ('00000000-0000-0000-0000-0000000005d4'::uuid, 6140::bigint, 'daily_prize'::text, 'g-daily'::text, '4등'::text),
+           ('00000000-0000-0000-0000-0000000005d5'::uuid, 4920::bigint, 'daily_prize'::text, 'g-daily'::text, '5등'::text),
+           ('00000000-0000-0000-0000-0000000005d7'::uuid, 4100::bigint, 'daily_prize'::text, 'g-daily'::text, '6등'::text),
+           ('00000000-0000-0000-0000-0000000005d8'::uuid, 4100::bigint, 'daily_prize'::text, 'g-daily'::text, '7등'::text)$$,
+  'k1: 행동 0(열기만)·대기 사용자 빼고 다시 센 등수, 7등도 4,100');
 select results_eq($$select amount, note from public._contest_payouts('00000000-0000-0000-0000-000000000d02')$$,
-  $$values (6150::bigint, '1등'::text)$$, 'k2: 혼자 해도 1등 상금');
+  $$values (12300::bigint, '1등'::text)$$, 'k2: 혼자 해도 1등 상금');
 select is((select count(*)::int from public._contest_payouts(:'k3')), 0, 'k3: 숨김 게임 데일리는 상금 없음');
 select is((select count(*)::int from public._contest_payouts(:'k4')), 0, 'k4: 친선 대회는 3단계에서 지급 없음');
 select is((select count(*)::int from public._contest_payouts(:'k7')), 0, 'k7: 취소된 대회는 지급 없음');
@@ -129,11 +129,11 @@ select is((select count(*)::int from public._contest_payouts(:'k7')), 0, 'k7: �
 -- ---------------------------------------------------------------- my_wallet()이 정산한다
 set local role authenticated;
 set local request.jwt.claims = :'D2';
-select is((public.my_wallet() ->> 'balance')::bigint, 5120::bigint, 'd2: my_wallet()이 처음에 정산 → 5,120 (장부를 직접 넣은 옛 줄은 잔액에 없음)');
+select is((public.my_wallet() ->> 'balance')::bigint, 10240::bigint, 'd2: my_wallet()이 처음에 정산 → 10,240 (장부를 직접 넣은 옛 줄은 잔액에 없음)');
 select is(jsonb_array_length(public.my_wallet() -> 'prizes'), 1, 'd2 prizes: 4일 전 상금은 빠지고 하나');
 select is((public.my_wallet() -> 'prizes' -> 0) - 'id' - 'at',
-  jsonb_build_object('reason', 'daily_prize', 'contest_id', :'k1', 'game_id', 'g-daily', 'amount', 5120, 'note', '2등'),
-  'd2 prizes[0]: k1 2등 5,120');
+  jsonb_build_object('reason', 'daily_prize', 'contest_id', :'k1', 'game_id', 'g-daily', 'amount', 10240, 'note', '2등'),
+  'd2 prizes[0]: k1 2등 10,240');
 reset role;
 
 select is((select count(*)::int from public.gold_ledger where reason = 'daily_prize' and ref = :'k1'), 7, 'k1: 장부 7줄');
@@ -146,12 +146,12 @@ select is((select settled_at from public.contests where id = :'k5'), null::times
 select is((select balance from public.wallets where user_id = :'d6'), null::bigint, 'd6(열기만): 지갑도 없음');
 select is((select balance from public.wallets where user_id = :'dp'), null::bigint, '대기 사용자: 지급 없음');
 
--- 상한과의 관계: 이미 상한을 넘은 d1도 상금 전액, raw_delta null
+-- 상한과의 관계: 이미 한도를 다 쓴 d1도 상금 전액, raw_delta null
 select is((select row(delta, raw_delta)::text from public.gold_ledger where user_id = :'d1' and reason = 'daily_prize' and ref = :'k1'),
-  row(6150::bigint, null::bigint)::text, 'd1: 상한을 넘은 날에도 상금 전액(raw_delta null)');
-select is((select balance from public.wallets where user_id = :'d1'), (68791 + 6150 * 2)::bigint, 'd1: 68,791 + 6,150 × 2');
-select is(public._gold_move(:'d1', 100, 'free', 'sd-free', 'g-daily'), (68791 + 12300 + 50)::bigint,
-  'd1: 상금 뒤 free 100 → 50 (상금이 합계에 들어감, 50% 구간)');
+  row(12300::bigint, null::bigint)::text, 'd1: 한도를 다 쓴 날에도 상금 전액(raw_delta null)');
+select is((select balance from public.wallets where user_id = :'d1'), (8180 + 12300 * 2)::bigint, 'd1: 8,180 + 12,300 × 2');
+select is(public._gold_move(:'d1', 100, 'free', 'sd-free', 'g-daily'), (8180 + 12300 * 2)::bigint,
+  'd1: 상금 뒤 free 100 → 0 (상금은 한도를 쓰지 않고, 한도 8,180은 이미 소진)');
 
 -- ---------------------------------------------------------------- 두 번째 정산·되돌린 뒤 다시
 set local role authenticated;
@@ -165,7 +165,7 @@ select is(public.settle_due(), 2, 'settled_at을 지우면 다시 잡지만');
 reset role;
 select is((select count(*)::int from public.gold_ledger where reason = 'daily_prize' and ref in (:'k1', :'k2')), 8,
   '장부는 그대로 8줄(unique)');
-select is((select balance from public.wallets where user_id = :'d2'), 5120::bigint, 'd2 잔액 그대로');
+select is((select balance from public.wallets where user_id = :'d2'), 10240::bigint, 'd2 잔액 그대로');
 
 set local role authenticated;
 set local request.jwt.claims = :'DP';
@@ -177,8 +177,8 @@ set local role authenticated;
 set local request.jwt.claims = :'D3';
 select is((select count(*)::int from public.contest_prizes(:'k1')), 7, 'contest_prizes(k1): 7줄');
 select is((select row(handle, amount, note)::text from public.contest_prizes(:'k1') limit 1),
-  row('sdone'::citext, 6150::bigint, '1등'::text)::text, 'contest_prizes: 금액 큰 순, handle 포함');
-select is(public.user_prize_total('SDONE '), 12300::bigint, 'user_prize_total: d1 데일리 상금 누적');
+  row('sdone'::citext, 12300::bigint, '1등'::text)::text, 'contest_prizes: 금액 큰 순, handle 포함');
+select is(public.user_prize_total('SDONE '), 24600::bigint, 'user_prize_total: d1 데일리 상금 누적');
 select is(public.user_prize_total('sdpend'), null::bigint, 'user_prize_total: 대기 대상 null');
 select is(public.user_prize_total('nobody-x'), null::bigint, 'user_prize_total: 없는 대상 null');
 reset role;
@@ -245,7 +245,7 @@ insert into public.contests (id, kind, title, visibility, starts_at, ends_at, da
   ('00000000-0000-0000-0000-000000000d09', 'daily', 'fail', 'public', now() - interval '2 days', now() - interval '1 day', 'g-daily:2000-01-09');
 set local role authenticated;
 set local request.jwt.claims = :'D2';
-select is((public.my_wallet() ->> 'balance')::bigint, 5121::bigint, '정산이 오류를 내도 my_wallet은 잔액을 돌려준다');
+select is((public.my_wallet() ->> 'balance')::bigint, 10241::bigint, '정산이 오류를 내도 my_wallet은 잔액을 돌려준다');
 reset role;
 select is((select settled_at from public.contests where id = '00000000-0000-0000-0000-000000000d09'), null::timestamptz,
   '실패한 정산은 되돌려져 다음에 다시 시도된다');
