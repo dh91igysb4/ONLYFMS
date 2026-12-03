@@ -1,11 +1,11 @@
 // 낚시 경제 고정 검사. 데이터·가격이 바뀌어 진행 속도가 목표에서 벗어나면 실패한다.
 // 목표(사용자 결정 2026-11-25, 설계 2026-11-25-fishing-sell-decay-design.md): 하루 1시간 하는 사람이 낚시 장비·해금을 다 사는 데 약 30일(지금 기록은 지역 가격 보정 v27 뒤 약 24일).
-// 밸리 경제 개편(설계 2026-12-03-valley-economy-design.md §2 실패 조건 1, §8.2)부터 수입이 활동 한도를 받는다. 한도 기준 기록은 맨 아래 describe.
+// 밸리 경제 개편(설계 2026-12-03-valley-economy-design.md §2 실패 조건 1, §8.2)부터 수입이 활동 한도를 받는다. 한도 기준 기록은 느려서 pace.gate.test.ts(npm run test:gate)에 있다.
 // 낚시 수입은 사이트 하루 상한을 받지 않고, 판매 마릿수 감쇠(SELL_DECAY: 하루 150마리 100% → 150마리 50% → 150마리 20% → 5%)를 받는다.
 // 기존 장비·해금 13개는 그대로, 그 뒤 품목은 장비 ×1.6·지역 해금 ×2.2(갯벌 제외)로 올렸다.
 // 기록 값(하루 1·2·3·5·10시간 = 24.3 / 17.2 / 16.0 / 14.8 / 12.2일, 한도 없음)은 econSim 가정(성공률 80%, 사면 바로 산다)에 기댄다.
 import { describe, expect, it } from 'vitest'
-import { ECON_CALIBRATION, REF } from '../economy.ts'
+import { REF } from '../economy.ts'
 import { AREAS, BAGS, CHALLENGES, DEFAULT_AREAS, RODS, SELL_DECAY, SPECIES, TACKLES, UNLOCKS, type AreaId, type TackleId } from './data.ts'
 import { BUY_ORDER, buffsAt, decayedIncome, hourlyIncome, openFraction, simulate, totalSinks } from './econSim.ts'
 import { decayedSale, sellPrice } from './logic.ts'
@@ -265,44 +265,5 @@ describe('도전과제 보너스 = 낚시 수입 곡선 (로그 정규화)', () 
     expect(pctOf('cave')).toBeGreaterThan(pctOf('lake'))
     expect(pctOf('wreck')).toBeGreaterThan(pctOf('summit'))
     expect(pctOf('village') + pctOf('river') + pctOf('forest')).toBe(60)
-  })
-})
-
-// ---------------------------------------------------------------- 활동 한도 기준 진행 속도 (밸리 경제 개편 설계 §2 실패 조건 1, §8.2)
-// 실제 플레이어의 수입 ≈ 시뮬레이션 × ECON_CALIBRATION(한도 곡선이 실측 수입에 맞춰져 있다)이라 "실측 모형"은 incomeScale = ECON_CALIBRATION이다.
-// 하루 1시간 하는 사람은 한도에 거의 걸리지 않아야 한다: 실측 모형 한도 있음 ≤ 한도 없음 × 1.05.
-// 이상 모형(incomeScale 1)은 곡선의 기준(econSim 그대로)이라 한도가 더 자주 걸린다. 오래 하는 사람은 한도가 의도대로 늦춘다.
-describe('활동 한도 기준 하루 여러 시간 (기록, ±5%)', () => {
-  const HOURS = [1, 2, 3, 5, 10] as const
-  const memo = new Map<string, number>()
-  const days = (h: number, scale: number, allowance: boolean) => {
-    const key = `${h}|${scale}|${allowance}`
-    if (!memo.has(key)) memo.set(key, simulate(BUY_ORDER, { hoursPerDay: h, incomeScale: scale, ...(allowance ? { allowance: true as const } : {}) }).at(-1)!.atDay)
-    return memo.get(key)!
-  }
-  const near = (v: number, want: number) => expect(Math.abs(v - want) / want, `${v} vs ${want}`).toBeLessThan(0.05)
-
-  it('이상 모형 + 한도: 하루 1·2·3·5·10시간 = 28.3 / 23.0 / 21.4 / 20.4 / 18.1일', () => {
-    const want = [28.3, 23.0, 21.44, 20.35, 18.08]
-    HOURS.forEach((h, i) => near(days(h, 1, true), want[i]))
-  })
-  it('실측 모형 + 한도: 하루 1·2·3·5·10시간 = 37.6 / 29.6 / 28.3 / 27.1 / 25.0일', () => {
-    const want = [37.55, 29.57, 28.28, 27.12, 25.01]
-    HOURS.forEach((h, i) => near(days(h, ECON_CALIBRATION, true), want[i]))
-  })
-  it('실측 모형 + 한도 없음: 하루 1·2·3·5·10시간 = 37.3 / 26.4 / 24.4 / 23.0 / 19.1일 (비교 기준)', () => {
-    const want = [37.33, 26.37, 24.41, 23.0, 19.12]
-    HOURS.forEach((h, i) => near(days(h, ECON_CALIBRATION, false), want[i]))
-  })
-  it('실측 모형 하루 1시간: 한도 있음 완료일 ≤ 한도 없음 × 1.05 (실패 조건 1)', () => {
-    expect(days(1, ECON_CALIBRATION, true)).toBeLessThanOrEqual(days(1, ECON_CALIBRATION, false) * 1.05)
-  })
-  it('2시간 이상은 한도가 늦춘다(의도), 그래도 하루 1시간보다는 빨리 끝난다', () => {
-    for (const scale of [1, ECON_CALIBRATION]) {
-      for (const h of [2, 3, 5, 10]) {
-        expect(days(h, scale, true), `${h}h scale ${scale}`).toBeGreaterThan(days(h, scale, false))
-        expect(days(h, scale, true), `${h}h scale ${scale}`).toBeLessThanOrEqual(days(1, scale, true))
-      }
-    }
   })
 })

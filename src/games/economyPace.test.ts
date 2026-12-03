@@ -7,6 +7,7 @@ import { applyAllowance, econRate, freeGold } from './economy.ts'
 import { games } from './index.ts'
 import { manifest as ballRun } from './ball-run/manifest.ts'
 
+// ball-run/gold.test.ts의 AVG_SCORE·INTERVAL_SEC와 같은 값을 베낀 것이다(그 파일이 내보내지 않는다). 거기서 바뀌면 여기도 맞춘다.
 const AVG_SCORE = 79.647
 const INTERVAL_SEC = 20.7
 
