@@ -1,20 +1,33 @@
-// 사이트 하루 상한 모양 검사 (지갑 설계 §4.1, §5.6).
-// 2026-11-25부터 사이트 하루 상한은 미니게임(reason free) 수입에만 걸린다. 낚시 수입은 판매 마릿수 감쇠를 받고
-// 진행 속도는 fishing/gold.test.ts가 econSim으로 잰다(설계 2026-11-25-fishing-sell-decay-design.md).
+// 활동 한도 기준 진행 속도 검사 (밸리 경제 개편 설계 2026-12-03-valley-economy-design.md §8.2).
+// 옛 사이트 하루 상한(softCap)은 없어지고 모든 수입이 활동 한도(allowance)를 받는다. 낚시 진행 날짜는 fishing/gold.test.ts가 econSim으로 잰다.
+// 미니게임만 하루 1시간 하면 그날 충전량(econRate(0))의 ±20%를 번다: 대표 게임 ball-run의 실측 기준
+// (운영 DB 2026-12-03, 간격 중앙값 20.7초, 평균 79.647점; ball-run/gold.test.ts와 같은 값).
 import { describe, expect, it } from 'vitest'
-import { DAILY_SOFT_CAP, DAILY_SOFT_CAP_2, FREE_DAILY_CAP, SOFT_CAP_RATE, SOFT_CAP_RATE_2, SOFT_CAP_TIERS } from './economy.ts'
+import { applyAllowance, econRate, freeGold } from './economy.ts'
 import { games } from './index.ts'
+import { manifest as ballRun } from './ball-run/manifest.ts'
 
-describe('상한 표', () => {
-  it('SOFT_CAP_TIERS = [30,750 다] → [41,000까지 75%] → [그 위 50%]', () => {
-    expect(SOFT_CAP_TIERS).toEqual([
-      [DAILY_SOFT_CAP, 1],
-      [DAILY_SOFT_CAP_2, SOFT_CAP_RATE],
-      [Infinity, SOFT_CAP_RATE_2],
-    ])
+const AVG_SCORE = 79.647
+const INTERVAL_SEC = 20.7
+
+describe('활동 한도 기준 미니게임 하루 1시간', () => {
+  it('미니게임만 하루 1시간 = 그날 충전량 ±20% (한도는 첫 판부터 하루치 econRate(0))', () => {
+    let allowance = econRate(0)
+    let total = 0
+    const plays = Math.floor(3600 / INTERVAL_SEC)
+    for (let i = 0; i < plays; i++) {
+      const r = freeGold(AVG_SCORE, ballRun.gold, 0, allowance, i === 0 ? null : INTERVAL_SEC)
+      total += r.got
+      allowance -= r.got
+    }
+    const ref = econRate(0)
+    expect(Math.abs(total - ref) / ref, `${total} vs ${ref}`).toBeLessThanOrEqual(0.2)
   })
-  it('미니게임 게임별 하루 상한을 다 채워도 사이트 상한 첫 구간 안이다(상한은 안전망)', () => {
-    const free = games.filter((g) => g.manifest.gold).length
-    expect(free * FREE_DAILY_CAP).toBeLessThan(DAILY_SOFT_CAP)
+  it('미니게임은 한도를 넘은 몫을 받지 못한다(world는 절반)', () => {
+    expect(applyAllowance(1000, 400, 'free')).toEqual({ got: 400, allowance: 0 })
+    expect(applyAllowance(1000, 400, 'world')).toEqual({ got: 700, allowance: 0 })
+  })
+  it('지급하는 미니게임 판당 상한은 하루 충전량보다 훨씬 작다(한 판으로 한도를 다 채우지 못한다)', () => {
+    for (const g of games) if (g.manifest.gold) expect(g.manifest.gold.playCap, g.manifest.id).toBeLessThan(econRate(0))
   })
 })
