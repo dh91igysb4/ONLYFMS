@@ -1,7 +1,11 @@
 // 게임패드(2026-12-03): 표준 배치(Xbox·PS·스위치 프로 등 브라우저 "standard" 매핑)를 차 조작으로 바꾼다.
 import { afterEach, expect, test, vi } from 'vitest'
 import { NO_CONTROLS } from './physics/controls.ts'
-import { PAD, PAD_DEAD, mergeControls, padControls, padEdges, readPad, type PadInput } from './pad.ts'
+import { PAD, PAD_DEAD, mergeControls, padControls as padControlsWith, padEdges as padEdgesWith, readPad, type PadInput } from './pad.ts'
+import { DEFAULT_KEYMAP, bindPad } from './keymap.ts'
+
+const padControls = (p: PadInput, air: boolean) => padControlsWith(p, air, DEFAULT_KEYMAP.pad)
+const padEdges = (a: PadInput | null, b: PadInput | null) => padEdgesWith(a, b, DEFAULT_KEYMAP.pad)
 
 const pad = (over: { b?: Record<number, number>; a?: number[] } = {}): PadInput => {
   const buttons = Array.from({ length: 17 }, (_, i) => over.b?.[i] ?? 0)
@@ -56,6 +60,9 @@ test('edges: Start and Back fire once per press', () => {
   const start = pad({ b: { [PAD.START]: 1 } })
   const back = pad({ b: { [PAD.BACK]: 1 } })
   expect(padEdges(none, start)).toEqual({ start: true, back: false })
+  // 시작·복귀도 키 설정을 따른다
+  const m = bindPad(DEFAULT_KEYMAP, 'reset', 0, PAD.Y)
+  expect(padEdgesWith(none, pad({ b: { [PAD.Y]: 1 } }), m.pad)).toEqual({ start: false, back: true })
   expect(padEdges(start, start)).toEqual({ start: false, back: false })
   expect(padEdges(null, back)).toEqual({ start: false, back: true })
   expect(padEdges(back, null)).toEqual({ start: false, back: false })
@@ -75,4 +82,14 @@ test('readPad takes the first connected pad, prefers a standard one, and is null
   expect(readPad()).toEqual({ buttons: [0], axes: [0.5] })
   vi.stubGlobal('navigator', { getGamepads: () => { throw new Error('denied') } })
   expect(readPad()).toBeNull()
+})
+
+test('key settings: a remapped pad button drives; analog value comes through when a trigger is bound', () => {
+  const m = bindPad(bindPad(DEFAULT_KEYMAP, 'drift', 0, PAD.A), 'up', 0, PAD.LT)
+  expect(padControlsWith(pad({ b: { [PAD.A]: 1 } }), false, m.pad)).toMatchObject({ drift: true, throttle: 0 })
+  expect(padControlsWith(pad({ b: { [PAD.LT]: 0.4 } }), false, m.pad)).toMatchObject({ throttle: 0.4, brake: 0 })
+  expect(padControlsWith(pad({ b: { [PAD.RB]: 1 } }), false, m.pad).drift).toBe(false)
+  // 아이템 1번 칸에 버튼을 따로 주면 그 버튼, 니트로 버튼도 1번 칸
+  const n = bindPad(DEFAULT_KEYMAP, 'item1', 0, PAD.LB)
+  expect(padControlsWith(pad({ b: { [PAD.LB]: 1 } }), false, n.pad)).toMatchObject({ item1: true, nitro: false, drift: false })
 })

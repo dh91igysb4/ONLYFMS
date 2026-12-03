@@ -7,7 +7,9 @@ import { PAINTS, type PaintId } from './render/paint.ts'
 import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse, loadGhostChoice, saveGhostChoice, type GhostChoice } from './prefs.ts'
 import { GHOST_MAX_CHARS, createGhostRecorder, decodeGhost, ghostPose, type Ghost } from './ghost.ts'
 import { resetDriftTune } from './physics/tune.ts'
-import { GAME_KEYS, controlsFrom } from './input.ts'
+import { controlsFrom, touchCode } from './input.ts'
+import { gameKeys, getKeyMap, isCapturing } from './keymap.ts'
+import { KeyBinder } from './KeyBinder.tsx'
 import { mergeControls, padControls, padEdges, readPad, type PadInput } from './pad.ts'
 import type { Controls } from './physics/controls.ts'
 import type { ItemsView, MatchSession, MatchView } from './match.ts'
@@ -75,11 +77,13 @@ function useDrive(onExit: () => void, reset: () => void, start: () => void = () 
     const poll = () => {
       if (!alive) return
       const cur = readPad()
-      const e = padEdges(padRef.current, cur)
-      padRef.current = cur
+      const e = padEdges(padRef.current, cur, getKeyMap().pad)
+      padRef.current = isCapturing() ? null : cur
       if (!!cur !== was) { was = !!cur; setPadOn(was) }
-      if (e.back) resetRef.current()
-      if (e.start) startRef.current()
+      if (!isCapturing()) {
+        if (e.back) resetRef.current()
+        if (e.start) startRef.current()
+      }
       raf = requestAnimationFrame(poll)
     }
     raf = requestAnimationFrame(poll)
@@ -88,7 +92,8 @@ function useDrive(onExit: () => void, reset: () => void, start: () => void = () 
   const controls = useCallback((airborne: boolean, autoGas: boolean): Controls => {
     const pad = padRef.current
     // 패드가 있으면 터치 자동 가속은 끈다(패드로 가속한다)
-    return mergeControls(controlsFrom(keys.current, airborne, airKeys.current, autoGas && !pad), pad ? padControls(pad, airborne) : null)
+    const map = getKeyMap()
+    return mergeControls(controlsFrom(keys.current, airborne, airKeys.current, autoGas && !pad, map.kb), pad ? padControls(pad, airborne, map.pad) : null)
   }, [])
 
   // 키·화면 버튼: 같은 키 집합을 쓴다. 공중에 뜬 뒤 새로 누른 키는 airKeys에도 넣는다(기울기용).
@@ -104,15 +109,17 @@ function useDrive(onExit: () => void, reset: () => void, start: () => void = () 
   // 키: 게임 키는 기본 동작(스크롤)을 막는다. 포커스를 잃으면 모두 뗀다.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if (isCapturing()) return // 조작 설정에서 키를 고르는 중
       if (e.code === 'Escape') {
         exitRef.current()
         return
       }
-      if (e.code === 'KeyR') {
+      const map = getKeyMap()
+      if (map.kb.reset.includes(e.code)) {
         resetRef.current()
         return
       }
-      if (GAME_KEYS.has(e.code)) {
+      if (gameKeys(map).has(e.code)) {
         e.preventDefault()
         if (!e.repeat) press(e.code)
       }
@@ -342,10 +349,12 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
     setStage('menu')
     setRound((n) => n + 1)
   }, [])
+  // 조작 설정 패널(2026-12-03)
+  const [keysOpen, setKeysOpen] = useState(false)
   // 메뉴에서 Enter로 시작
   useEffect(() => {
-    if (stage !== 'menu' || phase !== 'ready') return
-    const onKey = (e: KeyboardEvent) => { if (e.code === 'Enter') startRace() }
+    if (stage !== 'menu' || phase !== 'ready' || keysOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.code === 'Enter' && !isCapturing()) startRace() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [stage, phase, startRace])
@@ -355,7 +364,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
   const racing = phase === 'ready' && stage === 'race'
   // 패드 Start: 메뉴에서 레이스 시작, 완주 화면에서 다시 달리기
   padStartRef.current = () => {
-    if (phase !== 'ready') return
+    if (phase !== 'ready' || keysOpen) return
     if (stage === 'menu') startRace()
     else if (finishedTicks !== null) again()
   }
@@ -373,6 +382,9 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
         )}
         {phase === 'ready' && stage === 'menu' && (
           <div className="dr-menu">
+            {keysOpen ? (
+              <div className="dr-menu-panel"><KeyBinder onClose={() => setKeysOpen(false)} /></div>
+            ) : (
             <div className="dr-menu-panel">
               <h2 className="dr-menu-title">{submitTime ? '스피드 개인전' : '레이싱 연습'}</h2>
               <section className="dr-menu-sec">
@@ -393,9 +405,11 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
               </section>
               <div className="dr-menu-actions">
                 <button type="button" className="btn btn-primary dr-start" onClick={startRace}>레이스 시작</button>
+                <button type="button" className="btn btn-ghost" onClick={() => setKeysOpen(true)}>조작 설정</button>
                 <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
               </div>
             </div>
+            )}
           </div>
         )}
         {racing && snap && (
@@ -429,7 +443,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
           <TouchPad press={press} release={release} onReset={reset} />
         </>
       )}
-      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기</p>}
+      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기 · 키는 메뉴의 조작 설정에서 바꿀 수 있어요</p>}
       {padOn && <p className="dr-help">{padHelp('speed', true)}</p>}
     </div>
   )
@@ -1060,17 +1074,17 @@ function isTouchDevice(): boolean {
 
 /** 누르고 있는 동안만 켜지는 버튼(카트라이더 러쉬플러스 배치, 2026-11-29). 가속 버튼은 없다: 터치는 자동 가속 */
 const PAD: { code: string; label: string; text: string; area: string }[] = [
-  { code: 'ArrowLeft', label: '왼쪽', text: '‹', area: 'left' },
-  { code: 'ArrowRight', label: '오른쪽', text: '›', area: 'right' },
-  { code: 'ArrowDown', label: '브레이크', text: '브레이크', area: 'brake' },
-  { code: 'ShiftLeft', label: '니트로', text: 'N₂O', area: 'nitro' },
-  { code: 'Space', label: '드리프트', text: 'DRIFT', area: 'drift' },
+  { code: touchCode('left'), label: '왼쪽', text: '‹', area: 'left' },
+  { code: touchCode('right'), label: '오른쪽', text: '›', area: 'right' },
+  { code: touchCode('down'), label: '브레이크', text: '브레이크', area: 'brake' },
+  { code: touchCode('nitro'), label: '니트로', text: 'N₂O', area: 'nitro' },
+  { code: touchCode('drift'), label: '드리프트', text: 'DRIFT', area: 'drift' },
 ]
 
-/** 아이템전: 니트로 자리에 1번 칸(Z), 그 옆에 2번 칸(X) 버튼(2026-12-03) */
+/** 아이템전: 니트로 자리에 1번 칸, 그 옆에 2번 칸 버튼(2026-12-03). 터치 버튼은 키 설정과 상관없는 동작 코드를 누른다 */
 const ITEM_PAD: { code: string; label: string; text: string; area: string }[] = [
-  { code: 'KeyZ', label: '아이템 1', text: '1', area: 'nitro' },
-  { code: 'KeyX', label: '아이템 2', text: '2', area: 'item2' },
+  { code: touchCode('item1'), label: '아이템 1', text: '1', area: 'nitro' },
+  { code: touchCode('item2'), label: '아이템 2', text: '2', area: 'item2' },
 ]
 
 /** 게임 화면 위에 겹치는 조작 버튼: 왼쪽 아래 방향 두 개(위에 복귀), 오른쪽 아래 큰 드리프트, 그 위 니트로, 왼쪽 브레이크 */
