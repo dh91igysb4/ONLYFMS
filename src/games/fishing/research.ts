@@ -8,8 +8,8 @@ export type EconomyFeature = keyof typeof ECONOMY_FLAGS
 export function featureOn(f: EconomyFeature, flags: Readonly<Record<EconomyFeature, boolean>> = ECONOMY_FLAGS): boolean {
   return flags[f] === true
 }
-/** 개인 농장 기능 플래그(개인 농장 설계 2026-12-04). 꺼져 있으면 농장 행동은 feature_off. 켜려면 이 값을 바꾸고 world를 다시 배포한다 */
-export const FARM_FLAGS = { farm: false } as const
+/** 개인 농장 기능 플래그(개인 농장 설계 2026-12-04). 꺼져 있으면 농장 행동은 feature_off. 켜려면 이 값을 바꾸고 world를 다시 배포한다(2026-12-04 켬) */
+export const FARM_FLAGS = { farm: true } as const
 export function farmOn(flags: Readonly<{ farm: boolean }> = FARM_FLAGS): boolean {
   return flags.farm === true
 }

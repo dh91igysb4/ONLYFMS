@@ -167,6 +167,14 @@ curl -sS -i -X POST "<함수 주소>" -H "x-worker-token: <값>" -H 'content-typ
   - 클라우드 환경 네트워크 설정에 `*.supabase.co`를 허용할 수 있으면 클라우드 예약 작업으로 만들고, 토큰은 예약 작업 설정에 둔다.
   - 안 되면 맥에서 매일 15:30 KST에 도는 "이 컴퓨터 필요" 예약 작업으로 만들고, 저장소 루트 `.env.local`에 `SUGGEST_WORKER_TOKEN=<값>`을 넣는다(`.env.local`은 커밋하지 않는다).
 
+## 농장 배포 (개인 농장 ①~⑤, 낚시 `logic.version` 올라감)
+설계 `docs/superpowers/specs/2026-12-04-personal-farm-design.md`, 계획 `docs/superpowers/plans/2026-12-04-personal-farm.md`. DB 변경 없음(세이브 `farm`·기록 `farm_built`는 world 함수가 쓴다). PR을 ①~⑤ 순서로 하나씩 머지한다. ⑤가 `FARM_FLAGS.farm = true`로 켜는 PR이다.
+
+- [ ] 각 PR 머지 뒤마다 `npx supabase@2 functions deploy world --no-verify-jwt` (`src/games/fishing/**`가 함께 번들된다. 올린 버전을 되돌리지 않는다 — 옛 migrate가 농장을 지운다). 열어 둔 낚시 탭은 새로고침
+- [ ] ⑤ 배포 전에 `npm test && npm run typecheck && npm run build`, `npm run test:gate`(`farm/pace.gate.test.ts`)
+- [ ] 켠 뒤 확인: 내 섬 선착장 → 농장행 배 → 농장(처음엔 밭 6칸·무 씨앗 6개), 이랑에서 심기 → 수확 → 출하함 판매, 지갑 장부에 reason `farm` 행이 생기고 활동 한도(`wallets.allowance`)는 그대로인지, 출하함의 "오늘 농장 이익 한도"가 보이고 넘기면 씨앗값만 지급되는지, 섬이 없는 계정에는 농장행 배가 없는지
+- [ ] 문제가 생기면 `FARM_FLAGS.farm = false`로 되돌리고 `world`를 다시 배포한다(세이브 `farm`은 남는다)
+
 ## 내 섬 D단계 배포 (`feat/my-isle-d`, 낚시 `logic.version` 25)
 설계 `docs/superpowers/specs/2026-11-26-my-isle-d-design.md`. 바깥 꾸미기 10종 만들기·놓기·치우기, 꾸미기 모드 버튼. DB 변경 없음. B·C를 먼저 배포한다.
 
