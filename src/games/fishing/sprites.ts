@@ -6,6 +6,7 @@
 
 import { FISH_ART } from './fishArt.ts'
 import { HALL_EXTERIOR, HALL_GALLERY, HALL_INTERIOR } from './hallArt.ts'
+import { FARM_ART } from './farmArt.ts'
 
 export type Sprite = { w: number; h: number; rows: string[]; palette: Record<string, string> }
 
@@ -6049,6 +6050,8 @@ export const SPRITES: Record<string, Sprite> = {
   'map-teleporter': MAP_TELEPORTER,
   // 어종 확장(2026-11-25) 75종
   ...FISH_ART,
+  // 내 농장: 흙·작물 8종×4단계·표지판·출하함·창고(farmArt.ts)
+  ...FARM_ART,
 }
 
 /** 안 잡은 물고기 실루엣 색(모양만). 중간 밝기라 모든 팔레트의 어두운·밝은 패널에서 대비 3:1 이상(sprites.test) */

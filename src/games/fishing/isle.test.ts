@@ -99,6 +99,16 @@ describe('장소 키(내 섬 설계 §5.6)', () => {
     expect(placeName(placeKey('home', players[0].id), { selfId: ID, players })).toBe('mj의 집')
     expect(placeName(placeKey('home', '99999999-2222-3333-4444-555555555555'), { selfId: ID, players })).toBe('누군가의 집')
   })
+  it('농장 장소 키 farm-<32자>, 이름 내 농장·{아이디}의 농장 (개인 농장 §8)', () => {
+    const k = placeKey('farm', ID)
+    expect(k).toBe('farm-abcdef0123456789abcdef0123456789')
+    expect(k.length).toBeLessThanOrEqual(48)
+    expect(ownerOfPlaceKey(k)).toBe('abcdef0123456789abcdef0123456789')
+    expect(placeKey('farm', null)).toBe('farm')
+    const players = [{ id: '11111111-2222-3333-4444-555555555555', handle: 'mj' }]
+    expect(placeName(k, { selfId: ID, players })).toBe('내 농장')
+    expect(placeName(placeKey('farm', players[0].id), { selfId: ID, players })).toBe('mj의 농장')
+  })
   it('placeName: 지역 이름·내 섬·아이디의 섬·누군가의 섬·모르면 null', () => {
     const players = [{ id: '11111111-2222-3333-4444-555555555555', handle: 'mj' }]
     const opts = { selfId: ID, players }
