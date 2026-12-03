@@ -326,7 +326,6 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
         <p className="muted">
           {`팔 물고기 ${selling.length}마리${lockedCount > 0 ? ` · 잠금 ${lockedCount}마리` : ''} · 예상 ${gold(bagValue)}`}
         </p>
-        <p className="muted">{`오늘 판 물고기 ${soldNow.toLocaleString('ko-KR')}마리 · 지금 판매가 ${sellRatePct(soldNow + 1)}%`}</p>
         <button type="button" className="btn btn-primary" disabled={busy || selling.length === 0} onClick={onSell}>
           전부 팔기
         </button>

@@ -435,10 +435,8 @@ export const TACKLE_FX = { corkBar: 1.2, trapDrain: 0.75, spinnerBite: 0.7, curi
  * [이 마릿수까지, 배율] 차례. 후반 가격(장비 ×1.6, 지역 ×2.2, 갯벌 제외)과 함께 하루 1시간 약 30일에 맞췄다(econSim). 어종 확장(v19)으로 약 25일이 됐고 그대로 받아들였다(2026-11-25-fishing-species-expansion-design.md)
  */
 export const SELL_DECAY: readonly (readonly [upTo: number, pct: number])[] = [
-  [150, 100],
-  [300, 50],
-  [450, 20],
-  [Infinity, 5],
+  // 2026-12-03 감쇠 폐지(logic v32): 낚시 판매 수입은 활동 한도(한도까지 전액, 넘은 몫 50%)만 받는다. 구간 형식은 남겨 둔다
+  [Infinity, 100],
 ]
 
 /** 희귀도 이름(지도 물고기 목록·자랑 카드) */

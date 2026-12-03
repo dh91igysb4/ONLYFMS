@@ -77,7 +77,8 @@ describe('진행 시뮬레이션 (감쇠 없음)', () => {
   })
   it('기존 품목 13개(유리섬유 … 가시 바늘)의 구매 시각(기록 값, 지역 가격 보정 v27에서 다시 잼)', () => {
     expect(plain.slice(0, 13).map((m) => +m.atHours.toFixed(2))).toEqual([0.12, 0.16, 0.37, 0.63, 0.67, 1.05, 1.14, 1.23, 1.85, 2.48, 2.49, 2.51, 2.53])
-    expect(daily.slice(0, 13).map((m) => +m.atDay.toFixed(2))).toEqual([0.12, 0.16, 0.37, 0.63, 0.67, 1.14, 1.23, 1.31, 2.02, 2.65, 2.66, 2.68, 2.7])
+    // 판매 마릿수 감쇠 폐지(v32) 뒤로는 하루 1시간도 몰아서 한 것과 같다(감쇠 있을 때 1.14, 1.23, 1.31, 2.02, 2.65, 2.66, 2.68, 2.7)
+    expect(daily.slice(0, 13).map((m) => +m.atDay.toFixed(2))).toEqual([0.12, 0.16, 0.37, 0.63, 0.67, 1.05, 1.14, 1.23, 1.85, 2.48, 2.49, 2.51, 2.53])
     expect(plain[12].label).toBe('가시 바늘')
     expect(plain.slice(13, 15).map((m) => m.label)).toEqual(['갯벌 해금', '늪지 해금'])
   })
@@ -102,25 +103,21 @@ describe('하루 1시간 + 판매 마릿수 감쇠', () => {
   })
 })
 
-describe('하루 여러 시간 + 판매 마릿수 감쇠 (기록, ±5%)', () => {
+// 판매 마릿수 감쇠는 v32에 폐지됐다. 아래는 감쇠·활동 한도가 모두 없을 때의 참고값이고, 실제 하루 수입을 막는 활동 한도 기준 진행 속도는
+// pace.gate.test.ts(npm run test:gate)가 본다. 감쇠가 있던 때(v27~v31) 24.3 / 17.2 / 16.0 / 14.8 / 12.2일
+describe('하루 여러 시간, 감쇠·한도 없음 (기록, ±5%)', () => {
   const memo = new Map<number, number>()
   const daysFor = (h: number) => {
     if (!memo.has(h)) memo.set(h, simulate(BUY_ORDER, { hoursPerDay: h }).at(-1)!.atDay)
     return memo.get(h)!
   }
   const near = (v: number, want: number) => expect(Math.abs(v - want) / want, `${v} vs ${want}`).toBeLessThan(0.05)
-  // 지역 가격 보정(v27, 경제 설계 r4: 섬·갯벌·산정 일반 50종 인상)으로 다시 잼. 그 전 25.1 / 17.7 / 16.3 / 15.1 / 13.0일
-  it('하루 1·2·3·5·10시간 = 24.3 / 17.2 / 16.0 / 14.8 / 12.2일', () => {
-    near(daysFor(1), 24.26)
-    near(daysFor(2), 17.18)
-    near(daysFor(3), 16.04)
-    near(daysFor(5), 14.77)
-    near(daysFor(10), 12.2)
-  })
-  it('오래 할수록 빠르지만 하루 10시간도 12일 넘게 걸린다(어종 확장 v19 전에는 2주)', () => {
-    expect(daysFor(1)).toBeGreaterThan(daysFor(3))
-    expect(daysFor(3)).toBeGreaterThan(daysFor(10))
-    expect(daysFor(10)).toBeGreaterThan(12)
+  it('하루 1·2·3·5·10시간 = 21.4 / 10.7 / 7.13 / 4.28 / 2.14일 (총 플레이 시간 약 21.4시간을 나눈 값)', () => {
+    near(daysFor(1), 21.4)
+    near(daysFor(2), 10.7)
+    near(daysFor(3), 7.13)
+    near(daysFor(5), 4.28)
+    near(daysFor(10), 2.14)
   })
 })
 
@@ -136,8 +133,8 @@ describe('시뮬레이션 감쇠 = 실제 판매 감쇠(logic.decayedSale)', () 
       }
     }
   })
-  it('SELL_DECAY 모양: 150마리마다 100 → 50 → 20 → 5%', () => {
-    expect(SELL_DECAY).toEqual([[150, 100], [300, 50], [450, 20], [Infinity, 5]])
+  it('SELL_DECAY 모양: 감쇠 폐지(v32) — 모두 100%', () => {
+    expect(SELL_DECAY).toEqual([[Infinity, 100]])
   })
 })
 

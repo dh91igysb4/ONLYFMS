@@ -423,7 +423,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(31)
+    expect(logic.version).toBe(32)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -2124,8 +2124,8 @@ describe('판매 마릿수 감쇠', () => {
     expect(kstDay(Date.UTC(2026, 10, 24, 15, 0, 0))).toBe('2026-11-25')
   })
 
-  it('sellRatePct: 1~150 100, 151~300 50, 301~450 20, 그 뒤 5', () => {
-    expect([1, 150, 151, 300, 301, 450, 451, 9999].map(sellRatePct)).toEqual([100, 100, 50, 50, 20, 20, 5, 5])
+  it('sellRatePct: 감쇠 폐지(v32) — 몇 번째든 100', () => {
+    expect([1, 150, 151, 300, 301, 450, 451, 9999].map(sellRatePct)).toEqual([100, 100, 100, 100, 100, 100, 100, 100])
   })
 
   it('soldToday: 날짜가 오늘이 아니면 0', () => {
@@ -2134,19 +2134,19 @@ describe('판매 마릿수 감쇠', () => {
     expect(soldToday({ day: '', n: 0 }, NOON)).toBe(0)
   })
 
-  it('decayedSale: 경계를 넘는 판매는 한 마리씩 배율, 물고기마다 반올림', () => {
+  it('decayedSale: 감쇠 폐지(v32) — 오늘 몇 마리를 팔았든 전액', () => {
     const p = sellPrice(anchovy())
     const r = decayedSale(nOf(3), [], 149)
-    expect(r.earned).toBe(p + 2 * Math.round((p * 50) / 100))
+    expect(r.earned).toBe(3 * p)
     expect(r.count).toBe(3)
-    expect(decayedSale(nOf(2), [], 450).earned).toBe(2 * Math.round((p * 5) / 100))
+    expect(decayedSale(nOf(2), [], 450).earned).toBe(2 * p)
   })
 
-  it('sell: 오늘 판 수를 세고 감쇠를 적용, totalEarned에는 감쇠 뒤 금액', () => {
+  it('sell: 오늘 판 수는 계속 세지만(업적용) 감쇠 없이 전액', () => {
     const p = sellPrice(anchovy())
     const s = fresh({ bag: nOf(2), sold: { day: '2026-11-25', n: 150 }, totalEarned: 10 })
     const r = ok(play(s, { type: 'sell' }, ctx(NOON)))
-    const want = 2 * Math.round((p * 50) / 100)
+    const want = 2 * p
     expect(r.result).toEqual({ earned: want })
     expect(r.state.sold).toEqual({ day: '2026-11-25', n: 152 })
     expect(r.state.totalEarned).toBe(10 + want)
@@ -2278,7 +2278,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(31)
+    expect(logic.version).toBe(32)
   })
 })
 

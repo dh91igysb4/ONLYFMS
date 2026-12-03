@@ -1232,7 +1232,8 @@ export const logic: WorldLogic<State, Action, View> = {
   //     autoMeal이 없는 v29 세이브는 그대로(꺼짐)
   // 31: 데일리 과제·업적(stats·daily·achv, dailyOpen·dailyReroll·setTitle, 업적 골드). v30 세이브는 도감·기증·전시로 통계를 소급하고
   //     다음 행동에 업적 단계를 한꺼번에 지급한다(설계 2026-11-28-fishing-daily-achievements-design.md)
-  version: 31,
+  // 32: 판매 마릿수 감쇠 폐지(SELL_DECAY = 모두 100%). 하루 수입은 활동 한도가 막는다. 세이브 형식은 31과 같다
+  version: 32,
   wallet: true,
   init,
   migrate,
