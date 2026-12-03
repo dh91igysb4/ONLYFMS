@@ -14,7 +14,6 @@ import { TILE, exitAt, interactionAt, pierEnd, tileOf, type Facing, type MapDef,
 import { VILLAGE } from './maps/village.ts'
 import { ISLE_FARM_DOCK, isleArrival, isleMap, isleNodes, isleZoneTiles } from './isle.ts'
 import { FARM_ARRIVAL, FARM_BEDS, FARM_BIN, FARM_MAP, FARM_SITES } from './maps/farm.ts'
-import { farmMessage as farmMessageOf } from './FarmPanels.tsx'
 import { newFarm, type FarmState } from './farm/state.ts'
 import { sellQuote } from './farm/sell.ts'
 import { econRate } from '../economy.ts'
@@ -4189,7 +4188,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     stubTouch()
     await mount(farmView(), bedFront(1))
     await advance(50)
-    expect(actionButton()).toHaveTextContent('밭')
+    expect(actionButton()).toHaveTextContent('공사')
     await interact()
     const panel = screen.getByRole('region', { name: '공사 예정지' })
     expect(screen.getByText('밭 12칸 공사 예정지')).toBeInTheDocument()
@@ -4239,15 +4238,93 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     expect(screen.getByText('닭을 들였어요')).toBeInTheDocument()
   })
 
-  test('지은 설비는 준비 중 안내(설비 창은 다음 단계), 가축 없음 문구', async () => {
+  test('우리에 가축이 없다고 서버가 거절하면(no_animals) "가축이 없어요"', async () => {
     stubTouch()
-    const view = farmView({ built: ['stove', 'coop'] })
+    const view = farmView({ built: ['stove', 'coop'], animals: [{ id: 1, kind: 'chicken', fedAt: null, cycles: 0, ready: 0 }] })
+    await mount(view, siteFront('coop'))
+    await advance(50)
+    await interact()
+    route({ farmTend: () => Promise.reject(new ApiError('no_animals', 409)) })
+    fireEvent.click(within(screen.getByRole('region', { name: '우리' })).getByRole('button', { name: '모두 수거하고 먹이 주기' }))
+    await flush()
+    expect(screen.getByRole('alert')).toHaveTextContent('가축이 없어요')
+  })
+
+  test('행동 버튼: 안 지은 자리는 공사, 지은 우리는 우리, 지은 설비는 설비', async () => {
+    stubTouch()
+    await mount(farmView({ built: ['stove', 'coop'] }), siteFront('oven'))
+    await advance(50)
+    expect(actionButton()).toHaveTextContent('공사')
+    cleanup()
+    await mount(farmView({ built: ['stove', 'coop'] }), siteFront('coop'))
+    await advance(50)
+    expect(actionButton()).toHaveTextContent('우리')
+    cleanup()
+    await mount(farmView({ built: ['stove', 'coop'] }), siteFront('stove'))
+    await advance(50)
+    expect(actionButton()).toHaveTextContent('설비')
+  })
+
+  test('닭장을 지으면 그 자리에서 바로 우리 창이 열린다', async () => {
+    stubTouch()
+    const view = makeView({ gold: 99999, isle: { ...newIsle('twin'), mats: { wood: 99, stone: 99, iron: 99 } }, farm: { ...newFarm(), built: ['stove'], harvestDays: 9 } })
+    await mount(view, siteFront('coop'))
+    await advance(50)
+    await interact()
+    route({ farmBuild: () => ok({ ...view, farm: { ...view.farm!, built: ['stove', 'coop'] } }, null) })
+    fireEvent.click(within(screen.getByRole('region', { name: '공사 예정지' })).getByRole('button', { name: /^짓기/ }))
+    await flush()
+    expect(screen.getByText('닭장을 지었어요')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '우리' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '공사 예정지' })).not.toBeInTheDocument()
+  })
+
+  test('지은 조리대 → 설비 창: 넣기는 farmMachine(load), 다 된 것 꺼내기는 farmMachine(load 없음)', async () => {
+    stubTouch()
+    const now = Date.now()
+    const view = farmView({
+      built: ['stove'],
+      stock: { potato: 3 },
+      queues: { stove: [{ recipe: 'pickle', startAt: now - 30 * 60_000, doneAt: now - 5 * 60_000 }] },
+    })
     await mount(view, siteFront('stove'))
     await advance(50)
     await interact()
-    expect(screen.getByText('조리대 · 준비 중이에요')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: '공사 예정지' })).not.toBeInTheDocument()
-    expect(farmMessageOf('no_animals')).toBe('가축이 없어요')
+    expect(screen.getByText('조리대')).toBeInTheDocument()
+    const panel = screen.getByRole('region', { name: '설비' })
+    expect(within(panel).getByText('칸 1 무 피클')).toBeInTheDocument()
+    route({ farmMachine: () => ok(view, { got: { pickle: 1 }, fees: 0 }) })
+    fireEvent.click(within(panel).getByRole('button', { name: '다 된 것 꺼내기 (1개)' }))
+    await flush()
+    expect((calls('farmMachine')[0] as { payload: unknown }).payload).toEqual({ type: 'farmMachine', facility: 'stove' })
+    expect(screen.getByText('꺼냈어요: 무 피클 1')).toBeInTheDocument()
+    route({ farmMachine: () => ok(view, { got: { pickle: 1 }, fees: 200 }) })
+    fireEvent.click(within(panel).getByRole('button', { name: '감자수프 넣기' }))
+    await flush()
+    expect((calls('farmMachine')[1] as { payload: unknown }).payload).toEqual({ type: 'farmMachine', facility: 'stove', load: ['soup'] })
+    expect(screen.getByText('꺼냈어요: 무 피클 1 · 감자수프 넣었어요 (수수료 200 JWD)')).toBeInTheDocument()
+  })
+
+  test('설비 칸이 가득(queue_full)이면 "빈 칸이 없어요"', async () => {
+    stubTouch()
+    const view = farmView({ built: ['stove'], stock: { potato: 3 } })
+    await mount(view, siteFront('stove'))
+    await advance(50)
+    await interact()
+    route({ farmMachine: () => Promise.reject(new ApiError('queue_full', 409)) })
+    fireEvent.click(within(screen.getByRole('region', { name: '설비' })).getByRole('button', { name: '감자수프 넣기' }))
+    await flush()
+    expect(screen.getByRole('alert')).toHaveTextContent('빈 칸이 없어요')
+  })
+
+  test('들어올 때 알림에 다 된 요리 n개', async () => {
+    const now = Date.now()
+    const view = farmView({ built: ['stove'], queues: { stove: [{ recipe: 'soup', startAt: now - 50 * 60_000, doneAt: now - 10 * 60_000 }] } })
+    await mount(view, AT_FARM_DOCK)
+    await advance(50)
+    await interact()
+    await advance(400)
+    expect(screen.getByText('내 농장 · 다 된 요리 1개')).toBeInTheDocument()
   })
 
   test('들어올 때 알림에 수거할 달걀 n개', async () => {

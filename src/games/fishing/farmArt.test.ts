@@ -35,6 +35,25 @@ describe('농장 그림', () => {
     expect(s.props.filter((p) => p.sprite === 'farm-sign')).toHaveLength(FARM_SITE_IDS.length - 1)
   })
 
+  test('farmScene: 지은 설비의 상태 — 다 된 작업이 있으면 done, 도는 중이면 busy, 비면 없음', () => {
+    const MIN = 60_000
+    const s = farmScene({
+      plots: Array(6).fill(null), built: ['stove', 'oven', 'mill', 'dairy'], animals: [],
+      queues: {
+        stove: [{ recipe: 'soup', startAt: 0, doneAt: 40 * MIN }, { recipe: 'pickle', startAt: 40 * MIN, doneAt: 65 * MIN }],
+        oven: [{ recipe: 'bread', startAt: 10 * MIN, doneAt: 60 * MIN }],
+        // 지어지지 않은 설비의 대기열은 무시
+        smoker: [{ recipe: 'smoked', startAt: 0, doneAt: MIN }],
+      },
+    }, 45 * MIN)
+    expect(s.machines).toEqual([
+      { id: 'stove', tx: FARM_SITES.stove.tx, ty: FARM_SITES.stove.ty, w: FARM_SITES.stove.w, state: 'done' },
+      { id: 'oven', tx: FARM_SITES.oven.tx, ty: FARM_SITES.oven.ty, w: FARM_SITES.oven.w, state: 'busy' },
+    ])
+    expect(farmScene(newFarm(), 0).machines).toEqual([])
+    expect([FARM_ART['farm-done'].w, FARM_ART['farm-done'].h]).toEqual([12, 12])
+  })
+
   test('그림 줄 길이가 모두 같다(글자 하나 = 픽셀 하나)', () => {
     for (const [name, a] of Object.entries(FARM_ART)) {
       for (const r of a.rows) expect(r.length, name).toBe(a.w)

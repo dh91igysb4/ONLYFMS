@@ -1684,4 +1684,23 @@ describe('내 농장 장면 (개인 농장 §8)', () => {
     expect(rope.some((r) => r.x >= barn.tx * 16 && r.x < (barn.tx + barn.w) * 16 && r.y >= barn.ty * 16 && r.y < (barn.ty + barn.h) * 16)).toBe(true)
     expect(rope.some((r) => r.x >= FARM_SITES.coop.tx * 16 && r.x < (FARM_SITES.coop.tx + 4) * 16 && r.y >= FARM_SITES.coop.ty * 16 && r.y < (FARM_SITES.coop.ty + 3) * 16)).toBe(false)
   })
+  test('설비: 다 된 작업이 있으면 위에 다 됨 말풍선, 도는 중이면 김(말풍선 없음)', async () => {
+    const { FARM_MAP, FARM_SITES } = await import('./maps/farm.ts')
+    const { farmScene } = await import('./farmArt.ts')
+    const { newFarm } = await import('./farm/state.ts')
+    const size = { w: 320, h: 480 }
+    const st = FARM_SITES.stove
+    const p = player(tileCentre(st.tx, st.ty + 3))
+    const draw = (doneAt: number) => {
+      const farm = { ...newFarm(), built: ['stove'] as 'stove'[], queues: { stove: [{ recipe: 'soup' as const, startAt: 0, doneAt }] } }
+      const ctx = new RecordingCtx()
+      drawWorld(asCtx(ctx), { ...scene('idle', p, size), map: FARM_MAP, camera: cameraFor(FARM_MAP, p.pos, size), farm: farmScene(farm, 1000) }, size)
+      return ctx
+    }
+    const done = draw(500)
+    const bubble = done.sprites.filter((s) => s.name === 'farm-done')
+    expect(bubble).toHaveLength(1)
+    expect(draw(5000).sprites.some((s) => s.name === 'farm-done')).toBe(false)
+    expect(draw(5000).rects.some((r) => r.color === '#eef2f5cc')).toBe(true)
+  })
 })

@@ -17,11 +17,12 @@ import { BoatPanel, DecoPanel, FurnPanel, IsleChoosePanel, WorkbenchPanel } from
 import type { DecoId, DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
 import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, type BaitKind } from './research.ts'
-import { FarmBedPanel, FarmBinPanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage, withObject } from './FarmPanels.tsx'
+import { FarmBedPanel, FarmBinPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage, withObject } from './FarmPanels.tsx'
 import { farmScene, type FarmScene } from './farmArt.ts'
 import { FARM_ARRIVAL, ISLE_FROM_FARM, bedOfFixture, farmBeds, siteOfFixture } from './maps/farm.ts'
-import { ANIMAL_LABELS, CROPS, FACILITIES, GOODS, type AnimalId, type CropId, type FacilityId, type GoodsId, type ItemId } from './farm/data.ts'
+import { ANIMAL_LABELS, CROPS, FACILITIES, GOODS, RECIPES, itemLabel, type AnimalId, type CropId, type FacilityId, type GoodsId, type ItemId, type RecipeId } from './farm/data.ts'
 import { isPenFacility } from './farm/animals.ts'
+import { isMachine } from './farm/machines.ts'
 import type { FarmState } from './farm/state.ts'
 import { econRate } from '../economy.ts'
 import { getWallet, subscribeWallet } from '../../lib/walletStore.ts'
@@ -121,7 +122,7 @@ export function availableHeight(innerH: number, stageTop: number, belowH: number
 }
 
 /** unlock: 잠긴 문·선착장 앞에서 연 지역 해금 창, teleport: 순간이동기 앞에서 연 창, challenges: 도전과제 목록, map: 큰 지도 */
-type Menu = 'gallery' | 'bag' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmBin' | 'farmStorage' | 'farmSite' | 'farmPen'
+type Menu = 'gallery' | 'bag' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmBin' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine'
 /** 열린 뒤 잠깐 누르기·클릭을 막는 창(서 있는 자리에서 행동으로 여는 창) */
 const outfitMemo = new WeakMap<object, Outfit>()
 /** 서버 view의 옷차림(모르는 id는 기본값). view 객체마다 한 번만 정리해 매 프레임 새 객체를 만들지 않는다 */
@@ -133,7 +134,7 @@ function outfitOf(view: View | null): Outfit {
   outfitMemo.set(view, o)
   return o
 }
-const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmBin', 'farmStorage', 'farmSite', 'farmPen'])
+const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmBin', 'farmStorage', 'farmSite', 'farmPen', 'farmMachine'])
 const MENU_LABELS = { bag: '가방', dex: '도감', challenges: '과제', map: '지도' } as const
 /** 컴퓨터 단축키(e.code → 할 일) */
 const HOTKEYS: Record<string, 'map' | 'bag' | 'dex' | 'challenges' | 'chat' | 'emote'> = {
@@ -439,8 +440,16 @@ const tpOpen = (view: View | null, area: AreaId): boolean =>
 const openedOf = (view: View | null): Opened => new Set<AreaId>([
   ...DEFAULT_AREAS, ...(view?.areas ?? []), ...(featureOn('exhibit') ? (['hall2'] as const) : []), ...(farmOn() && view?.farm && view.isle ? (['farm'] as const) : []),
 ])
-/** 농장 고정물 앞 행동 버튼 이름 */
-const farmActionLabel = (id: string): ActionLabel => (bedOfFixture(id) !== null ? '밭' : id === 'bin' ? '출하함' : id === 'storage' ? '창고' : '살펴보기')
+/** 농장 고정물 앞 행동 버튼 이름: 갈린 이랑은 밭, 안 간 이랑·안 지은 자리는 공사, 지은 우리는 우리, 지은 설비는 설비 */
+function farmActionLabel(id: string, farm: FarmState | null | undefined): ActionLabel {
+  if (id === 'bin') return '출하함'
+  if (id === 'storage') return '창고'
+  const bed = bedOfFixture(id)
+  if (bed !== null) return farm && bed >= farmBeds(farm) ? '공사' : '밭'
+  const site = siteOfFixture(id)
+  if (site && farm?.built.includes(site)) return isPenFacility(site) ? '우리' : isMachine(site) ? '설비' : '살펴보기'
+  return site ? '공사' : '살펴보기'
+}
 const FACILITY_LABEL = Object.fromEntries(FACILITIES.map((f) => [f.id, f.label])) as Record<string, string>
 /** 농장 행동 오류 문구: 농장 고유 코드 먼저, 아니면 낚시 공통 */
 const farmError = (code: string) => farmMessage(code) ?? fishingMessage(code)
@@ -1151,7 +1160,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const sh = ownShapeOf(viewRef.current?.isle)
     if (sh) startTransition('isle', ISLE_FROM_FARM, undefined, { ...sh, owner: null })
   }
-  /** 농장 고정물: 갈린 이랑이면 이랑 창, 안 간 이랑·안 지은 자리는 공사 예정지 창, 지은 우리는 우리 창, 출하함·창고 창 */
+  /** 농장 고정물: 갈린 이랑이면 이랑 창, 안 간 이랑·안 지은 자리는 공사 예정지 창, 지은 우리는 우리 창, 지은 설비는 설비 창, 출하함·창고 창 */
   function openFarmFixture(id: string) {
     const farm = viewRef.current?.farm
     if (!farm) return
@@ -1172,11 +1181,11 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const site = siteOfFixture(id)
     if (site) {
       if (!farm.built.includes(site)) openSite(site)
-      else if (isPenFacility(site)) {
+      else if (isPenFacility(site) || isMachine(site)) {
         setNotice(null)
         setFarmSite(site)
-        setMenu('farmPen')
-      } else flashInfo(`${FACILITY_LABEL[site]} · 준비 중이에요`, TIDE_NOTICE_MS) // 설비 창은 다음 단계
+        setMenu(isPenFacility(site) ? 'farmPen' : 'farmMachine')
+      }
       return
     }
     if (id === 'bin' || id === 'storage') {
@@ -1209,8 +1218,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     farmAct({ type: 'farmPlant', bed, crop, ...(plots ? { plots } : {}) }, () => `${withObject(CROPS[crop].label)} 심었어요`)
   const buildFarm = (id: FacilityId, seen: number) =>
     void farmAct({ type: 'farmBuild', id, seen }, () => {
-      // 지은 시설 자리는 이제 공사 예정지가 아니다: 창을 닫는다
-      setMenu(null)
+      // 지은 시설 자리는 이제 공사 예정지가 아니다: 우리·설비면 그 창을 바로 열고(farmSite는 이미 그 시설), 밭 확장은 창을 닫는다
+      setMenu(isPenFacility(id) ? 'farmPen' : isMachine(id) ? 'farmMachine' : null)
       return `${withObject(FACILITY_LABEL[id])} 지었어요`
     })
   const buyFarmAnimal = (kind: AnimalId, seen: number) =>
@@ -1223,6 +1232,24 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const text = parts.filter(Boolean).join(' · ')
       return text || '돌봤어요'
     })
+  /** 설비: 다 된 것 꺼내기(load 없음) 또는 꺼내고 빈 칸에 넣기. 사료는 결과 got에 없으니 사료 재고 차이로 센다 */
+  const runFarmMachine = (facility: FacilityId, load: RecipeId[]) => {
+    const feedBefore = { ...(viewRef.current?.farm?.feed ?? {}) }
+    void farmAct<{ got?: Partial<Record<ItemId, number>>; fees?: number }>({ type: 'farmMachine', facility, ...(load.length ? { load } : {}) }, (r) => {
+      const feedAfter = viewRef.current?.farm?.feed ?? {}
+      const got = Object.entries(r?.got ?? {}).map(([id, n]) => `${itemLabel(id as ItemId)} ${n}`)
+      for (const [k, n] of Object.entries(feedAfter)) {
+        const d = (n ?? 0) - (feedBefore[k as AnimalId] ?? 0)
+        if (d > 0) got.push(`${ANIMAL_LABELS[k as AnimalId]} 사료 ${d}`)
+      }
+      const parts = [got.length ? `꺼냈어요: ${got.join(', ')}` : '']
+      if (load.length) {
+        const fee = r?.fees ? ` (수수료 ${r.fees.toLocaleString('ko-KR')} JWD)` : ''
+        parts.push(`${load.map((x) => RECIPES[x].label).join(', ')} 넣었어요${fee}`)
+      }
+      return parts.filter(Boolean).join(' · ') || '꺼낼 것이 없어요'
+    })
+  }
   const sellFarm = (items: Partial<Record<ItemId, number>>, seen: number) =>
     void farmAct<{ pay?: number }>({ type: 'farmSell', items, seen }, (r) => `${(r?.pay ?? seen).toLocaleString('ko-KR')} JWD를 받았어요`)
   /** 지금 내 하루 충전량(my_wallet daily_charge = 서버 econRate). 모르면 서버 기본값과 같은 econRate(0) */
@@ -2177,7 +2204,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           : here?.kind === 'node' ? (here.res === 'tree' ? '베기' : '캐기')
             : here?.kind === 'furnSpot' || here?.kind === 'decoSpot' ? '놓기'
               : here?.kind === 'furn' || here?.kind === 'decoHere' ? '치우기'
-              : here?.kind === 'farm' ? farmActionLabel(here.id)
+              : here?.kind === 'farm' ? farmActionLabel(here.id, view?.farm)
             : here && !deadFame(here) ? FIXTURE_ACTION[here.kind] ?? null
             : null
   const atShop = here?.kind === 'shop'
@@ -2194,7 +2221,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const hint = menu || (fullscreen && notices) ? null : phase === 'idle' ? idleHint : HINTS[phase]
   const unlockName = unlockTarget ? AREAS.find((a) => a.id === unlockTarget)?.name ?? unlockTarget : ''
   const PANEL_TITLES: Record<Menu, string> = {
-    gallery: '전시관', bag: '가방', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmBin: '출하함', farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
+    gallery: '전시관', bag: '가방', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmBin: '출하함', farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
   }
   const panelTitle = menu ? PANEL_TITLES[menu] : ''
 
@@ -2371,6 +2398,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               {menu === 'farmStorage' && view.farm && <FarmStoragePanel farm={view.farm} />}
               {menu === 'farmSite' && view.farm && view.isle && (
                 <FarmSitePanel farm={view.farm} mats={view.isle.mats} id={farmSite} gold={view.gold} busy={busy} onBuild={buildFarm} />
+              )}
+              {menu === 'farmMachine' && view.farm && (
+                <FarmMachinePanel farm={view.farm} facility={farmSite} now={serverNow} gold={view.gold} busy={busy} onRun={runFarmMachine} />
               )}
               {menu === 'farmPen' && view.farm && (
                 <FarmPenPanel farm={view.farm} facility={farmSite} now={serverNow} gold={view.gold} busy={busy} onTend={tendPen} onBuy={buyFarmAnimal} />
