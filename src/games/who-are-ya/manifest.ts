@@ -35,5 +35,6 @@ export const manifest: Manifest = {
       default: 'all',
     },
   ],
-  gold: { perPoint: 21.0533, playCap: 720, minPlaySec: 3 },
+  // 리그를 골라(전체가 아니면) 한 판은 0.4배 (2026-12-03 사용자 결정)
+  gold: { perPoint: 14.7373, playCap: 500, minPlaySec: 3, optionScale: { option: 'league', pct: 40 } },
 }

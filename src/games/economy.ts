@@ -105,10 +105,11 @@ export const FREE_PLAY_CAP_MAX = 3000
 export const FREE_AVG_PLAY_MAX = 600
 
 /**
- * 퀴즈형 미니게임(후알야·Missing 11)의 시간당 지급 목표 배율 (2026-12-03 사용자 결정: 기존의 0.5배).
- * 두 게임의 gold.test.ts가 기준 플레이 시간당 골드를 econRate(0) × 이 배율 ±20%로 검사한다. 다른 게임은 econRate(0) 그대로
+ * 퀴즈형 미니게임의 시간당 지급 목표 배율 (2026-12-03 사용자 결정: Missing 11은 기존의 0.5배, 후알야는 0.35배).
+ * 그 게임의 gold.test.ts가 기준 플레이 시간당 골드를 econRate(0) × 이 배율 ±20%로 검사한다. 다른 게임은 econRate(0) 그대로
  */
 export const FREE_QUIZ_PAY_SCALE = 0.5
+export const FREE_WYA_PAY_SCALE = 0.35
 
 /**
  * 자유 플레이 최소 간격(초). 모든 골드 게임이 같은 값을 쓴다(registry.test.ts·gold.test.ts가 검사).
@@ -117,8 +118,12 @@ export const FREE_QUIZ_PAY_SCALE = 0.5
  */
 export const FREE_MIN_PLAY_SEC = 3
 
-/** manifest `gold` = game_modes.gold_per_point·gold_play_cap·min_play_sec (registry.test.ts가 비교). minPlaySec보다 빨리 이어 낸 판은 주지 않는다 */
-export type FreeGold = { perPoint: number; playCap: number; minPlaySec: number }
+/**
+ * manifest `gold` = game_modes.gold_per_point·gold_play_cap·min_play_sec (registry.test.ts가 비교). minPlaySec보다 빨리 이어 낸 판은 주지 않는다.
+ * optionScale(선택): 옵션 `option`을 manifest 기본값이 아닌 값으로 고르고 한 판은 판당 금액(playCap 뒤)에 pct%를 곱한다(내림).
+ * DB game_modes.gold_scale_option·gold_scale_default(= 그 옵션의 manifest default)·gold_scale_pct와 같다
+ */
+export type FreeGold = { perPoint: number; playCap: number; minPlaySec: number; optionScale?: { option: string; pct: number } }
 
 /**
  * floor(score × perPoint)를 SQL numeric과 똑같이. free_plays.score는 numeric(9,2), gold_per_point는 numeric(10,4)이라
@@ -131,6 +136,7 @@ function scoreGold(score: number, perPoint: number): number {
 /**
  * 서버와 같은 순서로 이번 판 골드를 미리 계산한다: min(floor(score × perPoint), playCap) × econRate(invest) / econRate(0)
  * (진행 배율) → 직전 판과 간격이 minPlaySec 미만이면 0 → 남은 한도(allowance)까지만(넘은 몫 0).
+ * scaled = 이 판이 optionScale 옵션을 기본값이 아닌 값으로 골랐는지(goldScaled로 구한다). 그러면 진행 배율 전에 pct%.
  * sinceLastPlaySec = 같은 사람의 직전 자유 플레이(게임 무관)와의 간격(초, 서버 시각 기준), 첫 판이면 null(지급).
  * asked = 한도 전 금액, got = 실제 들어갈 금액. 모두 0 이상 정수.
  */
@@ -140,13 +146,23 @@ export function freeGold(
   invest: number,
   allowance: number,
   sinceLastPlaySec: number | null,
+  scaled = false,
 ): { asked: number; got: number } {
   if (!g || !Number.isFinite(score) || score <= 0) return { asked: 0, got: 0 }
   if (sinceLastPlaySec !== null && sinceLastPlaySec < g.minPlaySec) return { asked: 0, got: 0 }
-  const base = Math.min(scoreGold(score, g.perPoint), g.playCap)
+  let base = Math.min(scoreGold(score, g.perPoint), g.playCap)
+  if (scaled && g.optionScale) base = Math.floor((base * g.optionScale.pct) / 100)
   const r0 = econRate(0)
   const asked = r0 > 0 ? Math.floor((base * econRate(invest)) / r0) : base
   return { asked, got: applyAllowance(asked, allowance, 'free').got }
+}
+
+/** 이 판의 옵션이 manifest gold.optionScale 배율을 받는지: 그 옵션 값이 기본값(없으면 기본값으로 본다)과 다르면 true */
+export function goldScaled(g: FreeGold | undefined, options: Record<string, string>, defaults: Record<string, string>): boolean {
+  if (!g?.optionScale) return false
+  const key = g.optionScale.option
+  const def = defaults[key]
+  return (options[key] ?? def) !== def
 }
 
 /**

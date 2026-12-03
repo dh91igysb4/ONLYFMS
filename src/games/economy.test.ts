@@ -15,6 +15,7 @@ import {
   FREE_AVG_PLAY_MAX,
   FREE_PLAY_CAP_MAX,
   freeGold,
+  goldScaled,
   hourlyGold,
   OVER_PER_MILLE_WORLD,
   REF,
@@ -174,4 +175,18 @@ test('데일리 게임 수 × 1등 상금 ≤ REF (등록부 기준, 숨김 포�
   const n = games.filter((g) => g.manifest.modes.daily).length
   expect(n).toBeGreaterThan(0)
   expect(dailyBudgetOk(n), `데일리 게임 ${n}개: 데일리 게임이 늘었다 — 설계 §8.1대로 상금 표를 줄인다`).toBe(true)
+})
+
+test('optionScale: 옵션을 기본값이 아닌 값으로 고른 판은 판당 금액(playCap 뒤)에 pct%, 진행 배율은 그 뒤', () => {
+  const g = { perPoint: 10, playCap: 50, minPlaySec: 3, optionScale: { option: 'league', pct: 40 } }
+  const defaults = { league: 'all', tier: 'easy' }
+  expect(goldScaled(g, { league: 'all', tier: 'hard' }, defaults)).toBe(false)
+  expect(goldScaled(g, { tier: 'hard' }, defaults)).toBe(false) // 키가 없으면 기본값
+  expect(goldScaled(g, { league: 'laliga' }, defaults)).toBe(true)
+  expect(goldScaled({ perPoint: 10, playCap: 50, minPlaySec: 3 }, { league: 'laliga' }, defaults)).toBe(false)
+  // 9점 → min(90, 50) = 50 → 40% = 20
+  expect(freeGold(9, g, 0, 1e6, null, true).asked).toBe(20)
+  expect(freeGold(9, g, 0, 1e6, null, false).asked).toBe(50)
+  // 3점 → 30 → floor(12) = 12
+  expect(freeGold(3, g, 0, 1e6, null, true).asked).toBe(12)
 })
