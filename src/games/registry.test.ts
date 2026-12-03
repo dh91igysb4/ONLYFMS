@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
-import { FREE_DAILY_CAP } from './economy.ts'
 import { duels, games, getDuel, getGame, getMulti, getWorld, multis, worlds } from './index.ts'
-import { AVATAR_RECORD_KEY, FREE_BONUS_RECORD_KEY } from './types.ts'
+import { AVATAR_RECORD_KEY, ECON_INVEST_RECORD_KEY } from './types.ts'
 import { getWorldPreview } from './ui.ts'
 
 test('every game has unique id, valid id format, and options defaults in choices', () => {
@@ -156,8 +155,8 @@ test('world avatar: manifest avatar ⇔ logic.avatar, avatar key is not a record
   for (const g of [...games, ...duels]) expect(g.manifest.avatar).toBeUndefined()
 })
 
-test('free_bonus key (도전과제 보너스 원천) is not a record key', () => {
-  for (const w of worlds) expect((w.manifest.records ?? []).map((r) => r.key)).not.toContain(FREE_BONUS_RECORD_KEY)
+test('econ_invest key (밸리 투자액) is not a record key', () => {
+  for (const w of worlds) expect((w.manifest.records ?? []).map((r) => r.key)).not.toContain(ECON_INVEST_RECORD_KEY)
 })
 
 test('solo modules have no duel category', () => {
@@ -165,9 +164,9 @@ test('solo modules have no duel category', () => {
 })
 
 type Modes = { daily: boolean; contest: boolean; free: boolean }
-type Gold = { perPoint: number; playCap: number; dailyCap: number }
+type Gold = { perPoint: number; playCap: number; minPlaySec: number }
 type ModeRow = Modes & { scoreMax: number; gold: Gold }
-const NO_GOLD: Gold = { perPoint: 0, playCap: 0, dailyCap: 0 }
+const NO_GOLD: Gold = { perPoint: 0, playCap: 0, minPlaySec: 0 }
 
 /**
  * 마이그레이션 SQL을 파일 이름순으로 적용해 game_modes 최종 내용을 구한다.
@@ -175,12 +174,13 @@ const NO_GOLD: Gold = { perPoint: 0, playCap: 0, dailyCap: 0 }
  * 추가(같은 id면 덮어씀), `delete from game_modes where game_id = '…'` / `in ('…', …)`는 제거.
  * 열 순서는 (game_id, daily, contest, free, score_max)로 고정하고, score_max가 없으면 열 기본값 10이다.
  * 자유 플레이 골드(지갑 설계 §7.1)는 고정 형식 한 문장만 읽는다:
- * `update (public.)game_modes set gold_per_point = X, gold_play_cap = Y, gold_daily_cap = Z where game_id = 'id';`
- * insert는 골드 0/0/0(열 기본값)으로 덮어쓴다. 그 밖의 `update game_modes …`는 읽지 않는다 — 쓰게 되면 여기도 고친다.
+ * `update (public.)game_modes set gold_per_point = X, gold_play_cap = Y, gold_daily_cap = Z where game_id = 'id';` (옛 형식, minPlaySec는 바꾸지 않는다) 또는
+ * `update (public.)game_modes set gold_per_point = X, gold_play_cap = Y, min_play_sec = Z where game_id = 'id';` (새 형식, gold_daily_cap은 더는 지급에 쓰지 않아 읽지 않는다)
+ * insert는 골드 0/0/0(열 기본값, min_play_sec 0)으로 덮어쓴다. 그 밖의 `update game_modes …`는 읽지 않는다 — 쓰게 되면 여기도 고친다.
  */
 function gameModesFromMigrations(files: Record<string, string>): Map<string, ModeRow> {
   const stmt =
-    /insert\s+into\s+(?:public\.)?game_modes\s*(?:\(\s*game_id\s*,\s*daily\s*,\s*contest\s*,\s*free\s*(?:,\s*score_max\s*)?\))?\s*values\s*([^;]+);|delete\s+from\s+(?:public\.)?game_modes\s+where\s+game_id\s*(?:=|in)\s*([^;]+);|update\s+(?:public\.)?game_modes\s+set\s+gold_per_point\s*=\s*([0-9.]+)\s*,\s*gold_play_cap\s*=\s*([0-9]+)\s*,\s*gold_daily_cap\s*=\s*([0-9]+)\s+where\s+game_id\s*=\s*'([^']*)'\s*;/gi
+    /insert\s+into\s+(?:public\.)?game_modes\s*(?:\(\s*game_id\s*,\s*daily\s*,\s*contest\s*,\s*free\s*(?:,\s*score_max\s*)?\))?\s*values\s*([^;]+);|delete\s+from\s+(?:public\.)?game_modes\s+where\s+game_id\s*(?:=|in)\s*([^;]+);|update\s+(?:public\.)?game_modes\s+set\s+gold_per_point\s*=\s*([0-9.]+)\s*,\s*gold_play_cap\s*=\s*([0-9]+)\s*,\s*(?:gold_daily_cap\s*=\s*[0-9]+|min_play_sec\s*=\s*([0-9]+))\s+where\s+game_id\s*=\s*'([^']*)'\s*;/gi
   const row =
     /\(\s*'([^']*)'\s*,\s*(true|false)\s*,\s*(true|false)\s*,\s*(true|false)\s*(?:,\s*([0-9]+(?:\.[0-9]+)?)\s*)?\)/gi
   const result = new Map<string, ModeRow>()
@@ -198,7 +198,7 @@ function gameModesFromMigrations(files: Record<string, string>): Map<string, Mod
         }
       } else if (m[6] !== undefined) {
         const cur = result.get(m[6])
-        if (cur) cur.gold = { perPoint: Number(m[3]), playCap: Number(m[4]), dailyCap: Number(m[5]) }
+        if (cur) cur.gold = { perPoint: Number(m[3]), playCap: Number(m[4]), minPlaySec: m[5] === undefined ? cur.gold.minPlaySec : Number(m[5]) }
       } else {
         for (const v of m[2].matchAll(/'([^']*)'/g)) result.delete(v[1])
       }
@@ -217,10 +217,13 @@ test('gameModesFromMigrations applies inserts and later deletes in filename orde
     '../../supabase/migrations/0011_gold.sql':
       "update public.game_modes set gold_per_point = 0.62, gold_play_cap = 2860, gold_daily_cap = 20500 where game_id = 'c-game';\n" +
       "update game_modes set gold_per_point = 9, gold_play_cap = 9, gold_daily_cap = 9 where game_id = 'zz-missing';",
+    '../../supabase/migrations/0012_rates.sql':
+      "update public.game_modes set gold_per_point = 0.5, gold_play_cap = 300, min_play_sec = 7 where game_id = 'c-game';\n" +
+      "update public.game_modes set gold_per_point = 1.25, gold_play_cap = 400, gold_daily_cap = 9 where game_id = 'a-game';",
   }
   expect(Object.fromEntries(gameModesFromMigrations(files))).toEqual({
-    'a-game': { daily: true, contest: false, free: true, scoreMax: 10, gold: NO_GOLD },
-    'c-game': { daily: false, contest: false, free: true, scoreMax: 99999, gold: { perPoint: 0.62, playCap: 2860, dailyCap: 20500 } },
+    'a-game': { daily: true, contest: false, free: true, scoreMax: 10, gold: { perPoint: 1.25, playCap: 400, minPlaySec: 0 } },
+    'c-game': { daily: false, contest: false, free: true, scoreMax: 99999, gold: { perPoint: 0.5, playCap: 300, minPlaySec: 7 } },
   })
 })
 
@@ -260,18 +263,18 @@ test('scoreMax other than 10 requires a free-only score game', () => {
   }
 })
 
-test('game_modes gold_* matches manifest gold (없으면 0/0/0, 지갑 설계 §7.1)', () => {
+test('game_modes gold_* matches manifest gold (없으면 0/0/0, 지갑 설계 §7.1·밸리 경제 설계 §7)', () => {
   const seeded = seededGameModes()
   for (const { manifest: m } of [...games, ...duels, ...worlds, ...multis]) {
     expect(seeded.get(m.id)?.gold, m.id).toEqual(m.gold ?? NO_GOLD)
   }
 })
 
-test('manifest gold는 자유 플레이 게임에만, dailyCap = FREE_DAILY_CAP (설계 §7.3)', () => {
+test('manifest gold는 자유 플레이 게임에만, minPlaySec는 0 이상 정수 (밸리 경제 설계 §7)', () => {
   for (const { manifest: m } of [...games, ...duels, ...worlds, ...multis]) {
     if (!m.gold) continue
     expect(m.modes.free, m.id).toBe(true)
-    expect(m.gold.dailyCap, m.id).toBe(FREE_DAILY_CAP)
+    expect(Number.isInteger(m.gold.minPlaySec) && m.gold.minPlaySec >= 0, m.id).toBe(true)
     expect(m.gold.perPoint, m.id).toBeGreaterThan(0)
     expect(Number.isInteger(m.gold.playCap) && m.gold.playCap > 0, m.id).toBe(true)
     // numeric(10,4)에 그대로 들어가는 값
@@ -349,10 +352,10 @@ test('shop_items in migrations match manifest shop.items (설계 §7.2)', () => 
   expect(shopItemsFromMigrations(sqlFiles)).toEqual(fromRegistry)
 })
 
-test('world previewData keys are not record, avatar or free_bonus keys', () => {
+test('world previewData keys are not record, avatar or econ_invest keys', () => {
   for (const w of worlds) {
     const keys = Object.keys(w.logic.previewData?.(w.logic.init()) ?? {})
-    const taken = [...(w.manifest.records ?? []).map((r) => r.key), AVATAR_RECORD_KEY, FREE_BONUS_RECORD_KEY]
+    const taken = [...(w.manifest.records ?? []).map((r) => r.key), AVATAR_RECORD_KEY, ECON_INVEST_RECORD_KEY]
     for (const k of keys) expect(taken, `${w.manifest.id}:${k}`).not.toContain(k)
   }
 })

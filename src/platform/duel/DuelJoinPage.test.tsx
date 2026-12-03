@@ -93,7 +93,7 @@ test('join_page_states: other errors show message and retry', async () => {
 const mismatch = (stake: number) => new ApiError('stake_mismatch', 409, { error: 'stake_mismatch', stake })
 
 test('join_page_stake: confirm screen, then join with that stake', async () => {
-  setWallet({ balance: 5000, today: {}, earnedToday: 0 })
+  setWallet({ balance: 5000, today: {} })
   duelMock.mockRejectedValueOnce(mismatch(1000))
   duelMock.mockResolvedValueOnce({ match_id: 'm3', status: 'active' })
   renderJoin()
@@ -110,7 +110,7 @@ test('join_page_stake: confirm screen, then join with that stake', async () => {
 })
 
 test('join_page_stake: not enough gold disables join', async () => {
-  setWallet({ balance: 500, today: {}, earnedToday: 0 })
+  setWallet({ balance: 500, today: {} })
   duelMock.mockRejectedValueOnce(mismatch(1000))
   renderJoin()
   await flush()

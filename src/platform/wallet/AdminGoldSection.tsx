@@ -24,6 +24,8 @@ export const REASON_LABEL: Record<LedgerReason, string> = {
   multi_stake: '멀티 판돈',
   multi_payout: '멀티 판돈 획득',
   multi_refund: '멀티 판돈 환불',
+  farm: '농사',
+  reward: '보상',
 }
 
 const ADJUST_ERRORS: Record<string, string> = {

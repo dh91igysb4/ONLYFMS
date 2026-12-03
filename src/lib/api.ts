@@ -1,5 +1,5 @@
 import { supabase, supabaseUrl, supabaseKey } from './supabase.ts'
-import { notifyGoldCapped, setBalance } from './walletStore.ts'
+import { getWallet, notifyGoldCapped, notifyWorldGold, setBalance } from './walletStore.ts'
 
 export type PlayView = {
   item_id: string
@@ -289,7 +289,7 @@ export function multiErrorMessage(code: string): string {
 
 /**
  * 지속형(world) 게임의 응답 (supabase/functions/world/handler.ts). result는 방금 행동의 결과, 불러오기에는 null.
- * gold(지갑 잔액)·gold_capped(사이트 하루 상한으로 줄었을 때)는 플랫폼 필드로,
+ * gold(지갑 잔액)·gold_capped(활동 한도를 넘어 줄었을 때)는 플랫폼 필드로,
  * 지갑을 쓰는 게임(WorldLogic.wallet)만 보낸다(설계 §6).
  */
 export type WorldView<V = unknown, R = unknown> = {
@@ -336,8 +336,13 @@ export async function world<V = unknown, R = unknown>(
     }
   }
   // 지갑을 쓰는 게임은 최상위 gold(잔액)를 보낸다. 헤더 배지가 추가 요청 없이 갱신된다
-  if (typeof res?.gold === 'number' && Number.isFinite(res.gold)) setBalance(res.gold)
+  const before = getWallet().balance
+  const hasGold = typeof res?.gold === 'number' && Number.isFinite(res.gold)
+  if (hasGold) setBalance(res.gold!)
   const c = res?.gold_capped
-  if (c && typeof c.asked === 'number' && typeof c.got === 'number') notifyGoldCapped({ asked: c.asked, got: c.got })
+  const capped = !!c && typeof c.asked === 'number' && typeof c.got === 'number'
+  if (capped) notifyGoldCapped({ asked: c!.asked, got: c!.got })
+  // 잔액이 바뀌었으면(이미 알던 잔액에서) 활동 한도·투자액도 바뀌었을 수 있다. 다시 읽기는 WorldPage가 한다
+  if (capped || (hasGold && before !== null && res.gold !== before)) notifyWorldGold()
   return res
 }

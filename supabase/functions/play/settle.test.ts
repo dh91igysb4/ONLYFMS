@@ -93,7 +93,7 @@ t('정산 중인 대회는 다른 정산이 기다리지 않고 건너뛴다(ski
     await a
   }
   const rows = await prizeRows(k)
-  assert.deepEqual(rows.map((r) => [r.user_id, r.n, r.total]), [[users[0], 1, 6150], [users[1], 1, 5120], [users[2], 1, 4100]])
+  assert.deepEqual(rows.map((r) => [r.user_id, r.n, r.total]), [[users[0], 1, 12300], [users[1], 1, 10240], [users[2], 1, 8200]])
   const [c] = await sql<{ settled_at: Date | null }[]>`select settled_at from public.contests where id = ${k}`
   assert.ok(c.settled_at)
 })
@@ -109,10 +109,10 @@ t('my_wallet()을 여러 사용자가 동시에 불러도 한 사람 × 한 데�
   const rows = await prizeRows(k)
   assert.equal(rows.length, 8)
   assert.ok(rows.every((r) => r.n === 1))
-  assert.deepEqual(rows.map((r) => r.total), [6150, 5120, 4100, 3070, 2460, 2050, 2050, 2050])
+  assert.deepEqual(rows.map((r) => r.total), [12300, 10240, 8200, 6140, 4920, 4100, 4100, 4100])
   const bal = await sql<{ balance: number }[]>`
     select balance::int from public.wallets where user_id = any(${users}::uuid[]) order by balance desc`
-  assert.deepEqual(bal.map((b) => b.balance), [6150, 5120, 4100, 3070, 2460, 2050, 2050, 2050])
+  assert.deepEqual(bal.map((b) => b.balance), [12300, 10240, 8200, 6140, 4920, 4100, 4100, 4100])
 })
 
 // 주의: 이 테스트는 두 정산이 동시에 끝나는지만 본다. 겹치는 지갑을 동시에 쥐는 위험한 순서를 강제하지는 못하므로
@@ -147,7 +147,7 @@ t('사람이 겹치는 두 데일리를 서로 다른 정산이 동시에 잡아
   const bal = await sql<{ balance: number }[]>`
     select balance::int from public.wallets where user_id = any(${users}::uuid[])`
   // 각자 두 대회 상금 합: 1+4등, 2+3등, 3+2등, 4+1등 = 9,220
-  assert.deepEqual(bal.map((b) => b.balance).sort((x, y) => x - y), [9220, 9220, 9220, 9220])
+  assert.deepEqual(bal.map((b) => b.balance).sort((x, y) => x - y), [18440, 18440, 18440, 18440])
 })
 
 t('settle: 연결 닫기', async () => { await sql.end() })

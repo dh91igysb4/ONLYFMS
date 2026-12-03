@@ -1,4 +1,3 @@
-import { FREE_DAILY_CAP } from '../economy.ts'
 import { CARS, DEFAULT_CAR } from './cars.ts'
 import type { Manifest } from '../types.ts'
 
@@ -18,5 +17,5 @@ export const manifest: Manifest = {
   freeBestOnly: true,
   scoreMax: 9999,
   scoreDecimals: 0,
-  gold: { perPoint: 0.95, playCap: 140, dailyCap: FREE_DAILY_CAP },
+  gold: { perPoint: 3.4397, playCap: 290, minPlaySec: 10 },
 }

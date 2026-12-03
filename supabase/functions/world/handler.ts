@@ -2,8 +2,9 @@
 // 매 요청은 저장 행을 `for update`로 잠근 한 트랜잭션이다. 게임 id로 분기하지 않는다(등록부·logic이 차이를 푼다).
 // 지갑(설계 docs/superpowers/specs/2026-11-23-wallet-design.md §6): logic.wallet이 true인 게임만
 //   세이브 행 → 지갑 행 순서로 잠그고(act), 옛 세이브의 골드를 legacyGold로 한 번 옮기고(reason migrate),
-//   apply가 돌려준 gold 증감을 _gold_move(reason world)로 장부에 반영한다. 2026-11-25부터 사이트 하루 상한은 world에 걸리지 않지만
-//   (낚시는 판매 마릿수 감쇠), 핸들러는 그대로 실제 들어간 양(잔액 차이)만 보고 줄었으면 gold_capped를 알린다. wallet이 없는 게임은 지갑을 건드리지 않는다.
+//   apply가 돌려준 gold 증감을 _gold_move(reason world)로 장부에 반영한다. world 수입은 지갑 활동 한도를 쓰고(넘은 몫 50%),
+//   핸들러는 실제 들어간 양(잔액 차이)만 보고 줄었으면 gold_capped를 알린다. apply의 baseGold(농사 기본 수입)는 reason farm,
+//   rewardGold(업적 같은 한 번뿐인 보상)는 reason reward로 활동 한도 밖에서 들어간다. wallet이 없는 게임은 지갑을 건드리지 않는다.
 // 행동 중복 방지(낚시 경제 설계 2026-11-27 §4.1): act에 action_id(UUID)가 있으면 세이브 행을 잠근 뒤 world_actions에서 찾는다.
 //   같은 id·같은 payload는 저장한 응답을 그대로, 다른 payload는 409 action_id_reused. 처음이면 처리하고 200 응답을 같은 트랜잭션에 쓴다.
 //   골드 장부 ref도 action_id다. action_id가 없으면(옛 화면) 지금처럼 매번 처리한다.
@@ -11,7 +12,7 @@ import { createHash } from 'node:crypto'
 import type { Sql, Tx } from '../_shared/db.ts'
 import { txOn } from '../_shared/db.ts'
 import { getWorld } from '../../../src/games/index.ts'
-import { AVATAR_RECORD_KEY, FREE_BONUS_RECORD_KEY, type WorldLogic, type WorldModule } from '../../../src/games/types.ts'
+import { AVATAR_RECORD_KEY, ECON_INVEST_RECORD_KEY, type WorldLogic, type WorldModule } from '../../../src/games/types.ts'
 
 export type WorldDeps = {
   sql: Sql
@@ -223,6 +224,20 @@ async function run(
       gold = await goldMove(tx, uid, delta, 'world', action?.id ?? null, gameId)
       if (delta > 0 && gold - before < delta) capped = { asked: delta, got: gold - before }
     }
+    // 농사 기본 수입(설계 §6): 활동 한도 밖, reason farm. 장부 ref는 action_id:farm(없으면 uuid)
+    const base = r.baseGold ?? 0
+    if (base !== 0) {
+      if (!wallet) throw new Error('world: baseGold returned by a game without wallet')
+      if (!Number.isSafeInteger(base) || base < 0) throw new Error(`world: baseGold must be a non-negative integer, got ${base}`)
+      gold = await goldMove(tx, uid, base, 'farm', action ? `${action.id}:farm` : null, gameId)
+    }
+    // 한 번뿐인 보상(업적 골드 등): 활동 한도 밖, reason reward, gold_capped와 무관. 장부 ref는 action_id:reward(없으면 uuid)
+    const reward = r.rewardGold ?? 0
+    if (reward !== 0) {
+      if (!wallet) throw new Error('world: rewardGold returned by a game without wallet')
+      if (!Number.isSafeInteger(reward) || reward < 0) throw new Error(`world: rewardGold must be a non-negative integer, got ${reward}`)
+      gold = await goldMove(tx, uid, reward, 'reward', action ? `${action.id}:reward` : null, gameId)
+    }
     state = r.state
     result = r.result ?? null
     dirty = true
@@ -246,21 +261,16 @@ async function run(
       await writeAvatar(tx, uid, gameId, avatar)
     }
   }
-  // 자유 플레이 골드 보너스(지갑 설계 §7.5): 요청마다 다시 계산해 저장된 값과 다르면 쓴다(배포 뒤 첫 요청에서도 채워진다).
-  // 자유 플레이 지급 트리거가 DB _free_bonus_pct로 이 행을 읽는다. 게임 id를 모른다: freeBonus가 있는 게임이면 같다.
-  if (logic.freeBonus) {
-    const pct = logic.freeBonus(state)
-    if (!Number.isSafeInteger(pct) || pct < 0) throw new Error(`world: freeBonus must be a non-negative integer, got ${pct}`)
-    const [cur] = await tx<{ v: string }[]>`
-      select value::text as v from public.game_records
-       where user_id = ${uid} and game_id = ${gameId} and key = ${FREE_BONUS_RECORD_KEY}`
-    if (!cur || Number(cur.v) !== pct) {
-      await tx`
-        insert into public.game_records (user_id, game_id, key, value)
-        values (${uid}, ${gameId}, ${FREE_BONUS_RECORD_KEY}, ${pct})
-        on conflict (user_id, game_id, key)
-        do update set value = excluded.value, updated_at = now()`
-    }
+  // 밸리 투자액(밸리 경제 설계 §5.3): 요청마다 계산해 저장값보다 클 때만 올린다(줄지 않는다). 게임 id를 모른다: econInvest가 있는 게임이면 같다.
+  if (logic.econInvest) {
+    const invest = logic.econInvest(state)
+    if (!Number.isSafeInteger(invest) || invest < 0) throw new Error(`world: econInvest must be a non-negative integer, got ${invest}`)
+    await tx`
+      insert into public.game_records (user_id, game_id, key, value)
+      values (${uid}, ${gameId}, ${ECON_INVEST_RECORD_KEY}, ${invest})
+      on conflict (user_id, game_id, key)
+      do update set value = greatest(public.game_records.value, excluded.value), updated_at = now()
+       where excluded.value > public.game_records.value`
   }
   // 메인 미리보기 값(메인 미리보기 설계 §6): 요청마다 계산해 저장된 detail과 다른 키만 쓴다(배포 뒤 첫 load에서도 채워진다)
   if (logic.previewData) await syncPreviewData(tx, uid, gameId, logic.previewData(state))

@@ -11,7 +11,7 @@ vi.mock('../../games/index.ts', async (orig) => {
   const getGame = (id: string) => {
     const g = base.getGame(id)
     if (!g || id !== 'test-guess' || !gold.on) return g
-    return { ...g, manifest: { ...g.manifest, gold: { perPoint: 10, playCap: 50, dailyCap: 120 } } }
+    return { ...g, manifest: { ...g.manifest, gold: { perPoint: 10, playCap: 50, minPlaySec: 30 } } }
   }
   return { ...base, getGame }
 })
@@ -36,6 +36,7 @@ import { PlayRunner } from './PlayRunner.tsx'
 import { logic } from '../../test-fixtures/test-guess/logic.ts'
 import { rngFromSeed } from '../../shared/rng.ts'
 import { resetWallet, setWallet } from '../../lib/walletStore.ts'
+import { resetServerTime, syncFromView } from '../../lib/serverTime.ts'
 
 const answer = (logic.pickPuzzle(rngFromSeed(new Uint8Array(16).fill(3)), { range: '100' }) as { answer: number }).answer
 
@@ -58,12 +59,18 @@ async function goldLine(text: string) {
   await waitFor(() => expect(document.querySelector('.free-gold[role="status"]')?.textContent).toBe(text))
 }
 
+/** 활동 한도(남은 한도·하루 충전량 C=econRate(invest))를 지금 받은 것으로 둔다 */
+function wallet(allowance: number, extra: Record<string, unknown> = {}) {
+  setWallet({ balance: 0, today: {}, allowance, allowanceMax: 100000, dailyCharge: 30000, allowanceAt: Date.now(), ...extra })
+}
+
 beforeEach(() => {
   submitMock.mockReset()
   submitMock.mockResolvedValue(true)
   refreshMock.mockReset()
   resetWallet()
-  setWallet({ balance: 0, today: {}, earnedToday: 0 })
+  resetServerTime()
+  wallet(100000)
   gold.on = true
   gold.enabled = true
 })
@@ -79,62 +86,61 @@ test('play_cap_limits_to_50', async () => {
   await goldLine('+50 JWD')
 })
 
-test('game_daily_cap_leftover_and_reached', async () => {
-  setWallet({ balance: 0, today: { 'test-guess': 100 }, earnedToday: 0 })
+test('allowance_leftover_gives_partial', async () => {
+  wallet(20)
   await playTo(3)
-  await goldLine('+20 JWD')
+  await goldLine('+20 JWD · 활동 한도가 모자라 일부만')
 })
 
-test('game_daily_cap_reached_message', async () => {
-  setWallet({ balance: 0, today: { 'test-guess': 120 }, earnedToday: 0 })
+test('allowance_spent_message', async () => {
+  wallet(0)
   await playTo(3)
-  await goldLine('오늘 이 게임 JWD는 다 벌었어요')
+  await goldLine('활동 한도를 다 써서 이번 판은 JWD가 없어요')
 })
 
-test('site_cap_partial', async () => {
-  setWallet({ balance: 0, today: {}, earnedToday: 30750 })
+test('too_fast_message_when_previous_play_within_min_play_sec', async () => {
+  wallet(100000, { lastFreeAt: Date.now() - 5_000 })
   await playTo(3)
-  await goldLine('+22 JWD · 오늘 상한을 넘어 일부만') // 30 × 0.75 내림
+  await goldLine('너무 빨리 끝난 판은 JWD가 없어요')
 })
 
-test('site_cap_straddle', async () => {
-  setWallet({ balance: 0, today: {}, earnedToday: 30740 })
+test('previous_play_older_than_min_play_sec_pays', async () => {
+  wallet(100000, { lastFreeAt: Date.now() - 600_000 })
   await playTo(3)
-  await goldLine('+25 JWD · 오늘 상한을 넘어 일부만') // 10 + 20 × 0.75
+  await goldLine('+30 JWD')
 })
 
-test('site_cap_rounds_to_zero', async () => {
-  // 게임별 남은 몫 1 → 75% 구간에서 floor(0.75) = 0
-  setWallet({ balance: 0, today: { 'test-guess': 119 }, earnedToday: 31000 })
+test('too_fast_uses_server_clock_for_last_free_at', async () => {
+  // 서버 시계가 브라우저보다 60초 늦다. 직전 판은 서버 시각으로 10초 전(브라우저 시각으로는 70초 전처럼 보임) → 30초 미만
+  syncFromView(Date.now() - 60_000)
+  wallet(100000, { lastFreeAt: Date.now() - 70_000 })
   await playTo(3)
-  await goldLine('+0 JWD · 오늘 JWD 상한을 넘었어요')
+  await goldLine('너무 빨리 끝난 판은 JWD가 없어요')
 })
 
-test('challenge_bonus_multiplies_and_shows_multiplier', async () => {
-  // 도전과제 보너스 140% (×2.4): 30 → 72
-  setWallet({ balance: 0, today: {}, earnedToday: 0, freeBonusPct: 140 })
+test('econ_rate_scales_and_shows_multiplier', async () => {
+  // invest 15,300 → econRate(15,300)/econRate(0) = 23,700/8,180 → 30 × 2.897 내림 = 86. 배율 표기는 저장소 econRate(2.4)
+  wallet(100000, { econInvest: 15300, econRate: 2.4 })
   await playTo(3)
-  await goldLine('+72 JWD (도전과제 보너스 ×2.4)')
+  await goldLine('+86 JWD (진행 배율 ×2.4)')
 })
 
-test('challenge_bonus_raises_play_and_daily_caps', async () => {
-  // 판당 상한 50 × 2.4 = 120. 게임별 하루 상한 120 × 2.4 = 288에서 오늘 200을 받았으면 남은 88
-  setWallet({ balance: 0, today: { 'test-guess': 200 }, earnedToday: 0, freeBonusPct: 140 })
-  await playTo(9)
-  await goldLine('+88 JWD (도전과제 보너스 ×2.4)')
+test('rate_1_shows_no_multiplier', async () => {
+  wallet(100000, { econRate: 1 })
+  await playTo(3)
+  await goldLine('+30 JWD')
 })
 
-test('challenge_bonus_daily_cap_reached_uses_bonus_cap', async () => {
-  // 하루 상한 288에 닿으면 다 벌었다고 한다 (보너스 없는 120이 아니라)
-  setWallet({ balance: 0, today: { 'test-guess': 288 }, earnedToday: 0, freeBonusPct: 140 })
+test('unknown_allowance_does_not_block', async () => {
+  setWallet({ balance: 0, today: {} })
   await playTo(3)
-  await goldLine('오늘 이 게임 JWD는 다 벌었어요')
+  await goldLine('+30 JWD')
 })
 
 test('save_failure_says_gold_comes_later', async () => {
   submitMock.mockResolvedValue(false)
   await playTo(3)
-  await goldLine('+30 JWD · 저장되면 JWD가 들어가요')
+  await goldLine('+30 JWD · 늦게 저장되면 JWD가 없을 수 있어요')
   expect(refreshMock).not.toHaveBeenCalled()
 })
 

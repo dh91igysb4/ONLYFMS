@@ -28,6 +28,7 @@
     "football:halves": "node scripts/football/apply-halves.ts",
     "ttt:generate": "node scripts/tiki-taka-toe/generate.ts",
     "ttt:load": "bash scripts/tiki-taka-toe/load.sh",
+    "econ:backfill": "bash scripts/econ-backfill.sh",
     "football:career-quiz": "node scripts/football/build-career-quiz.ts",
     "football:missing-11": "node scripts/football/build-missing-11.ts",
     "football:missing-11-sitelinks": "node scripts/football/missing-11-sitelinks.ts"

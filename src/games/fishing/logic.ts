@@ -11,6 +11,7 @@ import { DEFAULT_OUTFIT, isShopItem, isWearSlot, newlyEarned, ownsWear, WEAR, WE
 import { canDecorate, isleNodes } from './isle.ts'
 import { ownedFacilities } from './facility.ts'
 import { applyStats, migrateStats, newStats, type Stats } from './stats.ts'
+import { econInvest } from './invest.ts'
 import { goalEvents } from './goalEvents.ts'
 import { ensureDaily, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
 import { achvScore, grantAchievements, hasTitle, migrateAchv, newAchv, titleText, type Achv } from './achievements.ts'
@@ -1173,10 +1174,11 @@ function setTitle(state: State, a: Record<string, unknown>): Out {
 export type GoalsResult = { daily?: string[]; rewards?: Reward[]; allDone?: true; weekly?: true; achv?: { id: string; tier: number; gold: number }[] }
 
 /**
- * 데일리·업적 처리(설계 §4): 사건 → 통계 → 오늘 과제 진행·보상 → 업적 단계 지급(골드는 행동 gold에 합친다) → 오늘 과제가 없으면 뽑기.
+ * 데일리·업적 처리(설계 §4): 사건 → 통계 → 오늘 과제 진행·보상 → 업적 단계 지급 → 오늘 과제가 없으면 뽑기.
+ * 업적 골드는 행동 gold에 합치지 않고 rewardGold로 따로 낸다(활동 한도 밖 reason reward, 밸리 경제 최종 검토 R14).
  * 뽑기를 맨 뒤에 서버 난수로 해서 행동의 낚시 판정 난수 순서를 바꾸지 않는다.
  */
-function withGoals(prev: State, r: { state: State; result?: unknown; gold?: number }, action: unknown, ctx: Ctx): { state: State; result?: unknown; gold?: number } {
+function withGoals(prev: State, r: { state: State; result?: unknown; gold?: number }, action: unknown, ctx: Ctx): { state: State; result?: unknown; gold?: number; rewardGold?: number } {
   const events = goalEvents(prev, r.state, action, r.result, ctx.now)
   // 세이브는 migrate를 거쳐 들어오지만, 칸이 없는 상태(옛 시험 상태)도 빈 값으로 다룬다
   const s0: State = { ...r.state, econ: r.state.econ ?? newEcon(), gallery: r.state.gallery ?? newGallery(), stats: r.state.stats ?? newStats(), daily: r.state.daily ?? newDaily(), achv: r.state.achv ?? newAchv() }
@@ -1192,10 +1194,14 @@ function withGoals(prev: State, r: { state: State; result?: unknown; gold?: numb
     ...(d.weekly ? { weekly: true as const } : {}),
     ...(a.got.length > 0 ? { achv: a.got } : {}),
   }
-  const gold = (r.gold ?? 0) + a.gold
   const hasGoals = Object.keys(goals).length > 0
   const result = hasGoals ? { ...(isObj(r.result) ? r.result : {}), goals } : r.result
-  return { state, ...(result !== undefined ? { result } : {}), ...(gold !== 0 ? { gold } : r.gold !== undefined ? { gold: r.gold } : {}) }
+  return {
+    state,
+    ...(result !== undefined ? { result } : {}),
+    ...(r.gold !== undefined ? { gold: r.gold } : {}),
+    ...(a.gold > 0 ? { rewardGold: a.gold } : {}),
+  }
 }
 
 export const logic: WorldLogic<State, Action, View> = {
@@ -1261,12 +1267,7 @@ export const logic: WorldLogic<State, Action, View> = {
     // 섬 시설 외형(facility.ts). 남의 섬에서도 보이게
     facilities: ownedFacilities(state.gallery.projects),
   }),
-  freeBonus,
-}
-
-/** 깬 도전과제의 미니게임 JWD 보너스 합(%, 지갑 설계 §7.5). 열 개 다 깨면 400 */
-export function freeBonus(state: Pick<State, 'challenges'>): number {
-  return CHALLENGES.reduce((sum, c) => sum + (state.challenges[c.id]?.done === true ? c.freeBonusPct : 0), 0)
+  econInvest,
 }
 
 function isleChoose(state: State, a: Record<string, unknown>): Out {

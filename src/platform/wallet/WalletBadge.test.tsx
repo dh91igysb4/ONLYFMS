@@ -1,8 +1,8 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
-import { resetWallet, setBalance } from '../../lib/walletStore.ts'
+import { resetWallet, setBalance, setWallet } from '../../lib/walletStore.ts'
 import { WalletBadge } from './WalletBadge.tsx'
-import { formatGold, signedGold } from './format.ts'
+import { formatGold, formatMan, formatRate, signedGold } from './format.ts'
 
 afterEach(() => resetWallet())
 
@@ -23,4 +23,38 @@ test('금액 표기', () => {
   expect(formatGold(1234567)).toBe('1,234,567 JWD')
   expect(signedGold(500)).toBe('+500')
   expect(signedGold(-1200)).toBe('−1,200')
+})
+
+const LIMITS = { allowanceMax: 90000, dailyCharge: 30000, econInvest: 40000, econRate: 4.7, allowanceAt: Date.now(), lastFreeAt: null }
+
+test('활동 한도를 알면 보조 줄 "남은 한도 3.2만 / 9만"', () => {
+  setWallet({ balance: 1000, today: {}, allowance: 32000, ...LIMITS })
+  render(<WalletBadge />)
+  expect(screen.getByText('남은 한도 3.2만 / 9만')).toBeTruthy()
+})
+
+test('활동 한도를 모르면 보조 줄이 없다', () => {
+  setWallet({ balance: 1000, today: {} })
+  render(<WalletBadge />)
+  expect(screen.queryByText(/남은 한도/)).toBeNull()
+})
+
+test('배지를 누르면 한도 설명이 열리고 다시 누르면 닫힌다', () => {
+  setWallet({ balance: 1000, today: {}, allowance: 32000, ...LIMITS })
+  render(<WalletBadge />)
+  expect(screen.queryByRole('note')).toBeNull()
+  fireEvent.click(screen.getByLabelText('지갑 1,000 JWD'))
+  expect(screen.getByRole('note').textContent).toBe('활동 한도는 하루치씩 계속 충전되고 최대 3일치까지 쌓여요. 미니게임은 한도까지, 낚시는 넘은 뒤에도 절반이 들어와요.')
+  fireEvent.click(screen.getByLabelText('지갑 1,000 JWD'))
+  expect(screen.queryByRole('note')).toBeNull()
+})
+
+test('만 단위·배율 표기', () => {
+  expect(formatMan(32000)).toBe('3.2만')
+  expect(formatMan(90000)).toBe('9만')
+  expect(formatMan(9500)).toBe('9,500')
+  expect(formatMan(0)).toBe('0')
+  expect(formatMan(123456)).toBe('12.3만')
+  expect(formatRate(2.4)).toBe('×2.4')
+  expect(formatRate(1)).toBe('×1.0')
 })

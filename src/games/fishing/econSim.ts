@@ -21,6 +21,7 @@ import {
   AREAS, areaMinRod, BAGS, BUFF_FX, PIER_POWER_BONUS, RODS, SELL_DECAY, SPECIES, speciesAvailable, spotOpen, TACKLE_FX, tackleSlots, TACKLES, UNLOCKS,
   type AreaId, type BagTier, type BuffId, type Rod, type RodTier, type Species, type TackleId,
 } from './data.ts'
+import { allowanceNow, applyAllowance } from '../economy.ts'
 import { pickPool, price } from './logic.ts'
 
 export const SIM = {
@@ -253,9 +254,12 @@ export type Milestone = { label: string; price: number; atHours: number; atDay: 
 export type DecayTiers = readonly (readonly [upTo: number, pct: number])[]
 /**
  * 하루 플레이 시간과 판매 마릿수 감쇠. decay를 생략하면 실제 감쇠(SELL_DECAY).
- * day를 아예 넘기지 않으면 감쇠 없이 이어서 플레이
+ * day를 아예 넘기지 않으면 감쇠 없이 이어서 플레이.
+ * incomeScale(기본 1): 낚시 판매 수입에 감쇠·한도 전에 곱한다. 실제 수입 ≈ 시뮬레이션 × ECON_CALIBRATION이라 "실측 모형"은 이 값을 ECON_CALIBRATION으로 둔다.
+ * allowance: true이면 판매 수입마다 활동 한도(applyAllowance 'world')를 적용한다. 투자액 = 지금까지 산 것의 누적 가격,
+ * 매일 같은 시각에 접속한다고 보고 하루 경계에서 allowanceNow로 충전한다(첫날은 하루치).
  */
-export type DayPlan = { hoursPerDay: number; decay?: DecayTiers }
+export type DayPlan = { hoursPerDay: number; decay?: DecayTiers; allowance?: true; incomeScale?: number }
 
 /**
  * 오늘 이미 soldToday마리 판 뒤 fish마리(소수 가능)를 마리당 per G에 팔 때 들어오는 양.
@@ -289,21 +293,36 @@ export function simulate(order: readonly Purchase[] = BUY_ORDER, day?: DayPlan):
   let gold = 0
   let steps = 0
   let soldToday = 0
+  let invest = 0
+  let allowance = day?.allowance ? allowanceNow(0, null, 0, 0) : 0
+  const DAY_MS = 86_400_000
   const out: Milestone[] = []
   let now = bestSpot(areas, rodTier, bagTier, owned)
   for (const p of order) {
     const cost = purchasePrice(p)
     while (gold < cost) {
-      const raw = now.income * STEP_H
+      const raw = now.income * STEP_H * (day?.incomeScale ?? 1)
       if (day && now.fishPerHour > 0) {
         const fish = now.fishPerHour * STEP_H
-        gold += decayedIncome(fish, raw / fish, soldToday, day.decay)
+        const inc = decayedIncome(fish, raw / fish, soldToday, day.decay)
         soldToday += fish
+        if (day.allowance) {
+          const r = applyAllowance(inc, allowance, 'world')
+          gold += r.got
+          allowance = r.allowance
+        } else gold += inc
       } else gold += raw
       steps++
-      if (day && Math.round(steps * STEP_H * 1e6) % Math.round(day.hoursPerDay * 1e6) === 0) soldToday = 0
+      if (day && Math.round(steps * STEP_H * 1e6) % Math.round(day.hoursPerDay * 1e6) === 0) {
+        soldToday = 0
+        if (day.allowance) {
+          const d = Math.round(steps * STEP_H * 1e6) / Math.round(day.hoursPerDay * 1e6)
+          allowance = allowanceNow(allowance, (d - 1) * DAY_MS, d * DAY_MS, invest)
+        }
+      }
     }
     gold -= cost
+    invest += cost
     if (p.kind === 'rod') rodTier = p.tier
     else if (p.kind === 'bag') bagTier = p.tier
     else if (p.kind === 'unlock') areas.push(p.area)

@@ -760,3 +760,28 @@ DB 변경 없음.
 - [ ] `npx supabase@2 db push --linked --dry-run`으로 `20261201044404_drop_board.sql` 하나만 나오는지 본다(`--include-all` 금지). 확인되면 `db push --linked`
 - [ ] 대시보드 Storage에서 `board` 버킷을 비우고(Empty bucket) 지운다(Delete bucket). Policies에 `board_objects_*`가 없는지 본다
 - [ ] 운영 게시판 탭과 가이드북 문서가 그대로 열리는지
+
+## 밸리 경제 개편 배포 (`feat/valley-economy`, 2026-12-03)
+설계 `docs/superpowers/specs/2026-12-03-valley-economy-design.md`. 사이트 하루 상한이 쌓이는 활동 한도(`wallets.allowance`)로 바뀌고, 미니게임 지급이 진행 배율·최소 한 판 시간을 따르며, 데일리 상금은 2배가 된다. 순서를 지킨다(함수·화면이 새 열·RPC 키를 읽는다).
+
+- [ ] 1. 데일리 정산이 끝난 KST 새벽에 한다(`_gold_move`·`_free_plays_gold`가 바뀐다)
+- [ ] 2. **먼저** `DATABASE_URL='…' npm run econ:backfill` — 기존 낚시 세이브의 투자액(`game_records` 키 `econ_invest`)을 채운다(psql 필요). 옛 DB는 이 키를 읽지 않으므로 미리 채워도 아무것도 바뀌지 않는다.
+  왜 먼저인가: `db push`와 백필 사이에는 모두의 투자액이 0이라, 그 사이 들어온 자유 플레이는 배율 1배로, 낚시 수입은 기본 충전량 한도로 계산된다
+- [ ] 3. `npx supabase@2 db push --linked --dry-run`으로 `20261203065158_valley_allowance.sql`·`20261203070107_valley_free_gold.sql`·`20261203073459_valley_free_rates.sql`·`20261203101640_valley_review_fixes.sql`·`20261203101642_valley_min_play_sec.sql` 다섯 개만 순서대로 나오는지 본 뒤(`--include-all` 금지) `db push --linked`.
+  `valley_review_fixes`가 기존 지갑을 "하루치를 하루 전에 받은 것"(`allowance_at` = 지금 − 1일)으로 둔다 — 모두 하루치로 시작해 그 뒤로 3일치까지 충전된다(설계 §4.4)
+- [ ] 4. `db push` 직후 `DATABASE_URL='…' npm run econ:backfill`을 **한 번 더** — 2와 3 사이에 산 장비를 반영한다. 값은 줄지 않게(단조) 쓰므로 다시 돌려도 안전하고 빠르다
+- [ ] 5. `npx supabase@2 functions deploy world --no-verify-jwt` — 투자액 기록·`baseGold`(`farm`)·`rewardGold`(`reward`, 낚시 업적 골드)·활동 한도 경로. 장부 reason `reward`가 3의 마이그레이션에 있으므로 반드시 `db push` 뒤에 한다(앞이면 업적을 받는 행동이 500). 낚시 `logic.version`은 올리지 않는다
+- [ ] 6. Vercel 배포(머지). 프런트가 먼저 나가면 `my_wallet()`의 새 키(`allowance`·`econ_rate` 등)가 없어 한도 화면이 비어 보인다
+- [ ] 7. 수동 확인(관리자 아닌 계정 하나로)
+  - `my_wallet()`의 `allowance`·`allowance_max`·`econ_rate`가 채워지고, 백필한 계정은 `econ_invest`가 0보다 큰지
+  - 기존 계정의 `allowance`가 하루치(`daily_charge`)에서 시작하는지
+  - 자유 플레이 한 판 지급(`gold_ledger` reason `free`)이 나오는지
+  - 앞 판과 `min_play_sec`보다 가깝게 끝낸 판은 지급 0인지
+  - 낚시에서 팔면 `allowance`가 판매액만큼 줄고(헤더 배지도 잠시 뒤 따라 줄고), 한도를 넘으면 넘은 몫이 50%만 들어오는지
+  - 업적 단계를 받으면 장부에 reason `reward` 행이 생기고 `allowance`는 그대로인지
+  - 화면 위쪽 JWD 잔액 아래에 "남은 한도"가 보이고 누르면 설명이 뜨는지
+  - 가이드북 "활동 한도와 진행 배율" 절이 보이는지
+- [ ] 되돌리기
+  - 앱(Vercel)·`world` 함수만 되돌리는 것은 안전하다: 옛 화면은 새 `my_wallet` 키를 무시하고, 옛 `world`는 업적 골드를 reason `world`로 보낸다(한도를 쓰게 될 뿐).
+  - DB는 마이그레이션을 지워서 되돌리지 않는다. 되돌리려면 새(앞으로 가는) 마이그레이션으로 옛 `_gold_move`(사이트 하루 상한)·`_free_plays_gold`(도전과제 보너스·게임별 하루 상한)·`user_free_bonus`·`_free_bonus_pct`·`_economy()`(옛 키·옛 상금 표)를 다시 정의한다. `wallets.allowance` 열과 `reward` reason은 남겨도 옛 함수와 함께 동작한다
+- [ ] 농장·섬 일정 하네스(인수인계 묶음 `run.mjs`)는 낚시 수입이 한도를 받게 되어 병행 시나리오 결과가 바뀐다 — 농장 설계 전에 다시 돌림(이 저장소 밖 작업)

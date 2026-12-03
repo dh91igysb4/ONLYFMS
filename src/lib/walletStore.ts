@@ -7,13 +7,28 @@ export type WalletSnapshot = {
   balance: number | null
   /** 오늘(KST) 자유 플레이 게임별 줄기 전 합계 (my_wallet today) */
   today: Record<string, number>
-  /** 오늘(KST) 사이트 하루 상한에 세는 실제 수입 합계 (my_wallet earned_today) */
-  earnedToday: number
-  /** 도전과제 보너스(%, my_wallet free_bonus_pct). 자유 플레이 골드 ×(100 + 이 값)/100. 모르면 0 */
-  freeBonusPct: number
+  /** 받은 시각(allowanceAt) 기준 남은 활동 한도 (my_wallet allowance). 지금 값은 allowanceNow로 계산한다 */
+  allowance: number
+  /** 활동 한도 최대(3일치, allowance_max). 모르면 0 */
+  allowanceMax: number
+  /** 하루 충전량(daily_charge). 모르면 0 */
+  dailyCharge: number
+  /** 낚시 투자액(econ_invest) */
+  econInvest: number
+  /** 진행 배율(econ_rate, R(I)/R(0)). 모르면 1 */
+  econRate: number
+  /** my_wallet을 받은 클라이언트 시각(ms). 서버는 그 시각까지의 충전을 이미 반영했다 */
+  allowanceAt: number
+  /** 마지막 자유 플레이 지급 시각(ms, last_free_at). 없으면 null */
+  lastFreeAt: number | null
 }
 
-const EMPTY: WalletSnapshot = { balance: null, today: {}, earnedToday: 0, freeBonusPct: 0 }
+/** setWallet 입력: 활동 한도 값은 없으면 모름(0·1·null)으로 둔다 */
+export type WalletInput = Pick<WalletSnapshot, 'balance' | 'today'> & Partial<Omit<WalletSnapshot, 'balance' | 'today'>>
+
+const EMPTY: WalletSnapshot = {
+  balance: null, today: {}, allowance: 0, allowanceMax: 0, dailyCharge: 0, econInvest: 0, econRate: 1, allowanceAt: 0, lastFreeAt: null,
+}
 let snap: WalletSnapshot = EMPTY
 /** 잔액을 바꿀 때마다 1씩. 늦게 도착한 my_wallet()이 더 새 world 잔액을 덮지 않게 비교한다 */
 let version = 0
@@ -36,14 +51,24 @@ export function walletVersion(): number {
   return version
 }
 
-/** 잔액만 바꾼다(world 응답). today·earnedToday는 그대로 */
+/** 잔액만 바꾼다(world 응답). 나머지는 그대로 */
 export function setBalance(n: number): void {
   if (snap.balance === n) return
   emit({ ...snap, balance: n })
 }
 
-export function setWallet(w: { balance: number; today: Record<string, number>; earnedToday: number; freeBonusPct?: number }): void {
-  emit({ balance: w.balance, today: { ...w.today }, earnedToday: w.earnedToday, freeBonusPct: w.freeBonusPct ?? 0 })
+export function setWallet(w: WalletInput): void {
+  emit({
+    balance: w.balance,
+    today: { ...w.today },
+    allowance: w.allowance ?? 0,
+    allowanceMax: w.allowanceMax ?? 0,
+    dailyCharge: w.dailyCharge ?? 0,
+    econInvest: w.econInvest ?? 0,
+    econRate: w.econRate ?? 1,
+    allowanceAt: w.allowanceAt ?? Date.now(),
+    lastFreeAt: w.lastFreeAt ?? null,
+  })
 }
 
 export function subscribeWallet(fn: () => void): () => void {
@@ -57,7 +82,7 @@ export function resetWallet(): void {
   setPrizes([])
 }
 
-// ---- 사이트 하루 상한 알림 (설계 §5.5) ----
+// ---- 활동 한도 알림 (설계 §5.5) ----
 // world 응답의 gold_capped를 플랫폼 화면(WorldPage)이 받는다. 게임 화면은 이 값을 몰라도 된다.
 export type GoldCapped = { asked: number; got: number }
 const cappedListeners = new Set<(c: GoldCapped) => void>()
@@ -71,6 +96,22 @@ export function notifyGoldCapped(c: GoldCapped): void {
 export function subscribeGoldCapped(fn: (c: GoldCapped) => void): () => void {
   cappedListeners.add(fn)
   return () => { cappedListeners.delete(fn) }
+}
+
+// ---- world 응답으로 잔액이 바뀜 (밸리 경제 최종 검토 I4) ----
+// world 응답은 잔액만 준다. 수입은 활동 한도를, 구매는 투자액(하루 충전량·한도 상한)을 바꾸므로
+// 플랫폼 화면(WorldPage)이 이 알림을 받아 my_wallet을 다시 읽는다. 게임 화면은 몰라도 된다.
+const worldGoldListeners = new Set<() => void>()
+
+export function notifyWorldGold(): void {
+  for (const fn of worldGoldListeners) {
+    try { fn() } catch { /* 알림 실패는 무시 */ }
+  }
+}
+
+export function subscribeWorldGold(fn: () => void): () => void {
+  worldGoldListeners.add(fn)
+  return () => { worldGoldListeners.delete(fn) }
 }
 
 // ---- 받은 상금 (지갑 3단계, 설계 §8) ----

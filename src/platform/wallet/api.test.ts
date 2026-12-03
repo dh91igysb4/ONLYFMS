@@ -13,7 +13,7 @@ vi.mock('../../lib/supabase.ts', () => ({
 import { getPrizes, getWallet, resetWallet, setBalance } from '../../lib/walletStore.ts'
 import { world, type ApiError } from '../../lib/api.ts'
 import {
-  adminGoldAdjust, adminGoldLedger, fetchContestPrizes, fetchMyWallet, fetchUserFreeBonus, fetchUserPrizeTotal, fetchUserWallet,
+  adminGoldAdjust, adminGoldLedger, fetchContestPrizes, fetchMyWallet, fetchUserEconRate, fetchUserPrizeTotal, fetchUserWallet,
 } from './api.ts'
 import { refreshWallet } from './useWallet.ts'
 
@@ -23,31 +23,44 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('fetchMyWallet: my_wallet 결과로 저장소를 채운다', async () => {
-  rpcMock.mockResolvedValue({ data: { balance: 1234, today: { a: 100 }, earned_today: 31000 }, error: null })
+const NOW = Date.parse('2026-12-03T12:00:00Z')
+const EMPTY_LIMITS = { allowance: 0, allowanceMax: 0, dailyCharge: 0, econInvest: 0, econRate: 1, allowanceAt: NOW, lastFreeAt: null }
+
+test('fetchMyWallet: my_wallet 결과로 저장소를 채운다(활동 한도·진행 배율·마지막 자유 플레이, 문자열 숫자 포함)', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(NOW)
+  rpcMock.mockResolvedValue({
+    data: {
+      balance: 1234, today: { a: 100 }, allowance: '32000', allowance_max: 90000, daily_charge: 30000,
+      econ_invest: 15300, econ_rate: '2.4', last_free_at: '2026-12-03T11:59:00Z',
+    },
+    error: null,
+  })
   const w = await fetchMyWallet()
+  vi.useRealTimers()
   expect(rpcMock).toHaveBeenCalledWith('my_wallet', undefined)
-  expect(w).toEqual({ balance: 1234, today: { a: 100 }, earnedToday: 31000, freeBonusPct: 0 })
-  expect(getWallet()).toEqual({ balance: 1234, today: { a: 100 }, earnedToday: 31000, freeBonusPct: 0 })
+  const want = {
+    balance: 1234, today: { a: 100 }, allowance: 32000, allowanceMax: 90000, dailyCharge: 30000,
+    econInvest: 15300, econRate: 2.4, allowanceAt: NOW, lastFreeAt: Date.parse('2026-12-03T11:59:00Z'),
+  }
+  expect(w).toEqual(want)
+  expect(getWallet()).toEqual(want)
 })
 
-test('fetchMyWallet: free_bonus_pct(도전과제 보너스)를 저장소에 넣는다(문자열 숫자 포함)', async () => {
-  rpcMock.mockResolvedValue({ data: { balance: 1, free_bonus_pct: '140' }, error: null })
-  expect((await fetchMyWallet()).freeBonusPct).toBe(140)
-  expect(getWallet().freeBonusPct).toBe(140)
-})
-
-test('fetchUserFreeBonus: user_free_bonus, null은 null', async () => {
-  rpcMock.mockResolvedValueOnce({ data: 220, error: null })
-  expect(await fetchUserFreeBonus('kim')).toBe(220)
-  expect(rpcMock).toHaveBeenCalledWith('user_free_bonus', { p_handle: 'kim' })
-  rpcMock.mockResolvedValueOnce({ data: null, error: null })
-  expect(await fetchUserFreeBonus('nobody')).toBeNull()
-})
-
-test('fetchMyWallet: earned_today·today가 없으면 0·{}', async () => {
+test('fetchMyWallet: 한도 키가 없으면 0·배율 1·last_free_at null', async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(NOW)
   rpcMock.mockResolvedValue({ data: { balance: 5 }, error: null })
-  expect(await fetchMyWallet()).toEqual({ balance: 5, today: {}, earnedToday: 0, freeBonusPct: 0 })
+  expect(await fetchMyWallet()).toEqual({ balance: 5, today: {}, ...EMPTY_LIMITS })
+  vi.useRealTimers()
+})
+
+test('fetchUserEconRate: user_econ_rate, null은 null', async () => {
+  rpcMock.mockResolvedValueOnce({ data: 2.4, error: null })
+  expect(await fetchUserEconRate('kim')).toBe(2.4)
+  expect(rpcMock).toHaveBeenCalledWith('user_econ_rate', { p_handle: 'kim' })
+  rpcMock.mockResolvedValueOnce({ data: null, error: null })
+  expect(await fetchUserEconRate('nobody')).toBeNull()
 })
 
 test('refreshWallet: 실패는 삼키고 이전 값을 유지한다', async () => {
@@ -104,21 +117,22 @@ test('fetchMyWallet: 요청 중 world 잔액이 들어오면 늦은 my_wallet이
   rpcMock.mockReturnValue(new Promise((r) => { resolve = r }))
   const p = fetchMyWallet()
   setBalance(500) // world 응답(지연 이전 뒤 잔액)이 먼저 도착
-  resolve({ data: { balance: 0, today: { a: 1 }, earned_today: 7 }, error: null })
-  expect(await p).toEqual({ balance: 500, today: { a: 1 }, earnedToday: 7, freeBonusPct: 0 })
-  expect(getWallet()).toEqual({ balance: 500, today: { a: 1 }, earnedToday: 7, freeBonusPct: 0 })
+  resolve({ data: { balance: 0, today: { a: 1 }, allowance: 7, allowance_max: 9, daily_charge: 3 }, error: null })
+  const w = await p
+  expect(w).toMatchObject({ balance: 500, today: { a: 1 }, allowance: 7, allowanceMax: 9, dailyCharge: 3 })
+  expect(getWallet()).toMatchObject({ balance: 500, allowance: 7 })
 })
 
 // ---- 받은 상금 (지갑 3단계) ----
 test('fetchMyWallet: prizes를 상금 저장소에 넣는다(문자열 숫자 포함)', async () => {
   rpcMock.mockResolvedValue({
-    data: { balance: 1, today: {}, earned_today: 0, prizes: [
+    data: { balance: 1, today: {}, prizes: [
       { id: '12', reason: 'daily_prize', contest_id: 'c1', game_id: 'who-are-ya', amount: '6150', note: '1등', at: '2026-11-25T00:00:00Z' },
     ] },
     error: null,
   })
   const w = await fetchMyWallet()
-  expect(w).toEqual({ balance: 1, today: {}, earnedToday: 0, freeBonusPct: 0 })
+  expect(w).toMatchObject({ balance: 1, today: {} })
   expect(getPrizes()).toEqual([
     { id: 12, reason: 'daily_prize', contestId: 'c1', gameId: 'who-are-ya', amount: 6150, note: '1등', at: '2026-11-25T00:00:00Z' },
   ])

@@ -117,8 +117,8 @@ export type Manifest = {
   /** 자유 플레이 점수를 화면에 보일 소수 자릿수(기본 2). 거리처럼 정수 점수면 0 */
   scoreDecimals?: 0 | 1 | 2
   /**
-   * 자유 플레이 골드(지갑 설계 §7). 판당 floor(점수 × perPoint)를 playCap까지, 하루 dailyCap(= FREE_DAILY_CAP)까지.
-   * DB game_modes.gold_*와 같아야 한다(registry.test.ts). 없으면 지급 없음. 수치는 게임별 gold.test.ts가 REF ±20%로 지킨다
+   * 자유 플레이 골드(지갑 설계 §7). 판당 floor(점수 × perPoint)를 playCap까지(하루 상한은 없고 활동 한도가 대신한다), 직전 판과 간격이 minPlaySec 미만이면 지급 없음.
+   * DB game_modes.gold_*와 같아야 한다(registry.test.ts). 없으면 지급 없음. 수치는 게임별 gold.test.ts가 운영 실측 한 판 시간·점수로 econRate(0) ±20%를 지킨다
    */
   gold?: FreeGold
 }
@@ -196,8 +196,11 @@ export interface WorldLogic<State, Action, View> {
   /**
    * 행동 하나를 적용한다. 잘못된 행동이면 error를 돌려주고 상태는 바뀌지 않는다.
    * gold: 이 행동의 골드 증감(정수). 생략하면 0. 지출은 ctx.gold로 먼저 검사해 not_enough_gold를 돌려준다.
+   * baseGold: 농사 기본 수입(0 이상 정수, 지갑 게임만). 활동 한도를 거치지 않고 reason `farm`으로 들어간다(밸리 경제 설계 §6).
+   * rewardGold: 한 번뿐인 보상(업적 단계 골드 등, 0 이상 정수, 지갑 게임만). 활동 한도를 거치지 않고 reason `reward`로 들어간다.
+   *   `gold`와 따로 장부에 쓰므로 같은 행동의 지출과 상계되지 않는다.
    */
-  apply(state: State, action: Action, ctx: WorldCtx): { state: State; result?: unknown; gold?: number } | { error: string }
+  apply(state: State, action: Action, ctx: WorldCtx): { state: State; result?: unknown; gold?: number; baseGold?: number; rewardGold?: number } | { error: string }
   /** 브라우저에 보낼 상태. gold: 이 응답 시점의 지갑 잔액(`wallet`이 없는 게임은 0) */
   view(state: State, ctx: { now: number; gold: number }): View
   records(state: State): WorldRecord[]
@@ -208,17 +211,16 @@ export interface WorldLogic<State, Action, View> {
   avatar?(state: State): string
   /**
    * 메인 미리보기에 쓸 짧은 값들(메인 미리보기 설계 §6). world 함수가 요청마다 계산해 키마다 `game_records` 한 행
-   * (값 0, detail = 문자열)으로, 저장된 값과 다를 때만 쓴다. 키는 manifest records·`AVATAR_RECORD_KEY`·`FREE_BONUS_RECORD_KEY`와 겹치면 안 된다.
+   * (값 0, detail = 문자열)으로, 저장된 값과 다를 때만 쓴다. 키는 manifest records·`AVATAR_RECORD_KEY`·`ECON_INVEST_RECORD_KEY`와 겹치면 안 된다.
    */
   previewData?(state: State): Record<string, string>
   /** 옛 세이브 안에 들어 있던 골드(0 이상 정수). 세이브 버전이 바뀔 때 핸들러가 한 번 지갑으로 옮긴다 */
   legacyGold?(raw: unknown, fromVersion: number): number
   /**
-   * 이 세이브가 사이트 자유 플레이 골드에 주는 영구 보너스(%, 0 이상 정수. 지갑 설계 §7.5).
-   * world 함수가 요청마다 계산해 바뀌었으면 `game_records`의 키 `FREE_BONUS_RECORD_KEY`(값 = %)에 쓰고,
-   * DB `_free_bonus_pct`가 그 행들을 합쳐(상한 `FREE_BONUS_MAX_PCT`) 자유 플레이 지급 트리거가 판당 골드와 게임별 하루 상한에 곱한다.
+   * 이 세이브의 밸리 투자액(0 이상 정수, 밸리 경제 설계 §5.3). world 함수가 요청마다 계산해 `game_records`의
+   * 키 `ECON_INVEST_RECORD_KEY`에 저장값보다 클 때만 쓴다(줄지 않는다). DB `_econ_invest`가 숨김 아닌 게임의 행을 합친다.
    */
-  freeBonus?(state: State): number
+  econInvest?(state: State): number
   /**
    * 남에게 보여도 되는 값만(내 섬 설계 §5.4). 있으면 world 함수의 `visit` 요청이 다른 사용자의 세이브를 읽어
    * migrate만 하고(쓰지 않는다) 이 값을 돌려준다. 가방·지갑 같은 개인 값은 넣지 않는다.
@@ -226,8 +228,8 @@ export interface WorldLogic<State, Action, View> {
   publicView?(state: State): unknown
 }
 
-/** 자유 플레이 골드 보너스가 저장되는 game_records 키. manifest `records`의 key로 쓰지 않는다 */
-export const FREE_BONUS_RECORD_KEY = 'free_bonus'
+/** 밸리 투자액이 저장되는 game_records 키. manifest `records`의 key로 쓰지 않는다 */
+export const ECON_INVEST_RECORD_KEY = 'econ_invest'
 
 /** 프로필 캐릭터가 저장되는 game_records 키. manifest `records`의 key로 쓰지 않는다 */
 export const AVATAR_RECORD_KEY = 'avatar'

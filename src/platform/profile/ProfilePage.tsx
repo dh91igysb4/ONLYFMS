@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError, errorMessage, rpc } from '../../lib/api.ts'
-import { duels, games, worlds } from '../../games/index.ts'
+import { duels, games } from '../../games/index.ts'
 import { kstDate } from '../../shared/kst.ts'
 import { normalizeHandle } from '../../shared/handle.ts'
 import { DuelSection } from './DuelSection.tsx'
@@ -11,12 +11,10 @@ import { useAuth } from '../auth/AuthProvider.tsx'
 import { AppearanceSettings } from './AppearanceSettings.tsx'
 import { Avatar } from './Avatar.tsx'
 import { pct } from '../leaderboard/LeaderboardPage.tsx'
-import { fetchUserFreeBonus, fetchUserPrizeTotal, fetchUserWallet } from '../wallet/api.ts'
-import { formatGold, formatMultiplier } from '../wallet/format.ts'
+import { fetchUserEconRate, fetchUserPrizeTotal, fetchUserWallet } from '../wallet/api.ts'
+import { formatGold, formatRate } from '../wallet/format.ts'
 import { walletEnabled } from '../wallet/enabled.ts'
 
-/** 미니게임 JWD 보너스를 주는 지속형 게임 이름(등록부의 freeBonus 선언 기준, 게임 id를 모른다) */
-const BONUS_SOURCES = worlds.filter((w) => typeof w.logic.freeBonus === 'function').map((w) => w.manifest.name).join('·')
 import './profile.css'
 
 type Stats = {
@@ -68,8 +66,8 @@ export function ProfilePage() {
   const [gold, setGold] = useState<number | null>(null)
   // 데일리 상금 누적 (지갑 3단계). 0·null이면 줄을 그리지 않는다
   const [prizeTotal, setPrizeTotal] = useState<number | null>(null)
-  // 도전과제 보너스(%, 지갑 설계 §7.5). null이면 줄을 그리지 않는다
-  const [freeBonus, setFreeBonus] = useState<number | null>(null)
+  // 진행 배율(econ_rate). null이면 줄을 그리지 않는다
+  const [econRate, setEconRate] = useState<number | null>(null)
   const uid = useId()
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
 
@@ -104,10 +102,10 @@ export function ProfilePage() {
 
   useEffect(() => {
     let alive = true
-    setFreeBonus(null)
+    setEconRate(null)
     if (!walletEnabled()) return
-    fetchUserFreeBonus(handle)
-      .then((n) => { if (alive) setFreeBonus(n) })
+    fetchUserEconRate(handle)
+      .then((n) => { if (alive) setEconRate(n) })
       .catch(() => {})
     return () => { alive = false }
   }, [handle, attempt])
@@ -204,10 +202,9 @@ export function ProfilePage() {
             보유 <strong>{formatGold(gold)}</strong>
           </p>
         )}
-        {freeBonus !== null && (
-          <p className="pf-gold" aria-label={`미니게임 JWD ${formatMultiplier(freeBonus)}`}>
-            미니게임 JWD <strong>{formatMultiplier(freeBonus)}</strong>
-            {BONUS_SOURCES && <span className="muted">{` · ${BONUS_SOURCES} 보너스`}</span>}
+        {econRate !== null && (
+          <p className="pf-gold" aria-label={`진행 배율 ${formatRate(econRate)}`}>
+            진행 배율 <strong>{formatRate(econRate)}</strong>
           </p>
         )}
         {prizeTotal !== null && prizeTotal > 0 && (

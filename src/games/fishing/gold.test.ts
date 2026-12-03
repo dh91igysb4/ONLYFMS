@@ -1,8 +1,9 @@
 // 낚시 경제 고정 검사. 데이터·가격이 바뀌어 진행 속도가 목표에서 벗어나면 실패한다.
-// 목표(사용자 결정 2026-11-25, 설계 2026-11-25-fishing-sell-decay-design.md): 하루 1시간 하는 사람이 낚시 장비·해금을 다 사는 데 약 30일.
+// 목표(사용자 결정 2026-11-25, 설계 2026-11-25-fishing-sell-decay-design.md): 하루 1시간 하는 사람이 낚시 장비·해금을 다 사는 데 약 30일(지금 기록은 지역 가격 보정 v27 뒤 약 24일).
+// 밸리 경제 개편(설계 2026-12-03-valley-economy-design.md §2 실패 조건 1, §8.2)부터 수입이 활동 한도를 받는다. 한도 기준 기록은 느려서 pace.gate.test.ts(npm run test:gate)에 있다.
 // 낚시 수입은 사이트 하루 상한을 받지 않고, 판매 마릿수 감쇠(SELL_DECAY: 하루 150마리 100% → 150마리 50% → 150마리 20% → 5%)를 받는다.
 // 기존 장비·해금 13개는 그대로, 그 뒤 품목은 장비 ×1.6·지역 해금 ×2.2(갯벌 제외)로 올렸다.
-// 기록 값(하루 1·2·3·5·10시간 = 30.4 / 21.4 / 20.1 / 18.2 / 15.7일)은 econSim 가정(성공률 80%, 사면 바로 산다)에 기댄다.
+// 기록 값(하루 1·2·3·5·10시간 = 24.3 / 17.2 / 16.0 / 14.8 / 12.2일, 한도 없음)은 econSim 가정(성공률 80%, 사면 바로 산다)에 기댄다.
 import { describe, expect, it } from 'vitest'
 import { REF } from '../economy.ts'
 import { AREAS, BAGS, CHALLENGES, DEFAULT_AREAS, RODS, SELL_DECAY, SPECIES, TACKLES, UNLOCKS, type AreaId, type TackleId } from './data.ts'

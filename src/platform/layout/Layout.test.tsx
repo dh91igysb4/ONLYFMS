@@ -38,7 +38,7 @@ beforeEach(() => {
   resetWallet()
   fetchMyWallet.mockReset()
   fetchMyWallet.mockImplementation(async () => {
-    const w = { balance: 1234, today: {}, earnedToday: 0 }
+    const w = { balance: 1234, today: {} }
     setWallet(w)
     return w
   })
@@ -264,7 +264,7 @@ test('지갑을 쓰는 게임이 없어도(낚시 이전 전) my_wallet은 불�
   wallet.enabled = false
   const { setPrizes } = await import('../../lib/walletStore.ts')
   fetchMyWallet.mockImplementation(async () => {
-    const w = { balance: 7384, today: {}, earnedToday: 0 }
+    const w = { balance: 7384, today: {} }
     setWallet(w)
     setPrizes([{ id: 1, reason: 'daily_prize', contestId: 'c1', gameId: null, amount: 6150, note: '1등', at: '2026-11-25T00:00:00Z' }])
     return w
@@ -278,7 +278,7 @@ test('지갑을 쓰는 게임이 없어도(낚시 이전 전) my_wallet은 불�
 test('받은 상금이 있으면 헤더 아래 상금 알림 (지갑 3단계)', async () => {
   const { setPrizes } = await import('../../lib/walletStore.ts')
   fetchMyWallet.mockImplementation(async () => {
-    const w = { balance: 7384, today: {}, earnedToday: 0 }
+    const w = { balance: 7384, today: {} }
     setWallet(w)
     setPrizes([{ id: 1, reason: 'daily_prize', contestId: 'c1', gameId: null, amount: 6150, note: '1등', at: '2026-11-25T00:00:00Z' }])
     return w
