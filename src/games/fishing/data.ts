@@ -124,9 +124,9 @@ export const isBuffId = (v: unknown): v is BuffId => typeof v === 'string' && BU
  */
 export type ChallengeFilter = { spot?: string; perfect?: true; weather?: 'rain'; night?: true; minSizePct?: number; distinct?: true }
 /**
- * freeBonusPct: 깨면 사이트 자유 플레이(미니게임) 골드가 영구히 이만큼(%) 는다(지갑 설계 §7.5 도전과제 보너스).
- * 열 개를 다 깨면 +400% = ×5. 지역 가중(마을·강·숲 작게, 동굴·산정·난파선 크게)은 낚시 시간당 수입 곡선을 따라가게
- * 정했다(gold.test.ts "도전과제 보너스가 낚시 수입 곡선을 따른다"가 고정). world 함수가 game_records `free_bonus`에 쓴다.
+ * freeBonusPct: 깨면 밸리 진행 투자액(econInvest)이 pct × CHALLENGE_VALUE_PER_PCT(invest.ts)만큼 는다 → 활동 한도의 하루 충전량(econRate)이 오른다
+ * (2026-12-03 경제 개편 전에는 미니게임 골드 보너스였고, 필드 이름만 남았다). 열 개를 다 깨면 합 400. 지역 가중(마을·강·숲 작게,
+ * 동굴·산정·난파선 크게)은 낚시 시간당 수입 곡선을 따라가게 정했다(gold.test.ts "도전과제 보너스가 낚시 수입 곡선을 따른다"가 고정).
  */
 export type Challenge = { id: string; area: AreaId; title: string; desc: string; count: number; filter: ChallengeFilter; freeBonusPct: number }
 // 지역마다 하나(AREAS 순서). 어떤 계절에도 깰 수 있어야 한다(계절 한정 어종을 요구하지 않는다, data.test가 확인).
