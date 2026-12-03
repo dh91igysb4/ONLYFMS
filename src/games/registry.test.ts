@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { FREE_DAILY_CAP } from './economy.ts'
 import { duels, games, getDuel, getGame, getMulti, getWorld, multis, worlds } from './index.ts'
-import { AVATAR_RECORD_KEY, FREE_BONUS_RECORD_KEY } from './types.ts'
+import { AVATAR_RECORD_KEY, ECON_INVEST_RECORD_KEY } from './types.ts'
 import { getWorldPreview } from './ui.ts'
 
 test('every game has unique id, valid id format, and options defaults in choices', () => {
@@ -156,8 +156,8 @@ test('world avatar: manifest avatar ⇔ logic.avatar, avatar key is not a record
   for (const g of [...games, ...duels]) expect(g.manifest.avatar).toBeUndefined()
 })
 
-test('free_bonus key (도전과제 보너스 원천) is not a record key', () => {
-  for (const w of worlds) expect((w.manifest.records ?? []).map((r) => r.key)).not.toContain(FREE_BONUS_RECORD_KEY)
+test('econ_invest key (농사 투자액) is not a record key', () => {
+  for (const w of worlds) expect((w.manifest.records ?? []).map((r) => r.key)).not.toContain(ECON_INVEST_RECORD_KEY)
 })
 
 test('solo modules have no duel category', () => {
@@ -349,10 +349,10 @@ test('shop_items in migrations match manifest shop.items (설계 §7.2)', () => 
   expect(shopItemsFromMigrations(sqlFiles)).toEqual(fromRegistry)
 })
 
-test('world previewData keys are not record, avatar or free_bonus keys', () => {
+test('world previewData keys are not record, avatar or econ_invest keys', () => {
   for (const w of worlds) {
     const keys = Object.keys(w.logic.previewData?.(w.logic.init()) ?? {})
-    const taken = [...(w.manifest.records ?? []).map((r) => r.key), AVATAR_RECORD_KEY, FREE_BONUS_RECORD_KEY]
+    const taken = [...(w.manifest.records ?? []).map((r) => r.key), AVATAR_RECORD_KEY, ECON_INVEST_RECORD_KEY]
     for (const k of keys) expect(taken, `${w.manifest.id}:${k}`).not.toContain(k)
   }
 })

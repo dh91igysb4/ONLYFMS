@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto'
 import type { Sql, Tx } from '../_shared/db.ts'
 import { txOn } from '../_shared/db.ts'
 import { getWorld } from '../../../src/games/index.ts'
-import { AVATAR_RECORD_KEY, FREE_BONUS_RECORD_KEY, type WorldLogic, type WorldModule } from '../../../src/games/types.ts'
+import { AVATAR_RECORD_KEY, ECON_INVEST_RECORD_KEY, type WorldLogic, type WorldModule } from '../../../src/games/types.ts'
 
 export type WorldDeps = {
   sql: Sql
@@ -223,6 +223,13 @@ async function run(
       gold = await goldMove(tx, uid, delta, 'world', action?.id ?? null, gameId)
       if (delta > 0 && gold - before < delta) capped = { asked: delta, got: gold - before }
     }
+    // 농사 기본 수입(설계 §5.3): 사이트 활동 한도 밖, reason farm. 장부 ref는 action_id:farm(없으면 uuid)
+    const base = r.baseGold ?? 0
+    if (base !== 0) {
+      if (!wallet) throw new Error('world: baseGold returned by a game without wallet')
+      if (!Number.isSafeInteger(base) || base < 0) throw new Error(`world: baseGold must be a non-negative integer, got ${base}`)
+      gold = await goldMove(tx, uid, base, 'farm', action ? `${action.id}:farm` : null, gameId)
+    }
     state = r.state
     result = r.result ?? null
     dirty = true
@@ -246,21 +253,16 @@ async function run(
       await writeAvatar(tx, uid, gameId, avatar)
     }
   }
-  // 자유 플레이 골드 보너스(지갑 설계 §7.5): 요청마다 다시 계산해 저장된 값과 다르면 쓴다(배포 뒤 첫 요청에서도 채워진다).
-  // 자유 플레이 지급 트리거가 DB _free_bonus_pct로 이 행을 읽는다. 게임 id를 모른다: freeBonus가 있는 게임이면 같다.
-  if (logic.freeBonus) {
-    const pct = logic.freeBonus(state)
-    if (!Number.isSafeInteger(pct) || pct < 0) throw new Error(`world: freeBonus must be a non-negative integer, got ${pct}`)
-    const [cur] = await tx<{ v: string }[]>`
-      select value::text as v from public.game_records
-       where user_id = ${uid} and game_id = ${gameId} and key = ${FREE_BONUS_RECORD_KEY}`
-    if (!cur || Number(cur.v) !== pct) {
-      await tx`
-        insert into public.game_records (user_id, game_id, key, value)
-        values (${uid}, ${gameId}, ${FREE_BONUS_RECORD_KEY}, ${pct})
-        on conflict (user_id, game_id, key)
-        do update set value = excluded.value, updated_at = now()`
-    }
+  // 농사 투자액(밸리 경제 설계 §5.3): 요청마다 계산해 저장값보다 클 때만 올린다(줄지 않는다). 게임 id를 모른다: econInvest가 있는 게임이면 같다.
+  if (logic.econInvest) {
+    const invest = logic.econInvest(state)
+    if (!Number.isSafeInteger(invest) || invest < 0) throw new Error(`world: econInvest must be a non-negative integer, got ${invest}`)
+    await tx`
+      insert into public.game_records (user_id, game_id, key, value)
+      values (${uid}, ${gameId}, ${ECON_INVEST_RECORD_KEY}, ${invest})
+      on conflict (user_id, game_id, key)
+      do update set value = greatest(public.game_records.value, excluded.value), updated_at = now()
+       where excluded.value > public.game_records.value`
   }
   // 메인 미리보기 값(메인 미리보기 설계 §6): 요청마다 계산해 저장된 detail과 다른 키만 쓴다(배포 뒤 첫 load에서도 채워진다)
   if (logic.previewData) await syncPreviewData(tx, uid, gameId, logic.previewData(state))
