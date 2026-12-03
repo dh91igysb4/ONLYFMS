@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { backfillSql } from './econ-backfill.ts'
 import { econInvest } from '../src/games/fishing/invest.ts'
 import { logic } from '../src/games/fishing/logic.ts'
@@ -29,5 +29,37 @@ describe('backfillSql', () => {
   })
   it('uuid 모양이 아니면 거부', () => {
     expect(() => backfillSql([{ user_id: "x'; drop table a;--", state: logic.init(), logic_version: 1 }])).toThrow()
+  })
+  it('현재보다 새 logic_version 행은 건너뛰고 stderr에 개수를 알린다', () => {
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+    const sql = backfillSql([
+      { user_id: U1, state: logic.init(), logic_version: logic.version + 1 },
+      { user_id: U2, state: logic.init(), logic_version: logic.version },
+    ])
+    const msg = err.mock.calls.map((c) => String(c[0])).join('')
+    err.mockRestore()
+    expect(sql.match(/insert into/g)).toHaveLength(1)
+    expect(sql).toContain(U2)
+    expect(sql).not.toContain(U1)
+    expect(msg).toContain('새 세이브 1개')
+  })
+  it('계산이 던지는 세이브 하나는 user_id와 이유를 stderr에 알리고 건너뛴다', () => {
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+    const real = logic.migrate.bind(logic)
+    const mig = vi.spyOn(logic, 'migrate').mockImplementation((st, v) => {
+      if (st === 'broken') throw new Error('boom')
+      return real(st, v)
+    })
+    const sql = backfillSql([
+      { user_id: U1, state: 'broken', logic_version: logic.version },
+      { user_id: U2, state: logic.init(), logic_version: logic.version },
+    ])
+    const msg = err.mock.calls.map((c) => String(c[0])).join('')
+    err.mockRestore()
+    mig.mockRestore()
+    expect(sql.match(/insert into/g)).toHaveLength(1)
+    expect(sql).toContain(U2)
+    expect(msg).toContain(U1)
+    expect(msg).toContain('boom')
   })
 })
