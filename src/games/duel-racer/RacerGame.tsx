@@ -8,6 +8,8 @@ import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPain
 import { GHOST_MAX_CHARS, createGhostRecorder, decodeGhost, ghostPose, type Ghost } from './ghost.ts'
 import { resetDriftTune } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
+import { mergeControls, padControls, padEdges, readPad, type PadInput } from './pad.ts'
+import type { Controls } from './physics/controls.ts'
 import type { ItemsView, MatchSession, MatchView } from './match.ts'
 import { ITEM_IDS, STUN_SEC, YELLOW_GAUGE } from './items/constants.ts'
 import { ItemIcon } from './items/icons.tsx'
@@ -42,13 +44,17 @@ type Drive = {
   airborneRef: MutableRefObject<boolean>
   press(code: string): void
   release(code: string): void
+  /** 연결된 게임패드가 있다(도움말·터치 자동 가속 끄기) */
+  padOn: boolean
+  /** 키보드·화면 버튼과 게임패드를 합친 이번 조작 */
+  controls(airborne: boolean, autoGas: boolean): Controls
 }
 
 /**
  * 키보드·화면 버튼 입력. 게임 키는 기본 동작(스크롤)을 막고, 포커스를 잃으면 모두 뗀다.
  * 공중에 뜬 뒤 새로 누른 키는 airKeys에도 넣는다(기울기용). Esc는 나가기, R은 복귀.
  */
-function useDrive(onExit: () => void, reset: () => void): Drive {
+function useDrive(onExit: () => void, reset: () => void, start: () => void = () => {}): Drive {
   const keys = useRef(new Set<string>())
   // 공중에 뜬 뒤 새로 누른 키(기울기용). 땅에 닿으면 비운다
   const airKeys = useRef(new Set<string>())
@@ -57,6 +63,33 @@ function useDrive(onExit: () => void, reset: () => void): Drive {
   exitRef.current = onExit
   const resetRef = useRef(reset)
   resetRef.current = reset
+  const startRef = useRef(start)
+  startRef.current = start
+  // 게임패드(2026-12-03): 화면 프레임마다 읽는다. Back 복귀, Start 시작(한 번 누름에 한 번)
+  const padRef = useRef<PadInput | null>(null)
+  const [padOn, setPadOn] = useState(false)
+  useEffect(() => {
+    let raf = 0
+    let alive = true
+    let was = false
+    const poll = () => {
+      if (!alive) return
+      const cur = readPad()
+      const e = padEdges(padRef.current, cur)
+      padRef.current = cur
+      if (!!cur !== was) { was = !!cur; setPadOn(was) }
+      if (e.back) resetRef.current()
+      if (e.start) startRef.current()
+      raf = requestAnimationFrame(poll)
+    }
+    raf = requestAnimationFrame(poll)
+    return () => { alive = false; cancelAnimationFrame(raf) }
+  }, [])
+  const controls = useCallback((airborne: boolean, autoGas: boolean): Controls => {
+    const pad = padRef.current
+    // 패드가 있으면 터치 자동 가속은 끈다(패드로 가속한다)
+    return mergeControls(controlsFrom(keys.current, airborne, airKeys.current, autoGas && !pad), pad ? padControls(pad, airborne) : null)
+  }, [])
 
   // 키·화면 버튼: 같은 키 집합을 쓴다. 공중에 뜬 뒤 새로 누른 키는 airKeys에도 넣는다(기울기용).
   const press = useCallback((code: string) => {
@@ -102,7 +135,7 @@ function useDrive(onExit: () => void, reset: () => void): Drive {
     }
   }, [press, release])
 
-  return { keys, airKeys, airborneRef, press, release }
+  return { keys, airKeys, airborneRef, press, release, padOn, controls }
 }
 
 function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGameProps, { mode: 'practice' }>) {
@@ -169,7 +202,8 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
     const r = raceRef.current
     if (r) r.mod.requestReset(r.race)
   }, [])
-  const { keys, airKeys, airborneRef, press, release } = useDrive(onExit, reset)
+  const padStartRef = useRef<() => void>(() => {})
+  const { keys, airKeys, airborneRef, press, release, padOn, controls } = useDrive(onExit, reset, () => padStartRef.current())
   useExitFullscreenOnUnmount(rootRef)
   // 드리프트는 모두 같은 기본 손맛(조정 패널은 공개 때 뺐다, 2026-11-29). 옛 저장값은 지운다
   useState(() => {
@@ -234,7 +268,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
           const airborne = !mod.snapshot(r.race).car.grounded
           if (!airborne) airKeys.current.clear()
           airborneRef.current = airborne
-          mod.advance(r.race, ms, controlsFrom(keys.current, airborne, airKeys.current, touch))
+          mod.advance(r.race, ms, controls(airborne, touch))
         }
         const snap = mod.snapshot(r.race)
         const g = stageRef.current === 'race' ? ghostRef.current : null
@@ -319,6 +353,12 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
   const snap = hud
   const finishedTicks = snap?.finishTicks ?? null
   const racing = phase === 'ready' && stage === 'race'
+  // 패드 Start: 메뉴에서 레이스 시작, 완주 화면에서 다시 달리기
+  padStartRef.current = () => {
+    if (phase !== 'ready') return
+    if (stage === 'menu') startRace()
+    else if (finishedTicks !== null) again()
+  }
 
   return (
     <div ref={rootRef} className={touch ? (racing ? 'dr dr-touch' : 'dr dr-touch dr-touch-menu') : 'dr'}>
@@ -390,6 +430,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
         </>
       )}
       {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기</p>}
+      {padOn && <p className="dr-help">{padHelp('speed', true)}</p>}
     </div>
   )
 }
@@ -655,6 +696,12 @@ function BoardLine({ course, board }: { course: string; board?: TimeAttackBoard 
   return <p className="dr-board" data-testid="racer-board">{top}{mine}</p>
 }
 
+/** 게임패드 도움말 한 줄(pad.ts 배치) */
+function padHelp(mode: string, practice: boolean): string {
+  const x = mode === 'item' ? 'X·Y 아이템 1·2번 칸' : 'X 니트로'
+  return `패드: RT·A 가속 · LT·B 브레이크 · 스틱·십자키 조향 · RB·LB 드리프트 · ${x} · Back 복귀${practice ? ' · Start 시작·다시 달리기' : ''}`
+}
+
 const LOAD_ERROR = '이 브라우저에서는 레이스를 열 수 없어요'
 /** 그릴 상대 차 칸 수(render/scene.ts OPP_MAX와 같다. scene은 레이스 화면에서만 불러오므로 값을 따로 둔다) */
 const OPP_SLOTS = 5
@@ -824,7 +871,7 @@ function MatchGame(props: MatchProps) {
     const r = sessionRef.current
     if (r) r.race.requestReset(r.s.race)
   }, [])
-  const { keys, airKeys, airborneRef, press, release } = useDrive(onExit, reset)
+  const { airKeys, airborneRef, press, release, padOn, controls } = useDrive(onExit, reset)
   useExitFullscreenOnUnmount(rootRef)
 
   useEffect(() => {
@@ -876,7 +923,7 @@ function MatchGame(props: MatchProps) {
         if (!airborne) airKeys.current.clear()
         airborneRef.current = airborne
         // 서버 시각까지 따라잡는다(대국은 프레임 상한 없음, 설계 §6.3)
-        r.mod.stepMatch(r.s, nowRef.current(), controlsFrom(keys.current, airborne, airKeys.current, touch))
+        r.mod.stepMatch(r.s, nowRef.current(), controls(airborne, touch))
         const view = r.mod.matchView(r.s)
         for (let i = 0; i < OPP_SLOTS; i++) {
           const o = view.opponents[i]
@@ -1001,6 +1048,7 @@ function MatchGame(props: MatchProps) {
         </>
       )}
       {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · {mode === 'item' ? 'Z·X 아이템 1·2번 칸(바나나는 길게 눌렀다 떼면 앞으로)' : 'Shift 니트로'} · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
+      {padOn && <p className="dr-help">{padHelp(mode, false)}</p>}
     </div>
   )
 }

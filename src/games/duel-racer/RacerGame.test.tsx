@@ -889,3 +889,44 @@ test('match: my saved colour goes into the session and opponents are drawn in th
   expect(h.oppPaints.at(-1)).toBe('green')
   expect(screen.getByRole('group', { name: '색' })).toBeTruthy()
 })
+
+// ---------------------------------------------------------------- 게임패드(2026-12-03)
+describe('gamepad', () => {
+  const padOf = (b: Record<number, number> = {}, axes = [0, 0, 0, 0]) => ({
+    connected: true, mapping: 'standard', axes,
+    buttons: Array.from({ length: 17 }, (_, i) => ({ value: b[i] ?? 0, pressed: (b[i] ?? 0) > 0.5 })),
+  })
+  let current: ReturnType<typeof padOf> | null = null
+  beforeEach(() => {
+    current = null
+    vi.stubGlobal('navigator', { ...navigator, getGamepads: () => [current] })
+  })
+
+  test('Start on the menu starts the race; RT and the stick drive the car', async () => {
+    mount()
+    await loaded()
+    current = padOf({ 9: 1 })
+    await frame()
+    await frame()
+    expect(screen.queryByRole('button', { name: '레이스 시작' })).toBeNull()
+    current = padOf({ 7: 0.8 }, [1, 0, 0, 0])
+    h.advanced = []
+    await frame()
+    await frame()
+    const c = h.advanced.at(-1)!
+    expect(c.throttle).toBeCloseTo(0.8, 5)
+    expect(c.steer).toBe(1)
+  })
+
+  test('Back resets the car once per press, and a connected pad shows the pad help', async () => {
+    mount()
+    await loaded()
+    await start()
+    current = padOf({ 8: 1 })
+    await frame()
+    await frame()
+    await frame()
+    expect(h.resets).toBe(1)
+    expect(screen.getByText(/패드: RT·A 가속/)).toBeTruthy()
+  })
+})
