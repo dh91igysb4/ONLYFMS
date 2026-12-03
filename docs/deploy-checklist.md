@@ -762,7 +762,7 @@ DB 변경 없음.
 - [ ] 운영 게시판 탭과 가이드북 문서가 그대로 열리는지
 
 ## 밸리 경제 개편 배포 (`feat/valley-economy`, 2026-12-03)
-설계 `docs/superpowers/specs/2026-12-03-valley-economy-design.md`. 사이트 하루 상한이 쌓이는 활동 한도(`wallets.allowance`)로 바뀌고, 미니게임 지급이 진행 배율·최소 한 판 시간을 따른다. 순서를 지킨다(함수·화면이 새 열·RPC 키를 읽는다).
+설계 `docs/superpowers/specs/2026-12-03-valley-economy-design.md`. 사이트 하루 상한이 쌓이는 활동 한도(`wallets.allowance`)로 바뀌고, 미니게임 지급이 진행 배율·최소 한 판 시간을 따르며, 데일리 상금은 2배가 된다. 순서를 지킨다(함수·화면이 새 열·RPC 키를 읽는다).
 
 - [ ] 1. 데일리 정산이 끝난 KST 새벽에 한다(`_gold_move`·`_free_plays_gold`가 바뀐다)
 - [ ] 2. `npx supabase@2 db push --linked --dry-run`으로 `20261203065158_valley_allowance.sql`·`20261203070107_valley_free_gold.sql`·`20261203073459_valley_free_rates.sql` 세 개만 순서대로 나오는지 본 뒤(`--include-all` 금지) `db push --linked`
@@ -774,5 +774,6 @@ DB 변경 없음.
   - 자유 플레이 한 판 지급(`gold_ledger` reason `free`)이 나오는지
   - 앞 판과 `min_play_sec`보다 가깝게 끝낸 판은 지급 0인지
   - 낚시에서 팔면 `allowance`가 판매액만큼 줄고, 한도를 넘으면 넘은 몫이 50%만 들어오는지
+  - 화면 위쪽 JWD 잔액 아래에 "남은 한도"가 보이고 누르면 설명이 뜨는지
   - 가이드북 "활동 한도와 진행 배율" 절이 보이는지
 - [ ] 농장·섬 일정 하네스(인수인계 묶음 `run.mjs`)는 낚시 수입이 한도를 받게 되어 병행 시나리오 결과가 바뀐다 — 농장 설계 전에 다시 돌림(이 저장소 밖 작업)
