@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from 'vitest'
-import { CAR_HALF, GHOST_EXTRAP_MAX_MS, GHOST_LEAD_MAX_MS, GHOST_MARGIN, TICK_HZ } from '../constants.ts'
+import { CAR_HALF, GHOST_EXTRAP_MAX_MS, GHOST_LEAD_MAX_MS, GHOST_MARGIN, HIT_MAX_DV, TICK_HZ } from '../constants.ts'
 import { flatCourse } from '../course/testCourses.ts'
 import type { StatePacket } from '../net/codec.ts'
 import { advance, COUNTDOWN_TICKS, createRace, type Race } from '../race.ts'
@@ -41,13 +41,13 @@ test('ghost body is the car box enlarged by GHOST_MARGIN', () => {
 test('a faster opponent rear-ending me pushes me forward (equal-mass impulse)', () => {
   const { race, opp } = setup()
   const me = carState(race.car)
-  receiveState(opp, pkt(50, { x: me.pos.x, y: me.pos.y, z: me.pos.z - 4.2 }, { x: 0, y: 0, z: 20 }), 50)
+  receiveState(opp, pkt(50, { x: me.pos.x, y: me.pos.y, z: me.pos.z - 4.2 }, { x: 0, y: 0, z: 10 }), 50)
   const r = stepWith(race, opp, 50)
   expect(r).toBe('hit')
   const v = carState(race.car).vel.z
-  // (1 + 0.35) / 2 × 20 = 13.5 m/s 가까이
-  expect(v).toBeGreaterThan(10)
-  expect(v).toBeLessThan(16)
+  // (1 + 0.35) / 2 × 10 = 6.75 m/s 가까이(상한 HIT_MAX_DV 아래)
+  expect(v).toBeGreaterThan(5)
+  expect(v).toBeLessThan(8)
 })
 
 test('a hard side hit from a ghost pushes me sideways but never spins me (2026-11-30: unfair by connection)', () => {
@@ -86,8 +86,8 @@ test('a ghost seen over a slow connection rear-ends me with half the impulse', (
     const me = carState(race.car)
     setLatency(opp, rtt)
     // 편도 지연만큼 앞으로 밀리므로 그만큼 뒤에 둔다
-    const back = rtt ? 20 * Math.min(GHOST_LEAD_MAX_MS, rtt / 2) / 1000 : 0
-    receiveState(opp, pkt(50, { x: me.pos.x, y: me.pos.y, z: me.pos.z - 4.2 - back }, { x: 0, y: 0, z: 20 }), 50)
+    const back = rtt ? 10 * Math.min(GHOST_LEAD_MAX_MS, rtt / 2) / 1000 : 0
+    receiveState(opp, pkt(50, { x: me.pos.x, y: me.pos.y, z: me.pos.z - 4.2 - back }, { x: 0, y: 0, z: 10 }), 50)
     expect(stepWith(race, opp, 50)).toBe('hit')
     return carState(race.car).vel.z
   }
@@ -148,5 +148,36 @@ test('no contact when apart, and nothing before the first packet', () => {
   expect(resolveContact(opp, race.car, 0)).toBe('none')
   const me = carState(race.car)
   receiveState(opp, pkt(50, { x: me.pos.x + 10, y: me.pos.y, z: me.pos.z }, { x: 0, y: 0, z: 0 }), 50)
+  expect(stepWith(race, opp, 50)).toBe('none')
+})
+
+test('no launches (2026-12-03): a very fast ghost hitting me changes my speed by at most HIT_MAX_DV', () => {
+  const { race, opp } = setup()
+  const me = carState(race.car)
+  // 고양이 레일·순간이동 등으로 아주 빠른 유령이 뒤에서 박는다
+  receiveState(opp, pkt(50, { x: me.pos.x, y: me.pos.y, z: me.pos.z - 4.2 }, { x: 0, y: 0, z: 95 }), 50)
+  expect(stepWith(race, opp, 50)).toBe('hit')
+  const v = carState(race.car).vel
+  expect(Math.hypot(v.x, v.y, v.z)).toBeLessThanOrEqual(HIT_MAX_DV + 0.5)
+})
+
+test('no launches: while still overlapping the same ghost, no second impulse within HIT_COOLDOWN_SEC', () => {
+  const { race, opp } = setup()
+  const me = carState(race.car)
+  const speeds: number[] = []
+  for (let k = 0; k < 6; k++) {
+    const p = carState(race.car).pos
+    receiveState(opp, pkt(50 + k, { x: p.x, y: p.y, z: p.z - 4.0 }, { x: 0, y: 0, z: 40 }), 50 + k)
+    stepWith(race, opp, 50 + k)
+    speeds.push(carState(race.car).vel.z)
+  }
+  expect(me.vel.z).toBeCloseTo(0, 0)
+  expect(Math.max(...speeds)).toBeLessThanOrEqual(HIT_MAX_DV + 0.5)
+})
+
+test('no launches: a ghost well above me (in the air) does not push me', () => {
+  const { race, opp } = setup()
+  const me = carState(race.car)
+  receiveState(opp, pkt(50, { x: me.pos.x, y: me.pos.y + 1.4, z: me.pos.z - 3 }, { x: 0, y: 0, z: 30 }), 50)
   expect(stepWith(race, opp, 50)).toBe('none')
 })
