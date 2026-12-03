@@ -105,10 +105,11 @@ export const FREE_PLAY_CAP_MAX = 3000
 export const FREE_AVG_PLAY_MAX = 600
 
 /**
- * 퀴즈형 미니게임(후알야·Missing 11)의 시간당 지급 목표 배율 (2026-12-03 사용자 결정: 기존의 0.5배).
- * 두 게임의 gold.test.ts가 기준 플레이 시간당 골드를 econRate(0) × 이 배율 ±20%로 검사한다. 다른 게임은 econRate(0) 그대로
+ * 퀴즈형 미니게임의 시간당 지급 목표 배율 (2026-12-03 사용자 결정: Missing 11은 기존의 0.5배, 후알야는 0.35배).
+ * 그 게임의 gold.test.ts가 기준 플레이 시간당 골드를 econRate(0) × 이 배율 ±20%로 검사한다. 다른 게임은 econRate(0) 그대로
  */
 export const FREE_QUIZ_PAY_SCALE = 0.5
+export const FREE_WYA_PAY_SCALE = 0.35
 
 /**
  * 자유 플레이 최소 간격(초). 모든 골드 게임이 같은 값을 쓴다(registry.test.ts·gold.test.ts가 검사).
