@@ -13,7 +13,6 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_mode public.game_modes%rowtype;
   v_amt  bigint;
-  v_prev timestamptz;
 begin
   select * into v_mode from public.game_modes g where g.game_id = new.game_id;
   if not found or not v_mode.free or public._is_hidden_game(new.game_id) then
@@ -25,19 +24,18 @@ begin
     return null;
   end if;
 
-  -- 지갑을 먼저 잠근 뒤 직전 판·투자액을 읽는다 (동시에 들어온 두 판이 같은 값을 보지 않게)
+  -- 지갑을 먼저 잠근 뒤 다른 판·투자액을 읽는다 (동시에 들어온 두 판이 같은 값을 보지 않게)
   perform public._wallet_lock(new.user_id);
 
-  -- 직전 판(게임 무관, 이 행 제외)과의 간격이 min_play_sec보다 짧으면 지급 없음. 직전 판이 없으면 지급
-  if v_mode.min_play_sec > 0 then
-    select max(f.played_at) into v_prev
-      from public.free_plays f
-     where f.user_id = new.user_id
-       and f.client_id <> new.client_id
-       and f.played_at <= new.played_at;
-    if v_prev is not null and extract(epoch from (new.played_at - v_prev)) < v_mode.min_play_sec then
-      return null;
-    end if;
+  -- 같은 사람의 다른 판(게임 무관, 이 행 제외) 중 played_at이 (이 판 − min_play_sec)보다 늦은 것이 있으면 지급 없음.
+  -- played_at은 트랜잭션 시작 시각이라 잠금 순서와 다를 수 있으므로 위쪽 경계를 두지 않는다:
+  -- 더 늦은 시각의 판도 막으므로 동시 요청 중 잠금을 나중에 잡은 쪽이 거절된다. 다른 판이 없으면 지급
+  if v_mode.min_play_sec > 0 and exists (
+       select 1 from public.free_plays f
+        where f.user_id = new.user_id
+          and f.client_id <> new.client_id
+          and f.played_at > new.played_at - make_interval(secs => v_mode.min_play_sec)) then
+    return null;
   end if;
 
   v_amt := (v_amt * public._econ_rate(public._econ_invest(new.user_id))) / public._econ_rate(0);  -- 양수 bigint 나눗셈 = 내림

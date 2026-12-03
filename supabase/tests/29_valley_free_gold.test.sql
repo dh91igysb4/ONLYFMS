@@ -1,7 +1,7 @@
 -- 자유 플레이 지급·my_wallet (밸리 경제 개편 Task 3, 설계 2026-12-03-valley-economy-design.md §4.3·§7·§8.1)
 -- R(0) = 8,180, 투자 1,500이면 R = 14,780(곡선 둘째 점). 배율은 R(I)/R(0), 판당 금액은 내림.
 begin;
-select plan(35);
+select plan(37);
 
 \set v1 '00000000-0000-0000-0000-0000000000c1'
 \set v2 '00000000-0000-0000-0000-0000000000c2'
@@ -65,6 +65,18 @@ insert into public.free_plays (client_id, user_id, game_id, logic_version, solve
 values ('33333333-0000-0000-0000-000000000015', :'v3', 'g-vf', 1, false, 3, 1, now() + interval '71 seconds');
 select is((select delta from public.gold_ledger where ref = '33333333-0000-0000-0000-000000000015'), 30::bigint,
   'min_play_sec 0 게임은 1초 간격도 지급');
+
+-- 더 늦은 시각으로 찍힌 다른 판이 있어도 막는다 (동시 요청: 잠금 순서와 played_at 순서가 다를 수 있음)
+insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count, played_at)
+values ('33333333-0000-0000-0000-000000000016', :'v3', 'g-vf', 1, false, 3, 1, now() + interval '200 seconds');
+insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count, played_at)
+values ('33333333-0000-0000-0000-000000000017', :'v3', 'g-vs', 1, false, 3, 1, now() + interval '190 seconds');
+select is((select count(*)::int from public.gold_ledger where ref = '33333333-0000-0000-0000-000000000017'), 0,
+  '10초 뒤에 찍힌 다른 판이 이미 있으면 (< 30초) 지급 없음');
+insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count, played_at)
+values ('33333333-0000-0000-0000-000000000018', :'v3', 'g-vs', 1, false, 3, 1, now() + interval '100 seconds');
+select is((select delta from public.gold_ledger where ref = '33333333-0000-0000-0000-000000000018'), null::bigint,
+  '100초 시점 판: 190·200초 판이 90초 이상 뒤라도 70·71초 판과 29초 간격이면 지급 없음');
 
 -- ---------------------------------------------------------------- 진행 배율 (투자 1,500 → 14780 / 8180)
 insert into public.game_records (user_id, game_id, key, value) values
