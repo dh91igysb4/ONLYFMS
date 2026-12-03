@@ -377,3 +377,16 @@
 }
 .dr-item-slip .dr-item-gauge { display: block; width: 70px; }
 .dr-item-slip .dr-item-gauge > span { background: var(--accent-strong); }
+
+/* 조작 설정(2026-12-03) */
+.dr-binder { display: flex; flex-direction: column; gap: 8px; }
+.dr-binder-head { display: flex; align-items: center; justify-content: space-between; }
+.dr-binder-head h3 { margin: 0; }
+.dr-binds { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dr-binds th, .dr-binds td { padding: 3px 4px; text-align: left; vertical-align: middle; }
+.dr-binds thead th { color: var(--muted); font-weight: 600; }
+.dr-bind-slot { display: inline-flex; align-items: center; margin-right: 4px; }
+.dr-bind-key { min-width: 52px; justify-content: center; }
+.dr-bind-key.is-on { border-color: var(--lime); color: var(--lime); }
+.dr-bind-clear { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 4px; font-size: 14px; }
+.dr-bind-fixed { color: var(--muted); }

@@ -930,3 +930,82 @@ describe('gamepad', () => {
     expect(screen.getByText(/패드: RT·A 가속/)).toBeTruthy()
   })
 })
+
+// ---------------------------------------------------------------- 키 설정(2026-12-03)
+describe('key settings', () => {
+  beforeEach(async () => {
+    const { setKeyMap } = await import('./keymap.ts')
+    setKeyMap(null)
+  })
+
+  test('menu: rebind drift to C by clicking its slot and pressing C; C then drifts and Space does not', async () => {
+    mount()
+    await loaded()
+    fireEvent.click(screen.getByRole('button', { name: '조작 설정' }))
+    const dialog = screen.getByRole('region', { name: '조작 설정' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '드리프트 키보드 1칸: Space' }))
+    expect(within(dialog).getByText(/바꿀 키를 누르세요/)).toBeTruthy()
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })) })
+    expect(within(dialog).getByRole('button', { name: '드리프트 키보드 1칸: C' })).toBeTruthy()
+    expect(JSON.parse(localStorage.getItem('racer.keys')!).kb.drift).toEqual(['KeyC'])
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
+    await start()
+    h.advanced = []
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' })) })
+    await frame()
+    expect(h.advanced.at(-1)!.drift).toBe(false)
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })) })
+    await frame()
+    expect(h.advanced.at(-1)!.drift).toBe(true)
+  })
+
+  test('waiting for a key: Escape cancels without leaving the game; 기본값으로 resets', async () => {
+    const { bindKey, DEFAULT_KEYMAP, setKeyMap } = await import('./keymap.ts')
+    setKeyMap(bindKey(DEFAULT_KEYMAP, 'drift', 0, 'KeyC'))
+    mount()
+    await loaded()
+    fireEvent.click(screen.getByRole('button', { name: '조작 설정' }))
+    const dialog = screen.getByRole('region', { name: '조작 설정' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '드리프트 키보드 1칸: C' }))
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })) })
+    expect(onExit).not.toHaveBeenCalled()
+    expect(within(dialog).getByRole('button', { name: '드리프트 키보드 1칸: C' })).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: '기본값으로' }))
+    expect(within(dialog).getByRole('button', { name: '드리프트 키보드 1칸: Space' })).toBeTruthy()
+    expect(localStorage.getItem('racer.keys')).toBeNull()
+  })
+
+  test('a remapped reset key resets; R no longer does', async () => {
+    const { bindKey, DEFAULT_KEYMAP, setKeyMap } = await import('./keymap.ts')
+    setKeyMap(bindKey(DEFAULT_KEYMAP, 'reset', 0, 'KeyT'))
+    mount()
+    await loaded()
+    await start()
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR' })) })
+    expect(h.resets).toBe(0)
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyT' })) })
+    expect(h.resets).toBe(1)
+  })
+
+  test('pad slot: press a pad button to bind it', async () => {
+    const padOf = (b: Record<number, number> = {}) => ({
+      connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, (_, i) => ({ value: b[i] ?? 0, pressed: (b[i] ?? 0) > 0.5 })),
+    })
+    let current: ReturnType<typeof padOf> | null = padOf()
+    vi.stubGlobal('navigator', { ...navigator, getGamepads: () => [current] })
+    mount()
+    await loaded()
+    fireEvent.click(screen.getByRole('button', { name: '조작 설정' }))
+    const dialog = screen.getByRole('region', { name: '조작 설정' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '드리프트 패드 1칸: RB' }))
+    expect(within(dialog).getByText(/바꿀 버튼을 누르세요/)).toBeTruthy()
+    current = padOf({ 0: 1 })
+    await frame()
+    await frame()
+    expect(within(dialog).getByRole('button', { name: '드리프트 패드 1칸: A' })).toBeTruthy()
+    // A로 시작하지 않았다(고르는 동안 게임 입력 무시): 닫으면 아직 메뉴
+    fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
+    expect(screen.getByRole('button', { name: '레이스 시작' })).toBeTruthy()
+  })
+})

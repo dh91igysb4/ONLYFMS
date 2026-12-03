@@ -26,7 +26,8 @@ test('game keys are driving keys only (no drift or air spin keys)', () => {
   for (const k of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']) {
     expect(GAME_KEYS.has(k)).toBe(true)
   }
-  for (const k of ['KeyQ', 'KeyE', 'KeyR', 'Escape']) expect(GAME_KEYS.has(k)).toBe(false)
+  // R(복귀)도 키 설정의 한 동작이라 게임 키다(2026-12-03)
+  for (const k of ['KeyQ', 'KeyE', 'Escape', 'Enter']) expect(GAME_KEYS.has(k)).toBe(false)
 })
 
 test('air (2026-11-30): the car levels itself — no tilt or spin from keys; A/D slide sideways, W/S speed up or slow down', () => {
@@ -64,4 +65,18 @@ test('item keys (2026-12-03): Z is slot 1, X is slot 2, both are game keys', () 
   expect(controlsFrom(new Set(['KeyZ']))).toMatchObject({ item1: true, item2: false })
   expect(controlsFrom(new Set(['KeyX']))).toMatchObject({ item1: false, item2: true })
   expect(GAME_KEYS.has('KeyZ') && GAME_KEYS.has('KeyX')).toBe(true)
+})
+
+test('key settings (2026-12-03): a remapped key drives, the old one no longer does', async () => {
+  const { DEFAULT_KEYMAP, bindKey } = await import('./keymap.ts')
+  const m = bindKey(DEFAULT_KEYMAP, 'drift', 0, 'KeyC')
+  expect(controlsFrom(new Set(['KeyC']), false, undefined, false, m.kb).drift).toBe(true)
+  expect(controlsFrom(new Set(['Space']), false, undefined, false, m.kb).drift).toBe(false)
+})
+
+test('touch buttons press action codes (@drift…), which work whatever the key settings are', async () => {
+  const { DEFAULT_KEYMAP, clearSlot } = await import('./keymap.ts')
+  const m = clearSlot(DEFAULT_KEYMAP, 'kb', 'drift', 0)
+  expect(controlsFrom(new Set(['@drift', '@left']), false, undefined, false, m.kb)).toMatchObject({ drift: true, steer: -1 })
+  expect(controlsFrom(new Set(['@nitro', '@item1', '@item2', '@down']))).toMatchObject({ nitro: true, item1: true, item2: true, brake: 1 })
 })
