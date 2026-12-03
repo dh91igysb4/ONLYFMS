@@ -4,8 +4,8 @@ import { now, syncFromView } from '../../lib/serverTime.ts'
 import { getGame } from '../../games/index.ts'
 import { getGameComponent } from '../../games/ui.ts'
 import type { Ctx } from '../../games/types.ts'
-import { freeGold, withBonus } from '../../games/economy.ts'
-import { formatMultiplier } from '../wallet/format.ts'
+import { allowanceNow, freeGold } from '../../games/economy.ts'
+import { formatRate } from '../wallet/format.ts'
 import { getWallet } from '../../lib/walletStore.ts'
 import { walletEnabled } from '../wallet/enabled.ts'
 import { refreshWallet } from '../wallet/useWallet.ts'
@@ -238,7 +238,7 @@ function LocalRunner({ gameId, options, onNext }: { gameId: string; options: Rec
   const [error, setError] = useState<string | null>(null)
   const submitted = useRef(false)
   // 이번 판 골드 미리 계산(서버 트리거와 같은 식, 설계 §7.4). saved: null 저장 중, false 대기열에 남음
-  const [earned, setEarned] = useState<{ asked: number; got: number; capReached: boolean; saved: boolean | null; bonusPct: number } | null>(null)
+  const [earned, setEarned] = useState<{ asked: number; got: number; reason: 'tooFast' | 'spent' | null; saved: boolean | null; rate: number } | null>(null)
 
   if (!mod || !Game || !init) return <p className="form-error" role="alert">{errorMessage('unknown_game')}</p>
 
@@ -268,9 +268,13 @@ function LocalRunner({ gameId, options, onNext }: { gameId: string; options: Rec
       const g = walletEnabled() ? mod.manifest.gold : undefined
       if (g) {
         const w = getWallet()
-        const used = w.today[gameId] ?? 0
-        const { asked, got } = freeGold(final, g, used, w.earnedToday, w.freeBonusPct)
-        setEarned({ asked, got, capReached: asked === 0 && used >= withBonus(g.dailyCap, w.freeBonusPct), saved: null, bonusPct: w.freeBonusPct })
+        const nowMs = Date.now()
+        // 한도를 아직 모르면(my_wallet 전) 한도 때문에 막지 않는다. 서버가 판정한다
+        const left = w.allowanceMax > 0 ? allowanceNow(w.allowance, w.allowanceAt, nowMs, w.econInvest) : Number.MAX_SAFE_INTEGER
+        const since = w.lastFreeAt === null ? null : Math.max(0, (nowMs - w.lastFreeAt) / 1000)
+        const { asked, got } = freeGold(final, g, w.econInvest, left, since)
+        const tooFast = final > 0 && since !== null && since < g.minPlaySec
+        setEarned({ asked, got, reason: tooFast ? 'tooFast' : asked > 0 && got === 0 ? 'spent' : null, saved: null, rate: w.econRate })
       }
       const p = freeQueue.submit({
         client_id: clientId,
@@ -315,15 +319,15 @@ function LocalRunner({ gameId, options, onNext }: { gameId: string; options: Rec
 }
 
 /** 자유 플레이 결과의 번 골드 한 줄 (설계 §7.4). 게임 id를 모른다: manifest gold로만 정해진다 */
-function FreeGoldLine({ asked, got, capReached, saved, bonusPct }: { asked: number; got: number; capReached: boolean; saved: boolean | null; bonusPct: number }) {
+function FreeGoldLine({ asked, got, reason, saved, rate }: { asked: number; got: number; reason: 'tooFast' | 'spent' | null; saved: boolean | null; rate: number }) {
   let text: string | null = null
-  if (capReached) text = '오늘 이 게임 JWD는 다 벌었어요'
+  if (reason === 'tooFast') text = '너무 빨리 끝난 판은 JWD가 없어요'
+  else if (reason === 'spent') text = '활동 한도를 다 써서 이번 판은 JWD가 없어요'
   else if (got > 0 && saved === false) text = `+${got.toLocaleString('ko-KR')} JWD · 저장되면 JWD가 들어가요`
-  else if (got > 0 && got < asked) text = `+${got.toLocaleString('ko-KR')} JWD · 오늘 상한을 넘어 일부만`
+  else if (got > 0 && got < asked) text = `+${got.toLocaleString('ko-KR')} JWD · 활동 한도가 모자라 일부만`
   else if (got > 0) text = `+${got.toLocaleString('ko-KR')} JWD`
-  else if (asked > 0) text = '+0 JWD · 오늘 JWD 상한을 넘었어요'
   if (!text) return null
-  // 도전과제 보너스(지갑 설계 §7.5): 골드가 들어오는 줄에만 배율을 붙인다
-  if (bonusPct > 0 && got > 0) text += ` (도전과제 보너스 ${formatMultiplier(bonusPct)})`
+  // 진행 배율: 골드가 들어오는 줄에만 붙인다
+  if (rate > 1 && got > 0 && !reason) text += ` (진행 배율 ${formatRate(rate)})`
   return <p className="free-gold" role="status">{text}</p>
 }

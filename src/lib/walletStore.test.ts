@@ -4,25 +4,26 @@ import { getWallet, resetWallet, setBalance, setWallet, subscribeWallet } from '
 afterEach(() => resetWallet())
 
 test('처음에는 잔액을 모른다', () => {
-  expect(getWallet()).toEqual({ balance: null, today: {}, earnedToday: 0, freeBonusPct: 0 })
+  expect(getWallet()).toEqual({ balance: null, today: {}, allowance: 0, allowanceMax: 0, dailyCharge: 0, econInvest: 0, econRate: 1, allowanceAt: 0, lastFreeAt: null })
 })
 
 test('setWallet은 구독자를 부르고 값을 바꾼다', () => {
   const fn = vi.fn()
   const off = subscribeWallet(fn)
-  setWallet({ balance: 1234, today: { a: 10 }, earnedToday: 500 })
+  const full = { balance: 1234, today: { a: 10 }, allowance: 32000, allowanceMax: 90000, dailyCharge: 30000, econInvest: 5000, econRate: 2.4, allowanceAt: 1_000, lastFreeAt: 900 }
+  setWallet(full)
   expect(fn).toHaveBeenCalledTimes(1)
-  expect(getWallet()).toEqual({ balance: 1234, today: { a: 10 }, earnedToday: 500, freeBonusPct: 0 })
+  expect(getWallet()).toEqual(full)
   off()
-  setWallet({ balance: 1, today: {}, earnedToday: 0 })
+  setWallet({ balance: 1, today: {} })
   expect(fn).toHaveBeenCalledTimes(1)
 })
 
-test('setBalance는 today·earnedToday를 그대로 둔다', () => {
-  setWallet({ balance: 10, today: { a: 3 }, earnedToday: 7 })
+test('setBalance는 today·활동 한도를 그대로 둔다', () => {
+  setWallet({ balance: 10, today: { a: 3 }, allowance: 7, allowanceMax: 9, dailyCharge: 3, econInvest: 1, econRate: 1.5, allowanceAt: 5, lastFreeAt: 4 })
   const before = getWallet()
   setBalance(77)
-  expect(getWallet()).toEqual({ balance: 77, today: { a: 3 }, earnedToday: 7, freeBonusPct: 0 })
+  expect(getWallet()).toEqual({ ...before, balance: 77 })
   expect(getWallet()).not.toBe(before) // useSyncExternalStore가 바뀐 것을 알도록 새 객체
 })
 
@@ -34,13 +35,18 @@ test('같은 잔액이면 구독자를 부르지 않는다', () => {
   expect(fn).not.toHaveBeenCalled()
 })
 
+test('setWallet은 활동 한도 값이 없으면 모름(0·1·null)으로 둔다', () => {
+  setWallet({ balance: 5, today: {} })
+  expect(getWallet()).toMatchObject({ allowance: 0, allowanceMax: 0, dailyCharge: 0, econInvest: 0, econRate: 1, lastFreeAt: null })
+})
+
 test('resetWallet은 처음 상태로 되돌리고 알린다', () => {
-  setWallet({ balance: 10, today: { a: 3 }, earnedToday: 7 })
+  setWallet({ balance: 10, today: { a: 3 }, allowance: 7 })
   const fn = vi.fn()
   subscribeWallet(fn)
   resetWallet()
   expect(fn).toHaveBeenCalledTimes(1)
-  expect(getWallet()).toEqual({ balance: null, today: {}, earnedToday: 0, freeBonusPct: 0 })
+  expect(getWallet()).toEqual({ balance: null, today: {}, allowance: 0, allowanceMax: 0, dailyCharge: 0, econInvest: 0, econRate: 1, allowanceAt: 0, lastFreeAt: null })
 })
 
 test('상한 알림 구독', async () => {

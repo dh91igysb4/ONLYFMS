@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { subscribeGoldCapped, type GoldCapped } from '../../lib/walletStore.ts'
-import { formatGold } from '../wallet/format.ts'
 import '../wallet/wallet.css'
 import { getWorld } from '../../games/index.ts'
 import { getWorldComponent } from '../../games/ui.ts'
@@ -11,7 +10,7 @@ import { useGameScreen } from '../games/useGameScreen.ts'
 /** 알림을 보여 주는 시간 */
 const CAP_TOAST_MS = 3000
 
-/** world 응답의 gold_capped(사이트 하루 상한으로 줄어든 수입)를 잠깐 알린다. 게임 id를 모른다 */
+/** world 응답의 gold_capped(활동 한도를 넘어 줄어든 수입)를 잠깐 알린다. 게임 id를 모른다 */
 function useGoldCappedToast(): GoldCapped | null {
   const [capped, setCapped] = useState<GoldCapped | null>(null)
   useEffect(() => subscribeGoldCapped(setCapped), [])
@@ -50,7 +49,7 @@ export function WorldPage() {
       <Component key={game} gameId={game} onOpenGames={() => navigate('/games')} />
       {capped && (
         <p className="wallet-cap-toast" role="status">
-          오늘 JWD 상한을 넘어 일부만 들어왔어요 (+{formatGold(capped.got)} / +{formatGold(capped.asked)})
+          활동 한도를 넘어 절반만 들어왔어요
         </p>
       )}
     </div>

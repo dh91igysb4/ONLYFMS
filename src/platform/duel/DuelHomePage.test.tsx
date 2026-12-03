@@ -209,7 +209,7 @@ test('home_lists: slow duel_list does not stack overlapping calls', async () => 
 // ---------------------------------------------------------------- 판돈 (지갑 4단계)
 test('home_stake_picker: presets capped by balance, sends stake, refreshes wallet', async () => {
   walletOn = true
-  setWallet({ balance: 1200, today: {}, earnedToday: 0 })
+  setWallet({ balance: 1200, today: {} })
   duelMock.mockResolvedValue({ match_id: 'm9', invite_code: 'abcde12345', stake: 500 })
   renderHome()
   await flush()
@@ -227,7 +227,7 @@ test('home_stake_picker: presets capped by balance, sends stake, refreshes walle
 
 test('home_stake_picker: more than balance is blocked, max 41,000', async () => {
   walletOn = true
-  setWallet({ balance: 1200, today: {}, earnedToday: 0 })
+  setWallet({ balance: 1200, today: {} })
   renderHome()
   await flush()
   const input = screen.getByLabelText('판돈')
@@ -236,7 +236,7 @@ test('home_stake_picker: more than balance is blocked, max 41,000', async () => 
   expect(screen.getByRole('button', { name: '대국 만들기' })).toBeDisabled()
   fireEvent.change(input, { target: { value: '1.5' } })
   expect(screen.getByText('판돈을 다시 적어 주세요')).toBeInTheDocument()
-  setWallet({ balance: 100000, today: {}, earnedToday: 0 })
+  setWallet({ balance: 100000, today: {} })
   await flush()
   fireEvent.change(input, { target: { value: '50000' } })
   expect(screen.getByText('판돈은 41,000 JWD까지예요')).toBeInTheDocument()
@@ -246,7 +246,7 @@ test('home_stake_picker: more than balance is blocked, max 41,000', async () => 
 
 test('home_stake_picker: hidden game has no stake', async () => {
   walletOn = true
-  setWallet({ balance: 1200, today: {}, earnedToday: 0 })
+  setWallet({ balance: 1200, today: {} })
   duelMock.mockResolvedValue({ match_id: 'm9', invite_code: 'abcde12345' })
   renderHome()
   await flush()

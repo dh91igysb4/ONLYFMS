@@ -1,14 +1,14 @@
 // 지갑 RPC 데이터 계층 (설계 §5.3·§5.4). 잔액 쓰기는 서버 함수만 한다.
 import { rpc } from '../../lib/api.ts'
-import { getWallet, setPrizes, setWallet, walletVersion, type Prize } from '../../lib/walletStore.ts'
+import { getWallet, setPrizes, setWallet, walletVersion, type Prize, type WalletSnapshot } from '../../lib/walletStore.ts'
 
-/** freeBonusPct: 도전과제 보너스(%, 지갑 설계 §7.5). free_bonus_pct가 없는 옛 DB면 0 */
-export type MyWallet = { balance: number; today: Record<string, number>; earnedToday: number; freeBonusPct: number }
+/** 활동 한도·진행 배율 값은 my_wallet 응답(설계 2026-12-03-valley-economy §8.1). 옛 DB면 0·1·null */
+export type MyWallet = Omit<WalletSnapshot, 'balance'> & { balance: number }
 
 export type LedgerReason =
   | 'migrate' | 'world' | 'free' | 'daily_prize' | 'duel_stake' | 'duel_payout' | 'duel_refund'
   | 'contest_fee' | 'contest_prize' | 'contest_refund' | 'admin' | 'shop'
-  | 'multi_stake' | 'multi_payout' | 'multi_refund'
+  | 'multi_stake' | 'multi_payout' | 'multi_refund' | 'farm'
 
 export type LedgerRow = {
   id: number
@@ -28,17 +28,30 @@ const num = (v: unknown): number => (typeof v === 'number' ? v : Number(v ?? 0))
 
 /**
  * my_wallet() → 저장소를 채우고 돌려준다.
- * 요청 중에 잔액이 바뀌었으면(world 응답이 먼저 옴) 그 잔액이 더 새것이므로 balance는 두고 today·earnedToday만 바꾼다.
+ * 요청 중에 잔액이 바뀌었으면(world 응답이 먼저 옴) 그 잔액이 더 새것이므로 balance는 두고 today·활동 한도만 바꾼다.
  */
 export async function fetchMyWallet(): Promise<MyWallet> {
   const started = walletVersion()
   const d = await rpc<{
-    balance: number | string; today?: Record<string, number | string>; earned_today?: number | string
-    free_bonus_pct?: number | string; prizes?: RawPrize[]
+    balance: number | string; today?: Record<string, number | string>
+    allowance?: number | string; allowance_max?: number | string; daily_charge?: number | string
+    econ_invest?: number | string; econ_rate?: number | string; last_free_at?: string | null
+    prizes?: RawPrize[]
   }>('my_wallet')
+  const last = d?.last_free_at ? Date.parse(d.last_free_at) : NaN
   const today: Record<string, number> = {}
   for (const [k, v] of Object.entries(d?.today ?? {})) today[k] = num(v)
-  const fresh = { balance: num(d?.balance), today, earnedToday: num(d?.earned_today), freeBonusPct: num(d?.free_bonus_pct) }
+  const fresh: MyWallet = {
+    balance: num(d?.balance),
+    today,
+    allowance: num(d?.allowance),
+    allowanceMax: num(d?.allowance_max),
+    dailyCharge: num(d?.daily_charge),
+    econInvest: num(d?.econ_invest),
+    econRate: d?.econ_rate === undefined || d?.econ_rate === null ? 1 : num(d.econ_rate),
+    allowanceAt: Date.now(),
+    lastFreeAt: Number.isFinite(last) ? last : null,
+  }
   const kept = getWallet().balance
   const w = walletVersion() !== started && kept !== null ? { ...fresh, balance: kept } : fresh
   setWallet(w)
@@ -76,9 +89,9 @@ export async function fetchUserWallet(handle: string): Promise<number | null> {
   return v === null || v === undefined ? null : num(v)
 }
 
-/** 프로필용 도전과제 보너스(%). 승인된 대상이 아니면 null */
-export async function fetchUserFreeBonus(handle: string): Promise<number | null> {
-  const v = await rpc<number | string | null>('user_free_bonus', { p_handle: handle })
+/** 프로필용 진행 배율(econ_rate). 승인된 대상이 아니면 null */
+export async function fetchUserEconRate(handle: string): Promise<number | null> {
+  const v = await rpc<number | string | null>('user_econ_rate', { p_handle: handle })
   return v === null || v === undefined ? null : num(v)
 }
 
