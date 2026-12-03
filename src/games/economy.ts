@@ -1,4 +1,4 @@
-// 경제 상수 원본 (설계 docs/superpowers/specs/2026-11-23-wallet-design.md §4, §5.6, §12).
+// 경제 상수 원본 (설계 docs/superpowers/specs/2026-11-23-wallet-design.md §4, §12, 활동 한도는 2026-12-03-valley-economy-design.md).
 // 순수 모듈: React·외부 의존 없음 (Edge Function도 import할 수 있다).
 // SQL이 쓰는 값은 _economy()에 사본이 있고, economy.test.ts가 마이그레이션의 마지막 정의와 비교한다.
 
@@ -8,75 +8,88 @@
  */
 export const REF = 20500
 
+// ---------------------------------------------------------------- 활동 한도·진행 배율 (설계 2026-12-03-valley-economy-design.md §4~§5)
+
+/** 실측 보정(설계 §5.1, §9.1). 시뮬레이션 수입 × 이 값 ≈ 실제 판매 수입. 관리자 계정이 섞인 표본이라 일반 유저가 늘면 다시 잰다 */
+export const ECON_CALIBRATION = 0.65
+
 /**
- * 사이트 하루 상한(설계 §5.6, 2026-11-24 2단 상한 개정). free·daily_prize의 오늘(KST) 실제 수입 합계 기준.
- * 2026-11-25부터 낚시(world)는 상한을 받지 않고 합계에도 들지 않는다(판매 마릿수 감쇠, 설계 2026-11-25-fishing-sell-decay-design.md).
- * 들어간 합계가 DAILY_SOFT_CAP까지는 다, DAILY_SOFT_CAP_2까지는 SOFT_CAP_RATE, 그 위는 SOFT_CAP_RATE_2만 들어간다.
- * 2026-11-24 사용자 결정: 지급률 20%·4% → 75%·50%.
+ * 진행 배율 곡선 [투자액, 하루 충전량 rate]. 투자액 = 낚시 장비·해금에 쓴 누적 JWD. 오름차순, 첫 점 투자 0, rate는 10 단위 정수.
+ * `fishing/econCurve.test.ts`가 simulate(BUY_ORDER) × ECON_CALIBRATION에서 만든 값과 같은지 지킨다. SQL 사본 _economy()->'econ_curve'
  */
-export const DAILY_SOFT_CAP = REF * 1.5 // 30,750
-
-/** 첫 상한을 넘은 몫의 지급률 */
-export const SOFT_CAP_RATE = 0.75
-
-/** 두 번째 상한(들어간 합계 기준). 하루 1시간 하는 사람의 끝 무렵 하루 들어옴(약 41,300)에 맞춘다 */
-export const DAILY_SOFT_CAP_2 = REF * 2 // 41,000
-
-/** 두 번째 상한을 넘은 몫의 지급률 */
-export const SOFT_CAP_RATE_2 = 0.5
-
-/** [들어간 합계 상한, 그 구간의 지급률]. 진행 속도 검사(economyPace.test.ts)가 이 표로 계산한다 */
-export const SOFT_CAP_TIERS: readonly (readonly [upTo: number, rate: number])[] = [
-  [DAILY_SOFT_CAP, 1],
-  [DAILY_SOFT_CAP_2, SOFT_CAP_RATE],
-  [Infinity, SOFT_CAP_RATE_2],
+export const ECON_CURVE: readonly (readonly [invest: number, rate: number])[] = [
+  [0, 8180],
+  [1500, 14780],
+  [2300, 15160],
+  [7300, 20520],
+  [15300, 23700],
+  [16800, 25450],
+  [31800, 37130],
+  [36800, 38570],
+  [41800, 41630],
+  [81800, 51660],
+  [131800, 58960],
+  [132800, 58960],
+  [134300, 58960],
+  [136300, 58960],
+  [166300, 61620],
+  [298300, 70070],
+  [746300, 76330],
+  [1010300, 89420],
+  [1090300, 91710],
+  [1420300, 94200],
+  [2412300, 107120],
+  [2572300, 109560],
 ]
 
-const PER_MILLE = 1000
-const R1 = Math.round(SOFT_CAP_RATE * PER_MILLE) // 750
-const R2 = Math.round(SOFT_CAP_RATE_2 * PER_MILLE) // 500
-
-/**
- * _gold_move와 같은 식. 줄이는 reason(free)의 수입 `amount`가 실제로 들어갈 양.
- * earnedToday = 오늘(KST) 이미 들어간 수입 합계(my_wallet earned_today).
- * 정수 연산(지급률은 천분율)으로 부동소수 오차 없이 마지막에 한 번 내림한다.
- */
-export function softCap(amount: number, earnedToday: number): number {
-  if (!Number.isFinite(amount) || amount <= 0) return 0
-  const d = Math.floor(amount)
-  const s = Number.isFinite(earnedToday) ? Math.max(0, Math.floor(earnedToday)) : 0
-  const full = Math.min(d, Math.max(DAILY_SOFT_CAP - s, 0))
-  const d1 = d - full
-  if (d1 === 0) return full
-  const room2 = Math.max(DAILY_SOFT_CAP_2 - Math.max(s, DAILY_SOFT_CAP), 0)
-  // 첫 구간(SOFT_CAP_RATE)에 다 들어가면 floor(d1 × R1 / 1000)
-  if (d1 * R1 <= room2 * PER_MILLE) return full + Math.floor((d1 * R1) / PER_MILLE)
-  // room2를 채우고 남은 원래 금액(d1 − room2 × 1000 / R1)의 R2
-  return full + room2 + Math.floor(((d1 * R1 - room2 * PER_MILLE) * R2) / (PER_MILLE * R1))
+/** 투자액에 대한 하루 충전량: 곡선 구간 선형 보간을 내림한 정수. 첫 점 아래는 첫 rate, 마지막 점 위는 마지막 rate */
+export function econRate(invest: number): number {
+  const pts = ECON_CURVE
+  const x = Number.isFinite(invest) ? invest : 0
+  if (x <= pts[0][0]) return pts[0][1]
+  const last = pts[pts.length - 1]
+  if (x >= last[0]) return last[1]
+  for (let i = 1; i < pts.length; i++) {
+    const [x1, r1] = pts[i]
+    if (x <= x1) {
+      const [x0, r0] = pts[i - 1]
+      return Math.floor((r0 * (x1 - x) + r1 * (x - x0)) / (x1 - x0))
+    }
+  }
+  return last[1]
 }
 
-// ---------------------------------------------------------------- 자유 플레이 (설계 §7, 지갑 2단계)
+/** 남은 한도를 최대 며칠치까지 쌓아 두는가 */
+export const BANK_DAYS = 3
+
+/** 한도를 넘은 몫 가운데 지속형(world) 수입이 들어가는 비율(천분율). 미니게임(free)은 0 */
+export const OVER_PER_MILLE_WORLD = 500
+
+const DAY_MS = 86_400_000
 
 /**
- * 미니게임(자유 플레이) 기준 시간당 수입(설계 §7.3, 2026-11-24 개정). 기준 플레이로 쉬지 않고 했을 때 보너스 없이 버는 양.
- * 처음에는 REF와 같았지만 운영에서 미니게임 수입이 너무 커서 1/10로 줄였다. 도전과제 보너스(최대 ×5)를 다 받으면 REF × 0.5.
+ * 지금 남은 한도. allowanceAtMs가 null(첫 계산)이면 하루 충전량 C 그대로,
+ * 아니면 min(allowance + floor(C × 지난 ms / 하루), BANK_DAYS × C). 시계가 거꾸로 가면(Δ < 0) 0으로 본다.
  */
-export const FREE_REF = REF / 10 // 2,050
-
-/** 자유 플레이 게임별 하루 상한(설계 §7.3). 그 게임으로 하루 1시간어치(FREE_REF), 줄기 전 금액으로 센다 */
-export const FREE_DAILY_CAP = FREE_REF * 1 // 2,050
+export function allowanceNow(allowance: number, allowanceAtMs: number | null, nowMs: number, invest: number): number {
+  const c = econRate(invest)
+  if (allowanceAtMs === null) return c
+  // BANK_DAYS일보다 긴 Δ는 어차피 상한에 걸리므로 잘라서 큰 곱셈의 정밀도 손실을 피한다
+  const delta = Math.min(Math.max(nowMs - allowanceAtMs, 0), BANK_DAYS * DAY_MS)
+  return Math.min(allowance + Math.floor((c * delta) / DAY_MS), BANK_DAYS * c)
+}
 
 /**
- * 판당 지급 상한의 최대(설계 §7.3, 2026-11-24 친구들 기준 "어떤 게임이든 한 판 200 아래, 아주 고득점 아니면 100 아래").
- * 보너스 전 금액. 게임별 playCap = min(기준 한 판의 5배(10 단위), FREE_PLAY_CAP_MAX)
+ * amount를 한도로 깎는다. 남은 한도까지는 전액, 넘은 몫은 world면 floor(넘은 몫 × 500 / 1000), free면 0.
+ * 돌려주는 allowance는 쓰고 남은 한도.
  */
-export const FREE_PLAY_CAP_MAX = 200
-
-/** 기준 플레이 한 판 금액의 상한(보너스 전). 각 게임 gold.test.ts가 검사한다 */
-export const FREE_AVG_PLAY_MAX = 100
-
-/** 기준 플레이의 판 사이 대기(초, 설계 §7.3) */
-export const FREE_GAP_SEC = 5
+export function applyAllowance(amount: number, allowance: number, kind: 'world' | 'free'): { got: number; allowance: number } {
+  const amt = Number.isFinite(amount) && amount > 0 ? Math.floor(amount) : 0
+  const left = Number.isFinite(allowance) && allowance > 0 ? Math.floor(allowance) : 0
+  if (amt <= left) return { got: amt, allowance: left - amt }
+  const over = amt - left
+  return { got: left + (kind === 'world' ? Math.floor((over * OVER_PER_MILLE_WORLD) / 1000) : 0), allowance: 0 }
+}
 
 /**
  * 낚시 장비·해금 총액 목표(설계 §4.1, 참고값). 낚시 다듬기 PR(#81)은 총액이 아니라 "하루 1시간 + 사이트 상한으로 약 30일"을
@@ -85,8 +98,14 @@ export const FREE_GAP_SEC = 5
  */
 export const FISHING_SINK_TARGET = REF * 40 // 820,000
 
-/** manifest `gold` = game_modes.gold_per_point·gold_play_cap·gold_daily_cap (registry.test.ts가 비교) */
-export type FreeGold = { perPoint: number; playCap: number; dailyCap: number }
+/** 판당 지급 상한(playCap)의 최대(보너스·하루 상한이 없어져 판당 상한만 남는다, 설계 §7). 각 게임 gold.test.ts가 검사한다 */
+export const FREE_PLAY_CAP_MAX = 3000
+
+/** 기준 플레이 한 판 금액의 상한. 각 게임 gold.test.ts가 검사한다 */
+export const FREE_AVG_PLAY_MAX = 600
+
+/** manifest `gold` = game_modes.gold_per_point·gold_play_cap·min_play_sec (registry.test.ts가 비교). minPlaySec보다 빨리 이어 낸 판은 주지 않는다 */
+export type FreeGold = { perPoint: number; playCap: number; minPlaySec: number }
 
 /**
  * floor(score × perPoint)를 SQL numeric과 똑같이. free_plays.score는 numeric(9,2), gold_per_point는 numeric(10,4)이라
@@ -97,54 +116,44 @@ function scoreGold(score: number, perPoint: number): number {
 }
 
 /**
- * 도전과제 보너스 상한(%, 지갑 설계 §7.5). 지속형 게임이 game_records `free_bonus`에 쓴 값의 합을 이만큼에서 자른다.
- * 400 = ×5(낚시 도전과제 열 개). SQL 사본 _economy()->'free_bonus_max_pct'
- */
-export const FREE_BONUS_MAX_PCT = 400
-
-/** 보너스 %를 상한 안의 0 이상 정수로 (_free_bonus_pct와 같다) */
-export function clampBonusPct(pct: number): number {
-  if (!Number.isFinite(pct) || pct <= 0) return 0
-  return Math.min(Math.floor(pct), FREE_BONUS_MAX_PCT)
-}
-
-/** floor(n × (100 + pct) / 100) — 트리거 _free_plays_gold와 같은 정수 연산 */
-export function withBonus(n: number, pct: number): number {
-  return Math.floor((Math.floor(n) * (100 + clampBonusPct(pct))) / 100)
-}
-
-/**
- * 서버와 같은 순서로 이번 판 골드를 미리 계산한다: 트리거(least(floor(score × perPoint), playCap) × 보너스 → 게임별 남은 몫,
- * 하루 상한도 × 보너스) → _gold_move(softCap). gameAskedToday = 오늘 이 게임 줄기 전 합계(my_wallet today[game]),
- * siteEarnedToday = my_wallet earned_today, bonusPct = my_wallet free_bonus_pct(도전과제 보너스, 0이면 없음).
- * asked = 사이트 상한 전 금액, got = 실제 들어갈 금액. 모두 0 이상 정수. 사이트 하루 상한은 보너스와 무관하게 그대로다.
+ * 서버와 같은 순서로 이번 판 골드를 미리 계산한다: min(floor(score × perPoint), playCap) × econRate(invest) / econRate(0)
+ * (진행 배율) → 직전 판과 간격이 minPlaySec 미만이면 0 → 남은 한도(allowance)까지만(넘은 몫 0).
+ * sinceLastPlaySec = 같은 게임 직전 판과의 간격(초), 첫 판이면 null(지급).
+ * asked = 한도 전 금액, got = 실제 들어갈 금액. 모두 0 이상 정수.
  */
 export function freeGold(
   score: number,
   g: FreeGold | undefined,
-  gameAskedToday: number,
-  siteEarnedToday: number,
-  bonusPct = 0,
+  invest: number,
+  allowance: number,
+  sinceLastPlaySec: number | null,
 ): { asked: number; got: number } {
   if (!g || !Number.isFinite(score) || score <= 0) return { asked: 0, got: 0 }
-  const perPlay = withBonus(Math.min(scoreGold(score, g.perPoint), g.playCap), bonusPct)
-  const used = Number.isFinite(gameAskedToday) ? Math.max(0, gameAskedToday) : 0
-  const asked = Math.max(0, Math.min(perPlay, withBonus(g.dailyCap, bonusPct) - used))
-  return { asked, got: softCap(asked, siteEarnedToday) }
+  if (sinceLastPlaySec !== null && sinceLastPlaySec < g.minPlaySec) return { asked: 0, got: 0 }
+  const base = Math.min(scoreGold(score, g.perPoint), g.playCap)
+  const r0 = econRate(0)
+  const asked = r0 > 0 ? Math.floor((base * econRate(invest)) / r0) : base
+  return { asked, got: applyAllowance(asked, allowance, 'free').got }
 }
 
-/** 기준 플레이의 시간당 골드(설계 §7.3): 3600 / (playSec + FREE_GAP_SEC) × floor(avgScore × perPoint) */
-export function hourlyGold(avgScore: number, playSec: number, perPoint: number): number {
-  return (3600 / (playSec + FREE_GAP_SEC)) * scoreGold(avgScore, perPoint)
+/**
+ * 기준 플레이의 시간당 골드(설계 §7.3): 3600 / intervalSec × floor(avgScore × perPoint).
+ * intervalSec은 실측한 판 사이 간격(대기 포함)이다.
+ */
+export function hourlyGold(avgScore: number, intervalSec: number, perPoint: number): number {
+  return (3600 / intervalSec) * scoreGold(avgScore, perPoint)
 }
 
 // ---------------------------------------------------------------- 데일리 상금·판돈·참가비 (설계 §8.1, §9, §10, 지갑 3단계)
 
-/** 데일리 상금 비율(설계 §8.1, 2026-11-24 개정). 6등 이하는 마지막 값 */
-export const DAILY_PRIZE_RATES = [0.3, 0.25, 0.2, 0.15, 0.12, 0.1] as const
+/** 데일리 상금 비율(설계 §4.5, 2026-12-03 개정: 지급이 한도와 무관해지며 2배). 6등 이하는 마지막 값 */
+export const DAILY_PRIZE_RATES = [0.6, 0.5, 0.4, 0.3, 0.24, 0.2] as const
 
-/** REF × 비율을 10 단위 내림: [6150, 5120, 4100, 3070, 2460, 2050]. SQL 사본 _economy()->'daily_prizes' */
-export const DAILY_PRIZES: readonly number[] = DAILY_PRIZE_RATES.map((r) => Math.floor(Math.round(REF * r * 100) / 1000) * 10)
+/**
+ * 옛 표(비율의 절반)를 10 단위 내림한 값의 2배: [12300, 10240, 8200, 6140, 4920, 4100]. SQL 사본 _economy()->'daily_prizes'
+ * (REF × 비율을 바로 10 단위로 내리면 10250·6150이 되어 옛 표의 정확히 2배와 달라진다)
+ */
+export const DAILY_PRIZES: readonly number[] = DAILY_PRIZE_RATES.map((r) => 2 * Math.floor(Math.round(REF * (r / 2) * 100) / 1000) * 10)
 
 /** k등(1부터, 행동을 한 사람끼리 다시 센 등수) 상금. 정수가 아니거나 1 미만이면 0 */
 export function dailyPrize(rank: number): number {
@@ -152,9 +161,9 @@ export function dailyPrize(rank: number): number {
   return DAILY_PRIZES[Math.min(rank, DAILY_PRIZES.length) - 1]
 }
 
-/** 데일리 게임이 n개일 때 모든 데일리 1등 합계가 REF 이하인가(설계 §8.1: 넘으면 상금 표를 줄인다) */
+/** 데일리 게임이 n개일 때 모든 데일리 1등 합계가 2 × REF 이하인가(설계 §4.5: 넘으면 상금 표를 줄인다) */
 export function dailyBudgetOk(n: number): boolean {
-  return n * DAILY_PRIZES[0] <= REF
+  return n * DAILY_PRIZES[0] <= 2 * REF
 }
 
 /** 대전 판돈 상한(설계 §9). 사람 사이에서 옮기는 돈이라 인플레이션과 무관 */
