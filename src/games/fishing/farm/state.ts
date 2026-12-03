@@ -62,21 +62,22 @@ export function migrateFarm(raw: unknown): FarmState | null {
   if (!isRec(raw)) return null
   const f = newFarm()
 
-  if (Array.isArray(raw.plots)) {
-    f.plots = f.plots.map((_, i) => {
-      const p = (raw.plots as unknown[])[i]
-      if (!isRec(p) || typeof p.crop !== 'string' || !has(CROPS, p.crop)) return null
-      const readyAt = num(p.readyAt)
-      return readyAt === null ? null : { crop: p.crop as CropId, readyAt }
-    })
-  }
-  f.seeds = has(raw, 'seeds') ? counts<CropId>(raw.seeds, (k) => has(CROPS, k), STOCK_CAP) : f.seeds
-  f.stock = counts<ItemId>(raw.stock, isItem, STOCK_CAP)
-  f.feed = counts<AnimalId>(raw.feed, (k) => has(ANIMALS, k), STOCK_CAP)
+  // built를 먼저 읽어 밭 크기를 정한다(field18 → 18, field12 → 12, 아니면 6).
   if (Array.isArray(raw.built)) {
     const ids = new Set(FACILITIES.map((x) => x.id as string))
     f.built = [...new Set(raw.built.filter((x): x is FacilityId => typeof x === 'string' && ids.has(x)))]
   }
+  const size = f.built.includes('field18') ? 18 : f.built.includes('field12') ? 12 : BED_SIZE
+  const rawPlots: unknown[] = Array.isArray(raw.plots) ? raw.plots : []
+  f.plots = Array.from({ length: size }, (_, i): Plot => {
+    const p = rawPlots[i]
+    if (!isRec(p) || typeof p.crop !== 'string' || !has(CROPS, p.crop)) return null
+    const readyAt = num(p.readyAt)
+    return readyAt === null ? null : { crop: p.crop as CropId, readyAt }
+  })
+  f.seeds = has(raw, 'seeds') ? counts<CropId>(raw.seeds, (k) => has(CROPS, k), STOCK_CAP) : f.seeds
+  f.stock = counts<ItemId>(raw.stock, isItem, STOCK_CAP)
+  f.feed = counts<AnimalId>(raw.feed, (k) => has(ANIMALS, k), STOCK_CAP)
   f.harvestDays = nat(raw.harvestDays)
   f.lastHarvestDay = typeof raw.lastHarvestDay === 'string' ? raw.lastHarvestDay : ''
   if (isRec(raw.margin)) {

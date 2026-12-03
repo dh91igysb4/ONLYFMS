@@ -46,6 +46,27 @@ describe('migrateFarm', () => {
   })
 })
 
+describe('migrateFarm 밭 크기', () => {
+  it.each([
+    [12, ['field12']],
+    [18, ['field12', 'field18']],
+  ] as const)('%i칸 밭은 그대로 왕복한다', (n, built) => {
+    const f = newFarm()
+    f.built = [...built]
+    f.plots = Array.from({ length: n }, () => null)
+    f.plots[n === 18 ? 16 : 11] = { crop: 'berry', readyAt: 9 }
+    const m = migrateFarm(JSON.parse(JSON.stringify(f)))!
+    expect(m.plots).toHaveLength(n)
+    expect(m).toEqual(f)
+  })
+  it('짧으면 null로 채우고 길면 허용 길이로 자른다', () => {
+    const short = migrateFarm({ built: ['field12'], plots: [] })!
+    expect(short.plots).toHaveLength(12)
+    const long = migrateFarm({ plots: Array.from({ length: 18 }, () => ({ crop: 'radish', readyAt: 1 })) })!
+    expect(long.plots).toHaveLength(6)
+  })
+})
+
 describe('margin', () => {
   it('작물 margin = 판매가 − 씨앗값', () => {
     expect(cropMargin('potato')).toBe(880)

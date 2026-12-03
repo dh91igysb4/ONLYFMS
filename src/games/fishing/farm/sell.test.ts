@@ -5,7 +5,7 @@ import { marginLeft, sellQuote } from './sell.ts'
 
 const NOW = Date.UTC(2026, 11, 4, 3, 0, 0)
 const TODAY = '2026-12-04'
-// farmMarginCap(econRate) = 6537이 되는 econRate를 찾는다
+// 한도가 넉넉한 econRate
 const RICH = 100000
 
 describe('sellQuote', () => {
@@ -49,5 +49,10 @@ describe('sellQuote', () => {
     expect(sellQuote(f, { radish: 1, soup: 2 }, NOW, 0).pay).toBeGreaterThanOrEqual(0)
     expect(sellQuote(f, {}, NOW, RICH)).toEqual({ pay: 0, marginUsed: 0, capped: false })
     expect(sellQuote(f, { potato: 0 }, NOW, RICH)).toEqual({ pay: 0, marginUsed: 0, capped: false })
+  })
+  it('모르는 품목과 잘못된 개수는 무시하고 던지지 않는다', () => {
+    const bad = { zzz: 5, potato: -1, radish: 1.5, wheat: NaN, chickenFeed: 2 } as never
+    expect(sellQuote(newFarm(), bad, NOW, RICH)).toEqual({ pay: 0, marginUsed: 0, capped: false })
+    expect(sellQuote(newFarm(), { ...(bad as object), potato: 2 } as never, NOW, RICH).pay).toBe(2560)
   })
 })
