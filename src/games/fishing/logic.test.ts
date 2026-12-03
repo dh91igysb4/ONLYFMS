@@ -9,7 +9,8 @@ import { ALL_AREAS_OPEN, isWalkable, reachableTiles } from './map.ts'
 import { migrateStats, newStats } from './stats.ts'
 import { newDaily } from './daily.ts'
 import { DONE_ACHV, newAchv } from './achievements.ts'
-import { challengeMatches, decayedSale, discardFee, freeBonus, kstDay, sellRatePct, soldToday, LAST_GOLD_IN_SAVE, logic, pickPool, price, progressChallenges, rollCatch, PREVIEW_AREAS_KEY, PREVIEW_ISLE_KEY, sellPrice, sizePercentile, teleporterOpen, type Action, type CastCtx, type Fish, type IsleState, type Pending, type State, type View } from './logic.ts'
+import { econInvest } from './invest.ts'
+import { challengeMatches, decayedSale, discardFee, kstDay, sellRatePct, soldToday, LAST_GOLD_IN_SAVE, logic, pickPool, price, progressChallenges, rollCatch, PREVIEW_AREAS_KEY, PREVIEW_ISLE_KEY, sellPrice, sizePercentile, teleporterOpen, type Action, type CastCtx, type Fish, type IsleState, type Pending, type State, type View } from './logic.ts'
 import { newEcon } from './research.ts'
 import { newGallery } from './gallery.ts'
 import { M1_FIXTURE, SPECIES_BEFORE_EXPANSION, TMP_DEEP, TMP_FLAT, TMP_MYTH, withSpeciesPrefix, withTempData } from './testFixtures.ts'
@@ -2092,28 +2093,10 @@ describe('v14 지갑 계약', () => {
   })
 })
 
-// ---------------------------------------------------------------- 도전과제 보너스 (지갑 설계 §7.5)
-describe('freeBonus: 깬 도전과제의 미니게임 JWD 보너스', () => {
-  const done = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, { progress: 9, done: true }]))
-  it('지역마다 하나, 10 단위, 합 400(×5)', () => {
-    expect(CHALLENGES.map((c) => c.area)).toEqual(FISHING_AREAS.map((a) => a.id))
-    for (const c of CHALLENGES) {
-      expect(c.freeBonusPct % 10, c.id).toBe(0)
-      expect(c.freeBonusPct, c.id).toBeGreaterThan(0)
-    }
-    expect(CHALLENGES.reduce((a, c) => a + c.freeBonusPct, 0)).toBe(400)
-  })
-  it('깬 것(done: true)만 더한다; 진행 중·모르는 id는 0', () => {
-    expect(freeBonus({ challenges: {} })).toBe(0)
-    expect(freeBonus({ challenges: { 'pier-perfect': { progress: 2, done: false }, zzz: { progress: 9, done: true } } })).toBe(0)
-    expect(freeBonus({ challenges: done(['pier-perfect', 'cave-deep']) })).toBe(80)
-    expect(freeBonus({ challenges: done(CHALLENGES.map((c) => c.id)) })).toBe(400)
-  })
-  it('logic.freeBonus가 world 함수에 연결돼 있고, 과제를 깨는 resolve 뒤 값이 오른다', () => {
-    expect(logic.freeBonus).toBe(freeBonus)
-    const s = fresh({ challenges: { 'pier-perfect': { progress: 2, done: false } } })
-    expect(logic.freeBonus!(s)).toBe(0)
-    expect(logic.freeBonus!(fresh({ challenges: done(['pier-perfect']) }))).toBe(20)
+describe('econInvest 연결', () => {
+  it('logic.econInvest가 world 함수에 연결돼 있다(값은 invest.test.ts)', () => {
+    expect(logic.econInvest).toBe(econInvest)
+    expect(logic.econInvest!(logic.init())).toBe(0)
   })
 })
 

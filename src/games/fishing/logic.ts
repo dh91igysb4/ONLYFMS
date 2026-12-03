@@ -11,6 +11,7 @@ import { DEFAULT_OUTFIT, isShopItem, isWearSlot, newlyEarned, ownsWear, WEAR, WE
 import { canDecorate, isleNodes } from './isle.ts'
 import { ownedFacilities } from './facility.ts'
 import { applyStats, migrateStats, newStats, type Stats } from './stats.ts'
+import { econInvest } from './invest.ts'
 import { goalEvents } from './goalEvents.ts'
 import { ensureDaily, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
 import { achvScore, grantAchievements, hasTitle, migrateAchv, newAchv, titleText, type Achv } from './achievements.ts'
@@ -1261,12 +1262,7 @@ export const logic: WorldLogic<State, Action, View> = {
     // 섬 시설 외형(facility.ts). 남의 섬에서도 보이게
     facilities: ownedFacilities(state.gallery.projects),
   }),
-  freeBonus,
-}
-
-/** 깬 도전과제의 미니게임 JWD 보너스 합(%, 지갑 설계 §7.5). 열 개 다 깨면 400 */
-export function freeBonus(state: Pick<State, 'challenges'>): number {
-  return CHALLENGES.reduce((sum, c) => sum + (state.challenges[c.id]?.done === true ? c.freeBonusPct : 0), 0)
+  econInvest,
 }
 
 function isleChoose(state: State, a: Record<string, unknown>): Out {
