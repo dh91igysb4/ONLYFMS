@@ -12,5 +12,5 @@ export const manifest: Manifest = {
   freeStats: 'score',
   scoreMax: 1600,
   scoreDecimals: 0,
-  gold: { perPoint: 0.2498, playCap: 700, minPlaySec: 10 },
+  gold: { perPoint: 0.2498, playCap: 700, minPlaySec: 3 },
 }

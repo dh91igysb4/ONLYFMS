@@ -31,5 +31,5 @@ export const manifest: Manifest = {
       default: 'easy',
     },
   ],
-  gold: { perPoint: 4.0431, playCap: 170, minPlaySec: 7 },
+  gold: { perPoint: 4.0431, playCap: 170, minPlaySec: 3 },
 }

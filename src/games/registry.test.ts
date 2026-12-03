@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { duels, games, getDuel, getGame, getMulti, getWorld, multis, worlds } from './index.ts'
 import { AVATAR_RECORD_KEY, ECON_INVEST_RECORD_KEY } from './types.ts'
 import { getWorldPreview } from './ui.ts'
+import { FREE_MIN_PLAY_SEC } from './economy.ts'
 
 test('every game has unique id, valid id format, and options defaults in choices', () => {
   expect(games.length).toBeGreaterThan(0)
@@ -270,11 +271,11 @@ test('game_modes gold_* matches manifest gold (없으면 0/0/0, 지갑 설계 §
   }
 })
 
-test('manifest gold는 자유 플레이 게임에만, minPlaySec는 0 이상 정수 (밸리 경제 설계 §7)', () => {
+test('manifest gold는 자유 플레이 게임에만, minPlaySec는 모든 게임 FREE_MIN_PLAY_SEC (밸리 경제 설계 §7)', () => {
   for (const { manifest: m } of [...games, ...duels, ...worlds, ...multis]) {
     if (!m.gold) continue
     expect(m.modes.free, m.id).toBe(true)
-    expect(Number.isInteger(m.gold.minPlaySec) && m.gold.minPlaySec >= 0, m.id).toBe(true)
+    expect(m.gold.minPlaySec, m.id).toBe(FREE_MIN_PLAY_SEC)
     expect(m.gold.perPoint, m.id).toBeGreaterThan(0)
     expect(Number.isInteger(m.gold.playCap) && m.gold.playCap > 0, m.id).toBe(true)
     // numeric(10,4)에 그대로 들어가는 값

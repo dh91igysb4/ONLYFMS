@@ -10,5 +10,5 @@ export const manifest: Manifest = {
   dailyTimeLimitSec: null,
   options: [],
   freeStats: 'score',
-  gold: { perPoint: 25.1056, playCap: 940, minPlaySec: 41 },
+  gold: { perPoint: 25.1056, playCap: 940, minPlaySec: 3 },
 }
