@@ -41,7 +41,7 @@ select has_function('public', '_free_plays_gold', 'has _free_plays_gold');
 
 -- 운영 게임 수치 (manifest gold와 같다: registry.test.ts)
 select is((select count(*)::int from public.game_modes where gold_per_point > 0 and gold_daily_cap <> 2050 and game_id not like 'g-%'), 0,
-  '운영: 모든 지급 게임 gold_daily_cap = 2,050');
+  '운영: gold_daily_cap은 그대로 2,050(지급에는 안 쓴다)');
 select is((select count(*)::int from public.game_modes
             where game_id in ('toothbrush', 'sneak-exam', 'ball-run', 'neon-rider', 'who-are-ya') and gold_per_point > 0), 5,
   '운영: 다섯 게임에 수치가 있다');
@@ -176,15 +176,17 @@ insert into public.free_plays (client_id, user_id, game_id, logic_version, solve
   ('55555555-0000-0000-0000-000000000001', :'f5', 'toothbrush', 1, false, 7.5, 1);
 insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count) values
   ('55555555-0000-0000-0000-000000000002', :'f5', 'ball-run', 1, false, 1000, 1);
-insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count) values
-  ('55555555-0000-0000-0000-000000000003', :'f5', 'sneak-exam', 1, false, 921, 1);
+-- 운영 min_play_sec(sneak-exam 4초)이 같은 트랜잭션의 앞 판에 걸리지 않게 이 판만 1분 뒤로 둔다(played_at은 클라이언트가 못 쓰므로 소유자로)
+reset role;
+insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count, played_at) values
+  ('55555555-0000-0000-0000-000000000003', :'f5', 'sneak-exam', 1, false, 921, 1, now() + interval '1 minute');
 reset role;
 select is((select delta from public.gold_ledger where user_id = :'f5' and ref = '55555555-0000-0000-0000-000000000001'),
-  48::bigint, '운영: toothbrush 7.5 → 48');
+  188::bigint, '운영: toothbrush 7.5 → floor(7.5 × 25.1056) = 188');
 select is((select delta from public.gold_ledger where user_id = :'f5' and ref = '55555555-0000-0000-0000-000000000002'),
-  100::bigint, '운영: ball-run 1000 → 판당 100');
+  240::bigint, '운영: ball-run 1000 → 판당 240');
 select is((select delta from public.gold_ledger where user_id = :'f5' and ref = '55555555-0000-0000-0000-000000000003'),
-  57::bigint, '운영: sneak-exam 921 → floor(57.102) = 57');
+  230::bigint, '운영: sneak-exam 921 → floor(230.05) = 230');
 
 select * from finish();
 rollback;

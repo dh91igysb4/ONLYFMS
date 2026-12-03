@@ -117,8 +117,8 @@ export type Manifest = {
   /** 자유 플레이 점수를 화면에 보일 소수 자릿수(기본 2). 거리처럼 정수 점수면 0 */
   scoreDecimals?: 0 | 1 | 2
   /**
-   * 자유 플레이 골드(지갑 설계 §7). 판당 floor(점수 × perPoint)를 playCap까지, 하루 dailyCap(= FREE_DAILY_CAP)까지.
-   * DB game_modes.gold_*와 같아야 한다(registry.test.ts). 없으면 지급 없음. 수치는 게임별 gold.test.ts가 REF ±20%로 지킨다
+   * 자유 플레이 골드(지갑 설계 §7). 판당 floor(점수 × perPoint)를 playCap까지(하루 상한은 없고 활동 한도가 대신한다), 직전 판과 간격이 minPlaySec 미만이면 지급 없음.
+   * DB game_modes.gold_*와 같아야 한다(registry.test.ts). 없으면 지급 없음. 수치는 게임별 gold.test.ts가 운영 실측 한 판 시간·점수로 econRate(0) ±20%를 지킨다
    */
   gold?: FreeGold
 }

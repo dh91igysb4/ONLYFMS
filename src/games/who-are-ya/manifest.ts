@@ -1,4 +1,3 @@
-import { FREE_DAILY_CAP } from '../economy.ts'
 import type { Manifest } from '../types.ts'
 
 export const manifest: Manifest = {
@@ -36,5 +35,5 @@ export const manifest: Manifest = {
       default: 'all',
     },
   ],
-  gold: { perPoint: 9, playCap: 200, dailyCap: FREE_DAILY_CAP },
+  gold: { perPoint: 42.1067, playCap: 1430, minPlaySec: 26 },
 }

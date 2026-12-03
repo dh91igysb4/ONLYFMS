@@ -418,7 +418,7 @@ t('real fishing registry: load, cast, resolve, sell writes game_records', async 
   assert.equal(tp.status, 400)
   assert.equal(tp.body.error, 'not_open')
   const rows = await sql`select key from public.game_records where user_id = ${admin} and game_id = ${game} order by key`
-  assert.deepEqual(rows.map((r) => r.key), ['areas', 'avatar', 'biggest', 'challenges', 'dex', 'total_earned'])
+  assert.deepEqual(rows.map((r) => r.key), ['areas', 'avatar', 'biggest', 'challenges', 'dex', 'econ_invest', 'total_earned'])
 })
 
 // ---------------------------------------------------------------- 투자액 기록 econ_invest (밸리 경제 설계 §5.3)
