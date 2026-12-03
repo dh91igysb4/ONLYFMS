@@ -58,6 +58,9 @@ export const ANIMALS: Record<AnimalId, {
   pig: { facility: 'pen', price: 5200, feedPrice: 550, minutes: 1440, cycles: 2, goods: 'pork', qty: 4, limit: 2 },
 }
 
+/** 가축 이름(화면) */
+export const ANIMAL_LABELS: Record<AnimalId, string> = { chicken: '닭', cow: '소', pig: '돼지' }
+
 /** §4.6 요리·가공. fee는 넣을 때 빠지는 JWD, 사료는 sale 0·feed 지정·qty 3/4/3. */
 export const RECIPES: Record<RecipeId, {
   label: string; machine: FacilityId; inputs: Partial<Record<CropId | GoodsId, number>>

@@ -86,3 +86,10 @@ export function tend(farm: FarmState, facility: FacilityId, now: number, gold: n
 
   return { farm: { ...farm, animals, stock, feed }, got, feedCost, unfed }
 }
+
+/** 지금 그 마리를 돌보면 거둘 생산물 개수(쌓인 것 + 끝난 먹이 주기 몫). 화면 상태·도착 알림용, tend (1)과 같은 셈 */
+export function animalReady(a: AnimalSlot, now: number): number {
+  const def = ANIMALS[a.kind]
+  const done = a.fedAt !== null && now >= a.fedAt + def.minutes * MIN_MS
+  return a.ready + (done && a.cycles + 1 >= def.cycles ? def.qty : 0)
+}

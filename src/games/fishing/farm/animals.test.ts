@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buyAnimal, tend } from './animals.ts'
+import { animalReady, buyAnimal, tend } from './animals.ts'
 import { newFarm, type AnimalSlot, type FarmState } from './state.ts'
 
 const H = 3_600_000
@@ -94,5 +94,18 @@ describe('tend', () => {
     expect(tend(f, 'stove', 0, 0)).toEqual({ error: 'bad_facility' })
     expect(tend(farm({ built: [] }), 'coop', 0, 0)).toEqual({ error: 'no_facility' })
     expect(tend(farm(), 'coop', 0, 0)).toEqual({ error: 'no_animals' })
+  })
+})
+
+describe('animalReady (화면용: 지금 돌보면 거둘 개수)', () => {
+  it('쌓인 것 + 끝난 주기 몫, 돼지는 둘째 주기가 끝나야 고기 4', () => {
+    expect(animalReady(slot(), 0)).toBe(0)
+    expect(animalReady(slot({ fedAt: 0 }), 6 * H - 1)).toBe(0)
+    expect(animalReady(slot({ fedAt: 0 }), 6 * H)).toBe(1)
+    expect(animalReady(slot({ ready: 1 }), 0)).toBe(1)
+    const pig = (o: Partial<AnimalSlot>) => slot({ kind: 'pig', ...o })
+    expect(animalReady(pig({ fedAt: 0, cycles: 0 }), 24 * H)).toBe(0)
+    expect(animalReady(pig({ fedAt: 0, cycles: 1 }), 24 * H)).toBe(4)
+    expect(animalReady(pig({ cycles: 2, ready: 4 }), 0)).toBe(4)
   })
 })
