@@ -490,7 +490,7 @@ t('baseGold: ledger farm row, ref = action_id:farm, no gold_capped', async () =>
   assert.deepEqual(rows.map((l) => [l.reason, Number(l.delta), l.ref, l.game_id]), [['farm', 300, `${id}:farm`, 'test-wallet-base']])
 })
 
-t('baseGold: without action_id the ref is a uuid; world gold in the same action is a separate row', async () => {
+t('baseGold: without action_id the ref is a uuid', async () => {
   const u = await user()
   const r = await act(u, { type: 'farm', n: 40 }, 'test-wallet-base')
   assert.equal(r.status, 200)
@@ -498,6 +498,23 @@ t('baseGold: without action_id the ref is a uuid; world gold in the same action 
   assert.equal(rows.length, 1)
   assert.equal(rows[0].reason, 'farm')
   assert.match(rows[0].ref, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+})
+
+t('baseGold leaves the allowance untouched: farming ≥ C, then world earn C-100 is paid in full', async () => {
+  const c = await dayRate()
+  const u = await user()
+  const f = await act(u, { type: 'farm', n: c + 500 }, 'test-wallet-base')
+  assert.equal(f.status, 200)
+  assert.equal(f.body.gold, c + 500)
+  assert.equal('gold_capped' in f.body, false)
+  const e = await act(u, { type: 'earn', n: c - 100 }, 'test-wallet-base')
+  assert.equal(e.status, 200)
+  assert.equal(e.body.gold, c + 500 + c - 100)
+  assert.equal('gold_capped' in e.body, false)
+  const last = (await ledger(u)).at(-1)!
+  assert.equal(last.reason, 'world')
+  assert.equal(last.delta, String(c - 100))
+  assert.equal(last.raw_delta, null)
 })
 
 t('baseGold: non-integer → 500, rolled back', async () => {

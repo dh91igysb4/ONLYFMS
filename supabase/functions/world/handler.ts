@@ -2,8 +2,9 @@
 // 매 요청은 저장 행을 `for update`로 잠근 한 트랜잭션이다. 게임 id로 분기하지 않는다(등록부·logic이 차이를 푼다).
 // 지갑(설계 docs/superpowers/specs/2026-11-23-wallet-design.md §6): logic.wallet이 true인 게임만
 //   세이브 행 → 지갑 행 순서로 잠그고(act), 옛 세이브의 골드를 legacyGold로 한 번 옮기고(reason migrate),
-//   apply가 돌려준 gold 증감을 _gold_move(reason world)로 장부에 반영한다. 2026-11-25부터 사이트 하루 상한은 world에 걸리지 않지만
-//   (낚시는 판매 마릿수 감쇠), 핸들러는 그대로 실제 들어간 양(잔액 차이)만 보고 줄었으면 gold_capped를 알린다. wallet이 없는 게임은 지갑을 건드리지 않는다.
+//   apply가 돌려준 gold 증감을 _gold_move(reason world)로 장부에 반영한다. world 수입은 지갑 활동 한도를 쓰고(넘은 몫 50%),
+//   핸들러는 실제 들어간 양(잔액 차이)만 보고 줄었으면 gold_capped를 알린다. apply의 baseGold(농사 기본 수입)는 reason farm으로
+//   활동 한도 밖에서 들어간다. wallet이 없는 게임은 지갑을 건드리지 않는다.
 // 행동 중복 방지(낚시 경제 설계 2026-11-27 §4.1): act에 action_id(UUID)가 있으면 세이브 행을 잠근 뒤 world_actions에서 찾는다.
 //   같은 id·같은 payload는 저장한 응답을 그대로, 다른 payload는 409 action_id_reused. 처음이면 처리하고 200 응답을 같은 트랜잭션에 쓴다.
 //   골드 장부 ref도 action_id다. action_id가 없으면(옛 화면) 지금처럼 매번 처리한다.
