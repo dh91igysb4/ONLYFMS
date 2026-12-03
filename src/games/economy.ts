@@ -104,6 +104,13 @@ export const FREE_PLAY_CAP_MAX = 3000
 /** 기준 플레이 한 판 금액의 상한. 각 게임 gold.test.ts가 검사한다 */
 export const FREE_AVG_PLAY_MAX = 600
 
+/**
+ * 자유 플레이 최소 간격(초). 모든 골드 게임이 같은 값을 쓴다(registry.test.ts·gold.test.ts가 검사).
+ * 하루 총액은 활동 한도가 막으므로, 이 값은 동시에 낸 판·스크립트로 몇 초마다 올린 기록만 막는다.
+ * 사람이 손으로 풀고 다음 판을 눌러 넘기 어려운 간격이라 빨리 맞힌(잘한) 판은 깎지 않는다(2026-12-03, 실측 p5 기준을 바꿈).
+ */
+export const FREE_MIN_PLAY_SEC = 3
+
 /** manifest `gold` = game_modes.gold_per_point·gold_play_cap·min_play_sec (registry.test.ts가 비교). minPlaySec보다 빨리 이어 낸 판은 주지 않는다 */
 export type FreeGold = { perPoint: number; playCap: number; minPlaySec: number }
 

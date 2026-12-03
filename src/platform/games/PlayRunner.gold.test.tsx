@@ -101,7 +101,7 @@ test('allowance_spent_message', async () => {
 test('too_fast_message_when_previous_play_within_min_play_sec', async () => {
   wallet(100000, { lastFreeAt: Date.now() - 5_000 })
   await playTo(3)
-  await goldLine('너무 빨리 끝난 판은 JWD가 없어요')
+  await goldLine('직전 판과 3초 안에 낸 판은 JWD가 없어요')
 })
 
 test('previous_play_older_than_min_play_sec_pays', async () => {
@@ -115,7 +115,7 @@ test('too_fast_uses_server_clock_for_last_free_at', async () => {
   syncFromView(Date.now() - 60_000)
   wallet(100000, { lastFreeAt: Date.now() - 70_000 })
   await playTo(3)
-  await goldLine('너무 빨리 끝난 판은 JWD가 없어요')
+  await goldLine('직전 판과 3초 안에 낸 판은 JWD가 없어요')
 })
 
 test('econ_rate_scales_and_shows_multiplier', async () => {
