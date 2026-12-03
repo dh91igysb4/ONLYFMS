@@ -11,6 +11,17 @@ const UA = process.env.WIKIDATA_UA ?? 'ONLYFMS-data/0.1 (https://github.com/dh91
 
 export class QueryTimeout extends Error {}
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** 네트워크가 끊겨 fetch가 던지면(응답 없음) 1분마다 다시 시도한다. 45번(약 45분)까지. HTTP 오류 응답은 호출한 쪽이 다룬다 */
+export async function fetchRetry(f: typeof fetch, url: string, init?: RequestInit): Promise<Response> {
+  for (let i = 1; ; i++) {
+    try { return await f(url, init) } catch (e) {
+      if (i >= 45) throw e
+      console.error(`  네트워크 오류(${(e as Error).message}), 1분 뒤 다시 (${i}/45)`)
+      await new Promise((r) => setTimeout(r, 60000))
+    }
+  }
+}
 export const log = (...m: unknown[]) => console.error(...m)
 
 /** 캐시 폴더와, 읽지 않고 새로 받아 덮어쓸지(refresh). null이면 캐시를 쓰지 않는다 */
@@ -21,7 +32,7 @@ export async function query(sparql: string, cache: Cache): Promise<Row[]> {
   if (file && !cache.refresh && existsSync(file)) return (JSON.parse(readFileSync(file, 'utf8')) as Binding[]).map(flat)
   for (let attempt = 0; ; attempt++) {
     await sleep(1000)
-    const res = await fetch(ENDPOINT, {
+    const res = await fetchRetry(fetch, ENDPOINT, {
       method: 'POST',
       headers: { 'User-Agent': UA, Accept: 'application/sparql-results+json', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ query: sparql }),

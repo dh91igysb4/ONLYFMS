@@ -20,6 +20,7 @@
 - `src/platform/shop/` 상점·보유 품목(데이터 계층 `api.ts`·`useOwnedItems`·`ShopPanel`). 자유 플레이 화면(`FreePage`)이 manifest `shop` 옵션이 있는 게임에서 쓴다. 게임별 코드는 두지 않고 품목 그림은 `src/games/ui.ts`의 `getShopPreview`로 찾는다. 설계 `docs/superpowers/specs/2026-11-24-neon-rider-cars-design.md`
 - `src/platform/chat/` 데일리 채팅(데이터 계층·화면). 권한은 화면이 아니라 DB `can_chat`(RLS·RPC·Storage 정책)이 정한다. 사진은 비공개 Storage 버킷 `daily-chat`에 올리고 서명 주소로만 연다
 - `src/platform/suggest/` 제안 게시판(데이터 계층·화면). 읽기는 RLS, 쓰기는 RPC. 분류·진행 기록은 워커가 `supabase/functions/suggest/`로만 쓴다
+- `src/platform/board/` 게시판(탭 "게시판", `/board` 문서 목록·`/board/:id` 문서 보기). 글쓰기는 없다(2026-12-01). 문서는 저장소 파일 `docs/<id>.wiki`(나무위키식: `== 제목 ==`·`[목차]`·표 `|| 칸 ||`·한 줄 한 칸 표는 안내 상자·굵게 `'''글자'''`·문서 안 링크 `[[#문단 제목]]`)와 등록부 `docs/index.ts`(`BOARD_DOCS`, 고치면 `updated`를 올린다)이고, 해석은 `sections.ts`·`format.ts`. 화폐는 `JWD`로 적는다. 첫 문서는 「펨타듀 밸리 가이드북」(`fishing-guide`). 옛 글 DB(`board_posts` 등·RPC `board_*`·Storage 정책)는 마이그레이션 `drop_board`로 지웠다(버킷 `board`는 대시보드에서 지운다). 설계 `docs/superpowers/specs/2026-11-30-board-design.md` §7·§8
 - `supabase/functions/suggest/` 제안 워커용 Edge Function. 브라우저는 부르지 않고 헤더 `x-worker-token`으로만 인증한다. 워커 절차는 `docs/suggest-worker.md`
 - `supabase/functions/turn/` 직접 연결(WebRTC)용 Cloudflare TURN 임시 자격 Edge Function. 로그인한 사람에게 `{ ice_servers, expires_at }`(6시간)을 준다. 키는 시크릿 `TURN_KEY_ID`·`TURN_KEY_API_TOKEN`에만 둔다. 화면은 대국·멀티 방에 들어올 때 `usePrefetchIce`로 받아 두고 `src/platform/duel/realtime/ice.ts`의 `currentIce()`를 연결마다 읽는다(없거나 실패하면 STUN만)
 - `supabase/functions/world/` 지속형 게임 Edge Function. 요청은 `{ game, action: 'load' }` 또는 `{ game, action: 'act', payload, action_id? }`이고(`action_id`가 있으면 테이블 `world_actions`로 같은 행동을 한 번만 처리하고 저장한 응답을 돌려준다. 화면 `world()`가 붙이고 응답을 잃으면 같은 id로 다시 보낸다), 트랜잭션에서 `world_saves` 행을 잠근 채 게임의 `WorldLogic`을 돌리고 `game_records`를 upsert한다. 테이블은 `world_saves`·`game_records`. `world_saves`는 클라이언트에서 읽을 수 없다. 화면에 필요한 값은 `WorldLogic.view`로만 내보낸다.
@@ -114,6 +115,13 @@
 
 FM 스킨(`fm23`·`fm24`·`fm27`, 설계 `docs/superpowers/specs/2026-11-29-fm-skins-design.md`)은 팔레트 값으로 저장하는 다크 전용 팔레트(`SKIN_IDS`, `light: null`)다. 화면 모드는 `effectiveMode`가 다크로 정하고(저장된 `appearance`는 그대로), `appearance.ts`·`index.html`이 `<html data-skin>`을 붙이면 `theme.css`의 `:root[data-skin=…]` 블록이 머리글·판·표·탭 모양을 바꾼다. 스킨 규칙은 플랫폼 껍데기에만 두고 게임이 함께 쓰는 `.btn`·`.card`·`.input` 모양은 바꾸지 않는다(`skins.test.ts`가 막는다, 머리글 `.valley-btn`만 예외). 스킨별 `--skin-*` 색은 `skins.test.ts`가 대비를 잰다.
 
+## Missing 11 데이터 갱신 (`missing-11`)
+1. 손으로 고치는 원본은 `data/missing-11/matches.csv`·`lineups.csv`(국적 보정은 `nations_override.csv`). status는 `verified`/`unverified`/`excluded`이고 `excluded`는 한쪽 팀을 출제하지 않는다(CSV 줄은 보존).
+2. `npm run football:missing-11`(정식, 검증 통과 필요. 작업 중에만 `-- --draft`) → `src/games/missing-11/data.ts` 재생성 (직접 고치지 않는다).
+3. 출제·판정이 바뀌면 `logic.version`을 올리고 `play` 함수를 다시 배포한다 (`npx supabase@2 functions deploy play --no-verify-jwt`).
+4. 난이도(쉬움·보통·어려움, 팀마다): 선수 위키 문서 수 `data/missing-11/sitelinks.csv`(`npm run football:missing-11-sitelinks`로 다시 받는다, 선수가 바뀌면 필수) → 생성기가 팀 점수(ln(1+문서 수) 평균)로 출제 팀을 3등분하고 `tier_override.csv`(`match_id,side,tier,note`)가 덮는다. 재수집·보정으로 등급이 바뀌면 `logic.version`을 올린다. 설계 `docs/superpowers/specs/2026-12-01-missing-11-difficulty-design.md`
+5. 절차 세부와 출처 기록은 `data/missing-11/README.md`.
+
 ## 티키타카토 데이터 갱신 (`tiki-taka-toe`)
 1. 축구 데이터가 바뀌면 `npm run football:seasons` → `npm run football:honours` → `npm run ttt:generate` 순서로 돌려 `data/tiki-taka-toe/*.csv`를 다시 만들고 커밋한다. 축구 적재는 빠진 선수를 지우지 않고 `retired`로 표시하므로 FK로 실패하지 않는다 — 다시 생성하기 전까지 그 선수는 계속 정답으로 남으니, 축구 데이터를 갱신하면 꼭 다시 생성한다.
 2. 머지 뒤 운영 DB에 마이그레이션을 적용하고 `DATABASE_URL='…' npm run ttt:load`로 통째 교체 적재한다 (축구 적재가 먼저). 로컬 확인은 `scripts/db-up.sh`의 `TEST_DB_URL`로 `football:load` → `ttt:load`.
@@ -144,7 +152,7 @@ FM 스킨(`fm23`·`fm24`·`fm27`, 설계 `docs/superpowers/specs/2026-11-29-fm-s
 - 플랫폼 코드에 게임별 분기 금지. 게임마다 다른 점은 manifest·등록부로 푼다.
 - 골드는 `_gold_move`로만 바꾼다. `wallets`·`gold_ledger`를 직접 update/insert하지 않는다(테스트 픽스처 제외).
 - 화면에 보이는 화폐 단위는 `JWD`다("1,234 JWD", "JWD가 부족해요"). 코드·DB·장부의 이름(gold, wallet)은 그대로 둔다.
-- 모든 화면 문구는 한국어, 모바일 우선. 색은 theme.css·src/app/palettes.ts 토큰만 쓴다 (후알야 카드 내부·킷 색, 양치 캔버스 내부 색, 볼 런·몰래 수능 3D 장면 내부 색, 레이싱 3D 장면 내부 색과 차 색 고르기 단추 색(`CAR_COLORS`), 네온 라이더 캔버스 내부 색, 낚시 캔버스 내부 색, 낚시 캔버스 위 게임 안 글상자(안내 줄·알림·잡은 결과·이름표·말풍선·터치 행동 버튼)의 `--px-*` 어두운 나무 상자 팔레트와 픽셀 글꼴 갈무리(`src/games/fishing/fonts/`, SIL OFL 1.1) 예외). 문구 예외는 네온 라이더 착지 감탄 문구(영어 소문자) 하나뿐이다.
+- 모든 화면 문구는 한국어, 모바일 우선. 색은 theme.css·src/app/palettes.ts 토큰만 쓴다 (후알야 카드 내부·킷 색, 양치 캔버스 내부 색, 볼 런·몰래 수능 3D 장면 내부 색, 레이싱 3D 장면 내부 색과 차 색 고르기 단추 색(`CAR_COLORS`), 네온 라이더 캔버스 내부 색, 낚시 캔버스 내부 색, Missing 11 유니폼 색(데이터 킷 hex, `src/games/missing-11/pitch.ts`의 GK 후보·등번호 색), 낚시 캔버스 위 게임 안 글상자(안내 줄·알림·잡은 결과·이름표·말풍선·터치 행동 버튼)의 `--px-*` 어두운 나무 상자 팔레트와 픽셀 글꼴 갈무리(`src/games/fishing/fonts/`, SIL OFL 1.1) 예외). 문구 예외는 네온 라이더 착지 감탄 문구(영어 소문자) 하나뿐이다.
 
 ## 비밀값 위치
 - Vercel: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (공개용 키)

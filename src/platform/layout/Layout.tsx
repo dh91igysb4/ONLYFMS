@@ -52,6 +52,7 @@ export function Layout() {
             <NavLink to="/multi">멀티</NavLink>
             <NavLink to="/leaderboard">순위</NavLink>
             <NavLink to="/contests">대회</NavLink>
+            <NavLink to="/board">게시판</NavLink>
             <NavLink to="/suggest">제안</NavLink>
           </nav>
         </div>

@@ -87,3 +87,14 @@ export function applyManualSpells(
   })
   return { spells: [...byRef.values()], problems, added, fixed, deleted }
 }
+
+/**
+ * 같은 클럽의 중복 팀 항목을 합친다(manual/team_merge.csv: from_id,to_id,note). 위키데이터에 클럽과 별도로 '1군 남자 팀' 항목
+ * (FC Augsburg Q15755 ↔ Q97905916)이 있으면 그쪽 경력이 다른 팀으로 옮긴 것처럼 보여 원래 클럽 경력을 닫는다. 바꾼 경력 수
+ */
+export function mergeTeams(spells: Spell[], merges: readonly Row[]): number {
+  const to = new Map(merges.filter((r) => QID.test((r.from_id ?? '').trim()) && QID.test((r.to_id ?? '').trim())).map((r) => [r.from_id.trim(), r.to_id.trim()]))
+  let n = 0
+  for (const s of spells) { const t = to.get(s.team_id); if (t) { s.team_id = t; n++ } }
+  return n
+}

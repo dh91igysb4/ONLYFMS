@@ -145,6 +145,7 @@ html.game-screen :is(input, textarea, [contenteditable="true"]) { -webkit-user-s
   border-bottom: 2px solid transparent;
 }
 .nav a.active { color: var(--ink); border-bottom-color: var(--accent-strong); }
+/* 게시판 탭의 새 글 점 */
 .page { max-width: 720px; margin: 0 auto; padding: 16px; }
 .page-note { padding: 24px 16px; color: var(--muted); }
 

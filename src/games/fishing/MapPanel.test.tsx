@@ -407,3 +407,16 @@ describe('MapPanel: 다른 지역 친구', () => {
     expect(screen.queryByTestId('fish-map-away')).toBeNull()
   })
 })
+
+describe('MapPanel 세계 지도 밖 자리', () => {
+  it('내 자리가 없으면(null) 첫 지도 탭을 위치 표시 없이 연다', () => {
+    render(<MapPanel view={makeView()} here={null} now={Date.now} innerWidth={300} layers={DEFAULT_LAYERS} onLayers={() => {}} />)
+    expect(screen.getByTestId('fish-map')).toBeInTheDocument()
+    expect(screen.queryByLabelText('현재 위치')).toBeNull()
+  })
+  it('지도 탭에 없는 지역(마을회관)을 받아도 멈추지 않는다', () => {
+    render(<MapPanel view={makeView()} here={{ area: 'hall', tx: 20, ty: 12, facing: 'down' }} now={Date.now} innerWidth={300} layers={DEFAULT_LAYERS} onLayers={() => {}} />)
+    expect(screen.getByTestId('fish-map')).toBeInTheDocument()
+    expect(screen.queryByLabelText('현재 위치')).toBeNull()
+  })
+})

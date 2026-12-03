@@ -55,6 +55,15 @@ export function managerSeasons(from: number, to: number | null, cal: Calendar, c
 }
 
 /**
+ * 같은 해 시작·끝 재임의 시즌을 직접 정한 값(manual/manager_seasons.csv, 가을 부임 등)이 있으면 그 시즌 하나, 없으면 managerSeasons.
+ * 여러 해 재임에는 쓰지 않는다(정보상자 연도로 충분).
+ */
+export function managerSeasonsWithFix(from: number, to: number | null, cal: Calendar, current: number, fixed: number | undefined): { from_season: number; to_season: number } {
+  if (fixed !== undefined && to !== null && to <= from) return { from_season: fixed, to_season: fixed }
+  return managerSeasons(from, to, cal, current)
+}
+
+/**
  * 직접 고친 우승팀(manual/honour_winners.csv: honour,season,team_id,source_url)을 대회 comp의 팀 우승에 덮어쓴다.
  * 위키데이터 우승팀이 틀리거나 둘 이상이거나 빠졌을 때 쓴다(예: 유로 2004에 포르투갈·그리스가 함께 적힘).
  */

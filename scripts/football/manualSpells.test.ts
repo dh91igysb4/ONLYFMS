@@ -1,6 +1,6 @@
 // 직접 입력 경력 반영 (manualSpells.ts, 설계 §5.3)
 import { describe, expect, it } from 'vitest'
-import { applyManualSpells } from './manualSpells.ts'
+import { applyManualSpells, mergeTeams } from './manualSpells.ts'
 import type { Row, Spell } from './wikidata.ts'
 
 const URL = 'https://example.com/announcement'
@@ -68,5 +68,16 @@ describe('직접 입력 경력', () => {
       expect.stringMatching(/^manual\/spells:7: .*players\.csv에 없음/),
     ])
     expect(r.spells).toEqual(base)
+  })
+})
+
+describe('mergeTeams', () => {
+  it('moves_spells_of_duplicate_first_team_item_to_the_club', () => {
+    const sp = [
+      { player_id: 'Q1', team_id: 'Q97905916', start_date: '2024-08-08', end_date: '', date_precision: 'day', loan: 'false', apps: '', goals: '', source_ref: 'a' },
+      { player_id: 'Q1', team_id: 'Q15755', start_date: '2024', end_date: '', date_precision: 'year', loan: 'false', apps: '', goals: '', source_ref: 'b' },
+    ] as Spell[]
+    expect(mergeTeams(sp, [{ from_id: 'Q97905916', to_id: 'Q15755', note: 'x' }, { from_id: 'bad', to_id: 'Q1' }])).toBe(1)
+    expect(sp.map((s) => s.team_id)).toEqual(['Q15755', 'Q15755'])
   })
 })

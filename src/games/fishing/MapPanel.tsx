@@ -66,8 +66,8 @@ const markKey = (m: PlaceMarker): string =>
 
 type MapPanelProps = {
   view: View
-  /** 지금 지역과 캐릭터 칸(창을 연 동안 걷지 않는다) */
-  here: { area: AreaId; tx: number; ty: number; facing: Facing }
+  /** 지금 지역과 캐릭터 칸(창을 연 동안 걷지 않는다). null이면(세계 지도로 나가는 길을 못 찾음) 내 자리 없이 연다 */
+  here: { area: AreaId; tx: number; ty: number; facing: Facing } | null
   /** 서버 보정 시각(ms) */
   now(): number
   /** 패널 안쪽 폭(css px). 축소 그림 정수 배율 계산용 */
@@ -89,8 +89,11 @@ const MAP_AREAS = AREAS.filter((a) => mapFor(a.id)?.onWorldMap === true)
 
 const condKey = (c: Conditions) => `${c.gameDay}|${formatClock(c.gameMinute)}|${c.season}|${c.weather}`
 
-export function MapPanel({ view, here, now, innerWidth, layers, onLayers, online = [], names, place }: MapPanelProps) {
-  const [tab, setTab] = useState<AreaId>(here.area)
+export function MapPanel({ view, here: hereIn, now, innerWidth, layers, onLayers, online = [], names, place }: MapPanelProps) {
+  // 지도 탭에 없는 지역의 자리는 쓰지 않는다(탭·물고기 목록이 없는 지역을 열지 않게)
+  const here = hereIn && MAP_AREAS.some((a) => a.id === hereIn.area) ? hereIn : null
+  const hereArea = here?.area ?? null
+  const [tab, setTab] = useState<AreaId>(hereArea ?? MAP_AREAS[0].id)
   const [pick, setPick] = useState<Pick | null>(null)
   /** 지금 지역 탭에서 가는 길을 강조할 마지막으로 본 다른 지역 */
   const [lastOther, setLastOther] = useState<AreaId | null>(null)
@@ -121,7 +124,7 @@ export function MapPanel({ view, here, now, innerWidth, layers, onLayers, online
   const areaRows = useMemo(() => Object.fromEntries(MAP_AREAS.map((a) => [a.id, areaFish(a.id, fishView, cond)])) as Record<AreaId, FishRow[]>, [fishView, hourKey])
 
   const goTab = (a: AreaId, nextPick: Pick | null = null) => {
-    if (a !== here.area) setLastOther(a)
+    if (a !== hereArea) setLastOther(a)
     setTab(a)
     setPick(nextPick)
   }
@@ -134,7 +137,7 @@ export function MapPanel({ view, here, now, innerWidth, layers, onLayers, online
   const rod = RODS.find((r) => r.tier === view.rodTier)?.name ?? ''
   const weather = isSnow(cond) ? '눈' : cond.weather === 'rain' ? '비' : '맑음'
   const map = mapFor(tab)
-  const isOpen = opened.has(tab) || tab === here.area
+  const isOpen = opened.has(tab) || tab === hereArea
 
   return (
     <section className="fish-panel-body fish-mapview" aria-label="지도">
@@ -142,7 +145,7 @@ export function MapPanel({ view, here, now, innerWidth, layers, onLayers, online
       <div className="fish-dex-tabs fish-map-tabs" role="tablist" aria-label="지역" ref={tabsRef}>
         {MAP_AREAS.map((a) => {
           const on = a.id === tab
-          const open = opened.has(a.id) || a.id === here.area
+          const open = opened.has(a.id) || a.id === hereArea
           return (
             <button
               key={a.id}
@@ -249,9 +252,10 @@ function OpenArea({ area, view, here, opened, cond, hourKey, fishView, areaRows,
   const marks = placeMarkers(map, opened)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const spotRows = useMemo(() => Object.fromEntries(anchors.map((a) => [a.spot, spotFish(area, a.spot, fishView, cond)])) as Record<string, FishRow[]>, [area, fishView, hourKey])
-  const atHere = area === here.area
-  const route = !atHere ? areaRoute(here.area, area, opened) : null
-  const hopRoute = atHere && lastOther && lastOther !== here.area ? areaRoute(here.area, lastOther, opened) : null
+  const hereArea = here?.area ?? null
+  const atHere = here !== null && area === here.area
+  const route = !atHere && hereArea ? areaRoute(hereArea, area, opened) : null
+  const hopRoute = atHere && hereArea && lastOther && lastOther !== hereArea ? areaRoute(hereArea, lastOther, opened) : null
   const hop = hopRoute ? firstHop(map, hopRoute.path, hopRoute.unlockAt ? lastOther : null, opened) : null
   const hopKey = hop ? markKey(hop) : null
   // 가장자리 표시(출구 등)가 그림 밖으로 삐져나오지 않게 표시 반폭(half px)만큼 안쪽으로 묶는다
@@ -267,7 +271,7 @@ function OpenArea({ area, view, here, opened, cond, hourKey, fishView, areaRows,
   // 상세 맨 윗줄. 이 줄만 aria-live라 고를 때 목록 전체가 아니라 제목만 읽힌다
   const detailTitle = pickedRows
     ? `${spotName(pickedSpot!)} · 지금 ${pickedRows.filter((r) => r.now).length}종 · 미발견 ${pickedRows.filter((r) => !r.found).length}종`
-    : pickedMark ? markTitle(pickedMark, area, view, here.area) : areaName(area)
+    : pickedMark ? markTitle(pickedMark, area, view, hereArea) : areaName(area)
 
   const onMapClick = (e: MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return
@@ -326,7 +330,7 @@ function OpenArea({ area, view, here, opened, cond, hourKey, fishView, areaRows,
             <span className="fish-map-friend-name">{f.handle}</span>
           </div>
         ))}
-        {atHere && (
+        {atHere && here && (
           <div className={`fish-map-you fish-map-you-${here.facing}`} style={pos(here.tx, here.ty, YOU_HALF)} role="img" aria-label="현재 위치">
             <img src={spriteDataUrl('map-you', MARK_SCALE)} alt="" />
           </div>
@@ -348,9 +352,9 @@ function OpenArea({ area, view, here, opened, cond, hourKey, fishView, areaRows,
         {pickedSpot && spotRows[pickedSpot] ? (
           <FishList rows={filterFish(spotRows[pickedSpot], filter)} view={view} />
         ) : pickedMark ? (
-          <MarkDetail mark={pickedMark} area={area} view={view} here={here.area} onTab={onTab} />
+          <MarkDetail mark={pickedMark} area={area} view={view} here={hereArea} onTab={onTab} />
         ) : (
-          <AreaSummary rows={areaRows} route={route} tpFee={route ? teleporterInfo(area, view, here.area)?.feeFromHere ?? null : null} />
+          <AreaSummary rows={areaRows} route={route} tpFee={route && hereArea ? teleporterInfo(area, view, hereArea)?.feeFromHere ?? null : null} />
         )}
       </div>
     </>
@@ -369,7 +373,7 @@ function markLabel(m: PlaceMarker): string {
 
 /** 가는 길 문구: 배로 건너는 구간 앞에 (배) */
 /** 고른 표시의 상세 제목 */
-function markTitle(m: PlaceMarker, area: AreaId, view: View, here: AreaId): string {
+function markTitle(m: PlaceMarker, area: AreaId, view: View, here: AreaId | null): string {
   switch (m.kind) {
     case 'exit': return `${ro(areaName(m.target))} 가는 길 · ${DIR_NAMES[m.dir]}`
     case 'gate': return `잠긴 문 · ${UNLOCKS[m.area]?.name ?? areaName(m.area)}`
@@ -379,7 +383,7 @@ function markTitle(m: PlaceMarker, area: AreaId, view: View, here: AreaId): stri
     }
     case 'shop': return '상점'
     case 'teleporter': {
-      const info = teleporterInfo(area, view, here)
+      const info = teleporterInfo(area, view, here ?? area)
       return info ? `순간이동기 · ${info.open ? '켜짐' : '꺼짐'}` : '순간이동기'
     }
   }
@@ -449,7 +453,7 @@ export function FishList({ rows, view }: { rows: FishRow[]; view: View }) {
   )
 }
 
-function MarkDetail({ mark, area, view, here, onTab }: { mark: PlaceMarker; area: AreaId; view: View; here: AreaId; onTab(a: AreaId, p?: Pick | null): void }) {
+function MarkDetail({ mark, area, view, here, onTab }: { mark: PlaceMarker; area: AreaId; view: View; here: AreaId | null; onTab(a: AreaId, p?: Pick | null): void }) {
   const goto = (a: AreaId) => (
     <button type="button" className="btn btn-ghost btn-sm" onClick={() => onTab(a)}>
       {`${areaName(a)} 지도 보기`}
@@ -493,12 +497,12 @@ function MarkDetail({ mark, area, view, here, onTab }: { mark: PlaceMarker; area
       return <p>물고기 팔기, 낚싯대·가방·찌</p>
     case 'teleporter': {
       // 켜짐 판정·요금은 서버와 같은 teleporterOpen·teleportFee(atlas의 어댑터). 이동은 이동기 앞에서만 한다
-      const info = teleporterInfo(area, view, here)
+      const info = teleporterInfo(area, view, here ?? area)
       if (!info) return null
       if (info.open) {
         return (
           <>
-            {info.feeFromHere !== null && <p className="muted">{`${areaName(here)} 이동기에서 오면 ${gold(info.feeFromHere)}`}</p>}
+            {info.feeFromHere !== null && here && <p className="muted">{`${areaName(here)} 이동기에서 오면 ${gold(info.feeFromHere)}`}</p>}
             <p className="muted">켜진 다른 순간이동기와 오갈 수 있어요</p>
           </>
         )

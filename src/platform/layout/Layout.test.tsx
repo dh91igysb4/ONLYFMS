@@ -60,6 +60,8 @@ function mount() {
           <Route path="/leaderboard" element={<p>lb</p>} />
           <Route path="/u/:handle" element={<p>profile</p>} />
           <Route path="/suggest" element={<p>sg</p>} />
+          <Route path="/board" element={<p>bd</p>} />
+          <Route path="/board/:id" element={<p>bd-post</p>} />
           <Route path="/admin" element={<p>adm</p>} />
         </Route>
       </Routes>
@@ -156,11 +158,12 @@ test('menu 로그아웃 signs out', () => {
   expect(screen.queryByRole('menu')).toBeNull()
 })
 
-test('주 메뉴 탭은 홈·게임·대전·멀티·순위·대회·제안 순서', () => {
+test('주 메뉴 탭은 홈·게임·대전·멀티·순위·대회·게시판·제안 순서', () => {
   mount()
   const links = within(screen.getByRole('navigation', { name: '주 메뉴' })).getAllByRole('link')
   expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
-    ['홈', '/'], ['게임', '/games'], ['대전', '/duel'], ['멀티', '/multi'], ['순위', '/leaderboard'], ['대회', '/contests'], ['제안', '/suggest'],
+    ['홈', '/'], ['게임', '/games'], ['대전', '/duel'], ['멀티', '/multi'], ['순위', '/leaderboard'], ['대회', '/contests'],
+    ['게시판', '/board'], ['제안', '/suggest'],
   ])
 })
 

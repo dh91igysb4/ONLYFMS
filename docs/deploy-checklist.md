@@ -725,3 +725,38 @@ DB 변경 없음.
 - [ ] `npx supabase@2 functions deploy multi --no-verify-jwt` — 새 함수. 시크릿은 `duel`과 같은 `PLAY_SECRET`
 - [ ] `npx supabase@2 functions deploy duel --no-verify-jwt` — 레이싱이 등록부 `duels`에서 빠졌다
 - [ ] Vercel 배포 뒤 확인: `/multi`에서 방 만들기 → 다른 계정으로 초대 링크 참가 → 둘 다 준비 → 시작 → 완주 → 결과·판돈 → 재대결. `/multi/time-attack/duel-racer`에서 bx300 완주 기록이 명예의 전당에 뜨는지
+
+## 게시판 배포 (`feat/board`, 2026-11-30)
+설계 `docs/superpowers/specs/2026-11-30-board-design.md`. Edge Function은 다시 배포하지 않는다.
+
+- [ ] 마이그레이션 먼저: `npx supabase@2 db push --linked --dry-run`으로 `20261130052300_board.sql` 하나만 나오는지 본 뒤 `db push --linked` (표 `board_posts`·`board_likes`·`board_reads`, RPC `board_*`)
+- [ ] 그다음 Vercel 배포(머지). 프런트가 먼저 나가면 게시판 탭이 "문제가 생겼어요"를 띄운다
+- [ ] 확인(폰·PC): 글쓰기(말머리·제목·본문) → 목록·글 보기 → 추천 → 고치기(수정됨) → 삭제. 관리자 계정으로 공지 고정/해제, 남의 글 삭제
+- [ ] 다른 계정으로 글을 쓴 뒤 게시판 밖 탭에서 "게시판"에 점이 뜨고, 목록을 열면 꺼지는지
+
+### 게시판 본문 20,000자 (`feat/board-body-20000`, 2026-11-30)
+- [ ] 마이그레이션 먼저: `npx supabase@2 db push --linked --dry-run`으로 `20261130073040_board_body_20000.sql` 하나만 나오는지 본 뒤 `db push --linked` (제약 `board_posts_body_len`과 `_board_check`의 본문 상한 5,000 → 20,000)
+- [ ] 그다음 Vercel 배포(머지). 프런트가 먼저 나가면 5,000자 넘는 글이 "본문은 1~20,000자로 적어 주세요"로 거절된다
+- [ ] 확인: 글쓰기 글자 수가 `n/20,000`으로 보이고, 5,000자 넘는 본문이 올라간다
+
+### 게시판 사진 (`feat/board-photos`, 2026-11-30)
+설계 `docs/superpowers/specs/2026-11-30-board-design.md` §3.1. Edge Function은 다시 배포하지 않는다.
+
+- [ ] 마이그레이션 먼저: `npx supabase@2 db push --linked --dry-run`으로 `20261130080823_board_photos.sql`만 나오는지 본다(본문 20,000자 `20261130073040_board_body_20000.sql`을 아직 올리지 않았으면 그 파일이 이 파일보다 먼저 함께 나와야 한다. 순서가 어긋나 "이미 적용된 것보다 앞선 파일"로 거절되면 `--include-all`을 쓰지 말고 멈춘다). 확인되면 `db push --linked` (버킷 `board`, 표 `board_post_images`, `board_post`·`board_update`·`board_delete` 새 판, `board_can_read_path`, Storage 정책 `board_objects_*`)
+- [ ] 대시보드 Storage에서 `board` 버킷이 비공개, 크기 상한 2MB, 형식 `image/jpeg`·`image/png`인지, Policies에 `board_objects_select`·`board_objects_insert`·`board_objects_delete`가 있는지
+- [ ] 그다음 Vercel 배포(머지). 프런트가 먼저 나가면 사진 표가 없어 글 보기·고치기가 "연결이 불안정해요"로 열리지 않는다. 마이그레이션만 먼저 나간 동안 옛 화면은 그대로 쓸 수 있다(새 인자에 기본값, 고치기의 null은 사진 그대로)
+- [ ] 확인(폰·PC): 글쓰기에서 "사진 넣기"로 스크린샷(JPEG로 줄어듦)과 작은 PNG(픽셀 그림, 또렷하게 커짐)를 함께 골라 올리기 → 글 보기에서 `[[사진:n]]` 자리에 뜨는지, 본문에서 뺀 사진은 글 아래에 모이는지 → 고치기에서 하나 빼고 하나 더하기 → 다른 계정으로 같은 글의 사진이 보이는지 → 글 삭제 뒤 대시보드 Storage `board/<내 id>/`에서 그 파일들이 지워졌는지
+
+### 게시판 → 문서 보기 (`feat/board-guidebook`, 2026-12-01)
+설계 `docs/superpowers/specs/2026-11-30-board-design.md` §7. 마이그레이션·Edge Function 없음, Vercel만.
+
+- [ ] 미리보기에서: 게시판 탭에 "글쓰기"가 없고 「펨타듀 밸리 가이드북」 한 줄만 보이는지, 누르면 목차·번호 문단·표가 뜨는지, 목차 번호·문단 번호·문서 안 링크가 제자리로 가는지, 폰에서 표가 옆으로 밀리는지
+- [ ] 옛 주소 `/board/new`·`/board/<옛 글 id>`는 "없는 문서예요"가 뜬다(일부러)
+
+### 옛 게시판 DB 지우기 (`chore/drop-board-db`, 2026-12-01)
+설계 `docs/superpowers/specs/2026-11-30-board-design.md` §8. 화면은 이미 DB를 부르지 않으므로(§7) 순서는 상관없다. Edge Function 없음.
+
+- [ ] 되돌릴 수 없다: 옛 글을 남겨 둘 거면 먼저 대시보드 Table Editor에서 `board_posts`를 CSV로 내려받는다
+- [ ] `npx supabase@2 db push --linked --dry-run`으로 `20261201044404_drop_board.sql` 하나만 나오는지 본다(`--include-all` 금지). 확인되면 `db push --linked`
+- [ ] 대시보드 Storage에서 `board` 버킷을 비우고(Empty bucket) 지운다(Delete bucket). Policies에 `board_objects_*`가 없는지 본다
+- [ ] 운영 게시판 탭과 가이드북 문서가 그대로 열리는지

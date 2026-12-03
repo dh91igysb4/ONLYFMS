@@ -1,6 +1,6 @@
 // 시즌 소속 판정 (설계 docs/superpowers/specs/2026-11-01-football-data-layer-design.md §3.6). 순수 함수만.
 // 경력(spells.csv)은 날짜 그대로 두고, "몇 시즌에 어느 팀"은 여기서 한 규칙으로 계산한다. 입출력은 derive-seasons.ts.
-import { CALENDAR_YEAR_NATIONS } from './leagues.ts'
+import { CALENDAR_YEAR_NATIONS, CALENDAR_YEAR_PERIODS } from './leagues.ts'
 import { cmp } from './wikidata.ts'
 
 /** 경력 한 줄에서 판정에 쓰는 열 (spells.csv와 같은 이름) */
@@ -19,8 +19,12 @@ export const CALENDARS = {
 } as const
 export type Calendar = keyof typeof CALENDARS
 
-export function calendarOf(nationId: string | undefined): Calendar {
-  return nationId && CALENDAR_YEAR_NATIONS.includes(nationId) ? 'year' : 'split'
+/** 나라의 시즌 달력. year(시즌 번호)를 주면 시기에 따라 바꾼 나라(CALENDAR_YEAR_PERIODS)도 그 시즌 달력으로, 없으면 늘 단일 연도인 나라만 'year' */
+export function calendarOf(nationId: string | undefined, year?: number): Calendar {
+  if (!nationId) return 'split'
+  if (CALENDAR_YEAR_NATIONS.includes(nationId)) return 'year'
+  const p = CALENDAR_YEAR_PERIODS[nationId]
+  return year !== undefined && p?.some(([a, b]) => year >= a && year <= b) ? 'year' : 'split'
 }
 
 /** 시즌 s의 [시작, 끝) */
@@ -48,22 +52,23 @@ const min = (a: string, b: string) => (a < b ? a : b)
 
 /** 판정용 구간 [from, to). estimated: 연도 단위 날짜나 열린 경력 닫기로 만든 경계가 있음 */
 export type Interval = { from: string; to: string; estimated: boolean }
-type Built = { spell: SpellInput; cal: Calendar; from: string; to: string | null; estimated: boolean }
+type Built = { spell: SpellInput; from: string; to: string | null; estimated: boolean }
+export type CalOf = (teamId: string, season: number) => Calendar
 
 /** 날짜만 해석한 구간. 종료일이 없거나 오늘 뒤면 to = null (나중에 닫는다) */
-function baseOf(spell: SpellInput, cal: Calendar, today: string): Built {
+function baseOf(spell: SpellInput, calOf: CalOf, today: string): Built {
   const isYear = spell.date_precision === 'year'
   const sy = Number(spell.start_date.slice(0, 4))
-  let from = isYear ? yearStart(cal, sy) : spell.start_date
+  let from = isYear ? yearStart(calOf(spell.team_id, sy), sy) : spell.start_date
   let to: string | null = null
   if (spell.end_date) {
     const ey = Number(spell.end_date.slice(0, 4))
-    to = isYear ? yearEnd(cal, ey) : spell.end_date
+    to = isYear ? yearEnd(calOf(spell.team_id, ey), ey) : spell.end_date
     // 가을–봄 팀에서 시작·종료가 같은 해면 그해 1~6월(겨울 임대 등 반 시즌)로 본다
     if (isYear && to <= from) from = `${sy}-01-01`
     if (to > today) to = null
   }
-  return { spell, cal, from, to, estimated: isYear }
+  return { spell, from, to, estimated: isYear }
 }
 
 /**
@@ -87,8 +92,8 @@ export function openEndFor(from: string, birth: string | undefined, today: strin
  * (birth가 있고 40세가 넘었으면 openEndFor로 닫는다).
  * 원 소속 구간에서는 다른 팀 임대 구간을 뺀다. 결과는 팀별 구간 목록.
  */
-export function playerIntervals(spells: readonly SpellInput[], calOf: (teamId: string) => Calendar, today: string, birth?: string): { team_id: string; intervals: Interval[] }[] {
-  const built = spells.map((s) => baseOf(s, calOf(s.team_id), today))
+export function playerIntervals(spells: readonly SpellInput[], calOf: CalOf, today: string, birth?: string): { team_id: string; intervals: Interval[] }[] {
+  const built = spells.map((s) => baseOf(s, calOf, today))
   for (const b of built) {
     if (b.to !== null) continue
     const isLoan = b.spell.loan === 'true'
@@ -130,7 +135,7 @@ export function deriveMemberships(
   teamNation: ReadonlyMap<string, string>,
   opts: { from: number; to: number; today: string; birth?: ReadonlyMap<string, string>; active?: ReadonlySet<string> },
 ): Membership[] {
-  const calOf = (t: string) => calendarOf(teamNation.get(t))
+  const calOf: CalOf = (t, s) => calendarOf(teamNation.get(t), s)
   const byPlayer = new Map<string, SpellInput[]>()
   for (const s of spells) {
     const list = byPlayer.get(s.player_id)
@@ -141,12 +146,11 @@ export function deriveMemberships(
     type Acc = { team: string; days: number; estimated: boolean; arrived: string }
     const seasons = new Map<number, Map<string, Acc>>()
     for (const { team_id, intervals } of playerIntervals(list, calOf, opts.today, opts.active?.has(player) ? undefined : opts.birth?.get(player))) {
-      const cal = calOf(team_id)
       for (const iv of intervals) {
         const first = Math.max(opts.from, Number(iv.from.slice(0, 4)) - 1)
         const last = Math.min(opts.to, Number(iv.to.slice(0, 4)))
         for (let s = first; s <= last; s++) {
-          const r = seasonRange(cal, s)
+          const r = seasonRange(calOf(team_id, s), s)
           if (iv.from >= r.to || iv.to <= r.from) continue
           if (iv.to < r.windowEnd) continue
           const days = daysBetween(max(iv.from, r.from), min(iv.to, r.to))

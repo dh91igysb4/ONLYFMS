@@ -8,7 +8,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { HISTORY_FROM } from './leagues.ts'
-import { applyManualSpells } from './manualSpells.ts'
+import { splitSameStart } from './gaps.ts'
+import { applyManualSpells, mergeTeams } from './manualSpells.ts'
 import { FILES, sortRows } from './schema.ts'
 import { deriveMemberships, MEMBERSHIP_COLUMNS } from './seasons.ts'
 import { currentSeason, parseCsv, toCsv, type Spell } from './wikidata.ts'
@@ -28,16 +29,35 @@ const nations = new Map(teams.map((t) => [t.id, t.nation_id]))
 // 1. 직접 입력 경력 반영 (여러 번 반영해도 결과가 같다)
 const spellsFile = join(dir, 'spells.csv')
 const before = readFileSync(spellsFile, 'utf8')
-const manualFile = join(dir, 'manual', 'spells.csv')
-const manual = applyManualSpells(parseCsv(before) as unknown as Spell[], existsSync(manualFile) ? parseCsv(readFileSync(manualFile, 'utf8')) : [], {
+const known = {
   players: new Set(read('players.csv').map((p) => p.id)),
   teams: new Set(teams.filter((t) => t.kind === 'club').map((t) => t.id)),
-})
+}
+// 1-1. 위키백과 정보상자로 찾은 경력(wikipedia_spells.csv, 생성 파일: npm run football:gaps → football:apply-gaps). 사람 입력보다 먼저 반영한다.
+// 생성 파일이라 오류(그 뒤 지운 선수 등)는 멈추지 않고 건너뛴 줄 수만 알린다
+const wikiFile = join(dir, 'wikipedia_spells.csv')
+const wiki = applyManualSpells(parseCsv(before) as unknown as Spell[], existsSync(wikiFile) ? splitSameStart(parseCsv(readFileSync(wikiFile, 'utf8'))) : [], known)
+if (existsSync(wikiFile)) console.error(`위키백과 경력: 추가 ${wiki.added}, 수정 ${wiki.fixed}${wiki.problems.length ? `, 건너뜀 ${wiki.problems.length} (예: ${wiki.problems[0]})` : ''}`)
+// 1-1a. 한 해짜리 경력의 반 시즌(half_spells.csv, 생성 파일: npm run football:halves). 위키백과 경력의 날짜만 고치는 fix 줄
+const halfFile = join(dir, 'half_spells.csv')
+const half = applyManualSpells(wiki.spells, existsSync(halfFile) ? parseCsv(readFileSync(halfFile, 'utf8')) : [], known)
+if (existsSync(halfFile)) console.error(`반 시즌: 수정 ${half.fixed}${half.problems.length ? `, 건너뜀 ${half.problems.length} (예: ${half.problems[0]})` : ''}`)
+// 1-1b. FotMob 현재 스쿼드로 채운 지금 시즌 소속(fotmob_spells.csv, 생성 파일: npm run football:fotmob)
+const fotmobFile = join(dir, 'fotmob_spells.csv')
+const fotmob = applyManualSpells(half.spells, existsSync(fotmobFile) ? parseCsv(readFileSync(fotmobFile, 'utf8')) : [], known)
+if (existsSync(fotmobFile)) console.error(`FotMob 경력: 추가 ${fotmob.added}${fotmob.problems.length ? `, 건너뜀 ${fotmob.problems.length} (예: ${fotmob.problems[0]})` : ''}`)
+// 1-2. 사람이 쓴 manual/spells.csv (같은 경력이면 이쪽이 이긴다)
+const manualFile = join(dir, 'manual', 'spells.csv')
+const manual = applyManualSpells(fotmob.spells, existsSync(manualFile) ? parseCsv(readFileSync(manualFile, 'utf8')) : [], known)
 if (manual.problems.length) {
   console.error(`manual/spells.csv 오류 ${manual.problems.length}개. 고친 뒤 다시 돌린다:`)
   for (const m of manual.problems) console.error(`  ${m}`)
   process.exit(1)
 }
+// 1-3. 같은 클럽의 중복 팀 항목 합치기(manual/team_merge.csv, 위키백과·직접 입력 경력까지 반영한 뒤)
+const mergeFile = join(dir, 'manual', 'team_merge.csv')
+const merged = mergeTeams(manual.spells, existsSync(mergeFile) ? parseCsv(readFileSync(mergeFile, 'utf8')) : [])
+if (merged) console.error(`중복 팀 항목 합치기: 경력 ${merged}개 (manual/team_merge.csv)`)
 const after = toCsv(FILES.spells.columns, sortRows('spells', manual.spells) as unknown as Record<string, unknown>[])
 if (after !== before) writeFileSync(spellsFile, after)
 console.error(`직접 입력 경력: 추가 ${manual.added}, 수정 ${manual.fixed}, 삭제 ${manual.deleted}${after !== before ? ' → spells.csv 갱신' : ' (spells.csv 변화 없음)'}`)

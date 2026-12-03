@@ -115,7 +115,7 @@ export function parseManagerInfobox(t: string): { club: string; from: number; to
   const s = stripRefs(stripComments(t))
   const field = (kind: 'years' | 'clubs') => {
     const m = new Map<number, string>()
-    for (const x of s.matchAll(new RegExp(`\\|\\s*manager_?${kind}(\\d+)\\s*=([^\\n]*)`, 'gi'))) m.set(Number(x[1]), x[2].trim())
+    for (const x of s.matchAll(new RegExp(`\\|\\s*manager_?${kind}(\\d+)\\s*=([^\\n]*)`, 'gi'))) m.set(Number(x[1]), fieldValue(x[2]))
     return m
   }
   const years = field('years'), clubs = field('clubs')
@@ -137,11 +137,23 @@ export function parseManagerInfobox(t: string): { club: string; from: number; to
  * 정보상자 선수 경력(성인 클럽만): yearsN · clubsN. youthyears·national_years·manageryears는 이름이 달라 잡히지 않는다.
  * "→ [[클럽]] (loan)"은 임대. 링크 없는 칸(Total 등)과 연도 없는 칸은 뺀다. "2014–"·"present"는 아직 소속(to = null).
  */
+/** 정보상자 칸 값: 줄 끝까지에서 링크·틀 밖의 다음 '|' 앞까지(한 줄에 칸 여러 개: "| years2 = 2009– | clubs2 = …") */
+function fieldValue(rest: string): string {
+  let depth = 0
+  for (let i = 0; i < rest.length; i++) {
+    const two = rest.slice(i, i + 2)
+    if (two === '[[' || two === '{{') { depth++; i++; continue }
+    if ((two === ']]' || two === '}}') && depth > 0) { depth--; i++; continue }
+    if (rest[i] === '|' && depth === 0) return rest.slice(0, i).trim()
+  }
+  return rest.trim()
+}
+
 export function parsePlayerInfobox(t: string): { club: string; from: number; to: number | null; loan: boolean }[] {
   const s = stripRefs(stripComments(t))
   const field = (kind: 'years' | 'clubs') => {
     const m = new Map<number, string>()
-    for (const x of s.matchAll(new RegExp(`\\|\\s*${kind}(\\d+)\\s*=([^\\n]*)`, 'gi'))) m.set(Number(x[1]), x[2].trim())
+    for (const x of s.matchAll(new RegExp(`\\|\\s*${kind}(\\d+)\\s*=([^\\n]*)`, 'gi'))) m.set(Number(x[1]), fieldValue(x[2]))
     return m
   }
   const years = field('years'), clubs = field('clubs')

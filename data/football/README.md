@@ -63,16 +63,65 @@ npm run football:fetch -- --seasons 3 --to 2025         # 모든 리그를 2023~
 위키데이터 경력에 시작일이 없으면 수집에서 빠지고, 그 팀에만 있던 선수는 아예 수집되지 않는다(예: 다빈손 산체스 토트넘). 아예 없는 경력도 있다(산체스 갈라타사라이).
 
 ```bash
-npm run football:gaps            # 보고서 .cache/football-gaps.csv (위키데이터·영어 위키백과, 처음 20~30분, 데이터는 안 바꿈)
-# 보고서 줄을 보고 manual/spells.csv에 옮긴다(add 줄 모양 그대로). DB에 없는 선수(in_db=0)는 manual/legends.csv에도 넣는다
-npm run football:add-players     # legends.csv에 있지만 players.csv에 없는 선수만 받아 더한다(전체 수집 없이)
-npm run football:seasons         # manual/spells.csv 반영 + 시즌 소속
+npm run football:gaps -- --all-clubs --min-pop 50   # 보고서 .cache/football-gaps.csv (위키데이터·영어 위키백과, 처음 1시간쯤, 데이터는 안 바꿈)
+npm run football:apply-gaps      # 보고서 → wikipedia_spells.csv(생성 파일) + DB에 없는 선수 목록 .cache/gaps-new-players.txt
+npm run football:add-players -- --ids .cache/gaps-new-players.txt   # 목록·legends.csv 선수 중 players.csv에 없는 사람만 받는다(전체 수집 없이)
+npm run football:seasons         # wikipedia_spells.csv → manual/spells.csv 순서로 반영 + 시즌 소속
 npm run football:honours         # 선수 우승·엔트리 다시 계산(캐시)
 npm run ttt:generate
 ```
 
 - 보고서는 인지도 70 이상 선수와, 티키타카토 클럽 명단(`data/tiki-taka-toe/manual/clubs.csv`)에 날짜 없는 경력이 있는 선수의 위키백과 정보상자 성인 클럽 경력을 spells.csv와 비교한다. 명단 클럽만 본다.
-- 정보상자는 연도만 있어 한 해짜리(`2004–2004`) 경력은 어느 반 시즌인지 알 수 없다. 2026-11-26 보정에서는 여러 해 경력만 옮겼다.
+- 정보상자는 연도만 있어 한 해짜리(`2004–2004`) 경력은 어느 반 시즌인지 알 수 없다. 같은 문서의 경력 통계 표에 그 클럽 시즌이 2003–04만 있으면 1~6월, 2004–05만 있으면 7~12월, 둘 다면 1~12월 날짜로 넣는다. 표로 못 정하면 연도 그대로 넣고 시즌 계산이 그해 1~6월(추정)로 본다.
+- `--all-clubs`: teams.csv의 모든 클럽과 비교하고, 지금 리그 참가 클럽의 위키백과 선수단 문서({{Fs player}})에 있는 선수도 대상에 넣는다. `--min-pop`은 대상 인지도 하한.
+- 보고서는 빠진 경력(`add`)과, 위키데이터에 열린 채인데 정보상자로는 끝난 경력(`fix`, 예: 아마드 디알로 선덜랜드 임대)을 함께 낸다. 같은 팀에 임대 뒤 완전 이적처럼 아직 열린 구간이 있으면 닫지 않는다.
+- `apply-gaps`는 이름이 바뀐 같은 클럽의 다른 ID(Beerschot A.C.·K Beerschot VA 등)로 시작·끝 연도가 똑같은 경력이 이미 있으면 더하지 않는다.
+- `wikipedia_spells.csv`는 직접 고치지 않는다. 틀린 줄은 `manual/spells.csv`에서 `delete`·`fix`로 바로잡는다(사람 입력이 나중에 반영돼 이긴다).
+- `football:seasons`는 반영 결과를 `spells.csv`에 써 넣는다. 그래서 `wikipedia_spells.csv`를 다시 만들어 줄이 빠지거나 바뀌어도 이미 반영된 추가·닫기는 저절로 되돌아가지 않는다. 다시 만든 뒤에는 `spells.csv`를 위키데이터 경력으로 되돌린 다음(`football:fetch`, 또는 커밋된 `spells.csv` + 그 뒤 추가한 선수의 위키데이터 경력) `football:seasons`를 돌린다.
+
+## 선수가 아닌 사람 빼기 (`npm run football:nonplayers`)
+
+위키데이터 직업(P106)에 '축구 선수'가 하나라도 있으면 수집에 들어오므로, 유소년 경력만 있는 기자(아르만 솔딘)·래퍼·정치인·다른 종목 선수·여자 선수가 섞인다. 이 도구는 다음을 `manual/not_players.csv`(`player_id,name,reason`)에 더하고 모든 표에서 지운다(`--dry-run`은 보고만).
+
+- 여자(P21 여성). 남자 선수 DB다. 수집 조건(`IS_FOOTBALLER`)도 여자를 받지 않는다.
+- 위키데이터 영어 설명이 선수를 가리키지 않고, 영어 위키백과에 성인 클럽·대표팀 칸이 있는 축구 선수 정보상자도 없는 사람. 영어 문서가 없으면 설명이 분명한 다른 직업일 때만 뺀다.
+- `manual/legends.csv`에 있는 사람은 지우지 않고 보고만 한다.
+- `football:fetch`·`add-players`는 `not_players.csv`의 사람을 받지 않는다. 다음: `football:seasons` → `football:honours` → `ttt:generate`.
+
+## FotMob 현재 스쿼드로 지금 시즌 소속 채우기 (`npm run football:fotmob`)
+
+위키데이터·위키백과가 최근 이적·재계약·1군 승격을 늦게 반영해 지금 시즌 소속이 빈 선수가 있다(엔드릭·울라이히·유소년 승격 선수). `data/fotmob_squads.json`(5대 리그 등 스쿼드)에서 생일 + 이름 낱말 둘로 같은 사람을 찾고, 그 시즌 소속이 하나도 없는 선수만 스쿼드 클럽 경력(시작 = 그 시즌 연도, 추정)을 `fotmob_spells.csv`(생성 파일)에 더한다. 이미 있는 줄은 남긴다.
+
+- 클럽 이름 → 팀 ID는 `manual/fotmob_teams.csv`(`club,team_id,name_en`). 스쿼드에 새 클럽이 생기면 여기에 더한다.
+- 소속이 이미 있는 선수(다른 클럽)는 건드리지 않는다. 임대인지 알 수 없어서다. 그런 선수는 근거를 찾아 `manual/spells.csv`로 고친다.
+- 순서: `football:seasons` → `football:fotmob` → `football:seasons`. `seasons`는 위키백과 → FotMob → 직접 입력 순서로 반영한다.
+
+## 한 해짜리 경력의 반 시즌 (`npm run football:halves`)
+
+위키백과 정보상자는 연도만 적어서 가을–봄 리그의 한 해짜리 경력(2021–2021)은 1~6월인지 7~12월인지 모른다. 순서대로 정한다.
+
+1. 경력 통계 표(`football:gaps`가 같이 읽음): 그 클럽 시즌이 2020–21이면 1~6월, 2021–22면 7~12월
+2. `football:halves` → `half_spells.csv`(생성 파일, 기본 인지도 50 이상). 순서대로(정확도는 통계 표로 답을 아는 줄에 대 본 값):
+   - 영어 위키백과 본문의 날짜 문장("On 31 January 2020, he joined …", `halves.ts`): 1~4월 → 1~6월, 6~12월 → 7~12월, 5월은 안 정함. 1~6월 99%, 7~12월 92%
+   - 정보상자 앞뒤 경력(`halfFromNeighbours`): 같은 해 다음 팀이 있으면 1~6월 등. 1~6월 92%, 7~12월 89%
+   - 이탈리아어·스페인어·포르투갈어·프랑스어·독일어 본문의 날짜 문장: 1~6월만(99%, 7~12월은 70%라 쓰지 않는다)
+3. 인기 선수(인지도 90 이상)는 위키백과 본문의 입단 날짜로 직접 확인해 `manual/spells.csv`에 fix 줄로 적는다
+4. 못 정하면 그대로 두고 시즌 계산이 1~6월로 추정한다
+
+순서: `football:seasons` → `football:halves` → `football:seasons`. 반영 순서는 위키백과 → 반 시즌 → FotMob → 직접 입력.
+
+## 나라별 시즌 달력 (`leagues.ts`)
+
+1~12월 시즌 나라는 `CALENDAR_YEAR_NATIONS`, 시기에 따라 바꾼 나라(아르헨티나·칠레·우루과이·러시아 등)는 `CALENDAR_YEAR_PERIODS`에 단일 연도로 치른 시즌 범위를 적는다. 나머지는 가을–봄.
+
+## 중복 팀 항목 합치기 (`manual/team_merge.csv`)
+
+위키데이터에는 클럽과 별도로 '1군 남자 팀' 항목이 있는 클럽이 있다(FC Augsburg Q15755 ↔ Q97905916). 그 항목으로 적힌 경력은 다른 팀으로 옮긴 것처럼 보여 원래 클럽 경력을 닫는다. `team_merge.csv`(`from_id,to_id,note`)에 적은 항목의 경력은 `football:seasons`가 원래 클럽으로 바꿔 쓴다. 원래 클럽은 위키데이터 상위(P361·P127·P749), 없으면 같은 이름·나라의 클럽.
+
+## 포지션·이름 보충
+
+- `npm run football:positions`: 포지션이 빈 선수를 위키데이터 P413(항목 ID로 판별, 라벨 훼손 무시)으로 다시 받고, 그래도 비면 영어 위키백과 정보상자 `position` 칸으로 채워 `manual/positions.csv`(`player_id,position,position_detail`)에 남긴다. 수집·`add-players`·`football:names`가 빈 포지션에만 다시 적용한다.
+- `npm run football:names`: 선수 영문 이름을 영어 위키백과 문서 제목(끝의 괄호 설명 제외) → 위키데이터 라벨 순으로 다시 정하고 `manual/names_en.csv`를 위에 덮는다. 옛 이름은 `aliases.csv`에 영어 별칭으로 남겨 검색이 계속 된다. 수집(`buildPlayers`)도 같은 규칙이다.
 
 ### Windows PowerShell에서 돌리기
 
@@ -145,6 +194,8 @@ npm run football:honours -- --no-cache                # 캐시(.cache/honours/) 
 
 다시 수집해도 지워지지 않는다. 수집 때마다 위키데이터 값 위에 덮어쓴다.
 
+- `not_players.csv` (`player_id,name,reason`): 축구 선수가 아니라고 판정한 사람(`football:nonplayers`가 더한다). 수집이 받지 않는다. 잘못 들어간 줄은 지우고 그 선수를 `legends.csv`에 넣어 `add-players`로 다시 받는다.
+- `positions.csv` (`player_id,position,position_detail`): 위키백과로 채운 포지션(`football:positions`가 쓴다).
 - `names_ko.csv` (`entity_id,name_ko`): 선수·팀·국가 한글 표시 이름. 위키데이터에 없거나 표기가 마음에 안 들 때.
 - `names_en.csv` (`entity_id,name_en,note`): 선수·팀·국가 영문 이름. 위키데이터 영문 라벨이 망가졌을 때만(예: 이름 뒤에 숫자·마침표가 붙음, 다른 클럽 이름으로 바뀜). 위키데이터를 고칠 수 있으면 그쪽이 먼저다. `football:fetch`·`football:add-players`가 반영한다.
 - `manual/spells.csv`에서 add 줄을 지우거나 바꾸면 `football:seasons`는 옛 `manual:` 줄을 `spells.csv`에서 지우지 않는다. 그 줄은 직접 지우거나 `football:fetch`로 다시 만든다.
@@ -153,6 +204,7 @@ npm run football:honours -- --no-cache                # 캐시(.cache/honours/) 
 - `ballon_dor_nominees.csv` (`name,nation_ko,years,best_rank,player_id`): 레전드 원본. 발롱도르 후보 2000~2025년 전원 + 1990~1999년 연도별 상위 5위(381명). `npm run football:legends`가 이름을 위키데이터 ID로 바꿔 `legends.csv`에 `[발롱도르]` 줄로 넣고, 판정을 `ballon_dor_resolved.csv`에 쓴다. 확인 필요·못 찾음은 이 파일의 `player_id` 칸에 ID를 적고 다시 돌린다.
 - `ballon_dor_resolved.csv`: 위 도구의 판정 결과(생성 파일, 손으로 고치지 않음).
 - `honour_winners.csv` (`honour,season,team_id,source_url`): 위키데이터 대회 우승팀이 틀리거나 둘 이상일 때 덮어쓴다(예: 유로 2004).
+- `manager_seasons.csv` (`manager_id,team_id,year,season,source_url,note`): 감독 정보상자에 시작·끝이 같은 해(`year`)로 적힌 재임의 시즌을 직접 정한다. 기본 규칙은 가을–봄 클럽의 같은 해 재임을 봄 대행으로 보고 직전 시즌으로 넣으므로, 가을에 부임한 재임(에메리 스파르타크 2012 → 2012–13 등)만 적는다. 맞는 재임이 없는 줄은 `football:honours`가 알린다.
 - `world_cup_final_scorers.csv` (`season,player_id,team_id,source_url`): 1990~2022 월드컵 결승 득점자(자책골·승부차기 제외). 1990 서독은 독일 대표팀 ID.
 - `openfootball_teams.csv` (`competition_id,name,team_id`): openfootball 팀 이름을 우리 ID로 직접 지정. `competition_id`가 비면 모든 리그.
 - `spells.csv` (`action,player_id,team_id,source_ref,start_date,end_date,loan,source_url,note`): 경력 추가·수정·삭제. 설계 2026-11-01 §5.3.
