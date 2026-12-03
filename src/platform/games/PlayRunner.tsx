@@ -4,7 +4,7 @@ import { now, syncFromView } from '../../lib/serverTime.ts'
 import { getGame } from '../../games/index.ts'
 import { getGameComponent } from '../../games/ui.ts'
 import type { Ctx } from '../../games/types.ts'
-import { allowanceNow, freeGold } from '../../games/economy.ts'
+import { allowanceNow, freeGold, goldScaled } from '../../games/economy.ts'
 import { formatRate } from '../wallet/format.ts'
 import { getWallet } from '../../lib/walletStore.ts'
 import { walletEnabled } from '../wallet/enabled.ts'
@@ -273,7 +273,8 @@ function LocalRunner({ gameId, options, onNext }: { gameId: string; options: Rec
         // 한도를 아직 모르면(my_wallet 전) 한도 때문에 막지 않는다. 서버가 판정한다
         const left = w.allowanceMax > 0 ? allowanceNow(w.allowance, w.allowanceAt, nowMs, w.econInvest) : Number.MAX_SAFE_INTEGER
         const since = w.lastFreeAt === null ? null : Math.max(0, (now() - w.lastFreeAt) / 1000)
-        const { asked, got } = freeGold(final, g, w.econInvest, left, since)
+        const defaults = Object.fromEntries((mod.manifest.options ?? []).map((o) => [o.key, o.default]))
+        const { asked, got } = freeGold(final, g, w.econInvest, left, since, goldScaled(g, options, defaults))
         const tooFast = final > 0 && since !== null && since < g.minPlaySec
         setEarned({ asked, got, reason: tooFast ? 'tooFast' : asked > 0 && got === 0 ? 'spent' : null, saved: null, rate: w.econRate })
       }

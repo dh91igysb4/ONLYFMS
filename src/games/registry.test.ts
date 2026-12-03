@@ -165,7 +165,7 @@ test('solo modules have no duel category', () => {
 })
 
 type Modes = { daily: boolean; contest: boolean; free: boolean }
-type Gold = { perPoint: number; playCap: number; minPlaySec: number }
+type Gold = { perPoint: number; playCap: number; minPlaySec: number; optionScale?: { option: string; default: string; pct: number } }
 type ModeRow = Modes & { scoreMax: number; gold: Gold }
 const NO_GOLD: Gold = { perPoint: 0, playCap: 0, minPlaySec: 0 }
 
@@ -177,11 +177,13 @@ const NO_GOLD: Gold = { perPoint: 0, playCap: 0, minPlaySec: 0 }
  * 자유 플레이 골드(지갑 설계 §7.1)는 고정 형식 한 문장만 읽는다:
  * `update (public.)game_modes set gold_per_point = X, gold_play_cap = Y, gold_daily_cap = Z where game_id = 'id';` (옛 형식, minPlaySec는 바꾸지 않는다) 또는
  * `update (public.)game_modes set gold_per_point = X, gold_play_cap = Y, min_play_sec = Z where game_id = 'id';` (새 형식, gold_daily_cap은 더는 지급에 쓰지 않아 읽지 않는다)
+ * 옵션 배율은 고정 형식 `update (public.)game_modes set gold_scale_option = 'opt', gold_scale_default = 'def', gold_scale_pct = N where game_id = 'id';`
+ * (gold_scale_option = null이면 지운다). 위 gold_per_point 형식은 옵션 배율을 그대로 둔다.
  * insert는 골드 0/0/0(열 기본값, min_play_sec 0)으로 덮어쓴다. 그 밖의 `update game_modes …`는 읽지 않는다 — 쓰게 되면 여기도 고친다.
  */
 function gameModesFromMigrations(files: Record<string, string>): Map<string, ModeRow> {
   const stmt =
-    /insert\s+into\s+(?:public\.)?game_modes\s*(?:\(\s*game_id\s*,\s*daily\s*,\s*contest\s*,\s*free\s*(?:,\s*score_max\s*)?\))?\s*values\s*([^;]+);|delete\s+from\s+(?:public\.)?game_modes\s+where\s+game_id\s*(?:=|in)\s*([^;]+);|update\s+(?:public\.)?game_modes\s+set\s+gold_per_point\s*=\s*([0-9.]+)\s*,\s*gold_play_cap\s*=\s*([0-9]+)\s*,\s*(?:gold_daily_cap\s*=\s*[0-9]+|min_play_sec\s*=\s*([0-9]+))\s+where\s+game_id\s*=\s*'([^']*)'\s*;/gi
+    /insert\s+into\s+(?:public\.)?game_modes\s*(?:\(\s*game_id\s*,\s*daily\s*,\s*contest\s*,\s*free\s*(?:,\s*score_max\s*)?\))?\s*values\s*([^;]+);|delete\s+from\s+(?:public\.)?game_modes\s+where\s+game_id\s*(?:=|in)\s*([^;]+);|update\s+(?:public\.)?game_modes\s+set\s+gold_per_point\s*=\s*([0-9.]+)\s*,\s*gold_play_cap\s*=\s*([0-9]+)\s*,\s*(?:gold_daily_cap\s*=\s*[0-9]+|min_play_sec\s*=\s*([0-9]+))\s+where\s+game_id\s*=\s*'([^']*)'\s*;|update\s+(?:public\.)?game_modes\s+set\s+gold_scale_option\s*=\s*(null|'[^']*')\s*,\s*gold_scale_default\s*=\s*(null|'[^']*')\s*,\s*gold_scale_pct\s*=\s*([0-9]+)\s+where\s+game_id\s*=\s*'([^']*)'\s*;/gi
   const row =
     /\(\s*'([^']*)'\s*,\s*(true|false)\s*,\s*(true|false)\s*,\s*(true|false)\s*(?:,\s*([0-9]+(?:\.[0-9]+)?)\s*)?\)/gi
   const result = new Map<string, ModeRow>()
@@ -199,8 +201,15 @@ function gameModesFromMigrations(files: Record<string, string>): Map<string, Mod
         }
       } else if (m[6] !== undefined) {
         const cur = result.get(m[6])
-        if (cur) cur.gold = { perPoint: Number(m[3]), playCap: Number(m[4]), minPlaySec: m[5] === undefined ? cur.gold.minPlaySec : Number(m[5]) }
-      } else {
+        if (cur) cur.gold = { ...cur.gold, perPoint: Number(m[3]), playCap: Number(m[4]), minPlaySec: m[5] === undefined ? cur.gold.minPlaySec : Number(m[5]) }
+      } else if (m[10] !== undefined) {
+        const cur = result.get(m[10])
+        if (cur) {
+          const { optionScale: _drop, ...rest } = cur.gold
+          const unq = (v: string) => v.slice(1, -1)
+          cur.gold = m[7].toLowerCase() === 'null' ? rest : { ...rest, optionScale: { option: unq(m[7]), default: unq(m[8]), pct: Number(m[9]) } }
+        }
+      } else if (m[2] !== undefined) {
         for (const v of m[2].matchAll(/'([^']*)'/g)) result.delete(v[1])
       }
     }
@@ -221,12 +230,27 @@ test('gameModesFromMigrations applies inserts and later deletes in filename orde
     '../../supabase/migrations/0012_rates.sql':
       "update public.game_modes set gold_per_point = 0.5, gold_play_cap = 300, min_play_sec = 7 where game_id = 'c-game';\n" +
       "update public.game_modes set gold_per_point = 1.25, gold_play_cap = 400, gold_daily_cap = 9 where game_id = 'a-game';",
+    '../../supabase/migrations/0013_scale.sql':
+      "update public.game_modes set gold_scale_option = 'league', gold_scale_default = 'all', gold_scale_pct = 40 where game_id = 'c-game';\n" +
+      "update public.game_modes set gold_scale_option = 'tier', gold_scale_default = 'easy', gold_scale_pct = 50 where game_id = 'a-game';",
+    '../../supabase/migrations/0014_unscale.sql':
+      "update public.game_modes set gold_scale_option = null, gold_scale_default = null, gold_scale_pct = 100 where game_id = 'a-game';\n" +
+      "update public.game_modes set gold_per_point = 0.6, gold_play_cap = 300, min_play_sec = 7 where game_id = 'c-game';",
   }
   expect(Object.fromEntries(gameModesFromMigrations(files))).toEqual({
     'a-game': { daily: true, contest: false, free: true, scoreMax: 10, gold: { perPoint: 1.25, playCap: 400, minPlaySec: 0 } },
-    'c-game': { daily: false, contest: false, free: true, scoreMax: 99999, gold: { perPoint: 0.5, playCap: 300, minPlaySec: 7 } },
+    'c-game': { daily: false, contest: false, free: true, scoreMax: 99999, gold: { perPoint: 0.6, playCap: 300, minPlaySec: 7, optionScale: { option: 'league', default: 'all', pct: 40 } } },
   })
 })
+
+/** manifest gold를 DB 모양으로: optionScale의 default는 그 옵션의 manifest default */
+function manifestGold(m: { gold?: { perPoint: number; playCap: number; minPlaySec: number; optionScale?: { option: string; pct: number } }; options?: { key: string; default: string }[] }): Gold {
+  if (!m.gold) return NO_GOLD
+  const { optionScale, ...rest } = m.gold
+  if (!optionScale) return rest
+  const def = m.options?.find((o) => o.key === optionScale.option)?.default
+  return { ...rest, optionScale: { option: optionScale.option, default: def ?? '(옵션 없음)', pct: optionScale.pct } }
+}
 
 function seededGameModes(): Map<string, ModeRow> {
   const sqlFiles = import.meta.glob('../../supabase/migrations/*.sql', {
@@ -267,7 +291,7 @@ test('scoreMax other than 10 requires a free-only score game', () => {
 test('game_modes gold_* matches manifest gold (없으면 0/0/0, 지갑 설계 §7.1·밸리 경제 설계 §7)', () => {
   const seeded = seededGameModes()
   for (const { manifest: m } of [...games, ...duels, ...worlds, ...multis]) {
-    expect(seeded.get(m.id)?.gold, m.id).toEqual(m.gold ?? NO_GOLD)
+    expect(seeded.get(m.id)?.gold, m.id).toEqual(manifestGold(m))
   }
 })
 
@@ -276,6 +300,10 @@ test('manifest gold는 자유 플레이 게임에만, minPlaySec는 모든 게�
     if (!m.gold) continue
     expect(m.modes.free, m.id).toBe(true)
     expect(m.gold.minPlaySec, m.id).toBe(FREE_MIN_PLAY_SEC)
+    if (m.gold.optionScale) {
+      expect(m.options?.some((o) => o.key === m.gold!.optionScale!.option), m.id).toBe(true)
+      expect(Number.isInteger(m.gold.optionScale.pct) && m.gold.optionScale.pct >= 0 && m.gold.optionScale.pct <= 100, m.id).toBe(true)
+    }
     expect(m.gold.perPoint, m.id).toBeGreaterThan(0)
     expect(Number.isInteger(m.gold.playCap) && m.gold.playCap > 0, m.id).toBe(true)
     // numeric(10,4)에 그대로 들어가는 값
