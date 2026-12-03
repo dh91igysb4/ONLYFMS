@@ -174,10 +174,10 @@ set local role authenticated;
 set local request.jwt.claims = :'F5';
 insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count) values
   ('55555555-0000-0000-0000-000000000001', :'f5', 'toothbrush', 1, false, 7.5, 1);
-insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count) values
-  ('55555555-0000-0000-0000-000000000002', :'f5', 'ball-run', 1, false, 1000, 1);
--- 운영 min_play_sec(sneak-exam 4초)이 같은 트랜잭션의 앞 판에 걸리지 않게 이 판만 1분 뒤로 둔다(played_at은 클라이언트가 못 쓰므로 소유자로)
+-- 운영 min_play_sec(ball-run·sneak-exam 10초)이 같은 트랜잭션의 앞 판에 걸리지 않게 뒤 판들은 30초·1분 뒤로 둔다(played_at은 클라이언트가 못 쓰므로 소유자로)
 reset role;
+insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count, played_at) values
+  ('55555555-0000-0000-0000-000000000002', :'f5', 'ball-run', 1, false, 1000, 1, now() + interval '30 seconds');
 insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count, played_at) values
   ('55555555-0000-0000-0000-000000000003', :'f5', 'sneak-exam', 1, false, 921, 1, now() + interval '1 minute');
 reset role;

@@ -1,7 +1,7 @@
 // 자유 플레이 골드 균형 (밸리 경제 개편 설계 §7). 기준 플레이로 쉬지 않고 하면 시간당 econRate(0)(진행 배율 1배 하루 충전량) ±20%.
 // 기준 출처: 운영 DB 2026-12-03 측정, 같은 사람·같은 게임 10분 안 연속 판 간격 (n=300).
 // 기준 한 판 시간 = 간격 중앙값 20.7초, 기준 점수 = 평균 79.647점.
-// minPlaySec = 0초 (간격 5퍼센타일 내림). 이보다 빨리 이어 낸 판은 주지 않는다.
+// minPlaySec = 10초 = max(p5, min(10, floor(간격 중앙값/2))) = max(0, min(10, 10)) (밸리 경제 최종 검토 R15, p5는 간격 5퍼센타일 내림). 이보다 빨리 이어 낸 판은 주지 않는다.
 // 운영 값이 ±30% 넘게 벗어나면 수치 조정 PR (manifest·마이그레이션 함께).
 import { describe, expect, it } from 'vitest'
 import { FREE_AVG_PLAY_MAX, FREE_PLAY_CAP_MAX, econRate, hourlyGold } from '../economy.ts'
@@ -9,7 +9,7 @@ import { manifest } from './manifest.ts'
 
 const AVG_SCORE = 79.647
 const INTERVAL_SEC = 20.7
-const MIN_PLAY_SEC = 0
+const MIN_PLAY_SEC = 10
 const round10 = (x: number) => Math.round(x / 10) * 10
 
 describe('ball-run 자유 플레이 골드', () => {
