@@ -97,6 +97,13 @@ test('지속형 게임 줄은 /world/:id 링크, 숨김은 관리자에게만', 
   expect(screen.queryByRole('link', { name: '숨김 월드 입장' })).toBeNull()
 })
 
+test('기록 겨루기가 있는 멀티 게임은 스피드 개인전 줄(/play/:id/time-attack)', async () => {
+  rpcMock.mockResolvedValue([])
+  render(<MemoryRouter><GamesPage /></MemoryRouter>)
+  const row = await screen.findByRole('link', { name: '레이싱 스피드 개인전' })
+  expect(row).toHaveAttribute('href', '/play/duel-racer/time-attack')
+})
+
 test('페이지 제목 "게임 목록"은 보이지 않게 남는다', () => {
   rpcMock.mockResolvedValue([])
   render(<MemoryRouter><GamesPage /></MemoryRouter>)

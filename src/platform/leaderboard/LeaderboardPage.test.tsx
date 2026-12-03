@@ -28,6 +28,11 @@ vi.mock('../../games/index.ts', () => {
       { manifest: { id: 'yacht', name: '요트 다이스', hidden: false } },
       { manifest: { id: 'secret-duel', name: '비밀 대전', hidden: true } },
     ],
+    multis: [
+      { manifest: { id: 'duel-racer', name: '레이싱', hidden: false, multi: { timeAttack: { tickHz: 60, courses: [{ key: 'neon-1', label: '네온' }, { key: 'coast', label: '해안' }] } } } },
+      { manifest: { id: 'secret-race', name: '비밀 레이스', hidden: true, multi: { timeAttack: { tickHz: 60, courses: [{ key: 'x', label: '엑스' }] } } } },
+      { manifest: { id: 'room-only', name: '방만', hidden: false, multi: {} } },
+    ],
   }
 })
 
@@ -359,4 +364,33 @@ test('배치 중 목록에서 내 줄은 me(목록 줄 강조 규칙)', async ()
   tab('대전')
   const li = (await screen.findByText('kane')).closest('li')!
   expect(li.classList.contains('me')).toBe(true)
+})
+
+test('개인전 탭: 게임·맵을 골라 lb_time_attack, 시간은 분:초.백분초, 내 줄 강조', async () => {
+  setup({
+    lb_time_attack: [
+      { rank: 1, user_id: 'u2', handle: 'son', ticks: 9000, updated_at: '2026-12-01T00:00:00Z' },
+      { rank: 2, user_id: 'u1', handle: 'kane', ticks: 9630, updated_at: '2026-12-02T00:00:00Z' },
+    ],
+  })
+  renderPage()
+  tab('개인전')
+  await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('lb_time_attack', { p_game: 'duel-racer', p_course: 'neon-1' }))
+  const son = (await screen.findByText('son')).closest('tr')!
+  expect(within(son).getByText('02:30.00')).toBeTruthy()
+  expect(son.className).toContain('top')
+  expect(screen.getByText('kane').closest('tr')!.className).toContain('me')
+  expect(screen.getByText(/스피드 개인전 · 레이싱 · 네온/)).toBeTruthy()
+  // 방만 있는 게임·숨김 게임은 비관리자 선택지에 없음
+  expect(screen.queryByRole('option', { name: '방만' })).toBeNull()
+  expect(screen.queryByRole('option', { name: '비밀 레이스' })).toBeNull()
+  fireEvent.change(screen.getByLabelText('맵'), { target: { value: 'coast' } })
+  await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('lb_time_attack', { p_game: 'duel-racer', p_course: 'coast' }))
+})
+
+test('개인전 탭: 기록이 없으면 안내', async () => {
+  setup({ lb_time_attack: [] })
+  renderPage()
+  tab('개인전')
+  expect(await screen.findByText('아직 기록이 없어요')).toBeTruthy()
 })

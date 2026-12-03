@@ -96,3 +96,24 @@ export function saveDriftTune(v: Record<string, number> | null): void {
     /* 저장 못 하면 이번만 쓴다 */
   }
 }
+
+const GHOST_KEY = 'racer.ghost'
+/** 스피드 개인전 고스트: 끄기·코스 1위·내 기록 */
+export type GhostChoice = 'off' | 'top' | 'mine'
+
+export function loadGhostChoice(): GhostChoice {
+  try {
+    const v = localStorage.getItem(GHOST_KEY)
+    return v === 'top' || v === 'mine' ? v : 'off'
+  } catch {
+    return 'off'
+  }
+}
+
+export function saveGhostChoice(v: GhostChoice): void {
+  try {
+    localStorage.setItem(GHOST_KEY, v)
+  } catch {
+    /* 저장 못 하면 이번만 쓴다 */
+  }
+}

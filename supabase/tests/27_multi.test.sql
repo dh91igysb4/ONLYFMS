@@ -2,7 +2,7 @@
 -- 분배 _multi_payouts, 판 끝남·무효 정산 트리거, RLS, 타임어택 기록 RPC, 명예의 전당 times.
 -- 슈퍼유저(= multi Edge Function 연결)가 방·판을 넣고 _gold_move(…,'multi_stake',…)로 맡기기를 흉내 낸다.
 begin;
-select plan(39);
+select plan(48);
 
 \set a '00000000-0000-0000-0000-0000000027a1'
 \set b '00000000-0000-0000-0000-0000000027a2'
@@ -126,6 +126,21 @@ select public.submit_time('duel-racer', 'coast', 4, 8000, 9);
 select is(public.time_attack_board('duel-racer')->'courses'->2->'top'->0->>'handle',
   'multib', '보드 1위는 가장 짧은 기록');
 select is((select jsonb_array_length(public.hall_of_fame('none')->'times')), 2, '명전 times: coast 2명');
+-- 고스트(2026-12-03): 갱신될 때만 함께 저장, 1위·내 것 내려받기, 순위 탭
+select public.submit_time('duel-racer', 'coast', 4, 7900, 9, 'GHOSTB');
+select is(public.time_attack_ghost('duel-racer', 'coast', 'mine')->>'ghost', 'GHOSTB', '내 고스트');
+select public.submit_time('duel-racer', 'coast', 4, 8500, 9, 'SLOWER');
+select is(public.time_attack_ghost('duel-racer', 'coast', 'mine')->>'ghost', 'GHOSTB', '느린 주행 고스트는 저장 안 함');
+select is(public.time_attack_board('duel-racer')->'courses'->2->>'mine_ghost', 'true', '보드에 내 고스트 있음 표시');
+select throws_ok($$select public.submit_time('duel-racer', 'coast', 4, 7800, 9, repeat('x', 200001))$$, 'P0001', 'ghost_too_big', '고스트 크기 상한');
+reset role;
+set local role authenticated;
+set local request.jwt.claims = :'A';
+select is(public.time_attack_ghost('duel-racer', 'coast', 'top')->>'handle', 'multib', '1위 고스트는 1위 것');
+select is(public.time_attack_ghost('duel-racer', 'coast', 'mine'), null, '고스트 없는 옛 기록은 null');
+select is(public.time_attack_board('duel-racer')->'courses'->2->'top'->0->>'ghost', 'true', '보드 1위 고스트 있음');
+select is((select array_agg(handle order by rank) from public.lb_time_attack('duel-racer', 'coast')), array['multib', 'multia'], '순위 탭: 짧은 순');
+select is((select count(*) from public.lb_time_attack('duel-racer', 'flat')), 0::bigint, '순위 탭: 기록 없는 맵은 비었다');
 select is(public.hall_of_fame('none')->'times'->0->>'handle', 'multib', '명전 times 짧은 순');
 reset role;
 

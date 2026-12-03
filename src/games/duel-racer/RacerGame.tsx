@@ -1,12 +1,15 @@
 // 레이싱 화면: 혼자 연습(설계 §5.5)과 온라인 대국(설계 §6). 물리(Rapier)·3D(Three)·레이스 코드는 여기서만 동적으로 불러온다.
 // HUD는 스냅숏을 몇 Hz로만 React 상태에 올린다(매 프레임 setState 금지). 차 그리기는 rAF 루프가 직접 한다.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
-import type { MultiGameProps, MultiResult, TimeAttackResult } from '../ui.ts'
+import type { MultiGameProps, MultiResult, TimeAttackBoard, TimeAttackResult } from '../ui.ts'
 import { CAR_IDS, CARS, COURSE_NAMES, COURSE_REV, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
 import { PAINTS, type PaintId } from './render/paint.ts'
-import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
+import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse, loadGhostChoice, saveGhostChoice, type GhostChoice } from './prefs.ts'
+import { GHOST_MAX_CHARS, createGhostRecorder, decodeGhost, ghostPose, type Ghost } from './ghost.ts'
 import { resetDriftTune } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
+import { mergeControls, padControls, padEdges, readPad, type PadInput } from './pad.ts'
+import type { Controls } from './physics/controls.ts'
 import type { ItemsView, MatchSession, MatchView } from './match.ts'
 import { ITEM_IDS, STUN_SEC, YELLOW_GAUGE } from './items/constants.ts'
 import { ItemIcon } from './items/icons.tsx'
@@ -41,13 +44,17 @@ type Drive = {
   airborneRef: MutableRefObject<boolean>
   press(code: string): void
   release(code: string): void
+  /** 연결된 게임패드가 있다(도움말·터치 자동 가속 끄기) */
+  padOn: boolean
+  /** 키보드·화면 버튼과 게임패드를 합친 이번 조작 */
+  controls(airborne: boolean, autoGas: boolean): Controls
 }
 
 /**
  * 키보드·화면 버튼 입력. 게임 키는 기본 동작(스크롤)을 막고, 포커스를 잃으면 모두 뗀다.
  * 공중에 뜬 뒤 새로 누른 키는 airKeys에도 넣는다(기울기용). Esc는 나가기, R은 복귀.
  */
-function useDrive(onExit: () => void, reset: () => void): Drive {
+function useDrive(onExit: () => void, reset: () => void, start: () => void = () => {}): Drive {
   const keys = useRef(new Set<string>())
   // 공중에 뜬 뒤 새로 누른 키(기울기용). 땅에 닿으면 비운다
   const airKeys = useRef(new Set<string>())
@@ -56,6 +63,33 @@ function useDrive(onExit: () => void, reset: () => void): Drive {
   exitRef.current = onExit
   const resetRef = useRef(reset)
   resetRef.current = reset
+  const startRef = useRef(start)
+  startRef.current = start
+  // 게임패드(2026-12-03): 화면 프레임마다 읽는다. Back 복귀, Start 시작(한 번 누름에 한 번)
+  const padRef = useRef<PadInput | null>(null)
+  const [padOn, setPadOn] = useState(false)
+  useEffect(() => {
+    let raf = 0
+    let alive = true
+    let was = false
+    const poll = () => {
+      if (!alive) return
+      const cur = readPad()
+      const e = padEdges(padRef.current, cur)
+      padRef.current = cur
+      if (!!cur !== was) { was = !!cur; setPadOn(was) }
+      if (e.back) resetRef.current()
+      if (e.start) startRef.current()
+      raf = requestAnimationFrame(poll)
+    }
+    raf = requestAnimationFrame(poll)
+    return () => { alive = false; cancelAnimationFrame(raf) }
+  }, [])
+  const controls = useCallback((airborne: boolean, autoGas: boolean): Controls => {
+    const pad = padRef.current
+    // 패드가 있으면 터치 자동 가속은 끈다(패드로 가속한다)
+    return mergeControls(controlsFrom(keys.current, airborne, airKeys.current, autoGas && !pad), pad ? padControls(pad, airborne) : null)
+  }, [])
 
   // 키·화면 버튼: 같은 키 집합을 쓴다. 공중에 뜬 뒤 새로 누른 키는 airKeys에도 넣는다(기울기용).
   const press = useCallback((code: string) => {
@@ -101,10 +135,10 @@ function useDrive(onExit: () => void, reset: () => void): Drive {
     }
   }, [press, release])
 
-  return { keys, airKeys, airborneRef, press, release }
+  return { keys, airKeys, airborneRef, press, release, padOn, controls }
 }
 
-function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { mode: 'practice' }>) {
+function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGameProps, { mode: 'practice' }>) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [phase, setPhase] = useState<'loading' | 'error' | 'ready'>('loading')
@@ -140,11 +174,36 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
     setPaint(id)
     sceneRef.current?.setCarModel(car, id)
   }, [car])
+  // 고스트(스피드 개인전, 2026-12-03): 고른 쪽(1위·내 기록) 기록의 주행을 반투명 차로 함께 달린다
+  const [ghostWho, setGhostWho] = useState<GhostChoice>(loadGhostChoice)
+  const chooseGhost = useCallback((v: GhostChoice) => {
+    saveGhostChoice(v)
+    setGhostWho(v)
+  }, [])
+  const [ghost, setGhost] = useState<{ key: string; ghost: Ghost; label: string } | null>(null)
+  const ghostRef = useRef(ghost)
+  ghostRef.current = ghost
+  const avail = ghostAvail(course, board, !!loadGhost)
+  const ghostKey = ghostWho !== 'off' && avail[ghostWho] !== null ? `${course}:${ghostWho}:${avail[ghostWho]}` : null
+  const loadGhostRef = useRef(loadGhost)
+  loadGhostRef.current = loadGhost
+  useEffect(() => {
+    if (ghostKey === null || ghostWho === 'off') { setGhost(null); return }
+    if (ghostRef.current?.key === ghostKey) return
+    let alive = true
+    setGhost(null)
+    void loadGhostRef.current?.(course, ghostWho).then((g) => {
+      const parsed = g ? decodeGhost(g.data) : null
+      if (alive) setGhost(g && parsed ? { key: ghostKey, ghost: parsed, label: `고스트 ${ghostWho === 'top' ? `1위 ${g.handle}` : '내 기록'} ${formatTicks(g.ticks)}` } : null)
+    }).catch(() => { if (alive) setGhost(null) })
+    return () => { alive = false }
+  }, [ghostKey, ghostWho, course])
   const reset = useCallback(() => {
     const r = raceRef.current
     if (r) r.mod.requestReset(r.race)
   }, [])
-  const { keys, airKeys, airborneRef, press, release } = useDrive(onExit, reset)
+  const padStartRef = useRef<() => void>(() => {})
+  const { keys, airKeys, airborneRef, press, release, padOn, controls } = useDrive(onExit, reset, () => padStartRef.current())
   useExitFullscreenOnUnmount(rootRef)
   // 드리프트는 모두 같은 기본 손맛(조정 패널은 공개 때 뺐다, 2026-11-29). 옛 저장값은 지운다
   useState(() => {
@@ -161,6 +220,8 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
     let lastT: number | null = null
     let lastHud = -Infinity
     let finished = false
+    const rec = createGhostRecorder()
+    let ghostModel = false
     setHud(null)
     ;(async () => {
       let mod: RaceMod
@@ -207,12 +268,23 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
           const airborne = !mod.snapshot(r.race).car.grounded
           if (!airborne) airKeys.current.clear()
           airborneRef.current = airborne
-          mod.advance(r.race, ms, controlsFrom(keys.current, airborne, airKeys.current, touch))
+          mod.advance(r.race, ms, controls(airborne, touch))
         }
         const snap = mod.snapshot(r.race)
+        const g = stageRef.current === 'race' ? ghostRef.current : null
+        if (g && scene) {
+          if (!ghostModel) { scene.setOpponentModel(0, RANKED_CAR); ghostModel = true }
+          const t = snap.tick + (snap.finishTicks === null ? (r.race.acc ?? 0) : 0)
+          const pose = ghostPose(g.ghost, t)
+          const ahead = ghostPose(g.ghost, t + 1)
+          const speed = Math.hypot(ahead.pos.x - pose.pos.x, ahead.pos.z - pose.pos.z) * TICK_HZ
+          scene.setOpponent(0, { pose, prev: pose, fresh: false, speed }, 1)
+        } else scene?.setOpponent(0, null, 0)
+        if (stageRef.current === 'race' && snap.finishTicks === null) rec.push(snap.tick, snap.car)
         scene?.draw(snap, r.race.acc ?? 0)
         if (snap.finishTicks !== null && !finished) {
           finished = true
+          rec.finish(snap.finishTicks, snap.car)
           setBest((b) => (b === null ? snap.finishTicks : Math.min(b, snap.finishTicks!)))
           const send = submitRef.current
           const rev = COURSE_REV[course]
@@ -221,7 +293,8 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
             if (car !== RANKED_CAR) setRecord('car')
             else {
               setRecord('sending')
-              send(course, rev, snap.finishTicks).then((r) => { if (alive) setRecord(r ?? 'error') }).catch(() => { if (alive) setRecord('error') })
+              const data = rec.size() >= 2 ? rec.encode() : ''
+              send(course, rev, snap.finishTicks, data && data.length <= GHOST_MAX_CHARS ? data : undefined).then((r) => { if (alive) setRecord(r ?? 'error') }).catch(() => { if (alive) setRecord('error') })
             }
           }
           setHud(snap)
@@ -280,6 +353,12 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
   const snap = hud
   const finishedTicks = snap?.finishTicks ?? null
   const racing = phase === 'ready' && stage === 'race'
+  // 패드 Start: 메뉴에서 레이스 시작, 완주 화면에서 다시 달리기
+  padStartRef.current = () => {
+    if (phase !== 'ready') return
+    if (stage === 'menu') startRace()
+    else if (finishedTicks !== null) again()
+  }
 
   return (
     <div ref={rootRef} className={touch ? (racing ? 'dr dr-touch' : 'dr dr-touch dr-touch-menu') : 'dr'}>
@@ -295,12 +374,18 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
         {phase === 'ready' && stage === 'menu' && (
           <div className="dr-menu">
             <div className="dr-menu-panel">
-              <h2 className="dr-menu-title">{submitTime ? '타임어택' : '레이싱 연습'}</h2>
+              <h2 className="dr-menu-title">{submitTime ? '스피드 개인전' : '레이싱 연습'}</h2>
               <section className="dr-menu-sec">
                 <h3>맵</h3>
                 <CoursePicker value={course} onChange={chooseCourse} />
                 {submitTime && <BoardLine course={course} board={board} />}
               </section>
+              {submitTime && loadGhost && COURSE_REV[course] && (
+                <section className="dr-menu-sec">
+                  <h3>고스트</h3>
+                  <GhostPicker value={ghostWho} onChange={chooseGhost} avail={avail} />
+                </section>
+              )}
               <section className="dr-menu-sec">
                 <h3>차</h3>
                 <CarPicker value={car} onChange={chooseCar} credit />
@@ -316,6 +401,7 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
         {racing && snap && (
           <>
             <RaceHud snap={snap} course={mapCourse} />
+            {ghost && <p className="dr-ghost-tag" data-testid="racer-ghost">{ghost.label}</p>}
             {finishedTicks !== null && (
               <div className="dr-overlay dr-result" role="status">
                 <p className="dr-result-title">완주</p>
@@ -344,6 +430,7 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
         </>
       )}
       {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기</p>}
+      {padOn && <p className="dr-help">{padHelp('speed', true)}</p>}
     </div>
   )
 }
@@ -567,13 +654,52 @@ function recordText(r: 'sending' | TimeAttackResult | 'error' | 'car'): string {
   return r.improved ? '신기록!' : `내 최고 ${formatTicks(r.best)}`
 }
 
+/** 고른 맵에서 고를 수 있는 고스트(그 기록 틱, 없으면 null). 틱은 고스트가 바뀌었는지 알아보는 데도 쓴다 */
+function ghostAvail(course: string, board: TimeAttackBoard | undefined, can: boolean): Record<'top' | 'mine', number | null> {
+  const b = can && COURSE_REV[course] ? board?.find((x) => x.course === course) : undefined
+  return {
+    top: b?.top?.ghost ? b.top.ticks : null,
+    mine: b?.mine && b.mineGhost ? b.mine : null,
+  }
+}
+
+const GHOST_CHOICES: { id: GhostChoice; label: string }[] = [{ id: 'off', label: '끄기' }, { id: 'top', label: '1위' }, { id: 'mine', label: '내 기록' }]
+
+function GhostPicker({ value, onChange, avail }: { value: GhostChoice; onChange(v: GhostChoice): void; avail: Record<'top' | 'mine', number | null> }) {
+  const none = avail.top === null && avail.mine === null
+  // 고른 쪽 고스트가 이 맵에 없으면 끄기로 보인다(고른 값은 다른 맵을 위해 그대로 둔다)
+  const shown: GhostChoice = value !== 'off' && avail[value] === null ? 'off' : value
+  return (
+    <>
+      <div className="dr-ghosts" role="group" aria-label="고스트">
+        {GHOST_CHOICES.map((c) => {
+          const off = c.id !== 'off' && avail[c.id] === null
+          return (
+            <button key={c.id} type="button" aria-label={`고스트 ${c.label}`} aria-pressed={shown === c.id} disabled={off}
+              className={`btn btn-ghost btn-sm dr-ghost${shown === c.id ? ' is-on' : ''}`} onClick={() => onChange(c.id)}>
+              {c.label}
+            </button>
+          )
+        })}
+      </div>
+      {none && <p className="dr-board">이 맵은 아직 고스트가 없어요. 기록을 세우면 생겨요</p>}
+    </>
+  )
+}
+
 /** 메뉴의 고른 코스 기록: 1위와 내 기록 */
-function BoardLine({ course, board }: { course: string; board?: { course: string; top: { handle: string; ticks: number } | null; mine: number | null }[] }) {
+function BoardLine({ course, board }: { course: string; board?: TimeAttackBoard }) {
   if (!COURSE_REV[course]) return <p className="dr-board" data-testid="racer-board">이 맵은 기록이 없어요</p>
   const b = board?.find((x) => x.course === course)
   const top = b?.top ? `1위 ${b.top.handle} ${formatTicks(b.top.ticks)}` : '아직 기록 없음'
   const mine = b?.mine ? ` · 내 기록 ${formatTicks(b.mine)}` : ''
   return <p className="dr-board" data-testid="racer-board">{top}{mine}</p>
+}
+
+/** 게임패드 도움말 한 줄(pad.ts 배치) */
+function padHelp(mode: string, practice: boolean): string {
+  const x = mode === 'item' ? 'X·Y 아이템 1·2번 칸' : 'X 니트로'
+  return `패드: RT·A 가속 · LT·B 브레이크 · 스틱·십자키 조향 · RB·LB 드리프트 · ${x} · Back 복귀${practice ? ' · Start 시작·다시 달리기' : ''}`
 }
 
 const LOAD_ERROR = '이 브라우저에서는 레이스를 열 수 없어요'
@@ -745,7 +871,7 @@ function MatchGame(props: MatchProps) {
     const r = sessionRef.current
     if (r) r.race.requestReset(r.s.race)
   }, [])
-  const { keys, airKeys, airborneRef, press, release } = useDrive(onExit, reset)
+  const { airKeys, airborneRef, press, release, padOn, controls } = useDrive(onExit, reset)
   useExitFullscreenOnUnmount(rootRef)
 
   useEffect(() => {
@@ -797,7 +923,7 @@ function MatchGame(props: MatchProps) {
         if (!airborne) airKeys.current.clear()
         airborneRef.current = airborne
         // 서버 시각까지 따라잡는다(대국은 프레임 상한 없음, 설계 §6.3)
-        r.mod.stepMatch(r.s, nowRef.current(), controlsFrom(keys.current, airborne, airKeys.current, touch))
+        r.mod.stepMatch(r.s, nowRef.current(), controls(airborne, touch))
         const view = r.mod.matchView(r.s)
         for (let i = 0; i < OPP_SLOTS; i++) {
           const o = view.opponents[i]
@@ -922,6 +1048,7 @@ function MatchGame(props: MatchProps) {
         </>
       )}
       {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · {mode === 'item' ? 'Z·X 아이템 1·2번 칸(바나나는 길게 눌렀다 떼면 앞으로)' : 'Shift 니트로'} · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기(레이스를 버리면 미완주)</p>}
+      {padOn && <p className="dr-help">{padHelp(mode, false)}</p>}
     </div>
   )
 }

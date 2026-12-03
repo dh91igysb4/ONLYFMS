@@ -96,7 +96,7 @@ function JoinByCode() {
 }
 
 /**
- * 멀티플레이어 탭 (멀티 설계 §2.3): 공개 방 목록, 방 만들기, 코드로 들어가기, 혼자 타임어택.
+ * 멀티플레이어 탭 (멀티 설계 §2.3): 공개 방 목록, 방 만들기, 코드로 들어가기. 혼자 기록 겨루기(스피드 개인전)는 게임 탭에 있다.
  * 게임별 분기 없이 등록부 `multis`만 본다.
  */
 export function MultiHomePage() {
@@ -144,17 +144,6 @@ export function MultiHomePage() {
         <CreateForm visible={visible} />
         <JoinByCode />
       </div>
-      {visible.length > 0 && (
-        <section className="fm-panel" aria-label="타임어택">
-          <h3 className="fm-panel-head">타임어택</h3>
-          {visible.map((m) => (
-            <Link key={m.id} className="fm-row" to={`/multi/time-attack/${m.id}`}>
-              <span className="fm-row-main"><span className="fm-row-title">{m.name}</span><span className="fm-row-sub">혼자 달려 코스 기록 세우기</span></span>
-              <span className="fm-row-go">›</span>
-            </Link>
-          ))}
-        </section>
-      )}
     </div>
   )
 }

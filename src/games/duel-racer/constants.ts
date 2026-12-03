@@ -78,6 +78,12 @@ export const GHOST_STALE_TICKS = TICK_HZ
 export const HIT_RESTITUTION = 0.35
 /** 겹친 동안 매 틱 밀어내는 거리(m) — 시험판 */
 export const HIT_PUSH_OUT = 0.04
+/** 한 번 부딪힐 때 내 속도가 바뀌는 최대치(m/s, 2026-12-03: 아주 빠른 유령·순간이동한 유령에 차가 날아갔다) */
+export const HIT_MAX_DV = 8
+/** 같은 상대에게 다시 충격을 받기까지(s): 겹쳐 있는 동안 틱마다 충격이 쌓이지 않게 */
+export const HIT_COOLDOWN_SEC = 0.3
+/** 위아래로 이만큼(m) 넘게 떨어진 유령(점프 중)과는 부딪히지 않는다 */
+export const HIT_MAX_DY = 1
 /** 충돌 세기를 줄이는 기준: 왕복 지연(ms)이 이보다 크면 절반, 그 두 배보다 크면 1/4. 소식이 이만큼(틱) 끊겼으면 다시 절반 */
 export const TRUST_RTT_MS = 200
 export const TRUST_STALE_TICKS = 9

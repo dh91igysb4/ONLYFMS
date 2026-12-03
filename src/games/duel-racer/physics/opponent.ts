@@ -3,7 +3,8 @@
 // 상대가 같은 일을 한다). 공식은 0단계 시험판(spike/duel.ts)의 placeGhost·resolve를 옮긴 것.
 import type { Collider, RigidBody } from '@dimforge/rapier3d-compat'
 import {
-  CAR_HALF, CAR_MASS, GHOST_EXTRAP_MAX_MS, GHOST_LEAD_MAX_MS, GHOST_MARGIN, GHOST_STALE_TICKS, HIT_PUSH_OUT, HIT_RESTITUTION,
+  CAR_HALF, CAR_MASS, GHOST_EXTRAP_MAX_MS, GHOST_LEAD_MAX_MS, GHOST_MARGIN, GHOST_STALE_TICKS, HIT_COOLDOWN_SEC, HIT_MAX_DV, HIT_MAX_DY,
+  HIT_PUSH_OUT, HIT_RESTITUTION,
   TICK_HZ, TRUST_RTT_MS, TRUST_STALE_TICKS,
 } from '../constants.ts'
 import type { StatePacket } from '../net/codec.ts'
@@ -27,6 +28,8 @@ export type Opponent = {
   rttMs: number | null
   /** 이번 틱 유령이 마지막 소식에서 얼마나(틱) 지났는지 */
   ageTicks: number
+  /** 이 상대에게 마지막으로 충격을 받은 틱 */
+  lastHit: number
 }
 
 /** 상대 유령과의 접촉. 유령에 맞아 도는 일은 없다(2026-11-30: 연결 상태에 따라 한쪽만 돌았다) */
@@ -56,7 +59,7 @@ export function createOpponent(pw: PhysWorld): Opponent {
     R.ColliderDesc.cuboid(CAR_HALF.x + GHOST_MARGIN, CAR_HALF.y + GHOST_MARGIN, CAR_HALF.z + GHOST_MARGIN).setSensor(true),
     body,
   )
-  return { pw, body, collider, latest: null, pos: null, quat: { x: 0, y: 0, z: 0, w: 1 }, vel: { x: 0, y: 0, z: 0 }, rttMs: null, ageTicks: 0 }
+  return { pw, body, collider, latest: null, pos: null, quat: { x: 0, y: 0, z: 0, w: 1 }, vel: { x: 0, y: 0, z: 0 }, rttMs: null, ageTicks: 0, lastHit: -Infinity }
 }
 
 /** 받은 상태. atTick: 받은 때 내 틱. 이미 받은 것보다 옛 틱이면 버린다(순서 없는 전송) */
@@ -120,8 +123,10 @@ export function placeOpponent(o: Opponent, nowTick: number): { pose: Pose; fresh
  * 겹침은 지금 자세끼리 모양 대 모양으로 잰다: world.intersectionPair는 운동학 몸체가 옮겨진 다음 단계에야
  * 겹침을 알아서(한 틱 늦음), 소식이 끊겼다 다시 와 유령이 크게 뛸 때 첫 틱을 놓친다.
  */
-export function resolveContact(o: Opponent, car: Car, _tick: number): Contact {
+export function resolveContact(o: Opponent, car: Car, tick: number): Contact {
   if (!o.pos) return 'none'
+  // 점프 중인 유령(위아래로 멀다)과는 부딪히지 않는다
+  if (Math.abs(car.body.translation().y - o.pos.y) > HIT_MAX_DY) return 'none'
   const carCol = car.body.collider(0)
   if (!carCol.intersectsShape(o.collider.shape, o.pos, o.quat)) return 'none'
   const s = carState(car)
@@ -134,11 +139,13 @@ export function resolveContact(o: Opponent, car: Car, _tick: number): Contact {
   const body = car.body
   const trust = contactTrust(o.rttMs, o.ageTicks)
   let out: Contact = 'touch'
-  if (rel < 0) {
-    const j = (-(1 + HIT_RESTITUTION) / 2) * CAR_MASS * rel * trust
-    body.applyImpulse({ x: nx * j, y: 0, z: nz * j }, true)
+  if (rel < 0 && (tick - o.lastHit) / TICK_HZ >= HIT_COOLDOWN_SEC) {
+    // 속도 변화는 HIT_MAX_DV까지: 아주 빠르거나 순간이동한 유령에 날아가지 않게(2026-12-03)
+    const dv = Math.min(HIT_MAX_DV, (-(1 + HIT_RESTITUTION) / 2) * rel * trust)
+    body.applyImpulse({ x: nx * dv * CAR_MASS, y: 0, z: nz * dv * CAR_MASS }, true)
+    o.lastHit = tick
     out = 'hit'
-  }
+  } else if (rel < 0) out = 'hit'
   const t = body.translation()
   const push = HIT_PUSH_OUT * trust
   body.setTranslation({ x: t.x + nx * push, y: t.y, z: t.z + nz * push }, true)

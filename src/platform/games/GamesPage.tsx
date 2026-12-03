@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom'
 import { rpc } from '../../lib/api.ts'
 import { kstDate } from '../../shared/kst.ts'
 import { now } from '../../lib/serverTime.ts'
-import { games, worlds } from '../../games/index.ts'
+import { games, multis, worlds } from '../../games/index.ts'
 import type { Manifest } from '../../games/types.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { UpcomingContests } from './UpcomingContests.tsx'
 import { gameSections } from './sections.ts'
+import { TIME_ATTACK_NAME } from '../multi/names.ts'
 
 type DailyRow = { user_id: string; score: number }
 type Status = { kind: 'loading' } | { kind: 'done'; score: number } | { kind: 'todo' } | { kind: 'error' }
@@ -24,7 +25,9 @@ export function GamesPage() {
   const visible = games.filter((g) => !g.manifest.hidden || profile?.is_admin)
   const visibleWorlds = worlds.filter((w) => !w.manifest.hidden || profile?.is_admin)
   const [status, setStatus] = useState<Record<string, Status>>({})
-  const sections = gameSections(visible.map((g) => g.manifest), visibleWorlds.map((w) => w.manifest))
+  // 멀티 게임은 혼자 기록 겨루기(manifest multi.timeAttack)가 있을 때만 게임 탭에 (방은 멀티 탭)
+  const visibleSolo = multis.filter((x) => x.manifest.multi?.timeAttack && (!x.manifest.hidden || profile?.is_admin))
+  const sections = gameSections(visible.map((g) => g.manifest), visibleWorlds.map((w) => w.manifest), visibleSolo.map((x) => x.manifest))
 
   useEffect(() => {
     let alive = true
@@ -71,6 +74,17 @@ export function GamesPage() {
 
 /** 게임 한 줄: 지속형·자유 플레이만 있는 게임은 줄 전체가 링크, 데일리 게임은 오른쪽에 데일리·자유 버튼 */
 function GameRow({ m, status }: { m: Manifest; status: Status | undefined }) {
+  if (m.category === 'multi') {
+    return (
+      <Link to={`/play/${m.id}/time-attack`} className="fm-row" aria-label={`${m.name} ${TIME_ATTACK_NAME}`}>
+        <span className="fm-row-main">
+          <span className="fm-row-title">{m.name} {TIME_ATTACK_NAME}</span>
+          <span className="fm-row-sub">혼자 달려 맵 기록 세우기</span>
+        </span>
+        <span className="fm-row-go" aria-hidden="true">›</span>
+      </Link>
+    )
+  }
   if (m.category === 'world') {
     return (
       <Link to={`/world/${m.id}`} className="fm-row" aria-label={`${m.name} 입장`}>

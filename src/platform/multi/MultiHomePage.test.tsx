@@ -1,4 +1,4 @@
-// 멀티 탭(멀티 설계 §2.3): 공개 방 목록, 방 만들기, 코드로 들어가기, 타임어택 링크.
+// 멀티 탭(멀티 설계 §2.3): 공개 방 목록, 방 만들기, 코드로 들어가기.
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -31,7 +31,7 @@ function renderHome() {
 beforeEach(() => { vi.useFakeTimers(); multiMock.mockReset() })
 afterEach(() => { vi.useRealTimers() })
 
-test('lists public rooms with players and stake, links time attack, shows my room', async () => {
+test('lists public rooms with players and stake, shows my room, no time attack', async () => {
   multiMock.mockResolvedValue({
     rooms: [{ id: 'r1', game_id: 'duel-racer', stake: 1000, status: 'lobby', options: { course: 'touge', car: 'free' }, host: 'son', count: 3, max_players: 6 }],
     my_room: 'r9',
@@ -44,7 +44,8 @@ test('lists public rooms with players and stake, links time attack, shows my roo
   expect(row.textContent).toContain('3/6')
   expect(row.textContent).toContain('판돈 1,000 JWD')
   expect(screen.getByRole('link', { name: '내 방으로' }).getAttribute('href')).toBe('/multi/r9')
-  expect(screen.getByRole('link', { name: /레이싱혼자 달려/ }).getAttribute('href')).toBe('/multi/time-attack/duel-racer')
+  // 스피드 개인전은 게임 탭으로 옮겼다(2026-12-03)
+  expect(screen.queryByRole('link', { name: /혼자 달려/ })).toBeNull()
 })
 
 test('create a room with the chosen map and car, then go to it', async () => {
