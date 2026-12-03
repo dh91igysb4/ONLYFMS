@@ -73,7 +73,7 @@ select public._gold_move(:'a6', 1, 'migrate', 'seed');
 update public.wallets set allowance = 0, allowance_at = now() - interval '30 days' where user_id = :'a6';
 select is(public._allowance_now(:'a6', now()), 3 * 14780::bigint, '투자 1,500: 3C = 44,340');
 
--- ---------------------------------------------------------------- farm 허용, _free_bonus_pct 계속 동작
+-- ---------------------------------------------------------------- farm reason 허용
 select lives_ok($$ insert into public.gold_ledger (user_id, delta, balance_after, reason, ref)
   values ('00000000-0000-0000-0000-0000000000a7', 1, 1, 'farm', 'x') $$, 'gold_ledger: farm reason 허용');
 
