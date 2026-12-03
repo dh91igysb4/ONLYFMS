@@ -17,7 +17,8 @@ import { migrateFarm, newFarm, type FarmState } from './farm/state.ts'
 import { buySeeds, harvestBed, plantBed, sellItems } from './farm/crops.ts'
 import { build as buildFacility, canBuild, facilityOf } from './farm/build.ts'
 import { buyAnimal, tend } from './farm/animals.ts'
-import { FACILITIES, type AnimalId, type CropId, type FacilityId, type ItemId } from './farm/data.ts'
+import { runMachine } from './farm/machines.ts'
+import { FACILITIES, type AnimalId, type CropId, type FacilityId, type ItemId, type RecipeId } from './farm/data.ts'
 import { goalEvents } from './goalEvents.ts'
 import { ensureDaily, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
 import { achvScore, grantAchievements, hasTitle, migrateAchv, newAchv, titleText, type Achv } from './achievements.ts'
@@ -380,6 +381,8 @@ export type Action =
   // 농장 가축(v35): 사기(seen은 화면이 본 값)·돌보기(거두기 + 먹이 주기)
   | { type: 'farmBuyAnimal'; kind: AnimalId; seen: number }
   | { type: 'farmTend'; facility: FacilityId }
+  // 농장 가공 설비(v36): 끝난 작업 꺼내기 + load(레시피 순서)를 빈 칸에 넣기. 수수료는 지갑에서 gold 음수
+  | { type: 'farmMachine'; facility: FacilityId; load?: RecipeId[] }
 // pending의 어종·크기는 `hook` 뒤에만 내보낸다. 다시 던져 어종을 고르는 것을 막는다.
 // buffs는 v11 서버부터 나간다: 옛 서버 응답에는 없으니 화면은 없으면 빈 목록으로 본다.
 // gold는 지갑 잔액(ctx.gold). v13까지는 세이브의 골드였고 화면은 그대로 view.gold를 읽는다.
@@ -1244,6 +1247,15 @@ function farmAction(state: State, a: Record<string, unknown>, ctx: Ctx): Out {
         result: { got: r.got, feedCost: r.feedCost, unfed: r.unfed },
       }
     }
+    case 'farmMachine': {
+      const r = runMachine(farm, a.facility as FacilityId, (a.load ?? []) as RecipeId[], ctx.now, ctx.gold)
+      if ('error' in r) return r
+      return {
+        state: { ...state, farm: r.farm },
+        ...(r.fees > 0 ? { gold: -r.fees } : {}),
+        result: { got: r.got, fees: r.fees },
+      }
+    }
     default:
       return { error: 'bad_action' }
   }
@@ -1324,7 +1336,8 @@ export const logic: WorldLogic<State, Action, View> = {
   //     행동은 research.ts FARM_FLAGS.farm이 켜져야 동작(개인 농장 설계 2026-12-04-personal-farm-design.md)
   // 34: 농장 시설 짓기(farmBuild: 시설 JWD는 지갑, 재료는 섬 mats, 밭 12·18칸은 plots 확장). 투자액에 지은 시설 합산, 기록 farm_built. 세이브 형식은 33과 같다
   // 35: 농장 가축(farmBuyAnimal·farmTend: 사기·거두기·먹이 주기, 먹이값은 지갑에서 gold 음수). 세이브 형식은 34와 같다
-  version: 35,
+  // 36: 농장 가공 설비(farmMachine: 요리·사료 2칸 대기열, 수수료는 지갑에서 gold 음수). 세이브 형식은 35와 같다(queues·feed는 33부터 있음)
+  version: 36,
   wallet: true,
   init,
   migrate,
@@ -1831,6 +1844,7 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
     case 'farmBuild':
     case 'farmBuyAnimal':
     case 'farmTend':
+    case 'farmMachine':
       return farmAction(state, action, ctx)
     default:
       return { error: 'bad_action' }
