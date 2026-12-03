@@ -2,7 +2,7 @@
 -- 분배 _multi_payouts, 판 끝남·무효 정산 트리거, RLS, 타임어택 기록 RPC, 명예의 전당 times.
 -- 슈퍼유저(= multi Edge Function 연결)가 방·판을 넣고 _gold_move(…,'multi_stake',…)로 맡기기를 흉내 낸다.
 begin;
-select plan(48);
+select plan(50);
 
 \set a '00000000-0000-0000-0000-0000000027a1'
 \set b '00000000-0000-0000-0000-0000000027a2'
@@ -141,6 +141,9 @@ select is(public.time_attack_ghost('duel-racer', 'coast', 'mine'), null, '고스
 select is(public.time_attack_board('duel-racer')->'courses'->2->'top'->0->>'ghost', 'true', '보드 1위 고스트 있음');
 select is((select array_agg(handle order by rank) from public.lb_time_attack('duel-racer', 'coast')), array['multib', 'multia'], '순위 탭: 짧은 순');
 select is((select count(*) from public.lb_time_attack('duel-racer', 'flat')), 0::bigint, '순위 탭: 기록 없는 맵은 비었다');
+-- 산악 헤어핀 하한(2026-12-03): 사람 기록(약 80초)은 받고, 50초 미만은 거부
+select is(public.submit_time('duel-racer', 'touge', 4, 4800, 9)->>'best', '4800', '헤어핀 80초 기록은 받는다');
+select throws_ok($$select public.submit_time('duel-racer', 'touge', 4, 2999, 9)$$, 'P0001', 'too_fast', '헤어핀 하한 3000틱');
 select is(public.hall_of_fame('none')->'times'->0->>'handle', 'multib', '명전 times 짧은 순');
 reset role;
 
