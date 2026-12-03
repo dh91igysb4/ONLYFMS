@@ -33,9 +33,16 @@ vi.mock('../../games/ui.ts', async (orig) => {
   return { ...real, getWorldComponent: (id: string) => real.getWorldComponent(id === 'hidden-world' ? fx.TEST_WORLD_ID : id) }
 })
 
-import { WorldPage } from './WorldPage.tsx'
+const refreshMock = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('../wallet/useWallet.ts', async (orig) => ({
+  ...(await orig<typeof import('../wallet/useWallet.ts')>()),
+  refreshWallet: () => refreshMock(),
+}))
 
-beforeEach(() => { cleanup(); admin = true })
+import { WorldPage, WALLET_REFRESH_MS } from './WorldPage.tsx'
+import { resetWallet, setWallet } from '../../lib/walletStore.ts'
+
+beforeEach(() => { cleanup(); admin = true; refreshMock.mockClear(); resetWallet() })
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 function stubWorld(body: Record<string, unknown>) {
@@ -88,7 +95,7 @@ test('hidden world shows only to admins', () => {
   expect(screen.queryByText('fake:hidden-world')).toBeNull()
 })
 
-const CAP_TEXT = '활동 한도를 넘어 절반만 들어왔어요'
+const CAP_TEXT = '활동 한도를 넘어 일부만 들어왔어요'
 
 test('world 응답에 gold_capped가 있으면 상한 알림을 3초 보여 준다', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -111,4 +118,46 @@ test('gold_capped가 없으면 알림이 없다', async () => {
   await vi.waitFor(() => expect(f).toHaveBeenCalled())
   await act(async () => { await Promise.resolve() })
   expect(screen.queryByRole('status')).toBeNull()
+})
+
+// 밸리 경제 최종 검토 I4: world 응답은 잔액만 주므로 활동 한도·하루 충전량은 my_wallet을 다시 읽어야 맞는다
+test('world 응답으로 잔액이 바뀌면 잠시 뒤 지갑을 한 번 다시 읽는다(연달아 와도 한 번)', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  setWallet({ balance: 100, today: {} })
+  let bal = 100
+  const f = vi.fn(async () => { bal += 50; return new Response(JSON.stringify({ view: {}, result: null, server_now: 1, gold: bal }), { status: 200 }) })
+  vi.stubGlobal('fetch', f)
+  renderAt('test-world')
+  fireEvent.click(screen.getByRole('button', { name: '행동' }))
+  fireEvent.click(screen.getByRole('button', { name: '행동' }))
+  await vi.waitFor(() => expect(f).toHaveBeenCalledTimes(2))
+  await act(async () => { await Promise.resolve() })
+  expect(refreshMock).not.toHaveBeenCalled()
+  await act(async () => { vi.advanceTimersByTime(WALLET_REFRESH_MS + 10) })
+  expect(refreshMock).toHaveBeenCalledTimes(1)
+})
+
+test('gold_capped가 오면 잔액이 그대로여도 지갑을 다시 읽는다', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  setWallet({ balance: 800, today: {} })
+  stubWorld({ view: {}, result: null, server_now: 1, gold: 800, gold_capped: { asked: 10, got: 0 } })
+  renderAt('test-world')
+  fireEvent.click(screen.getByRole('button', { name: '행동' }))
+  await screen.findByRole('status')
+  await act(async () => { vi.advanceTimersByTime(WALLET_REFRESH_MS + 10) })
+  expect(refreshMock).toHaveBeenCalledTimes(1)
+})
+
+test('잔액이 그대로이거나 아직 모르면(첫 불러오기) 지갑을 다시 읽지 않는다', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  stubWorld({ view: {}, result: null, server_now: 1, gold: 5 })
+  renderAt('test-world')
+  // 잔액을 아직 모름(null) → 처음 받은 값은 바뀐 것으로 치지 않는다
+  fireEvent.click(screen.getByRole('button', { name: '행동' }))
+  await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(1))
+  // 같은 잔액
+  fireEvent.click(screen.getByRole('button', { name: '행동' }))
+  await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(2))
+  await act(async () => { vi.advanceTimersByTime(WALLET_REFRESH_MS + 10) })
+  expect(refreshMock).not.toHaveBeenCalled()
 })

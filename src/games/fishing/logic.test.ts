@@ -322,7 +322,7 @@ const ctx = (now = T0, gold = 0) => ({ now, rng: fixedRng, gold })
  * 돌려받은 증감(gold)을 더해 다시 붙인다. 지갑 계약 자체는 'v14 지갑 계약' 시험이 logic.apply로 직접 본다.
  */
 type WS = State & { gold?: number }
-type Played = { state: WS; result?: unknown; gold?: number } | { error: string }
+type Played = { state: WS; result?: unknown; gold?: number; rewardGold?: number } | { error: string }
 /** 시험용 상태. 이미 채운 업적은 받은 것으로 둔다(업적 골드가 행동 골드에 섞이지 않게. 업적은 achievements.test가 본다) */
 const fresh = (over: Partial<WS> = {}): WS => {
   return { ...logic.init(), achv: DONE_ACHV, ...over }
@@ -333,7 +333,8 @@ function play(s: WS, action: Action | unknown, c: { now: number; rng: () => numb
   const r = logic.apply(state as State, action as Action, { ...c, gold })
   if ('error' in r) return r
   expect(r.state, 'v14 세이브에는 gold가 없다').not.toHaveProperty('gold')
-  const delta = r.gold ?? 0
+  // 업적 보상(rewardGold)도 핸들러가 지갑에 넣는다(reason reward)
+  const delta = (r.gold ?? 0) + (r.rewardGold ?? 0)
   expect(Number.isSafeInteger(delta), `gold 증감은 정수: ${delta}`).toBe(true)
   expect(gold + delta, '지갑이 음수가 되는 증감은 없다').toBeGreaterThanOrEqual(0)
   return { ...r, state: { ...r.state, gold: gold + delta } }

@@ -118,7 +118,7 @@ function scoreGold(score: number, perPoint: number): number {
 /**
  * 서버와 같은 순서로 이번 판 골드를 미리 계산한다: min(floor(score × perPoint), playCap) × econRate(invest) / econRate(0)
  * (진행 배율) → 직전 판과 간격이 minPlaySec 미만이면 0 → 남은 한도(allowance)까지만(넘은 몫 0).
- * sinceLastPlaySec = 같은 게임 직전 판과의 간격(초), 첫 판이면 null(지급).
+ * sinceLastPlaySec = 같은 사람의 직전 자유 플레이(게임 무관)와의 간격(초, 서버 시각 기준), 첫 판이면 null(지급).
  * asked = 한도 전 금액, got = 실제 들어갈 금액. 모두 0 이상 정수.
  */
 export function freeGold(

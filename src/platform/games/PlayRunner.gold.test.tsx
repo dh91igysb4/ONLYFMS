@@ -36,6 +36,7 @@ import { PlayRunner } from './PlayRunner.tsx'
 import { logic } from '../../test-fixtures/test-guess/logic.ts'
 import { rngFromSeed } from '../../shared/rng.ts'
 import { resetWallet, setWallet } from '../../lib/walletStore.ts'
+import { resetServerTime, syncFromView } from '../../lib/serverTime.ts'
 
 const answer = (logic.pickPuzzle(rngFromSeed(new Uint8Array(16).fill(3)), { range: '100' }) as { answer: number }).answer
 
@@ -68,6 +69,7 @@ beforeEach(() => {
   submitMock.mockResolvedValue(true)
   refreshMock.mockReset()
   resetWallet()
+  resetServerTime()
   wallet(100000)
   gold.on = true
   gold.enabled = true
@@ -108,6 +110,14 @@ test('previous_play_older_than_min_play_sec_pays', async () => {
   await goldLine('+30 JWD')
 })
 
+test('too_fast_uses_server_clock_for_last_free_at', async () => {
+  // 서버 시계가 브라우저보다 60초 늦다. 직전 판은 서버 시각으로 10초 전(브라우저 시각으로는 70초 전처럼 보임) → 30초 미만
+  syncFromView(Date.now() - 60_000)
+  wallet(100000, { lastFreeAt: Date.now() - 70_000 })
+  await playTo(3)
+  await goldLine('너무 빨리 끝난 판은 JWD가 없어요')
+})
+
 test('econ_rate_scales_and_shows_multiplier', async () => {
   // invest 15,300 → econRate(15,300)/econRate(0) = 23,700/8,180 → 30 × 2.897 내림 = 86. 배율 표기는 저장소 econRate(2.4)
   wallet(100000, { econInvest: 15300, econRate: 2.4 })
@@ -130,7 +140,7 @@ test('unknown_allowance_does_not_block', async () => {
 test('save_failure_says_gold_comes_later', async () => {
   submitMock.mockResolvedValue(false)
   await playTo(3)
-  await goldLine('+30 JWD · 저장되면 JWD가 들어가요')
+  await goldLine('+30 JWD · 늦게 저장되면 JWD가 없을 수 있어요')
   expect(refreshMock).not.toHaveBeenCalled()
 })
 

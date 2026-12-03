@@ -59,6 +59,15 @@ test('SQL 사본 _economy()가 economy.ts와 같다 (설계 §12)', () => {
   })
 })
 
+// DB 테스트(30_valley_review_fixes)는 빈 DB에 마이그레이션을 다 적용한 뒤 돌아서 "그 전에 있던 지갑"을 만들 수 없다.
+// 그래서 같은 문장을 옛 모양 지갑에 다시 돌려 보고, 여기서는 그 문장이 마이그레이션에 그대로 있는지 본다(설계 §4.4)
+test('기존 지갑 전환 문장: 배포 때 하루치(allowance_at = 지금 − 1일)', () => {
+  const sqlFiles = import.meta.glob('../../supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+  const stmt = "update public.wallets set allowance = 0, allowance_at = now() - interval '1 day' where allowance_at is null;"
+  const hits = Object.entries(sqlFiles).filter(([, sql]) => sql.includes(stmt)).map(([name]) => name)
+  expect(hits).toEqual(['../../supabase/migrations/20261203101640_valley_review_fixes.sql'])
+})
+
 test('lastEconomy: 이름순 마지막 정의를 쓴다', () => {
   const files = {
     'b.sql': `create or replace function public._economy() returns jsonb language sql immutable as $$ select '{"a": 2}'::jsonb $$;`,

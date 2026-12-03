@@ -1659,11 +1659,11 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     setNotice(null)
     try {
       const res = await act<{ earned: number }>({ type: 'sell' })
-      // 판 금액은 판매 마릿수 감쇠(v15)를 넣은 값이다. 2026-11-25부터 낚시는 사이트 하루 상한을 받지 않아 gold_capped는
-      // 보통 오지 않지만, 플랫폼 필드라 오면 들어온 양을 함께 적는다(HUD·헤더는 응답의 지갑 잔액을 쓴다)
+      // 판 금액은 판매 마릿수 감쇠(v15)를 넣은 값이다. 판매 수입은 활동 한도를 쓰므로(밸리 경제 개편) 한도를 넘으면
+      // 플랫폼 필드 gold_capped가 오고, 들어온 양을 함께 적는다(HUD·헤더는 응답의 지갑 잔액을 쓴다)
       if (alive.current && res.result) {
         const c = res.gold_capped
-        const got = c ? ` · 오늘 상한으로 ${gold(c.got)}만 들어왔어요` : ''
+        const got = c ? ` · 활동 한도를 넘어 ${gold(c.got)}만 들어왔어요` : ''
         setNotice({ kind: 'info', text: `${gold(res.result.earned)}어치를 팔았어요${got}` })
       }
     } catch (e) {

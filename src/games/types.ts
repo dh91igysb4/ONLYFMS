@@ -196,9 +196,11 @@ export interface WorldLogic<State, Action, View> {
   /**
    * 행동 하나를 적용한다. 잘못된 행동이면 error를 돌려주고 상태는 바뀌지 않는다.
    * gold: 이 행동의 골드 증감(정수). 생략하면 0. 지출은 ctx.gold로 먼저 검사해 not_enough_gold를 돌려준다.
-   * baseGold: 농사 기본 수입(0 이상 정수, 지갑 게임만). 사이트 활동 한도를 거치지 않고 reason `farm`으로 들어간다(밸리 경제 설계 §5.3).
+   * baseGold: 농사 기본 수입(0 이상 정수, 지갑 게임만). 활동 한도를 거치지 않고 reason `farm`으로 들어간다(밸리 경제 설계 §6).
+   * rewardGold: 한 번뿐인 보상(업적 단계 골드 등, 0 이상 정수, 지갑 게임만). 활동 한도를 거치지 않고 reason `reward`로 들어간다.
+   *   `gold`와 따로 장부에 쓰므로 같은 행동의 지출과 상계되지 않는다.
    */
-  apply(state: State, action: Action, ctx: WorldCtx): { state: State; result?: unknown; gold?: number; baseGold?: number } | { error: string }
+  apply(state: State, action: Action, ctx: WorldCtx): { state: State; result?: unknown; gold?: number; baseGold?: number; rewardGold?: number } | { error: string }
   /** 브라우저에 보낼 상태. gold: 이 응답 시점의 지갑 잔액(`wallet`이 없는 게임은 0) */
   view(state: State, ctx: { now: number; gold: number }): View
   records(state: State): WorldRecord[]
@@ -215,7 +217,7 @@ export interface WorldLogic<State, Action, View> {
   /** 옛 세이브 안에 들어 있던 골드(0 이상 정수). 세이브 버전이 바뀔 때 핸들러가 한 번 지갑으로 옮긴다 */
   legacyGold?(raw: unknown, fromVersion: number): number
   /**
-   * 이 세이브의 농사 투자액(0 이상 정수, 밸리 경제 설계 §5.3). world 함수가 요청마다 계산해 `game_records`의
+   * 이 세이브의 밸리 투자액(0 이상 정수, 밸리 경제 설계 §5.3). world 함수가 요청마다 계산해 `game_records`의
    * 키 `ECON_INVEST_RECORD_KEY`에 저장값보다 클 때만 쓴다(줄지 않는다). DB `_econ_invest`가 숨김 아닌 게임의 행을 합친다.
    */
   econInvest?(state: State): number
@@ -226,7 +228,7 @@ export interface WorldLogic<State, Action, View> {
   publicView?(state: State): unknown
 }
 
-/** 농사 투자액이 저장되는 game_records 키. manifest `records`의 key로 쓰지 않는다 */
+/** 밸리 투자액이 저장되는 game_records 키. manifest `records`의 key로 쓰지 않는다 */
 export const ECON_INVEST_RECORD_KEY = 'econ_invest'
 
 /** 프로필 캐릭터가 저장되는 game_records 키. manifest `records`의 key로 쓰지 않는다 */

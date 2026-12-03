@@ -445,7 +445,7 @@ describe('fishing Game', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: '전부 팔기' }))
     await flush()
-    expect(screen.getByText('40,000 JWD어치를 팔았어요 · 오늘 상한으로 1,600 JWD만 들어왔어요')).toBeInTheDocument()
+    expect(screen.getByText('40,000 JWD어치를 팔았어요 · 활동 한도를 넘어 1,600 JWD만 들어왔어요')).toBeInTheDocument()
     expect(screen.getByText('1,700 JWD')).toBeInTheDocument()
     expect(screen.queryByText(/벌었어요/)).toBeNull()
   })

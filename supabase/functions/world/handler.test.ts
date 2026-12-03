@@ -59,6 +59,8 @@ type GA =
   | { type: 'frac' }
   | { type: 'farm'; n: number }
   | { type: 'farmbad' }
+  | { type: 'reward'; n: number; earn?: number; spend?: number }
+  | { type: 'rewardbad'; n: number }
   | { type: 'bad' }
   | { type: 'inc' }
 const wbase: WorldLogic<GS, GA, GS & { gold: number }> = {
@@ -77,6 +79,12 @@ const wbase: WorldLogic<GS, GA, GS & { gold: number }> = {
     if (a.type === 'inc') return { state: { ...state, n: state.n + 1 } }
     if (a.type === 'farm') return { state: { ...state, n: state.n + 1 }, baseGold: a.n }
     if (a.type === 'farmbad') return { state: { ...state, n: state.n + 1 }, baseGold: 1.5 }
+    if (a.type === 'reward') {
+      if ((ctx.gold ?? 0) < (a.spend ?? 0)) return { error: 'not_enough_gold' }
+      const g = (a.earn ?? 0) - (a.spend ?? 0)
+      return { state: { ...state, n: state.n + 1 }, ...(g !== 0 ? { gold: g } : {}), rewardGold: a.n }
+    }
+    if (a.type === 'rewardbad') return { state: { ...state, n: state.n + 1 }, rewardGold: a.n }
     return { error: 'nope' }
   },
   view: (state, ctx) => ({ ...state, gold: ctx.gold ?? -1 }),
@@ -107,6 +115,7 @@ const worlds = new Map<string, WorldModule>([
   ['test-world-fracinvest', { manifest: manifest('test-world-fracinvest', false), logic: { ...base, econInvest: () => 1.5 } }],
   ['test-wallet-base', { manifest: manifest('test-wallet-base', false), logic: wbase }],
   ['test-world-basegold', { manifest: manifest('test-world-basegold', false), logic: { ...base, apply: () => ({ state: { n: 1 }, baseGold: 500 }) } }],
+  ['test-world-rewardgold', { manifest: manifest('test-world-rewardgold', false), logic: { ...base, apply: () => ({ state: { n: 1 }, rewardGold: 500 }) } }],
   ['test-world-preview', { manifest: manifest('test-world-preview', false), logic: { ...base, previewData: (state: S) => ({ p1: `t-${state.n}`, p2: 'fixed' }) } }],
   ['test-world-avatar-fixed', { manifest: { ...manifest('test-world-avatar-fixed', false), avatar: { label: '캐릭터' } }, logic: { ...base, version: 2, avatar: () => 'same' } }],
   ['test-world-public', { manifest: manifest('test-world-public', false), logic: { ...v2, publicView: (state: { n: number }) => ({ shown: state.n }) } }],
@@ -533,6 +542,76 @@ t('baseGold: game without a wallet → 500, rolled back', async () => {
   assert.equal(await balance(u), 0)
 })
 
+// ---------------------------------------------------------------- rewardGold (한 번뿐인 보상, reason reward, 최종 검토 R14)
+t('rewardGold: ledger reward row, ref = action_id:reward, no gold_capped', async () => {
+  const u = await user()
+  const id = '21111111-2222-4333-8444-555555555555'
+  const r = await call(u, { game: 'test-wallet-base', action: 'act', payload: { type: 'reward', n: 700 }, action_id: id })
+  assert.equal(r.status, 200)
+  assert.equal(r.body.gold, 700)
+  assert.equal('gold_capped' in r.body, false)
+  const rows = await ledger(u)
+  assert.deepEqual(rows.map((l) => [l.reason, Number(l.delta), l.ref, l.game_id, l.raw_delta]), [['reward', 700, `${id}:reward`, 'test-wallet-base', null]])
+})
+
+t('rewardGold: without action_id the ref is a uuid', async () => {
+  const u = await user()
+  const r = await act(u, { type: 'reward', n: 40 }, 'test-wallet-base')
+  assert.equal(r.status, 200)
+  const rows = await ledger(u)
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].reason, 'reward')
+  assert.match(rows[0].ref, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+})
+
+t('rewardGold is paid in full when the allowance is exhausted, and does not use the allowance', async () => {
+  const c = await dayRate()
+  const u = await user()
+  // 한도를 다 쓴다(C 전액)
+  const e = await act(u, { type: 'earn', n: c }, 'test-wallet-base')
+  assert.equal(e.body.gold, c)
+  const r = await act(u, { type: 'reward', n: 2000 }, 'test-wallet-base')
+  assert.equal(r.status, 200)
+  assert.equal(r.body.gold, c + 2000)
+  assert.equal('gold_capped' in r.body, false)
+  const last = (await ledger(u)).at(-1)!
+  assert.deepEqual([last.reason, last.delta, last.raw_delta], ['reward', '2000', null])
+  // 같은 행동의 world 수입은 한도를 넘었으니 절반, 보상은 전액. gold_capped는 world 몫만 말한다
+  const both = await act(u, { type: 'reward', n: 1000, earn: 400 }, 'test-wallet-base')
+  assert.equal(both.body.gold, c + 2000 + 200 + 1000)
+  assert.deepEqual(both.body.gold_capped, { asked: 400, got: 200 })
+  const tail = (await ledger(u)).slice(-2).map((l) => [l.reason, l.delta])
+  assert.deepEqual(tail, [['world', '200'], ['reward', '1000']])
+})
+
+t('rewardGold is not netted against a purchase in the same action', async () => {
+  const u = await user()
+  await act(u, { type: 'farm', n: 1000 }, 'test-wallet-base')
+  const r = await act(u, { type: 'reward', n: 300, spend: 800 }, 'test-wallet-base')
+  assert.equal(r.status, 200)
+  assert.equal(r.body.gold, 1000 - 800 + 300)
+  const tail = (await ledger(u)).slice(-2).map((l) => [l.reason, l.delta])
+  assert.deepEqual(tail, [['world', '-800'], ['reward', '300']])
+})
+
+t('rewardGold: negative or non-integer → 500, rolled back', async () => {
+  for (const n of [-1, 1.5]) {
+    const u = await user()
+    const r = await act(u, { type: 'rewardbad', n }, 'test-wallet-base')
+    assert.equal(r.status, 500)
+    assert.equal(await balance(u), 0)
+    assert.equal((await save(u, 'test-wallet-base')).length, 0)
+  }
+})
+
+t('rewardGold: game without a wallet → 500, rolled back', async () => {
+  const u = await user()
+  const r = await act(u, { type: 'inc' }, 'test-world-rewardgold')
+  assert.equal(r.status, 500)
+  assert.equal((await save(u, 'test-world-rewardgold')).length, 0)
+  assert.equal(await balance(u), 0)
+})
+
 // 실제 낚시 등록부로 v13 세이브의 골드 이전(지갑 계획 Task 4, Review Focus 1)
 async function fishingV13(uid: string, gold: number | string | null) {
   const state = {
@@ -582,6 +661,27 @@ t('real fishing: v13 save gold moves to the wallet once on first load (floor), s
   assert.equal(bag.status, 200)
   assert.equal(bag.body.gold, 12345 - 5000)
   assert.equal(await balance(u), 7345)
+})
+
+// 최종 검토 R14: 낚시 업적 골드는 reason reward로 따로(활동 한도 밖), 같은 행동의 구매와 상계되지 않는다
+t('real fishing: achievement gold goes to the ledger as reward, separate from the purchase', async () => {
+  const u = await user('approved', true)
+  await fishingV13(u, 6000)
+  // 누적 판매 20만: 다음 행동에 '누적 판매 수입' 1단계(2,000) 이상이 지급된다
+  await sql`update public.world_saves set state = jsonb_set(state, '{totalEarned}', '200000') where user_id = ${u} and game_id = 'fishing'`
+  const r = await realCall(u, { game: 'fishing', action: 'act', payload: { type: 'buyBag', tier: 3, price: 5000 }, action_id: '31111111-2222-4333-8444-555555555555' })
+  assert.equal(r.status, 200)
+  const achv = (r.body.result as { goals?: { achv?: { id: string; gold: number }[] } }).goals?.achv ?? []
+  assert.ok(achv.some((a) => a.id === 'a-earned'))
+  const reward = achv.reduce((x, a) => x + a.gold, 0)
+  assert.equal(r.body.gold, 6000 - 5000 + reward)
+  assert.equal('gold_capped' in r.body, false)
+  const led = (await ledger(u)).map((l) => [l.reason, Number(l.delta), l.ref])
+  assert.deepEqual(led, [
+    ['migrate', 6000, 'fishing'],
+    ['world', -5000, '31111111-2222-4333-8444-555555555555'],
+    ['reward', reward, '31111111-2222-4333-8444-555555555555:reward'],
+  ])
 })
 
 t('real fishing: concurrent first loads/acts of a v13 save move the gold exactly once', async () => {

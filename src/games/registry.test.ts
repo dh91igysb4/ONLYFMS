@@ -155,7 +155,7 @@ test('world avatar: manifest avatar ⇔ logic.avatar, avatar key is not a record
   for (const g of [...games, ...duels]) expect(g.manifest.avatar).toBeUndefined()
 })
 
-test('econ_invest key (농사 투자액) is not a record key', () => {
+test('econ_invest key (밸리 투자액) is not a record key', () => {
   for (const w of worlds) expect((w.manifest.records ?? []).map((r) => r.key)).not.toContain(ECON_INVEST_RECORD_KEY)
 })
 

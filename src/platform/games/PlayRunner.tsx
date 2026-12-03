@@ -268,10 +268,11 @@ function LocalRunner({ gameId, options, onNext }: { gameId: string; options: Rec
       const g = walletEnabled() ? mod.manifest.gold : undefined
       if (g) {
         const w = getWallet()
+        // allowanceAt은 받은 때의 브라우저 시각, lastFreeAt은 서버가 찍은 played_at이라 각자 같은 시계로 뺀다
         const nowMs = Date.now()
         // 한도를 아직 모르면(my_wallet 전) 한도 때문에 막지 않는다. 서버가 판정한다
         const left = w.allowanceMax > 0 ? allowanceNow(w.allowance, w.allowanceAt, nowMs, w.econInvest) : Number.MAX_SAFE_INTEGER
-        const since = w.lastFreeAt === null ? null : Math.max(0, (nowMs - w.lastFreeAt) / 1000)
+        const since = w.lastFreeAt === null ? null : Math.max(0, (now() - w.lastFreeAt) / 1000)
         const { asked, got } = freeGold(final, g, w.econInvest, left, since)
         const tooFast = final > 0 && since !== null && since < g.minPlaySec
         setEarned({ asked, got, reason: tooFast ? 'tooFast' : asked > 0 && got === 0 ? 'spent' : null, saved: null, rate: w.econRate })
@@ -323,7 +324,7 @@ function FreeGoldLine({ asked, got, reason, saved, rate }: { asked: number; got:
   let text: string | null = null
   if (reason === 'tooFast') text = '너무 빨리 끝난 판은 JWD가 없어요'
   else if (reason === 'spent') text = '활동 한도를 다 써서 이번 판은 JWD가 없어요'
-  else if (got > 0 && saved === false) text = `+${got.toLocaleString('ko-KR')} JWD · 저장되면 JWD가 들어가요`
+  else if (got > 0 && saved === false) text = `+${got.toLocaleString('ko-KR')} JWD · 늦게 저장되면 JWD가 없을 수 있어요`
   else if (got > 0 && got < asked) text = `+${got.toLocaleString('ko-KR')} JWD · 활동 한도가 모자라 일부만`
   else if (got > 0) text = `+${got.toLocaleString('ko-KR')} JWD`
   if (!text) return null

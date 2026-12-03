@@ -98,6 +98,22 @@ export function subscribeGoldCapped(fn: (c: GoldCapped) => void): () => void {
   return () => { cappedListeners.delete(fn) }
 }
 
+// ---- world 응답으로 잔액이 바뀜 (밸리 경제 최종 검토 I4) ----
+// world 응답은 잔액만 준다. 수입은 활동 한도를, 구매는 투자액(하루 충전량·한도 상한)을 바꾸므로
+// 플랫폼 화면(WorldPage)이 이 알림을 받아 my_wallet을 다시 읽는다. 게임 화면은 몰라도 된다.
+const worldGoldListeners = new Set<() => void>()
+
+export function notifyWorldGold(): void {
+  for (const fn of worldGoldListeners) {
+    try { fn() } catch { /* 알림 실패는 무시 */ }
+  }
+}
+
+export function subscribeWorldGold(fn: () => void): () => void {
+  worldGoldListeners.add(fn)
+  return () => { worldGoldListeners.delete(fn) }
+}
+
 // ---- 받은 상금 (지갑 3단계, 설계 §8) ----
 // my_wallet()의 prizes(최근 3일 본인 장부 daily_prize·contest_prize)를 담는다. 잔액 스냅숏과 따로 두어
 // 잔액만 쓰는 화면이 상금 목록 때문에 다시 그려지지 않게 한다.

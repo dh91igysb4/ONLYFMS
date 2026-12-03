@@ -41,7 +41,7 @@ insert into public.game_records (user_id, game_id, key, value, detail) values
   (:'u3', 'hw-a', 'biggest', 60, '농어'), (:'u4', 'hw-a', 'biggest', 50, '광어'),
   (:'up', 'hw-a', 'biggest', 999, '대기'),
   (:'u1', 'hw-a', 'avatar', 0, 'AV1'), (:'u2', 'hw-a', 'avatar', 0, 'AV2'),
-  (:'u1', 'hw-a', 'free_bonus', 100, null), (:'u1', 'hw-a', 'areas', 0, 'village'),
+  (:'u1', 'hw-a', 'free_bonus', 100, null), (:'u1', 'hw-a', 'areas', 0, 'village'), (:'u1', 'hw-a', 'econ_invest', 500000, null),
   (:'u1', 'hw-hid', 'total_earned', 5, null);
 insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count) values
   (gen_random_uuid(), :'u1', 'hf-a', 1, true, 3.5, 1), (gen_random_uuid(), :'u1', 'hf-a', 1, true, 4, 1),
@@ -57,7 +57,7 @@ set local request.jwt.claims = :'U1';
 create temp table h as select public.hall_of_fame('hw-a') as j;
 reset role;
 
-select is((select jsonb_array_length(j -> 'records') from h), 3, 'records: 공개 키 biggest 상위 3만(avatar·free_bonus·areas 키 빼고, 숨김 게임 빼고)');
+select is((select jsonb_array_length(j -> 'records') from h), 3, 'records: 공개 키 biggest 상위 3만(avatar·free_bonus·areas·econ_invest 키 빼고, 숨김 게임 빼고)');
 select is((select array_agg(x ->> 'handle' order by ord) from h, jsonb_array_elements(j -> 'records') with ordinality t(x, ord)),
   array['hftwo', 'hfthree', 'hffour'], 'records: value 내림차순, 대기 사용자 제외');
 select is((select j -> 'records' -> 0 ->> 'detail' from h), '다랑어', 'records: detail');

@@ -3,8 +3,8 @@
 // 지갑(설계 docs/superpowers/specs/2026-11-23-wallet-design.md §6): logic.wallet이 true인 게임만
 //   세이브 행 → 지갑 행 순서로 잠그고(act), 옛 세이브의 골드를 legacyGold로 한 번 옮기고(reason migrate),
 //   apply가 돌려준 gold 증감을 _gold_move(reason world)로 장부에 반영한다. world 수입은 지갑 활동 한도를 쓰고(넘은 몫 50%),
-//   핸들러는 실제 들어간 양(잔액 차이)만 보고 줄었으면 gold_capped를 알린다. apply의 baseGold(농사 기본 수입)는 reason farm으로
-//   활동 한도 밖에서 들어간다. wallet이 없는 게임은 지갑을 건드리지 않는다.
+//   핸들러는 실제 들어간 양(잔액 차이)만 보고 줄었으면 gold_capped를 알린다. apply의 baseGold(농사 기본 수입)는 reason farm,
+//   rewardGold(업적 같은 한 번뿐인 보상)는 reason reward로 활동 한도 밖에서 들어간다. wallet이 없는 게임은 지갑을 건드리지 않는다.
 // 행동 중복 방지(낚시 경제 설계 2026-11-27 §4.1): act에 action_id(UUID)가 있으면 세이브 행을 잠근 뒤 world_actions에서 찾는다.
 //   같은 id·같은 payload는 저장한 응답을 그대로, 다른 payload는 409 action_id_reused. 처음이면 처리하고 200 응답을 같은 트랜잭션에 쓴다.
 //   골드 장부 ref도 action_id다. action_id가 없으면(옛 화면) 지금처럼 매번 처리한다.
@@ -224,12 +224,19 @@ async function run(
       gold = await goldMove(tx, uid, delta, 'world', action?.id ?? null, gameId)
       if (delta > 0 && gold - before < delta) capped = { asked: delta, got: gold - before }
     }
-    // 농사 기본 수입(설계 §5.3): 사이트 활동 한도 밖, reason farm. 장부 ref는 action_id:farm(없으면 uuid)
+    // 농사 기본 수입(설계 §6): 활동 한도 밖, reason farm. 장부 ref는 action_id:farm(없으면 uuid)
     const base = r.baseGold ?? 0
     if (base !== 0) {
       if (!wallet) throw new Error('world: baseGold returned by a game without wallet')
       if (!Number.isSafeInteger(base) || base < 0) throw new Error(`world: baseGold must be a non-negative integer, got ${base}`)
       gold = await goldMove(tx, uid, base, 'farm', action ? `${action.id}:farm` : null, gameId)
+    }
+    // 한 번뿐인 보상(업적 골드 등): 활동 한도 밖, reason reward, gold_capped와 무관. 장부 ref는 action_id:reward(없으면 uuid)
+    const reward = r.rewardGold ?? 0
+    if (reward !== 0) {
+      if (!wallet) throw new Error('world: rewardGold returned by a game without wallet')
+      if (!Number.isSafeInteger(reward) || reward < 0) throw new Error(`world: rewardGold must be a non-negative integer, got ${reward}`)
+      gold = await goldMove(tx, uid, reward, 'reward', action ? `${action.id}:reward` : null, gameId)
     }
     state = r.state
     result = r.result ?? null
@@ -254,7 +261,7 @@ async function run(
       await writeAvatar(tx, uid, gameId, avatar)
     }
   }
-  // 농사 투자액(밸리 경제 설계 §5.3): 요청마다 계산해 저장값보다 클 때만 올린다(줄지 않는다). 게임 id를 모른다: econInvest가 있는 게임이면 같다.
+  // 밸리 투자액(밸리 경제 설계 §5.3): 요청마다 계산해 저장값보다 클 때만 올린다(줄지 않는다). 게임 id를 모른다: econInvest가 있는 게임이면 같다.
   if (logic.econInvest) {
     const invest = logic.econInvest(state)
     if (!Number.isSafeInteger(invest) || invest < 0) throw new Error(`world: econInvest must be a non-negative integer, got ${invest}`)

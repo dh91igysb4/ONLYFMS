@@ -1,7 +1,7 @@
 // 데일리 과제·업적(설계 2026-11-28-fishing-daily-achievements-design.md): 통계·사건·데일리·업적·logic 연결(v31).
 import { describe, expect, it } from 'vitest'
 import { conditionsAt } from './clock.ts'
-import { MIN_FIGHT_MS, SPECIES, type AreaId } from './data.ts'
+import { MIN_FIGHT_MS, RODS, SPECIES, type AreaId } from './data.ts'
 import { logic, type State } from './logic.ts'
 import { applyStats, migrateStats, newStats, type GoalEvent } from './stats.ts'
 import { goalEvents } from './goalEvents.ts'
@@ -232,13 +232,23 @@ describe('logic 연결(v31)', () => {
     const r = ok(logic.apply(base({ achv: DONE_ACHV }), { type: 'dailyOpen' }, { now: T, rng: () => 0.3, gold: 0 }))
     expect(r.state.daily.tasks).toHaveLength(3)
     expect(r.gold ?? 0).toBe(0)
+    expect(r.rewardGold).toBeUndefined()
   })
-  it('업적 골드는 행동 gold에 합쳐지고 result.goals에 알린다', () => {
+  it('업적 골드는 행동 gold와 따로 rewardGold로 내고(활동 한도 밖) result.goals에 알린다', () => {
     const s = base({ totalEarned: 99_990, bag: [{ id: 1, origin: 'normal', species: 'anchovy', sizeCm: 15, perfect: true }], achv: { ...DONE_ACHV, tiers: { ...DONE_ACHV.tiers, 'a-earned': 0 } } })
     const r = ok(logic.apply(s, { type: 'sell' }, { now: T, rng: () => 0.5, gold: 0 }))
     const earned = (r.result as { earned: number }).earned
-    expect(r.gold).toBe(earned + 2000)
+    expect(r.gold).toBe(earned)
+    expect(r.rewardGold).toBe(2000)
     expect((r.result as { goals: { achv: unknown[] } }).goals.achv).toEqual([{ id: 'a-earned', tier: 1, gold: 2000 }])
+  })
+  it('업적 골드는 같은 행동의 지출과 상계되지 않는다(지출은 gold, 보상은 rewardGold)', () => {
+    // 낚싯대를 사면서 업적 단계를 채우는 상황: 누적 판매 10만 업적이 아직 안 받은 채 남아 있다
+    const s = base({ totalEarned: 100_000, achv: { ...DONE_ACHV, tiers: { ...DONE_ACHV.tiers, 'a-earned': 0 } } })
+    const rod = RODS.find((x) => x.tier === s.rodTier + 1)!
+    const r = ok(logic.apply(s, { type: 'buyRod', tier: rod.tier, price: rod.price }, { now: T, rng: () => 0.5, gold: rod.price }))
+    expect(r.gold).toBe(-rod.price)
+    expect(r.rewardGold).toBe(2000)
   })
   it('잡으면 통계·데일리가 같이 움직인다', () => {
     const day = ok(logic.apply(base({ achv: DONE_ACHV }), { type: 'dailyOpen' }, { now: T, rng: () => 0.3, gold: 0 })).state
@@ -266,7 +276,8 @@ describe('logic 연결(v31)', () => {
     expect(m.stats.catches).toBe(30)
     expect(m.achv).toEqual(newAchv())
     const r = ok(logic.apply(m, { type: 'dailyOpen' }, { now: T, rng: () => 0.5, gold: 0 }))
-    expect(r.gold).toBe(2000) // 누적 수입 10만 동
+    expect(r.gold ?? 0).toBe(0)
+    expect(r.rewardGold).toBe(2000) // 누적 수입 10만 동
     expect(r.state.achv.tiers['a-earned']).toBe(1)
   })
 })
