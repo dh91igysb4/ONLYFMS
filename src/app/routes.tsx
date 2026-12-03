@@ -29,10 +29,16 @@ import { getMulti } from '../games/index.ts'
 import { WorldPage } from '../platform/world/WorldPage.tsx'
 import { DuelJoinPage } from '../platform/duel/DuelJoinPage.tsx'
 
+/** 옛 타임어택 주소(멀티 탭 아래)는 게임 탭의 스피드 개인전으로 */
+function TimeAttackMoved() {
+  const { game = '' } = useParams()
+  return <Navigate to={`/play/${game}/time-attack`} replace />
+}
+
 /** 실시간 대전 연습. 멀티로 옮긴 게임(레이싱)의 옛 주소는 타임어택으로 보낸다 */
 function PracticeMoved() {
   const { game = '' } = useParams()
-  if (getMulti(game)) return <Navigate to={`/multi/time-attack/${game}`} replace />
+  if (getMulti(game)) return <Navigate to={`/play/${game}/time-attack`} replace />
   return <DuelPracticePage />
 }
 
@@ -46,6 +52,7 @@ export function AppRoutes() {
         <Route path="/games" element={<GamesPage />} />
         <Route path="/play/:game/daily" element={<DailyPage />} />
         <Route path="/play/:game/free" element={<FreePage />} />
+        <Route path="/play/:game/time-attack" element={<TimeAttackPage />} />
         <Route path="/contests" element={<ContestListPage />} />
         <Route path="/contests/new" element={<ContestNewPage />} />
         <Route path="/contests/:id" element={<ContestPage />} />
@@ -58,7 +65,7 @@ export function AppRoutes() {
         <Route path="/duel/:id" element={<DuelMatchPage />} />
         <Route path="/multi" element={<MultiHomePage />} />
         <Route path="/multi/join/:code" element={<MultiJoinPage />} />
-        <Route path="/multi/time-attack/:game" element={<TimeAttackPage />} />
+        <Route path="/multi/time-attack/:game" element={<TimeAttackMoved />} />
         <Route path="/multi/:id" element={<MultiRoomPage />} />
         <Route path="/world/:game" element={<WorldPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />

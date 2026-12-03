@@ -7,10 +7,12 @@ type Props = {
   /** 입력칸 그대로의 문자열 */
   text: string
   onText(next: string): void
+  /** 빠른 선택 칩을 눌렀을 때(없으면 onText) */
+  onPick?(next: string): void
   balance: number | null
 }
 
-export function StakePicker({ text, onText, balance }: Props) {
+export function StakePicker({ text, onText, onPick, balance }: Props) {
   const stake = parseStake(text)
   const problem = stakeProblem(stake, balance)
   const cap = stakeCap(balance)
@@ -25,7 +27,7 @@ export function StakePicker({ text, onText, balance }: Props) {
               type="button"
               className={`btn btn-ghost btn-sm stake-chip${stake === p ? ' is-on' : ''}`}
               aria-pressed={stake === p}
-              onClick={() => onText(String(p))}
+              onClick={() => (onPick ?? onText)(String(p))}
             >
               {formatGold(p)}
             </button>

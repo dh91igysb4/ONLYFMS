@@ -1,10 +1,11 @@
 // 레이싱 화면: 혼자 연습(설계 §5.5)과 온라인 대국(설계 §6). 물리(Rapier)·3D(Three)·레이스 코드는 여기서만 동적으로 불러온다.
 // HUD는 스냅숏을 몇 Hz로만 React 상태에 올린다(매 프레임 setState 금지). 차 그리기는 rAF 루프가 직접 한다.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
-import type { MultiGameProps, MultiResult, TimeAttackResult } from '../ui.ts'
+import type { MultiGameProps, MultiResult, TimeAttackBoard, TimeAttackResult } from '../ui.ts'
 import { CAR_IDS, CARS, COURSE_NAMES, COURSE_REV, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
 import { PAINTS, type PaintId } from './render/paint.ts'
-import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse } from './prefs.ts'
+import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse, loadGhostChoice, saveGhostChoice, type GhostChoice } from './prefs.ts'
+import { GHOST_MAX_CHARS, createGhostRecorder, decodeGhost, ghostPose, type Ghost } from './ghost.ts'
 import { resetDriftTune } from './physics/tune.ts'
 import { GAME_KEYS, controlsFrom } from './input.ts'
 import type { ItemsView, MatchSession, MatchView } from './match.ts'
@@ -104,7 +105,7 @@ function useDrive(onExit: () => void, reset: () => void): Drive {
   return { keys, airKeys, airborneRef, press, release }
 }
 
-function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { mode: 'practice' }>) {
+function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGameProps, { mode: 'practice' }>) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [phase, setPhase] = useState<'loading' | 'error' | 'ready'>('loading')
@@ -140,6 +141,30 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
     setPaint(id)
     sceneRef.current?.setCarModel(car, id)
   }, [car])
+  // 고스트(스피드 개인전, 2026-12-03): 고른 쪽(1위·내 기록) 기록의 주행을 반투명 차로 함께 달린다
+  const [ghostWho, setGhostWho] = useState<GhostChoice>(loadGhostChoice)
+  const chooseGhost = useCallback((v: GhostChoice) => {
+    saveGhostChoice(v)
+    setGhostWho(v)
+  }, [])
+  const [ghost, setGhost] = useState<{ key: string; ghost: Ghost; label: string } | null>(null)
+  const ghostRef = useRef(ghost)
+  ghostRef.current = ghost
+  const avail = ghostAvail(course, board, !!loadGhost)
+  const ghostKey = ghostWho !== 'off' && avail[ghostWho] !== null ? `${course}:${ghostWho}:${avail[ghostWho]}` : null
+  const loadGhostRef = useRef(loadGhost)
+  loadGhostRef.current = loadGhost
+  useEffect(() => {
+    if (ghostKey === null || ghostWho === 'off') { setGhost(null); return }
+    if (ghostRef.current?.key === ghostKey) return
+    let alive = true
+    setGhost(null)
+    void loadGhostRef.current?.(course, ghostWho).then((g) => {
+      const parsed = g ? decodeGhost(g.data) : null
+      if (alive) setGhost(g && parsed ? { key: ghostKey, ghost: parsed, label: `고스트 ${ghostWho === 'top' ? `1위 ${g.handle}` : '내 기록'} ${formatTicks(g.ticks)}` } : null)
+    }).catch(() => { if (alive) setGhost(null) })
+    return () => { alive = false }
+  }, [ghostKey, ghostWho, course])
   const reset = useCallback(() => {
     const r = raceRef.current
     if (r) r.mod.requestReset(r.race)
@@ -161,6 +186,8 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
     let lastT: number | null = null
     let lastHud = -Infinity
     let finished = false
+    const rec = createGhostRecorder()
+    let ghostModel = false
     setHud(null)
     ;(async () => {
       let mod: RaceMod
@@ -210,9 +237,20 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
           mod.advance(r.race, ms, controlsFrom(keys.current, airborne, airKeys.current, touch))
         }
         const snap = mod.snapshot(r.race)
+        const g = stageRef.current === 'race' ? ghostRef.current : null
+        if (g && scene) {
+          if (!ghostModel) { scene.setOpponentModel(0, RANKED_CAR); ghostModel = true }
+          const t = snap.tick + (snap.finishTicks === null ? (r.race.acc ?? 0) : 0)
+          const pose = ghostPose(g.ghost, t)
+          const ahead = ghostPose(g.ghost, t + 1)
+          const speed = Math.hypot(ahead.pos.x - pose.pos.x, ahead.pos.z - pose.pos.z) * TICK_HZ
+          scene.setOpponent(0, { pose, prev: pose, fresh: false, speed }, 1)
+        } else scene?.setOpponent(0, null, 0)
+        if (stageRef.current === 'race' && snap.finishTicks === null) rec.push(snap.tick, snap.car)
         scene?.draw(snap, r.race.acc ?? 0)
         if (snap.finishTicks !== null && !finished) {
           finished = true
+          rec.finish(snap.finishTicks, snap.car)
           setBest((b) => (b === null ? snap.finishTicks : Math.min(b, snap.finishTicks!)))
           const send = submitRef.current
           const rev = COURSE_REV[course]
@@ -221,7 +259,8 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
             if (car !== RANKED_CAR) setRecord('car')
             else {
               setRecord('sending')
-              send(course, rev, snap.finishTicks).then((r) => { if (alive) setRecord(r ?? 'error') }).catch(() => { if (alive) setRecord('error') })
+              const data = rec.size() >= 2 ? rec.encode() : ''
+              send(course, rev, snap.finishTicks, data && data.length <= GHOST_MAX_CHARS ? data : undefined).then((r) => { if (alive) setRecord(r ?? 'error') }).catch(() => { if (alive) setRecord('error') })
             }
           }
           setHud(snap)
@@ -295,12 +334,18 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
         {phase === 'ready' && stage === 'menu' && (
           <div className="dr-menu">
             <div className="dr-menu-panel">
-              <h2 className="dr-menu-title">{submitTime ? '타임어택' : '레이싱 연습'}</h2>
+              <h2 className="dr-menu-title">{submitTime ? '스피드 개인전' : '레이싱 연습'}</h2>
               <section className="dr-menu-sec">
                 <h3>맵</h3>
                 <CoursePicker value={course} onChange={chooseCourse} />
                 {submitTime && <BoardLine course={course} board={board} />}
               </section>
+              {submitTime && loadGhost && COURSE_REV[course] && (
+                <section className="dr-menu-sec">
+                  <h3>고스트</h3>
+                  <GhostPicker value={ghostWho} onChange={chooseGhost} avail={avail} />
+                </section>
+              )}
               <section className="dr-menu-sec">
                 <h3>차</h3>
                 <CarPicker value={car} onChange={chooseCar} credit />
@@ -316,6 +361,7 @@ function PracticeGame({ onExit, submitTime, board }: Extract<MultiGameProps, { m
         {racing && snap && (
           <>
             <RaceHud snap={snap} course={mapCourse} />
+            {ghost && <p className="dr-ghost-tag" data-testid="racer-ghost">{ghost.label}</p>}
             {finishedTicks !== null && (
               <div className="dr-overlay dr-result" role="status">
                 <p className="dr-result-title">완주</p>
@@ -567,8 +613,41 @@ function recordText(r: 'sending' | TimeAttackResult | 'error' | 'car'): string {
   return r.improved ? '신기록!' : `내 최고 ${formatTicks(r.best)}`
 }
 
+/** 고른 맵에서 고를 수 있는 고스트(그 기록 틱, 없으면 null). 틱은 고스트가 바뀌었는지 알아보는 데도 쓴다 */
+function ghostAvail(course: string, board: TimeAttackBoard | undefined, can: boolean): Record<'top' | 'mine', number | null> {
+  const b = can && COURSE_REV[course] ? board?.find((x) => x.course === course) : undefined
+  return {
+    top: b?.top?.ghost ? b.top.ticks : null,
+    mine: b?.mine && b.mineGhost ? b.mine : null,
+  }
+}
+
+const GHOST_CHOICES: { id: GhostChoice; label: string }[] = [{ id: 'off', label: '끄기' }, { id: 'top', label: '1위' }, { id: 'mine', label: '내 기록' }]
+
+function GhostPicker({ value, onChange, avail }: { value: GhostChoice; onChange(v: GhostChoice): void; avail: Record<'top' | 'mine', number | null> }) {
+  const none = avail.top === null && avail.mine === null
+  // 고른 쪽 고스트가 이 맵에 없으면 끄기로 보인다(고른 값은 다른 맵을 위해 그대로 둔다)
+  const shown: GhostChoice = value !== 'off' && avail[value] === null ? 'off' : value
+  return (
+    <>
+      <div className="dr-ghosts" role="group" aria-label="고스트">
+        {GHOST_CHOICES.map((c) => {
+          const off = c.id !== 'off' && avail[c.id] === null
+          return (
+            <button key={c.id} type="button" aria-label={`고스트 ${c.label}`} aria-pressed={shown === c.id} disabled={off}
+              className={`btn btn-ghost btn-sm dr-ghost${shown === c.id ? ' is-on' : ''}`} onClick={() => onChange(c.id)}>
+              {c.label}
+            </button>
+          )
+        })}
+      </div>
+      {none && <p className="dr-board">이 맵은 아직 고스트가 없어요. 기록을 세우면 생겨요</p>}
+    </>
+  )
+}
+
 /** 메뉴의 고른 코스 기록: 1위와 내 기록 */
-function BoardLine({ course, board }: { course: string; board?: { course: string; top: { handle: string; ticks: number } | null; mine: number | null }[] }) {
+function BoardLine({ course, board }: { course: string; board?: TimeAttackBoard }) {
   if (!COURSE_REV[course]) return <p className="dr-board" data-testid="racer-board">이 맵은 기록이 없어요</p>
   const b = board?.find((x) => x.course === course)
   const top = b?.top ? `1위 ${b.top.handle} ${formatTicks(b.top.ticks)}` : '아직 기록 없음'

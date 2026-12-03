@@ -125,6 +125,11 @@ export type MultiResult = { void: boolean; ticks: (number | null)[]; gold: numbe
 /** 타임어택 기록 제출 결과(best: 내 최고 틱, improved: 이번이 신기록) */
 export type TimeAttackResult = { best: number; improved: boolean }
 
+/** 코스별 1위·내 기록. ghost·mineGhost: 그 기록에 고스트가 있는지 */
+export type TimeAttackBoard = { course: string; top: { handle: string; ticks: number; ghost?: boolean } | null; mine: number | null; mineGhost?: boolean }[]
+/** 고스트 하나(data: 게임이 정한 문자열) */
+export type TimeAttackGhost = { handle: string; ticks: number; data: string }
+
 /**
  * 멀티 게임 화면 props (멀티 설계 §2.3·§2.4).
  * practice: 혼자 달리기(타임어택). submitTime이 있으면 완주 기록을 올리고(플랫폼이 RPC), board는 코스별 1위·내 기록.
@@ -135,8 +140,11 @@ export type MultiGameProps =
       gameId: string
       mode: 'practice'
       onExit(): void
-      submitTime?(course: string, rev: number, ticks: number): Promise<TimeAttackResult | null>
-      board?: { course: string; top: { handle: string; ticks: number } | null; mine: number | null }[]
+      /** ghost: 이번 주행 고스트(게임이 정한 문자열, 기록이 갱신될 때만 저장된다) */
+      submitTime?(course: string, rev: number, ticks: number, ghost?: string): Promise<TimeAttackResult | null>
+      board?: TimeAttackBoard
+      /** 고스트 내려받기: 'top' 코스 1위, 'mine' 내 기록. 없으면 null */
+      loadGhost?(course: string, who: 'top' | 'mine'): Promise<TimeAttackGhost | null>
     }
   | {
       gameId: string

@@ -103,15 +103,38 @@ test('lobby: members with ready chips, map and car settings, start needs the hos
   expect(multiMock).toHaveBeenCalledWith({ action: 'start', room_id: 'room1' })
 })
 
-test('host changes settings → settings call', async () => {
+test('host changes settings → each choice is sent at once (no save button)', async () => {
   multiMock.mockResolvedValue(viewOf())
   renderRoom()
   await flush()
+  expect(screen.queryByRole('button', { name: '설정 바꾸기' })).toBeNull()
   fireEvent.change(screen.getByLabelText('맵'), { target: { value: 'touge' } })
+  await flush()
+  expect(multiMock).toHaveBeenCalledWith({ action: 'settings', options: { course: 'touge', car: 'free' }, stake: 0, room_id: 'room1' })
   fireEvent.change(screen.getByLabelText('차'), { target: { value: 'm5' } })
-  fireEvent.click(screen.getByRole('button', { name: '설정 바꾸기' }))
   await flush()
   expect(multiMock).toHaveBeenCalledWith({ action: 'settings', options: { course: 'touge', car: 'm5' }, stake: 0, room_id: 'room1' })
+})
+
+test('typed stake is sent after a short pause; a stake chip at once; bad input not at all', async () => {
+  multiMock.mockResolvedValue(viewOf())
+  renderRoom()
+  await flush()
+  const settingsCalls = () => multiMock.mock.calls.filter((c) => (c[0] as { action: string }).action === 'settings')
+  const input = screen.getByLabelText('판돈')
+  fireEvent.change(input, { target: { value: '1' } })
+  fireEvent.change(input, { target: { value: '12' } })
+  await flush()
+  expect(settingsCalls()).toHaveLength(0)
+  await act(async () => { await vi.advanceTimersByTimeAsync(800) })
+  expect(settingsCalls()).toHaveLength(1)
+  expect(settingsCalls()[0][0]).toMatchObject({ stake: 12 })
+  fireEvent.change(input, { target: { value: '1x' } })
+  await act(async () => { await vi.advanceTimersByTimeAsync(800) })
+  expect(settingsCalls()).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: '100 JWD' }))
+  await flush()
+  expect(settingsCalls().at(-1)![0]).toMatchObject({ stake: 100 })
 })
 
 test('not enough gold names who is short', async () => {

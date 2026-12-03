@@ -7,10 +7,11 @@ import { kstDate, kstWeekStart } from '../../shared/kst.ts'
 import { formatFreeScore } from '../games/score.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { DuelBoard } from './DuelBoard.tsx'
+import { TimeAttackBoard } from './TimeAttackBoard.tsx'
 import { LbPanel, LbTable } from './LbTable.tsx'
 import './leaderboard.css'
 
-type Tab = 'daily' | 'week' | 'all' | 'contests' | 'free' | 'duel'
+type Tab = 'daily' | 'week' | 'all' | 'contests' | 'free' | 'duel' | 'time'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'daily', label: '오늘' },
   { id: 'week', label: '주간' },
@@ -18,6 +19,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'contests', label: '대회' },
   { id: 'free', label: '자유 플레이' },
   { id: 'duel', label: '대전' },
+  { id: 'time', label: '개인전' },
 ]
 
 type ScoreRow = { rank: number; user_id: string; handle: string; score: number; action_count: number; finished_at: string | null }
@@ -65,7 +67,7 @@ export function LeaderboardPage() {
   const visible = games.filter((g) => !g.manifest.hidden || profile?.is_admin)
 
   useEffect(() => {
-    if (tab === 'duel') return
+    if (tab === 'duel' || tab === 'time') return
     let alive = true
     setError(null)
     setData(null)
@@ -101,7 +103,7 @@ export function LeaderboardPage() {
           </button>
         ))}
       </div>
-      {tab !== 'contests' && tab !== 'duel' && (
+      {tab !== 'contests' && tab !== 'duel' && tab !== 'time' && (
         <div className="lb-filters">
           <span className="lb-pill">
             <select aria-label="게임" value={game} onChange={(e) => { setGame(e.target.value); setSort(defaultSortFor(e.target.value)) }}>
@@ -119,14 +121,15 @@ export function LeaderboardPage() {
         </div>
       )}
       {tab === 'duel' && <DuelBoard />}
-      {tab !== 'duel' && error && (
+      {tab === 'time' && <TimeAttackBoard />}
+      {tab !== 'duel' && tab !== 'time' && error && (
         <div className="stack" role="alert">
           <p className="form-error">{error}</p>
           <button className="btn btn-primary" onClick={() => setAttempt((n) => n + 1)}>다시 시도</button>
         </div>
       )}
-      {tab !== 'duel' && !error && !ready && <p className="page-note" role="status">불러오는 중…</p>}
-      {tab !== 'duel' && !error && ready && (tab === 'daily' || tab === 'week' || tab === 'all') && (
+      {tab !== 'duel' && tab !== 'time' && !error && !ready && <p className="page-note" role="status">불러오는 중…</p>}
+      {tab !== 'duel' && tab !== 'time' && !error && ready && (tab === 'daily' || tab === 'week' || tab === 'all') && (
         (ready as ScoreRow[]).length === 0 ? <p className="muted">아직 기록이 없어요</p> : (
           <LbPanel title={panelTitle} count={(ready as ScoreRow[]).length}>
             <LbTable

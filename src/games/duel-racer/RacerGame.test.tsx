@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
   oppModels: [] as string[],
   raceSpecs: [] as unknown[],
   matchCars: [] as string[],
+  opps: [] as { i: number; o: { pose: { pos: { x: number } }; fresh: boolean } | null }[],
 }))
 const baseSnap = (): Snap => ({
   tick: -180, countdown: 3, progress: 0, finishTicks: null,
@@ -45,7 +46,7 @@ vi.mock('./render/scene.ts', () => ({
   createScene: () => {
     if (h.sceneFail) throw new Error('webgl')
     return {
-      draw: () => {}, setOpponent: () => {}, resize: () => {}, dispose: () => {}, setItems: () => {}, setSpin: () => {},
+      draw: () => {}, setOpponent: (i: number, o: never) => { h.opps.push({ i, o }) }, resize: () => {}, dispose: () => {}, setItems: () => {}, setSpin: () => {},
       labelAt: (i: number) => (i === 0 ? { x: 0.25, y: 0.4, dist: 30 } : null),
       setCarModel: (c: string, paint?: string) => { h.carModels.push(c); h.paints.push(paint ?? 'stock') },
       setOpponentModel: (_i: number, c: string, paint?: string) => { h.oppModels.push(c); h.oppPaints.push(paint ?? 'stock') },
@@ -103,6 +104,7 @@ beforeEach(() => {
   h.raceSpecs = []
   h.matchCars = []
   h.courses = []
+  h.opps = []
   localStorage.clear()
   onExit.mockReset()
   frames = []
@@ -739,11 +741,11 @@ describe('time attack', () => {
   const mountTA = () => render(<RacerGame gameId="duel-racer" mode="practice" onExit={onExit} submitTime={submit} board={board} />)
   beforeEach(() => { submit.mockReset() })
 
-  test('menu says 타임어택 and shows the course record and my best', async () => {
+  test('menu says 스피드 개인전 and shows the course record and my best', async () => {
     localStorage.setItem('racer.course', 'coast')
     mountTA()
     await loaded()
-    expect(screen.getByText('타임어택')).toBeTruthy()
+    expect(screen.getByText('스피드 개인전')).toBeTruthy()
     expect(screen.getByTestId('racer-board').textContent).toBe('1위 son 02:30.00 · 내 기록 02:40.00')
   })
 
@@ -757,8 +759,28 @@ describe('time attack', () => {
     h.snap = { ...baseSnap(), tick: 8900, countdown: null, finishTicks: 8900, progress: 1 }
     await frame()
     await act(async () => { await Promise.resolve() })
-    expect(submit).toHaveBeenCalledWith('coast', 4, 8900)
+    expect(submit).toHaveBeenCalledWith('coast', 4, 8900, undefined) // 틀이 하나뿐이면 고스트 없이
     expect(screen.getByTestId('racer-record').textContent).toBe('신기록!')
+  })
+
+  test('a record run sends its ghost: a string the ghost reader can play back', async () => {
+    const { decodeGhost } = await import('./ghost.ts')
+    localStorage.setItem('racer.course', 'coast')
+    localStorage.setItem('racer.car', RANKED_CAR)
+    submit.mockResolvedValue({ best: 100, improved: true })
+    mountTA()
+    await loaded()
+    await start()
+    for (let t = 0; t <= 96; t += 8) {
+      h.snap = { ...baseSnap(), tick: t, countdown: null, car: { ...baseSnap().car, pos: { x: t, y: 0, z: 0 } } }
+      await frame()
+    }
+    h.snap = { ...baseSnap(), tick: 100, countdown: null, finishTicks: 100, progress: 1, car: { ...baseSnap().car, pos: { x: 100, y: 0, z: 0 } } }
+    await frame()
+    const ghost = submit.mock.calls[0][3] as string
+    const g = decodeGhost(ghost)!
+    expect(g.end).toBe(100)
+    expect(g.ticks[0]).toBe(0)
   })
 
   test('another car or the flat map: no record, with a note', async () => {
@@ -771,6 +793,72 @@ describe('time attack', () => {
     await frame()
     expect(submit).not.toHaveBeenCalled()
     expect(screen.getByTestId('racer-record').textContent).toBe(`기록은 ${CARS[RANKED_CAR].name}로 달릴 때만 남아요`)
+  })
+})
+
+// ---------------------------------------------------------------- 고스트(2026-12-03)
+describe('ghost', () => {
+  const loadGhost = vi.fn()
+  const submit = vi.fn()
+  const board = [{ course: 'coast', top: { handle: 'son', ticks: 9000, ghost: true }, mine: 9600, mineGhost: false }]
+  const mountG = (b: unknown = board) => render(<RacerGame gameId="duel-racer" mode="practice" onExit={onExit} submitTime={submit} board={b as never} loadGhost={loadGhost} />)
+  let data = ''
+  beforeEach(async () => {
+    loadGhost.mockReset()
+    submit.mockReset()
+    localStorage.setItem('racer.course', 'coast')
+    const { createGhostRecorder } = await import('./ghost.ts')
+    const r = createGhostRecorder()
+    const q = { x: 0, y: 0, z: 0, w: 1 }
+    r.push(0, { pos: { x: 0, y: 0, z: 0 }, quat: q })
+    r.push(60, { pos: { x: 60, y: 0, z: 0 }, quat: q })
+    r.finish(120, { pos: { x: 120, y: 0, z: 0 }, quat: q })
+    data = r.encode()
+  })
+
+  test('menu picker: off by default; 내 기록 is off when I have no ghost; the choice is remembered', async () => {
+    mountG()
+    await loaded()
+    const g = within(screen.getByRole('group', { name: '고스트' }))
+    expect(g.getByRole('button', { name: '고스트 끄기' }).getAttribute('aria-pressed')).toBe('true')
+    expect((g.getByRole('button', { name: '고스트 내 기록' }) as HTMLButtonElement).disabled).toBe(true)
+    loadGhost.mockResolvedValue({ handle: 'son', ticks: 9000, data })
+    fireEvent.click(g.getByRole('button', { name: '고스트 1위' }))
+    expect(localStorage.getItem('racer.ghost')).toBe('top')
+    await act(async () => { await Promise.resolve() })
+    expect(loadGhost).toHaveBeenCalledWith('coast', 'top')
+  })
+
+  test('the chosen ghost drives along as a see-through car in slot 0, with its name on the HUD', async () => {
+    localStorage.setItem('racer.ghost', 'top')
+    loadGhost.mockResolvedValue({ handle: 'son', ticks: 9000, data })
+    mountG()
+    await loaded()
+    await act(async () => { await Promise.resolve() })
+    await start()
+    h.opps = []
+    h.snap = { ...baseSnap(), tick: 30, countdown: null }
+    await frame()
+    const last = h.opps.filter((x) => x.i === 0).at(-1)!
+    expect(last.o!.fresh).toBe(false)
+    expect(last.o!.pose.pos.x).toBeCloseTo(30, 1)
+    expect(h.oppModels).toContain(RANKED_CAR)
+    expect(screen.getByTestId('racer-ghost').textContent).toBe('고스트 1위 son 02:30.00')
+  })
+
+  test('no ghost on the server (or a map without records): no car, picker says so', async () => {
+    localStorage.setItem('racer.ghost', 'top')
+    loadGhost.mockResolvedValue(null)
+    mountG([{ course: 'coast', top: { handle: 'son', ticks: 9000, ghost: false }, mine: null, mineGhost: false }])
+    await loaded()
+    await act(async () => { await Promise.resolve() })
+    expect((screen.getByRole('button', { name: '고스트 1위' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByRole('button', { name: '고스트 끄기' }).getAttribute('aria-pressed')).toBe('true')
+    await start()
+    h.snap = { ...baseSnap(), tick: 30, countdown: null }
+    await frame()
+    expect(h.opps.filter((x) => x.i === 0 && x.o !== null)).toEqual([])
+    expect(screen.queryByTestId('racer-ghost')).toBeNull()
   })
 })
 

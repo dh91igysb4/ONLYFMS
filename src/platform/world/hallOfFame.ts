@@ -65,7 +65,7 @@ export function buildHallOfFame(raw: unknown, isAdmin: boolean): HallOfFame {
 }
 
 /** 초 → 분:초.백분초 */
-function clock(sec: number): string {
+export function clock(sec: number): string {
   const cs = Math.round(sec * 100)
   const m = Math.floor(cs / 6000)
   const s = Math.floor((cs % 6000) / 100)

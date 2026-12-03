@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getMulti } from '../../games/index.ts'
 import { getMultiComponent, type MultiLink, type MultiResult } from '../../games/ui.ts'
@@ -65,27 +65,50 @@ function RoundScreen({ v, round, report, onExit }: { v: MultiRoomView; round: Mu
   )
 }
 
+/** 판돈 입력은 이만큼 멈추면 보낸다(빠른 선택 칩·옵션은 바로) */
+const STAKE_PAUSE_MS = 600
+
+/** 방 설정(방장): 고르는 순간 보낸다(사용자 요청 2026-12-03). 판돈 입력칸만 잠깐 멈춘 뒤 */
 function Settings({ v, busy, onSave }: { v: MultiRoomView; busy: boolean; onSave(options: Record<string, string>, stake: number): void }) {
   const manifest = getMulti(v.room.game_id)?.manifest
   const [options, setOptions] = useState(v.room.options)
   const [stakeText, setStakeText] = useState(String(v.room.stake))
   const { balance } = useWallet()
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => { setOptions(v.room.options); setStakeText(String(v.room.stake)) }, [v.room.options, v.room.stake])
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current) }, [])
   if (!manifest) return null
   const stakeOn = walletEnabled() && !manifest.hidden
-  const stake = stakeOn ? parseStake(stakeText) : 0
-  const issue = stakeOn ? stakeProblem(stake, balance) : null
-  const changed = stake !== v.room.stake || JSON.stringify(options) !== JSON.stringify(v.room.options)
+  const stakeOf = (text: string) => (stakeOn ? parseStake(text) : 0)
+  /** 보낼 수 있으면 보낸다. 판돈이 틀렸으면 방의 지금 판돈으로 */
+  const save = (opts: Record<string, string>, text: string) => {
+    const s = stakeOf(text)
+    const stake = s !== null && (!stakeOn || stakeProblem(s, balance) === null) ? s : v.room.stake
+    if (stake === v.room.stake && JSON.stringify(opts) === JSON.stringify(v.room.options)) return
+    onSave(opts, stake)
+  }
+  const changeOptions = (next: Record<string, string>) => {
+    setOptions(next)
+    save(next, stakeText)
+  }
+  const changeStake = (text: string, now: boolean) => {
+    setStakeText(text)
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    const s = stakeOf(text)
+    if (s === null || (stakeOn && stakeProblem(s, balance) !== null)) return
+    if (now) save(options, text)
+    else timer.current = setTimeout(() => { timer.current = null; save(options, text) }, STAKE_PAUSE_MS)
+  }
   return (
-    <form className="fm-panel" aria-label="방 설정" onSubmit={(e) => { e.preventDefault(); if (changed && issue === null && stake !== null) onSave(options, stake) }}>
+    <section className="fm-panel" aria-label="방 설정" aria-busy={busy}>
       <h3 className="fm-panel-head">방 설정</h3>
       <div className="fm-form">
-        <OptionSelects manifest={manifest} value={options} onChange={setOptions} rowClass="fm-form-row" />
-        {stakeOn && <StakePicker text={stakeText} onText={setStakeText} balance={balance} />}
-        <p className="page-note">설정을 바꾸면 모두 다시 준비해야 해요</p>
-        <button type="submit" className="btn btn-ghost" disabled={busy || !changed || issue !== null}>설정 바꾸기</button>
+        <OptionSelects manifest={manifest} value={options} onChange={changeOptions} rowClass="fm-form-row" />
+        {stakeOn && <StakePicker text={stakeText} onText={(t) => changeStake(t, false)} onPick={(t) => changeStake(t, true)} balance={balance} />}
+        <p className="page-note">고르면 바로 바뀌어요. 바뀌면 모두 다시 준비해야 해요</p>
       </div>
-    </form>
+    </section>
   )
 }
 
