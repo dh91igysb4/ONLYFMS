@@ -19,7 +19,7 @@
 // | new-mixed-3      | 0% → 0%             | 61~89 → 71~73               | 241 → 0           | 22~29                  |
 // | existing-mixed-3 | 100% → 70%          | 57~59 → 54~64               | 0 → 0             | 3~3                    |
 // 신규 주 5회는 철 기다림이 사라져 가장 늦은 회차가 당겨지고(최대 53→44일), 광산에 하루 10분을 쓰는 만큼 낚시가 줄어 중앙값은 늦어진다
-// (보석은 활동 한도 안이라 하루 수입을 거의 늘리지 않는다). 곡괭이 2단계라 광산은 20층까지(중앙값 deepest 20), 하루 10~19층 철 12개.
+// (보석 판매도 world 수입이라 활동 한도까지 전액, 넘은 몫은 50%로 들어오고 시뮬레이션은 applyAllowance로 그대로 센다). 곡괭이 2단계라 광산은 20층까지(중앙값 deepest 20), 하루 10~19층 철 12개.
 import { describe, expect, it } from 'vitest'
 import { FACILITIES, type FacilityId } from './data.ts'
 import { simulateFarm, type FarmSimOptions, type FarmSimResult } from './farmSim.ts'
@@ -80,6 +80,11 @@ describe('농장 진행 속도 (설계 §7)', () => {
   it('광산이 있으면 병행 주 5회의 철 막힌 방문이 늘지 않는다(합계 비교)', () => {
     for (const id of GATED) {
       const s = SCENARIOS.find((x) => x.id === id)!
+      // 광산이 실제로 열리고 내려갔는지(안 열렸으면 아래 비교가 공허하게 통과한다)
+      for (const r of results(s)) {
+        expect(r.mineOpened).toBeDefined()
+        expect(r.end.mineDeepest).toBeGreaterThan(1)
+      }
       const sum = (mine: boolean) => SEEDS.reduce((a, seed) => a + simulateFarm({ ...s, seed, days: DAYS, mine }).ironBlocked, 0)
       const withMine = sum(true), without = sum(false)
       console.log(id, { withMine, without })

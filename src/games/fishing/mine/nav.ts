@@ -27,6 +27,9 @@ export function ladderDown(floor: number, mine: MineState, pick: number): { go: 
   return { go, descend: go > mine.deepest }
 }
 
+/** 처음 가는 층으로 내려갈 때 서버에 보낼 행동. 서버 mineDescend의 floor는 내려가는 출발 층(deepest 이하)이라 목적지(go)보다 1 작다 */
+export const descendAction = (r: { go: number }): { type: 'mineDescend'; floor: number } => ({ type: 'mineDescend', floor: r.go - 1 })
+
 /** 낚시 요청을 보낼 서버 지역: 광산 호수는 cave 자리 */
 export function castArea(mapId: AreaId): AreaId {
   return mapId === 'mine' ? (MINE_CAST_AREA as AreaId) : mapId

@@ -12,6 +12,7 @@ import type { Mats } from './isleEcon.ts'
 import { floorRocks } from './mine/floors.ts'
 import { migrateMine, newMine, type MineState } from './mine/state.ts'
 import type { GemId } from './mine/data.ts'
+import { descendAction, ladderDown } from './mine/nav.ts'
 
 const NOW = Date.UTC(2026, 11, 4, 3, 0, 0)
 type Opt = { now?: number; rng?: () => number; gold?: number }
@@ -51,6 +52,18 @@ describe('광산 행동', () => {
     expect(apply(s, { type: 'mineDescend', floor: 11 })).toEqual({ error: 'bad_floor' })
     expect(apply(mined({ deepest: 30, pick: 3 }), { type: 'mineDescend', floor: 30 })).toEqual({ error: 'bad_floor' })
     expect(apply(s, { type: 'mineDescend', floor: 9 }).result).toEqual({ deepest: 10 })
+  })
+  it('화면이 만든 내려가기 행동을 그대로 넣으면 받아들여지고 deepest가 한 층 늘어난다', () => {
+    const s = mined({ deepest: 1, pick: 1 })
+    const r = ladderDown(1, s.mine!, 1)
+    if ('blocked' in r || !r.descend) throw new Error('descend expected')
+    const out = apply(s, descendAction(r))
+    expect(out.error).toBeUndefined()
+    expect(out.state.mine.deepest).toBe(2)
+    // 한 번 더: 2층 사다리에서 3층으로
+    const r2 = ladderDown(2, out.state.mine, 1)
+    if ('blocked' in r2 || !r2.descend) throw new Error('descend expected')
+    expect(apply(out.state, descendAction(r2)).state.mine.deepest).toBe(3)
   })
   it('캐기: 재료 바위는 곡괭이 단계만큼, 같은 날 두 번은 안 된다', () => {
     const rock = floorRocks(3).find((r) => r.kind === 'iron')!

@@ -18,7 +18,7 @@ import type { DecoId, DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
 import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, mineOn, type BaitKind } from './research.ts'
 import { MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
-import { MINE_DOOR_FRONT, arrival, castArea, digNote, dugToday, floorHeader, floorLabel, ladderDown, ladderUp } from './mine/nav.ts'
+import { MINE_DOOR_FRONT, arrival, castArea, descendAction, digNote, dugToday, floorHeader, floorLabel, ladderDown, ladderUp } from './mine/nav.ts'
 import type { GemId } from './mine/data.ts'
 import type { Mats } from './isleEcon.ts'
 import { FarmBedPanel, FarmBinPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage, withObject } from './FarmPanels.tsx'
@@ -296,6 +296,7 @@ const FISHING_MESSAGES: Record<string, string> = {
   fridge_full: '냉장고가 가득 찼어요',
   bag_full: '가방이 가득 찼어요',
   gathered: '오늘은 다 캤어요',
+  already_repaired: '갱도는 이미 보수했어요',
   mats_full: '재료가 가득 찼어요(최대 999)',
   not_enough_mats: '재료가 모자라요',
   need_tool: '도구 단계가 모자라요',
@@ -1357,7 +1358,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (r.descend) {
       setNotice(null)
       try {
-        await act<{ deepest: number }>({ type: 'mineDescend', floor: r.go })
+        await act<{ deepest: number }>(descendAction(r))
       } catch (e) {
         if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
         return
@@ -1377,6 +1378,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       // 캔 바위 칸이 바닥이 된 층 맵으로 바꾼다(페이드 없이, 서 있는 칸은 그대로 걸을 수 있다)
       if (rt.map.id === 'mine' && rt.floor === floor && !rt.trans) rt.map = mapFor('mine', null, floor, dugToday(res.view.mine, Date.now() + rt.offset)) ?? rt.map
     } catch (e) {
+      if (!alive.current) return
+      // 이미 캔 바위(다른 창·낡은 화면): 서버 상태를 다시 받아 그 바위가 사라진 층 맵으로 바꾼다
+      if (codeOf(e) === 'gathered') {
+        await reload()
+        const mv = viewRef.current?.mine
+        if (alive.current && mv && rt.map.id === 'mine' && rt.floor === floor && !rt.trans) rt.map = mapFor('mine', null, floor, dugToday(mv, Date.now() + rt.offset)) ?? rt.map
+      }
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
     }
   }
