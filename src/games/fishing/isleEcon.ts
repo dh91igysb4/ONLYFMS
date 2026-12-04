@@ -7,10 +7,22 @@ export const ISLE_ZONES = 8
 /** 재료마다 가질 수 있는 최대 개수 */
 export const MAT_CAP = 999
 /** 도구 최고 단계 */
-export const TOOL_MAX = 3
+export const TOOL_MAX = 4
 
-export type Mats = { wood: number; stone: number; iron: number }
-export type Cost = Mats & { gold: number }
+/** 가진 재료 양(다섯 칸 모두 필수) */
+export type Mats = { wood: number; stone: number; iron: number; crystal: number; goldOre: number }
+/** 재료 비용: 수정·금광석은 없으면 0으로 본다 */
+export type MatCost = { wood: number; stone: number; iron: number; crystal?: number; goldOre?: number }
+export type Cost = MatCost & { gold: number }
+export const MAT_KEYS: readonly (keyof Mats)[] = ['wood', 'stone', 'iron', 'crystal', 'goldOre']
+export const MAT_LABEL: Readonly<Record<keyof Mats, string>> = { wood: '나무', stone: '돌', iron: '철', crystal: '수정', goldOre: '금광석' }
+export const newMats = (): Mats => ({ wood: 0, stone: 0, iron: 0, crystal: 0, goldOre: 0 })
+export const hasMats = (have: Mats, need: MatCost): boolean => MAT_KEYS.every((k) => have[k] >= (need[k] ?? 0))
+export const minusMats = (have: Mats, need: MatCost): Mats => {
+  const r = newMats()
+  for (const k of MAT_KEYS) r[k] = have[k] - (need[k] ?? 0)
+  return r
+}
 export type ToolId = 'axe' | 'pick' | 'shovel'
 export const TOOL_IDS: readonly ToolId[] = ['axe', 'pick', 'shovel']
 
@@ -30,6 +42,7 @@ export function zoneNeeds(k: number): Record<ToolId, number> {
 export function toolCost(tier: number): Cost | null {
   if (tier === 2) return { gold: 4000, wood: 10, stone: 0, iron: 5 }
   if (tier === 3) return { gold: 16000, wood: 20, stone: 0, iron: 15 }
+  if (tier === 4) return { gold: 40000, wood: 30, stone: 0, iron: 25, crystal: 10, goldOre: 10 }
   return null
 }
 

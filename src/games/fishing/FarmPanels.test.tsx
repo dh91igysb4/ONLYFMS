@@ -195,7 +195,7 @@ describe('FarmMachinePanel', () => {
 })
 
 describe('FarmSitePanel', () => {
-  const mats = { wood: 100, stone: 100, iron: 100 }
+  const mats = { wood: 100, stone: 100, iron: 100, crystal: 0, goldOre: 0 }
   const site = (farm: FarmState, id: Parameters<typeof FarmSitePanel>[0]['id'], gold = 999_999, m = mats, onBuild = vi.fn()) =>
     render(<FarmSitePanel farm={farm} mats={m} id={id} gold={gold} busy={false} onBuild={onBuild} />)
 
@@ -220,7 +220,7 @@ describe('FarmSitePanel', () => {
   })
 
   test('재료가 모자라면 "재료가 부족해요", JWD가 모자라면 "JWD가 부족해요"', () => {
-    site(farmWith({ harvestDays: 1 }), 'stove', 999_999, { wood: 7, stone: 6, iron: 0 })
+    site(farmWith({ harvestDays: 1 }), 'stove', 999_999, { wood: 7, stone: 6, iron: 0, crystal: 0, goldOre: 0 })
     expect(screen.getByRole('status')).toHaveTextContent('재료가 부족해요')
     expect(screen.getByRole('button', { name: /^짓기/ })).toBeDisabled()
     cleanup()

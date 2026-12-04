@@ -3,7 +3,7 @@
 import { conditionsAt, GAME_DAY_MS, weatherOf, type Season } from './clock.ts'
 import { AREAS, SPECIES, type AreaId } from './data.ts'
 import { MAT_MAX, stageB, type MatArea } from './gallery.ts'
-import { MAT_CAP, type Mats } from './isleEcon.ts'
+import { MAT_CAP, MAT_LABEL, type Mats } from './isleEcon.ts'
 import { isleNodes } from './isle.ts'
 import { featureOn, type BaitKind } from './research.ts'
 import { kstDayOf, sizePct, type GoalEvent } from './stats.ts'
@@ -427,11 +427,10 @@ export function taskText(t: Pick<DailyTask, 'id' | 'target' | 'area' | 'spot' | 
 export function rewardText(r: Reward): string {
   const parts: string[] = []
   const baitName: Record<BaitKind, string> = { attractor: '집어 미끼', legend: '전설 미끼', mythic: '신화 미끼' }
-  const isleName: Record<keyof Mats, string> = { wood: '나무', stone: '돌', iron: '철' }
   if (r.meal) parts.push(`어분 ${r.meal}`)
   for (const [k, v] of Object.entries(r.baits ?? {}) as [BaitKind, number][]) parts.push(`${baitName[k]} ${v}`)
   for (const [k, v] of Object.entries(r.mats ?? {}) as [MatArea, number][]) parts.push(`${AREA_NAME[k as AreaId]} 재료 ${v}`)
-  for (const [k, v] of Object.entries(r.isle ?? {}) as [keyof Mats, number][]) parts.push(`${isleName[k]} ${v}`)
+  for (const [k, v] of Object.entries(r.isle ?? {}) as [keyof Mats, number][]) parts.push(`${MAT_LABEL[k]} ${v}`)
   return parts.join(', ')
 }
 

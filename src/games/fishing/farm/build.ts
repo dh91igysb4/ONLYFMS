@@ -34,7 +34,7 @@ export function build<I extends { mats: Mats }>(farm: FarmState, isle: I, id: Fa
       built: [...farm.built, id],
       plots: grow ? [...farm.plots, ...Array.from({ length: BED_SIZE }, () => null)] : farm.plots,
     },
-    isle: { ...isle, mats: { wood: isle.mats.wood - f.wood, stone: isle.mats.stone - f.stone, iron: isle.mats.iron - f.iron } },
+    isle: { ...isle, mats: { ...isle.mats, wood: isle.mats.wood - f.wood, stone: isle.mats.stone - f.stone, iron: isle.mats.iron - f.iron } },
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { REF } from '../economy.ts'
-import { B_GOLD_TOTAL, ISLE_ZONES, MAT_CAP, clearCost, toolCost, zoneNeeds } from './isleEcon.ts'
+import { B_GOLD_TOTAL, ISLE_ZONES, MAT_CAP, TOOL_MAX, clearCost, hasMats, minusMats, newMats, toolCost, zoneNeeds } from './isleEcon.ts'
 
 describe('내 섬 B 가격 (설계 2026-11-26-my-isle-b §5.4)', () => {
   it('개간 구역 골드는 floor10(REF/4 × k^1.7), 재료 나무 8k·돌 6k·철 3(k−2)', () => {
@@ -20,7 +20,7 @@ describe('내 섬 B 가격 (설계 2026-11-26-my-isle-b §5.4)', () => {
     expect(toolCost(2)).toEqual({ gold: 4000, wood: 10, stone: 0, iron: 5 })
     expect(toolCost(3)).toEqual({ gold: 16000, wood: 20, stone: 0, iron: 15 })
     expect(toolCost(1)).toBeNull()
-    expect(toolCost(4)).toBeNull()
+    expect(toolCost(5)).toBeNull()
   })
   it('B 골드 총액은 REF × 30 ±15%', () => {
     let sum = 0
@@ -44,5 +44,19 @@ describe('집 단계 가격 (설계 2026-11-26-my-isle-c §4.2)', () => {
     expect(HOUSE_GOLD_TOTAL).toBe(830550)
     expect(HOUSE_GOLD_TOTAL).toBeGreaterThanOrEqual(REF * 40 * 0.85)
     expect(HOUSE_GOLD_TOTAL).toBeLessThanOrEqual(REF * 40 * 1.15)
+  })
+})
+
+describe('도구 4단계와 재료 다섯 종', () => {
+  it('도구 4단계: 40,000 JWD + 나무 30·철 25·수정 10·금광석 10', () => {
+    expect(TOOL_MAX).toBe(4)
+    expect(toolCost(4)).toEqual({ gold: 40000, wood: 30, stone: 0, iron: 25, crystal: 10, goldOre: 10 })
+    expect(toolCost(5)).toBeNull()
+  })
+  it('hasMats·minusMats는 비용에 없는 수정·금광석을 0으로 본다', () => {
+    const have = { ...newMats(), wood: 5, crystal: 3 }
+    expect(hasMats(have, { wood: 5, stone: 0, iron: 0 })).toBe(true)
+    expect(hasMats(have, { wood: 0, stone: 0, iron: 0, crystal: 4 })).toBe(false)
+    expect(minusMats(have, { wood: 2, stone: 0, iron: 0, crystal: 3 })).toEqual({ ...newMats(), wood: 3 })
   })
 })

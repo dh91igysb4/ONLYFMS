@@ -127,7 +127,7 @@ describe('농장 시설 짓기 (v34, 플래그 켬)', () => {
   beforeEach(() => {
     h.on = true
   })
-  const stoveReady = (mats = { wood: 20, stone: 20, iron: 0 }): State => {
+  const stoveReady = (mats = { wood: 20, stone: 20, iron: 0, crystal: 0, goldOre: 0 }): State => {
     const i = newIsle('crescent')
     return { ...withIsle(), isle: { ...i, mats }, farm: { ...newFarm(), harvestDays: 1 } }
   }
@@ -137,7 +137,7 @@ describe('농장 시설 짓기 (v34, 플래그 켬)', () => {
     const r = ok(build(stoveReady(), 'stove', 18000))
     expect(r.gold).toBe(-18000)
     expect(r.state.farm!.built).toEqual(['stove'])
-    expect(r.state.isle!.mats).toEqual({ wood: 12, stone: 14, iron: 0 })
+    expect(r.state.isle!.mats).toEqual({ wood: 12, stone: 14, iron: 0, crystal: 0, goldOre: 0 })
   })
   it('거절 순서: bad_facility → built → needs → harvest_days → price_mismatch → not_enough_mats → not_enough_gold', () => {
     const s = stoveReady()
@@ -145,8 +145,8 @@ describe('농장 시설 짓기 (v34, 플래그 켬)', () => {
     expect(err(build({ ...s, farm: { ...s.farm!, built: ['stove'] } }, 'stove', 18000))).toBe('built')
     expect(err(build(s, 'coop', 26000))).toBe('needs')
     expect(err(build({ ...s, farm: { ...s.farm!, harvestDays: 0 } }, 'stove', 18000))).toBe('harvest_days')
-    expect(err(build(stoveReady({ wood: 0, stone: 0, iron: 0 }), 'stove', 1))).toBe('price_mismatch')
-    expect(err(build(stoveReady({ wood: 0, stone: 0, iron: 0 }), 'stove', 18000))).toBe('not_enough_mats')
+    expect(err(build(stoveReady({ wood: 0, stone: 0, iron: 0, crystal: 0, goldOre: 0 }), 'stove', 1))).toBe('price_mismatch')
+    expect(err(build(stoveReady({ wood: 0, stone: 0, iron: 0, crystal: 0, goldOre: 0 }), 'stove', 18000))).toBe('not_enough_mats')
     expect(err(build(s, 'stove', 18000, ctx(NOW, 17999)))).toBe('not_enough_gold')
   })
   it('가드: 플래그 꺼짐·섬 없음·농장 없음', () => {
@@ -253,7 +253,7 @@ describe('농장 시설 짓기 seen 형식 (v34 후속)', () => {
   })
   it('seen이 숫자가 아니면 price_mismatch', () => {
     const i = newIsle('crescent')
-    const s: State = { ...withIsle(), isle: { ...i, mats: { wood: 20, stone: 20, iron: 0 } }, farm: { ...newFarm(), harvestDays: 1 } }
+    const s: State = { ...withIsle(), isle: { ...i, mats: { wood: 20, stone: 20, iron: 0, crystal: 0, goldOre: 0 } }, farm: { ...newFarm(), harvestDays: 1 } }
     expect(err(logic.apply(s, { type: 'farmBuild', id: 'stove' } as never, ctx()))).toBe('price_mismatch')
     expect(err(logic.apply(s, { type: 'farmBuild', id: 'stove', seen: '18000' } as never, ctx()))).toBe('price_mismatch')
   })
@@ -261,7 +261,7 @@ describe('농장 시설 짓기 seen 형식 (v34 후속)', () => {
 
 describe('농장 migrate (v33)', () => {
   it('migrate: v32 세이브 → farm null, 저장된 농장은 migrateFarm으로 읽는다', () => {
-    expect(logic.version).toBe(36)
+    expect(logic.version).toBe(37)
     expect(logic.init().farm).toBeNull()
     expect(logic.migrate({ ...logic.init(), farm: undefined }, 32).farm).toBeNull()
     const saved = { ...newFarm(), stock: { radish: 3 } }

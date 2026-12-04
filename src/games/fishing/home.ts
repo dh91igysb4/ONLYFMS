@@ -4,7 +4,7 @@ import type { IsleLayoutId } from './data.ts'
 import { defineMap, type MapDef, type TileFacing } from './map.ts'
 import { ISLE_CRESCENT } from './maps/isle-crescent.ts'
 import { ISLE_TWIN } from './maps/isle-twin.ts'
-import type { Mats } from './isleEcon.ts'
+import type { Cost } from './isleEcon.ts'
 
 /** 단계 1~4 방 바닥 칸 수 [가로, 세로] */
 export const HOME_ROOMS: readonly (readonly [number, number])[] = [[6, 4], [8, 5], [10, 6], [12, 7]]
@@ -12,7 +12,7 @@ export const HOME_ROOMS: readonly (readonly [number, number])[] = [[6, 4], [8, 5
 export const ROOM_MAX = 40
 
 export type FurnId = 'bed' | 'chair' | 'table' | 'shelf' | 'plant' | 'lamp' | 'stove' | 'wardrobe' | 'clock' | 'chest'
-export type Furniture = { id: FurnId; name: string; cost: Mats & { gold: number } }
+export type Furniture = { id: FurnId; name: string; cost: Cost }
 /** 가구 10종(작업대에서 만든다). 골드 합 ≈ REF × 0.9 */
 export const FURNITURE: readonly Furniture[] = [
   { id: 'bed', name: '침대', cost: { wood: 12, stone: 0, iron: 2, gold: 3000 } },

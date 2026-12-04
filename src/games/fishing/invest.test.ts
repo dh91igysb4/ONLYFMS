@@ -7,7 +7,7 @@ import { logic, newIsle, type State } from './logic.ts'
 import type { AreaId } from './data.ts'
 
 const base = (over: Partial<State> = {}): State => ({ ...logic.init(), ...over })
-const worth = (c: Cost) => c.gold + c.wood * MAT_VALUE.wood + c.stone * MAT_VALUE.stone + c.iron * MAT_VALUE.iron
+const worth = (c: Cost) => c.gold + c.wood * MAT_VALUE.wood + c.stone * MAT_VALUE.stone + c.iron * MAT_VALUE.iron + (c.crystal ?? 0) * MAT_VALUE.crystal + (c.goldOre ?? 0) * MAT_VALUE.goldOre
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 
 describe('econInvest', () => {
@@ -34,6 +34,12 @@ describe('econInvest', () => {
     const isle = { ...newIsle('a' as never), tools: { axe: 3, pick: 2, shovel: 1 } }
     expect(econInvest(base({ isle }))).toBe(worth(toolCost(2)!) + worth(toolCost(3)!) + worth(toolCost(2)!))
   })
+  it('도구 4단계는 수정 800·금광석 1,200 환산으로 투자액에 든다', () => {
+    expect(MAT_VALUE).toEqual({ wood: 100, stone: 150, iron: 400, crystal: 800, goldOre: 1200 })
+    const withPick = (pick: number) => base({ isle: { ...newIsle('a' as never), tools: { axe: 1, pick, shovel: 1 } } })
+    const d = econInvest(withPick(4)) - econInvest(withPick(3))
+    expect(d).toBe(40000 + 30 * 100 + 25 * 400 + 10 * 800 + 10 * 1200)
+  })
   it('도전과제 하나 완료 시 pct × CHALLENGE_VALUE_PER_PCT', () => {
     const c = CHALLENGES.find((x) => x.id === 'cave-deep')!
     expect(econInvest(base({ challenges: { [c.id]: { progress: c.count, done: true } } }))).toBe(c.freeBonusPct * CHALLENGE_VALUE_PER_PCT)
@@ -58,6 +64,6 @@ describe('상수 근거', () => {
     expect(CHALLENGE_VALUE_PER_PCT).toBe(100)
   })
   it('MAT_VALUE는 섬에 시간 모델이 없어 정한 고정값', () => {
-    expect(MAT_VALUE).toEqual({ wood: 100, stone: 150, iron: 400 })
+    expect(MAT_VALUE).toEqual({ wood: 100, stone: 150, iron: 400, crystal: 800, goldOre: 1200 })
   })
 })

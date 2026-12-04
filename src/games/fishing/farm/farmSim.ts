@@ -110,7 +110,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
   const isle: Isle = {
     layout: opts.seed % 2 === 0 ? 'crescent' : 'twin',
     cleared: existing ? 2 : 0, pick: 1, axe: 1,
-    mats: existing ? { wood: 20, stone: 15, iron: 4 } : { wood: 0, stone: 0, iron: 0 }, gatheredDay: '',
+    mats: existing ? { wood: 20, stone: 15, iron: 4, crystal: 0, goldOre: 0 } : { wood: 0, stone: 0, iron: 0, crystal: 0, goldOre: 0 }, gatheredDay: '',
   }
   const nodes = isleNodes(isle.layout)
   let isleInvest = 0
@@ -294,7 +294,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       const toolsOk = !need || (isle.axe >= need.axe && isle.pick >= need.pick && need.shovel <= 1)
       const m = isle.mats
       if (toolsOk && gold >= cost.gold + reserve() && m.wood >= cost.wood && m.stone >= cost.stone && m.iron >= cost.iron) {
-        isle.mats = { wood: m.wood - cost.wood, stone: m.stone - cost.stone, iron: m.iron - cost.iron }
+        isle.mats = { ...m, wood: m.wood - cost.wood, stone: m.stone - cost.stone, iron: m.iron - cost.iron }
         gold -= cost.gold
         isleInvest += worth(cost)
         if (step.kind === 'clear') isle.cleared = step.zone
