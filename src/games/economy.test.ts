@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import {
+  ALLOWANCE_HOURS_PER_DAY,
   allowanceNow,
+  dailyAllowanceCharge,
   applyAllowance,
   BANK_DAYS,
   DAILY_PRIZE_RATES,
@@ -28,6 +30,7 @@ import { games } from './index.ts'
 test('경제 상수 (설계 §4)', () => {
   expect(REF).toBe(20500)
   expect(ECON_CALIBRATION).toBe(0.65)
+  expect(ALLOWANCE_HOURS_PER_DAY).toBe(3)
   expect(BANK_DAYS).toBe(3)
   expect(OVER_PER_MILLE_WORLD).toBe(500)
 })
@@ -57,6 +60,7 @@ test('SQL 사본 _economy()가 economy.ts와 같다 (설계 §12)', () => {
     stake_max: STAKE_MAX,
     fee_max: FEE_MAX,
     econ_curve: ECON_CURVE,
+    allowance_hours_per_day: ALLOWANCE_HOURS_PER_DAY,
     bank_days: BANK_DAYS,
     over_per_mille_world: OVER_PER_MILLE_WORLD,
   })
@@ -104,10 +108,13 @@ const DAY = 86_400_000
 
 test('allowanceNow: 첫 계산·충전·이월 상한·시계 역행', () => {
   const t = 1_000_000
-  expect(allowanceNow(0, null, t, 0)).toBe(econRate(0))
-  expect(allowanceNow(0, t, t + 30 * DAY, 0)).toBe(3 * econRate(0))
+  expect(dailyAllowanceCharge(0)).toBe(24_540)
+  expect(dailyAllowanceCharge(1_420_300)).toBe(282_600)
+  expect(allowanceNow(0, null, t, 0)).toBe(24_540)
+  expect(allowanceNow(0, t, t + 30 * DAY, 0)).toBe(73_620)
   expect(allowanceNow(100, t, t - 1000, 0)).toBe(100)
-  expect(allowanceNow(0, t, t + DAY / 2, 0)).toBe(Math.floor(econRate(0) / 2))
+  expect(allowanceNow(200, t, t + DAY / 2, 0, 8180)).toBe(4290)
+  expect(allowanceNow(0, t, t + DAY / 2, 0)).toBe(12_270)
 })
 
 test('applyAllowance: 넘은 몫은 world 50%, free 0', () => {

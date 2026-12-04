@@ -203,7 +203,7 @@ async function run(
   // 프로필 캐릭터를 다시 쓸지 비교할 기준(행동 전, migrate 뒤)
   const avatarBefore = logic.avatar && !dirty && created.length === 0 ? logic.avatar(state) : null
 
-  // 하루 충전량(econRate): 지갑 게임 행동에만, 세이브·지갑을 잠근 뒤 같은 트랜잭션에서 읽는다
+  // 기준 시간당 수입(econRate): 지갑 게임 행동에만, 세이브·지갑을 잠근 뒤 같은 트랜잭션에서 읽는다
   let econRate: number | undefined
   if (isAct && wallet) {
     const [e] = await tx<{ r: string }[]>`select public._econ_rate(public._econ_invest(${uid}::uuid))::text as r`

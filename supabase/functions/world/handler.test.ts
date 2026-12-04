@@ -886,7 +886,7 @@ t('wallet concurrent earn 10 × 5 → 50', async () => {
 // 밸리 경제 개편(설계 §5): 사이트 하루 상한 대신 지갑 활동 한도. 새 지갑의 첫 한도는 하루치 C(투자 0)다.
 // 한도 안은 전액, 넘은 몫은 world 50%. 한도에 걸리면 gold_capped·raw_delta가 남는다
 async function dayRate(): Promise<number> {
-  const [r] = await sql`select public._econ_rate(0)::text as c`
+  const [r] = await sql`select public._allowance_daily_charge(0)::text as c`
   return Number(r.c)
 }
 

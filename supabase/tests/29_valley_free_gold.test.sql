@@ -117,8 +117,8 @@ set local request.jwt.claims = :'V5';
 create temp table w5 on commit drop as select public.my_wallet() as j;
 reset role;
 select is((select j ->> 'econ_invest' from w2), '1500', 'my_wallet.econ_invest');
-select is((select j ->> 'daily_charge' from w2), '14780', 'my_wallet.daily_charge = C');
-select is((select j ->> 'allowance_max' from w2), '44340', 'my_wallet.allowance_max = 3C');
+select is((select j ->> 'daily_charge' from w2), '44340', 'my_wallet.daily_charge = C');
+select is((select j ->> 'allowance_max' from w2), '133020', 'my_wallet.allowance_max = 3C');
 select is((select (j -> 'econ_rate')::numeric from w2), 1.81::numeric, 'my_wallet.econ_rate = round(14780 / 8180, 2)');
 select is((select (j ->> 'allowance')::bigint from w2), public._allowance_now(:'v2', now()), 'my_wallet.allowance = _allowance_now');
 select is((select (j ->> 'last_free_at')::timestamptz from w2),
@@ -126,9 +126,9 @@ select is((select (j ->> 'last_free_at')::timestamptz from w2),
 select is((select (j ->> 'free_bonus_pct')::int from w2), 0, 'my_wallet.free_bonus_pct = 0 유지');
 select ok((select j ? 'prizes' and j ? 'today' and j ? 'earned_today' and j ? 'balance' from w2), 'my_wallet: 기존 키 유지');
 select is((select j -> 'last_free_at' from w5), 'null'::jsonb, '판이 없으면 last_free_at null');
-select is((select j ->> 'daily_charge' from w5), '8180', '투자 0: C = 8180');
+select is((select j ->> 'daily_charge' from w5), '24540', '투자 0: C = 24540');
 select is((select (j -> 'econ_rate')::numeric from w5), 1.00::numeric, '투자 0: econ_rate 1.00');
-select is((select j ->> 'allowance_max' from w5), '24540', '투자 0: 3C = 24540');
+select is((select j ->> 'allowance_max' from w5), '73620', '투자 0: 3C = 73620');
 
 -- ---------------------------------------------------------------- user_econ_rate
 set local role authenticated;

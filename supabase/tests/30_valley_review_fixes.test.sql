@@ -31,17 +31,17 @@ select is((select count(*) from public.gold_ledger where user_id = :'b1' and rea
 insert into public.wallets (user_id, balance, allowance, allowance_at) values (:'b2', 777, 0, null);
 insert into public.wallets (user_id, allowance, allowance_at) values (:'b3', 123, now() - interval '5 hours');
 update public.wallets set allowance = 0, allowance_at = now() - interval '1 day' where allowance_at is null;
-select is(public._allowance_now(:'b2', now()), 8180::bigint, '기존 지갑: 배포 직후 하루치 C');
+select is(public._allowance_now(:'b2', now()), 24540::bigint, '기존 지갑: 배포 직후 하루치 C');
 select is((select balance from public.wallets where user_id = :'b2'), 777::bigint, '기존 지갑: 잔액 그대로');
 select is((select allowance from public.wallets where user_id = :'b3'), 123::bigint, '이미 한도 시각이 있는 지갑은 그대로');
 -- 배포 뒤 이틀 더 쉬면 3일치까지 쌓인다(null로 두면 첫 지급까지 하루치뿐)
 update public.wallets set allowance_at = allowance_at - interval '2 days' where user_id = :'b2';
-select is(public._allowance_now(:'b2', now()), 24540::bigint, '기존 지갑: 이틀 더 지나면 3C');
+select is(public._allowance_now(:'b2', now()), 73620::bigint, '기존 지갑: 이틀 더 지나면 3C');
 update public.wallets set allowance_at = allowance_at - interval '5 days' where user_id = :'b2';
-select is(public._allowance_now(:'b2', now()), 24540::bigint, '기존 지갑: 더 지나도 3C 상한');
+select is(public._allowance_now(:'b2', now()), 73620::bigint, '기존 지갑: 더 지나도 3C 상한');
 -- 마이그레이션 뒤에 생긴 지갑은 null 그대로 → 첫 지급이 C로 시작
-select public._gold_move(:'b4', 8180, 'world', 'n1');
-select is((select delta from public.gold_ledger where user_id = :'b4' and ref = 'n1'), 8180::bigint, '새 지갑: 첫 지급 C까지 전액');
+select public._gold_move(:'b4', 24540, 'world', 'n1');
+select is((select delta from public.gold_ledger where user_id = :'b4' and ref = 'n1'), 24540::bigint, '새 지갑: 첫 지급 C까지 전액');
 
 -- ---------------------------------------------------------------- 3) allowance_at은 뒤로 가지 않는다
 insert into public.wallets (user_id, allowance, allowance_at) values (:'b5', 400, now() + interval '1 hour');
