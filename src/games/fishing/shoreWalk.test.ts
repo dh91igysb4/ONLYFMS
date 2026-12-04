@@ -7,6 +7,7 @@ import { isleArrival, isleMap } from './isle.ts'
 import { homeArrival, homeMap } from './home.ts'
 import { ISLE_ZONES, HOUSE_MAX } from './isleEcon.ts'
 import { shoreClassAt, shoreField } from './shore.ts'
+import { mineMap } from './mine/floors.ts'
 import { feetBlocked, pointBlocked, stepWalk } from './walk.ts'
 
 const LOW: MapDynamic = { tide: 'low', holes: new Set() }
@@ -33,6 +34,12 @@ for (const layout of ['crescent', 'twin'] as const) {
     const map = homeMap(layout, h)
     if (map) cases.push({ name: `home-${layout}-${h}`, map, extra: [homeArrival(h)] })
   }
+}
+
+// 광산 30층(층마다 틀·바위가 다르다). 고정물 앞(사다리·엘리베이터)에도 설 수 있어야 한다
+for (let f = 1; f <= 30; f++) {
+  const map = mineMap(f)
+  cases.push({ name: `mine-${f}`, map, extra: map.fixtures.map((x) => x.front) })
 }
 
 const dyns = (m: MapDef) => (m.tidal ? [HIGH, LOW] : [HIGH])

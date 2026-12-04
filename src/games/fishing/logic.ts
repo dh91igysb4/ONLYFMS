@@ -8,7 +8,7 @@ import {
   type AreaId, type BagTier, type BuffId, type Challenge, type Rod, type RodTier, type Species, type TackleId, SHOES, type ShoeTier } from './data.ts'
 import { teleportFee, teleporterWorld } from './teleport.ts'
 import { DEFAULT_OUTFIT, isShopItem, isWearSlot, newlyEarned, ownsWear, WEAR, WEAR_SLOTS, wearItem, wearKey, type Outfit } from './wardrobe.ts'
-import { canDecorate, isleNodes } from './isle.ts'
+import { canDecorate, isleNodes, type IsleNodeKind } from './isle.ts'
 import { ownedFacilities } from './facility.ts'
 import { applyStats, migrateStats, newStats, type Stats } from './stats.ts'
 import { econInvest } from './invest.ts'
@@ -27,7 +27,6 @@ import { HOUSE_MAX, ISLE_ZONES, MAT_CAP, MAT_KEYS, TOOL_IDS, TOOL_MAX, clearCost
 import { FURNITURE, ROOM_MAX, canPlace, isFurnId, type FurnId, type Placed } from './home.ts'
 /** 가구 종류마다 보관함 최대 개수 */
 const FURN_CAP = 99
-import type { NodeKind } from './map.ts'
 import {
   ATTRACTOR_RARE, BAIT_KINDS, BAIT_RECIPES, AUTO_MEAL_MAX, LICENSE_PRICE, MAX_BAIT_BATCH, RECATCH_SALE_PCT, baitMatches, featureOn, isOrdinary, newEcon, researchChance, researchEligibility, farmOn,
   type BaitKind, type Econ,
@@ -1384,7 +1383,7 @@ function isleChoose(state: State, a: Record<string, unknown>): Out {
   return { state: { ...state, isle: newIsle(layout.id) } }
 }
 
-const MAT_OF: Readonly<Record<NodeKind, keyof Mats>> = { tree: 'wood', rock: 'stone', iron: 'iron' }
+const MAT_OF: Readonly<Record<IsleNodeKind, keyof Mats>> = { tree: 'wood', rock: 'stone', iron: 'iron' }
 
 /** 자원 칸 캐기: 오늘 처음이면 도구 단계만큼 재료(나무 → 도끼, 돌·철 → 곡괭이) */
 function gather(state: State, a: Record<string, unknown>, now: number): Out {

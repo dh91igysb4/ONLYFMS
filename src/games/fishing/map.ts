@@ -139,8 +139,8 @@ export type Teleporter = { tiles: Rect; front: TileFacing }
 
 /** 명예의 전당 액자 칸: 이 게임 기록 하나(record) 또는 사이트 게시판 순번(site) */
 export type FameSlot = { group: 'record'; key: string } | { group: 'site'; index: number }
-/** 내 섬 자원 칸: 나무(도끼 → 나무), 바위(곡괭이 → 돌), 철광(곡괭이 → 철) */
-export type NodeKind = 'tree' | 'rock' | 'iron'
+/** 자원 칸: 나무(도끼 → 나무), 바위(곡괭이 → 돌), 철광(곡괭이 → 철). 광산에는 수정·금광석·보석 바위도 있다(mine/data.ts RockKind) */
+export type NodeKind = 'tree' | 'rock' | 'iron' | 'crystal' | 'goldOre' | 'gem'
 export type MapNode = { id: string; tx: number; ty: number; kind: NodeKind }
 /** 칸 위 물건 그림. id는 상호작용에 돌려줄 값(가구 id) */
 export type MapProp = { tx: number; ty: number; sprite: string; id?: string }
@@ -160,6 +160,10 @@ export type FixtureAct =
   | { kind: 'gallery' }
   // 내 농장(maps/farm.ts): 이랑 bed-0..2, 시설 자리 site-<시설 id>, 출하함 bin, 창고 storage. 무엇을 열지는 화면이 농장 상태로 정한다
   | { kind: 'farm'; id: string }
+  // 광산(mine/floors.ts): 동굴의 갱도 입구, 층의 위·아래 사다리, 엘리베이터(층 고르기). 어디로 갈지는 화면이 정한다
+  | { kind: 'mineDoor' }
+  | { kind: 'ladder'; dir: 'up' | 'down' }
+  | { kind: 'mineLift' }
 /** front 칸에 서서 front.facing을 보면 act */
 export type Fixture = { front: TileFacing; act: FixtureAct }
 /**
