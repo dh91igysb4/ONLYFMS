@@ -21,6 +21,11 @@ export type RockKind = 'rock' | 'iron' | 'crystal' | 'goldOre' | 'gem'
 /** 재료 바위 → 얻는 섬 재료(보석 바위는 mine.gems로 간다) */
 export const ROCK_MAT: Readonly<Record<Exclude<RockKind, 'gem'>, keyof Mats>> = { rock: 'stone', iron: 'iron', crystal: 'crystal', goldOre: 'goldOre' }
 
+/** 재료 바위 하나의 수확량: 철광석은 곡괭이 단계와 상관없이 1개(2026-12-05 결정), 나머지는 곡괭이 단계만큼. 서버(actions.dig)와 farmSim이 함께 쓴다 */
+export function rockYield(kind: Exclude<RockKind, 'gem'>, pickTier: number): number {
+  return kind === 'iron' ? 1 : pickTier
+}
+
 /** 층 f의 특수 바위 수(나머지는 돌바위) */
 export function rockMix(floor: number): { iron: number; gem: number; crystal: number; goldOre: number } {
   const f = floor

@@ -423,7 +423,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(37)
+    expect(logic.version).toBe(38)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -2278,7 +2278,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(37)
+    expect(logic.version).toBe(38)
   })
 })
 
@@ -2759,5 +2759,13 @@ describe('섬 재료 수정·금광석, 도구 4단계 (v37)', () => {
     expect(err(play(s, act, ctx(T0, 39999)))).toBe('not_enough_gold')
     const poor = fresh({ isle: { ...ISLE0, tools: { axe: 1, pick: 3, shovel: 1 }, mats: { wood: 30, stone: 0, iron: 25, crystal: 9, goldOre: 10 } } })
     expect(err(play(poor, act, ctx(T0, 40000)))).toBe('not_enough_mats')
+  })
+})
+
+describe('광산 철광석 1개 (v38)', () => {
+  it('v37 세이브는 그대로 옮겨진다', () => {
+    const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
+    expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
+    expect(logic.version).toBe(38)
   })
 })

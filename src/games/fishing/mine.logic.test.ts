@@ -65,13 +65,19 @@ describe('광산 행동', () => {
     if ('blocked' in r2 || !r2.descend) throw new Error('descend expected')
     expect(apply(out.state, descendAction(r2)).state.mine.deepest).toBe(3)
   })
-  it('캐기: 재료 바위는 곡괭이 단계만큼, 같은 날 두 번은 안 된다', () => {
+  it('캐기: 철광석 바위는 곡괭이 단계와 상관없이 1개, 같은 날 두 번은 안 된다 (2026-12-05 결정)', () => {
     const rock = floorRocks(3).find((r) => r.kind === 'iron')!
     const s = mined({ deepest: 3, pick: 2 })
     const r = apply(s, { type: 'mineDig', floor: 3, id: rock.id })
-    expect(r.result).toEqual({ mat: 'iron', n: 2 })
-    expect(r.state.isle.mats.iron).toBe(2)
+    expect(r.result).toEqual({ mat: 'iron', n: 1 })
+    expect(r.state.isle.mats.iron).toBe(1)
     expect(apply(r.state, { type: 'mineDig', floor: 3, id: rock.id })).toEqual({ error: 'gathered' })
+  })
+  it('캐기: 돌바위는 곡괭이 단계만큼', () => {
+    const rock = floorRocks(3).find((r) => r.kind === 'rock')!
+    const r = apply(mined({ deepest: 3, pick: 2 }), { type: 'mineDig', floor: 3, id: rock.id })
+    expect(r.result).toEqual({ mat: 'stone', n: 2 })
+    expect(r.state.isle.mats.stone).toBe(2)
   })
   it('KST 날짜가 바뀌면 어제 캔 바위를 다시 캔다', () => {
     const rock = floorRocks(1)[0]

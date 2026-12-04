@@ -3,7 +3,7 @@
 import type { AreaId } from '../data.ts'
 import type { IsleState } from '../logic.ts'
 import { MAT_CAP, hasMats, minusMats, type Mats } from '../isleEcon.ts'
-import { GEMS, GEM_CAP, GEM_IDS, MINE_FLOORS, REPAIR_WOOD, ROCK_MAT, drawGem, gemWeights, pickNeeded, type GemId } from './data.ts'
+import { GEMS, GEM_CAP, GEM_IDS, MINE_FLOORS, REPAIR_WOOD, ROCK_MAT, drawGem, gemWeights, pickNeeded, rockYield, type GemId } from './data.ts'
 import { kstDayOf as kstDay } from '../stats.ts'
 import { floorRocks } from './floors.ts'
 import { newMine, type MineState } from './state.ts'
@@ -28,7 +28,7 @@ export function descend(mine: MineState, isle: IsleState, floor: unknown): { min
   return { mine: { ...mine, deepest: Math.max(mine.deepest, floor + 1) } }
 }
 
-/** 바위 하나 캐기. 재료는 곡괭이 단계만큼, 보석은 1개(종류는 서버 난수) */
+/** 바위 하나 캐기. 재료는 곡괭이 단계만큼(철광석은 1개), 보석은 1개(종류는 서버 난수) */
 export function dig(
   mine: MineState, isle: IsleState, floor: unknown, id: unknown, now: number, rng: () => number,
 ): { mine: MineState; isle: IsleState; got: { mat: keyof Mats; n: number } | { gem: GemId } } | Err {
@@ -49,7 +49,7 @@ export function dig(
     return { mine: { ...mine, gathered, gems: { ...mine.gems, [gem]: have + 1 } }, isle, got: { gem } }
   }
   const mat = ROCK_MAT[rock.kind]
-  const n = isle.tools.pick
+  const n = rockYield(rock.kind, isle.tools.pick)
   if (isle.mats[mat] + n > MAT_CAP) return { error: 'mats_full' }
   return { mine: { ...mine, gathered }, isle: { ...isle, mats: { ...isle.mats, [mat]: isle.mats[mat] + n } }, got: { mat, n } }
 }
