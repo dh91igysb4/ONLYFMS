@@ -5,7 +5,7 @@
 // 캔버스 내부 색은 theme 토큰 규칙의 승인된 예외(설계 §5)다.
 import { HALL2_GALLERY_RIGHT, HALL2_PEDESTALS, HALL2_THEME_FLOOR, HALL2_WINGS } from './maps/hall2.ts'
 import type { FacilityId } from './facility.ts'
-import { cropSprite, type FarmScene } from './farmArt.ts'
+import { animalPos, animalSprite, cropSprite, type FarmScene } from './farmArt.ts'
 import { THEME_LOOK, themeLook, type Gallery, type ThemeId } from './gallery.ts'
 import { effectiveBarSize, surgePhase, type Bar, type BarParams } from './minigame.ts'
 import { STATIC_DYNAMIC, TILE, tileAt, type Facing, type MapDef, type MapDynamic, type NodeKind, type Opened, type Rect, type TileKind, type Vec } from './map.ts'
@@ -63,7 +63,7 @@ export type WorldScene = {
   facilities?: readonly { id: FacilityId; tx: number; ty: number }[]
   /** 내 섬에서 오늘 아직 안 캔 자원 칸(드러난 칸만). 위에 반짝이를 띄운다 */
   readyNodes?: readonly { tx: number; ty: number; kind: NodeKind }[]
-  /** 내 농장: 갈린 이랑·작물 단계·표지판·출하함·창고(farmArt.ts farmScene) */
+  /** 내 농장: 갈린 이랑·작물 단계·공사 예정지 테두리·표지판·건물·출하함·창고·가축(farmArt.ts farmScene) */
   farm?: FarmScene
 }
 
@@ -1584,11 +1584,21 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   if (tp && rectInView({ ...tp.tiles, ty: tp.tiles.ty - 1, h: tp.tiles.h + 1 }, tx0, ty0, tx1, ty1)) {
     tall.push({ key: (tp.tiles.ty + tp.tiles.h) * TILE, draw: () => drawTeleporter(ctx, s, tp.tiles, waterFrame(t)) })
   }
-  // 농장의 서 있는 물건(표지판·출하함·창고): 그림 아래 끝이 기준선
+  // 농장의 서 있는 물건(표지판·건물·출하함·창고): 그림 아래 끝이 기준선
   for (const p of s.farm?.props ?? []) {
     const sp = SPRITES[p.sprite]
     if (!sp || !rectInView({ tx: p.tx, ty: p.ty, w: Math.ceil(sp.w / TILE), h: Math.ceil(sp.h / TILE) }, tx0, ty0, tx1, ty1)) continue
     tall.push({ key: p.ty * TILE + sp.h, draw: () => drawSprite(ctx, p.sprite, p.tx * TILE, p.ty * TILE, 1) })
+  }
+  // 우리 안 가축: 우리 그림 바로 뒤(기준선 = 우리 아래 끝), 우리 안에서는 발이 아래인 마리가 앞
+  for (const a of s.farm?.animals ?? []) {
+    const p = animalPos(a.id, a.box, t)
+    if (p.x + TILE < tx0 * TILE || p.x > (tx1 + 1) * TILE || p.y + TILE < ty0 * TILE || p.y > (ty1 + 1) * TILE) continue
+    const hop = p.moving && Math.floor(t / WALK_FRAME_MS) % 2 ? 1 : 0
+    tall.push({ key: a.base + 0.001 + (p.y + TILE) / 1e5, draw: () => {
+      rect(ctx, p.x + 3, p.y + TILE - 2, 10, 2, C.groundShadow)
+      drawSprite(ctx, animalSprite(a.kind), p.x, p.y - hop, 1, p.flip ? { flipX: true } : undefined)
+    } })
   }
   // 기준선 순으로 그린다(이동기 바로 아래 칸의 나무처럼 훑은 순서와 깊이가 다른 경우)
   // 같은 지역 친구: 발 기준선으로 나무·탑과 함께 깊이를 맞춘다. 같은 높이면 친구가 먼저(내 캐릭터가 위)
@@ -1618,8 +1628,25 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   }
 }
 
-/** 농장 바닥: 갈린 이랑 흙과 그 위 작물(단계 그림). 캐릭터보다 먼저 */
+const FARM_C = { stake: '#8b5a2b', stakeTop: '#3b2a1e', rope: '#efe0b0' }
+
+/** 공사 예정지 테두리: 네 모서리 말뚝과 그 사이 점선 줄(못 걷는 자리를 풀밭과 구분) */
+function drawFootprint(ctx: CanvasRenderingContext2D, r: Rect): void {
+  const x0 = r.tx * TILE + 2
+  const y0 = r.ty * TILE + 3
+  const x1 = (r.tx + r.w) * TILE - 4
+  const y1 = (r.ty + r.h) * TILE - 4
+  for (let x = x0 + 3; x < x1; x += 5) { rect(ctx, x, y0, 3, 1, FARM_C.rope); rect(ctx, x, y1, 3, 1, FARM_C.rope) }
+  for (let y = y0 + 3; y < y1; y += 5) { rect(ctx, x0, y, 1, 3, FARM_C.rope); rect(ctx, x1, y, 1, 3, FARM_C.rope) }
+  for (const [x, y] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]] as const) {
+    rect(ctx, x - 1, y - 2, 2, 5, FARM_C.stake)
+    rect(ctx, x - 1, y - 2, 2, 1, FARM_C.stakeTop)
+  }
+}
+
+/** 농장 바닥: 공사 예정지 테두리, 갈린 이랑 흙과 그 위 작물(단계 그림). 캐릭터보다 먼저 */
 function drawFarmGround(ctx: CanvasRenderingContext2D, f: FarmScene, tx0: number, ty0: number, tx1: number, ty1: number): void {
+  for (const r of f.footprints) if (rectInView(r, tx0, ty0, tx1, ty1)) drawFootprint(ctx, r)
   for (const r of f.soil) {
     if (!rectInView(r, tx0, ty0, tx1, ty1)) continue
     for (let ty = r.ty; ty < r.ty + r.h; ty++) for (let tx = r.tx; tx < r.tx + r.w; tx++) drawSprite(ctx, 'farm-soil', tx * TILE, ty * TILE, 1)
