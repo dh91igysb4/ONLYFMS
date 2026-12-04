@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { templateOf } from './floors.ts'
-import { MINE_DOOR_FRONT, arrival, castArea, digNote, dugToday, floorLabel, ladderDown, ladderUp } from './nav.ts'
+import { MINE_DOOR_FRONT, arrival, castArea, digNote, dugToday, floorLabel, floorHeader, ladderDown, ladderUp } from './nav.ts'
 import { newMine } from './state.ts'
 
 describe('광산 화면 도우미', () => {
@@ -37,5 +37,9 @@ describe('광산 화면 도우미', () => {
   it('캐기 알림', () => {
     expect(digNote({ mat: 'iron', n: 3 })).toBe('철 +3')
     expect(digNote({ gem: 'amethyst' })).toBe('자수정!')
+  })
+  it('머리글 층 이름: 광산 층에서만', () => {
+    expect(floorHeader('mine', 12)).toBe('광산 12층')
+    expect(floorHeader('cave', 12)).toBeNull()
   })
 })

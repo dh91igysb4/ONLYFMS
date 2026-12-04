@@ -49,3 +49,8 @@ export function dugToday(mine: MineState | null | undefined, now: number): reado
 export function digNote(got: { mat: keyof Mats; n: number } | { gem: GemId }): string {
   return 'gem' in got ? `${GEMS[got.gem].name}!` : `${MAT_LABEL[got.mat]} +${got.n}`
 }
+
+/** 화면 위 머리글의 층 이름: 광산 층 맵에 있을 때만 "광산 n층", 아니면 null */
+export function floorHeader(mapId: AreaId, floor: number): string | null {
+  return mapId === 'mine' ? floorLabel(floor) : null
+}

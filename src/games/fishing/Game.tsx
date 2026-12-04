@@ -18,7 +18,7 @@ import type { DecoId, DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
 import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, mineOn, type BaitKind } from './research.ts'
 import { MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
-import { MINE_DOOR_FRONT, arrival, castArea, digNote, dugToday, floorLabel, ladderDown, ladderUp } from './mine/nav.ts'
+import { MINE_DOOR_FRONT, arrival, castArea, digNote, dugToday, floorHeader, floorLabel, ladderDown, ladderUp } from './mine/nav.ts'
 import type { GemId } from './mine/data.ts'
 import type { Mats } from './isleEcon.ts'
 import { FarmBedPanel, FarmBinPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage, withObject } from './FarmPanels.tsx'
@@ -282,6 +282,8 @@ const gold = (n: number) => `${n.toLocaleString('ko-KR')} JWD`
 const SILENT_CODES = new Set(['network', 'no_pending'])
 
 const RETRY = '다시 시도해 주세요'
+/** 보석 판매 금액이 서버와 어긋났다(보석 개수가 바뀜) */
+const GEMS_CHANGED = '보석이 바뀌었어요. 다시 확인해 주세요'
 // 낚시 로직의 오류 코드 문구. 플랫폼 공통 문구(MESSAGES)에 넣지 않고 여기서만 쓴다.
 /** need_rod: 낚싯대 요구가 있는 해금(난파선 앞바다)의 가장 낮은 단계 이름으로 만든다("백골 낚싯대 이상이 있어야 해요") */
 const NEED_ROD_TIER = Math.min(...Object.values(UNLOCKS).flatMap((u) => (u?.minRod ? [u.minRod] : [])), ...AREAS.flatMap((a) => (a.minRod ? [a.minRod] : [])))
@@ -526,8 +528,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const [busy, setBusy] = useState(false)
   const [phase, setPhaseState] = useState<Phase>('idle')
   const [menu, setMenuState] = useState<Menu | null>(null)
-  /** 광산에 있을 때 지금 층(층 고르기 창이 지금 층을 뺀다). rt.floor와 같이 바뀐다 */
-  const [mineFloor, setMineFloor] = useState(1)
+  /** 화면 위 머리글의 층 이름("광산 n층"). 광산 층 맵에 있을 때만, 맵을 바꿀 때마다 stepTransition이 고친다 */
+  const [floorTitle, setFloorTitle] = useState<string | null>(null)
   /** 다음 투척에 쓸 미끼(경제 P1). 미끼가 다 떨어지면 비운다. 투척 함수가 최신 값을 읽게 ref도 둔다 */
   const [castBait, setCastBaitState] = useState<CastBait | null>(null)
   const castBaitRef = useRef<CastBait | null>(null)
@@ -1384,7 +1386,11 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const res = await act<{ pay: number }>({ type: 'mineSellGems', items, seen })
       if (alive.current && res.result) flashInfo(`보석을 팔았어요 (+${gold(res.result.pay)})`, TIDE_NOTICE_MS)
     } catch (e) {
-      if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
+      if (!alive.current) return
+      const code = codeOf(e)
+      // 화면의 보석 개수가 낡았다(다른 창에서 팔았거나 캤다): 서버 상태를 다시 받아 창이 새 개수로 그리게 한다
+      if (code === 'price_mismatch' || code === 'not_enough_gems') await reload()
+      if (alive.current) setNotice({ kind: 'error', text: code === 'price_mismatch' ? GEMS_CHANGED : fishingMessage(code) })
     }
   }
   async function craftTool(tool: ToolId, tier: number, price: number) {
@@ -1509,10 +1515,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         rt.drill = null
       }
       rt.map = next
-      if (next.id === 'mine') {
-        rt.floor = tr.floor ?? 1
-        setMineFloor(rt.floor)
-      }
+      if (next.id === 'mine') rt.floor = tr.floor ?? 1
+      setFloorTitle(floorHeader(next.id, rt.floor))
       syncOwnIsle()
       if (changed) enteredMap(next)
       rt.player = { pos: { x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }, facing, moving: false, walkMs: 0 }
@@ -2517,7 +2521,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                 <MineRepairPanel wood={view.isle?.mats.wood ?? 0} hasIsle={!!view.isle} busy={busy} onRepair={() => void repairMine()} />
               )}
               {menu === 'mineFloor' && view.mine && (
-                <MineFloorPanel deepest={view.mine.deepest} here={rt.map.id === 'mine' ? mineFloor : 'door'} busy={busy} onGo={liftTo} />
+                <MineFloorPanel deepest={view.mine.deepest} here={rt.map.id === 'mine' ? rt.floor : 'door'} busy={busy} onGo={liftTo} />
               )}
               {menu === 'farmBed' && view.farm && (
                 <FarmBedPanel key={farmBed} farm={view.farm} bed={farmBed} now={serverNow} gold={view.gold} busy={busy} onHarvest={harvestBed} onPlant={plantBed} />
@@ -2628,6 +2632,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           </div>
         )}
         <span className="fish-bag-count">
+          {/* 광산 층 이름: 폰에서는 게임 위 줄이 숨겨지므로 늘 보이는 아래 줄에 둔다 */}
+          {floorTitle && <><strong className="fish-floor">{floorTitle}</strong>{' · '}</>}
           가방 <strong>{view.bag.length}/{bagSize(view.bagTier)}</strong>
         </span>
         <div className="fish-menu">
