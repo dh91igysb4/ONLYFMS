@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { SPRITES, drawSprite, drawSpriteData } from './sprites.ts'
 import { decodeOutfit, playerSprites } from './outfit.ts'
-import { ROCK_SPRITE, drawWorld, hudLayout, hudSide, releaseSceneCache, type Box, type Phase, type WorldScene } from './scene.ts'
+import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, drawWorld, hudLayout, hudSide, releaseSceneCache, type Box, type Phase, type WorldScene } from './scene.ts'
 import type { BarParams } from './minigame.ts'
 import { TILE, castTarget, defineMap, pierEnd, type Facing, type Opened, type Vec } from './map.ts'
 import { DEFAULT_AREAS, type AreaId } from './data.ts'
-import { VILLAGE } from './maps/village.ts'
+import { STATUE_TILE, VAULT_FRONT, VAULT_TILES, VILLAGE } from './maps/village.ts'
+import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { CAVE } from './maps/cave.ts'
 import { mineMap } from './mine/floors.ts'
 import { HALL } from './maps/hall.ts'
@@ -1746,5 +1747,90 @@ describe('광산 그림', () => {
     const open = drawMap(CAVE, { mineOpen: true })
     expect(open.has('mine-door-open')).toBe(true)
     expect(open.has('mine-door-broken')).toBe(false)
+  })
+})
+
+describe('마을 등대(금고)와 후원자 동상', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
+  })
+  const size = { w: 195, h: 280 }
+  const me = player(tileCentre(VAULT_FRONT.tx, VAULT_FRONT.ty), 'up')
+  /** 등대 앞에서 그린다. drawSpriteData 호출(캐릭터 그리기)을 함께 적는다 */
+  function drawVillage(extra: Partial<WorldScene> = {}) {
+    const ctx = new RecordingCtx()
+    const data: unknown[] = []
+    vi.mocked(drawSpriteData).mockImplementation((c, sp, x, y, scale, opts) => {
+      if (c === asCtx(ctx)) data.push(sp)
+      realSprites.drawSpriteData(c, sp, x, y, scale, opts)
+    })
+    const s = scene('idle', me, size, extra)
+    drawWorld(asCtx(ctx), s, size)
+    return { ctx, data, s }
+  }
+  const avatar = JSON.stringify(DEFAULT_OUTFIT)
+
+  test('단계마다 등대 그림이 있고 범위 밖은 가까운 값', () => {
+    for (let s = 0; s <= 5; s++) expect(SPRITES[LIGHTHOUSE_SPRITE(s)], `${s}`).toBeDefined()
+    expect(new Set([0, 1, 2, 3, 4, 5].map(LIGHTHOUSE_SPRITE)).size).toBe(6)
+    expect(LIGHTHOUSE_SPRITE(-1)).toBe(LIGHTHOUSE_SPRITE(0))
+    expect(LIGHTHOUSE_SPRITE(9)).toBe(LIGHTHOUSE_SPRITE(5))
+    expect(LIGHTHOUSE_SPRITE(Number.NaN)).toBe(LIGHTHOUSE_SPRITE(0))
+    expect(LIGHTHOUSE_SPRITE(2.7)).toBe(LIGHTHOUSE_SPRITE(2))
+  })
+
+  test('등대 그림은 3칸 폭 안, 터 위로 6칸까지, 단계가 오를수록 낮아지지 않는다', () => {
+    let prev = 0
+    for (let s = 0; s <= 5; s++) {
+      const sp = SPRITES[LIGHTHOUSE_SPRITE(s)]
+      expect(sp.w, `${s}`).toBe(3 * TILE)
+      expect(sp.h, `${s}`).toBeGreaterThanOrEqual(3 * TILE)
+      expect(sp.h, `${s}`).toBeLessThanOrEqual(9 * TILE)
+      expect(sp.h, `${s}`).toBeGreaterThanOrEqual(prev)
+      prev = sp.h
+    }
+    expect(SPRITES[LIGHTHOUSE_SPRITE(5)].h).toBeGreaterThan(SPRITES[LIGHTHOUSE_SPRITE(0)].h)
+    expect(SPRITES['statue-plinth'].w).toBe(TILE)
+  })
+
+  test('금고 값이 없으면 0단계와 빈 받침대를 그린다', () => {
+    const { ctx, data, s } = drawVillage()
+    const lh = ctx.sprites.filter((x) => x.name.startsWith('lighthouse-'))
+    expect(lh.map((x) => x.name)).toEqual(['lighthouse-0'])
+    // 등대 그림 아래 끝이 터(3×3칸) 아래 끝에 맞는다
+    expect(lh[0].x).toBe(VAULT_TILES.tx * TILE - s.camera.x)
+    expect(lh[0].y + SPRITES['lighthouse-0'].h).toBe((VAULT_TILES.ty + VAULT_TILES.h) * TILE - s.camera.y)
+    expect(ctx.sprites.filter((x) => x.name === 'statue-plinth')).toHaveLength(1)
+    expect(data).toHaveLength(0)
+    expect(ctx.texts).toHaveLength(0)
+  })
+
+  test('1위가 있으면 받침대에 캐릭터와 이름', () => {
+    const { ctx, data, s } = drawVillage({ vault: { stage: 2, top: { handle: '가', avatar } } })
+    expect(ctx.sprites.filter((x) => x.name.startsWith('lighthouse-')).map((x) => x.name)).toEqual(['lighthouse-2'])
+    expect(data).toEqual([playerSprites(decodeOutfit(avatar))['player-idle-down']])
+    expect(ctx.texts.map((t) => t.text)).toEqual(['가'])
+    // 명판은 받침대 칸 가운데 아래쪽
+    const t = ctx.texts[0]
+    expect(t.x).toBe(STATUE_TILE.tx * TILE + TILE / 2 - s.camera.x)
+    expect(t.y).toBeGreaterThan(STATUE_TILE.ty * TILE - s.camera.y - TILE)
+  })
+
+  test('아바타가 없으면 명판만, top이 null이면 빈 받침대', () => {
+    const named = drawVillage({ vault: { stage: 5, top: { handle: '나', avatar: null } } })
+    expect(named.ctx.sprites.some((x) => x.name === 'lighthouse-5')).toBe(true)
+    expect(named.data).toHaveLength(0)
+    expect(named.ctx.texts.map((t) => t.text)).toEqual(['나'])
+    const empty = drawVillage({ vault: { stage: 3, top: null } })
+    expect(empty.ctx.sprites.some((x) => x.name === 'lighthouse-3')).toBe(true)
+    expect(empty.data).toHaveLength(0)
+    expect(empty.ctx.texts).toHaveLength(0)
+  })
+
+  test('마을이 아닌 맵에는 등대를 그리지 않는다', () => {
+    const ctx = new RecordingCtx()
+    const p = player(tileCentre(5, 5))
+    drawWorld(asCtx(ctx), { ...scene('idle', p, size, { vault: { stage: 5, top: { handle: '가', avatar } } }), map: CAVE, camera: cameraFor(CAVE, p.pos, size) }, size)
+    expect(ctx.sprites.some((x) => x.name.startsWith('lighthouse-') || x.name === 'statue-plinth')).toBe(false)
   })
 })

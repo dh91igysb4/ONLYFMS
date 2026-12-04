@@ -2,7 +2,10 @@
 // 좌표: 월드 픽셀(맵 왼쪽 위 = 0,0), 화면 = 월드 - camera. 캐릭터 pos는 발 중앙.
 // 캔버스는 CSS로 정수 배 확대하고 image-rendering: pixelated, ctx.imageSmoothingEnabled = false.
 // 그리기는 fillRect만 쓴다(정적 레이어 캐시를 화면에 옮길 때만 drawImage). HUD 시계 글자도 픽셀 숫자 스프라이트다.
+// 예외 하나: 마을 후원자 동상 명판의 이름(사람마다 달라 스프라이트로 못 만든다)은 픽셀 글꼴 fillText로 쓴다.
 // 캔버스 내부 색은 theme 토큰 규칙의 승인된 예외(설계 §5)다.
+import { STATUE_TILE, VAULT_TILES } from './maps/village.ts'
+import { LIGHTHOUSE_STAGES, PLINTH_TOP } from './lighthouseArt.ts'
 import { HALL2_GALLERY_RIGHT, HALL2_PEDESTALS, HALL2_THEME_FLOOR, HALL2_WINGS } from './maps/hall2.ts'
 import type { FacilityId } from './facility.ts'
 import type { RockKind } from './mine/data.ts'
@@ -68,6 +71,17 @@ export type WorldScene = {
   farm?: FarmScene
   /** 동굴(cave) 맵의 갱도 입구 상태: true면 보수해 열린 입구, 아니면 무너진 입구 */
   mineOpen?: boolean
+  /** 마을 금고(마을 맵에서만 그린다): 등대 단계(0~5)와 동상에 세울 기여 1위(이름·프로필 캐릭터 값). 없으면 0단계·빈 받침대 */
+  vault?: SceneVault
+}
+
+/** 장면에 넘기는 금고 값(플랫폼 VaultView에서 단계와 1위의 이름·캐릭터만) */
+export type SceneVault = { stage: number; top: { handle: string; avatar: string | null } | null }
+
+/** 등대 단계 그림 이름. 0~5 밖은 가까운 단계, 소수는 버림, 숫자가 아니면 0단계 */
+export function LIGHTHOUSE_SPRITE(stage: number): string {
+  const s = Number.isFinite(stage) ? Math.min(LIGHTHOUSE_STAGES - 1, Math.max(0, Math.floor(stage))) : 0
+  return `lighthouse-${s}`
 }
 
 /** 바위 칸 종류별 그림(내 섬 자원 바위·광산 바위 공용) */
@@ -1291,6 +1305,57 @@ function drawTeleporter(ctx: CanvasRenderingContext2D, s: WorldScene, r: Rect, k
   if (s.teleporterOn) drawSprite(ctx, `teleporter-glow-${k}`, x, y, 1)
 }
 
+const STATUE_C = { plate: '#4a2e1a', plateEdge: '#1a0f08', ink: '#fff3d0' }
+const PLATE_FONT = "11px Galmuri11, 'Pretendard Variable', sans-serif"
+/** 명판 폭(px): 글자 수로 어림한다(넓은 글자 11, 좁은 글자 6) — measureText 없이 정수로 */
+function plateWidth(text: string): number {
+  let w = 6
+  for (const ch of text) w += (ch.codePointAt(0) ?? 0) >= 0x1100 ? 11 : 6
+  return Math.min(48, Math.max(16, w))
+}
+
+/** 등대와 동상을 깊이 목록에 넣는다(마을 맵 전용, 그림은 lighthouseArt.ts) */
+function pushVault(ctx: CanvasRenderingContext2D, s: WorldScene, tall: { key: number; draw: () => void }[], tx0: number, ty0: number, tx1: number, ty1: number): void {
+  const name = LIGHTHOUSE_SPRITE(s.vault?.stage ?? 0)
+  const lh = SPRITES[name]
+  const bottom = (VAULT_TILES.ty + VAULT_TILES.h) * TILE
+  const rows = Math.ceil(lh.h / TILE)
+  if (rectInView({ tx: VAULT_TILES.tx, ty: VAULT_TILES.ty + VAULT_TILES.h - rows, w: VAULT_TILES.w, h: rows }, tx0, ty0, tx1, ty1)) {
+    tall.push({ key: bottom, draw: () => drawSprite(ctx, name, VAULT_TILES.tx * TILE, bottom - lh.h, 1) })
+  }
+  // 받침대는 칸 위로 솟고 위에 캐릭터(24줄)가 서며, 명판은 양옆으로 넘칠 수 있다
+  if (!rectInView({ tx: STATUE_TILE.tx - 1, ty: STATUE_TILE.ty - 3, w: 3, h: 4 }, tx0, ty0, tx1, ty1)) return
+  const top = s.vault?.top ?? null
+  tall.push({ key: (STATUE_TILE.ty + 1) * TILE, draw: () => drawStatue(ctx, top) })
+}
+
+/** 받침대(칸 아래 끝에 맞춤), 그 위 1위 캐릭터(프로필 캐릭터 값을 친구 캐릭터와 같은 합성으로), 앞 명판에 이름 */
+function drawStatue(ctx: CanvasRenderingContext2D, top: SceneVault['top']): void {
+  const x = STATUE_TILE.tx * TILE
+  const y0 = STATUE_TILE.ty * TILE
+  const plinth = SPRITES['statue-plinth']
+  const py = y0 + TILE - plinth.h
+  drawSprite(ctx, 'statue-plinth', x, py, 1)
+  if (!top) return
+  if (top.avatar !== null) {
+    const figure = playerSprites(decodeOutfit(top.avatar))['player-idle-down']
+    // 그림 맨 아래 줄(장화 밑)이 받침대 윗면에 닿는다
+    if (figure) drawSpriteData(ctx, figure, x + (TILE - PLAYER_W) / 2, py + PLINTH_TOP + 1 - PLAYER_H, 1)
+  }
+  const cx = x + TILE / 2
+  const w = plateWidth(top.handle)
+  const left = cx - Math.floor(w / 2)
+  rect(ctx, left, y0 + 1, w, 13, STATUE_C.plateEdge)
+  rect(ctx, left + 1, y0 + 2, w - 2, 11, STATUE_C.plate)
+  ctx.save()
+  ctx.font = PLATE_FONT
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = STATUE_C.ink
+  ctx.fillText(top.handle, cx, y0 + 2, w - 4)
+  ctx.restore()
+}
+
 /** 월드 좌표로 그리는 움직이는 것들 */
 const FAME_C = { gold: '#c9a54a', goldDark: '#8a6d2a', board: '#7a5232', boardLight: '#a8774a', glass: '#d8e7ee', face: '#9aa3ab', plate: '#e9e2cf' }
 const faceCache = new Map<string, Sprite>()
@@ -1609,6 +1674,8 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   if (tp && rectInView({ ...tp.tiles, ty: tp.tiles.ty - 1, h: tp.tiles.h + 1 }, tx0, ty0, tx1, ty1)) {
     tall.push({ key: (tp.tiles.ty + tp.tiles.h) * TILE, draw: () => drawTeleporter(ctx, s, tp.tiles, waterFrame(t)) })
   }
+  // 마을 등대(터 3×3칸 아래 끝이 기준선)와 후원자 동상(받침대 칸 아래 끝이 기준선). 캐릭터는 두 곳에 설 수 없다
+  if (s.map.id === 'village') pushVault(ctx, s, tall, tx0, ty0, tx1, ty1)
   // 농장의 서 있는 물건(표지판·건물·출하함·창고): 그림 아래 끝이 기준선
   for (const p of s.farm?.props ?? []) {
     const sp = SPRITES[p.sprite]

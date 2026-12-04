@@ -22,6 +22,8 @@ export type TileKind = 'water' | 'sand' | 'grass' | 'path' | 'pier' | 'tree' | '
   | 'bench'
   // 내 섬 D: 막는 바깥 꾸미기(못 걷는 칸, 풀밭 위에 물건 그림)
   | 'deco'
+  // 마을 금고: 등대 터·동상 받침대(못 걷는 칸, 모래 위. 등대·동상 그림은 장면의 월드 레이어가 덧그린다)
+  | 'monument'
 export type Facing = 'up' | 'down' | 'left' | 'right'
 export type Vec = { x: number; y: number } // 월드 픽셀. 캐릭터 pos는 발 중앙
 
@@ -72,6 +74,7 @@ export const TILE_CHARS: Readonly<Record<string, TileKind>> = {
   Y: 'wall', // 실내 벽·가구
   j: 'bench', // 내 섬 작업대
   x: 'deco', // 내 섬 바깥 꾸미기(막는 것)
+  V: 'monument', // 마을 등대 터·동상 받침대(막는 것)
 }
 
 const WALKABLE: ReadonlySet<TileKind> = new Set<TileKind>(['sand', 'grass', 'path', 'pier', 'flower', 'bridge', 'cave-floor', 'cave-mouth', 'dock', 'boardwalk', 'snow', 'deck', 'floor', 'door'])
@@ -164,6 +167,8 @@ export type FixtureAct =
   | { kind: 'mineDoor' }
   | { kind: 'ladder'; dir: 'up' | 'down' }
   | { kind: 'mineLift' }
+  // 마을 등대(maps/village.ts VAULT_FRONT): 마을 금고 패널. 금고 값·기부는 플랫폼 RPC, 여는 자리만 게임이 정한다
+  | { kind: 'vault' }
 /** front 칸에 서서 front.facing을 보면 act */
 export type Fixture = { front: TileFacing; act: FixtureAct }
 /**

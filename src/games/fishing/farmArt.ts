@@ -352,7 +352,7 @@ const STORAGE_ART = art({ k: '#3b2a1e', r: '#b8433a', R: '#8a2f28', h: '#d86a5a'
 
 
 // ── 설비·우리 그림: 글자 격자에 칠하는 작은 붓 ──
-type Brush = {
+export type Brush = {
   /** 사각형 채우기 */
   fill: (x: number, y: number, w: number, h: number, c: string) => Brush
   /** 사각형 테두리 */
@@ -365,7 +365,8 @@ type Brush = {
   dots: (pts: readonly (readonly [number, number])[], c: string) => Brush
   done: () => string[]
 }
-function paint(w: number, h: number): Brush {
+/** 작은 붓: w×h 투명 칸에 그리고 done()으로 행 문자열을 낸다(마을 등대 그림 lighthouseArt.ts도 쓴다) */
+export function paint(w: number, h: number): Brush {
   const g = Array.from({ length: h }, () => Array<string>(w).fill('.'))
   const put = (x: number, y: number, c: string) => { if (x >= 0 && y >= 0 && x < w && y < h) g[y][x] = c }
   const b: Brush = {
