@@ -1246,7 +1246,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       return true
     } catch (e) {
       const code = codeOf(e)
-      // 판매 금액이 어긋났으면 화면의 하루 충전량(my_wallet daily_charge)이 낡았을 수 있다: 다시 읽는다
+      // 판매 금액이 어긋났으면 화면의 밸리 투자액(my_wallet econ_invest)이 낡았을 수 있다: 다시 읽는다
       if (payload.type === 'farmSell' && code === 'price_mismatch') void refreshWallet()
       if (alive.current) setNotice({ kind: 'error', text: farmError(code) })
       return false
