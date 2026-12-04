@@ -210,6 +210,7 @@ export function farmMarginCap(econRate: number): number {
 export const FEE_MAX = REF * 2 // 41,000
 
 /** 마을 금고 단계: [누계 문턱, 충전량 바닥]. SQL 사본 _economy()->'vault_stages' (설계 village-vault) */
+// DB 제약 vault_stage_range가 단계 0..5만 허용한다. 단계를 더하려면 그 제약을 넓히는 마이그레이션이 필요하다
 export const VAULT_STAGES: readonly (readonly [need: number, floor: number])[] = [
   [600_000, 15_000],
   [1_800_000, 25_000],

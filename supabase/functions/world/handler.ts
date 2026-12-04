@@ -204,16 +204,19 @@ async function run(
   const avatarBefore = logic.avatar && !dirty && created.length === 0 ? logic.avatar(state) : null
 
   // 하루 충전량(econRate): 지갑 게임 행동에만, 세이브·지갑을 잠근 뒤 같은 트랜잭션에서 읽는다
+  // 같은 자리에서 마을 금고 바닥(_econ_rate_of)과 내 직접 기부 누계(donated)도 읽는다
   let econRate: number | undefined
+  let donated: number | undefined
   if (isAct && wallet) {
-    const [e] = await tx<{ r: string }[]>`select public._econ_rate(public._econ_invest(${uid}::uuid))::text as r`
+    const [e] = await tx<{ r: string; d: string }[]>`select public._econ_rate_of(${uid}::uuid)::text as r, public._vault_given(${uid}::uuid)::text as d`
     econRate = Number(e.r)
+    donated = Number(e.d)
   }
 
   let result: unknown = null
   let capped: { asked: number; got: number } | null = null
   if (isAct) {
-    const r = logic.apply(state, payload, wallet ? { now, rng: deps.rng, gold, econRate } : { now, rng: deps.rng, gold: 0 })
+    const r = logic.apply(state, payload, wallet ? { now, rng: deps.rng, gold, econRate, donated } : { now, rng: deps.rng, gold: 0 })
     if ('error' in r) {
       // 지갑 게임: 이전(migrate·지갑 이전)이 있었으면 그것만은 저장한다. 지갑 이전이 커밋된 채 세이브가 옛 버전으로
       // 남지 않게(설계 §6). 지갑이 없는 게임은 지금처럼 아무것도 저장하지 않는다

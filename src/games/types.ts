@@ -180,7 +180,7 @@ export type DuelModule = { manifest: Manifest; logic: DuelLogic<any, any, any> }
 // ctx.gold는 0, 응답에 최상위 gold가 없다(지갑 이전 전의 게임이 그대로 동작하게).
 
 /** 서버가 넘기는 시각(밀리초), 난수 함수, 지갑 잔액(잠근 뒤 읽은 값. `wallet`이 없는 게임은 0) */
-export type WorldCtx = { now: number; rng: () => number; gold: number; econRate?: number }
+export type WorldCtx = { now: number; rng: () => number; gold: number; econRate?: number; donated?: number }
 
 /** 게임이 남기는 기록 하나. key는 manifest.records의 key와 맞는다 */
 export type WorldRecord = { key: string; value: number; detail?: string }
