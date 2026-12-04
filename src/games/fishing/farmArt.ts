@@ -2,7 +2,7 @@
 // 갈린 흙(16×16), 작물 8종 × 4단계(씨앗·새싹·자람·다 자람, 16×16, 흙 위에 얹는다), 공사 예정지 표지판(16×16),
 // 출하함(16×16), 창고(32×32, 2×2칸), 설비 5곳(32×32), 우리 3곳(64×48, 4×3칸), 닭·소·돼지(16×16).
 // farmScene이 농장 상태로 그릴 자리를 정하고 장면(scene.ts)이 덧그린다. 설비·우리 그림은 아래 작은 붓(paint)으로 짠다.
-import { ANIMALS, type AnimalId, type CropId, type FacilityId } from './farm/data.ts'
+import { ANIMALS, MACHINES, type AnimalId, type CropId, type FacilityId } from './farm/data.ts'
 import { FARM_BEDS, FARM_BIN, FARM_SITE_IDS, FARM_SITES, FARM_STORAGE, farmBeds, farmCropCells, type FarmCropCell } from './maps/farm.ts'
 import type { FarmState } from './farm/state.ts'
 
@@ -553,6 +553,22 @@ const PIG_ART = art({ k: '#2a2135', p: '#f2a7b0', P: '#d9808c' }, [
   '................',
 ])
 
+/** 설비 위 "다 됨" 말풍선(12×12): 흰 말풍선 안 김 나는 그릇 */
+const DONE_ART = art({ k: '#2a2135', w: '#fffaf0', b: '#d8483a', B: '#a8322a', e: '#9aa0a6' }, [
+  '.kkkkkkkkkk.',
+  'kwwwwwwwwwwk',
+  'kwwwewewwwwk',
+  'kwwwwewewwwk',
+  'kwwwewewwwwk',
+  'kwbbbbbbbbwk',
+  'kwBbbbbbbBwk',
+  'kwwBBBBBBwwk',
+  'kwwwwwwwwwwk',
+  '.kkkkwwkkkk.',
+  '.....kwk....',
+  '......k.....',
+])
+
 /** 시설 그림 이름: farm-<시설> (밭 확장은 그림 없음) */
 export const facilitySprite = (id: FacilityId): string => `farm-${id}`
 /** 가축 그림 이름: animal-<종> */
@@ -578,6 +594,7 @@ export const FARM_ART: Readonly<Record<string, Art>> = {
   'farm-sign': FARM_SIGN,
   'farm-bin': BIN_ART,
   'farm-storage': STORAGE_ART,
+  'farm-done': DONE_ART,
   ...Object.fromEntries(Object.entries(FACILITY_ART).map(([id, a]) => [facilitySprite(id as FacilityId), a] as const)),
   ...Object.fromEntries(Object.entries(ANIMAL_ART).map(([k, a]) => [animalSprite(k as AnimalId), a] as const)),
   ...Object.fromEntries(CROP_IDS.flatMap((c) => stages(c).map((a, i) => [cropSprite(c, i as 0 | 1 | 2 | 3), a] as const))),
@@ -591,13 +608,16 @@ type TileRect = { tx: number; ty: number; w: number; h: number }
 export type PixelBox = { x0: number; y0: number; x1: number; y1: number }
 /** 우리 안 한 마리: 움직이는 범위와 깊이 기준선(우리 아래 끝, 월드 픽셀) */
 export type FarmAnimal = { id: number; kind: AnimalId; box: PixelBox; base: number }
-/** 농장 장면: 갈린 이랑, 심은 칸, 공사 예정지 테두리(말뚝·줄), 서 있는 물건(표지판·건물·출하함·창고, 왼쪽 위 칸 기준), 가축 */
+/** 지은 설비의 상태: done = 꺼낼 작업이 있음(말풍선), busy = 도는 작업만 있음(김). 빈 설비는 넣지 않는다 */
+export type FarmMachine = { id: FacilityId; tx: number; ty: number; w: number; state: 'busy' | 'done' }
+/** 농장 장면: 갈린 이랑, 심은 칸, 공사 예정지 테두리(말뚝·줄), 서 있는 물건(표지판·건물·출하함·창고, 왼쪽 위 칸 기준), 가축, 설비 상태 */
 export type FarmScene = {
   soil: readonly TileRect[]
   crops: readonly FarmCropCell[]
   footprints: readonly TileRect[]
   props: readonly { sprite: string; tx: number; ty: number }[]
   animals: readonly FarmAnimal[]
+  machines: readonly FarmMachine[]
 }
 
 const TILE_PX = 16
@@ -607,7 +627,7 @@ const YARD = { left: 4, top: 18, right: 4, bottom: 4, size: 16, overlap: 6 }
 /** 아직 안 간 이랑과 안 지은 시설 자리에는 공사 예정지 표지판(자리 아래 줄 가운데 왼쪽) */
 const signAt = (r: TileRect) => ({ sprite: 'farm-sign', tx: r.tx + Math.floor((r.w - 1) / 2), ty: r.ty + r.h - 1 })
 
-export function farmScene(farm: Pick<FarmState, 'plots' | 'built' | 'animals'>, now: number): FarmScene {
+export function farmScene(farm: Pick<FarmState, 'plots' | 'built' | 'animals'> & Partial<Pick<FarmState, 'queues'>>, now: number): FarmScene {
   const beds = farmBeds(farm)
   const unbuilt = FARM_SITE_IDS.filter((id) => !farm.built.includes(id))
   const built = FARM_SITE_IDS.filter((id) => farm.built.includes(id))
@@ -633,6 +653,12 @@ export function farmScene(farm: Pick<FarmState, 'plots' | 'built' | 'animals'>, 
       base: (r.ty + r.h) * TILE_PX,
     }))
   }
+  const machines: FarmMachine[] = built.flatMap((id) => {
+    const jobs = MACHINES.includes(id) ? farm.queues?.[id] ?? [] : []
+    if (jobs.length === 0) return []
+    const r = FARM_SITES[id]
+    return [{ id, tx: r.tx, ty: r.ty, w: r.w, state: jobs.some((j) => j.doneAt <= now) ? 'done' as const : 'busy' as const }]
+  })
   return {
     soil: FARM_BEDS.slice(0, beds),
     crops: farmCropCells(farm, now),
@@ -645,6 +671,7 @@ export function farmScene(farm: Pick<FarmState, 'plots' | 'built' | 'animals'>, 
       { sprite: 'farm-storage', tx: FARM_STORAGE.tx, ty: FARM_STORAGE.ty },
     ],
     animals,
+    machines,
   }
 }
 

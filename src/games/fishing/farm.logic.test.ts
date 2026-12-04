@@ -209,6 +209,45 @@ describe('농장 가축 (v35, 플래그 켬)', () => {
   })
 })
 
+describe('농장 가공 설비 (v36, 플래그 켬)', () => {
+  beforeEach(() => {
+    h.on = true
+  })
+  const kitchen = (over: Partial<FarmState> = {}): State => ({ ...withIsle(), farm: { ...newFarm(), built: ['stove', 'mill'], ...over } })
+  const mach = (s: State, facility: string, load?: string[], c = ctx()) => logic.apply(s, { type: 'farmMachine', facility, ...(load ? { load } : {}) } as never, c)
+
+  it('넣기: gold -수수료, 결과에 got·fees, 작업 시각은 ctx.now', () => {
+    const r = ok(mach(kitchen({ stock: { potato: 3 } }), 'stove', ['soup']))
+    expect(r.gold).toBe(-200)
+    expect(r.result).toMatchObject({ got: {}, fees: 200 })
+    expect(r.state.farm!.queues.stove).toEqual([{ recipe: 'soup', startAt: NOW, doneAt: NOW + 40 * 60_000 }])
+  })
+  it('꺼내기만 하면 gold 없음', () => {
+    const s = kitchen({ queues: { stove: [{ recipe: 'soup', startAt: 0, doneAt: 1 }] } })
+    const r = ok(mach(s, 'stove'))
+    expect(r.gold).toBeUndefined()
+    expect(r.result).toMatchObject({ got: { soup: 1 }, fees: 0 })
+    expect(r.state.farm!.stock.soup).toBe(1)
+  })
+  it('거절은 에러 코드 그대로, 지갑 부족은 not_enough_gold', () => {
+    expect(err(mach(kitchen({ stock: { potato: 3 } }), 'stove', ['soup'], ctx(NOW, 199)))).toBe('not_enough_gold')
+    expect(err(mach(kitchen(), 'stove', ['soup']))).toBe('no_inputs')
+    expect(err(mach(kitchen(), 'coop'))).toBe('bad_facility')
+  })
+  it('가드: 플래그 꺼짐·섬 없음·농장 없음', () => {
+    expect(err(mach(withIsle(), 'stove'))).toBe('no_farm')
+    expect(err(mach(logic.init(), 'stove'))).toBe('no_isle')
+    h.on = false
+    expect(err(mach(kitchen(), 'stove'))).toBe('feature_off')
+  })
+  it('migrate: v35 세이브(설비 전)는 그대로 읽고, 대기열·사료도 왕복한다 (v36)', () => {
+    const v35 = { ...logic.init(), isle: newIsle('crescent'), farm: { ...newFarm(), built: ['stove', 'mill'] as const, stock: { radish: 3 } } }
+    expect(logic.migrate(JSON.parse(JSON.stringify(v35)), 35)).toEqual(v35)
+    const busy = { ...v35, farm: { ...v35.farm, feed: { chicken: 3 }, queues: { stove: [{ recipe: 'soup', startAt: 5, doneAt: 9 }, { recipe: 'pickle', startAt: 9, doneAt: 20 }] } } }
+    expect(logic.migrate(JSON.parse(JSON.stringify(busy)), 36)).toEqual(busy)
+  })
+})
+
 describe('농장 시설 짓기 seen 형식 (v34 후속)', () => {
   beforeEach(() => {
     h.on = true
@@ -223,7 +262,7 @@ describe('농장 시설 짓기 seen 형식 (v34 후속)', () => {
 
 describe('농장 migrate (v33)', () => {
   it('migrate: v32 세이브 → farm null, 저장된 농장은 migrateFarm으로 읽는다', () => {
-    expect(logic.version).toBe(35)
+    expect(logic.version).toBe(36)
     expect(logic.init().farm).toBeNull()
     expect(logic.migrate({ ...logic.init(), farm: undefined }, 32).farm).toBeNull()
     const saved = { ...newFarm(), stock: { radish: 3 } }

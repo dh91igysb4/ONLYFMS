@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-const cleanupAll = () => cleanup()
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { FarmBedPanel, FarmBinPanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage } from './FarmPanels.tsx'
+import { FarmBedPanel, FarmBinPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage } from './FarmPanels.tsx'
 import type { AnimalSlot } from './farm/state.ts'
 import { newFarm, type FarmState } from './farm/state.ts'
 import { sellQuote } from './farm/sell.ts'
@@ -119,10 +118,79 @@ describe('FarmBinPanel', () => {
   test('한도를 넘으면 안내, 창고가 비면 안내만', () => {
     const farm = farmWith({ stock: { pumpkin: 50 } })
     const { rerender } = render(<FarmBinPanel farm={farm} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)
-    expect(screen.getByText('한도를 넘은 작물은 씨앗값만 받아요')).toBeInTheDocument()
+    expect(screen.getByText('한도를 넘은 작물(요리 재료 포함)은 씨앗값만 쳐 줘요')).toBeInTheDocument()
     rerender(<FarmBinPanel farm={newFarm()} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)
     expect(screen.getByText('창고가 비었어요')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /전체 팔기/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('FarmBinPanel 요리', () => {
+  test('요리도 출하함 목록에 보이고, 판매 예상은 재료 작물 몫을 한도에서 뺀다', () => {
+    const rate = econRate(0)
+    const cap = Math.floor((rate * 30) / 100)
+    // 한도를 다 쓴 날: 감자수프 = 4,900 − 재료 감자 3개의 작물 몫
+    const farm = farmWith({ stock: { soup: 1 }, margin: { day: kstDate(NOW), used: cap } })
+    render(<FarmBinPanel farm={farm} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)
+    const pay = sellQuote(farm, { soup: 1 }, NOW, rate).pay
+    expect(pay).toBeLessThan(4900)
+    expect(screen.getByText('감자수프 1개')).toBeInTheDocument()
+    expect(screen.getByText('한도를 넘은 작물(요리 재료 포함)은 씨앗값만 쳐 줘요')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `감자수프 1개 팔기 ${pay.toLocaleString('ko-KR')} JWD` })).toBeInTheDocument()
+  })
+})
+
+describe('FarmMachinePanel', () => {
+  const stove = (over: Partial<FarmState> = {}) => farmWith({ built: ['stove'], ...over })
+  const job = (recipe: 'soup' | 'pickle' | 'chickenFeed', startAt: number, doneAt: number) => ({ recipe, startAt, doneAt })
+
+  test('대기열 2칸(품목·남은 시간·다 됨·빈 칸), 다 된 것 꺼내기 → onRun(설비, [])', () => {
+    const onRun = vi.fn()
+    const farm = stove({ queues: { stove: [job('soup', NOW - 40 * MIN, NOW - 1), job('pickle', NOW - 1, NOW + 25 * MIN - 1)] } })
+    render(<FarmMachinePanel farm={farm} facility="stove" now={now} gold={0} busy={false} onRun={onRun} />)
+    const q = screen.getByRole('list', { name: '대기열' })
+    expect(within(q).getByText('칸 1 감자수프')).toBeInTheDocument()
+    expect(within(q).getByText('다 됨')).toBeInTheDocument()
+    expect(within(q).getByText('칸 2 무 피클')).toBeInTheDocument()
+    expect(within(q).getByText('25분')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '다 된 것 꺼내기 (1개)' }))
+    expect(onRun).toHaveBeenCalledWith('stove', [])
+    cleanup()
+    render(<FarmMachinePanel farm={stove()} facility="stove" now={now} gold={0} busy={false} onRun={onRun} />)
+    expect(within(screen.getByRole('list', { name: '대기열' })).getAllByText(/빈 칸/)).toHaveLength(2)
+    expect(screen.getByRole('button', { name: '다 된 것 꺼내기 (0개)' })).toBeDisabled()
+  })
+
+  test('품목 목록: 재료(가진 것)·시간·수수료·판매가, 넣기 → onRun(설비, [품목]). 재료가 없으면 꺼짐', () => {
+    const onRun = vi.fn()
+    render(<FarmMachinePanel farm={stove({ stock: { potato: 3, radish: 1 } })} facility="stove" now={now} gold={1000} busy={false} onRun={onRun} />)
+    const list = screen.getByRole('list', { name: '품목' })
+    expect(within(list).getByText('감자 3 (가진 것 3) · 40분 · 수수료 200 JWD · 판매가 4,900 JWD')).toBeInTheDocument()
+    expect(within(list).getAllByRole('button')).toHaveLength(4)
+    expect(screen.getByRole('button', { name: '무 피클 넣기' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '당근양파스튜 넣기' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: '감자수프 넣기' }))
+    expect(onRun).toHaveBeenCalledWith('stove', ['soup'])
+  })
+
+  test('빈 칸이 없으면 넣기가 모두 꺼지고 "빈 칸이 없어요", 다 된 칸은 꺼내며 비므로 넣을 수 있다', () => {
+    const busyQ = { stove: [job('soup', NOW, NOW + 40 * MIN), job('soup', NOW + 40 * MIN, NOW + 80 * MIN)] }
+    const { rerender } = render(<FarmMachinePanel farm={stove({ stock: { potato: 9 }, queues: busyQ })} facility="stove" now={now} gold={9999} busy={false} onRun={vi.fn()} />)
+    expect(screen.getByRole('button', { name: '감자수프 넣기' })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('빈 칸이 없어요')
+    const oneDone = { stove: [job('soup', NOW - 80 * MIN, NOW - 40 * MIN), job('soup', NOW - 40 * MIN, NOW + 5 * MIN)] }
+    rerender(<FarmMachinePanel farm={stove({ stock: { potato: 9 }, queues: oneDone })} facility="stove" now={now} gold={9999} busy={false} onRun={vi.fn()} />)
+    expect(screen.getByRole('button', { name: '감자수프 넣기' })).toBeEnabled()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  test('수수료가 지갑보다 크면 꺼짐, 사료 분쇄기는 판매가 대신 사료 개수', () => {
+    render(<FarmMachinePanel farm={stove({ stock: { potato: 3 } })} facility="stove" now={now} gold={199} busy={false} onRun={vi.fn()} />)
+    expect(screen.getByRole('button', { name: '감자수프 넣기' })).toBeDisabled()
+    cleanup()
+    render(<FarmMachinePanel farm={farmWith({ built: ['mill'], stock: { radish: 1 } })} facility="mill" now={now} gold={999} busy={false} onRun={vi.fn()} />)
+    expect(screen.getByText('무 1 (가진 것 1) · 30분 · 수수료 40 JWD · 닭 사료 3개')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '닭 사료 넣기' })).toBeEnabled()
   })
 })
 
@@ -146,7 +214,7 @@ describe('FarmSitePanel', () => {
     site(farmWith({ built: ['field12'] }), 'pen')
     expect(screen.getByRole('status')).toHaveTextContent('밭 18칸을 먼저 지어야 해요')
     expect(screen.getByRole('button', { name: /^짓기/ })).toBeDisabled()
-    cleanupAll()
+    cleanup()
     site(farmWith({ built: [] }), 'coop')
     expect(screen.getByRole('status')).toHaveTextContent('조리대를 먼저 지어야 해요')
   })
@@ -155,7 +223,7 @@ describe('FarmSitePanel', () => {
     site(farmWith({ harvestDays: 1 }), 'stove', 999_999, { wood: 7, stone: 6, iron: 0 })
     expect(screen.getByRole('status')).toHaveTextContent('재료가 부족해요')
     expect(screen.getByRole('button', { name: /^짓기/ })).toBeDisabled()
-    cleanupAll()
+    cleanup()
     site(farmWith({ harvestDays: 1 }), 'stove', 17_999)
     expect(screen.getByRole('status')).toHaveTextContent('JWD가 부족해요')
     expect(screen.getByRole('button', { name: /^짓기/ })).toBeDisabled()
@@ -251,6 +319,22 @@ describe('farmArrivalNote·farmMessage', () => {
     })
     expect(farmArrivalNote(farm, NOW)).toBe('다 자란 작물 1칸, 수거할 달걀 2개, 우유 1개, 출하할 돼지 1마리')
     expect(farmArrivalNote(farmWith({ animals: [{ id: 1, kind: 'cow', fedAt: NOW, cycles: 0, ready: 0 }] }), NOW)).toBeNull()
+  })
+  test('들어올 때: 다 된 요리 n개(사료는 따로 다 된 사료 n개)', () => {
+    const farm = farmWith({
+      built: ['stove', 'oven', 'mill'],
+      queues: {
+        stove: [{ recipe: 'soup', startAt: NOW - 50 * MIN, doneAt: NOW - 10 * MIN }, { recipe: 'pickle', startAt: NOW - 10 * MIN, doneAt: NOW }],
+        oven: [{ recipe: 'bread', startAt: NOW, doneAt: NOW + 50 * MIN }],
+        mill: [{ recipe: 'chickenFeed', startAt: NOW - 30 * MIN, doneAt: NOW }],
+      },
+    })
+    expect(farmArrivalNote(farm, NOW)).toBe('다 된 요리 2개, 다 된 사료 3개')
+  })
+  test('설비 오류 문구', () => {
+    expect(farmMessage('no_inputs')).toBe('재료가 부족해요')
+    expect(farmMessage('queue_full')).toBe('빈 칸이 없어요')
+    expect(farmMessage('bad_recipe')).toMatch(/새로고침/)
   })
   test('가축·시설 오류 문구', () => {
     expect(farmMessage('no_animals')).toBe('가축이 없어요')

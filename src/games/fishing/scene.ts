@@ -5,7 +5,7 @@
 // 캔버스 내부 색은 theme 토큰 규칙의 승인된 예외(설계 §5)다.
 import { HALL2_GALLERY_RIGHT, HALL2_PEDESTALS, HALL2_THEME_FLOOR, HALL2_WINGS } from './maps/hall2.ts'
 import type { FacilityId } from './facility.ts'
-import { animalPos, animalSprite, cropSprite, type FarmScene } from './farmArt.ts'
+import { animalPos, animalSprite, cropSprite, type FarmMachine, type FarmScene } from './farmArt.ts'
 import { THEME_LOOK, themeLook, type Gallery, type ThemeId } from './gallery.ts'
 import { effectiveBarSize, surgePhase, type Bar, type BarParams } from './minigame.ts'
 import { STATIC_DYNAMIC, TILE, tileAt, type Facing, type MapDef, type MapDynamic, type NodeKind, type Opened, type Rect, type TileKind, type Vec } from './map.ts'
@@ -1616,6 +1616,8 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
 
   // 오늘 캘 수 있는 자원 칸: 위에 반짝이가 떠서 오르내린다(나무보다도 위)
   for (const n of s.readyNodes ?? []) drawNodeReady(ctx, n, t)
+  // 농장 설비 상태: 다 된 것이 있으면 위에 말풍선, 도는 중이면 김이 오른다(나무·캐릭터보다 위)
+  for (const m of s.farm?.machines ?? []) if (rectInView({ tx: m.tx, ty: m.ty - 1, w: m.w, h: 2 }, tx0, ty0, tx1, ty1)) drawMachineState(ctx, m, t)
 
   // 자랑으로 든 물고기는 나무보다도 위(누가 무엇을 들었는지 가려지지 않게). 모르는 어종은 그리지 않는다
   if (s.holding) drawHeld(ctx, s.holding, Math.round(s.player.pos.x), py, t)
@@ -1628,7 +1630,23 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   }
 }
 
-const FARM_C = { stake: '#8b5a2b', stakeTop: '#3b2a1e', rope: '#efe0b0' }
+const FARM_C = { stake: '#8b5a2b', stakeTop: '#3b2a1e', rope: '#efe0b0', steam: '#eef2f5cc' }
+
+/** 설비 위: done이면 "다 됨" 말풍선(오르내림), busy면 가운데에서 김 세 줄기가 차례로 오르며 옅어진다 */
+function drawMachineState(ctx: CanvasRenderingContext2D, m: FarmMachine, t: number): void {
+  const cx = m.tx * TILE + (m.w * TILE) / 2
+  const top = m.ty * TILE
+  if (m.state === 'done') {
+    drawSprite(ctx, 'farm-done', cx - 6, top - 12 - (Math.floor(t / 500) % 2), 1)
+    return
+  }
+  const CYCLE = 1800
+  for (let i = 0; i < 3; i++) {
+    const u = ((t + (i * CYCLE) / 3) % CYCLE) / CYCLE
+    const size = u < 0.6 ? 2 : 3
+    rect(ctx, cx - 1 + Math.round(Math.sin(u * 6 + i) * 2), top + 2 - Math.round(u * 12), size, size, FARM_C.steam)
+  }
+}
 
 /** 공사 예정지 테두리: 네 모서리 말뚝과 그 사이 점선 줄(못 걷는 자리를 풀밭과 구분) */
 function drawFootprint(ctx: CanvasRenderingContext2D, r: Rect): void {

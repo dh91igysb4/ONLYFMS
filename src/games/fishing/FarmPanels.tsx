@@ -2,15 +2,17 @@
 // 이랑 창: 다 자란 칸 모두 거두기, 빈 칸(또는 고른 칸) 모두 심기, 칸별 남은 시간. 출하함 창: 창고 품목별·전체 판매와 오늘 이익 한도.
 // 창고 창: 목록만. 금액 계산(sellQuote)은 서버와 같은 순수 함수라 화면이 본 금액을 seen으로 보낸다.
 // 공사 예정지 창(§4.4): 비용·재료·조건과 안 되는 이유, 짓기. 우리 창(§4.5): 마리별 상태, 모두 수거하고 먹이 주기, 가축 사기.
+// 설비 창(§4.6): 대기열 2칸, 다 된 것 꺼내기, 품목 넣기(꺼냄·넣기 가능 여부는 서버와 같은 runMachine으로 미리 센다).
 import { useEffect, useState } from 'react'
 import { farmMarginCap } from '../economy.ts'
 import type { Mats } from './isleEcon.ts'
 import {
-  ANIMALS, ANIMAL_LABELS, BED_SIZE, CROPS, GOODS, RECIPES, itemLabel,
-  type AnimalId, type CropId, type FacilityId, type ItemId,
+  ANIMALS, ANIMAL_LABELS, BED_SIZE, CROPS, GOODS, QUEUE_SLOTS, RECIPES, itemLabel,
+  type AnimalId, type CropId, type FacilityId, type ItemId, type RecipeId,
 } from './farm/data.ts'
 import { animalReady } from './farm/animals.ts'
 import { canBuild, facilityOf } from './farm/build.ts'
+import { runMachine } from './farm/machines.ts'
 import { marginLeft, sellQuote } from './farm/sell.ts'
 import type { AnimalSlot, FarmState } from './farm/state.ts'
 import { readyPlots } from './maps/farm.ts'
@@ -60,6 +62,9 @@ const FARM_MESSAGES: Readonly<Record<string, string>> = {
   full: '우리가 가득 찼어요',
   no_animals: '가축이 없어요',
   bad_animal: '가축이 바뀌었어요. 새로고침해 주세요',
+  bad_recipe: '요리가 바뀌었어요. 새로고침해 주세요',
+  queue_full: '빈 칸이 없어요',
+  no_inputs: '재료가 부족해요',
 }
 /** 농장 행동 오류의 화면 문구. 농장 고유 코드가 아니면 null(낚시 공통 문구를 쓴다) */
 export function farmMessage(code: string): string | null {
@@ -72,7 +77,7 @@ export function withObject(word: string): string {
   return `${word}${c >= 0 && c < 11172 && c % 28 !== 0 ? '을' : '를'}`
 }
 
-/** 농장에 들어올 때 알림 한 줄. 알릴 것이 없으면 null (뒤 단계가 요리를 덧붙인다) */
+/** 농장에 들어올 때 알림 한 줄(작물·가축·다 된 요리·사료). 알릴 것이 없으면 null */
 export function farmArrivalNote(farm: FarmState, now: number): string | null {
   const parts: string[] = []
   const ready = readyPlots(farm, now)
@@ -84,6 +89,19 @@ export function farmArrivalNote(farm: FarmState, now: number): string | null {
   if (eggs > 0) parts.push(`수거할 달걀 ${eggs}개`)
   if (milk > 0) parts.push(`우유 ${milk}개`)
   if (pigs > 0) parts.push(`출하할 돼지 ${pigs}마리`)
+  // 설비에서 다 된 것: 요리는 개수, 사료는 나올 사료 개수(작업당 3~4개)로 따로
+  let dishes = 0
+  let feed = 0
+  for (const jobs of Object.values(farm.queues)) {
+    for (const j of jobs ?? []) {
+      if (j.doneAt > now) continue
+      const def = RECIPES[j.recipe]
+      if (def.feed) feed += def.qty
+      else dishes += def.qty
+    }
+  }
+  if (dishes > 0) parts.push(`다 된 요리 ${dishes}개`)
+  if (feed > 0) parts.push(`다 된 사료 ${feed}개`)
   return parts.length ? parts.join(', ') : null
 }
 
@@ -201,7 +219,7 @@ export function FarmBinPanel({ farm, now, econRate, busy, onSell }: BinProps) {
               )
             })}
           </ul>
-          {allQuote.capped && <p className="fish-shop-note">한도를 넘은 작물은 씨앗값만 받아요</p>}
+          {allQuote.capped && <p className="fish-shop-note">한도를 넘은 작물(요리 재료 포함)은 씨앗값만 쳐 줘요</p>}
           <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => sell(all)}>{`전체 팔기 ${jwd(allQuote.pay)}`}</button>
         </>
       )}
@@ -344,6 +362,87 @@ export function FarmPenPanel({ farm, facility, now, gold, busy, onTend, onBuy }:
       <button type="button" className="btn btn-ghost btn-sm" disabled={busy || full || gold < def.price} onClick={() => onBuy(kind, def.price)}>
         {`${label} 사기 (${jwd(def.price)})`}
       </button>
+    </section>
+  )
+}
+
+/** 품목이 내는 것: 요리는 판매가, 사료는 나오는 사료 개수("닭 사료 3개") */
+const recipeOut = (r: RecipeId): string => {
+  const def = RECIPES[r]
+  return def.feed ? `${def.label} ${def.qty}개` : `판매가 ${jwd(def.sale)}`
+}
+const MACHINE_REASONS: Readonly<Record<string, string>> = { queue_full: '빈 칸이 없어요', no_inputs: '재료가 부족해요', not_enough_gold: 'JWD가 부족해요' }
+
+type MachineProps = {
+  farm: FarmState
+  /** 조리대·오븐·유제품 가공기·훈제기·사료 분쇄기 */
+  facility: FacilityId
+  now: () => number
+  gold: number
+  busy: boolean
+  /** 다 된 것 꺼내고 load를 빈 칸에 넣는다(load가 비면 꺼내기만) */
+  onRun: (facility: FacilityId, load: RecipeId[]) => void
+}
+
+/** 설비 창: 대기열 2칸(품목·남은 시간), 다 된 것 꺼내기, 품목 목록(재료·수수료·판매가, 못 넣으면 꺼짐) */
+export function FarmMachinePanel({ farm, facility, now, gold, busy, onRun }: MachineProps) {
+  const t = useTicking(now)
+  const jobs = farm.queues[facility] ?? []
+  // 꺼내기만 했을 때 빠지는 작업 수(창고·사료가 999면 남는 작업은 세지 않는다)
+  const out = runMachine(farm, facility, [], t, gold)
+  const takes = 'error' in out ? 0 : jobs.length - (out.farm.queues[facility]?.length ?? 0)
+  const recipes = (Object.keys(RECIPES) as RecipeId[]).filter((r) => RECIPES[r].machine === facility)
+  const reasons = recipes.map((r) => {
+    const res = runMachine(farm, facility, [r], t, gold)
+    return 'error' in res ? res.error : null
+  })
+  const full = reasons.length > 0 && reasons.every((e) => e === 'queue_full')
+  return (
+    <section className="fish-panel-body fish-farm" aria-label="설비">
+      <ul className="fish-workbench-list" aria-label="대기열">
+        {Array.from({ length: QUEUE_SLOTS }, (_, i) => {
+          const j = jobs[i]
+          if (!j) return <li key={i} className="fish-farm-row muted">{`칸 ${i + 1} 빈 칸`}</li>
+          const done = j.doneAt <= t
+          return (
+            <li key={i} className="fish-farm-row">
+              <span>{`칸 ${i + 1} ${RECIPES[j.recipe].label}`}</span>
+              <span className={done ? 'fish-farm-ready' : 'muted'}>{done ? '다 됨' : leftText(j.doneAt - t)}</span>
+            </li>
+          )
+        })}
+      </ul>
+      <button type="button" className="btn btn-primary btn-sm" disabled={busy || takes === 0} onClick={() => onRun(facility, [])}>
+        {`다 된 것 꺼내기 (${takes}개)`}
+      </button>
+      {full && <p className="fish-shop-note" role="status">빈 칸이 없어요</p>}
+      <ul className="fish-workbench-list" aria-label="품목">
+        {recipes.map((r, i) => {
+          const def = RECIPES[r]
+          const short = Object.entries(def.inputs).some(([k, n]) => (farm.stock[k as ItemId] ?? 0) < (n ?? 0))
+          const inputs = Object.entries(def.inputs).map(([k, n]) => `${itemLabel(k as ItemId)} ${n} (가진 것 ${farm.stock[k as ItemId] ?? 0})`).join(' · ')
+          const why = reasons[i]
+          return (
+            <li key={r} className="fish-farm-row">
+              <span>
+                <strong>{def.label}</strong>
+                <br />
+                <span className={short ? 'fish-shop-note' : 'muted'}>{`${inputs} · ${leftText(def.minutes * 60_000)} · 수수료 ${jwd(def.fee)} · ${recipeOut(r)}`}</span>
+              </span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                aria-label={`${def.label} 넣기`}
+                title={why ? MACHINE_REASONS[why] ?? undefined : undefined}
+                disabled={busy || why !== null}
+                onClick={() => onRun(facility, [r])}
+              >
+                넣기
+              </button>
+            </li>
+          )
+        })}
+      </ul>
     </section>
   )
 }
