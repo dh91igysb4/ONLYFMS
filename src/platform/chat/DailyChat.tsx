@@ -190,98 +190,100 @@ export function DailyChat({ itemId }: { itemId: string }) {
   const closeView = useCallback(() => setViewing(null), [])
 
   return (
-    <section className="card chat" aria-labelledby="daily-chat-title">
-      <h3 id="daily-chat-title" className="card-title">오늘의 대화</h3>
-      <div className="chat-frame">
-        <ol className="chat-list" ref={listRef} onScroll={onScroll} aria-label="대화 목록">
-          {hasOlder && (
-            <li className="chat-older" role="none">
-              <button className="btn btn-ghost btn-sm" disabled={olderBusy} onClick={() => void onLoadOlder()}>
-                이전 대화 더 보기
-              </button>
-            </li>
+    <section className="fm-panel" aria-labelledby="daily-chat-title">
+      <h3 id="daily-chat-title" className="fm-panel-head">오늘의 대화</h3>
+      <div className="fm-panel-body chat">
+        <div className="chat-frame">
+          <ol className="chat-list" ref={listRef} onScroll={onScroll} aria-label="대화 목록">
+            {hasOlder && (
+              <li className="chat-older" role="none">
+                <button className="btn btn-ghost btn-sm" disabled={olderBusy} onClick={() => void onLoadOlder()}>
+                  이전 대화 더 보기
+                </button>
+              </li>
+            )}
+            {messages.length === 0 && !error && (
+              <li className="chat-empty muted" role="none">아직 대화가 없어요. 첫 마디를 남겨 보세요</li>
+            )}
+            {messages.map((m) => (
+              <Message
+                key={m.id}
+                m={m}
+                canDelete={!m.deleted && (m.mine || isAdmin)}
+                confirming={confirmId === m.id}
+                url={m.imagePath ? urls[m.imagePath] : undefined}
+                onDelete={() => {
+                  if (confirmId === m.id) {
+                    setConfirmId(null)
+                    void remove(m.id)
+                  } else {
+                    setConfirmId(m.id)
+                  }
+                }}
+                onCancelDelete={() => setConfirmId((c) => (c === m.id ? null : c))}
+                onOpen={() => setViewing(m.imagePath)}
+                onImageError={() => m.imagePath && onError(m.imagePath)}
+                onImageLoad={() => onImageLoad(m.imagePath)}
+              />
+            ))}
+          </ol>
+          {newBelow && (
+            <button className="btn btn-primary btn-sm chat-new" onClick={scrollToBottom}>새 메시지</button>
           )}
-          {messages.length === 0 && !error && (
-            <li className="chat-empty muted" role="none">아직 대화가 없어요. 첫 마디를 남겨 보세요</li>
-          )}
-          {messages.map((m) => (
-            <Message
-              key={m.id}
-              m={m}
-              canDelete={!m.deleted && (m.mine || isAdmin)}
-              confirming={confirmId === m.id}
-              url={m.imagePath ? urls[m.imagePath] : undefined}
-              onDelete={() => {
-                if (confirmId === m.id) {
-                  setConfirmId(null)
-                  void remove(m.id)
-                } else {
-                  setConfirmId(m.id)
-                }
-              }}
-              onCancelDelete={() => setConfirmId((c) => (c === m.id ? null : c))}
-              onOpen={() => setViewing(m.imagePath)}
-              onImageError={() => m.imagePath && onError(m.imagePath)}
-              onImageLoad={() => onImageLoad(m.imagePath)}
-            />
-          ))}
-        </ol>
-        {newBelow && (
-          <button className="btn btn-primary btn-sm chat-new" onClick={scrollToBottom}>새 메시지</button>
-        )}
-      </div>
-
-      <div className="chat-compose">
-        {preview && (
-          <div className="chat-preview">
-            <img src={preview} alt="보낼 사진 미리보기" />
-            <button className="btn btn-ghost btn-sm" disabled={sending} onClick={() => chooseFile(null)}>사진 빼기</button>
-          </div>
-        )}
-        {file && !preview && (
-          <div className="chat-preview">
-            <span className="muted">{file.name}</span>
-            <button className="btn btn-ghost btn-sm" disabled={sending} onClick={() => chooseFile(null)}>사진 빼기</button>
-          </div>
-        )}
-        <textarea
-          className="input chat-input"
-          aria-label="메시지"
-          placeholder="오늘 문제 어땠나요?"
-          rows={2}
-          value={text}
-          onChange={(e) => { setText(e.target.value); setFailed(false) }}
-          onKeyDown={onKeyDown}
-        />
-        <div className="chat-actions">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            aria-label="사진 고르기"
-            hidden
-            onChange={(e) => {
-              chooseFile(e.target.files?.[0] ?? null)
-              e.target.value = ''
-            }}
-          />
-          <button className="btn btn-ghost btn-sm" disabled={sending} onClick={() => fileRef.current?.click()}>사진</button>
-          <span className={`chat-count${tooLong ? ' chat-count-over' : ''}`} aria-live="polite">
-            {charCount(text)}/{MAX_CHARS}
-          </span>
-          <button className="btn btn-primary btn-sm chat-send" disabled={!canSend} aria-busy={sending} onClick={() => void submit()}>
-            보내기
-          </button>
         </div>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        {failed && error && (
-          <button className="btn btn-ghost btn-sm chat-retry" disabled={!canSend} onClick={() => void submit()}>다시 보내기</button>
+
+        <div className="chat-compose">
+          {preview && (
+            <div className="chat-preview">
+              <img src={preview} alt="보낼 사진 미리보기" />
+              <button className="btn btn-ghost btn-sm" disabled={sending} onClick={() => chooseFile(null)}>사진 빼기</button>
+            </div>
+          )}
+          {file && !preview && (
+            <div className="chat-preview">
+              <span className="muted">{file.name}</span>
+              <button className="btn btn-ghost btn-sm" disabled={sending} onClick={() => chooseFile(null)}>사진 빼기</button>
+            </div>
+          )}
+          <textarea
+            className="input chat-input"
+            aria-label="메시지"
+            placeholder="오늘 문제 어땠나요?"
+            rows={2}
+            value={text}
+            onChange={(e) => { setText(e.target.value); setFailed(false) }}
+            onKeyDown={onKeyDown}
+          />
+          <div className="chat-actions">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              aria-label="사진 고르기"
+              hidden
+              onChange={(e) => {
+                chooseFile(e.target.files?.[0] ?? null)
+                e.target.value = ''
+              }}
+            />
+            <button className="btn btn-ghost btn-sm" disabled={sending} onClick={() => fileRef.current?.click()}>사진</button>
+            <span className={`chat-count${tooLong ? ' chat-count-over' : ''}`} aria-live="polite">
+              {charCount(text)}/{MAX_CHARS}
+            </span>
+            <button className="btn btn-primary btn-sm chat-send" disabled={!canSend} aria-busy={sending} onClick={() => void submit()}>
+              보내기
+            </button>
+          </div>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {failed && error && (
+            <button className="btn btn-ghost btn-sm chat-retry" disabled={!canSend} onClick={() => void submit()}>다시 보내기</button>
+          )}
+        </div>
+
+        {viewing && viewUrl && viewUrl !== 'failed' && (
+          <Lightbox url={viewUrl} onClose={closeView} />
         )}
       </div>
-
-      {viewing && viewUrl && viewUrl !== 'failed' && (
-        <Lightbox url={viewUrl} onClose={closeView} />
-      )}
     </section>
   )
 }

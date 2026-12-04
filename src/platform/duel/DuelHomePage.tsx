@@ -1,4 +1,5 @@
-import { Fragment, useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { Switch } from '../layout/Switch.tsx'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, duel, duelErrorMessage, rpc, type DuelCreated } from '../../lib/api.ts'
 import { duels, getDuel } from '../../games/index.ts'
@@ -92,7 +93,7 @@ function CreateForm({ visible }: { visible: Manifest[] }) {
   )
 }
 
-/** 구분 버튼(라디오 묶음). 화면에는 붙은 버튼, 접근성은 라디오 그대로 */
+/** 고르기 줄: 왼쪽 이름 + 여러 칸 스위치(속은 라디오) */
 function Seg({ legend, name, value, choices, onPick }: {
   legend: string
   name: string
@@ -100,18 +101,11 @@ function Seg({ legend, name, value, choices, onPick }: {
   choices: [string, string][]
   onPick(v: string): void
 }) {
-  const id = useId()
   return (
-    <div className="fm-form-row" role="radiogroup" aria-label={legend}>
+    <div className="fm-form-row">
       <span aria-hidden="true">{legend}</span>
-      <span className="fm-seg">
-        {choices.map(([v, label]) => (
-          <Fragment key={v}>
-            <input type="radio" id={`${id}-${v}`} name={name} value={v} checked={value === v} onChange={() => onPick(v)} />
-            <label htmlFor={`${id}-${v}`}>{label}</label>
-          </Fragment>
-        ))}
-      </span>
+      <Switch name={name} label={legend} options={choices.map(([v]) => v)}
+        labels={Object.fromEntries(choices)} value={value} onChange={onPick} />
     </div>
   )
 }

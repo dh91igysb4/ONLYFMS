@@ -67,7 +67,7 @@ export function DuelJoinPage() {
   if (confirmStake !== null) {
     const short = balance !== null && balance < confirmStake
     return (
-      <section className="card stake-confirm" aria-label="판돈 확인">
+      <section className="fm-panel fm-panel-body stake-confirm" aria-label="판돈 확인">
         <p className="card-title">판돈 {formatGold(confirmStake)}를 걸고 참가할까요?</p>
         <p className="muted">
           이기면 {formatGold(confirmStake * 2)}를 받아요 · 비기거나 무효면 돌려받아요
