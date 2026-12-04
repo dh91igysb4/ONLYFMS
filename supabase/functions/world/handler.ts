@@ -203,10 +203,17 @@ async function run(
   // 프로필 캐릭터를 다시 쓸지 비교할 기준(행동 전, migrate 뒤)
   const avatarBefore = logic.avatar && !dirty && created.length === 0 ? logic.avatar(state) : null
 
+  // 하루 충전량(econRate): 지갑 게임 행동에만, 세이브·지갑을 잠근 뒤 같은 트랜잭션에서 읽는다
+  let econRate: number | undefined
+  if (isAct && wallet) {
+    const [e] = await tx<{ r: string }[]>`select public._econ_rate(public._econ_invest(${uid}::uuid))::text as r`
+    econRate = Number(e.r)
+  }
+
   let result: unknown = null
   let capped: { asked: number; got: number } | null = null
   if (isAct) {
-    const r = logic.apply(state, payload, wallet ? { now, rng: deps.rng, gold } : { now, rng: deps.rng, gold: 0 })
+    const r = logic.apply(state, payload, wallet ? { now, rng: deps.rng, gold, econRate } : { now, rng: deps.rng, gold: 0 })
     if ('error' in r) {
       // 지갑 게임: 이전(migrate·지갑 이전)이 있었으면 그것만은 저장한다. 지갑 이전이 커밋된 채 세이브가 옛 버전으로
       // 남지 않게(설계 §6). 지갑이 없는 게임은 지금처럼 아무것도 저장하지 않는다

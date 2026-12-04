@@ -238,6 +238,17 @@ describe('내 섬 위치(내 섬 설계 §5.5)', () => {
   })
 })
 
+describe('내 농장 위치(개인 농장 §8)', () => {
+  const AT_SPAWN = { area: 'village', pos: SPAWN.pos, facing: SPAWN.facing }
+  const onFarm = { area: 'farm' as const, pos: center(10, 12), facing: 'down' as const }
+  test('농장이 열렸으면(화면이 opened에 넣음) 도착 칸에서 닿는 칸 그대로, 아니면 마을 시작', () => {
+    savePosition('u1', onFarm)
+    expect(loadPosition('u1')).toEqual(onFarm)
+    expect(startPosition(onFarm, new Set<AreaId>([...DEFAULT_AREAS, 'farm']))).toEqual(onFarm)
+    expect(startPosition(onFarm, new Set<AreaId>(DEFAULT_AREAS))).toEqual(AT_SPAWN)
+  })
+})
+
 describe('부드러운 물가로 막힌 옛 저장 위치', () => {
   test('저장 위치가 새 판정에서 막히면 그 (걷는) 칸 가운데로 맞춘다', async () => {
     const { feetBlocked } = await import('./walk.ts')

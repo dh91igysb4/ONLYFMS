@@ -502,6 +502,17 @@
 /* 내 섬 B: 작업대 창 */
 .fish-workbench { display: flex; flex-direction: column; gap: 8px; }
 .fish-workbench-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+/* 내 농장: 이랑·출하함·창고·설비 창 */
+.fish-farm { display: flex; flex-direction: column; gap: 8px; }
+.fish-farm-plots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.fish-farm-plot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; min-height: 32px; padding: 0 8px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--edge); }
+.fish-farm-plot:has(.btn) { padding: 0; box-shadow: none; }
+.fish-farm-plot .btn { width: 100%; }
+.fish-farm-ready { color: var(--accent-strong); font-weight: 600; }
+.fish-farm-crops { display: flex; flex-wrap: wrap; gap: 6px; }
+.fish-farm-on { box-shadow: inset 0 0 0 2px var(--accent-strong); }
+.fish-farm-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fish-farm-row > .btn { flex-shrink: 0; white-space: nowrap; }
 /* 내 섬 C: 가구 놓기 창 */
 .fish-furn-list { display: flex; flex-wrap: wrap; gap: 6px; }
 

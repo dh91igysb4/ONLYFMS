@@ -1640,3 +1640,67 @@ describe('부드러운 물가 그리기', () => {
     expect(bad).toEqual([])
   })
 })
+
+describe('내 농장 장면 (개인 농장 §8)', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
+  })
+  test('갈린 이랑 흙·작물 단계 그림·표지판·출하함·창고를 그린다', async () => {
+    const { FARM_MAP, FARM_ARRIVAL } = await import('./maps/farm.ts')
+    const { farmScene } = await import('./farmArt.ts')
+    const { newFarm } = await import('./farm/state.ts')
+    const farm = { ...newFarm(), plots: [{ crop: 'radish' as const, readyAt: 0 }, null, null, null, null, null] }
+    const size = { w: 320, h: 480 }
+    // 이랑(x 6~11)과 창고(x 23~24)가 한 화면(20칸)에 들어오는 자리
+    const p = player(tileCentre(15, 18))
+    const ctx = new RecordingCtx()
+    drawWorld(asCtx(ctx), { ...scene('idle', p, size), map: FARM_MAP, camera: cameraFor(FARM_MAP, p.pos, size), farm: farmScene(farm, 1) }, size)
+    const names = ctx.sprites.map((s) => s.name)
+    expect(names.filter((n) => n === 'farm-soil')).toHaveLength(6)
+    expect(names).toContain('crop-radish-3')
+    expect(names).toContain('farm-sign')
+    expect(names).toContain('farm-bin')
+    expect(names).toContain('farm-storage')
+    expect(FARM_ARRIVAL.ty).toBeGreaterThan(0)
+  })
+  test('지은 닭장은 건물 그림과 우리 안 닭, 안 지은 자리는 말뚝 줄 테두리', async () => {
+    const { FARM_MAP, FARM_SITES } = await import('./maps/farm.ts')
+    const { farmScene } = await import('./farmArt.ts')
+    const { newFarm } = await import('./farm/state.ts')
+    const hen = (id: number) => ({ id, kind: 'chicken' as const, fedAt: null, cycles: 0, ready: 0 })
+    const farm = { ...newFarm(), built: ['stove', 'coop'] as ('stove' | 'coop')[], animals: [hen(1), hen(2)] }
+    const size = { w: 320, h: 480 }
+    const p = player(tileCentre(30, 13))
+    const ctx = new RecordingCtx()
+    const cam = cameraFor(FARM_MAP, p.pos, size)
+    drawWorld(asCtx(ctx), { ...scene('idle', p, size), map: FARM_MAP, camera: cam, farm: farmScene(farm, 1) }, size)
+    const names = ctx.sprites.map((s) => s.name)
+    expect(names).toContain('farm-coop')
+    expect(names.filter((n) => n === 'animal-chicken')).toHaveLength(2)
+    expect(names).not.toContain('farm-barn')
+    // 외양간 자리(안 지음)에는 줄 점선이 그 자리 안에 그려진다
+    const barn = FARM_SITES.barn
+    const rope = ctx.rects.filter((r) => r.color === '#efe0b0').map((r) => ({ ...r, x: r.x + Math.round(cam.x), y: r.y + Math.round(cam.y) }))
+    expect(rope.some((r) => r.x >= barn.tx * 16 && r.x < (barn.tx + barn.w) * 16 && r.y >= barn.ty * 16 && r.y < (barn.ty + barn.h) * 16)).toBe(true)
+    expect(rope.some((r) => r.x >= FARM_SITES.coop.tx * 16 && r.x < (FARM_SITES.coop.tx + 4) * 16 && r.y >= FARM_SITES.coop.ty * 16 && r.y < (FARM_SITES.coop.ty + 3) * 16)).toBe(false)
+  })
+  test('설비: 다 된 작업이 있으면 위에 다 됨 말풍선, 도는 중이면 김(말풍선 없음)', async () => {
+    const { FARM_MAP, FARM_SITES } = await import('./maps/farm.ts')
+    const { farmScene } = await import('./farmArt.ts')
+    const { newFarm } = await import('./farm/state.ts')
+    const size = { w: 320, h: 480 }
+    const st = FARM_SITES.stove
+    const p = player(tileCentre(st.tx, st.ty + 3))
+    const draw = (doneAt: number) => {
+      const farm = { ...newFarm(), built: ['stove'] as 'stove'[], queues: { stove: [{ recipe: 'soup' as const, startAt: 0, doneAt }] } }
+      const ctx = new RecordingCtx()
+      drawWorld(asCtx(ctx), { ...scene('idle', p, size), map: FARM_MAP, camera: cameraFor(FARM_MAP, p.pos, size), farm: farmScene(farm, 1000) }, size)
+      return ctx
+    }
+    const done = draw(500)
+    const bubble = done.sprites.filter((s) => s.name === 'farm-done')
+    expect(bubble).toHaveLength(1)
+    expect(draw(5000).sprites.some((s) => s.name === 'farm-done')).toBe(false)
+    expect(draw(5000).rects.some((r) => r.color === '#eef2f5cc')).toBe(true)
+  })
+})

@@ -1,5 +1,6 @@
 import fishingGuide from './fishing-guide.wiki?raw'
 import onlyfms from './onlyfms.wiki?raw'
+import farmGuide from './farm-guide.wiki?raw'
 
 /**
  * 게시판 문서(설계 2026-11-30 board §7). 글쓰기는 없고, 문서는 저장소의 `.wiki` 파일(나무위키식 문법, `sections.ts`)이다.
@@ -18,7 +19,8 @@ export type BoardDoc = {
 
 export const BOARD_DOCS: readonly BoardDoc[] = [
   { id: 'onlyfms', title: 'ONLYFMS/역사', category: '온펨', updated: '2026-12-01', body: onlyfms },
-  { id: 'fishing-guide', title: '펨타듀 밸리 가이드북', category: '펨타듀 낚시', updated: '2026-12-03', body: fishingGuide },
+  { id: 'fishing-guide', title: '펨타듀 밸리 가이드북', category: '펨타듀 낚시', updated: '2026-12-04', body: fishingGuide },
+  { id: 'farm-guide', title: '개인 농장 가이드북', category: '펨타듀 낚시', updated: '2026-12-04', body: farmGuide },
 ]
 
 export function getBoardDoc(id: string): BoardDoc | null {

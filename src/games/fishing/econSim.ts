@@ -32,7 +32,7 @@ export const SIM = {
   recastSec: 3,
 } as const
 /** 가방이 찼을 때 상점(마을)까지 다녀오는 시간(초). 마을 물가 30초는 REF 계산과 같다. 먼 곳은 걷거나 배·순간이동 */
-export const TRIP_SEC: Record<AreaId, number> = { village: 30, river: 45, forest: 60, lake: 60, cave: 90, island: 75, tideflat: 45, swamp: 90, summit: 90, wreck: 120, hall: 0, hall2: 0, isle: 0, home: 0 }
+export const TRIP_SEC: Record<AreaId, number> = { village: 30, river: 45, forest: 60, lake: 60, cave: 90, island: 75, tideflat: 45, swamp: 90, summit: 90, wreck: 120, hall: 0, hall2: 0, isle: 0, home: 0, farm: 0 }
 
 const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter']
 type NormalRarity = keyof Rod['weights']
@@ -279,6 +279,35 @@ export function decayedIncome(fish: number, per: number, soldToday: number, deca
   return got
 }
 
+/** 낚시 진행 상태(산 장비·열린 지역). simulate와 농장 진행 시뮬레이션(farm/farmSim.ts)이 함께 쓴다 */
+export type FishingGear = { rodTier: RodTier; bagTier: BagTier; areas: AreaId[]; owned: TackleId[] }
+
+/** 처음 상태: 대나무·20칸·기본 지역·찌 없음 */
+export function newFishingGear(): FishingGear {
+  return { rodTier: 1, bagTier: 1, areas: ['village', 'river', 'forest'], owned: [] }
+}
+
+/** 산 품목을 gear에 반영한다(제자리 변경) */
+export function applyPurchase(gear: FishingGear, p: Purchase): void {
+  if (p.kind === 'rod') gear.rodTier = p.tier
+  else if (p.kind === 'bag') gear.bagTier = p.tier
+  else if (p.kind === 'unlock') gear.areas.push(p.area)
+  else gear.owned.push(p.id)
+}
+
+/**
+ * 지금 자리(bestSpot 결과)에서 hours 동안 낚아 판 수입(판매 마릿수 감쇠 반영, 활동 한도 전)과 판 마릿수.
+ * simulate의 하루 계획 한 걸음과 같은 셈이다. fishPerHour가 0이면 수입도 0.
+ */
+export function stepIncome(
+  spot: { income: number; fishPerHour: number }, hours: number, soldToday: number, incomeScale = 1, decay?: DecayTiers,
+): { got: number; fish: number } {
+  if (spot.fishPerHour <= 0) return { got: 0, fish: 0 }
+  const raw = spot.income * hours * incomeScale
+  const fish = spot.fishPerHour * hours
+  return { got: decayedIncome(fish, raw / fish, soldToday, decay), fish }
+}
+
 /**
  * 처음(대나무·20칸·기본 지역·0 G)부터 order대로 산다. 살 수 있게 되는 순간 바로 산다.
  * 그 사이에는 그때 가진 것으로 가장 많이 버는 자리에서 낚시한다. 각 구매 시각(플레이 시간, day가 있으면 날짜)을 돌려준다.
@@ -286,10 +315,7 @@ export function decayedIncome(fish: number, per: number, soldToday: number, deca
  */
 export function simulate(order: readonly Purchase[] = BUY_ORDER, day?: DayPlan): Milestone[] {
   const STEP_H = 0.01
-  let rodTier: RodTier = 1
-  let bagTier: BagTier = 1
-  const areas: AreaId[] = ['village', 'river', 'forest']
-  const owned: TackleId[] = []
+  const gear = newFishingGear()
   let gold = 0
   let steps = 0
   let soldToday = 0
@@ -297,21 +323,19 @@ export function simulate(order: readonly Purchase[] = BUY_ORDER, day?: DayPlan):
   let allowance = day?.allowance ? allowanceNow(0, null, 0, 0) : 0
   const DAY_MS = 86_400_000
   const out: Milestone[] = []
-  let now = bestSpot(areas, rodTier, bagTier, owned)
+  let now = bestSpot(gear.areas, gear.rodTier, gear.bagTier, gear.owned)
   for (const p of order) {
     const cost = purchasePrice(p)
     while (gold < cost) {
-      const raw = now.income * STEP_H * (day?.incomeScale ?? 1)
       if (day && now.fishPerHour > 0) {
-        const fish = now.fishPerHour * STEP_H
-        const inc = decayedIncome(fish, raw / fish, soldToday, day.decay)
+        const { got: inc, fish } = stepIncome(now, STEP_H, soldToday, day.incomeScale ?? 1, day.decay)
         soldToday += fish
         if (day.allowance) {
           const r = applyAllowance(inc, allowance, 'world')
           gold += r.got
           allowance = r.allowance
         } else gold += inc
-      } else gold += raw
+      } else gold += now.income * STEP_H * (day?.incomeScale ?? 1)
       steps++
       if (day && Math.round(steps * STEP_H * 1e6) % Math.round(day.hoursPerDay * 1e6) === 0) {
         soldToday = 0
@@ -323,11 +347,8 @@ export function simulate(order: readonly Purchase[] = BUY_ORDER, day?: DayPlan):
     }
     gold -= cost
     invest += cost
-    if (p.kind === 'rod') rodTier = p.tier
-    else if (p.kind === 'bag') bagTier = p.tier
-    else if (p.kind === 'unlock') areas.push(p.area)
-    else owned.push(p.id)
-    now = bestSpot(areas, rodTier, bagTier, owned)
+    applyPurchase(gear, p)
+    now = bestSpot(gear.areas, gear.rodTier, gear.bagTier, gear.owned)
     const hours = steps * STEP_H
     out.push({
       label: purchaseLabel(p),
