@@ -105,7 +105,7 @@ function Result({ v, onRematch, rematchBusy, rematchError, realtime = false }: {
 }) {
   if (v.status === 'void') {
     return (
-      <section className="card" aria-label="결과">
+      <section className="fm-panel fm-panel-body" aria-label="결과">
         <p className="card-title">무효가 된 대국이에요</p>
         <p className="muted">레이팅과 전적에 들어가지 않아요</p>
         <StakeLine v={v} />
@@ -120,7 +120,7 @@ function Result({ v, onRematch, rematchBusy, rematchError, realtime = false }: {
   const reason = endReasonText(v.end_reason)
   const rc = v.rating_change
   return (
-    <section className="card" aria-label="결과">
+    <section className="fm-panel fm-panel-body" aria-label="결과">
       <p className="duel-headline">{headline}</p>
       {reason && <p className="muted">{reason}</p>}
       <StakeLine v={v} />
@@ -329,7 +329,7 @@ export function DuelMatchPage() {
           {result}
         </>
       ) : v.status === 'waiting' ? (
-        <section className="card" aria-label="대기">
+        <section className="fm-panel fm-panel-body" aria-label="대기">
           <p className="card-title">상대를 기다리는 중</p>
           <p className="muted">10분 안에 아무도 들어오지 않으면 자동으로 취소돼요</p>
           {stakeOf(v) > 0 && (

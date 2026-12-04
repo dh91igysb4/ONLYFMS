@@ -64,3 +64,9 @@ a.board-sec-num:hover, a.board-sec-num:focus-visible { text-decoration: underlin
   background: var(--fm-head); line-height: 1.6; overflow-wrap: anywhere;
 }
 .board-box a { color: var(--accent-strong); text-decoration: underline; }
+
+/* FM 스킨(설계 2026-11-29-fm-skins): 플랫폼 판·표와 같은 결로 — 문단 제목·목차 제목은 강조색 굵게(.fm-panel-head처럼),
+   표는 줄무늬(.fm-table처럼), FM27은 상자 모서리를 판과 같게 둥글게. 색은 스킨 토큰만 쓴다 */
+:root[data-skin] :is(.board-sec-1, .board-sec-2, .board-toc-title) { color: var(--accent-strong); font-weight: 800; }
+:root[data-skin] .board-table tbody tr:nth-child(even) > td { background: var(--skin-zebra); }
+:root[data-skin='fm27'] :is(.board-toc, .board-box, .board-cat) { border-radius: 6px; }

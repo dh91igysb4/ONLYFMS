@@ -1,6 +1,6 @@
 /* 데일리 채팅 "오늘의 대화". 색은 theme.css·palettes.ts 토큰만 쓴다. */
 
-.chat { gap: 12px; min-width: 0; }
+.chat { gap: 12px; min-width: 0; } /* 판 본문(.fm-panel-body) 안쪽 */
 .chat-frame { position: relative; min-width: 0; }
 
 .chat-list {

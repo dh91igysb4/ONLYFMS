@@ -1,5 +1,5 @@
 import { useId, useState, useSyncExternalStore } from 'react'
-import type { CSSProperties } from 'react'
+import { Switch } from '../layout/Switch.tsx'
 import { ApiError, errorMessage, rpc } from '../../lib/api.ts'
 import { PALETTES, PALETTE_IDS, SKIN_IDS, isAppearance, isPaletteId, isSkinId } from '../../app/palettes.ts'
 import type { Appearance, PaletteId, SkinId } from '../../app/palettes.ts'
@@ -7,29 +7,6 @@ import { applyAppearance, effectiveMode } from '../../app/appearance.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { BRAND_MODES, BRAND_MODE_LABEL, brandModeSnapshot, setBrandMode, subscribeBrandMode } from '../layout/brandMode.ts'
 import type { BrandMode } from '../layout/brandMode.ts'
-
-/** 여러 칸 스위치(theme.css .switch). 보기에는 알약 스위치, 속은 같은 name의 라디오 */
-function Switch<T extends string>({ name, options, labels, value, disabled, onChange }: {
-  name: string
-  options: readonly T[]
-  labels: Record<T, string>
-  value: string
-  disabled?: boolean
-  onChange: (v: T) => void
-}) {
-  const i = Math.max(0, options.indexOf(value as T))
-  return (
-    <div className="switch" style={{ '--n': options.length, '--i': i } as CSSProperties}>
-      <span className="switch-thumb" aria-hidden="true" />
-      {options.map((o) => (
-        <label key={o}>
-          <input type="radio" name={name} value={o} checked={value === o} disabled={disabled}
-            onChange={() => onChange(o)} />{labels[o]}
-        </label>
-      ))}
-    </div>
-  )
-}
 
 const APPEARANCE_LABEL: Record<Appearance, string> = {
   system: '시스템 설정',

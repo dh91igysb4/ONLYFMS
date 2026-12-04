@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Switch } from '../layout/Switch.tsx'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, multi, multiErrorMessage, type MultiList, type MultiRoomView } from '../../lib/api.ts'
 import { multis } from '../../games/index.ts'
@@ -31,7 +32,6 @@ function CreateForm({ visible }: { visible: Manifest[] }) {
   const stakeOn = walletEnabled() && !!manifest && !manifest.hidden
   const stake = stakeOn ? parseStake(stakeText) : 0
   const stakeIssue = stakeOn ? stakeProblem(stake, balance) : null
-  const segId = useId()
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -59,16 +59,10 @@ function CreateForm({ visible }: { visible: Manifest[] }) {
           </select>
         </label>
         <OptionSelects manifest={manifest} value={options} onChange={setOptions} rowClass="fm-form-row" />
-        <div className="fm-form-row" role="radiogroup" aria-label="공개 범위">
+        <div className="fm-form-row">
           <span aria-hidden="true">공개 범위</span>
-          <span className="fm-seg">
-            {([['public', '공개'], ['invite', '초대 링크로만']] as const).map(([v, label]) => (
-              <Fragment key={v}>
-                <input type="radio" id={`${segId}-${v}`} name="visibility" value={v} checked={visibility === v} onChange={() => setVisibility(v)} />
-                <label htmlFor={`${segId}-${v}`}>{label}</label>
-              </Fragment>
-            ))}
-          </span>
+          <Switch name="visibility" label="공개 범위" options={['public', 'invite'] as const}
+            labels={{ public: '공개', invite: '초대 링크로만' }} value={visibility} onChange={setVisibility} />
         </div>
         {stakeOn && <StakePicker text={stakeText} onText={setStakeText} balance={balance} />}
         {error && <p className="form-error" role="alert">{error}</p>}

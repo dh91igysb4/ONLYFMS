@@ -88,7 +88,7 @@ test('공감순을 누르면 votes가 큰 항목이 먼저 온다', async () => 
   await screen.findByText('AAAAA')
   expect(items().map((li) => li.textContent?.match(/[ABC]{5}/)?.[0])).toEqual(['AAAAA', 'CCCCC', 'BBBBB'])
   const votes = screen.getByRole('radio', { name: '공감순' })
-  expect(votes.closest('.fm-seg')).not.toBeNull()
+  expect(votes.closest('.switch')).not.toBeNull()
   fireEvent.click(votes)
   expect(items().map((li) => li.textContent?.match(/[ABC]{5}/)?.[0])).toEqual(['BBBBB', 'AAAAA', 'CCCCC'])
 })

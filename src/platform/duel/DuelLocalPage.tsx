@@ -98,7 +98,7 @@ function LocalGame({ game, rng }: { game: string; rng?: () => number }) {
     return (
       <div className="stack">
         <h2 className="page-title">{mod.manifest.name} · 같은 화면</h2>
-        <form className="card" aria-label="설정" onSubmit={(e) => { e.preventDefault(); start(options) }}>
+        <form className="fm-panel fm-panel-body" aria-label="설정" onSubmit={(e) => { e.preventDefault(); start(options) }}>
           <OptionSelects manifest={mod.manifest} value={options} onChange={setOptions} />
           <div className="card-actions">
             <button type="submit" className="btn btn-primary">시작</button>
@@ -116,7 +116,7 @@ function LocalGame({ game, rng }: { game: string; rng?: () => number }) {
         {phase === 'loading' ? (
           <p className="muted" aria-live="polite">판을 준비하고 있어요</p>
         ) : (
-          <section className="card">
+          <section className="fm-panel fm-panel-body">
             <p className="card-title" role="alert">판을 불러오지 못했어요</p>
             <div className="card-actions">
               <button type="button" className="btn btn-primary" onClick={() => void load(options)}>다시 시도</button>
@@ -161,7 +161,7 @@ function LocalGame({ game, rng }: { game: string; rng?: () => number }) {
         names={NAMES}
         onAction={act}
         header={over ? (
-          <section className="card" aria-label="결과">
+          <section className="fm-panel fm-panel-body" aria-label="결과">
             <p className="card-title">
               {result.winner === null ? '무승부' : `${NAMES[result.winner]} 승리`}
             </p>

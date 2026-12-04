@@ -1,4 +1,5 @@
-import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Switch } from '../layout/Switch.tsx'
 import { ApiError } from '../../lib/api.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import {
@@ -31,7 +32,6 @@ export function SuggestPage() {
   const [postError, setPostError] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [focused, setFocused] = useState(false)
-  const sortId = useId()
   const seq = useRef(0)
 
   const load = useCallback(async () => {
@@ -122,14 +122,8 @@ export function SuggestPage() {
             {targets.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </span>
-        <span className="fm-seg" role="radiogroup" aria-label="정렬">
-          {([['new', '최신'], ['votes', '공감순']] as [Sort, string][]).map(([v, label]) => (
-            <Fragment key={v}>
-              <input type="radio" id={`${sortId}-${v}`} name="suggest-sort" checked={sort === v} onChange={() => setSort(v)} />
-              <label htmlFor={`${sortId}-${v}`}>{label}</label>
-            </Fragment>
-          ))}
-        </span>
+        <Switch name="suggest-sort" label="정렬" options={['new', 'votes'] as const}
+          labels={{ new: '최신', votes: '공감순' }} value={sort} onChange={setSort} />
       </div>
 
       <form className="fm-panel suggest-form" onSubmit={(e) => { e.preventDefault(); if (canPost) void submit() }}>
