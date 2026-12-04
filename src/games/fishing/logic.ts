@@ -1232,7 +1232,9 @@ export const logic: WorldLogic<State, Action, View> = {
   //     autoMeal이 없는 v29 세이브는 그대로(꺼짐)
   // 31: 데일리 과제·업적(stats·daily·achv, dailyOpen·dailyReroll·setTitle, 업적 골드). v30 세이브는 도감·기증·전시로 통계를 소급하고
   //     다음 행동에 업적 단계를 한꺼번에 지급한다(설계 2026-11-28-fishing-daily-achievements-design.md)
-  version: 31,
+  // 32: 첫 집 재료 인하(나무 20·돌 12)와 초승달 섬 둘째 철광(c15)을 5구역 → 4구역 칸으로 옮김. 자원 칸 id는 순서 번호라 그대로고
+  //     세이브 형식도 31과 같다(농장 설계 2026-12-04-personal-farm-design.md §6)
+  version: 32,
   wallet: true,
   init,
   migrate,

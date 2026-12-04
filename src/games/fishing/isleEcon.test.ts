@@ -37,6 +37,8 @@ describe('집 단계 가격 (설계 2026-11-26-my-isle-c §4.2)', () => {
     const { HOUSE_MAX, houseCost, houseNeedsCleared, HOUSE_GOLD_TOTAL } = await import('./isleEcon.ts')
     expect(HOUSE_MAX).toBe(4)
     expect([1, 2, 3, 4].map((n) => houseCost(n).gold)).toEqual([34850, 121350, 251770, 422580])
+    // 첫 집(오두막)만 재료 특례: 나무 20·돌 12·철 0 (농장 설계 §6)
+    expect(houseCost(1)).toEqual({ gold: 34850, wood: 20, stone: 12, iron: 0 })
     expect(houseCost(2)).toEqual({ gold: 121350, wood: 60, stone: 40, iron: 10 })
     expect([1, 2, 3, 4].map(houseNeedsCleared)).toEqual([0, 0, 4, 8])
     expect(HOUSE_GOLD_TOTAL).toBe(830550)

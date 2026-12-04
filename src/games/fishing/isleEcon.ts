@@ -42,8 +42,12 @@ export const B_GOLD_TOTAL: number =
 /** 집 최고 단계(0 텐트, 1 오두막, 2 작은 집, 3 집, 4 큰 집) */
 export const HOUSE_MAX = 4
 
-/** 집을 n(1..4) 단계로 올리는 값: 골드 floor10(REF × 1.7 × n^1.8), 나무 30n, 돌 20n, 철 10(n−1) */
+/**
+ * 집을 n(1..4) 단계로 올리는 값: 골드 floor10(REF × 1.7 × n^1.8), 나무 30n, 돌 20n, 철 10(n−1).
+ * 첫 집(n=1)만 재료가 적다: 나무 20·돌 12(농장 설계 2026-12-04-personal-farm-design.md §6)
+ */
 export function houseCost(n: number): Cost {
+  if (n === 1) return { gold: floor10(REF * 1.7), wood: 20, stone: 12, iron: 0 }
   return { gold: floor10(REF * 1.7 * n ** 1.8), wood: 30 * n, stone: 20 * n, iron: 10 * (n - 1) }
 }
 
