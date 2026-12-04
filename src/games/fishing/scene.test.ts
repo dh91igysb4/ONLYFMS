@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { SPRITES, drawSprite, drawSpriteData } from './sprites.ts'
 import { decodeOutfit, playerSprites } from './outfit.ts'
-import { drawWorld, hudLayout, hudSide, releaseSceneCache, type Box, type Phase, type WorldScene } from './scene.ts'
+import { ROCK_SPRITE, drawWorld, hudLayout, hudSide, releaseSceneCache, type Box, type Phase, type WorldScene } from './scene.ts'
 import type { BarParams } from './minigame.ts'
 import { TILE, castTarget, defineMap, pierEnd, type Facing, type Opened, type Vec } from './map.ts'
 import { DEFAULT_AREAS, type AreaId } from './data.ts'
 import { VILLAGE } from './maps/village.ts'
+import { CAVE } from './maps/cave.ts'
+import { mineMap } from './mine/floors.ts'
 import { HALL } from './maps/hall.ts'
 import { cameraFor, type Player } from './walk.ts'
 import type { Conditions } from './clock.ts'
@@ -1702,5 +1704,47 @@ describe('내 농장 장면 (개인 농장 §8)', () => {
     expect(bubble).toHaveLength(1)
     expect(draw(5000).sprites.some((s) => s.name === 'farm-done')).toBe(false)
     expect(draw(5000).rects.some((r) => r.color === '#eef2f5cc')).toBe(true)
+  })
+})
+
+describe('광산 그림', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
+  })
+  const drawMap = (map: typeof VILLAGE, extra: Partial<WorldScene> = {}) => {
+    const ctx = new RecordingCtx()
+    const big = { w: 60 * TILE, h: 60 * TILE }
+    const p: Player = { pos: { x: 8 * TILE, y: 8 * TILE }, facing: 'down', moving: false, walkMs: 0 }
+    drawWorld(asCtx(ctx), { ...scene('idle', p, big, extra), map, camera: { x: 0, y: 0 } }, big)
+    return new Set(ctx.sprites.map((s) => s.name))
+  }
+  test('바위·고정물·수정 등 그림이 모두 있다', () => {
+    for (const s of Object.values(ROCK_SPRITE)) expect(SPRITES[s]).toBeDefined()
+    for (const s of ['mine-ladder-down', 'mine-ladder-up', 'mine-lift', 'mine-door-broken', 'mine-door-open', 'deco-crystal-lamp']) expect(SPRITES[s], s).toBeDefined()
+  })
+  test('12층·20층(호수 층)·30층이 오류 없이 그려지고 사다리를 덧그린다', () => {
+    for (const f of [12, 20, 30]) {
+      const names = drawMap(mineMap(f))
+      expect(names.has('mine-ladder-up'), `${f}`).toBe(true)
+      expect(names.has('mine-ladder-down'), `${f}`).toBe(f < 30)
+    }
+  })
+  test('광산 바위는 종류별 그림으로 그려진다(12층: 수정·보석 포함)', () => {
+    const map = mineMap(12)
+    const kinds = new Set(map.nodes.map((n) => n.kind))
+    const names = drawMap(map)
+    for (const kd of kinds) expect(names.has(ROCK_SPRITE[kd as keyof typeof ROCK_SPRITE]), kd).toBe(true)
+  })
+  test('엘리베이터는 5의 배수 층에만', () => {
+    expect(drawMap(mineMap(5)).has('mine-lift')).toBe(true)
+    expect(drawMap(mineMap(6)).has('mine-lift')).toBe(false)
+  })
+  test('동굴 입구는 mineOpen에 따라 두 그림', () => {
+    const closed = drawMap(CAVE)
+    expect(closed.has('mine-door-broken')).toBe(true)
+    expect(closed.has('mine-door-open')).toBe(false)
+    const open = drawMap(CAVE, { mineOpen: true })
+    expect(open.has('mine-door-open')).toBe(true)
+    expect(open.has('mine-door-broken')).toBe(false)
   })
 })

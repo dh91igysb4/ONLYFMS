@@ -8,8 +8,8 @@ import { SPRITES } from './sprites.ts'
 const center = (tx: number, ty: number) => ({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 })
 
 describe('꾸미기 목록 (설계 2026-11-26-my-isle-d §4.2)', () => {
-  it('10종, 길·꽃밭만 지나간다, 막는 것은 스프라이트가 있다, 상한 150', () => {
-    expect(DECOS.map((d) => d.id)).toEqual(['path', 'flowers', 'fence', 'bench', 'lamp', 'mailbox', 'pot', 'flag', 'statue', 'fountain'])
+  it('11종, 길·꽃밭만 지나간다, 막는 것은 스프라이트가 있다, 상한 150', () => {
+    expect(DECOS.map((d) => d.id)).toEqual(['path', 'flowers', 'fence', 'bench', 'lamp', 'mailbox', 'pot', 'flag', 'statue', 'fountain', 'crystalLamp'])
     expect(DECOS.filter((d) => decoWalkable(d.id)).map((d) => d.id)).toEqual(['path', 'flowers'])
     for (const d of DECOS) if (!decoWalkable(d.id)) expect(SPRITES[`deco-${d.id}`], d.id).toBeTruthy()
     expect(DECO_MAX).toBe(150)
@@ -69,4 +69,10 @@ describe('섬 꾸미기 맵·규칙 (설계 §4.3)', () => {
       })
     })
   }
+})
+
+describe('수정 등 (광산 설계)', () => {
+  it('수정 3·철 1·2,500 JWD', () => {
+    expect(DECOS.find((d) => d.id === 'crystalLamp')!.cost).toMatchObject({ crystal: 3, iron: 1, gold: 2500 })
+  })
 })

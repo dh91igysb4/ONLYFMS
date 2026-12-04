@@ -5,6 +5,7 @@
 // 캔버스 내부 색은 theme 토큰 규칙의 승인된 예외(설계 §5)다.
 import { HALL2_GALLERY_RIGHT, HALL2_PEDESTALS, HALL2_THEME_FLOOR, HALL2_WINGS } from './maps/hall2.ts'
 import type { FacilityId } from './facility.ts'
+import type { RockKind } from './mine/data.ts'
 import { animalPos, animalSprite, cropSprite, type FarmMachine, type FarmScene } from './farmArt.ts'
 import { THEME_LOOK, themeLook, type Gallery, type ThemeId } from './gallery.ts'
 import { effectiveBarSize, surgePhase, type Bar, type BarParams } from './minigame.ts'
@@ -65,6 +66,29 @@ export type WorldScene = {
   readyNodes?: readonly { tx: number; ty: number; kind: NodeKind }[]
   /** 내 농장: 갈린 이랑·작물 단계·공사 예정지 테두리·표지판·건물·출하함·창고·가축(farmArt.ts farmScene) */
   farm?: FarmScene
+  /** 동굴(cave) 맵의 갱도 입구 상태: true면 보수해 열린 입구, 아니면 무너진 입구 */
+  mineOpen?: boolean
+}
+
+/** 바위 칸 종류별 그림(내 섬 자원 바위·광산 바위 공용) */
+export const ROCK_SPRITE: Readonly<Record<RockKind, string>> = { rock: 'node-stone', iron: 'node-iron', crystal: 'node-crystal', goldOre: 'node-gold', gem: 'node-gem' }
+
+const FIXTURE_STEP: Readonly<Record<Facing, { dx: number; dy: number }>> = { up: { dx: 0, dy: -1 }, down: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 }, right: { dx: 1, dy: 0 } }
+
+/** 광산 사다리·엘리베이터와 동굴 갱도 입구: 고정물 앞 칸이 바라보는 못 걷는 칸(입구는 2×2, 앞 칸 위로 두 줄)에 덧그린다 */
+function drawMineFixtures(ctx: CanvasRenderingContext2D, s: WorldScene): void {
+  for (const f of s.map.fixtures) {
+    const k = f.act.kind
+    if (k !== 'ladder' && k !== 'mineLift' && k !== 'mineDoor') continue
+    const { tx, ty, facing } = f.front
+    if (k === 'mineDoor') {
+      drawSprite(ctx, s.mineOpen ? 'mine-door-open' : 'mine-door-broken', tx * TILE, (ty - 2) * TILE, 1)
+      continue
+    }
+    const { dx, dy } = FIXTURE_STEP[facing]
+    const name = k === 'mineLift' ? 'mine-lift' : f.act.kind === 'ladder' && f.act.dir === 'up' ? 'mine-ladder-up' : 'mine-ladder-down'
+    drawSprite(ctx, name, (tx + dx) * TILE, (ty + dy) * TILE, 1)
+  }
 }
 
 /** 같은 지역 친구 한 명. pos는 발 중앙(월드 픽셀) */
@@ -581,7 +605,7 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   } else if (kind === 'rock') {
     // 내 섬 자원 바위: 밝은 채석 바위·짙은 철광 바위(일반 바위 그림 대신)
     const node = nodeAt(g.map, tx, ty)
-    if (node) drawSprite(ctx, node.kind === 'iron' ? 'node-iron' : 'node-stone', x, y, 1)
+    if (node) drawSprite(ctx, ROCK_SPRITE[node.kind as RockKind] ?? 'node-stone', x, y, 1)
     else if (ground === 'water') drawSprite(ctx, 'rock', x + 1, y + 4, 1)
     else drawSprite(ctx, ground === 'snow' ? 'tile-rock-snow' : 'tile-rock', x, y, 1)
   } else if (kind === 'bench') drawSprite(ctx, 'workbench', x, y, 1)
@@ -1545,6 +1569,7 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   if (s.facilities) for (const f of s.facilities) drawFacility(ctx, f.id, f.tx * TILE, f.ty * TILE, t, nightLevel(s.cond.gameMinute))
   if (s.farm) drawFarmGround(ctx, s.farm, tx0, ty0, tx1, ty1)
   drawPlaces(ctx, s, waterFrame(t), tx0, ty0, tx1, ty1)
+  drawMineFixtures(ctx, s)
   drawHoles(ctx, s, waterFrame(t), tx0, ty0, tx1, ty1)
 
   // 물 위 요소(물결·찌·줄)는 캐릭터보다 먼저

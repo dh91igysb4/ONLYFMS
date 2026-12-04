@@ -1502,6 +1502,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       gallery: rt.map.id === 'hall2' && viewRef.current ? galleryScene(galleryOf(viewRef.current)) : undefined,
       facilities: rt.map.id === 'isle' ? facilitiesHere() : undefined,
       readyNodes: rt.map.id === 'isle' && rt.owner === null ? readyNodesHere(now) : undefined,
+      mineOpen: !!viewRef.current?.mine,
       farm: rt.map.id === 'farm' && viewRef.current?.farm ? farmSceneNow(viewRef.current.farm, Date.now() + rt.offset) : undefined,
     }, size)
   }
