@@ -3,14 +3,13 @@
 import type { AreaId } from '../data.ts'
 import type { IsleState } from '../logic.ts'
 import { MAT_CAP, hasMats, minusMats, type Mats } from '../isleEcon.ts'
-import { GEMS, GEM_CAP, GEM_IDS, MINE_FLOORS, REPAIR_WOOD, ROCK_MAT, drawGem, pickNeeded, type GemId } from './data.ts'
+import { GEMS, GEM_CAP, GEM_IDS, MINE_FLOORS, REPAIR_WOOD, ROCK_MAT, drawGem, gemWeights, pickNeeded, type GemId } from './data.ts'
+import { kstDayOf as kstDay } from '../stats.ts'
 import { floorRocks } from './floors.ts'
 import { newMine, type MineState } from './state.ts'
 
 type Err = { error: string }
 
-// logic.ts의 kstDay와 같다(logic.ts가 이 파일을 import하므로 순환을 피해 한 줄 복사)
-const kstDay = (now: number) => new Date(now + 9 * 3600 * 1000).toISOString().slice(0, 10)
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v)
 
 /** 갱도 보수: 동굴이 열려 있고 나무가 있으면 한 번만 */
@@ -42,9 +41,11 @@ export function dig(
   if (ids.includes(rock.id)) return { error: 'gathered' }
   const gathered = { day, ids: [...ids, rock.id] }
   if (rock.kind === 'gem') {
+    // 그 층에서 나올 수 있는 보석 중 하나라도 가득이면 뽑기 전에 거절한다(다시 시도해 종류를 고르거나 종류를 엿보지 못하게)
+    const w = gemWeights(floor)
+    if (GEM_IDS.some((g) => (w[g] ?? 0) > 0 && (mine.gems[g] ?? 0) >= GEM_CAP)) return { error: 'gems_full' }
     const gem = drawGem(floor, rng)
     const have = mine.gems[gem] ?? 0
-    if (have + 1 > GEM_CAP) return { error: 'gems_full' }
     return { mine: { ...mine, gathered, gems: { ...mine.gems, [gem]: have + 1 } }, isle, got: { gem } }
   }
   const mat = ROCK_MAT[rock.kind]

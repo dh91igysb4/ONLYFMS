@@ -82,7 +82,18 @@ describe('광산 행동', () => {
     const gem = floorRocks(6).find((r) => r.kind === 'gem')!
     const g = mined({ deepest: 6, pick: 1, gems: { amethyst: 999 } })
     expect(apply(g, { type: 'mineDig', floor: 6, id: gem.id }, { rng: () => 0 })).toEqual({ error: 'gems_full' })
-    expect(g.mine!.gathered.ids).toEqual([])
+    // 거절된 바위는 캔 것으로 남지 않는다: 자리를 비우면 같은 날 같은 바위를 다시 캘 수 있다
+    const freed = apply({ ...s, isle: { ...s.isle!, mats: mats({ stone: 0 }) } }, { type: 'mineDig', floor: 1, id: rock.id })
+    expect('error' in freed).toBe(false)
+    const gFreed = apply({ ...g, mine: { ...g.mine!, gems: { amethyst: 998 } } }, { type: 'mineDig', floor: 6, id: gem.id }, { rng: () => 0 })
+    expect(gFreed.result).toEqual({ gem: 'amethyst' })
+  })
+  it('보석: 그 층에서 나올 종류 중 하나라도 가득이면 뽑기 전에 거절(난수와 무관)', () => {
+    const gem = floorRocks(16).find((r) => r.kind === 'gem')
+    const id = gem ? gem.id : floorRocks(18).find((r) => r.kind === 'gem')!.id
+    const floor = gem ? 16 : 18
+    const s = mined({ deepest: floor, pick: 2, gems: { ruby: 999 } })
+    for (const v of [0, 0.5, 0.99]) expect(apply(s, { type: 'mineDig', floor, id }, { rng: () => v })).toEqual({ error: 'gems_full' })
   })
   it('조작된 층·바위는 거절', () => {
     const s = mined({ deepest: 5, pick: 1 })
