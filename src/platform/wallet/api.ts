@@ -8,7 +8,7 @@ export type MyWallet = Omit<WalletSnapshot, 'balance'> & { balance: number }
 export type LedgerReason =
   | 'migrate' | 'world' | 'free' | 'daily_prize' | 'duel_stake' | 'duel_payout' | 'duel_refund'
   | 'contest_fee' | 'contest_prize' | 'contest_refund' | 'admin' | 'shop'
-  | 'multi_stake' | 'multi_payout' | 'multi_refund' | 'farm' | 'reward'
+  | 'multi_stake' | 'multi_payout' | 'multi_refund' | 'farm' | 'reward' | 'vault'
 
 export type LedgerRow = {
   id: number
