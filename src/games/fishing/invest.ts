@@ -4,6 +4,7 @@ import { BAGS, CHALLENGES, RODS, TACKLES, UNLOCKS } from './data.ts'
 import { HOUSE_MAX, TOOL_IDS, clearCost, houseCost, toolCost, MAT_KEYS, type Cost, type MatCost, type Mats } from './isleEcon.ts'
 import type { State } from './logic.ts'
 import { farmInvest } from './farm/build.ts'
+import { REPAIR_WOOD } from './mine/data.ts'
 
 /**
  * 재료 하나의 JWD 환산(설계 §5.2는 "모으는 시간 × econRate(0)"). 섬 채집(logic.ts `gather`)은 칸마다 하루 한 번
@@ -42,5 +43,6 @@ export function econInvest(state: State): number {
   }
   for (const c of CHALLENGES) if (state.challenges[c.id]?.done === true) sum += c.freeBonusPct * CHALLENGE_VALUE_PER_PCT
   if (state.farm) sum += farmInvest(state.farm)
+  if (state.mine !== null) sum += REPAIR_WOOD * MAT_VALUE.wood
   return Math.max(0, Math.floor(sum))
 }
