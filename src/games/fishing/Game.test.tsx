@@ -3808,7 +3808,7 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     await interact()
     const panel = workbenchPanel()
     expect(screen.getByRole('heading', { name: '작업대' })).toBeInTheDocument()
-    expect(within(panel).getByText('나무 50 · 돌 50 · 철 50')).toBeInTheDocument()
+    expect(within(panel).getByText('나무 50 · 돌 50 · 철 50 · 수정 0 · 금광석 0')).toBeInTheDocument()
     route({ craft: () => ok({ ...view, gold: 96000, isle: { ...isle, tools: { axe: 2, pick: 1, shovel: 1 } } }) })
     fireEvent.click(within(panel).getAllByRole('button', { name: '올리기' })[0])
     await flush()

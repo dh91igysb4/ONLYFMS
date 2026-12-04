@@ -6233,7 +6233,6 @@ export const SPRITES: Record<string, Sprite> = {
   'deco-fence': DECO_FENCE,
   'deco-bench': DECO_BENCH,
   'deco-lamp': DECO_LAMP,
-  'deco-crystal-lamp': DECO_CRYSTAL_LAMP,
   'deco-crystalLamp': DECO_CRYSTAL_LAMP,
   'deco-mailbox': DECO_MAILBOX,
   'deco-pot': DECO_POT,

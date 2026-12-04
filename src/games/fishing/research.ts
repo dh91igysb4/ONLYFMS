@@ -14,8 +14,8 @@ export function farmOn(flags: Readonly<{ farm: boolean }> = FARM_FLAGS): boolean
   return flags.farm === true
 }
 
-/** 광산 기능 플래그(광산 설계 2026-12-04-mine-design.md). 꺼져 있으면 광산 행동은 feature_off. 켜려면 이 값을 바꾸고 world를 다시 배포한다 */
-export const MINE_FLAGS = { mine: false } as const
+/** 광산 기능 플래그(광산 설계 2026-12-04-mine-design.md). 꺼져 있으면 광산 행동은 feature_off. 2026-12-04 켬. 바꾸면 world를 다시 배포한다 */
+export const MINE_FLAGS = { mine: true } as const
 export function mineOn(flags: Readonly<{ mine: boolean }> = MINE_FLAGS): boolean {
   return flags.mine === true
 }

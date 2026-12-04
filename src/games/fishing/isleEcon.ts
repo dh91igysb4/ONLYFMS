@@ -8,6 +8,8 @@ export const ISLE_ZONES = 8
 export const MAT_CAP = 999
 /** 도구 최고 단계 */
 export const TOOL_MAX = 4
+/** 광산이 꺼져 있을 때 도구 단계 상한(4단계는 광산 재료를 쓴다) */
+export const TOOL_MAX_NO_MINE = 3
 
 /** 가진 재료 양(다섯 칸 모두 필수) */
 export type Mats = { wood: number; stone: number; iron: number; crystal: number; goldOre: number }

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { WorldPlayer } from '../../lib/api.ts'
 import { ISLE_LAYOUTS, type IsleLayoutId } from './data.ts'
 import { isleMap } from './isle.ts'
-import { HOUSE_MAX, ISLE_ZONES, TOOL_IDS, TOOL_MAX, clearCost, houseCost, houseNeedsCleared, toolCost, zoneNeeds, MAT_KEYS, MAT_LABEL, hasMats, type Cost, type Mats, type ToolId } from './isleEcon.ts'
+import { HOUSE_MAX, ISLE_ZONES, TOOL_IDS, TOOL_MAX, TOOL_MAX_NO_MINE, clearCost, houseCost, houseNeedsCleared, toolCost, zoneNeeds, MAT_KEYS, MAT_LABEL, hasMats, type Cost, type Mats, type ToolId } from './isleEcon.ts'
 import { mineOn } from './research.ts'
 import { FURNITURE, type FurnId } from './home.ts'
 import { DECOS, type DecoId } from './deco.ts'
@@ -123,7 +123,7 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
         <ul className="fish-workbench-list">
           {TOOL_IDS.map((t) => {
             const tier = isle.tools[t]
-            const cost = tier < (mineOn() ? TOOL_MAX : 3) ? toolCost(tier + 1) : null
+            const cost = tier < (mineOn() ? TOOL_MAX : TOOL_MAX_NO_MINE) ? toolCost(tier + 1) : null
             return (
               <li key={t} className="fish-rod">
                 <div className="fish-rod-info">

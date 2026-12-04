@@ -68,6 +68,7 @@ export const AREAS: readonly AreaDef[] = [
   { id: 'home', name: '집', spots: [] },
   // 내 농장(개인 농장 설계 §8): 내 섬 선착장의 배로만 간다(기능 플래그 farm). 서버 areas에는 넣지 않는다
   { id: 'farm', name: '농장', spots: [] },
+  // 광산(광산 설계 2026-12-04): 화면 전용 지역이라 낚시 자리가 없고 서버 areas에도 넣지 않는다. 호수 층(10·20·30)의 낚시는 `cast`의 area `cave`로 보낸다
   { id: 'mine', name: '광산', spots: [] },
 ]
 /** 마을회관 냉장고: 1인당 보관 칸(고정, 마을회관 설계 §5) */

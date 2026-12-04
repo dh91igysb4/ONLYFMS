@@ -1720,7 +1720,7 @@ describe('광산 그림', () => {
   }
   test('바위·고정물·수정 등 그림이 모두 있다', () => {
     for (const s of Object.values(ROCK_SPRITE)) expect(SPRITES[s]).toBeDefined()
-    for (const s of ['mine-ladder-down', 'mine-ladder-up', 'mine-lift', 'mine-door-broken', 'mine-door-open', 'deco-crystal-lamp']) expect(SPRITES[s], s).toBeDefined()
+    for (const s of ['mine-ladder-down', 'mine-ladder-up', 'mine-lift', 'mine-door-broken', 'mine-door-open', 'deco-crystalLamp']) expect(SPRITES[s], s).toBeDefined()
   })
   test('12층·20층(호수 층)·30층이 오류 없이 그려지고 사다리를 덧그린다', () => {
     for (const f of [12, 20, 30]) {
