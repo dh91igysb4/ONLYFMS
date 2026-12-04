@@ -2,7 +2,7 @@
 -- 단계 문턱 600,000 / 1,800,000 / 3,800,000 / 7,000,000 / 12,000,000 → 바닥 15,000 / 25,000 / 35,000 / 45,000 / 55,000.
 -- R(0) = 8,180, 투자 1,420,300이면 R = 94,200(곡선 점). 금고는 한 줄이라 이 파일 안에서 순서대로 쌓인다. fixture는 superuser.
 begin;
-select plan(75);
+select plan(80);
 
 \set u1 '00000000-0000-0000-0000-0000000000e1'
 \set u2 '00000000-0000-0000-0000-0000000000e2'
@@ -133,6 +133,15 @@ select is((select closer from public.vault_stages_done where stage = 2), null::u
 select is((select names -> 0 ->> 'user_id' from public.vault_stages_done where stage = 2), :'u1',
   '2단계 names[0] = u1 (자동 1,203,500 > 기부 600,000)');
 select is(public._vault_floor(), 25000::bigint, '2단계 바닥 25,000');
+
+-- 홀수 초과: 한도 0에서 world 1 → 지급 floor(1 × 50%) = 0, 금고 +1, 장부 행 없음
+select is((select balance from public.wallets where user_id = :'u1'), 1203000::bigint, 'u1 잔액 (홀수 초과 전)');
+select public._gold_move(:'u1', 1, 'world', 'r8');
+select is((select balance from public.wallets where user_id = :'u1'), 1203000::bigint, '홀수 초과: 잔액 그대로');
+select is((select total from public.vault), 1803501::bigint, '홀수 초과: 금고 +1');
+select is((select count(*)::int from public.gold_ledger where ref = 'r8'), 0, '홀수 초과: 장부 행 없음');
+
+select is((select total from public.vault), (select sum(amount)::bigint from public.vault_log), '(초기화 전) vault.total = vault_log 합, 자동 적립 포함');
 
 -- ---------------------------------------------------------------- 6. 빈 금고에 한 번에 여러 단계 (fixture로 비운다)
 delete from public.vault_stages_done;
