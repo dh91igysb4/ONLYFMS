@@ -208,3 +208,33 @@ export function farmMarginCap(econRate: number): number {
 
 /** 대회 참가비 상한(설계 §10) */
 export const FEE_MAX = REF * 2 // 41,000
+
+/** 마을 금고 단계: [누계 문턱, 충전량 바닥]. SQL 사본 _economy()->'vault_stages' (설계 village-vault) */
+export const VAULT_STAGES: readonly (readonly [need: number, floor: number])[] = [
+  [600_000, 15_000],
+  [1_800_000, 25_000],
+  [3_800_000, 35_000],
+  [7_000_000, 45_000],
+  [12_000_000, 55_000],
+]
+
+/** 직접 기부 최소액 */
+export const VAULT_MIN_GIFT = 1000
+
+/** 금고 누계가 닿은 단계(0~5) */
+export function vaultStage(total: number): number {
+  let n = 0
+  for (const [need] of VAULT_STAGES) if (total >= need) n++
+  return n
+}
+
+/** 단계의 충전량 바닥(0단계면 0) */
+export function vaultFloor(total: number): number {
+  const n = vaultStage(total)
+  return n === 0 ? 0 : VAULT_STAGES[n - 1][1]
+}
+
+/** 곡선 충전량에 금고 바닥을 건다 */
+export function rateWithFloor(rate: number, floor: number): number {
+  return Math.max(rate, floor)
+}
