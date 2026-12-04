@@ -1,5 +1,5 @@
 -- 쌓이는 활동 한도 (밸리 경제 개편 Task 2, 설계 2026-12-03-valley-economy-design.md §4)
--- C(투자 0) = 8,180, 3C = 24,540. 투자 1,500이면 C = 14,780(곡선 둘째 점). fixture는 superuser.
+-- C(투자 0) = 24,540, 3C = 73,620. 투자 1,500이면 C = 44,340. fixture는 superuser.
 begin;
 select plan(22);
 
@@ -28,16 +28,16 @@ select is(public._econ_rate(99999999), 109560::bigint, '_econ_rate 끝점 위는
 -- ---------------------------------------------------------------- 30일 전 → 3C까지만
 select public._gold_move(:'a1', 1, 'migrate', 'seed'); -- 지갑 행을 만든다
 update public.wallets set allowance = 0, allowance_at = now() - interval '30 days' where user_id = :'a1';
-select is(public._allowance_now(:'a1', now()), 24540::bigint, '30일 전: 3C로 상한');
-select public._gold_move(:'a1', 30000, 'world', 'w1');
-select is((select delta from public.gold_ledger where user_id = :'a1' and ref = 'w1'), 24540 + 2730::bigint,
-  '30일 전: 3C 전액 + 넘은 5,460의 50% = 2,730');
-select is((select raw_delta from public.gold_ledger where user_id = :'a1' and ref = 'w1'), 30000::bigint, 'raw_delta = 줄기 전 금액');
+select is(public._allowance_now(:'a1', now()), 73620::bigint, '30일 전: 3C로 상한');
+select public._gold_move(:'a1', 80000, 'world', 'w1');
+select is((select delta from public.gold_ledger where user_id = :'a1' and ref = 'w1'), 73620 + 3190::bigint,
+  '30일 전: 3C 전액 + 넘은 6,380의 50% = 3,190');
+select is((select raw_delta from public.gold_ledger where user_id = :'a1' and ref = 'w1'), 80000::bigint, 'raw_delta = 줄기 전 금액');
 select is((select allowance from public.wallets where user_id = :'a1'), 0::bigint, '한도 소진');
 
 -- ---------------------------------------------------------------- allowance_at null → 첫 지급 C까지 전액
-select public._gold_move(:'a2', 8180, 'world', 'n1');
-select is((select delta from public.gold_ledger where user_id = :'a2' and ref = 'n1'), 8180::bigint, 'null 지갑: 첫 지급 C까지 전액');
+select public._gold_move(:'a2', 24540, 'world', 'n1');
+select is((select delta from public.gold_ledger where user_id = :'a2' and ref = 'n1'), 24540::bigint, 'null 지갑: 첫 지급 C까지 전액');
 select ok((select raw_delta is null from public.gold_ledger where user_id = :'a2' and ref = 'n1'), '전액이면 raw_delta 없음');
 
 -- ---------------------------------------------------------------- 한도 400: world / free
@@ -71,7 +71,7 @@ insert into public.game_records (user_id, game_id, key, value) values
 select is(public._econ_invest(:'a6'), 1500::bigint, '_econ_invest: 숨김 제외, 음수는 0');
 select public._gold_move(:'a6', 1, 'migrate', 'seed');
 update public.wallets set allowance = 0, allowance_at = now() - interval '30 days' where user_id = :'a6';
-select is(public._allowance_now(:'a6', now()), 3 * 14780::bigint, '투자 1,500: 3C = 44,340');
+select is(public._allowance_now(:'a6', now()), 133020::bigint, '투자 1,500: 3C = 133,020');
 
 -- ---------------------------------------------------------------- farm reason 허용
 select lives_ok($$ insert into public.gold_ledger (user_id, delta, balance_after, reason, ref)

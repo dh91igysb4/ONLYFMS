@@ -90,7 +90,9 @@ select throws_ok($$insert into public.gold_ledger (user_id, delta, balance_after
 rollback to savepoint s_c4;
 
 -- ---------------------------------------------------------------- 활동 한도 (밸리 경제 개편: 사이트 하루 상한 대체, 상세는 28_valley_allowance)
--- 새 지갑(allowance_at null)의 첫 지급은 C = 8,180까지 전액. free는 넘은 몫 0, world는 50%.
+-- c1~c3과 c9는 부분 지급을 시험하기 위해 소진 중인 지갑에서 시작한다.
+insert into public.wallets (user_id, allowance, allowance_at) values
+  (:'c1', 8180, now()), (:'c2', 8180, now()), (:'c3', 8180, now()), (:'c9', 8180, now());
 -- c1: free 5,000 → 5,000; free 5,000 → 3,180; world 100 → 50(한도 0이라 넘은 몫 50%); free 1 → 0
 select is(public._gold_move(:'c1', 5000, 'free', 'a', 'g1'), 5000::bigint, 'cap: free +5,000 다 들어감');
 select is((select raw_delta from public.gold_ledger where user_id = :'c1' and ref = 'a'), null::bigint, 'cap: 안 줄면 raw_delta null');
@@ -120,16 +122,16 @@ select is(public._gold_move(:'c4', 50000, 'contest_prize', 'k1'), 300000::bigint
 select is(public._gold_move(:'c4', 100, 'free', 'a', 'g1'), 300100::bigint, 'cap: 옮기는 돈 뒤 free +100 → 100');
 
 -- c5: 한도를 다 쓴 뒤에도 옮기는 돈은 줄이지 않는다
-select is(public._gold_move(:'c5', 40000, 'free', 'a', 'g1'), 8180::bigint, 'cap: free +40,000 → 8,180');
-select is(public._gold_move(:'c5', 500, 'duel_refund', 'm1'), 8680::bigint, 'cap: duel_refund 그대로');
-select is(public._gold_move(:'c5', 500, 'contest_refund', 'k1'), 9180::bigint, 'cap: contest_refund 그대로');
-select is(public._gold_move(:'c5', 500, 'duel_payout', 'm2'), 9680::bigint, 'cap: duel_payout 그대로');
+select is(public._gold_move(:'c5', 40000, 'free', 'a', 'g1'), 24540::bigint, 'cap: free +40,000 → 24,540');
+select is(public._gold_move(:'c5', 500, 'duel_refund', 'm1'), 25040::bigint, 'cap: duel_refund 그대로');
+select is(public._gold_move(:'c5', 500, 'contest_refund', 'k1'), 25540::bigint, 'cap: contest_refund 그대로');
+select is(public._gold_move(:'c5', 500, 'duel_payout', 'm2'), 26040::bigint, 'cap: duel_payout 그대로');
 
 -- c6·c7: 시간이 지나면 충전된다 (C × 지난 시간 / 하루)
 insert into public.wallets (user_id, allowance, allowance_at) values
   (:'c6', 0, now() - interval '1 day'), (:'c7', 0, now() - interval '12 hours');
-select is(public._gold_move(:'c6', 10000, 'free', 'a', 'g1'), 8180::bigint, 'cap: 하루 전 → C 8,180 충전');
-select is(public._gold_move(:'c7', 10000, 'free', 'a', 'g1'), 4090::bigint, 'cap: 12시간 전 → 4,090 충전');
+select is(public._gold_move(:'c6', 40000, 'free', 'a', 'g1'), 24540::bigint, 'cap: 하루 전 → C 24,540 충전');
+select is(public._gold_move(:'c7', 40000, 'free', 'a', 'g1'), 12270::bigint, 'cap: 12시간 전 → 12,270 충전');
 
 -- c8: 중복은 한도 계산보다 먼저
 select is(public._gold_move(:'c8', 1000, 'free', 'a', 'g1'), 1000::bigint, 'dup: free +1,000');

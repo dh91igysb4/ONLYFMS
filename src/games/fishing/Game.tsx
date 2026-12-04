@@ -1246,7 +1246,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       return true
     } catch (e) {
       const code = codeOf(e)
-      // 판매 금액이 어긋났으면 화면의 하루 충전량(my_wallet daily_charge)이 낡았을 수 있다: 다시 읽는다
+      // 판매 금액이 어긋났으면 화면의 밸리 투자액(my_wallet econ_invest)이 낡았을 수 있다: 다시 읽는다
       if (payload.type === 'farmSell' && code === 'price_mismatch') void refreshWallet()
       if (alive.current) setNotice({ kind: 'error', text: farmError(code) })
       return false
@@ -1294,9 +1294,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
   const sellFarm = (items: Partial<Record<ItemId, number>>, seen: number) =>
     void farmAct<{ pay?: number }>({ type: 'farmSell', items, seen }, (r) => `${(r?.pay ?? seen).toLocaleString('ko-KR')} JWD를 받았어요`)
-  /** 지금 내 하루 충전량(my_wallet daily_charge = 서버 econRate). 모르면 서버 기본값과 같은 econRate(0) */
+  /** 농장 이익 한도는 서버의 기준 시간당 수입을 사용한다. */
   const wallet = useSyncExternalStore(subscribeWallet, getWallet, getWallet)
-  const farmRate = wallet.dailyCharge > 0 ? wallet.dailyCharge : econRate(0)
+  const farmRate = econRate(wallet.econInvest)
   /** 농장 장면은 농장 상태·초가 바뀔 때만 다시 만든다 */
   const farmSceneRef = useRef<{ farm: FarmState; sec: number; scene: FarmScene } | null>(null)
   const farmSceneNow = (farm: FarmState, now: number): FarmScene => {

@@ -271,7 +271,9 @@ function LocalRunner({ gameId, options, onNext }: { gameId: string; options: Rec
         // allowanceAt은 받은 때의 브라우저 시각, lastFreeAt은 서버가 찍은 played_at이라 각자 같은 시계로 뺀다
         const nowMs = Date.now()
         // 한도를 아직 모르면(my_wallet 전) 한도 때문에 막지 않는다. 서버가 판정한다
-        const left = w.allowanceMax > 0 ? allowanceNow(w.allowance, w.allowanceAt, nowMs, w.econInvest) : Number.MAX_SAFE_INTEGER
+        const left = w.allowanceMax > 0
+          ? Math.min(allowanceNow(w.allowance, w.allowanceAt, nowMs, w.econInvest, w.dailyCharge || undefined), w.allowanceMax)
+          : Number.MAX_SAFE_INTEGER
         const since = w.lastFreeAt === null ? null : Math.max(0, (now() - w.lastFreeAt) / 1000)
         const defaults = Object.fromEntries((mod.manifest.options ?? []).map((o) => [o.key, o.default]))
         const { asked, got } = freeGold(final, g, w.econInvest, left, since, goldScaled(g, options, defaults))

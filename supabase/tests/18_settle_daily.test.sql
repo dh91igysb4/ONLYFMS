@@ -77,7 +77,7 @@ insert into public.attempts (item_id, user_id, state, logic_version, finished, s
   ('00000000-0000-0000-0000-00000000e006', :'d2', '{}', 1, true, 9, 1),
   ('00000000-0000-0000-0000-00000000e007', :'d2', '{}', 1, true, 9, 1);
 
--- d1은 오늘 이미 활동 한도를 다 썼다: free +100,000 → 첫 한도 C 8,180만 들어감
+-- d1은 오늘 이미 활동 한도를 다 썼다: free +100,000 → 첫 한도 C 24,540만 들어감
 select public._gold_move(:'d1', 100000, 'free', 'sd-world', 'g-other');
 -- d2의 4일 전 상금 줄(prizes에서 빠져야 한다)
 insert into public.gold_ledger (user_id, delta, balance_after, reason, ref, game_id, note, created_at)
@@ -149,9 +149,9 @@ select is((select balance from public.wallets where user_id = :'dp'), null::bigi
 -- 상한과의 관계: 이미 한도를 다 쓴 d1도 상금 전액, raw_delta null
 select is((select row(delta, raw_delta)::text from public.gold_ledger where user_id = :'d1' and reason = 'daily_prize' and ref = :'k1'),
   row(12300::bigint, null::bigint)::text, 'd1: 한도를 다 쓴 날에도 상금 전액(raw_delta null)');
-select is((select balance from public.wallets where user_id = :'d1'), (8180 + 12300 * 2)::bigint, 'd1: 8,180 + 12,300 × 2');
-select is(public._gold_move(:'d1', 100, 'free', 'sd-free', 'g-daily'), (8180 + 12300 * 2)::bigint,
-  'd1: 상금 뒤 free 100 → 0 (상금은 한도를 쓰지 않고, 한도 8,180은 이미 소진)');
+select is((select balance from public.wallets where user_id = :'d1'), (24540 + 12300 * 2)::bigint, 'd1: 24,540 + 12,300 × 2');
+select is(public._gold_move(:'d1', 100, 'free', 'sd-free', 'g-daily'), (24540 + 12300 * 2)::bigint,
+  'd1: 상금 뒤 free 100 → 0 (상금은 한도를 쓰지 않고, 한도 24,540은 이미 소진)');
 
 -- ---------------------------------------------------------------- 두 번째 정산·되돌린 뒤 다시
 set local role authenticated;

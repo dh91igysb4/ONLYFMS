@@ -14,7 +14,7 @@ export const REF = 20500
 export const ECON_CALIBRATION = 0.65
 
 /**
- * 진행 배율 곡선 [투자액, 하루 충전량 rate]. 투자액 = 낚시 장비·해금에 쓴 누적 JWD. 오름차순, 첫 점 투자 0, rate는 10 단위 정수.
+ * 진행 배율 곡선 [투자액, 기준 시간당 수입 rate]. 투자액 = 낚시 장비·해금에 쓴 누적 JWD. 오름차순, 첫 점 투자 0, rate는 10 단위 정수.
  * `fishing/econCurve.test.ts`가 simulate(BUY_ORDER) × ECON_CALIBRATION에서 만든 값과 같은지 지킨다. SQL 사본 _economy()->'econ_curve'
  */
 export const ECON_CURVE: readonly (readonly [invest: number, rate: number])[] = [
@@ -42,7 +42,7 @@ export const ECON_CURVE: readonly (readonly [invest: number, rate: number])[] = 
   [2572300, 109560],
 ]
 
-/** 투자액에 대한 하루 충전량: 곡선 구간 선형 보간을 내림한 정수. 첫 점 아래는 첫 rate, 마지막 점 위는 마지막 rate */
+/** 투자액에 대한 기준 시간당 수입: 곡선 구간 선형 보간을 내림한 정수. 첫 점 아래는 첫 rate, 마지막 점 위는 마지막 rate */
 export function econRate(invest: number): number {
   const pts = ECON_CURVE
   const x = Number.isFinite(invest) ? invest : 0
@@ -59,6 +59,13 @@ export function econRate(invest: number): number {
   return last[1]
 }
 
+/** 기준 플레이 시간에 맞춰 하루 활동 한도를 충전한다. */
+export const ALLOWANCE_HOURS_PER_DAY = 3
+
+export function dailyAllowanceCharge(invest: number): number {
+  return econRate(invest) * ALLOWANCE_HOURS_PER_DAY
+}
+
 /** 남은 한도를 최대 며칠치까지 쌓아 두는가 */
 export const BANK_DAYS = 3
 
@@ -71,8 +78,9 @@ const DAY_MS = 86_400_000
  * 지금 남은 한도. allowanceAtMs가 null(첫 계산)이면 하루 충전량 C 그대로,
  * 아니면 min(allowance + floor(C × 지난 ms / 하루), BANK_DAYS × C). 시계가 거꾸로 가면(Δ < 0) 0으로 본다.
  */
-export function allowanceNow(allowance: number, allowanceAtMs: number | null, nowMs: number, invest: number): number {
-  const c = econRate(invest)
+export function allowanceNow(
+  allowance: number, allowanceAtMs: number | null, nowMs: number, invest: number, c = dailyAllowanceCharge(invest),
+): number {
   if (allowanceAtMs === null) return c
   // BANK_DAYS일보다 긴 Δ는 어차피 상한에 걸리므로 잘라서 큰 곱셈의 정밀도 손실을 피한다
   const delta = Math.min(Math.max(nowMs - allowanceAtMs, 0), BANK_DAYS * DAY_MS)
