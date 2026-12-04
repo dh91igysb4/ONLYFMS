@@ -1342,6 +1342,7 @@ function drawStatue(ctx: CanvasRenderingContext2D, top: SceneVault['top']): void
     // 그림 맨 아래 줄(장화 밑)이 받침대 윗면에 닿는다
     if (figure) drawSpriteData(ctx, figure, x + (TILE - PLAYER_W) / 2, py + PLINTH_TOP + 1 - PLAYER_H, 1)
   }
+  if (top.handle === '') return
   const cx = x + TILE / 2
   const w = plateWidth(top.handle)
   const left = cx - Math.floor(w / 2)

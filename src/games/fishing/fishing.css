@@ -583,3 +583,7 @@
   text-shadow: var(--px-text);
   opacity: 0.92;
 }
+
+/* 마을 금고 창(등대 앞) */
+.fish-vault p { margin: 0; }
+.fish-vault .input { width: 9em; min-width: 0; flex: 0 1 auto; }

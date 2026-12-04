@@ -180,8 +180,6 @@ const PLINTH_ROWS = paint(16, 22)
   .fill(5, 9, 6, 4, 'o').box(5, 9, 6, 4, 'B')
   .done()
 
-/** 동상 받침대가 칸 위로 솟는 줄 수(그림 높이 - 칸) */
-export const PLINTH_RISE = 6
 /** 받침대 윗면(캐릭터 발이 닿는 줄)의 그림 안 y */
 export const PLINTH_TOP = 2
 
