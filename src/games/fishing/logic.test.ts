@@ -423,7 +423,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(36)
+    expect(logic.version).toBe(37)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -2278,7 +2278,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(36)
+    expect(logic.version).toBe(37)
   })
 })
 
@@ -2413,7 +2413,7 @@ describe('마을회관 지역 (logic.version 17)', () => {
   })
 })
 
-const ISLE0: IsleState = { layout: 'crescent', cleared: 0, tools: { axe: 1, pick: 1, shovel: 1 }, mats: { wood: 0, stone: 0, iron: 0 }, gathered: { day: '', ids: [] }, house: 0, furniture: {}, placed: [], decoBox: {}, deco: [] }
+const ISLE0: IsleState = { layout: 'crescent', cleared: 0, tools: { axe: 1, pick: 1, shovel: 1 }, mats: { wood: 0, stone: 0, iron: 0, crystal: 0, goldOre: 0 }, gathered: { day: '', ids: [] }, house: 0, furniture: {}, placed: [], decoBox: {}, deco: [] }
 describe('내 섬 A단계(v22, 내 섬 설계 §5)', () => {
   it('처음엔 섬이 없고 isleChoose로 고른다', () => {
     expect(logic.init().isle).toBeNull()
@@ -2434,7 +2434,7 @@ describe('내 섬 A단계(v22, 내 섬 설계 §5)', () => {
     expect(logic.previewData?.(fresh({ isle: { ...ISLE0, layout: 'crescent', cleared: 3, house: 2 } as State['isle'] }))?.isle).toBe('crescent:3:2')
   })
   it('publicView: 섬과 옷차림만, 가방·골드·도감은 없다', () => {
-    const s = fresh({ isle: { ...ISLE0, layout: 'twin', cleared: 2, mats: { wood: 5, stone: 1, iron: 0 } }, bag: [{ id: 954, origin: 'normal' as const, species: 'anchovy', sizeCm: 12, perfect: false }], dex: { anchovy: { count: 1, maxCm: 12 } } })
+    const s = fresh({ isle: { ...ISLE0, layout: 'twin', cleared: 2, mats: { wood: 5, stone: 1, iron: 0, crystal: 0, goldOre: 0 } }, bag: [{ id: 954, origin: 'normal' as const, species: 'anchovy', sizeCm: 12, perfect: false }], dex: { anchovy: { count: 1, maxCm: 12 } } })
     const v = logic.publicView!(s) as Record<string, unknown>
     expect(v).toEqual({ isle: { layout: 'twin', cleared: 2, house: 0, placed: [], deco: [] }, outfit: s.outfit, facilities: [] })
     for (const k of ['bag', 'gold', 'dex', 'fridge', 'totalEarned']) expect(v).not.toHaveProperty(k)
@@ -2472,12 +2472,12 @@ describe('내 섬 B단계 (v23, 설계 2026-11-26-my-isle-b §5.3)', () => {
   const DAY = 86_400_000
   it('gather: 나무는 도끼 단계만큼, 돌은 곡괭이 단계만큼, 결과는 캔 재료', () => {
     const r = ok(play(fresh({ isle: isle({ tools: { axe: 2, pick: 1, shovel: 1 } }) }), { type: 'gather', id: tree0.id }, ctx()))
-    expect(r.state.isle!.mats).toEqual({ wood: 2, stone: 0, iron: 0 })
+    expect(r.state.isle!.mats).toEqual({ wood: 2, stone: 0, iron: 0, crystal: 0, goldOre: 0 })
     expect(r.state.isle!.gathered).toEqual({ day: kstDay(T0), ids: [tree0.id] })
     expect(r.result).toEqual({ res: 'wood', n: 2 })
     expect(r.gold ?? 0).toBe(0)
     const r2 = ok(play(r.state, { type: 'gather', id: rock0.id }, ctx()))
-    expect(r2.state.isle!.mats).toEqual({ wood: 2, stone: 1, iron: 0 })
+    expect(r2.state.isle!.mats).toEqual({ wood: 2, stone: 1, iron: 0, crystal: 0, goldOre: 0 })
   })
   it('gather 오류: 섬 없음·모르는 칸·다른 섬 칸·잠긴 구역·오늘 캠·상한', () => {
     expect(err(play(fresh(), { type: 'gather', id: tree0.id }, ctx()))).toBe('no_isle')
@@ -2487,7 +2487,7 @@ describe('내 섬 B단계 (v23, 설계 2026-11-26-my-isle-b §5.3)', () => {
     expect(err(play(fresh({ isle: isle({ cleared: iron.zone - 1 }) }), { type: 'gather', id: iron.id }, ctx()))).toBe('node_locked')
     const once = ok(play(fresh({ isle: isle() }), { type: 'gather', id: tree0.id }, ctx())).state
     expect(err(play(once, { type: 'gather', id: tree0.id }, ctx()))).toBe('gathered')
-    expect(err(play(fresh({ isle: isle({ mats: { wood: 999, stone: 0, iron: 0 } }) }), { type: 'gather', id: tree0.id }, ctx()))).toBe('mats_full')
+    expect(err(play(fresh({ isle: isle({ mats: { wood: 999, stone: 0, iron: 0, crystal: 0, goldOre: 0 } }) }), { type: 'gather', id: tree0.id }, ctx()))).toBe('mats_full')
     expect(err(play(withPending({ isle: isle() }), { type: 'gather', id: tree0.id }, ctx()))).toBe('busy')
   })
   it('날이 바뀌면 다시 캔다(지난 날 기록은 비운다)', () => {
@@ -2498,28 +2498,28 @@ describe('내 섬 B단계 (v23, 설계 2026-11-26-my-isle-b §5.3)', () => {
   })
   it('철광은 곡괭이로 철', () => {
     const r = ok(play(fresh({ isle: isle({ cleared: iron.zone }) }), { type: 'gather', id: iron.id }, ctx()))
-    expect(r.state.isle!.mats).toEqual({ wood: 0, stone: 0, iron: 1 })
+    expect(r.state.isle!.mats).toEqual({ wood: 0, stone: 0, iron: 1, crystal: 0, goldOre: 0 })
   })
   it('craft: 2단계 나무10·철5·4,000G, 3단계 나무20·철15·16,000G; 오류', () => {
-    const rich = isle({ mats: { wood: 100, stone: 0, iron: 100 } })
+    const rich = isle({ mats: { wood: 100, stone: 0, iron: 100, crystal: 0, goldOre: 0 } })
     const r = ok(play(fresh({ gold: 4000, isle: rich }), { type: 'craft', tool: 'axe', tier: 2, price: 4000 }, ctx()))
     expect(r.state.isle!.tools.axe).toBe(2)
-    expect(r.state.isle!.mats).toEqual({ wood: 90, stone: 0, iron: 95 })
+    expect(r.state.isle!.mats).toEqual({ wood: 90, stone: 0, iron: 95, crystal: 0, goldOre: 0 })
     expect(r.state.gold).toBe(0)
     expect(err(play(fresh({ gold: 1e6, isle: rich }), { type: 'craft', tool: 'axe', tier: 3, price: 16000 }, ctx()))).toBe('bad_tier')
     expect(err(play(fresh({ gold: 1e6, isle: rich }), { type: 'craft', tool: 'saw', tier: 2, price: 4000 }, ctx()))).toBe('bad_tool')
     expect(err(play(fresh({ gold: 1e6, isle: rich }), { type: 'craft', tool: 'axe', tier: 2, price: 3000 }, ctx()))).toBe('price_changed')
     expect(err(play(fresh({ gold: 3999, isle: rich }), { type: 'craft', tool: 'axe', tier: 2, price: 4000 }, ctx()))).toBe('not_enough_gold')
     expect(err(play(fresh({ gold: 1e6, isle: isle() }), { type: 'craft', tool: 'axe', tier: 2, price: 4000 }, ctx()))).toBe('not_enough_mats')
-    expect(err(play(fresh({ gold: 1e6, isle: isle({ ...rich, tools: { axe: 3, pick: 1, shovel: 1 } }) }), { type: 'craft', tool: 'axe', tier: 4, price: 0 }, ctx()))).toBe('bad_tier')
+    expect(err(play(fresh({ gold: 1e6, isle: isle({ ...rich, tools: { axe: 4, pick: 1, shovel: 1 } }) }), { type: 'craft', tool: 'axe', tier: 5, price: 0 }, ctx()))).toBe('bad_tier')
     expect(err(play(fresh({ gold: 1e6 }), { type: 'craft', tool: 'axe', tier: 2, price: 4000 }, ctx()))).toBe('no_isle')
   })
   it('clear: 다음 구역만, 재료·골드·도구 확인, 결과는 새 cleared', () => {
-    const r = ok(play(fresh({ gold: 5120, isle: isle({ mats: { wood: 8, stone: 6, iron: 0 } }) }), { type: 'clear', zone: 1, price: 5120 }, ctx()))
+    const r = ok(play(fresh({ gold: 5120, isle: isle({ mats: { wood: 8, stone: 6, iron: 0, crystal: 0, goldOre: 0 } }) }), { type: 'clear', zone: 1, price: 5120 }, ctx()))
     expect(r.state.isle!.cleared).toBe(1)
-    expect(r.state.isle!.mats).toEqual({ wood: 0, stone: 0, iron: 0 })
+    expect(r.state.isle!.mats).toEqual({ wood: 0, stone: 0, iron: 0, crystal: 0, goldOre: 0 })
     expect(r.state.gold).toBe(0)
-    const lots = { wood: 999, stone: 999, iron: 999 }
+    const lots = { wood: 999, stone: 999, iron: 999, crystal: 0, goldOre: 0 }
     expect(err(play(fresh({ gold: 1e7, isle: isle({ mats: lots }) }), { type: 'clear', zone: 2, price: 16650 }, ctx()))).toBe('bad_zone')
     expect(err(play(fresh({ gold: 1e7, isle: isle({ mats: lots, cleared: 8 }) }), { type: 'clear', zone: 9, price: 0 }, ctx()))).toBe('bad_zone')
     expect(err(play(fresh({ gold: 1e7, isle: isle({ mats: lots, cleared: 4 }) }), { type: 'clear', zone: 5, price: 79070 }, ctx()))).toBe('need_tool')
@@ -2529,13 +2529,13 @@ describe('내 섬 B단계 (v23, 설계 2026-11-26-my-isle-b §5.3)', () => {
   })
   it('migrate: v22 {layout}은 기본 B 상태, 저장된 값은 그대로, 깨진 값은 기본값·범위 안으로', () => {
     expect(logic.migrate({ ...logic.init(), isle: { layout: 'twin' } }, 22).isle).toEqual(isle({ layout: 'twin' }))
-    const saved = isle({ cleared: 3, tools: { axe: 2, pick: 3, shovel: 1 }, mats: { wood: 5, stone: 6, iron: 7 }, gathered: { day: '2026-11-26', ids: [tree0.id] } })
+    const saved = isle({ cleared: 3, tools: { axe: 2, pick: 3, shovel: 1 }, mats: { wood: 5, stone: 6, iron: 7, crystal: 0, goldOre: 0 }, gathered: { day: '2026-11-26', ids: [tree0.id] } })
     expect(logic.migrate({ ...logic.init(), isle: saved }, 23).isle).toEqual(saved)
     const broken = { layout: 'crescent', cleared: 99, tools: { axe: 9, pick: 'x' }, mats: { wood: -3, stone: 2000, iron: 1.5 }, gathered: { day: 5, ids: ['zzz', tree0.id] } }
-    expect(logic.migrate({ ...logic.init(), isle: broken }, 23).isle).toEqual(isle({ cleared: 8, tools: { axe: 3, pick: 1, shovel: 1 }, mats: { wood: 0, stone: 999, iron: 1 }, gathered: { day: '', ids: [tree0.id] } }))
+    expect(logic.migrate({ ...logic.init(), isle: broken }, 23).isle).toEqual(isle({ cleared: 8, tools: { axe: 4, pick: 1, shovel: 1 }, mats: { wood: 0, stone: 999, iron: 1, crystal: 0, goldOre: 0 }, gathered: { day: '', ids: [tree0.id] } }))
   })
   it('craft: 낚는 중이면 busy', () => {
-    expect(err(play(withPending({ gold: 1e6, isle: isle({ mats: { wood: 99, stone: 0, iron: 99 } }) }), { type: 'craft', tool: 'axe', tier: 2, price: 4000 }, ctx()))).toBe('busy')
+    expect(err(play(withPending({ gold: 1e6, isle: isle({ mats: { wood: 99, stone: 0, iron: 99, crystal: 0, goldOre: 0 } }) }), { type: 'craft', tool: 'axe', tier: 2, price: 4000 }, ctx()))).toBe('busy')
   })
   it('기록 isle_cleared(한 구역이라도 치웠을 때만)', () => {
     expect(logic.records!(fresh()).map((r) => r.key)).not.toContain('isle_cleared')
@@ -2546,11 +2546,11 @@ describe('내 섬 B단계 (v23, 설계 2026-11-26-my-isle-b §5.3)', () => {
 
 describe('내 섬 C단계 집 (v24, 설계 2026-11-26-my-isle-c §4.4)', () => {
   const isle = (over: Record<string, unknown> = {}) => ({ ...ISLE0, ...over }) as NonNullable<State['isle']>
-  const rich = { wood: 999, stone: 999, iron: 999 }
+  const rich = { wood: 999, stone: 999, iron: 999, crystal: 0, goldOre: 0 }
   it('build: 1단계 34,850G·나무20·돌12, 결과 house', () => {
-    const r = ok(play(fresh({ gold: 34850, isle: isle({ mats: { wood: 20, stone: 12, iron: 0 } }) }), { type: 'build', level: 1, price: 34850 }, ctx()))
+    const r = ok(play(fresh({ gold: 34850, isle: isle({ mats: { wood: 20, stone: 12, iron: 0, crystal: 0, goldOre: 0 } }) }), { type: 'build', level: 1, price: 34850 }, ctx()))
     expect(r.state.isle!.house).toBe(1)
-    expect(r.state.isle!.mats).toEqual({ wood: 0, stone: 0, iron: 0 })
+    expect(r.state.isle!.mats).toEqual({ wood: 0, stone: 0, iron: 0, crystal: 0, goldOre: 0 })
     expect(r.state.gold).toBe(0)
   })
   it('build 오류: 건너뛰기·최고 위·개간 조건·가격·재료·골드', () => {
@@ -2565,7 +2565,7 @@ describe('내 섬 C단계 집 (v24, 설계 2026-11-26-my-isle-c §4.4)', () => {
   it('makeFurn: 재료·골드 빼고 보관함 +1, 오류', () => {
     const r = ok(play(fresh({ gold: 3000, isle: isle({ mats: rich }) }), { type: 'makeFurn', id: 'bed', price: 3000 }, ctx()))
     expect(r.state.isle!.furniture).toEqual({ bed: 1 })
-    expect(r.state.isle!.mats).toEqual({ wood: 987, stone: 999, iron: 997 })
+    expect(r.state.isle!.mats).toEqual({ wood: 987, stone: 999, iron: 997, crystal: 0, goldOre: 0 })
     expect(err(play(fresh({ gold: 1e6, isle: isle({ mats: rich }) }), { type: 'makeFurn', id: 'sofa', price: 0 }, ctx()))).toBe('bad_furn')
     expect(err(play(fresh({ gold: 1e6, isle: isle({ mats: rich }) }), { type: 'makeFurn', id: 'bed', price: 1 }, ctx()))).toBe('price_changed')
     expect(err(play(fresh({ gold: 1e6, isle: isle({ mats: rich, furniture: { bed: 99 } }) }), { type: 'makeFurn', id: 'bed', price: 3000 }, ctx()))).toBe('furn_full')
@@ -2609,7 +2609,7 @@ describe('내 섬 D단계 바깥 꾸미기 (v25, 설계 2026-11-26-my-isle-d §4
   const a = isleArrival('crescent')
   const spot = { tx: a.tx - 2, ty: a.ty - 1 }
   it('makeDeco: 재료·골드 빼고 보관함 +1, 오류', () => {
-    const r = ok(play(fresh({ gold: 150, isle: isle({ mats: { wood: 2, stone: 0, iron: 0 } }) }), { type: 'makeDeco', id: 'fence', price: 150 }, ctx()))
+    const r = ok(play(fresh({ gold: 150, isle: isle({ mats: { wood: 2, stone: 0, iron: 0, crystal: 0, goldOre: 0 } }) }), { type: 'makeDeco', id: 'fence', price: 150 }, ctx()))
     expect(r.state.isle!.decoBox).toEqual({ fence: 1 })
     expect(r.state.isle!.mats.wood).toBe(0)
     expect(r.state.gold).toBe(0)
@@ -2648,7 +2648,7 @@ describe('내 섬 D단계 바깥 꾸미기 (v25, 설계 2026-11-26-my-isle-d §4
     for (const [x, y] of zone1) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       if (canDecorate({ layout: 'crescent', deco }, x + dx, y + dy, 'fence')) deco.push({ id: 'fence', tx: x + dx, ty: y + dy })
     }
-    const r = ok(play(fresh({ gold: 1e6, isle: isle({ mats: { wood: 99, stone: 99, iron: 99 }, deco }) }), { type: 'clear', zone: 1, price: 5120 }, ctx()))
+    const r = ok(play(fresh({ gold: 1e6, isle: isle({ mats: { wood: 99, stone: 99, iron: 99, crystal: 0, goldOre: 0 }, deco }) }), { type: 'clear', zone: 1, price: 5120 }, ctx()))
     const after = r.state.isle!
     expect(after.deco.length + (after.decoBox.fence ?? 0)).toBe(deco.length)
     const m = isleMap('crescent', 1, 0, after.deco)
@@ -2741,5 +2741,23 @@ describe('물고기 id·출처 (logic.version 26, 경제 설계 2026-11-27 §4.2
         ok(play(s, mk(undefined), ctx()))
       })
     }
+  })
+})
+
+describe('섬 재료 수정·금광석, 도구 4단계 (v37)', () => {
+  it('v36 세이브: 섬 재료에 수정·금광석 0이 생기고 나머지는 그대로', () => {
+    const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2 } } }
+    const s = logic.migrate(structuredClone(raw), 36)
+    expect(s.isle!.mats).toEqual({ wood: 7, stone: 3, iron: 2, crystal: 0, goldOre: 0 })
+  })
+  it('곡괭이 4단계 만들기는 수정·금광석을 쓴다', () => {
+    const s = fresh({ isle: { ...ISLE0, tools: { axe: 1, pick: 3, shovel: 1 }, mats: { wood: 30, stone: 0, iron: 25, crystal: 10, goldOre: 10 } } })
+    const act = { type: 'craft', tool: 'pick', tier: 4, price: 40000 }
+    const r = ok(play(s, act, ctx(T0, 40000)))
+    expect(r.gold).toBe(-40000)
+    expect(r.state.isle!.mats).toEqual({ wood: 0, stone: 0, iron: 0, crystal: 0, goldOre: 0 })
+    expect(err(play(s, act, ctx(T0, 39999)))).toBe('not_enough_gold')
+    const poor = fresh({ isle: { ...ISLE0, tools: { axe: 1, pick: 3, shovel: 1 }, mats: { wood: 30, stone: 0, iron: 25, crystal: 9, goldOre: 10 } } })
+    expect(err(play(poor, act, ctx(T0, 40000)))).toBe('not_enough_mats')
   })
 })

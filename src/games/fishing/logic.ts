@@ -23,7 +23,7 @@ import { goalEvents } from './goalEvents.ts'
 import { ensureDaily, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
 import { achvScore, grantAchievements, hasTitle, migrateAchv, newAchv, titleText, type Achv } from './achievements.ts'
 import { DECOS, DECO_MAX, isDecoId, type DecoId, type DecoPlaced } from './deco.ts'
-import { HOUSE_MAX, ISLE_ZONES, MAT_CAP, TOOL_IDS, TOOL_MAX, clearCost, houseCost, houseNeedsCleared, toolCost, zoneNeeds, type Mats, type ToolId } from './isleEcon.ts'
+import { HOUSE_MAX, ISLE_ZONES, MAT_CAP, MAT_KEYS, TOOL_IDS, TOOL_MAX, clearCost, hasMats, houseCost, houseNeedsCleared, minusMats, newMats, toolCost, zoneNeeds, type Mats, type ToolId } from './isleEcon.ts'
 import { FURNITURE, ROOM_MAX, canPlace, isFurnId, type FurnId, type Placed } from './home.ts'
 /** 가구 종류마다 보관함 최대 개수 */
 const FURN_CAP = 99
@@ -411,7 +411,7 @@ export type IsleState = {
   deco: DecoPlaced[]
 }
 export const newIsle = (layout: IsleLayoutId): IsleState => ({
-  layout, cleared: 0, tools: { axe: 1, pick: 1, shovel: 1 }, mats: { wood: 0, stone: 0, iron: 0 }, gathered: { day: '', ids: [] },
+  layout, cleared: 0, tools: { axe: 1, pick: 1, shovel: 1 }, mats: newMats(), gathered: { day: '', ids: [] },
   house: 0, furniture: {}, placed: [], decoBox: {}, deco: [],
 })
 // econ은 v27 서버부터 나간다: 옛 서버 응답에는 없으니 화면은 없으면 newEcon()으로 본다.
@@ -1103,7 +1103,7 @@ function migrateIsle(raw: unknown): IsleState | null {
     layout: base.layout,
     cleared,
     tools: { axe: int(t.axe, 1, TOOL_MAX, 1), pick: int(t.pick, 1, TOOL_MAX, 1), shovel: int(t.shovel, 1, TOOL_MAX, 1) },
-    mats: { wood: int(m.wood, 0, MAT_CAP, 0), stone: int(m.stone, 0, MAT_CAP, 0), iron: int(m.iron, 0, MAT_CAP, 0) },
+    mats: Object.fromEntries(MAT_KEYS.map((k) => [k, int(m[k], 0, MAT_CAP, 0)])) as Mats,
     gathered: {
       day: typeof g.day === 'string' && DAY_RE.test(g.day) ? g.day : '',
       ids: Array.isArray(g.ids) ? [...new Set(g.ids.filter((id): id is string => typeof id === 'string' && known.has(id)))] : [],
@@ -1337,7 +1337,8 @@ export const logic: WorldLogic<State, Action, View> = {
   // 34: 농장 시설 짓기(farmBuild: 시설 JWD는 지갑, 재료는 섬 mats, 밭 12·18칸은 plots 확장). 투자액에 지은 시설 합산, 기록 farm_built. 세이브 형식은 33과 같다
   // 35: 농장 가축(farmBuyAnimal·farmTend: 사기·거두기·먹이 주기, 먹이값은 지갑에서 gold 음수). 세이브 형식은 34와 같다
   // 36: 농장 가공 설비(farmMachine: 요리·사료 2칸 대기열, 수수료는 지갑에서 gold 음수). 세이브 형식은 35와 같다(queues·feed는 33부터 있음)
-  version: 36,
+  // 37: 광산(세이브 mine, mineRepair·mineDescend·mineDig·mineSellGems)과 섬 재료 수정·금광석, 도구 4단계. v36 세이브는 mine null·새 재료 0. 행동은 MINE_FLAGS.mine이 켜져야 동작(광산 설계 2026-12-04-mine-design.md)
+  version: 37,
   wallet: true,
   init,
   migrate,
@@ -1384,8 +1385,6 @@ function isleChoose(state: State, a: Record<string, unknown>): Out {
 }
 
 const MAT_OF: Readonly<Record<NodeKind, keyof Mats>> = { tree: 'wood', rock: 'stone', iron: 'iron' }
-const hasMats = (have: Mats, need: Mats) => have.wood >= need.wood && have.stone >= need.stone && have.iron >= need.iron
-const minusMats = (have: Mats, need: Mats): Mats => ({ wood: have.wood - need.wood, stone: have.stone - need.stone, iron: have.iron - need.iron })
 
 /** 자원 칸 캐기: 오늘 처음이면 도구 단계만큼 재료(나무 → 도끼, 돌·철 → 곡괭이) */
 function gather(state: State, a: Record<string, unknown>, now: number): Out {

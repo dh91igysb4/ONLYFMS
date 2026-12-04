@@ -5,7 +5,7 @@
 // 설비 창(§4.6): 대기열 2칸, 다 된 것 꺼내기, 품목 넣기(꺼냄·넣기 가능 여부는 서버와 같은 runMachine으로 미리 센다).
 import { useEffect, useState } from 'react'
 import { farmMarginCap } from '../economy.ts'
-import type { Mats } from './isleEcon.ts'
+import { MAT_LABEL as MAT_LABELS, type MatCost, type Mats } from './isleEcon.ts'
 import {
   ANIMALS, ANIMAL_LABELS, BED_SIZE, CROPS, GOODS, QUEUE_SLOTS, RECIPES, itemLabel,
   type AnimalId, type CropId, type FacilityId, type ItemId, type RecipeId,
@@ -248,7 +248,6 @@ export function FarmStoragePanel({ farm }: { farm: FarmState }) {
   )
 }
 
-const MAT_LABELS: Readonly<Record<keyof Mats, string>> = { wood: '나무', stone: '돌', iron: '철' }
 
 /** 지을 수 없는 이유(화면 문구). 지을 수 있으면 null. 순서는 서버 canBuild와 같고 마지막에 JWD */
 export function siteReason(farm: FarmState, mats: Mats, id: FacilityId, gold: number): string | null {
@@ -283,13 +282,14 @@ export function FarmSitePanel({ farm, mats, id, gold, busy, onBuild }: SiteProps
   const f = facilityOf(id)
   if (!f) return null
   const reason = siteReason(farm, mats, id, gold)
-  const need = (Object.keys(MAT_LABELS) as (keyof Mats)[]).filter((k) => f[k] > 0)
+  const fc: MatCost = f
+  const need = (Object.keys(MAT_LABELS) as (keyof Mats)[]).filter((k) => (fc[k] ?? 0) > 0)
   return (
     <section className="fish-panel-body fish-farm" aria-label="공사 예정지">
       <p>비용 <strong>{jwd(f.gold)}</strong></p>
       {need.length > 0 && (
         <ul className="fish-workbench-list" aria-label="재료">
-          {need.map((k) => <li key={k} className={mats[k] < f[k] ? 'fish-shop-note' : undefined}>{`${MAT_LABELS[k]} ${f[k]}개 (가진 것 ${mats[k]})`}</li>)}
+          {need.map((k) => <li key={k} className={mats[k] < (fc[k] ?? 0) ? 'fish-shop-note' : undefined}>{`${MAT_LABELS[k]} ${fc[k]}개 (가진 것 ${mats[k]})`}</li>)}
         </ul>
       )}
       {(f.needs.length > 0 || f.harvestDays > 0) && (

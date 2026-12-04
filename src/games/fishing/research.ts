@@ -14,6 +14,12 @@ export function farmOn(flags: Readonly<{ farm: boolean }> = FARM_FLAGS): boolean
   return flags.farm === true
 }
 
+/** 광산 기능 플래그(광산 설계 2026-12-04-mine-design.md). 꺼져 있으면 광산 행동은 feature_off. 켜려면 이 값을 바꾸고 world를 다시 배포한다 */
+export const MINE_FLAGS = { mine: false } as const
+export function mineOn(flags: Readonly<{ mine: boolean }> = MINE_FLAGS): boolean {
+  return flags.mine === true
+}
+
 export type BaitKind = 'attractor' | 'legend' | 'mythic'
 export const BAIT_KINDS: readonly BaitKind[] = ['attractor', 'legend', 'mythic']
 /** 미끼 제작 1회 = 1개. 골드와 어분을 제작 때 내고, 유효 투척 때 1개를 쓴다(투척비 없음) */

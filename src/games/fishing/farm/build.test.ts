@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { build, canBuild, farmInvest } from './build.ts'
 import { newFarm, type FarmState } from './state.ts'
 
-const isle = (wood = 100, stone = 100, iron = 100) => ({ mats: { wood, stone, iron } })
+const isle = (wood = 100, stone = 100, iron = 100) => ({ mats: { wood, stone, iron, crystal: 0, goldOre: 0 } })
 const farm = (over: Partial<FarmState> = {}): FarmState => ({ ...newFarm(), ...over })
 
 describe('canBuild', () => {
@@ -35,7 +35,7 @@ describe('build', () => {
     const i = isle(10, 10, 3)
     const r = build(f, i, 'stove')
     expect(r.farm.built).toEqual(['stove'])
-    expect(r.isle.mats).toEqual({ wood: 2, stone: 4, iron: 3 })
+    expect(r.isle.mats).toEqual({ wood: 2, stone: 4, iron: 3, crystal: 0, goldOre: 0 })
     expect(f.built).toEqual([])
     expect(i.mats.wood).toBe(10)
   })

@@ -1,8 +1,8 @@
 // 내 섬 바깥 꾸미기(D단계, 설계 docs/superpowers/specs/2026-11-26-my-isle-d-design.md §4.2). 순수 모듈.
-import type { Mats } from './isleEcon.ts'
+import type { Cost } from './isleEcon.ts'
 
 export type DecoId = 'path' | 'flowers' | 'fence' | 'bench' | 'lamp' | 'mailbox' | 'pot' | 'flag' | 'statue' | 'fountain'
-export type Deco = { id: DecoId; name: string; cost: Mats & { gold: number } }
+export type Deco = { id: DecoId; name: string; cost: Cost }
 /** 섬에 놓을 수 있는 꾸미기 수(최고 단계) */
 export const DECO_MAX = 150
 
