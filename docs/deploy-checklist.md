@@ -190,6 +190,7 @@ curl -sS -i -X POST "<함수 주소>" -H "x-worker-token: <값>" -H 'content-typ
 - [ ] ② 머지 전: 관리자가 ②의 Vercel 미리보기 주소(운영 `world`와 운영 DB를 쓴다, 실제 JWD가 오간다)에서 확인한다: 보수(나무 20) → 갱도 입구, 층 이동(사다리·엘리베이터, 처음 가는 층은 곡괭이 단계 확인), 바위 캐기(재료·보석, 하루 한 번), 보석 팔기, 호수 낚시
 - [ ] 확인이 끝나면 ②를 머지한다(Vercel이 화면을 켠다). 열어 둔 낚시 탭은 새로고침
 - [ ] 되돌리지 않는다: v37 세이브가 생긴 뒤 `world`를 v37 아래로 되돌리면 409 `version_newer`로 낚시에 들어가지 못한다(세이브가 지워지지는 않는다). 광산만 막으려면 `MINE_FLAGS.mine = false`인 새 커밋으로 `world`와 화면을 다시 배포한다(같은 v37이라 세이브 `mine`은 남는다)
+- [ ] v38(철광석 바위 1개, 2026-12-05): `world` 재배포가 필요하다(`npx supabase@2 functions deploy world --no-verify-jwt`, 서버가 철 수확량을 판정한다). 세이브 형식은 v37과 같다. v38 배포 뒤에는 `world`를 v38 아래로 되돌리지 않는다
 
 ## 내 섬 D단계 배포 (`feat/my-isle-d`, 낚시 `logic.version` 25)
 설계 `docs/superpowers/specs/2026-11-26-my-isle-d-design.md`. 바깥 꾸미기 10종 만들기·놓기·치우기, 꾸미기 모드 버튼. DB 변경 없음. B·C를 먼저 배포한다.

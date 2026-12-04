@@ -1381,7 +1381,8 @@ export const logic: WorldLogic<State, Action, View> = {
   // 35: 농장 가축(farmBuyAnimal·farmTend: 사기·거두기·먹이 주기, 먹이값은 지갑에서 gold 음수). 세이브 형식은 34와 같다
   // 36: 농장 가공 설비(farmMachine: 요리·사료 2칸 대기열, 수수료는 지갑에서 gold 음수). 세이브 형식은 35와 같다(queues·feed는 33부터 있음)
   // 37: 광산(세이브 mine, mineRepair·mineDescend·mineDig·mineSellGems)과 섬 재료 수정·금광석, 도구 4단계. v36 세이브는 mine null·새 재료 0. 행동은 MINE_FLAGS.mine이 켜져야 동작(광산 설계 2026-12-04-mine-design.md)
-  version: 37,
+  // 38: 광산 철광석 바위는 곡괭이 단계와 상관없이 1개(2026-12-05). 세이브 형식 변화 없음
+  version: 38,
   wallet: true,
   init,
   migrate,

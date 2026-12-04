@@ -28,7 +28,7 @@ import { ECON_CALIBRATION, allowanceNow, applyAllowance, econRate } from '../../
 import { BUY_ORDER, applyPurchase, bestSpot, newFishingGear, purchasePrice, stepIncome } from '../econSim.ts'
 import { MAT_VALUE } from '../invest.ts'
 import { isleNodes } from '../isle.ts'
-import { GEMS, LIFT_EVERY, REPAIR_WOOD, ROCK_MAT, gemWeights, pickNeeded, type GemId } from '../mine/data.ts'
+import { GEMS, LIFT_EVERY, REPAIR_WOOD, ROCK_MAT, gemWeights, pickNeeded, rockYield, type GemId } from '../mine/data.ts'
 import { floorRocks } from '../mine/floors.ts'
 import { MAT_CAP, clearCost, toolCost, zoneNeeds, type Cost, type Mats } from '../isleEcon.ts'
 import type { IsleLayoutId } from '../data.ts'
@@ -347,7 +347,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
             allowance = g.allowance
           } else {
             const mat = ROCK_MAT[r.kind]
-            isle.mats = { ...isle.mats, [mat]: Math.min(MAT_CAP, isle.mats[mat] + isle.pick) }
+            isle.mats = { ...isle.mats, [mat]: Math.min(MAT_CAP, isle.mats[mat] + rockYield(r.kind, isle.pick)) }
           }
         }
         seconds += 60
