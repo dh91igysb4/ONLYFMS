@@ -24,6 +24,10 @@ import {
 import { feetBlocked } from '../walk.ts'
 import { MAPS, mapFor } from './index.ts'
 import { teleportFee } from '../teleport.ts'
+import { ISLE_FARM_DOCK, isleMap } from '../isle.ts'
+import { FARM_ARRIVAL, FARM_BEDS, FARM_MAP, FARM_SITES, ISLE_FROM_FARM, bedOfFixture, cropStage, farmBeds, farmCropCells, readyPlots, siteOfFixture } from './farm.ts'
+import { newFarm } from '../farm/state.ts'
+import { ISLE_LAYOUTS } from '../data.ts'
 
 type Tile = { tx: number; ty: number }
 
@@ -111,7 +115,7 @@ function baseStarts(map: MapDef): Tile[] {
 
 describe('맵 등록부', () => {
   it('모든 지역에 맵이 있고 mapFor가 같은 값을 준다', () => {
-    expect(Object.keys(MAPS).sort()).toEqual(['cave', 'forest', 'hall', 'hall2', 'island', 'lake', 'river', 'summit', 'swamp', 'tideflat', 'village', 'wreck'])
+    expect(Object.keys(MAPS).sort()).toEqual(['cave', 'farm', 'forest', 'hall', 'hall2', 'island', 'lake', 'river', 'summit', 'swamp', 'tideflat', 'village', 'wreck'])
     // 내 섬(isle)은 섬 모양마다 맵이 달라 등록부에 없다(isle.test.ts)
     for (const { id } of AREAS) {
       if (id === 'isle' || id === 'home') continue
@@ -666,5 +670,112 @@ describe('산정 호수·난파선 맵', () => {
     expect(Math.abs(teleportFee('lake', 'summit') - 35)).toBeLessThanOrEqual(5)
     expect(Math.abs(teleportFee('island', 'wreck') - 43)).toBeLessThanOrEqual(5)
     expect(Math.abs(teleportFee('village', 'wreck') - 146)).toBeLessThanOrEqual(5)
+  })
+})
+
+describe('농장 맵 (개인 농장 §8)', () => {
+  const map = FARM_MAP
+  const fixtureIds = map.fixtures.map((f) => (f.act.kind === 'farm' ? f.act.id : f.act.kind))
+
+  it('행 길이 같음·모르는 글자 없음, 세계 지도 밖, 등록부에 있다', () => {
+    expect(mapFor('farm')).toBe(map)
+    expect(map.id).toBe('farm')
+    expect(map.onWorldMap).toBe(false)
+    expect(map.indoor).toBe(false)
+    for (const row of map.rows) {
+      expect(row.length).toBe(map.w)
+      for (const ch of row) expect(TILE_CHARS[ch], `char ${JSON.stringify(ch)}`).toBeDefined()
+    }
+  })
+
+  it('테두리에 걸을 수 있는 칸이 없다(출구 없음, 배로만)', () => {
+    expect(map.exits).toEqual([])
+    for (const t of allTiles(map)) if (onBorder(map, t)) expect(isWalkable(map, t.tx, t.ty, ALL_AREAS_OPEN), `(${t.tx},${t.ty})`).toBe(false)
+  })
+
+  it('고정물: 이랑 3개·시설 자리 8개·출하함·창고', () => {
+    expect([...new Set(fixtureIds)].sort()).toEqual(
+      ['bed-0', 'bed-1', 'bed-2', 'bin', 'site-barn', 'site-coop', 'site-dairy', 'site-mill', 'site-oven', 'site-pen', 'site-smoker', 'site-stove', 'storage'].sort(),
+    )
+    expect(fixtureIds.filter((id) => id === 'bed-0')).toHaveLength(6)
+    expect(FARM_SITES.field12).toBe(FARM_BEDS[1])
+    expect(FARM_SITES.field18).toBe(FARM_BEDS[2])
+  })
+
+  it('고정물 앞 칸은 걷는 칸이고 보는 칸은 못 걷는 자리(x)이며, interactionAt이 그 고정물을 준다', () => {
+    for (const f of map.fixtures) {
+      const { tx, ty, facing } = f.front
+      expect(isWalkable(map, tx, ty, ALL_AREAS_OPEN), `${JSON.stringify(f.act)}`).toBe(true)
+      expect(feetBlocked(map, center(tx, ty).x, center(tx, ty).y, ALL_AREAS_OPEN)).toBe(false)
+      expect(tileAt(map, tx + DIRS[facing].dx, ty + DIRS[facing].dy)).toBe('deco')
+      expect(interactionAt(map, center(tx, ty), facing, ALL_AREAS_OPEN)).toEqual(f.act)
+    }
+  })
+
+  it('도착 칸에서 모든 고정물 앞과 선착장 앞에 걸어 닿는다', () => {
+    expect(isWalkable(map, FARM_ARRIVAL.tx, FARM_ARRIVAL.ty, ALL_AREAS_OPEN)).toBe(true)
+    expect(interactionAt(map, center(FARM_ARRIVAL.tx, FARM_ARRIVAL.ty), FARM_ARRIVAL.facing, ALL_AREAS_OPEN)).toBeNull()
+    const dist = bfs(map, FARM_ARRIVAL)
+    for (const f of map.fixtures) expect(dist.has(key(f.front)), JSON.stringify(f.act)).toBe(true)
+    for (const d of map.docks) expect(dist.has(key(d.front))).toBe(true)
+  })
+
+  it('선착장 짝: 농장 → 내 섬(배 있는 맵), 내 섬 → 농장. 도착 칸은 상대 front에서 2칸 안이고 도착하자마자 배를 타지 않는다', () => {
+    expect(map.docks).toHaveLength(1)
+    const back = map.docks[0]
+    expect(back.target).toBe('isle')
+    expect(back.entry).toEqual(ISLE_FROM_FARM)
+    expect(ISLE_FARM_DOCK.entry).toEqual(FARM_ARRIVAL)
+    expect(manhattan(FARM_ARRIVAL, back.front)).toBeLessThanOrEqual(3)
+    for (const { id } of ISLE_LAYOUTS) {
+      const isle = isleMap(id, 0, 0, [], true)
+      const d = isle.docks.find((x) => x.target === 'farm')!
+      expect(d, id).toEqual(ISLE_FARM_DOCK)
+      const { tx, ty, facing } = ISLE_FROM_FARM
+      expect(isWalkable(isle, tx, ty, ALL_AREAS_OPEN), id).toBe(true)
+      expect(feetBlocked(isle, center(tx, ty).x, center(tx, ty).y, ALL_AREAS_OPEN), id).toBe(false)
+      expect(manhattan(ISLE_FROM_FARM, d.front)).toBeLessThanOrEqual(2)
+      expect(interactionAt(isle, center(tx, ty), facing, ALL_AREAS_OPEN)?.kind).not.toBe('dock')
+      expect(interactionAt(isle, center(d.front.tx, d.front.ty), d.front.facing, ALL_AREAS_OPEN)).toEqual({ kind: 'dock', target: 'farm' })
+      // 배 그림 칸은 물
+      expect(tileAt(isle, d.boat.tx, d.boat.ty)).toBe('water')
+      expect(tileAt(isle, d.boat.tx + 1, d.boat.ty)).toBe('water')
+      // 농장 배가 없는 섬은 선착장이 마을행 하나
+      expect(isleMap(id).docks.map((x) => x.target)).toEqual(['village'])
+    }
+  })
+
+  it('farmBeds·bedOfFixture·siteOfFixture', () => {
+    const f = newFarm()
+    expect(farmBeds(f)).toBe(1)
+    expect(farmBeds({ plots: Array(12).fill(null) })).toBe(2)
+    expect(farmBeds({ plots: Array(18).fill(null) })).toBe(3)
+    expect(bedOfFixture('bed-2')).toBe(2)
+    expect(bedOfFixture('bin')).toBeNull()
+    expect(siteOfFixture('site-coop')).toBe('coop')
+    expect(siteOfFixture('site-field12')).toBeNull()
+    expect(siteOfFixture('bed-1')).toBeNull()
+  })
+
+  it('cropStage: 남은 시간 비율 ⅔·⅓·0 경계(무 20분)', () => {
+    const plot = { crop: 'radish' as const, readyAt: 20 * 60_000 }
+    expect(cropStage(plot, 0)).toBe(0)
+    expect(cropStage(plot, 6 * 60_000)).toBe(0) // 남은 14/20 > ⅔
+    expect(cropStage(plot, 7 * 60_000)).toBe(1) // 13/20
+    expect(cropStage(plot, 13 * 60_000)).toBe(1) // 7/20 > ⅓
+    expect(cropStage(plot, 14 * 60_000)).toBe(2)
+    expect(cropStage(plot, 20 * 60_000 - 1)).toBe(2)
+    expect(cropStage(plot, 20 * 60_000)).toBe(3)
+  })
+
+  it('farmCropCells·readyPlots: 이랑 i의 칸 j는 (이랑 x + j, 이랑 y)', () => {
+    const plots = Array(12).fill(null) as ({ crop: 'radish' | 'wheat'; readyAt: number } | null)[]
+    plots[0] = { crop: 'radish', readyAt: 100 }
+    plots[7] = { crop: 'wheat', readyAt: 10_000_000 }
+    expect(farmCropCells({ plots }, 100)).toEqual([
+      { tx: FARM_BEDS[0].tx, ty: FARM_BEDS[0].ty, crop: 'radish', stage: 3 },
+      { tx: FARM_BEDS[1].tx + 1, ty: FARM_BEDS[1].ty, crop: 'wheat', stage: 0 },
+    ])
+    expect(readyPlots({ plots }, 100)).toBe(1)
   })
 })

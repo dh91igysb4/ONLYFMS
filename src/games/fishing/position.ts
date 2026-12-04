@@ -7,6 +7,7 @@ import { isleArrival, type IsleShape } from './isle.ts'
 import { homeArrival } from './home.ts'
 import { ALL_AREAS_OPEN, isWalkable, nearestDryTile, reachableTiles, standTile, TILE, tileOf, type Facing, type MapDef, type MapDynamic, type Opened, type Vec } from './map.ts'
 import { mapFor } from './maps/index.ts'
+import { FARM_ARRIVAL } from './maps/farm.ts'
 import { VILLAGE } from './maps/village.ts'
 import { feetBlocked } from './walk.ts'
 
@@ -80,6 +81,7 @@ function arrivalTiles(map: MapDef, opened: Opened): { tx: number; ty: number }[]
  * 저장 위치가 없거나, 그 지역이 아직 안 열렸거나, 발이 열린 지역 기준으로 못 걷는 칸(아직 잠긴 문 등)에 걸치거나,
  * 열린 지역 기준으로 그 맵의 도착 칸들에서 걸어 닿지 못하는 칸(잠긴 문 너머 등)이면 마을 시작 위치.
  * 내 섬·집 안(area 'isle'·'home')은 섬 상태(shape)가 있어야 그 맵으로 보고, 없으면(집 0단계 포함) 마을 시작 위치.
+ * 내 농장(area 'farm')은 화면이 opened에 넣었을 때만(기능 플래그 farm, 농장 시작) 그 맵으로 본다.
  */
 export function startPosition(saved: SavedPosition | null, opened: Opened, shape: IsleShape | null = null): SavedPosition {
   const map = saved && opened.has(saved.area) ? mapFor(saved.area, shape) : null
@@ -91,10 +93,11 @@ export function startPosition(saved: SavedPosition | null, opened: Opened, shape
   }
   if (saved && map && !feetBlocked(map, saved.pos.x, saved.pos.y, opened)) {
     const { tx, ty } = standTile(map, saved.pos)
-    // 내 섬은 배로만 온다: 배에서 내리는 칸이 도착 칸
+    // 내 섬·농장은 배로만 온다: 배에서 내리는 칸이 도착 칸
     const arrivals = saved.area === 'isle' && shape ? [isleArrival(shape.layout)]
       : saved.area === 'home' && shape ? [homeArrival(shape.house ?? 0)]
-        : arrivalTiles(map, opened)
+        : saved.area === 'farm' ? [FARM_ARRIVAL]
+          : arrivalTiles(map, opened)
     if (reachableTiles(map, arrivals, opened).has(`${tx},${ty}`)) return saved
   }
   return { area: VILLAGE.id, pos: { ...VILLAGE.spawn.pos }, facing: VILLAGE.spawn.facing }

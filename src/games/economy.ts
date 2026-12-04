@@ -198,5 +198,13 @@ export function dailyBudgetOk(n: number): boolean {
 /** 대전 판돈 상한(설계 §9). 사람 사이에서 옮기는 돈이라 인플레이션과 무관 */
 export const STAKE_MAX = REF * 2 // 41,000
 
+/** 농장 하루 마진 상한이 하루 충전량(econRate)의 몇 %인가 (개인 농장 설계) */
+export const FARM_MARGIN_PCT = 30
+
+/** 농장 하루 마진 상한: floor(econRate × FARM_MARGIN_PCT / 100) */
+export function farmMarginCap(econRate: number): number {
+  return Math.floor((econRate * FARM_MARGIN_PCT) / 100)
+}
+
 /** 대회 참가비 상한(설계 §10) */
 export const FEE_MAX = REF * 2 // 41,000

@@ -10,6 +10,8 @@ import {
   ECON_CALIBRATION,
   ECON_CURVE,
   econRate,
+  FARM_MARGIN_PCT,
+  farmMarginCap,
   FEE_MAX,
   FISHING_SINK_TARGET,
   FREE_AVG_PLAY_MAX,
@@ -189,4 +191,10 @@ test('optionScale: 옵션을 기본값이 아닌 값으로 고른 판은 판당 
   expect(freeGold(9, g, 0, 1e6, null, false).asked).toBe(50)
   // 3점 → 30 → floor(12) = 12
   expect(freeGold(3, g, 0, 1e6, null, true).asked).toBe(12)
+})
+
+test('농장 하루 마진 상한 (개인 농장 설계)', () => {
+  expect(FARM_MARGIN_PCT).toBe(30)
+  expect(farmMarginCap(21792)).toBe(6537)
+  expect(farmMarginCap(econRate(0))).toBe(Math.floor(econRate(0) * 0.3))
 })

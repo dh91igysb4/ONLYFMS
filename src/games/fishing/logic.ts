@@ -12,6 +12,10 @@ import { canDecorate, isleNodes } from './isle.ts'
 import { ownedFacilities } from './facility.ts'
 import { applyStats, migrateStats, newStats, type Stats } from './stats.ts'
 import { econInvest } from './invest.ts'
+import { econRate } from '../economy.ts'
+import { migrateFarm, newFarm, type FarmState } from './farm/state.ts'
+import { buySeeds, harvestBed, plantBed, sellItems } from './farm/crops.ts'
+import type { CropId, ItemId } from './farm/data.ts'
 import { goalEvents } from './goalEvents.ts'
 import { ensureDaily, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
 import { achvScore, grantAchievements, hasTitle, migrateAchv, newAchv, titleText, type Achv } from './achievements.ts'
@@ -22,7 +26,7 @@ import { FURNITURE, ROOM_MAX, canPlace, isFurnId, type FurnId, type Placed } fro
 const FURN_CAP = 99
 import type { NodeKind } from './map.ts'
 import {
-  ATTRACTOR_RARE, BAIT_KINDS, BAIT_RECIPES, AUTO_MEAL_MAX, LICENSE_PRICE, MAX_BAIT_BATCH, RECATCH_SALE_PCT, baitMatches, featureOn, isOrdinary, newEcon, researchChance, researchEligibility,
+  ATTRACTOR_RARE, BAIT_KINDS, BAIT_RECIPES, AUTO_MEAL_MAX, LICENSE_PRICE, MAX_BAIT_BATCH, RECATCH_SALE_PCT, baitMatches, featureOn, isOrdinary, newEcon, researchChance, researchEligibility, farmOn,
   type BaitKind, type Econ,
 } from './research.ts'
 import {
@@ -301,6 +305,8 @@ export type State = {
   daily: Daily
   /** 업적 단계·고른 칭호(v31) */
   achv: Achv
+  /** 개인 농장(v33). 처음 농장에 가기(farmStart) 전엔 null */
+  farm: FarmState | null
 }
 /** 버리는 곳(v18): 가방(어디서나, 50%)·마을회관 쓰레기통(5%) */
 export type DiscardAt = 'bag' | 'trash'
@@ -361,6 +367,12 @@ export type Action =
   | { type: 'makeDeco'; id: string; price: number }
   | { type: 'decorate'; id: string; tx: number; ty: number }
   | { type: 'undecorate'; tx: number; ty: number }
+  // 개인 농장(v33, 기능 플래그 farm): 시작·이랑 심기·거두기·출하(seen은 화면이 본 금액)·씨앗 사기
+  | { type: 'farmStart' }
+  | { type: 'farmPlant'; bed: number; crop: CropId; plots?: number[] }
+  | { type: 'farmHarvest'; bed: number }
+  | { type: 'farmSell'; items: Partial<Record<ItemId, number>>; seen: number }
+  | { type: 'farmBuySeeds'; crop: CropId; n: number }
 // pending의 어종·크기는 `hook` 뒤에만 내보낸다. 다시 던져 어종을 고르는 것을 막는다.
 // buffs는 v11 서버부터 나간다: 옛 서버 응답에는 없으니 화면은 없으면 빈 목록으로 본다.
 // gold는 지갑 잔액(ctx.gold). v13까지는 세이브의 골드였고 화면은 그대로 view.gold를 읽는다.
@@ -393,10 +405,10 @@ export const newIsle = (layout: IsleLayoutId): IsleState => ({
   house: 0, furniture: {}, placed: [], decoBox: {}, deco: [],
 })
 // econ은 v27 서버부터 나간다: 옛 서버 응답에는 없으니 화면은 없으면 newEcon()으로 본다.
-export type View = Omit<State, 'pending' | 'buffs' | 'sold' | 'fridge' | 'shoesTier' | 'isle' | 'nextFishId' | 'econ' | 'gallery' | 'stats' | 'daily' | 'achv'> & { pending: PendingView | null; buffs?: BuffId[]; sold?: Sold; fridge?: Fish[]; shoesTier?: ShoeTier; isle?: State['isle']; econ?: Econ; gallery?: Gallery; stats?: Stats; daily?: Daily; achv?: Achv; gold: number }
+export type View = Omit<State, 'pending' | 'buffs' | 'sold' | 'fridge' | 'shoesTier' | 'isle' | 'nextFishId' | 'econ' | 'gallery' | 'stats' | 'daily' | 'achv' | 'farm'> & { pending: PendingView | null; farm?: FarmState | null; buffs?: BuffId[]; sold?: Sold; fridge?: Fish[]; shoesTier?: ShoeTier; isle?: State['isle']; econ?: Econ; gallery?: Gallery; stats?: Stats; daily?: Daily; achv?: Achv; gold: number }
 
-type Out = { state: State; result?: unknown; gold?: number } | { error: string }
-type Ctx = { now: number; rng: () => number; gold: number }
+type Out = { state: State; result?: unknown; gold?: number; baseGold?: number } | { error: string }
+type Ctx = { now: number; rng: () => number; gold: number; econRate?: number }
 
 /** 세이브에 gold를 두던 마지막 버전. 이 버전 이하 세이브의 gold는 world 핸들러가 legacyGold로 지갑에 한 번 옮긴다 */
 export const LAST_GOLD_IN_SAVE = 13
@@ -437,6 +449,7 @@ const init = (): State => ({
   stats: newStats(),
   daily: newDaily(),
   achv: newAchv(),
+  farm: null,
 })
 
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -961,6 +974,8 @@ function migrate(raw: unknown, fromVersion: number): State {
     stats: migrateStats(fromVersion >= GOALS_VERSION ? raw.stats : undefined, dex, gallery),
     daily: fromVersion >= GOALS_VERSION ? migrateDaily(raw.daily) : newDaily(),
     achv: fromVersion >= GOALS_VERSION ? migrateAchv(raw.achv) : newAchv(),
+    // v32 이하에는 농장이 없다(null). 객체가 아니면 null
+    farm: migrateFarm(raw.farm),
   }
 }
 
@@ -1164,6 +1179,41 @@ export const PREVIEW_AREAS_KEY = 'areas'
 export const PREVIEW_ISLE_KEY = 'isle'
 
 /** 칭호 고르기(v31): 가진 칭호의 업적 id 또는 null(안 보이기) */
+// ---------------------------------------------------------------- 개인 농장(v33). 규칙은 farm/crops.ts
+function farmAction(state: State, a: Record<string, unknown>, ctx: Ctx): Out {
+  if (!farmOn()) return { error: 'feature_off' }
+  if (state.isle === null) return { error: 'no_isle' }
+  if (a.type === 'farmStart') return state.farm ? { error: 'already_started' } : { state: { ...state, farm: newFarm() } }
+  const farm = state.farm ?? null
+  if (farm === null) return { error: 'no_farm' }
+  switch (a.type) {
+    case 'farmPlant': {
+      const r = plantBed(farm, a.bed as number, a.crop as CropId, a.plots as number[] | undefined, ctx.now)
+      if ('error' in r) return r
+      if (ctx.gold < r.seedCost) return { error: 'not_enough_gold' }
+      return { state: { ...state, farm: r.farm }, ...(r.seedCost > 0 ? { gold: -r.seedCost } : {}) }
+    }
+    case 'farmHarvest': {
+      const r = harvestBed(farm, a.bed as number, ctx.now)
+      if ('error' in r) return r
+      return { state: { ...state, farm: r.farm }, result: { got: r.got } }
+    }
+    case 'farmSell': {
+      const r = sellItems(farm, a.items as Partial<Record<ItemId, number>>, a.seen as number, ctx.now, ctx.econRate ?? econRate(0))
+      if ('error' in r) return r
+      return { state: { ...state, farm: r.farm }, baseGold: r.pay, result: { pay: r.pay, capped: r.capped } }
+    }
+    case 'farmBuySeeds': {
+      const r = buySeeds(farm, a.crop as CropId, a.n as number)
+      if ('error' in r) return r
+      if (ctx.gold < r.cost) return { error: 'not_enough_gold' }
+      return { state: { ...state, farm: r.farm }, gold: -r.cost }
+    }
+    default:
+      return { error: 'bad_action' }
+  }
+}
+
 function setTitle(state: State, a: Record<string, unknown>): Out {
   if (a.id === null) return { state: { ...state, achv: { ...state.achv, title: null } } }
   if (typeof a.id !== 'string' || !hasTitle(state.achv, a.id)) return { error: 'no_title' }
@@ -1178,7 +1228,7 @@ export type GoalsResult = { daily?: string[]; rewards?: Reward[]; allDone?: true
  * 업적 골드는 행동 gold에 합치지 않고 rewardGold로 따로 낸다(활동 한도 밖 reason reward, 밸리 경제 최종 검토 R14).
  * 뽑기를 맨 뒤에 서버 난수로 해서 행동의 낚시 판정 난수 순서를 바꾸지 않는다.
  */
-function withGoals(prev: State, r: { state: State; result?: unknown; gold?: number }, action: unknown, ctx: Ctx): { state: State; result?: unknown; gold?: number; rewardGold?: number } {
+function withGoals(prev: State, r: { state: State; result?: unknown; gold?: number; baseGold?: number }, action: unknown, ctx: Ctx): { state: State; result?: unknown; gold?: number; baseGold?: number; rewardGold?: number } {
   const events = goalEvents(prev, r.state, action, r.result, ctx.now)
   // 세이브는 migrate를 거쳐 들어오지만, 칸이 없는 상태(옛 시험 상태)도 빈 값으로 다룬다
   const s0: State = { ...r.state, econ: r.state.econ ?? newEcon(), gallery: r.state.gallery ?? newGallery(), stats: r.state.stats ?? newStats(), daily: r.state.daily ?? newDaily(), achv: r.state.achv ?? newAchv() }
@@ -1200,6 +1250,7 @@ function withGoals(prev: State, r: { state: State; result?: unknown; gold?: numb
     state,
     ...(result !== undefined ? { result } : {}),
     ...(r.gold !== undefined ? { gold: r.gold } : {}),
+    ...(r.baseGold !== undefined ? { baseGold: r.baseGold } : {}),
     ...(a.gold > 0 ? { rewardGold: a.gold } : {}),
   }
 }
@@ -1234,7 +1285,9 @@ export const logic: WorldLogic<State, Action, View> = {
   //     다음 행동에 업적 단계를 한꺼번에 지급한다(설계 2026-11-28-fishing-daily-achievements-design.md)
   // 32: 첫 집 재료 인하(나무 20·돌 12)와 초승달 섬 둘째 철광(c15)을 5구역 → 4구역 칸으로 옮김. 자원 칸 id는 순서 번호라 그대로고
   //     세이브 형식도 31과 같다(농장 설계 2026-12-04-personal-farm-design.md §6)
-  version: 32,
+  // 33: 개인 농장 밭·출하(세이브 farm, farmStart·farmPlant·farmHarvest·farmSell·farmBuySeeds, 판매는 baseGold). v32 세이브는 farm null.
+  //     행동은 research.ts FARM_FLAGS.farm이 켜져야 동작(개인 농장 설계 2026-12-04-personal-farm-design.md)
+  version: 33,
   wallet: true,
   init,
   migrate,
@@ -1733,6 +1786,12 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
       return rerollDaily(state, action.index, ctx.now, ctx.rng)
     case 'setTitle':
       return setTitle(state, action)
+    case 'farmStart':
+    case 'farmPlant':
+    case 'farmHarvest':
+    case 'farmSell':
+    case 'farmBuySeeds':
+      return farmAction(state, action, ctx)
     default:
       return { error: 'bad_action' }
   }

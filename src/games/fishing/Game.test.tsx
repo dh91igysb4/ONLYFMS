@@ -12,7 +12,11 @@ import { discardFee, kstDay, newIsle, price, type Fish, type PendingView, type V
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { TILE, exitAt, interactionAt, pierEnd, tileOf, type Facing, type MapDef, type Vec } from './map.ts'
 import { VILLAGE } from './maps/village.ts'
-import { isleArrival, isleMap, isleNodes, isleZoneTiles } from './isle.ts'
+import { ISLE_FARM_DOCK, isleArrival, isleMap, isleNodes, isleZoneTiles } from './isle.ts'
+import { FARM_ARRIVAL, FARM_BEDS, FARM_BIN, FARM_MAP } from './maps/farm.ts'
+import { newFarm, type FarmState } from './farm/state.ts'
+import { sellQuote } from './farm/sell.ts'
+import { econRate } from '../economy.ts'
 import { SPRITES } from './sprites.ts'
 import { homeArrival, homeMap } from './home.ts'
 import { RIVER } from './maps/river.ts'
@@ -70,6 +74,12 @@ vi.mock('../../platform/world/presence.ts', async () => {
       return p
     },
   }
+})
+/** 기능 플래그 farm(운영 값은 꺼짐). 농장 화면 시험에서만 켠다 */
+const farmGate = vi.hoisted(() => ({ on: false }))
+vi.mock('./research.ts', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('./research.ts')>()
+  return { ...orig, farmOn: () => farmGate.on }
 })
 vi.mock('../index.ts', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../index.ts')>()
@@ -4065,5 +4075,135 @@ describe('내 섬 D단계: 바깥 꾸미기 (설계 2026-11-26-my-isle-d §4.5)'
     fireEvent.click(within(screen.getByRole('region', { name: '작업대' })).getAllByRole('button', { name: '만들기' })[0])
     await flush()
     expect(calls('makeDeco')[0]).toMatchObject({ payload: { type: 'makeDeco', id: 'path', price: 100 } })
+  })
+})
+
+describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
+  const AT_FARM_DOCK: At = { area: 'isle', pos: tileCenter(ISLE_FARM_DOCK.front.tx, ISLE_FARM_DOCK.front.ty), facing: ISLE_FARM_DOCK.front.facing }
+  const bedFront = (i: number): At => ({ area: 'farm', pos: tileCenter(FARM_BEDS[i].tx + 2, FARM_BEDS[i].ty + 1), facing: 'up' })
+  const BIN_FRONT: At = { area: 'farm', pos: tileCenter(FARM_BIN.tx, FARM_BIN.ty + 1), facing: 'up' }
+  const farmView = (farm: Partial<FarmState> = {}) => makeView({ gold: 5000, isle: newIsle('twin'), farm: { ...newFarm(), ...farm } })
+  async function interact() {
+    press()
+    release()
+    await advance(300)
+  }
+  beforeEach(() => {
+    roomGate.joins = []
+    farmGate.on = true
+  })
+  afterEach(() => {
+    farmGate.on = false
+  })
+
+  test('플래그 꺼짐: 내 섬 선착장에 농장행 배가 없다(맵·행동 모두)', async () => {
+    farmGate.on = false
+    stubTouch()
+    await mount(makeView({ isle: newIsle('twin') }), AT_FARM_DOCK)
+    await advance(50)
+    expect(lastScene().map).toBe(isleMap('twin'))
+    expect(lastScene().map.docks.some((d) => d.target === 'farm')).toBe(false)
+    expect(actionButton()).not.toHaveTextContent('배 타기')
+    expect([...lastScene().opened]).not.toContain('farm')
+  })
+
+  test('플래그 켬: 내 섬에 농장행 배 → 처음이면 farmStart 뒤 농장 도착, 방 farm-<내 id>', async () => {
+    stubTouch()
+    const view = makeView({ isle: newIsle('twin') })
+    await mount(view, AT_FARM_DOCK)
+    await advance(50)
+    expect(lastScene().map.docks).toContainEqual(ISLE_FARM_DOCK)
+    expect(actionButton()).toHaveTextContent('배 타기')
+    route({ farmStart: () => ok({ ...view, farm: newFarm() }) })
+    await interact()
+    await flush()
+    expect(calls('farmStart')).toHaveLength(1)
+    await advance(400)
+    expect(lastScene().map).toBe(FARM_MAP)
+    expect(tileOf(lastScene().player.pos)).toEqual({ tx: FARM_ARRIVAL.tx, ty: FARM_ARRIVAL.ty })
+    expect(screen.getByText('내 농장')).toBeInTheDocument()
+    expect(lastScene().farm?.soil).toEqual([FARM_BEDS[0]])
+    await advance(50)
+    expect(roomGate.joins.at(-1)!.area).toBe('farm-u1')
+    // 농장 선착장 → 내 섬(농장행 배 옆)
+    cleanup()
+    const d = FARM_MAP.docks[0]
+    await mount(farmView(), { area: 'farm', pos: tileCenter(d.front.tx, d.front.ty), facing: d.front.facing })
+    await advance(50)
+    expect(lastScene().map).toBe(FARM_MAP)
+    await interact()
+    await advance(400)
+    expect(lastScene().map.id).toBe('isle')
+    expect(tileOf(lastScene().player.pos)).toEqual({ tx: 24, ty: 31 })
+  })
+
+  test('이미 농장이 있으면 farmStart 없이 바로 가고, 도착 알림에 다 자란 작물 n칸', async () => {
+    const now = Date.now()
+    const view = farmView({ plots: [{ crop: 'radish', readyAt: now - 1 }, { crop: 'radish', readyAt: now - 1 }, null, null, null, null] })
+    await mount(view, AT_FARM_DOCK)
+    await advance(50)
+    await interact()
+    await advance(400)
+    expect(calls('farmStart')).toHaveLength(0)
+    expect(lastScene().map).toBe(FARM_MAP)
+    expect(screen.getByText('내 농장 · 다 자란 작물 2칸')).toBeInTheDocument()
+  })
+
+  test('이랑 앞 밭 → 이랑 창: 거두기는 farmHarvest, 빈 칸 모두 심기는 farmPlant', async () => {
+    stubTouch()
+    const now = Date.now()
+    const view = farmView({ plots: [{ crop: 'radish', readyAt: now - 1 }, null, null, null, null, null] })
+    await mount(view, bedFront(0))
+    await advance(50)
+    expect(actionButton()).toHaveTextContent('밭')
+    await interact()
+    const panel = screen.getByRole('region', { name: '이랑' })
+    route({ farmHarvest: () => ok(view, { got: { radish: 1 } }), farmPlant: () => ok(view, null) })
+    fireEvent.click(within(panel).getByRole('button', { name: '다 자란 칸 모두 거두기 (1칸)' }))
+    await flush()
+    expect(calls('farmHarvest')[0]).toMatchObject({ payload: { type: 'farmHarvest', bed: 0 } })
+    expect(screen.getByText('거뒀어요: 무 1')).toBeInTheDocument()
+    fireEvent.click(within(panel).getByRole('button', { name: /^무/ }))
+    fireEvent.click(within(panel).getByRole('button', { name: '빈 칸 모두 심기' }))
+    await flush()
+    expect((calls('farmPlant')[0] as { payload: unknown }).payload).toEqual({ type: 'farmPlant', bed: 0, crop: 'radish' })
+  })
+
+  test('창고가 가득(stock_full)이면 "창고가 가득 찼어요"', async () => {
+    const now = Date.now()
+    const view = farmView({ plots: [{ crop: 'radish', readyAt: now - 1 }, null, null, null, null, null] })
+    await mount(view, bedFront(0))
+    await advance(50)
+    await interact()
+    route({ farmHarvest: () => Promise.reject(new ApiError('stock_full', 409)) })
+    fireEvent.click(screen.getByRole('button', { name: /다 자란 칸 모두 거두기/ }))
+    await flush()
+    expect(screen.getByRole('alert')).toHaveTextContent('창고가 가득 찼어요')
+  })
+
+  test('아직 안 간 이랑(bed-1)은 밭 12칸 공사 예정지 안내', async () => {
+    stubTouch()
+    await mount(farmView(), bedFront(1))
+    await advance(50)
+    expect(actionButton()).toHaveTextContent('밭')
+    await interact()
+    expect(screen.getByText('밭 12칸 공사 예정지예요')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '이랑' })).not.toBeInTheDocument()
+  })
+
+  test('출하함 창: 전체 팔기는 sellQuote 금액을 seen으로 보낸다', async () => {
+    stubTouch()
+    const view = farmView({ stock: { radish: 10, wheat: 2 } })
+    await mount(view, BIN_FRONT)
+    await advance(50)
+    expect(actionButton()).toHaveTextContent('출하함')
+    await interact()
+    const panel = screen.getByRole('region', { name: '출하함' })
+    const seen = sellQuote(view.farm!, { radish: 10, wheat: 2 }, Date.now(), econRate(0)).pay
+    route({ farmSell: () => ok({ ...view, farm: { ...view.farm!, stock: {} } }, { pay: seen, capped: false }) })
+    fireEvent.click(within(panel).getByRole('button', { name: `전체 팔기 ${seen.toLocaleString('ko-KR')} JWD` }))
+    await flush()
+    expect((calls('farmSell')[0] as { payload: unknown }).payload).toEqual({ type: 'farmSell', items: { radish: 10, wheat: 2 }, seen })
+    expect(screen.getByText(`${seen.toLocaleString('ko-KR')} JWD를 받았어요`)).toBeInTheDocument()
   })
 })

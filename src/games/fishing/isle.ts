@@ -1,12 +1,13 @@
 // 내 섬(내 섬 설계 docs/superpowers/specs/2026-11-25-my-island-design.md §5). 순수 모듈.
 // 섬 모양별 맵, 배에서 내리는 칸, 주인 있는 장소 키(접속 방·위치 표시용)와 그 이름.
 import { AREAS, type AreaId, type IsleLayoutId } from './data.ts'
-import { ALL_AREAS_OPEN, defineMap, isWalkable, tileAt, type MapDef, type MapNode, type MapOpts, type NodeKind, type TileFacing } from './map.ts'
+import { ALL_AREAS_OPEN, defineMap, isWalkable, tileAt, type Dock, type MapDef, type MapNode, type MapOpts, type NodeKind, type TileFacing } from './map.ts'
 import { ISLE_CRESCENT, ISLE_CRESCENT_OPTS, ISLE_CRESCENT_ROWS } from './maps/isle-crescent.ts'
 import { ISLE_TWIN, ISLE_TWIN_OPTS, ISLE_TWIN_ROWS } from './maps/isle-twin.ts'
 import { HOUSE_MAX, ISLE_ZONES } from './isleEcon.ts'
 import { homeArrival, type Placed } from './home.ts'
 import { decoWalkable, type DecoId, type DecoPlaced } from './deco.ts'
+import { FARM_ARRIVAL } from './maps/farm.ts'
 
 const ISLE_BASE: Readonly<Record<IsleLayoutId, { map: MapDef; rows: readonly string[]; opts: MapOpts }>> = {
   crescent: { map: ISLE_CRESCENT, rows: ISLE_CRESCENT_ROWS, opts: ISLE_CRESCENT_OPTS },
@@ -143,8 +144,17 @@ export function isleZoneTiles(layout: IsleLayoutId): ReadonlyMap<string, number>
   return plan(layout).zones
 }
 
-/** 섬·집 맵을 정하는 값(주인의 섬 상태 중 그림에 쓰는 것) */
-export type IsleShape = { layout: IsleLayoutId; cleared?: number; house?: number; placed?: readonly Placed[]; deco?: readonly DecoPlaced[] }
+/**
+ * 섬·집 맵을 정하는 값(주인의 섬 상태 중 그림에 쓰는 것).
+ * farmDock: 농장행 배를 둔다(화면이 내 섬이고 기능 플래그 farm이 켜졌을 때만 켠다. 서버 규칙은 이 값을 쓰지 않는다)
+ */
+export type IsleShape = { layout: IsleLayoutId; cleared?: number; house?: number; placed?: readonly Placed[]; deco?: readonly DecoPlaced[]; farmDock?: boolean }
+
+/**
+ * 농장행 배(개인 농장 설계 §4.1·§8): 두 섬 모양 모두 선착장 판자(24,32)에서 오른쪽 배를 본다.
+ * 판자 칸이라 꾸미기를 놓을 수 없어 배가 있든 없든 꾸미기 규칙(canDecorate)은 같다.
+ */
+export const ISLE_FARM_DOCK: Dock = { front: { tx: 24, ty: 32, facing: 'right' }, target: 'farm', entry: FARM_ARRIVAL, boat: { tx: 25, ty: 32 } }
 
 /** 집 단계별 섬 건물 그림 */
 export const HOUSE_SPRITES = ['tent', 'hut', 'cottage', 'house', 'manor'] as const
@@ -154,10 +164,10 @@ const MAPS = new Map<string, MapDef>()
  * 섬 모양·치운 구역 수·집 단계의 맵(치운 칸은 풀밭, 드러난 자원 칸만 nodes). 같은 값이면 같은 객체.
  * 집 1단계부터 건물 그림이 바뀌고 문이 집 안(home)으로 가는 출구가 된다(텐트 안내는 빠진다).
  */
-export function isleMap(layout: IsleLayoutId, cleared = 0, house = 0, deco: readonly DecoPlaced[] = []): MapDef {
+export function isleMap(layout: IsleLayoutId, cleared = 0, house = 0, deco: readonly DecoPlaced[] = [], farmDock = false): MapDef {
   const c = Math.max(0, Math.min(ISLE_ZONES, Math.floor(cleared)))
   const h = Math.max(0, Math.min(HOUSE_MAX, Math.floor(house)))
-  const k = `${layout}:${c}:${h}:${deco.map((d) => `${d.id}@${d.tx},${d.ty}`).join(';')}`
+  const k = `${layout}:${c}:${h}:${farmDock ? 1 : 0}:${deco.map((d) => `${d.id}@${d.tx},${d.ty}`).join(';')}`
   const hit = MAPS.get(k)
   if (hit) return hit
   const base = ISLE_BASE[layout]
@@ -174,10 +184,12 @@ export function isleMap(layout: IsleLayoutId, cleared = 0, house = 0, deco: read
   const props = deco.filter((d) => !decoWalkable(d.id)).map((d) => ({ tx: d.tx, ty: d.ty, sprite: `deco-${d.id}` }))
   const shown = nodes.filter((n) => n.zone <= c).map(({ id, tx, ty, kind }) => ({ id, tx, ty, kind }))
   const door = base.map.building!
-  const opts: MapOpts = h === 0 ? { ...base.opts, nodes: shown, props } : {
+  const docks = farmDock ? [...(base.opts.docks ?? []), ISLE_FARM_DOCK] : base.opts.docks
+  const opts: MapOpts = h === 0 ? { ...base.opts, nodes: shown, props, docks } : {
     ...base.opts,
     nodes: shown,
     props,
+    docks,
     buildingSprite: HOUSE_SPRITES[h],
     fixtures: (base.opts.fixtures ?? []).filter((f) => f.act.kind !== 'notice'),
     exits: [...(base.opts.exits ?? []), { at: { tx: door.doorTx, ty: door.ty + door.h - 1, w: 1, h: 1 }, target: 'home', entry: homeArrival(h) }],
@@ -231,24 +243,27 @@ export function isleArrival(_layout: IsleLayoutId): TileFacing {
   return { tx: 24, ty: 30, facing: 'up' }
 }
 
-const OWNER_RE = /^(?:isle|home)-([0-9a-f]{32})$/
+const OWNER_RE = /^(?:isle|home|farm)-([0-9a-f]{32})$/
+/** 주인 있는 장소(지역 id) */
+const OWNED: readonly AreaId[] = ['isle', 'home', 'farm']
+const PLACE_WORD: Readonly<Record<string, string>> = { isle: '섬', home: '집', farm: '농장' }
 const compactId = (id: string): string => id.toLowerCase().replace(/-/g, '')
 
-/** 접속 방·위치의 장소 키: 주인 있는 장소(섬·집)는 `isle-<주인 id 32자>`·`home-<…>`, 그 외엔 지역 id */
+/** 접속 방·위치의 장소 키: 주인 있는 장소(섬·집·농장)는 `isle-<주인 id 32자>`·`home-<…>`·`farm-<…>`, 그 외엔 지역 id */
 export function placeKey(area: AreaId, owner: string | null): string {
-  return owner && (area === 'isle' || area === 'home') ? `${area}-${compactId(owner)}` : area
+  return owner && OWNED.includes(area) ? `${area}-${compactId(owner)}` : area
 }
 
-/** 장소 키의 섬 주인(하이픈 없는 32자). 섬 키가 아니면 null */
+/** 장소 키의 주인(하이픈 없는 32자). 주인 있는 장소 키가 아니면 null */
 export function ownerOfPlaceKey(key: string): string | null {
   return OWNER_RE.exec(key)?.[1] ?? null
 }
 
-/** 장소 키의 화면 이름: 지역 이름, 내 섬, "{아이디}의 섬", 모르는 주인이면 "누군가의 섬". 모르는 키면 null */
+/** 장소 키의 화면 이름: 지역 이름, 내 섬·내 집·내 농장, "{아이디}의 섬", 모르는 주인이면 "누군가의 섬". 모르는 키면 null */
 export function placeName(key: string, opts: { selfId: string | null; players: readonly { id: string; handle: string }[] }): string | null {
   const owner = ownerOfPlaceKey(key)
   if (owner) {
-    const what = key.startsWith('home-') ? '집' : '섬'
+    const what = PLACE_WORD[key.slice(0, key.indexOf('-'))] ?? '섬'
     if (opts.selfId && compactId(opts.selfId) === owner) return `내 ${what}`
     const p = opts.players.find((x) => compactId(x.id) === owner)
     return p ? `${p.handle}의 ${what}` : `누군가의 ${what}`
