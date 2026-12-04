@@ -18,7 +18,7 @@ export type BoardDoc = {
 
 export const BOARD_DOCS: readonly BoardDoc[] = [
   { id: 'onlyfms', title: 'ONLYFMS/역사', category: '온펨', updated: '2026-12-01', body: onlyfms },
-  { id: 'fishing-guide', title: '펨타듀 밸리 가이드북', category: '펨타듀 낚시', updated: '2026-12-03', body: fishingGuide },
+  { id: 'fishing-guide', title: '펨타듀 밸리 가이드북', category: '펨타듀 낚시', updated: '2026-12-04', body: fishingGuide },
 ]
 
 export function getBoardDoc(id: string): BoardDoc | null {

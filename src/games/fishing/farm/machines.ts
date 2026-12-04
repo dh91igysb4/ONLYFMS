@@ -11,7 +11,7 @@ export const isMachine = (f: unknown): f is FacilityId => typeof f === 'string' 
 
 /**
  * 설비 하나를 돌본다: (1) 끝난 작업(doneAt ≤ now)을 순서대로 꺼내고(요리 → 창고, 사료 → feed, 창고·사료가 999를 넘게 되는 작업은 그대로 남는다)
- * (2) load 순서대로 빈 칸(최대 QUEUE_SLOTS)에 넣는다. 새 작업 startAt = 남은 마지막 작업의 doneAt(없으면 now).
+ * (2) load 순서대로 빈 칸(최대 QUEUE_SLOTS)에 넣는다. 새 작업 startAt = max(now, 남은 마지막 작업의 doneAt)(없으면 now. 창고가 차서 남은 끝난 작업 뒤에 넣어도 지금부터 돈다).
  * 넣기가 하나라도 안 되면(bad_recipe·queue_full·no_inputs·not_enough_gold) 꺼내기까지 통째로 취소한다. gold는 지갑 잔액.
  */
 export function runMachine(farm: FarmState, facility: FacilityId, load: readonly RecipeId[], now: number, gold: number):
@@ -58,7 +58,7 @@ export function runMachine(farm: FarmState, facility: FacilityId, load: readonly
 
   const jobs = [...rest]
   for (const r of jobsIn) {
-    const startAt = jobs.length > 0 ? jobs[jobs.length - 1].doneAt : now
+    const startAt = jobs.length > 0 ? Math.max(now, jobs[jobs.length - 1].doneAt) : now
     jobs.push({ recipe: r, startAt, doneAt: startAt + RECIPES[r].minutes * MIN_MS })
   }
   const queues = { ...farm.queues }

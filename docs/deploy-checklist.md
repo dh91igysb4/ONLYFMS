@@ -167,6 +167,18 @@ curl -sS -i -X POST "<함수 주소>" -H "x-worker-token: <값>" -H 'content-typ
   - 클라우드 환경 네트워크 설정에 `*.supabase.co`를 허용할 수 있으면 클라우드 예약 작업으로 만들고, 토큰은 예약 작업 설정에 둔다.
   - 안 되면 맥에서 매일 15:30 KST에 도는 "이 컴퓨터 필요" 예약 작업으로 만들고, 저장소 루트 `.env.local`에 `SUGGEST_WORKER_TOKEN=<값>`을 넣는다(`.env.local`은 커밋하지 않는다).
 
+## 농장 배포 (개인 농장 ①~⑤, 낚시 `logic.version` 올라감)
+설계 `docs/superpowers/specs/2026-12-04-personal-farm-design.md`, 계획 `docs/superpowers/plans/2026-12-04-personal-farm.md`. DB 변경 없음(세이브 `farm`·기록 `farm_built`는 world 함수가 쓴다). PR을 ①~⑤ 순서로 하나씩 머지한다. ⑤가 `FARM_FLAGS.farm = true`로 켜는 PR이다.
+
+`FARM_FLAGS.farm`은 코드 상수라 관리자만 켜는 스위치가 없다. 같은 값이 서버(`world`의 농장 행동)와 화면(배·농장 지역)을 함께 가르므로, 운영 데이터로 미리 보는 길은 아래처럼 ⑤의 `world`를 먼저 올리고 ⑤ 미리보기에서 확인하는 것뿐이다.
+
+- [ ] ①~④: PR을 하나씩 머지하고, 머지할 때마다 main에서 `npx supabase@2 functions deploy world --no-verify-jwt` (`src/games/fishing/**`가 함께 번들된다). 이 단계에서는 플래그가 꺼져 있어 서버가 농장 행동을 `feature_off`로 거절하고 화면에도 농장이 없다. 열어 둔 낚시 탭은 새로고침
+- [ ] ⑤ 머지 전: ⑤ 브랜치에서 `npm test && npm run typecheck && npm run build`, `npm run test:gate`(`farm/pace.gate.test.ts`)
+- [ ] ⑤ 머지 전: **⑤ 브랜치에서** `npx supabase@2 functions deploy world --no-verify-jwt`. 서버는 v36 그대로이고 농장 행동을 받기 시작하지만, 운영 화면(④, 플래그 꺼짐)에는 농장행 배·농장 지역이 없어 플레이어는 농장 행동을 보낼 수 없다(농장 행동은 농장을 보여 주는 화면에서만 나간다)
+- [ ] ⑤ 머지 전: 관리자가 ⑤의 Vercel 미리보기 주소(운영 `world`와 운영 DB를 쓴다, 실제 JWD가 오간다)에서 확인한다: 내 섬 선착장 → 농장행 배 → 농장(처음엔 밭 6칸·무 씨앗 6개), 이랑에서 심기 → 수확 → 출하함 판매, 지갑 장부에 reason `farm` 행이 생기고 활동 한도(`wallets.allowance`)는 그대로인지, 출하함의 "오늘 농장 이익 한도"가 보이고 넘기면 씨앗값만 지급되는지, 시설 짓기·가축·가공 설비 한 번씩, 섬이 없는 계정에는 농장행 배가 없는지
+- [ ] 확인이 끝나면 ⑤를 머지한다(Vercel이 화면을 켠다). 열어 둔 낚시 탭은 새로고침
+- [ ] 되돌리지 않는다: v36 세이브가 생긴 뒤 `world`를 v36 아래로 되돌리면, 그동안 불러온 모든 사람의 세이브가 409 `version_newer`로 거절되어 낚시에 들어가지 못한다(세이브가 지워지지는 않는다). 문제가 생기면 고쳐서 앞으로 배포한다. 농장만 막으려면 `FARM_FLAGS.farm = false`인 새 커밋으로 `world`를 다시 배포하고 화면도 배포한다(같은 v36이라 세이브 `farm`은 남는다)
+
 ## 내 섬 D단계 배포 (`feat/my-isle-d`, 낚시 `logic.version` 25)
 설계 `docs/superpowers/specs/2026-11-26-my-isle-d-design.md`. 바깥 꾸미기 10종 만들기·놓기·치우기, 꾸미기 모드 버튼. DB 변경 없음. B·C를 먼저 배포한다.
 

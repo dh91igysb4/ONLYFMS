@@ -1,10 +1,10 @@
-// 농장 밭·출하 행동(개인 농장 설계 2026-12-04, 계획 Task 5). 운영 플래그는 꺼져 있고,
-// 켠 경로는 research.ts의 farmOn만 바꿔 끼워(h.on) 검사한다.
+// 농장 밭·출하 행동(개인 농장 설계 2026-12-04, 계획 Task 5). 운영 플래그는 켜져 있으므로
+// 이 시험은 research.ts의 farmOn을 바꿔 끼워(h.on, 기본 꺼짐) 꺼진 경로와 켠 경로를 모두 검사한다.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({ on: false }))
 vi.mock('./research.ts', async (orig) => {
   const m = await orig<typeof import('./research.ts')>()
-  return { ...m, farmOn: (flags: Readonly<{ farm: boolean }> = m.FARM_FLAGS) => h.on || m.farmOn(flags) }
+  return { ...m, farmOn: (flags?: Readonly<{ farm: boolean }>) => (flags ? m.farmOn(flags) : h.on) }
 })
 import { logic, newIsle, type State } from './logic.ts'
 import { STOCK_CAP } from './farm/data.ts'
@@ -28,10 +28,9 @@ beforeEach(() => {
 })
 
 describe('농장 플래그', () => {
-  it('farm actions rejected when flag off: 운영 기본값은 꺼짐이고 모든 농장 행동은 feature_off', async () => {
+  it('farm actions rejected when flag off: 플래그가 꺼지면 모든 농장 행동은 feature_off', async () => {
     const real = await vi.importActual<typeof import('./research.ts')>('./research.ts')
-    expect(real.FARM_FLAGS.farm).toBe(false)
-    expect(real.farmOn()).toBe(false)
+    expect(real.farmOn({ farm: false })).toBe(false)
     expect(real.farmOn({ farm: true })).toBe(true)
     const s: State = { ...withIsle(), farm: { ...newFarm(), stock: { radish: 6 } } }
     expect(err(logic.apply(withIsle(), { type: 'farmStart' } as never, ctx()))).toBe('feature_off')

@@ -79,6 +79,16 @@ describe('runMachine 꺼내기', () => {
     expect(r.farm.stock.soup).toBe(999)
     expect(r.farm.queues.stove).toEqual([{ recipe: 'soup', startAt: 0, doneAt: 10 }])
   })
+  it('창고가 차서 남은 작업 뒤에 넣으면 새 작업은 지금부터 시작한다(지난 doneAt에서 바로 끝나지 않는다)', () => {
+    const f = farm({ stock: { soup: 999, potato: 3 }, queues: { stove: [{ recipe: 'soup', startAt: 0, doneAt: 40 * M }] } })
+    const r = fine(runMachine(f, 'stove', ['soup'], 10 * H, 1000))
+    expect(r.farm.queues.stove).toEqual([
+      { recipe: 'soup', startAt: 0, doneAt: 40 * M },
+      { recipe: 'soup', startAt: 10 * H, doneAt: 10 * H + 40 * M },
+    ])
+    const later = fine(runMachine(r.farm, 'stove', [], 10 * H + 1, 0))
+    expect(later.farm.queues.stove).toHaveLength(2)
+  })
   it('사료 999면 그 작업은 남는다', () => {
     const f = farm({ feed: { chicken: 998 }, queues: { mill: [{ recipe: 'chickenFeed', startAt: 0, doneAt: 10 }] } })
     const r = fine(runMachine(f, 'mill', [], 100, 0))
