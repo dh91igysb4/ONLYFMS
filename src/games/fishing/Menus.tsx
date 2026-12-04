@@ -5,6 +5,8 @@ import { SEASON_NAMES } from './clock.ts'
 import { discardFee, fishSellPrice, sellRatePct, soldToday, teleporterOpen, type DiscardAt, type Fish, type View } from './logic.ts'
 import { teleportFee } from './teleport.ts'
 import { spriteDataUrl } from './sprites.ts'
+import { GemSellSection } from './MinePanels.tsx'
+import type { GemId } from './mine/data.ts'
 
 const ICON_SCALE = 2
 /** 신화를 뺀 어종이 요구하는 가장 높은 낚싯대. 이보다 높은 단계는 "고급 장비"(신화만 그 단계를 요구할 수 있다) */
@@ -303,9 +305,9 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
   )
 }
 
-type ShopProps = { view: View; busy: boolean; onSell(): void; onBuy(tier: number): void; onBuyBag(tier: number): void; onBuyShoes?(tier: number): void; onBuyTackle(id: TackleId): void }
+type ShopProps = { view: View; busy: boolean; onSell(): void; onBuy(tier: number): void; onBuyBag(tier: number): void; onBuyShoes?(tier: number): void; onBuyTackle(id: TackleId): void; onSellGems?(items: Partial<Record<GemId, number>>, seen: number): void }
 
-export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onBuyTackle }: ShopProps) {
+export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onBuyTackle, onSellGems }: ShopProps) {
   // 잠긴 물고기는 팔리지 않는다 (서버 sell과 같은 규칙)
   const selling = view.bag.filter((f) => !f.locked)
   const lockedCount = view.bag.length - selling.length
@@ -331,6 +333,8 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
           전부 팔기
         </button>
       </div>
+      {/* 광산 보석(광산 설계 §6): 가진 보석이 있을 때만 */}
+      {view.mine && onSellGems && <GemSellSection gems={view.mine.gems} busy={busy} onSell={onSellGems} />}
       <h3 className="fish-panel-sub">낚싯대</h3>
       {view.rodTier >= top && <p className="fish-shop-note">최고 단계예요</p>}
       <ul className="fish-rods" aria-label="낚싯대 목록">

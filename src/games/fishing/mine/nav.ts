@@ -1,7 +1,9 @@
 // 광산 화면 순수 도우미: 층 사이 이동 계산·도착 자리·호수 낚시 지역. React·화면 코드를 import하지 않는다.
 import type { AreaId } from '../data.ts'
+import { MAT_LABEL, type Mats } from '../isleEcon.ts'
 import type { TileFacing } from '../map.ts'
-import { MINE_CAST_AREA, MINE_FLOORS, pickNeeded } from './data.ts'
+import { kstDayOf } from '../stats.ts'
+import { GEMS, MINE_CAST_AREA, MINE_FLOORS, pickNeeded, type GemId } from './data.ts'
 import { templateOf } from './floors.ts'
 import type { MineState } from './state.ts'
 
@@ -31,3 +33,19 @@ export function castArea(mapId: AreaId): AreaId {
 }
 
 export const floorLabel = (floor: number): string => `광산 ${floor}층`
+
+/** 사다리로 올라가기: 1층이면 동굴 갱도 입구 앞, 아니면 위층의 아래 사다리 앞 */
+export function ladderUp(floor: number): { area: 'cave'; entry: TileFacing } | { area: 'mine'; floor: number; entry: TileFacing } {
+  if (floor <= 1) return { area: 'cave', entry: MINE_DOOR_FRONT }
+  return { area: 'mine', floor: floor - 1, entry: arrival(floor - 1, 'up') }
+}
+
+/** 오늘(KST) 캔 바위 id: 층 맵에서 뺄 바위. 날짜가 지났거나 광산이 없으면 빈 목록(서버 mineDig와 같은 하루) */
+export function dugToday(mine: MineState | null | undefined, now: number): readonly string[] {
+  return mine && mine.gathered.day === kstDayOf(now) ? mine.gathered.ids : []
+}
+
+/** 캐기 결과 알림: "철 +3", "자수정!" */
+export function digNote(got: { mat: keyof Mats; n: number } | { gem: GemId }): string {
+  return 'gem' in got ? `${GEMS[got.gem].name}!` : `${MAT_LABEL[got.mat]} +${got.n}`
+}

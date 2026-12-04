@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { templateOf } from './floors.ts'
-import { arrival, castArea, floorLabel, ladderDown } from './nav.ts'
+import { MINE_DOOR_FRONT, arrival, castArea, digNote, dugToday, floorLabel, ladderDown, ladderUp } from './nav.ts'
 import { newMine } from './state.ts'
 
 describe('광산 화면 도우미', () => {
@@ -22,5 +22,20 @@ describe('광산 화면 도우미', () => {
   })
   it('층 이름', () => {
     expect(floorLabel(12)).toBe('광산 12층')
+  })
+  it('사다리 올라가기: 1층은 동굴 갱도 입구 앞, 아니면 위층 아래 사다리 앞', () => {
+    expect(ladderUp(1)).toEqual({ area: 'cave', entry: MINE_DOOR_FRONT })
+    expect(ladderUp(8)).toEqual({ area: 'mine', floor: 7, entry: templateOf(7).down })
+  })
+  it('오늘 캔 바위: 날짜가 오늘(KST)일 때만', () => {
+    // 2026-12-04 15:30 UTC = 2026-12-05 00:30 KST
+    const now = Date.UTC(2026, 11, 4, 15, 30)
+    expect(dugToday({ ...newMine(), gathered: { day: '2026-12-05', ids: ['f1r0'] } }, now)).toEqual(['f1r0'])
+    expect(dugToday({ ...newMine(), gathered: { day: '2026-12-04', ids: ['f1r0'] } }, now)).toEqual([])
+    expect(dugToday(null, now)).toEqual([])
+  })
+  it('캐기 알림', () => {
+    expect(digNote({ mat: 'iron', n: 3 })).toBe('철 +3')
+    expect(digNote({ gem: 'amethyst' })).toBe('자수정!')
   })
 })
