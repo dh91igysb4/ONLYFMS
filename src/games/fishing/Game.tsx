@@ -16,7 +16,11 @@ import { canPlace, type FurnId, type Placed } from './home.ts'
 import { BoatPanel, DecoPanel, FurnPanel, IsleChoosePanel, WorkbenchPanel } from './IslePanels.tsx'
 import type { DecoId, DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
-import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, type BaitKind } from './research.ts'
+import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, mineOn, type BaitKind } from './research.ts'
+import { MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
+import { MINE_DOOR_FRONT, arrival, castArea, descendAction, digNote, dugToday, floorHeader, floorLabel, ladderDown, ladderUp } from './mine/nav.ts'
+import type { GemId } from './mine/data.ts'
+import type { Mats } from './isleEcon.ts'
 import { FarmBedPanel, FarmBinPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage, withObject } from './FarmPanels.tsx'
 import { farmScene, type FarmScene } from './farmArt.ts'
 import { FARM_ARRIVAL, ISLE_FROM_FARM, bedOfFixture, farmBeds, siteOfFixture } from './maps/farm.ts'
@@ -122,7 +126,7 @@ export function availableHeight(innerH: number, stageTop: number, belowH: number
 }
 
 /** unlock: 잠긴 문·선착장 앞에서 연 지역 해금 창, teleport: 순간이동기 앞에서 연 창, challenges: 도전과제 목록, map: 큰 지도 */
-type Menu = 'gallery' | 'bag' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmBin' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine'
+type Menu = 'gallery' | 'bag' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmBin' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor'
 /** 열린 뒤 잠깐 누르기·클릭을 막는 창(서 있는 자리에서 행동으로 여는 창) */
 const outfitMemo = new WeakMap<object, Outfit>()
 /** 서버 view의 옷차림(모르는 id는 기본값). view 객체마다 한 번만 정리해 매 프레임 새 객체를 만들지 않는다 */
@@ -134,7 +138,7 @@ function outfitOf(view: View | null): Outfit {
   outfitMemo.set(view, o)
   return o
 }
-const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmBin', 'farmStorage', 'farmSite', 'farmPen', 'farmMachine'])
+const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmBin', 'farmStorage', 'farmSite', 'farmPen', 'farmMachine', 'mineRepair', 'mineFloor'])
 const MENU_LABELS = { bag: '가방', dex: '도감', challenges: '과제', map: '지도' } as const
 /** 컴퓨터 단축키(e.code → 할 일) */
 const HOTKEYS: Record<string, 'map' | 'bag' | 'dex' | 'challenges' | 'chat' | 'emote'> = {
@@ -219,8 +223,11 @@ type Runtime = {
    * 지역 전환 중(출구·배): 페이드 아웃 → 맵 교체 → 페이드 인. 끝나면 null.
    * say: 도착 알림을 지역 이름 대신 이 문구로(밀물에 같은 맵 안에서 옮길 때, 남의 섬 "{아이디}의 섬")
    * isle: 내 섬·남의 섬으로 갈 때 섬 모양과 주인(내 섬이면 owner null)
+   * floor: 광산으로 갈 때 층(같은 광산 안 층 바꿈도 전환이다)
    */
-  trans: { target: AreaId; entry: TileFacing; ms: number; swapped: boolean; say?: string; isle?: IsleGo } | null
+  trans: { target: AreaId; entry: TileFacing; ms: number; swapped: boolean; say?: string; isle?: IsleGo; floor?: number } | null
+  /** 광산 맵(id 'mine')에 있을 때 지금 층. 다른 맵에서는 마지막 층(쓰지 않는다) */
+  floor: number
   /** 남의 섬에 있으면 그 주인 id, 아니면 null(내 섬 설계 §5.6) */
   owner: string | null
   /** 남의 섬 구경 값(publicView: 섬 모양·옷차림). 남의 섬이 아니면 null */
@@ -275,6 +282,8 @@ const gold = (n: number) => `${n.toLocaleString('ko-KR')} JWD`
 const SILENT_CODES = new Set(['network', 'no_pending'])
 
 const RETRY = '다시 시도해 주세요'
+/** 보석 판매 금액이 서버와 어긋났다(보석 개수가 바뀜) */
+const GEMS_CHANGED = '보석이 바뀌었어요. 다시 확인해 주세요'
 // 낚시 로직의 오류 코드 문구. 플랫폼 공통 문구(MESSAGES)에 넣지 않고 여기서만 쓴다.
 /** need_rod: 낚싯대 요구가 있는 해금(난파선 앞바다)의 가장 낮은 단계 이름으로 만든다("백골 낚싯대 이상이 있어야 해요") */
 const NEED_ROD_TIER = Math.min(...Object.values(UNLOCKS).flatMap((u) => (u?.minRod ? [u.minRod] : [])), ...AREAS.flatMap((a) => (a.minRod ? [a.minRod] : [])))
@@ -287,6 +296,7 @@ const FISHING_MESSAGES: Record<string, string> = {
   fridge_full: '냉장고가 가득 찼어요',
   bag_full: '가방이 가득 찼어요',
   gathered: '오늘은 다 캤어요',
+  already_repaired: '갱도는 이미 보수했어요',
   mats_full: '재료가 가득 찼어요(최대 999)',
   not_enough_mats: '재료가 모자라요',
   need_tool: '도구 단계가 모자라요',
@@ -328,6 +338,14 @@ const FISHING_MESSAGES: Record<string, string> = {
   same: RETRY,
   not_open: '아직 켜지지 않은 순간이동기예요',
   bad_wear: RETRY,
+  no_mine: '갱도를 먼저 보수해야 해요',
+  need_cave: '동굴을 먼저 열어야 해요',
+  not_enough_wood: '나무가 모자라요',
+  need_pick: '곡괭이 단계가 모자라요',
+  gems_full: '보석은 종류마다 999개까지 가질 수 있어요',
+  not_enough_gems: '보석이 모자라요',
+  bad_floor: RETRY,
+  bad_rock: RETRY,
   not_for_sale: '업적으로만 얻을 수 있어요',
   need_rod: NEED_ROD,
   spot_closed: '물이 들어와 갯골에 갈 수 없어요',
@@ -420,12 +438,13 @@ function interactionKey(i: Interaction): string {
   if (i.kind === 'decoHere') return `deco-${i.tx},${i.ty}`
   if (i.kind === 'notice') return `notice-${i.text}`
   if (i.kind === 'farm') return `farm-${i.id}`
+  if (i.kind === 'ladder') return `ladder-${i.dir}`
   if (i.kind === 'fame') return i.slot.group === 'record' ? `fame-record-${i.slot.key}` : `fame-site-${i.slot.index}`
   return i.kind
 }
 /** 마을회관 고정물 앞 행동 버튼 이름 */
 const FIXTURE_ACTION: Readonly<Partial<Record<NonNullable<Interaction>['kind'], ActionLabel>>> = {
-  wardrobe: '옷 가게', laptop: '노트북', elevator: '엘리베이터', fame: '보기', notice: '살펴보기', fridge: '냉장고', trash: '쓰레기통', workbench: '작업대', gallery: '전시관',
+  wardrobe: '옷 가게', laptop: '노트북', elevator: '엘리베이터', fame: '보기', notice: '살펴보기', fridge: '냉장고', trash: '쓰레기통', workbench: '작업대', gallery: '전시관', mineDoor: '들어가기', mineLift: '엘리베이터',
 }
 /** 개간 구역 나무·바위 앞 안내 */
 const ZONE_TREE_NOTICE = '작업대에서 개간하면 치울 수 있어요. 사과나무·흰 줄무늬 바위·주황 광석 바위를 캐 주세요'
@@ -436,9 +455,11 @@ const tpOpen = (view: View | null, area: AreaId): boolean =>
   !!view && teleporterOpen({ areas: view.areas, challenges: view.challenges ?? {} }, area)
 /** 열린 지역: 기본 지역(마을·강·숲)과 서버 상태의 areas. 아직 못 받았으면 기본 지역만 */
 // 마을회관 2층(hall2)은 서버 areas에 없다: 기능 플래그 exhibit가 켜져 있으면 화면이 연다
+// 광산(mine)도 서버 areas에 없다: 기능 플래그 mine이 켜졌고 갱도를 보수했으면 화면이 연다
 // 내 농장(farm)도 서버 areas에 없다: 기능 플래그 farm이 켜졌고 농장을 시작했으면(섬이 있어야 시작한다) 화면이 연다
 const openedOf = (view: View | null): Opened => new Set<AreaId>([
   ...DEFAULT_AREAS, ...(view?.areas ?? []), ...(featureOn('exhibit') ? (['hall2'] as const) : []), ...(farmOn() && view?.farm && view.isle ? (['farm'] as const) : []),
+  ...(mineOn() && view?.mine ? (['mine'] as const) : []),
 ])
 /** 농장 고정물 앞 행동 버튼 이름: 갈린 이랑은 밭, 안 간 이랑·안 지은 자리는 공사, 지은 우리는 우리, 지은 설비는 설비 */
 function farmActionLabel(id: string, farm: FarmState | null | undefined): ActionLabel {
@@ -508,6 +529,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const [busy, setBusy] = useState(false)
   const [phase, setPhaseState] = useState<Phase>('idle')
   const [menu, setMenuState] = useState<Menu | null>(null)
+  /** 화면 위 머리글의 층 이름("광산 n층"). 광산 층 맵에 있을 때만, 맵을 바꿀 때마다 stepTransition이 고친다 */
+  const [floorTitle, setFloorTitle] = useState<string | null>(null)
   /** 다음 투척에 쓸 미끼(경제 P1). 미끼가 다 떨어지면 비운다. 투척 함수가 최신 값을 읽게 ref도 둔다 */
   const [castBait, setCastBaitState] = useState<CastBait | null>(null)
   const castBaitRef = useRef<CastBait | null>(null)
@@ -552,7 +575,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       phase: 'idle', busy: false, held: new Set(), chargeKey: null, openPress: null, chargeStart: 0, gauge: 0, castPower: 0,
       player, stick: STOP, keys: { ...NO_KEYS }, hereKey: interactionKey(interactionFor(map, player, openedOf(null))), castSpot: 'shore', bobber: null,
       offset: 0, hookServerNow: 0, bar: null, params: null, settling: false, caughtSpecies: null, lastFrame: 0, map, trans: null, fade: 0,
-      holes: [], holeSet: new Set(), drill: null, tideWarnKey: null, mythicAt: null, owner: null, isleView: null,
+      holes: [], holeSet: new Set(), drill: null, tideWarnKey: null, mythicAt: null, owner: null, isleView: null, floor: 1,
     }
   })
   const [here, setHere] = useState<Interaction>(() => interactionFor(rt.map, rt.player, openedOf(null)))
@@ -599,6 +622,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const hereAt = (areas: Opened, dyn: MapDynamic): Interaction => {
     const at = interactionFor(rt.map, rt.player, areas, dyn)
     if (rt.owner !== null && isFixtureAct(at)) return null
+    // 갱도 입구는 광산 플래그가 켜져야 쓸 수 있다(꺼져 있으면 서버 행동이 모두 feature_off)
+    if (at?.kind === 'mineDoor' && !mineOn()) return null
     // 집 안 빈 칸: 규칙(canPlace)에 맞는 칸만 놓기
     if (at?.kind === 'furnSpot') {
       const sh = ownShapeOf(viewRef.current?.isle)
@@ -627,7 +652,14 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   /** 위치 저장. 남의 섬 위치는 저장하지 않는다(다음 접속은 그 전 저장 위치에서) */
   const savePlayer = () => {
     const id = userIdRef.current
-    if (id !== null && placed.current && rt.owner === null) savePosition(id, { area: rt.map.id, pos: rt.player.pos, facing: rt.player.facing })
+    if (id === null || !placed.current || rt.owner !== null) return
+    // 광산 층은 저장하지 않는다(층 맵을 모르는 시작 위치 계산): 다음 접속은 동굴 갱도 입구 앞
+    if (rt.map.id === 'mine') {
+      const d = MINE_DOOR_FRONT
+      savePosition(id, { area: 'cave', pos: { x: d.tx * TILE + TILE / 2, y: d.ty * TILE + TILE / 2 }, facing: d.facing })
+      return
+    }
+    savePosition(id, { area: rt.map.id, pos: rt.player.pos, facing: rt.player.facing })
   }
   /**
    * 첫 서버 상태를 받았다: 열린 지역으로 저장 위치를 다시 보고 시작 자리를 잡는다.
@@ -766,7 +798,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const sel = castBaitRef.current
       const have = sel ? econOf(viewRef.current ?? {}).baits[sel.bait] : 0
       const bait = sel && have > 0 ? { bait: sel.bait, ...(sel.target ? { target: sel.target } : {}) } : {}
-      res = await act<PendingView>({ type: 'cast', area: rt.map.id, power, spot: rt.castSpot, ...bait })
+      res = await act<PendingView>({ type: 'cast', area: castArea(rt.map.id), power, spot: rt.castSpot, ...bait })
       if (sel && econOf(res.view).baits[sel.bait] < 1) setCastBait(null)
     } catch (e) {
       if (!alive.current) return
@@ -940,7 +972,17 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       } else if (at.kind === 'notice') {
         flashInfo(at.text, TIDE_NOTICE_MS)
       } else if (at.kind === 'node') {
-        void gatherNode(at.id)
+        if (rt.map.id === 'mine') void digRock(at.id)
+        else void gatherNode(at.id)
+      } else if (at.kind === 'mineDoor') {
+        setNotice(null)
+        setMenu(viewRef.current?.mine ? 'mineFloor' : 'mineRepair')
+      } else if (at.kind === 'mineLift') {
+        setNotice(null)
+        setMenu('mineFloor')
+      } else if (at.kind === 'ladder') {
+        if (at.dir === 'up') climbUp()
+        else void climbDown()
       } else if (at.kind === 'furnSpot') {
         setNotice(null)
         furnSpotRef.current = { tx: at.tx, ty: at.ty }
@@ -1036,12 +1078,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
 
   /** 출구에 닿았거나 배를 탔다: 입력을 잠그고 페이드 아웃을 시작한다. entry는 도착 맵(target)에서 설 칸과 방향 */
-  function startTransition(target: AreaId, entry: TileFacing, say?: string, isle?: IsleGo) {
+  function startTransition(target: AreaId, entry: TileFacing, say?: string, isle?: IsleGo, floor?: number) {
     // 조이스틱·방향키는 놓지 않는다: 누른 채 도착하면 페이드 뒤에 이어서 걷는다(걷기는 전환 중 막혀 있다)
     rt.held.clear()
     rt.openPress = null
     rt.player = { ...rt.player, moving: false, walkMs: 0 }
-    rt.trans = { target, entry, ms: 0, swapped: false, ...(say ? { say } : {}), ...(isle ? { isle } : {}) }
+    rt.trans = { target, entry, ms: 0, swapped: false, ...(say ? { say } : {}), ...(isle ? { isle } : {}), ...(floor !== undefined ? { floor } : {}) }
   }
 
   // ------------------------------------------------------------ 내 섬(내 섬 설계 §5.3)
@@ -1277,6 +1319,88 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
     }
   }
+  // ------------------------------------------------------------ 광산(광산 설계 2026-12-04-mine-design.md §6)
+  /** 광산 층으로 간다(페이드, 실시간 방이 mine-<층>으로 바뀐다) */
+  const goFloor = (floor: number, entry: TileFacing) => startTransition('mine', entry, floorLabel(floor), undefined, floor)
+  async function repairMine() {
+    setNotice(null)
+    try {
+      const res = await act({ type: 'mineRepair' })
+      if (!alive.current || !res.view.mine) return
+      // 보수한 뒤 같은 창 자리에서 층 고르기로 바로 이어 간다
+      if (menuRef.current === 'mineRepair') setMenu('mineFloor')
+      flashInfo('갱도를 보수했어요', TIDE_NOTICE_MS)
+    } catch (e) {
+      if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
+    }
+  }
+  /** 갱도 입구·엘리베이터에서 층 고르기: 입구로 나가거나 그 층 엘리베이터 앞(1층은 위 사다리 앞)으로 */
+  function liftTo(to: number | 'door') {
+    if (rt.trans) return
+    closeMenu()
+    if (to === 'door') startTransition('cave', MINE_DOOR_FRONT)
+    else goFloor(to, arrival(to, 'lift'))
+  }
+  function climbUp() {
+    const up = ladderUp(rt.floor)
+    if (up.area === 'cave') startTransition('cave', up.entry)
+    else goFloor(up.floor, up.entry)
+  }
+  async function climbDown() {
+    const v = viewRef.current
+    if (!v?.mine || !v.isle) return
+    const r = ladderDown(rt.floor, v.mine, v.isle.tools.pick)
+    if ('blocked' in r) {
+      flashInfo(r.blocked, TIDE_NOTICE_MS)
+      return
+    }
+    const from = rt.floor
+    if (r.descend) {
+      setNotice(null)
+      try {
+        await act<{ deepest: number }>(descendAction(r))
+      } catch (e) {
+        if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
+        return
+      }
+      // 기다리는 동안 다른 곳으로 갔으면 옮기지 않는다
+      if (!alive.current || rt.map.id !== 'mine' || rt.floor !== from || rt.trans) return
+    }
+    goFloor(r.go, arrival(r.go, 'down'))
+  }
+  async function digRock(id: string) {
+    setNotice(null)
+    const floor = rt.floor
+    try {
+      const res = await act<{ mat: keyof Mats; n: number } | { gem: GemId }>({ type: 'mineDig', floor, id })
+      if (!alive.current || !res.result) return
+      flashInfo(digNote(res.result), TIDE_NOTICE_MS)
+      // 캔 바위 칸이 바닥이 된 층 맵으로 바꾼다(페이드 없이, 서 있는 칸은 그대로 걸을 수 있다)
+      if (rt.map.id === 'mine' && rt.floor === floor && !rt.trans) rt.map = mapFor('mine', null, floor, dugToday(res.view.mine, Date.now() + rt.offset)) ?? rt.map
+    } catch (e) {
+      if (!alive.current) return
+      // 이미 캔 바위(다른 창·낡은 화면): 서버 상태를 다시 받아 그 바위가 사라진 층 맵으로 바꾼다
+      if (codeOf(e) === 'gathered') {
+        await reload()
+        const mv = viewRef.current?.mine
+        if (alive.current && mv && rt.map.id === 'mine' && rt.floor === floor && !rt.trans) rt.map = mapFor('mine', null, floor, dugToday(mv, Date.now() + rt.offset)) ?? rt.map
+      }
+      if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
+    }
+  }
+  async function sellGems(items: Partial<Record<GemId, number>>, seen: number) {
+    setNotice(null)
+    try {
+      const res = await act<{ pay: number }>({ type: 'mineSellGems', items, seen })
+      if (alive.current && res.result) flashInfo(`보석을 팔았어요 (+${gold(res.result.pay)})`, TIDE_NOTICE_MS)
+    } catch (e) {
+      if (!alive.current) return
+      const code = codeOf(e)
+      // 화면의 보석 개수가 낡았다(다른 창에서 팔았거나 캤다): 서버 상태를 다시 받아 창이 새 개수로 그리게 한다
+      if (code === 'price_mismatch' || code === 'not_enough_gems') await reload()
+      if (alive.current) setNotice({ kind: 'error', text: code === 'price_mismatch' ? GEMS_CHANGED : fishingMessage(code) })
+    }
+  }
   async function craftTool(tool: ToolId, tier: number, price: number) {
     setNotice(null)
     try {
@@ -1379,7 +1503,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       // 섬·집으로 가는 출구(섬 ↔ 집 안)는 지금 장소의 주인·상태를 그대로 쓴다
       const ownPlace = tr.target === 'isle' || tr.target === 'home'
       const go: IsleGo | null = tr.isle ?? (ownPlace ? (() => { const sh = shapeNow(); return sh && { ...sh, owner: rt.owner } })() : null)
-      const next = tr.target === rt.map.id && tr.say && !tr.isle ? rt.map : mapFor(tr.target, go)
+      // 광산은 층과 오늘 캔 바위로 층 맵을 만든다(같은 광산 안 층 바꿈도 새 맵)
+      const next = tr.target === 'mine' ? mapFor('mine', null, tr.floor ?? 1, dugToday(viewRef.current?.mine, Date.now() + rt.offset))
+        : tr.target === rt.map.id && tr.say && !tr.isle ? rt.map : mapFor(tr.target, go)
       if (!next) {
         // 맵이 없는 지역으로 가는 출구는 만들지 않지만, 있다면 전환을 접는다
         rt.trans = null
@@ -1397,6 +1523,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         rt.drill = null
       }
       rt.map = next
+      if (next.id === 'mine') rt.floor = tr.floor ?? 1
+      setFloorTitle(floorHeader(next.id, rt.floor))
       syncOwnIsle()
       if (changed) enteredMap(next)
       rt.player = { pos: { x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }, facing, moving: false, walkMs: 0 }
@@ -1501,7 +1629,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       fame: rt.map.id === 'hall' ? fameFramesRef.current : undefined,
       gallery: rt.map.id === 'hall2' && viewRef.current ? galleryScene(galleryOf(viewRef.current)) : undefined,
       facilities: rt.map.id === 'isle' ? facilitiesHere() : undefined,
-      readyNodes: rt.map.id === 'isle' && rt.owner === null ? readyNodesHere(now) : undefined,
+      // 광산 층 맵은 오늘 캔 바위를 이미 뺐다: 남은 바위가 모두 캘 수 있는 바위
+      readyNodes: rt.map.id === 'mine' ? rt.map.nodes : rt.map.id === 'isle' && rt.owner === null ? readyNodesHere(Date.now() + rt.offset) : undefined,
+      mineOpen: !!viewRef.current?.mine,
       farm: rt.map.id === 'farm' && viewRef.current?.farm ? farmSceneNow(viewRef.current.farm, Date.now() + rt.offset) : undefined,
     }, size)
   }
@@ -1512,7 +1642,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
    */
   function stepOnline(camera: Vec): ScenePeer[] {
     // 장소 키: 지역 id, 섬이면 isle-<주인 id>(내 섬이면 내 id: 손님과 같은 방). 농장은 늘 내 것이라 farm-<내 id>(남과 방을 같이 쓰지 않는다)
-    const place = placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'home' || rt.map.id === 'farm' ? rt.owner ?? profile?.id ?? null : null)
+    // 광산은 층마다 방이 다르다(mine-<층>)
+    const place = placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'home' || rt.map.id === 'farm' ? rt.owner ?? profile?.id ?? null : null, rt.floor)
     const want = canOnline && viewRef.current && !rt.trans ? place : null
     const cur = roomRef.current
     if (cur && cur.area !== want) {
@@ -2205,6 +2336,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
             : here?.kind === 'furnSpot' || here?.kind === 'decoSpot' ? '놓기'
               : here?.kind === 'furn' || here?.kind === 'decoHere' ? '치우기'
               : here?.kind === 'farm' ? farmActionLabel(here.id, view?.farm)
+              : here?.kind === 'ladder' ? (here.dir === 'up' ? '올라가기' : '내려가기')
             : here && !deadFame(here) ? FIXTURE_ACTION[here.kind] ?? null
             : null
   const atShop = here?.kind === 'shop'
@@ -2222,6 +2354,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const unlockName = unlockTarget ? AREAS.find((a) => a.id === unlockTarget)?.name ?? unlockTarget : ''
   const PANEL_TITLES: Record<Menu, string> = {
     gallery: '전시관', bag: '가방', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmBin: '출하함', farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
+    mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구',
   }
   const panelTitle = menu ? PANEL_TITLES[menu] : ''
 
@@ -2365,6 +2498,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   onBuyBag={(t) => void buyBag(t)}
                   onBuyShoes={(t) => void buyShoes(t)}
                   onBuyTackle={(id) => void buyTackle(id)}
+                  onSellGems={(items, seen) => void sellGems(items, seen)}
                 />
               )}
               {menu === 'wardrobe' && (
@@ -2391,6 +2525,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                 />
               )}
               {menu === 'isle' && <IsleChoosePanel busy={busy} onChoose={(l) => void chooseIsle(l)} />}
+              {menu === 'mineRepair' && (
+                <MineRepairPanel wood={view.isle?.mats.wood ?? 0} hasIsle={!!view.isle} busy={busy} onRepair={() => void repairMine()} />
+              )}
+              {menu === 'mineFloor' && view.mine && (
+                <MineFloorPanel deepest={view.mine.deepest} here={rt.map.id === 'mine' ? rt.floor : 'door'} busy={busy} onGo={liftTo} />
+              )}
               {menu === 'farmBed' && view.farm && (
                 <FarmBedPanel key={farmBed} farm={view.farm} bed={farmBed} now={serverNow} gold={view.gold} busy={busy} onHarvest={harvestBed} onPlant={plantBed} />
               )}
@@ -2448,7 +2588,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   onLayers={setMapLayers}
                   online={onlinePeers}
                   names={{ selfId: userId, players: islePlayers }}
-                  place={placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'farm' ? rt.owner ?? userId : null)}
+                  place={placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'farm' ? rt.owner ?? userId : null, rt.floor)}
                 />
               )}
               {menu === 'teleport' && (
@@ -2500,6 +2640,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           </div>
         )}
         <span className="fish-bag-count">
+          {/* 광산 층 이름: 폰에서는 게임 위 줄이 숨겨지므로 늘 보이는 아래 줄에 둔다 */}
+          {floorTitle && <><strong className="fish-floor">{floorTitle}</strong>{' · '}</>}
           가방 <strong>{view.bag.length}/{bagSize(view.bagTier)}</strong>
         </span>
         <div className="fish-menu">

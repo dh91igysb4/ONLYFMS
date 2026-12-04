@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { WorldPlayer } from '../../lib/api.ts'
 import { ISLE_LAYOUTS, type IsleLayoutId } from './data.ts'
 import { isleMap } from './isle.ts'
-import { HOUSE_MAX, ISLE_ZONES, TOOL_IDS, TOOL_MAX, clearCost, houseCost, houseNeedsCleared, toolCost, zoneNeeds, type Cost, type Mats, type ToolId } from './isleEcon.ts'
+import { HOUSE_MAX, ISLE_ZONES, TOOL_IDS, TOOL_MAX, TOOL_MAX_NO_MINE, clearCost, houseCost, houseNeedsCleared, toolCost, zoneNeeds, MAT_KEYS, MAT_LABEL, hasMats, type Cost, type Mats, type ToolId } from './isleEcon.ts'
+import { mineOn } from './research.ts'
 import { FURNITURE, type FurnId } from './home.ts'
 import { DECOS, type DecoId } from './deco.ts'
 import type { IsleState } from './logic.ts'
@@ -83,12 +84,14 @@ export function IsleChoosePanel({ busy, onChoose }: { busy: boolean; onChoose: (
 }
 
 const TOOL_NAMES: Readonly<Record<ToolId, string>> = { axe: '도끼', pick: '곡괭이', shovel: '삽' }
-const matLine = (m: Mats) => `나무 ${m.wood} · 돌 ${m.stone} · 철 ${m.iron}`
+// 수정·금광석은 광산이 열렸거나 이미 가졌을 때만 보인다
+const matLine = (m: Mats) => MAT_KEYS.filter((k) => k === 'wood' || k === 'stone' || k === 'iron' || mineOn() || m[k] > 0).map((k) => `${MAT_LABEL[k]} ${m[k]}`).join(' · ')
 const costLine = (c: Cost) => {
-  const parts = [c.wood ? `나무 ${c.wood}` : '', c.stone ? `돌 ${c.stone}` : '', c.iron ? `철 ${c.iron}` : '', c.gold ? `${c.gold.toLocaleString('ko-KR')} JWD` : '']
-  return parts.filter(Boolean).join(' · ')
+  const parts = MAT_KEYS.filter((k) => (c[k] ?? 0) > 0).map((k) => `${MAT_LABEL[k]} ${c[k]}`)
+  if (c.gold) parts.push(`${c.gold.toLocaleString('ko-KR')} JWD`)
+  return parts.join(' · ')
 }
-const enough = (have: Mats, gold: number, c: Cost) => have.wood >= c.wood && have.stone >= c.stone && have.iron >= c.iron && gold >= c.gold
+const enough = (have: Mats, gold: number, c: Cost) => hasMats(have, c) && gold >= c.gold
 
 type WorkbenchProps = {
   isle: IsleState
@@ -120,7 +123,7 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
         <ul className="fish-workbench-list">
           {TOOL_IDS.map((t) => {
             const tier = isle.tools[t]
-            const cost = tier < TOOL_MAX ? toolCost(tier + 1) : null
+            const cost = tier < (mineOn() ? TOOL_MAX : TOOL_MAX_NO_MINE) ? toolCost(tier + 1) : null
             return (
               <li key={t} className="fish-rod">
                 <div className="fish-rod-info">

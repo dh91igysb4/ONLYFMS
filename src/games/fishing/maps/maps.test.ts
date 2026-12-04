@@ -23,6 +23,9 @@ import {
 } from '../map.ts'
 import { feetBlocked } from '../walk.ts'
 import { MAPS, mapFor } from './index.ts'
+import { CAVE } from './cave.ts'
+import { mineMap } from '../mine/floors.ts'
+import { MINE_DOOR_FRONT } from '../mine/nav.ts'
 import { teleportFee } from '../teleport.ts'
 import { ISLE_FARM_DOCK, isleMap } from '../isle.ts'
 import { FARM_ARRIVAL, FARM_BEDS, FARM_MAP, FARM_SITES, ISLE_FROM_FARM, bedOfFixture, cropStage, farmBeds, farmCropCells, readyPlots, siteOfFixture } from './farm.ts'
@@ -116,9 +119,9 @@ function baseStarts(map: MapDef): Tile[] {
 describe('맵 등록부', () => {
   it('모든 지역에 맵이 있고 mapFor가 같은 값을 준다', () => {
     expect(Object.keys(MAPS).sort()).toEqual(['cave', 'farm', 'forest', 'hall', 'hall2', 'island', 'lake', 'river', 'summit', 'swamp', 'tideflat', 'village', 'wreck'])
-    // 내 섬(isle)은 섬 모양마다 맵이 달라 등록부에 없다(isle.test.ts)
+    // 내 섬(isle)은 섬 모양마다, 광산(mine)은 층마다 맵이 달라 등록부에 없다(isle.test.ts, mine/floors.test.ts)
     for (const { id } of AREAS) {
-      if (id === 'isle' || id === 'home') continue
+      if (id === 'isle' || id === 'home' || id === 'mine') continue
       expect(mapFor(id)).toBe(MAPS[id])
       expect(mapFor(id)!.id).toBe(id)
     }
@@ -777,5 +780,20 @@ describe('농장 맵 (개인 농장 §8)', () => {
       { tx: FARM_BEDS[1].tx + 1, ty: FARM_BEDS[1].ty, crop: 'wheat', stage: 0 },
     ])
     expect(readyPlots({ plots }, 100)).toBe(1)
+  })
+})
+
+describe('동굴 갱도 입구', () => {
+  it('2×2 못 걷는 칸과 바닥 앞 칸', () => {
+    const door = CAVE.fixtures.find((f) => f.act.kind === 'mineDoor')!
+    expect(door.front).toEqual(MINE_DOOR_FRONT)
+    expect(isWalkable(CAVE, door.front.tx, door.front.ty, ALL_AREAS_OPEN)).toBe(true)
+    expect(interactionAt(CAVE, center(door.front.tx, door.front.ty), door.front.facing, ALL_AREAS_OPEN)).toMatchObject({ kind: 'mineDoor' })
+    for (const [dx, dy] of [[0, -1], [1, -1], [0, -2], [1, -2]]) expect(isWalkable(CAVE, door.front.tx + dx, door.front.ty + dy, ALL_AREAS_OPEN)).toBe(false)
+  })
+  it('mapFor mine', () => {
+    expect(mapFor('mine', null, 7)).toBe(mineMap(7))
+    expect(mapFor('mine')).toBe(mineMap(1))
+    expect(mapFor('mine', null, 7, ['f7r0'])).toBe(mineMap(7, ['f7r0']))
   })
 })

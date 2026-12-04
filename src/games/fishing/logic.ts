@@ -8,12 +8,15 @@ import {
   type AreaId, type BagTier, type BuffId, type Challenge, type Rod, type RodTier, type Species, type TackleId, SHOES, type ShoeTier } from './data.ts'
 import { teleportFee, teleporterWorld } from './teleport.ts'
 import { DEFAULT_OUTFIT, isShopItem, isWearSlot, newlyEarned, ownsWear, WEAR, WEAR_SLOTS, wearItem, wearKey, type Outfit } from './wardrobe.ts'
-import { canDecorate, isleNodes } from './isle.ts'
+import { canDecorate, isleNodes, type IsleNodeKind } from './isle.ts'
 import { ownedFacilities } from './facility.ts'
 import { applyStats, migrateStats, newStats, type Stats } from './stats.ts'
 import { econInvest } from './invest.ts'
 import { econRate } from '../economy.ts'
 import { migrateFarm, newFarm, type FarmState } from './farm/state.ts'
+import { migrateMine, type MineState } from './mine/state.ts'
+import type { GemId } from './mine/data.ts'
+import { descend, dig, repair, sellGems } from './mine/actions.ts'
 import { buySeeds, harvestBed, plantBed, sellItems } from './farm/crops.ts'
 import { build as buildFacility, canBuild, facilityOf } from './farm/build.ts'
 import { buyAnimal, tend } from './farm/animals.ts'
@@ -23,13 +26,12 @@ import { goalEvents } from './goalEvents.ts'
 import { ensureDaily, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
 import { achvScore, grantAchievements, hasTitle, migrateAchv, newAchv, titleText, type Achv } from './achievements.ts'
 import { DECOS, DECO_MAX, isDecoId, type DecoId, type DecoPlaced } from './deco.ts'
-import { HOUSE_MAX, ISLE_ZONES, MAT_CAP, TOOL_IDS, TOOL_MAX, clearCost, houseCost, houseNeedsCleared, toolCost, zoneNeeds, type Mats, type ToolId } from './isleEcon.ts'
+import { HOUSE_MAX, ISLE_ZONES, MAT_CAP, MAT_KEYS, TOOL_IDS, TOOL_MAX, clearCost, hasMats, houseCost, houseNeedsCleared, minusMats, newMats, toolCost, zoneNeeds, type Mats, type ToolId } from './isleEcon.ts'
 import { FURNITURE, ROOM_MAX, canPlace, isFurnId, type FurnId, type Placed } from './home.ts'
 /** 가구 종류마다 보관함 최대 개수 */
 const FURN_CAP = 99
-import type { NodeKind } from './map.ts'
 import {
-  ATTRACTOR_RARE, BAIT_KINDS, BAIT_RECIPES, AUTO_MEAL_MAX, LICENSE_PRICE, MAX_BAIT_BATCH, RECATCH_SALE_PCT, baitMatches, featureOn, isOrdinary, newEcon, researchChance, researchEligibility, farmOn,
+  ATTRACTOR_RARE, BAIT_KINDS, BAIT_RECIPES, AUTO_MEAL_MAX, LICENSE_PRICE, MAX_BAIT_BATCH, RECATCH_SALE_PCT, baitMatches, featureOn, isOrdinary, newEcon, researchChance, researchEligibility, farmOn, mineOn,
   type BaitKind, type Econ,
 } from './research.ts'
 import {
@@ -310,6 +312,8 @@ export type State = {
   achv: Achv
   /** 개인 농장(v33). 처음 농장에 가기(farmStart) 전엔 null */
   farm: FarmState | null
+  /** 광산(v37). 갱도를 보수(mineRepair)하기 전엔 null */
+  mine: MineState | null
 }
 /** 버리는 곳(v18): 가방(어디서나, 50%)·마을회관 쓰레기통(5%) */
 export type DiscardAt = 'bag' | 'trash'
@@ -383,6 +387,11 @@ export type Action =
   | { type: 'farmTend'; facility: FacilityId }
   // 농장 가공 설비(v36): 끝난 작업 꺼내기 + load(레시피 순서)를 빈 칸에 넣기. 수수료는 지갑에서 gold 음수
   | { type: 'farmMachine'; facility: FacilityId; load?: RecipeId[] }
+  // 광산(v37, 기능 플래그 mine): 갱도 보수·내려가기·바위 캐기·보석 팔기(seen은 화면이 본 합계)
+  | { type: 'mineRepair' }
+  | { type: 'mineDescend'; floor: number }
+  | { type: 'mineDig'; floor: number; id: string }
+  | { type: 'mineSellGems'; items: Partial<Record<GemId, number>>; seen: number }
 // pending의 어종·크기는 `hook` 뒤에만 내보낸다. 다시 던져 어종을 고르는 것을 막는다.
 // buffs는 v11 서버부터 나간다: 옛 서버 응답에는 없으니 화면은 없으면 빈 목록으로 본다.
 // gold는 지갑 잔액(ctx.gold). v13까지는 세이브의 골드였고 화면은 그대로 view.gold를 읽는다.
@@ -411,11 +420,11 @@ export type IsleState = {
   deco: DecoPlaced[]
 }
 export const newIsle = (layout: IsleLayoutId): IsleState => ({
-  layout, cleared: 0, tools: { axe: 1, pick: 1, shovel: 1 }, mats: { wood: 0, stone: 0, iron: 0 }, gathered: { day: '', ids: [] },
+  layout, cleared: 0, tools: { axe: 1, pick: 1, shovel: 1 }, mats: newMats(), gathered: { day: '', ids: [] },
   house: 0, furniture: {}, placed: [], decoBox: {}, deco: [],
 })
 // econ은 v27 서버부터 나간다: 옛 서버 응답에는 없으니 화면은 없으면 newEcon()으로 본다.
-export type View = Omit<State, 'pending' | 'buffs' | 'sold' | 'fridge' | 'shoesTier' | 'isle' | 'nextFishId' | 'econ' | 'gallery' | 'stats' | 'daily' | 'achv' | 'farm'> & { pending: PendingView | null; farm?: FarmState | null; buffs?: BuffId[]; sold?: Sold; fridge?: Fish[]; shoesTier?: ShoeTier; isle?: State['isle']; econ?: Econ; gallery?: Gallery; stats?: Stats; daily?: Daily; achv?: Achv; gold: number }
+export type View = Omit<State, 'pending' | 'buffs' | 'sold' | 'fridge' | 'shoesTier' | 'isle' | 'nextFishId' | 'econ' | 'gallery' | 'stats' | 'daily' | 'achv' | 'farm' | 'mine'> & { pending: PendingView | null; farm?: FarmState | null; mine?: MineState | null; buffs?: BuffId[]; sold?: Sold; fridge?: Fish[]; shoesTier?: ShoeTier; isle?: State['isle']; econ?: Econ; gallery?: Gallery; stats?: Stats; daily?: Daily; achv?: Achv; gold: number }
 
 type Out = { state: State; result?: unknown; gold?: number; baseGold?: number } | { error: string }
 type Ctx = { now: number; rng: () => number; gold: number; econRate?: number }
@@ -460,6 +469,7 @@ const init = (): State => ({
   daily: newDaily(),
   achv: newAchv(),
   farm: null,
+  mine: null,
 })
 
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -986,6 +996,8 @@ function migrate(raw: unknown, fromVersion: number): State {
     achv: fromVersion >= GOALS_VERSION ? migrateAchv(raw.achv) : newAchv(),
     // v32 이하에는 농장이 없다(null). 객체가 아니면 null
     farm: migrateFarm(raw.farm),
+    // v36 이하에는 광산이 없다(null). 망가진 모양은 고쳐 읽는다
+    mine: migrateMine(raw.mine),
   }
 }
 
@@ -1103,7 +1115,7 @@ function migrateIsle(raw: unknown): IsleState | null {
     layout: base.layout,
     cleared,
     tools: { axe: int(t.axe, 1, TOOL_MAX, 1), pick: int(t.pick, 1, TOOL_MAX, 1), shovel: int(t.shovel, 1, TOOL_MAX, 1) },
-    mats: { wood: int(m.wood, 0, MAT_CAP, 0), stone: int(m.stone, 0, MAT_CAP, 0), iron: int(m.iron, 0, MAT_CAP, 0) },
+    mats: Object.fromEntries(MAT_KEYS.map((k) => [k, int(m[k], 0, MAT_CAP, 0)])) as Mats,
     gathered: {
       day: typeof g.day === 'string' && DAY_RE.test(g.day) ? g.day : '',
       ids: Array.isArray(g.ids) ? [...new Set(g.ids.filter((id): id is string => typeof id === 'string' && known.has(id)))] : [],
@@ -1191,6 +1203,37 @@ export const PREVIEW_AREAS_KEY = 'areas'
 export const PREVIEW_ISLE_KEY = 'isle'
 
 /** 칭호 고르기(v31): 가진 칭호의 업적 id 또는 null(안 보이기) */
+// ---------------------------------------------------------------- 광산(v37). 규칙은 mine/actions.ts
+function mineAction(state: State, a: Record<string, unknown>, ctx: Ctx): Out {
+  if (!mineOn()) return { error: 'feature_off' }
+  if (state.pending) return { error: 'busy' }
+  const isle = state.isle
+  if (isle === null) return { error: 'no_isle' }
+  if (a.type === 'mineRepair') {
+    const r = repair(isle, state.mine, state.areas)
+    return 'error' in r ? r : { state: { ...state, isle: r.isle, mine: r.mine } }
+  }
+  const mine = state.mine
+  if (mine === null) return { error: 'no_mine' }
+  switch (a.type) {
+    case 'mineDescend': {
+      const r = descend(mine, isle, a.floor)
+      return 'error' in r ? r : { state: { ...state, mine: r.mine }, result: { deepest: r.mine.deepest } }
+    }
+    case 'mineDig': {
+      const r = dig(mine, isle, a.floor, a.id, ctx.now, ctx.rng)
+      return 'error' in r ? r : { state: { ...state, isle: r.isle, mine: r.mine }, result: r.got }
+    }
+    case 'mineSellGems': {
+      const r = sellGems(mine, a.items, a.seen)
+      // 보석 판매는 지속형 world 수입(활동 한도를 쓴다)이라 gold로 돌려준다
+      return 'error' in r ? r : { state: { ...state, mine: r.mine, totalEarned: state.totalEarned + r.pay }, gold: r.pay, result: { pay: r.pay } }
+    }
+    default:
+      return { error: 'bad_action' }
+  }
+}
+
 // ---------------------------------------------------------------- 개인 농장(v33). 규칙은 farm/crops.ts
 function farmAction(state: State, a: Record<string, unknown>, ctx: Ctx): Out {
   if (!farmOn()) return { error: 'feature_off' }
@@ -1337,7 +1380,8 @@ export const logic: WorldLogic<State, Action, View> = {
   // 34: 농장 시설 짓기(farmBuild: 시설 JWD는 지갑, 재료는 섬 mats, 밭 12·18칸은 plots 확장). 투자액에 지은 시설 합산, 기록 farm_built. 세이브 형식은 33과 같다
   // 35: 농장 가축(farmBuyAnimal·farmTend: 사기·거두기·먹이 주기, 먹이값은 지갑에서 gold 음수). 세이브 형식은 34와 같다
   // 36: 농장 가공 설비(farmMachine: 요리·사료 2칸 대기열, 수수료는 지갑에서 gold 음수). 세이브 형식은 35와 같다(queues·feed는 33부터 있음)
-  version: 36,
+  // 37: 광산(세이브 mine, mineRepair·mineDescend·mineDig·mineSellGems)과 섬 재료 수정·금광석, 도구 4단계. v36 세이브는 mine null·새 재료 0. 행동은 MINE_FLAGS.mine이 켜져야 동작(광산 설계 2026-12-04-mine-design.md)
+  version: 37,
   wallet: true,
   init,
   migrate,
@@ -1383,9 +1427,7 @@ function isleChoose(state: State, a: Record<string, unknown>): Out {
   return { state: { ...state, isle: newIsle(layout.id) } }
 }
 
-const MAT_OF: Readonly<Record<NodeKind, keyof Mats>> = { tree: 'wood', rock: 'stone', iron: 'iron' }
-const hasMats = (have: Mats, need: Mats) => have.wood >= need.wood && have.stone >= need.stone && have.iron >= need.iron
-const minusMats = (have: Mats, need: Mats): Mats => ({ wood: have.wood - need.wood, stone: have.stone - need.stone, iron: have.iron - need.iron })
+const MAT_OF: Readonly<Record<IsleNodeKind, keyof Mats>> = { tree: 'wood', rock: 'stone', iron: 'iron' }
 
 /** 자원 칸 캐기: 오늘 처음이면 도구 단계만큼 재료(나무 → 도끼, 돌·철 → 곡괭이) */
 function gather(state: State, a: Record<string, unknown>, now: number): Out {
@@ -1846,6 +1888,11 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
     case 'farmTend':
     case 'farmMachine':
       return farmAction(state, action, ctx)
+    case 'mineRepair':
+    case 'mineDescend':
+    case 'mineDig':
+    case 'mineSellGems':
+      return mineAction(state, action, ctx)
     default:
       return { error: 'bad_action' }
   }

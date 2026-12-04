@@ -3750,7 +3750,7 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     await mount(view, near('crescent', 0, tree.tx, tree.ty))
     await advance(50)
     expect(actionButton()).toHaveTextContent('베기')
-    route({ gather: () => ok({ ...view, isle: { ...newIsle('crescent'), mats: { wood: 1, stone: 0, iron: 0 } } }, { res: 'wood', n: 1 }) })
+    route({ gather: () => ok({ ...view, isle: { ...newIsle('crescent'), mats: { wood: 1, stone: 0, iron: 0, crystal: 0, goldOre: 0 } } }, { res: 'wood', n: 1 }) })
     pointer('down', actionButton(), 3)
     pointer('up', actionButton(), 3)
     await flush()
@@ -3800,7 +3800,7 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
   })
 
   test('작업대: 재료·도구·개간 탭, 도구 올리기와 개간 요청, 개간하면 넓어진 섬', async () => {
-    const isle = { ...newIsle('twin'), mats: { wood: 50, stone: 50, iron: 50 } }
+    const isle = { ...newIsle('twin'), mats: { wood: 50, stone: 50, iron: 50, crystal: 0, goldOre: 0 } }
     const view = makeView({ gold: 100000, isle })
     const wb = isleMap('twin').fixtures.find((f) => f.act.kind === 'workbench')!.front
     await mount(view, { area: 'isle', pos: tileCenter(wb.tx, wb.ty), facing: wb.facing })
@@ -3808,7 +3808,7 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     await interact()
     const panel = workbenchPanel()
     expect(screen.getByRole('heading', { name: '작업대' })).toBeInTheDocument()
-    expect(within(panel).getByText('나무 50 · 돌 50 · 철 50')).toBeInTheDocument()
+    expect(within(panel).getByText('나무 50 · 돌 50 · 철 50 · 수정 0 · 금광석 0')).toBeInTheDocument()
     route({ craft: () => ok({ ...view, gold: 96000, isle: { ...isle, tools: { axe: 2, pick: 1, shovel: 1 } } }) })
     fireEvent.click(within(panel).getAllByRole('button', { name: '올리기' })[0])
     await flush()
@@ -3969,7 +3969,7 @@ describe('내 섬 C단계: 집 (설계 2026-11-26-my-isle-c §4.5)', () => {
   })
 
   test('작업대 집 탭: 다음 단계 짓기, 가구 탭: 만들기', async () => {
-    const isle = { ...newIsle('twin'), mats: { wood: 500, stone: 500, iron: 500 } }
+    const isle = { ...newIsle('twin'), mats: { wood: 500, stone: 500, iron: 500, crystal: 0, goldOre: 0 } }
     const view = makeView({ gold: 1e6, isle })
     const wb = isleMap('twin').fixtures.find((f) => f.act.kind === 'workbench')!.front
     await mount(view, { area: 'isle', pos: tileCenter(wb.tx, wb.ty), facing: wb.facing })
@@ -4065,7 +4065,7 @@ describe('내 섬 D단계: 바깥 꾸미기 (설계 2026-11-26-my-isle-d §4.5)'
   })
 
   test('작업대 꾸미기 탭: 만들기', async () => {
-    const isle = { ...newIsle('twin'), mats: { wood: 50, stone: 50, iron: 50 } }
+    const isle = { ...newIsle('twin'), mats: { wood: 50, stone: 50, iron: 50, crystal: 0, goldOre: 0 } }
     const view = makeView({ gold: 1e6, isle })
     const wb = isleMap('twin').fixtures.find((f) => f.act.kind === 'workbench')!.front
     await mount(view, { area: 'isle', pos: tileCenter(wb.tx, wb.ty), facing: wb.facing })
@@ -4204,7 +4204,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
 
   test('안 지은 시설 자리 → 공사 예정지 창, 짓기는 farmBuild(seen = 시설 JWD) 뒤 창을 닫는다', async () => {
     stubTouch()
-    const view = makeView({ gold: 30000, isle: { ...newIsle('twin'), mats: { wood: 20, stone: 20, iron: 0 } }, farm: { ...newFarm(), harvestDays: 1 } })
+    const view = makeView({ gold: 30000, isle: { ...newIsle('twin'), mats: { wood: 20, stone: 20, iron: 0, crystal: 0, goldOre: 0 } }, farm: { ...newFarm(), harvestDays: 1 } })
     await mount(view, siteFront('stove'))
     await advance(50)
     await interact()
@@ -4267,7 +4267,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
 
   test('닭장을 지으면 그 자리에서 바로 우리 창이 열린다', async () => {
     stubTouch()
-    const view = makeView({ gold: 99999, isle: { ...newIsle('twin'), mats: { wood: 99, stone: 99, iron: 99 } }, farm: { ...newFarm(), built: ['stove'], harvestDays: 9 } })
+    const view = makeView({ gold: 99999, isle: { ...newIsle('twin'), mats: { wood: 99, stone: 99, iron: 99, crystal: 0, goldOre: 0 } }, farm: { ...newFarm(), built: ['stove'], harvestDays: 9 } })
     await mount(view, siteFront('coop'))
     await advance(50)
     await interact()

@@ -15,10 +15,21 @@
 // - 투자액 = 산 낚시 장비 + 섬(개간·도구, MAT_VALUE 환산) + farmInvest. econRate(투자액)이 농장 이익 한도와 활동 한도 충전량을 정한다.
 // - 시작: 신규 0 JWD·재료 0·개간 0, 기존 200,000 JWD·개간 2·나무 20·돌 15·철 4. 둘 다 낚시 장비는 처음(대나무)부터다
 //   (기존 유저의 낚시 진도는 정해진 값이 없어 낮은 쪽으로 둔다). 섬 모양은 시드 짝홀(초승달·쌍둥이 만).
+// - 광산(광산 설계 2026-12-04-mine-design.md §7, 옵션 mine 기본 true): 동굴(cave)을 해금했고 섬 나무 ≥ REPAIR_WOOD면 갱도 보수
+//   (나무 차감, 투자액 REPAIR_WOOD × MAT_VALUE.wood). 방문은 섬 채집 다음·시설 짓기 전, KST 하루 한 번(바위 재생). 시작 층은
+//   min(deepest, 곡괭이로 캘 수 있는 가장 깊은 층 − 9) 이하의 가장 깊은 엘리베이터 층(없으면 1층)이고 거기서 최대 10층을
+//   층마다 1분(낚시 시간에서 뺀다) 돈다. 그 층 바위를 floorRocks대로 모두 캐고(재료 바위 = 곡괭이 단계만큼, 보석 바위 = 1개를
+//   gemWeights 가중 평균 가격으로 바로 팔아 applyAllowance 'world'), 다음 층 곡괭이 조건이 되면 deepest를 늘린다.
+//   (계획 문구 "deepest에서 가장 가까운 엘리베이터 층"을 그대로 따르면 곡괭이 2단계에서 deepest 20 뒤로는 20층 하나만 돌게 되어
+//   "− 9"로 10층을 채운다.) 섬 계획에 곡괭이 3단계는 더하지 않는다(2단계까지).
+// - ironBlocked: 방문 끝에 시설(돈·나무·돌·앞 시설·수확 일수는 되는데 철만 모자람)이나 섬 계획 다음 단계(도구·돈·나무·돌은
+//   되는데 철만 모자람)가 하나라도 있으면 그 방문을 센다.
 import { ECON_CALIBRATION, allowanceNow, applyAllowance, econRate } from '../../economy.ts'
 import { BUY_ORDER, applyPurchase, bestSpot, newFishingGear, purchasePrice, stepIncome } from '../econSim.ts'
 import { MAT_VALUE } from '../invest.ts'
 import { isleNodes } from '../isle.ts'
+import { GEMS, LIFT_EVERY, REPAIR_WOOD, ROCK_MAT, gemWeights, pickNeeded, type GemId } from '../mine/data.ts'
+import { floorRocks } from '../mine/floors.ts'
 import { MAT_CAP, clearCost, toolCost, zoneNeeds, type Cost, type Mats } from '../isleEcon.ts'
 import type { IsleLayoutId } from '../data.ts'
 import { kstDate } from '../../../shared/kst.ts'
@@ -33,12 +44,23 @@ import { runMachine } from './machines.ts'
 import { marginLeft, sellQuote } from './sell.ts'
 import { itemMargin, newFarm, type FarmState } from './state.ts'
 
-export type FarmSimOptions = { start: 'new' | 'existing'; mode: 'farm' | 'mixed'; weekdays: number[]; seed: number; days: number }
+export type FarmSimOptions = {
+  start: 'new' | 'existing'; mode: 'farm' | 'mixed'; weekdays: number[]; seed: number; days: number
+  /** 광산 방문(기본 true) */
+  mine?: boolean
+}
 export type FarmSimResult = {
   /** 시설마다 처음 지은 날(1일차부터). 못 지었으면 키가 없다 */
   firstBuilt: Partial<Record<FacilityId, number>>
+  /** 시설이나 섬 계획 다음 단계가 철만 모자라 미뤄진 방문 수(철 말고 다른 것도 모자라면 세지 않는다) */
+  ironBlocked: number
+  /** 갱도를 보수한 날(못 했으면 없다) */
+  mineOpened?: number
   /** 마지막 날 상태(기록용) */
-  end: { gold: number; cleared: number; pick: number; mats: Mats; harvestDays: number; fishingBought: number; invest: number }
+  end: {
+    gold: number; cleared: number; pick: number; mats: Mats; harvestDays: number; fishingBought: number; invest: number
+    mineDeepest: number; gemGold: number
+  }
 }
 
 const DAY_MS = 86_400_000
@@ -99,7 +121,18 @@ type IsleStep = { kind: 'clear'; zone: number } | { kind: 'pick'; tier: number }
 const ISLE_PLAN: readonly IsleStep[] = [
   { kind: 'clear', zone: 1 }, { kind: 'clear', zone: 2 }, { kind: 'pick', tier: 2 }, { kind: 'clear', zone: 3 }, { kind: 'clear', zone: 4 },
 ]
-const worth = (c: Cost) => c.gold + c.wood * MAT_VALUE.wood + c.stone * MAT_VALUE.stone + c.iron * MAT_VALUE.iron
+const worth = (c: Cost) =>
+  c.gold + c.wood * MAT_VALUE.wood + c.stone * MAT_VALUE.stone + c.iron * MAT_VALUE.iron +
+  (c.crystal ?? 0) * MAT_VALUE.crystal + (c.goldOre ?? 0) * MAT_VALUE.goldOre
+/** 그 층 보석 하나의 기대 판매가(gemWeights 가중 평균) */
+function gemValue(floor: number): number {
+  const w = gemWeights(floor)
+  const ids = Object.keys(w) as GemId[]
+  const total = ids.reduce((a, id) => a + w[id]!, 0)
+  return total === 0 ? GEMS.amethyst.price : ids.reduce((a, id) => a + w[id]! * GEMS[id].price, 0) / total
+}
+/** 곡괭이 단계로 캘 수 있는 가장 깊은 층 */
+const pickCap = (pick: number) => (pick >= 3 ? 30 : pick === 2 ? 20 : 10)
 
 export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
   const rand = rng(opts.seed)
@@ -110,7 +143,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
   const isle: Isle = {
     layout: opts.seed % 2 === 0 ? 'crescent' : 'twin',
     cleared: existing ? 2 : 0, pick: 1, axe: 1,
-    mats: existing ? { wood: 20, stone: 15, iron: 4 } : { wood: 0, stone: 0, iron: 0 }, gatheredDay: '',
+    mats: existing ? { wood: 20, stone: 15, iron: 4, crystal: 0, goldOre: 0 } : { wood: 0, stone: 0, iron: 0, crystal: 0, goldOre: 0 }, gatheredDay: '',
   }
   const nodes = isleNodes(isle.layout)
   let isleInvest = 0
@@ -122,6 +155,12 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
   let allowance = 0
   let allowanceAt: number | null = null
   const firstBuilt: Partial<Record<FacilityId, number>> = {}
+  const useMine = opts.mine ?? true
+  let mineDeepest = 0
+  let mineDay = ''
+  let mineOpened: number | undefined
+  let gemGold = 0
+  let ironBlocked = 0
 
   const invest = () => fishInvest + isleInvest + farmInvest(farm)
   const reserve = () => farm.plots.length * 800 + 1000
@@ -285,6 +324,36 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       }
       seconds += 40 + open.length * 6
     }
+    // 7b. 광산: 보수(동굴 해금·나무 REPAIR_WOOD) → 하루 한 번 최대 10층
+    if (useMine && mineDeepest === 0 && gear.areas.includes('cave') && isle.mats.wood >= REPAIR_WOOD) {
+      isle.mats = { ...isle.mats, wood: isle.mats.wood - REPAIR_WOOD }
+      isleInvest += REPAIR_WOOD * MAT_VALUE.wood
+      mineDeepest = 1
+      mineOpened = day
+      seconds += 15
+    }
+    if (mineDeepest > 0 && mineDay !== today) {
+      mineDay = today
+      allowance = allowanceNow(allowance, allowanceAt, now, invest())
+      allowanceAt = now
+      const reach = Math.max(1, Math.min(mineDeepest, pickCap(isle.pick) - 9))
+      let f = Math.max(1, Math.floor(reach / LIFT_EVERY) * LIFT_EVERY)
+      for (let visited = 0; visited < 10 && f <= 30 && pickNeeded(f) <= isle.pick; visited++, f++) {
+        for (const r of floorRocks(f)) {
+          if (r.kind === 'gem') {
+            const g = applyAllowance(Math.round(gemValue(f)), allowance, 'world')
+            gold += g.got
+            gemGold += g.got
+            allowance = g.allowance
+          } else {
+            const mat = ROCK_MAT[r.kind]
+            isle.mats = { ...isle.mats, [mat]: Math.min(MAT_CAP, isle.mats[mat] + isle.pick) }
+          }
+        }
+        seconds += 60
+        if (f + 1 <= 30 && pickNeeded(f + 1) <= isle.pick) mineDeepest = Math.max(mineDeepest, f + 1)
+      }
+    }
     // 8. 짓기 → 9. 섬 개간·도구(계획 순서, 남겨 둘 돈을 넘을 때)
     buildAll()
     if (islePlanAt >= 0 && islePlanAt < ISLE_PLAN.length) {
@@ -294,7 +363,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       const toolsOk = !need || (isle.axe >= need.axe && isle.pick >= need.pick && need.shovel <= 1)
       const m = isle.mats
       if (toolsOk && gold >= cost.gold + reserve() && m.wood >= cost.wood && m.stone >= cost.stone && m.iron >= cost.iron) {
-        isle.mats = { wood: m.wood - cost.wood, stone: m.stone - cost.stone, iron: m.iron - cost.iron }
+        isle.mats = { ...m, wood: m.wood - cost.wood, stone: m.stone - cost.stone, iron: m.iron - cost.iron }
         gold -= cost.gold
         isleInvest += worth(cost)
         if (step.kind === 'clear') isle.cleared = step.zone
@@ -357,10 +426,32 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       buildAll()
     }
     if (gold < 0) throw new Error('gold < 0')
+    // 철만 모자라 미뤄진 방문 세기
+    {
+      const m = isle.mats
+      const facilityIron = FACILITIES.some((f) => {
+        if (farm.built.includes(f.id) || !f.needs.every((n) => farm.built.includes(n)) || farm.harvestDays < f.harvestDays) return false
+        return m.iron < f.iron && m.wood >= f.wood && m.stone >= f.stone && gold >= f.gold + reserve()
+      })
+      let isleIron = false
+      if (islePlanAt >= 0 && islePlanAt < ISLE_PLAN.length) {
+        const step = ISLE_PLAN[islePlanAt]
+        const cost = step.kind === 'clear' ? clearCost(step.zone) : toolCost(step.tier)!
+        const need = step.kind === 'clear' ? zoneNeeds(step.zone) : null
+        const toolsOk = !need || (isle.axe >= need.axe && isle.pick >= need.pick && need.shovel <= 1)
+        isleIron = toolsOk && m.iron < cost.iron && m.wood >= cost.wood && m.stone >= cost.stone && gold >= cost.gold + reserve()
+      }
+      if (facilityIron || isleIron) ironBlocked++
+    }
   }
 
   return {
     firstBuilt,
-    end: { gold, cleared: isle.cleared, pick: isle.pick, mats: { ...isle.mats }, harvestDays: farm.harvestDays, fishingBought: nextBuy, invest: invest() },
+    ironBlocked,
+    mineOpened,
+    end: {
+      gold, cleared: isle.cleared, pick: isle.pick, mats: { ...isle.mats }, harvestDays: farm.harvestDays, fishingBought: nextBuy, invest: invest(),
+      mineDeepest, gemGold,
+    },
   }
 }

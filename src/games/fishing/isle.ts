@@ -18,7 +18,7 @@ const ISLE_BASE: Readonly<Record<IsleLayoutId, { map: MapDef; rows: readonly str
  * 자원 칸 위치(내 섬 B 설계 §5.2). 처음 닿는 칸(작은 나무·바위 덩어리)은 나무 4·바위 3,
  * 나머지는 큰 덩어리 안쪽이라 구역을 치우면 드러난다. 드러나는 구역(zone)은 아래에서 계산한다.
  */
-const NODE_SPOTS: Readonly<Record<IsleLayoutId, readonly (readonly [number, number, NodeKind])[]>> = {
+const NODE_SPOTS: Readonly<Record<IsleLayoutId, readonly (readonly [number, number, IsleNodeKind])[]>> = {
   crescent: [
     [16, 8, 'tree'], [14, 8, 'tree'], [34, 22, 'tree'], [18, 8, 'tree'], [17, 8, 'rock'], [9, 15, 'rock'], [18, 7, 'rock'],
     [30, 24, 'tree'], [29, 25, 'iron'], [31, 25, 'tree'], [28, 26, 'rock'], [19, 11, 'tree'], [18, 12, 'rock'],
@@ -39,7 +39,9 @@ const BLOCK_CHARS = new Set(['T', 'o'])
 const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 const key = (x: number, y: number) => `${x},${y}`
 
-export type IsleNode = MapNode & { zone: number }
+/** 섬 자원 칸 종류(광산 바위 종류는 섬에 없다) */
+export type IsleNodeKind = Extract<NodeKind, 'tree' | 'rock' | 'iron'>
+export type IsleNode = MapNode & { kind: IsleNodeKind; zone: number }
 type Plan = { zones: ReadonlyMap<string, number>; nodes: readonly IsleNode[] }
 const PLANS = new Map<IsleLayoutId, Plan>()
 
@@ -250,7 +252,8 @@ const PLACE_WORD: Readonly<Record<string, string>> = { isle: '섬', home: '집',
 const compactId = (id: string): string => id.toLowerCase().replace(/-/g, '')
 
 /** 접속 방·위치의 장소 키: 주인 있는 장소(섬·집·농장)는 `isle-<주인 id 32자>`·`home-<…>`·`farm-<…>`, 그 외엔 지역 id */
-export function placeKey(area: AreaId, owner: string | null): string {
+export function placeKey(area: AreaId, owner: string | null, floor?: number): string {
+  if (area === 'mine') return `mine-${floor ?? 1}`
   return owner && OWNED.includes(area) ? `${area}-${compactId(owner)}` : area
 }
 
@@ -268,5 +271,7 @@ export function placeName(key: string, opts: { selfId: string | null; players: r
     const p = opts.players.find((x) => compactId(x.id) === owner)
     return p ? `${p.handle}의 ${what}` : `누군가의 ${what}`
   }
+  const mine = /^mine-(\d{1,2})$/.exec(key)
+  if (mine) return `광산 ${Number(mine[1])}층`
   return AREAS.find((a) => a.id === key)?.name ?? null
 }

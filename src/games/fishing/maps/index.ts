@@ -3,6 +3,7 @@
 import type { AreaId } from '../data.ts'
 import { isleMap, type IsleShape } from '../isle.ts'
 import { homeMap } from '../home.ts'
+import { mineMap } from '../mine/floors.ts'
 import type { MapDef } from '../map.ts'
 import { CAVE } from './cave.ts'
 import { FARM_MAP } from './farm.ts'
@@ -22,8 +23,9 @@ export const MAPS: Readonly<Partial<Record<AreaId, MapDef>>> = {
   village: VILLAGE, river: RIVER, forest: FOREST, lake: LAKE, cave: CAVE, island: ISLAND, tideflat: TIDEFLAT, swamp: SWAMP, summit: SUMMIT, wreck: WRECK, hall: HALL, hall2: HALL2, farm: FARM_MAP,
 }
 
-/** 지역의 맵. 내 섬·집 안은 섬 상태(shape)가 있을 때만 그 맵(집 0단계면 집 안 없음), 다른 지역은 shape를 무시한다. 맵이 없으면 null. */
-export function mapFor(area: AreaId, shape?: IsleShape | null): MapDef | null {
+/** 지역의 맵. 광산(mine)은 층(floor, 기본 1)과 오늘 캔 바위 id(dug)로 고른다. 내 섬·집 안은 섬 상태(shape)가 있을 때만 그 맵(집 0단계면 집 안 없음), 다른 지역은 shape를 무시한다. 맵이 없으면 null. */
+export function mapFor(area: AreaId, shape?: IsleShape | null, floor?: number, dug?: readonly string[]): MapDef | null {
+  if (area === 'mine') return mineMap(floor ?? 1, dug ?? [])
   if (area === 'isle') return shape ? isleMap(shape.layout, shape.cleared, shape.house, shape.deco, shape.farmDock) : null
   if (area === 'home') return shape ? homeMap(shape.layout, shape.house ?? 0, shape.placed) : null
   return MAPS[area] ?? null
