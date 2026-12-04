@@ -252,7 +252,8 @@ const PLACE_WORD: Readonly<Record<string, string>> = { isle: '섬', home: '집',
 const compactId = (id: string): string => id.toLowerCase().replace(/-/g, '')
 
 /** 접속 방·위치의 장소 키: 주인 있는 장소(섬·집·농장)는 `isle-<주인 id 32자>`·`home-<…>`·`farm-<…>`, 그 외엔 지역 id */
-export function placeKey(area: AreaId, owner: string | null): string {
+export function placeKey(area: AreaId, owner: string | null, floor?: number): string {
+  if (area === 'mine') return `mine-${floor ?? 1}`
   return owner && OWNED.includes(area) ? `${area}-${compactId(owner)}` : area
 }
 
@@ -270,5 +271,7 @@ export function placeName(key: string, opts: { selfId: string | null; players: r
     const p = opts.players.find((x) => compactId(x.id) === owner)
     return p ? `${p.handle}의 ${what}` : `누군가의 ${what}`
   }
+  const mine = /^mine-(\d{1,2})$/.exec(key)
+  if (mine) return `광산 ${Number(mine[1])}층`
   return AREAS.find((a) => a.id === key)?.name ?? null
 }

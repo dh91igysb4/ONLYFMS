@@ -189,3 +189,13 @@ describe('내 섬 구역·자원 칸 고정(세이브의 cleared·자원 칸 id�
     }
   })
 })
+
+describe('광산 장소 키', () => {
+  it('mine-<층>', () => {
+    expect(placeKey('mine', null, 12)).toBe('mine-12')
+    expect(placeKey('mine', 'abc', 3)).toBe('mine-3')
+    expect(placeName('mine-12', { selfId: null, players: [] })).toBe('광산 12층')
+    expect(ownerOfPlaceKey('mine-12')).toBeNull()
+    expect('mine-30').toMatch(/^[a-z0-9-]{1,48}$/)
+  })
+})
