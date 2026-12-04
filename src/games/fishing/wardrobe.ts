@@ -1,6 +1,7 @@
 // 낚시 옷장 품목 목록(설계 2026-11-24-fishing-wardrobe §3). 순수 데이터·함수, 그림 없음(브라우저·Deno 공용).
 // 그림 자료는 화면 전용 wearArt.ts, 합성은 outfit.ts. 이 파일은 world 함수 번들에 들어간다.
 import { CHALLENGES, SPECIES } from './data.ts'
+import { VEST_NEED } from './patron.ts'
 
 export const WEAR_SLOTS = ['hat', 'top', 'bottom', 'hair', 'hairColor', 'rodSkin'] as const
 export type WearSlot = (typeof WEAR_SLOTS)[number]
@@ -13,6 +14,8 @@ export type Unlock =
   | { kind: 'legends'; count: number }
   /** 어느 한 지역이라도 그 지역 어종(전설 포함)을 모두 도감에 */
   | { kind: 'areaDex' }
+  /** 마을 금고 직접 기부 누계(ctx.donated) */
+  | { kind: 'donate'; amount: number }
 
 /** price 0이고 unlock이 없으면 무료 기본, unlock이 있으면 업적 전용(골드로 못 산다) */
 export type WearItem = { slot: WearSlot; id: string; name: string; price: number; unlock?: Unlock }
@@ -50,6 +53,7 @@ export const WEAR: readonly WearItem[] = [
   item('top', 'gold-robe', '금실 도포', 130000),
   item('top', 'lava-suit', '용암 작업복', 0, { kind: 'challenge', id: 'cave-deep' }),
   item('top', 'moss-vest', '이끼 조끼', 0, { kind: 'challenge', id: 'forest-variety' }),
+  item('top', 'patron-vest', '후원자 조끼', 0, { kind: 'donate', amount: VEST_NEED }),
   // 하의(신발 포함) — 상점 합 200,000
   item('bottom', 'jeans', '남색 바지', 0),
   item('bottom', 'shorts', '베이지 반바지', 0),
@@ -136,6 +140,8 @@ export type OwnFacts = {
   legends: readonly string[]
   challenges: Readonly<Record<string, { done: boolean }>>
   dex: Readonly<Record<string, unknown>>
+  /** 마을 금고 직접 기부 누계. 없으면 0 */
+  donated?: number
 }
 /** 업적 판정에 쓰는 낚시 데이터. 기본은 지금 data.ts. 테스트는 데이터가 늘어난 경우를 흉내 낼 수 있다 */
 export type UnlockData = {
@@ -156,6 +162,8 @@ export function unlockMet(f: OwnFacts, u: Unlock, data: UnlockData = CURRENT): b
       return data.challenges.every((c) => f.challenges[c.id]?.done === true)
     case 'legends':
       return f.legends.length >= u.count
+    case 'donate':
+      return (f.donated ?? 0) >= u.amount
     case 'areaDex': {
       const areas = new Set(data.species.map((s) => s.area))
       return [...areas].some((a) => data.species.filter((s) => s.area === a).every((s) => Object.prototype.hasOwnProperty.call(f.dex, s.id)))
@@ -189,5 +197,7 @@ export function unlockText(u: Unlock): string {
       return u.count === 1 ? '전설 물고기 잡기' : `전설 물고기 ${u.count}마리 잡기`
     case 'areaDex':
       return '한 지역 도감 완성하기'
+    case 'donate':
+      return `마을 금고에 ${u.amount.toLocaleString('en-US')} JWD 기부`
   }
 }

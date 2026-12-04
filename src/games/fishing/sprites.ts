@@ -3570,6 +3570,24 @@ const MINE_DOOR_OPEN = sprite(MINE_PAL, [
   'mMMoWwWWkKKkkkkkkkkkkKKkWwWWoMMm',
   'KKKoWwWWkWKkWkkWkkWkkWKkWwWWoKKK',
 ])
+const DECO_MEMORIAL_LAMP = sprite({ ...DECO_PAL, q: '#f2a93b', C: '#fff1b8', v: '#d7503a' }, [
+  '................',
+  '.......vv.......',
+  '......vvvv......',
+  '.....MqCCqM.....',
+  '....MqCCCCqM....',
+  '....MqCCCCqM....',
+  '....MqCCCCqM....',
+  '.....MqCCqM.....',
+  '......vvvv......',
+  '.......MM.......',
+  '.......MM.......',
+  '.......MM.......',
+  '.......MM.......',
+  '.......MM.......',
+  '.......MM.......',
+  '.....oooooo.....',
+])
 const DECO_CRYSTAL_LAMP = sprite({ ...DECO_PAL, q: '#6fd9ec', C: '#e2fcff', v: '#9a78e0' }, [
   '................',
   '......MMMM......',
@@ -6234,6 +6252,7 @@ export const SPRITES: Record<string, Sprite> = {
   'deco-bench': DECO_BENCH,
   'deco-lamp': DECO_LAMP,
   'deco-crystalLamp': DECO_CRYSTAL_LAMP,
+  'deco-memorialLamp': DECO_MEMORIAL_LAMP,
   'deco-mailbox': DECO_MAILBOX,
   'deco-pot': DECO_POT,
   'deco-flag': DECO_FLAG,

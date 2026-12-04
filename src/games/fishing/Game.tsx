@@ -340,6 +340,7 @@ const FISHING_MESSAGES: Record<string, string> = {
   bad_wear: RETRY,
   no_mine: '갱도를 먼저 보수해야 해요',
   need_cave: '동굴을 먼저 열어야 해요',
+  need_vault_gift: '마을 금고에 더 기부해야 해요',
   not_enough_wood: '나무가 모자라요',
   need_pick: '곡괭이 단계가 모자라요',
   gems_full: '보석은 종류마다 999개까지 가질 수 있어요',

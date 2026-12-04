@@ -25,6 +25,7 @@ import { FACILITIES, type AnimalId, type CropId, type FacilityId, type ItemId, t
 import { goalEvents } from './goalEvents.ts'
 import { ensureDaily, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
 import { achvScore, grantAchievements, hasTitle, migrateAchv, newAchv, titleText, type Achv } from './achievements.ts'
+import { LAMP_NEED, patronTitleOk, isPatronTitle } from './patron.ts'
 import { DECOS, DECO_MAX, isDecoId, type DecoId, type DecoPlaced } from './deco.ts'
 import { HOUSE_MAX, ISLE_ZONES, MAT_CAP, MAT_KEYS, TOOL_IDS, TOOL_MAX, clearCost, hasMats, houseCost, houseNeedsCleared, minusMats, newMats, toolCost, zoneNeeds, type Mats, type ToolId } from './isleEcon.ts'
 import { FURNITURE, ROOM_MAX, canPlace, isFurnId, type FurnId, type Placed } from './home.ts'
@@ -427,7 +428,7 @@ export const newIsle = (layout: IsleLayoutId): IsleState => ({
 export type View = Omit<State, 'pending' | 'buffs' | 'sold' | 'fridge' | 'shoesTier' | 'isle' | 'nextFishId' | 'econ' | 'gallery' | 'stats' | 'daily' | 'achv' | 'farm' | 'mine'> & { pending: PendingView | null; farm?: FarmState | null; mine?: MineState | null; buffs?: BuffId[]; sold?: Sold; fridge?: Fish[]; shoesTier?: ShoeTier; isle?: State['isle']; econ?: Econ; gallery?: Gallery; stats?: Stats; daily?: Daily; achv?: Achv; gold: number }
 
 type Out = { state: State; result?: unknown; gold?: number; baseGold?: number } | { error: string }
-type Ctx = { now: number; rng: () => number; gold: number; econRate?: number }
+type Ctx = { now: number; rng: () => number; gold: number; econRate?: number; donated?: number }
 
 /** 세이브에 gold를 두던 마지막 버전. 이 버전 이하 세이브의 gold는 world 핸들러가 legacyGold로 지갑에 한 번 옮긴다 */
 export const LAST_GOLD_IN_SAVE = 13
@@ -875,8 +876,8 @@ function wear(state: State, a: Record<string, unknown>): Out {
 }
 
 /** 조건을 채운 업적 옷을 wardrobe에 넣는다(한 번 얻으면 데이터가 늘어도 잃지 않게). 새로 얻은 게 없으면 같은 객체 */
-function grantEarned(state: State): State {
-  const earned = newlyEarned(state)
+function grantEarned(state: State, donated = 0): State {
+  const earned = newlyEarned({ ...state, donated })
   return earned.length === 0 ? state : { ...state, wardrobe: [...state.wardrobe, ...earned] }
 }
 
@@ -1304,8 +1305,12 @@ function farmAction(state: State, a: Record<string, unknown>, ctx: Ctx): Out {
   }
 }
 
-function setTitle(state: State, a: Record<string, unknown>): Out {
+function setTitle(state: State, a: Record<string, unknown>, donated: number): Out {
   if (a.id === null) return { state: { ...state, achv: { ...state.achv, title: null } } }
+  if (typeof a.id === 'string' && isPatronTitle(a.id)) {
+    if (!patronTitleOk(a.id, donated)) return { error: 'need_vault_gift' }
+    return { state: { ...state, achv: { ...state.achv, title: a.id } } }
+  }
   if (typeof a.id !== 'string' || !hasTitle(state.achv, a.id)) return { error: 'no_title' }
   return { state: { ...state, achv: { ...state.achv, title: a.id } } }
 }
@@ -1382,7 +1387,8 @@ export const logic: WorldLogic<State, Action, View> = {
   // 36: 농장 가공 설비(farmMachine: 요리·사료 2칸 대기열, 수수료는 지갑에서 gold 음수). 세이브 형식은 35와 같다(queues·feed는 33부터 있음)
   // 37: 광산(세이브 mine, mineRepair·mineDescend·mineDig·mineSellGems)과 섬 재료 수정·금광석, 도구 4단계. v36 세이브는 mine null·새 재료 0. 행동은 MINE_FLAGS.mine이 켜져야 동작(광산 설계 2026-12-04-mine-design.md)
   // 38: 광산 철광석 바위는 곡괭이 단계와 상관없이 1개(2026-12-05). 세이브 형식 변화 없음
-  version: 38,
+  // 39: 마을 금고 후원 칭호(patron-1~3)·기념 등불·후원자 조끼(ctx.donated 문턱). 세이브 형식 변화 없음
+  version: 39,
   wallet: true,
   init,
   migrate,
@@ -1393,7 +1399,7 @@ export const logic: WorldLogic<State, Action, View> = {
     if ('error' in r) return r
     const g = withGoals(state, r, action, ctx)
     // 행동으로 업적 조건을 채웠으면(잡기·과제 깨기 등) 그 자리에서 옷을 저장한다
-    return { ...g, state: grantEarned(g.state) }
+    return { ...g, state: grantEarned(g.state, ctx.donated ?? 0) }
   },
   view: (state, ctx): View => {
     // 다음 물고기 번호는 화면에 필요 없다
@@ -1543,12 +1549,13 @@ function pickUp(state: State, a: Record<string, unknown>): Out {
 }
 
 /** 바깥 꾸미기 하나를 만들어 보관함에 */
-function makeDeco(state: State, a: Record<string, unknown>, gold: number): Out {
+function makeDeco(state: State, a: Record<string, unknown>, gold: number, donated: number): Out {
   if (state.pending) return { error: 'busy' }
   const isle = state.isle
   if (!isle) return { error: 'no_isle' }
   const d = DECOS.find((x) => x.id === a.id)
   if (!d) return { error: 'bad_deco' }
+  if (d.id === 'memorialLamp' && donated < LAMP_NEED) return { error: 'need_vault_gift' }
   if ((isle.decoBox[d.id] ?? 0) >= FURN_CAP) return { error: 'deco_full' }
   if (a.price !== d.cost.gold) return { error: 'price_changed' }
   if (!hasMats(isle.mats, d.cost)) return { error: 'not_enough_mats' }
@@ -1843,7 +1850,7 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
     case 'pickUp':
       return pickUp(state, action)
     case 'makeDeco':
-      return makeDeco(state, action, ctx.gold)
+      return makeDeco(state, action, ctx.gold, ctx.donated ?? 0)
     case 'decorate':
       return decorate(state, action)
     case 'undecorate':
@@ -1878,7 +1885,7 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
     case 'dailyReroll':
       return rerollDaily(state, action.index, ctx.now, ctx.rng)
     case 'setTitle':
-      return setTitle(state, action)
+      return setTitle(state, action, ctx.donated ?? 0)
     case 'farmStart':
     case 'farmPlant':
     case 'farmHarvest':

@@ -265,6 +265,19 @@ describe('logic 연결(v31)', () => {
     expect(JSON.parse(logic.avatar!(r.state))).toMatchObject({ title: '용을 낚은 자' })
     expect(ok(logic.apply(r.state, { type: 'setTitle', id: null }, { now: T, rng: () => 0.5, gold: 0 })).state.achv.title).toBeNull()
   })
+  it('후원 칭호는 직접 기부 누계가 넘어야 고른다', () => {
+    const s = base()
+    const c = (donated?: number) => ({ now: T, rng: () => 0.5, gold: 0, ...(donated === undefined ? {} : { donated }) })
+    expect(logic.apply(s, { type: 'setTitle', id: 'patron-2' }, c(299_999))).toEqual({ error: 'need_vault_gift' })
+    expect(logic.apply(s, { type: 'setTitle', id: 'patron-1' }, c())).toEqual({ error: 'need_vault_gift' })
+    const r = ok(logic.apply(s, { type: 'setTitle', id: 'patron-2' }, c(300_000)))
+    expect(r.state.achv.title).toBe('patron-2')
+    expect(JSON.parse(logic.avatar!(r.state))).toMatchObject({ title: '마을의 기둥' })
+  })
+  it('후원 칭호는 migrate 뒤에도 남는다', () => {
+    const s = base({ achv: { tiers: {}, title: 'patron-1' } })
+    expect(logic.migrate(JSON.parse(JSON.stringify(s)), logic.version).achv.title).toBe('patron-1')
+  })
   it('records: 업적 점수(한 단계라도 받았을 때)', () => {
     expect(logic.records(base()).some((r) => r.key === 'achv')).toBe(false)
     expect(logic.records(base({ achv: { tiers: { 'a-dex': 1 }, title: null } })).find((r) => r.key === 'achv')).toEqual({ key: 'achv', value: 10, detail: '1단계' })

@@ -1,7 +1,7 @@
 // 내 섬 바깥 꾸미기(D단계, 설계 docs/superpowers/specs/2026-11-26-my-isle-d-design.md §4.2). 순수 모듈.
 import type { Cost } from './isleEcon.ts'
 
-export type DecoId = 'path' | 'flowers' | 'fence' | 'bench' | 'lamp' | 'mailbox' | 'pot' | 'flag' | 'statue' | 'fountain' | 'crystalLamp'
+export type DecoId = 'path' | 'flowers' | 'fence' | 'bench' | 'lamp' | 'mailbox' | 'pot' | 'flag' | 'statue' | 'fountain' | 'crystalLamp' | 'memorialLamp'
 export type Deco = { id: DecoId; name: string; cost: Cost }
 /** 섬에 놓을 수 있는 꾸미기 수(최고 단계) */
 export const DECO_MAX = 150
@@ -18,6 +18,7 @@ export const DECOS: readonly Deco[] = [
   { id: 'statue', name: '석상', cost: { wood: 0, stone: 20, iron: 0, gold: 15000 } },
   { id: 'fountain', name: '분수', cost: { wood: 0, stone: 30, iron: 10, gold: 30000 } },
   { id: 'crystalLamp', name: '수정 등', cost: { wood: 0, stone: 0, iron: 1, crystal: 3, gold: 2500 } },
+  { id: 'memorialLamp', name: '기념 등불', cost: { wood: 2, stone: 2, iron: 1, gold: 3000 } },
 ]
 export const isDecoId = (v: unknown): v is DecoId => typeof v === 'string' && DECOS.some((d) => d.id === v)
 /** 밟고 지나가는 꾸미기(땅 그림만 바뀐다) */

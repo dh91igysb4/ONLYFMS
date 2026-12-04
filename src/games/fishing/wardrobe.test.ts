@@ -34,9 +34,19 @@ describe('catalog', () => {
     for (const slot of WEAR_SLOTS) expect(free(slot), slot).toBe(slot === 'rodSkin' ? 1 : 2)
   })
 
+  test('후원자 조끼는 기부 50만에 열린다', () => {
+    const u = { kind: 'donate', amount: 500_000 } as const
+    const f = { wardrobe: [], legends: [], challenges: {}, dex: {} }
+    expect(unlockMet({ ...f, donated: 499_999 }, u)).toBe(false)
+    expect(unlockMet({ ...f, donated: 500_000 }, u)).toBe(true)
+    expect(unlockMet(f, u)).toBe(false)
+    expect(unlockText(u)).toBe('마을 금고에 500,000 JWD 기부')
+    expect(newlyEarned({ ...f, donated: 500_000 })).toContain('top:patron-vest')
+  })
+
   test('achievement items cost nothing and reference real challenges', () => {
     const ach = WEAR.filter((w) => w.unlock)
-    expect(ach.length).toBe(10)
+    expect(ach.length).toBe(11)
     for (const w of ach) {
       expect(w.price).toBe(0)
       expect(isShopItem(w)).toBe(false)
