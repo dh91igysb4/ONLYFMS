@@ -267,3 +267,45 @@ test('timer_reaching_zero_reopens_once_and_shows_notice', async () => {
   expect(playMock).toHaveBeenCalledTimes(2)
   expect(playMock).toHaveBeenLastCalledWith({ action: 'open', item_id: 'it1' })
 })
+
+async function finishLocal(onNext: () => void) {
+  const answer = (logic.pickPuzzle(rngFromSeed(new Uint8Array(16).fill(3)), { range: '100' }) as { answer: number }).answer
+  render(<PlayRunner mode="local" gameId="test-guess" options={{ range: '100' }} onNext={onNext} />)
+  await screen.findByText('남은 기회 8')
+  return answer
+}
+const settle = () => act(() => new Promise((r) => setTimeout(r, 350)))
+
+test('local_mode_space_starts_next_round_after_finish', async () => {
+  const onNext = vi.fn()
+  const answer = await finishLocal(onNext)
+  fireEvent.keyDown(document.body, { key: ' ', code: 'Space' })
+  expect(onNext).not.toHaveBeenCalled()
+  guess(answer)
+  await screen.findByRole('button', { name: /한 판 더/ })
+  // 끝난 직후 누른 키는 무시한다
+  fireEvent.keyDown(document.body, { key: ' ', code: 'Space' })
+  expect(onNext).not.toHaveBeenCalled()
+  await settle()
+  fireEvent.keyDown(document.body, { key: ' ', code: 'Space', repeat: true })
+  fireEvent.keyDown(document.body, { key: ' ', code: 'Space', ctrlKey: true })
+  expect(onNext).not.toHaveBeenCalled()
+  fireEvent.keyDown(document.body, { key: ' ', code: 'Space' })
+  expect(onNext).toHaveBeenCalledTimes(1)
+  fireEvent.keyDown(document.body, { key: 'Enter', code: 'Enter' })
+  expect(onNext).toHaveBeenCalledTimes(2)
+})
+
+test('local_mode_space_ignored_while_typing', async () => {
+  const onNext = vi.fn()
+  const answer = await finishLocal(onNext)
+  guess(answer)
+  await screen.findByRole('button', { name: /한 판 더/ })
+  await settle()
+  const input = document.createElement('input')
+  document.body.appendChild(input)
+  input.focus()
+  fireEvent.keyDown(input, { key: ' ', code: 'Space' })
+  expect(onNext).not.toHaveBeenCalled()
+  input.remove()
+})
