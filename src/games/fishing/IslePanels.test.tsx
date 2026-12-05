@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
-import { BoatPanel, DecoPanel, IsleChoosePanel } from './IslePanels.tsx'
+import { BoatPanel, DecoPanel, IsleChoosePanel, WorkbenchPanel } from './IslePanels.tsx'
+import { newIsle } from './logic.ts'
 
 const noop = () => {}
 
@@ -42,5 +43,27 @@ describe('DecoPanel', () => {
     render(<DecoPanel box={{ path: 1, fence: 2 }} busy={false} allowed={(id) => id === 'path'} onPick={() => {}} />)
     expect(screen.getByRole('button', { name: '돌길 1개' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '울타리 2개' })).toBeDisabled()
+  })
+})
+
+describe('WorkbenchPanel 기념 등불', () => {
+  const isle = { ...newIsle('twin'), mats: { wood: 99, stone: 99, iron: 99, crystal: 99, goldOre: 99 } }
+  const lampRow = () => screen.getByText(/^기념 등불 ·/).closest('li') as HTMLElement
+  const open = (donated?: number) => {
+    render(<WorkbenchPanel isle={isle} gold={99_999} busy={false} onCraft={noop} onClear={noop} onBuild={noop} onMake={noop} onMakeDeco={noop} {...(donated === undefined ? {} : { donated })} />)
+    fireEvent.click(screen.getByRole('tab', { name: '꾸미기' }))
+  }
+  test('직접 기부 누계가 10만 미만이면 버튼이 꺼지고 조건을 보여 준다', () => {
+    open(60_000)
+    expect(lampRow()).toHaveTextContent('마을 금고에 직접 100,000 JWD 이상 기부하면 만들 수 있어요')
+    expect(lampRow().querySelector('button')).toBeDisabled()
+  })
+  test('10만 이상이면 만들 수 있다', () => {
+    open(100_000)
+    expect(lampRow().querySelector('button')).toBeEnabled()
+  })
+  test('금고 값을 모르면 막지 않는다', () => {
+    open()
+    expect(lampRow().querySelector('button')).toBeEnabled()
   })
 })

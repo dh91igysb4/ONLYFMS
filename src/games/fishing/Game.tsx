@@ -29,7 +29,10 @@ import { isPenFacility } from './farm/animals.ts'
 import { isMachine } from './farm/machines.ts'
 import type { FarmState } from './farm/state.ts'
 import { econRate } from '../economy.ts'
-import { getWallet, subscribeWallet } from '../../lib/walletStore.ts'
+import { getWallet, setBalance, subscribeWallet } from '../../lib/walletStore.ts'
+import { donate as donateToVault, loadVault, type VaultView } from '../../platform/vault/api.ts'
+import { VaultPanel, vaultDonateError, vaultDonateUnclear } from './VaultPanel.tsx'
+import type { SceneVault } from './scene.ts'
 import { refreshWallet } from '../../platform/wallet/useWallet.ts'
 import { EconSection, econOf, type CastBait } from './EconPanel.tsx'
 import { GalleryPanel, galleryOf } from './GalleryPanel.tsx'
@@ -126,7 +129,7 @@ export function availableHeight(innerH: number, stageTop: number, belowH: number
 }
 
 /** unlock: 잠긴 문·선착장 앞에서 연 지역 해금 창, teleport: 순간이동기 앞에서 연 창, challenges: 도전과제 목록, map: 큰 지도 */
-type Menu = 'gallery' | 'bag' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmBin' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor'
+type Menu = 'gallery' | 'bag' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmBin' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault'
 /** 열린 뒤 잠깐 누르기·클릭을 막는 창(서 있는 자리에서 행동으로 여는 창) */
 const outfitMemo = new WeakMap<object, Outfit>()
 /** 서버 view의 옷차림(모르는 id는 기본값). view 객체마다 한 번만 정리해 매 프레임 새 객체를 만들지 않는다 */
@@ -138,7 +141,7 @@ function outfitOf(view: View | null): Outfit {
   outfitMemo.set(view, o)
   return o
 }
-const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmBin', 'farmStorage', 'farmSite', 'farmPen', 'farmMachine', 'mineRepair', 'mineFloor'])
+const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmBin', 'farmStorage', 'farmSite', 'farmPen', 'farmMachine', 'mineRepair', 'mineFloor', 'vault'])
 const MENU_LABELS = { bag: '가방', dex: '도감', challenges: '과제', map: '지도' } as const
 /** 컴퓨터 단축키(e.code → 할 일) */
 const HOTKEYS: Record<string, 'map' | 'bag' | 'dex' | 'challenges' | 'chat' | 'emote'> = {
@@ -340,6 +343,7 @@ const FISHING_MESSAGES: Record<string, string> = {
   bad_wear: RETRY,
   no_mine: '갱도를 먼저 보수해야 해요',
   need_cave: '동굴을 먼저 열어야 해요',
+  need_vault_gift: '마을 금고에 더 기부해야 해요',
   not_enough_wood: '나무가 모자라요',
   need_pick: '곡괭이 단계가 모자라요',
   gems_full: '보석은 종류마다 999개까지 가질 수 있어요',
@@ -444,7 +448,7 @@ function interactionKey(i: Interaction): string {
 }
 /** 마을회관 고정물 앞 행동 버튼 이름 */
 const FIXTURE_ACTION: Readonly<Partial<Record<NonNullable<Interaction>['kind'], ActionLabel>>> = {
-  wardrobe: '옷 가게', laptop: '노트북', elevator: '엘리베이터', fame: '보기', notice: '살펴보기', fridge: '냉장고', trash: '쓰레기통', workbench: '작업대', gallery: '전시관', mineDoor: '들어가기', mineLift: '엘리베이터',
+  wardrobe: '옷 가게', laptop: '노트북', elevator: '엘리베이터', fame: '보기', notice: '살펴보기', fridge: '냉장고', trash: '쓰레기통', workbench: '작업대', gallery: '전시관', mineDoor: '들어가기', mineLift: '엘리베이터', vault: '살펴보기',
 }
 /** 개간 구역 나무·바위 앞 안내 */
 const ZONE_TREE_NOTICE = '작업대에서 개간하면 치울 수 있어요. 사과나무·흰 줄무늬 바위·주황 광석 바위를 캐 주세요'
@@ -474,6 +478,20 @@ function farmActionLabel(id: string, farm: FarmState | null | undefined): Action
 const FACILITY_LABEL = Object.fromEntries(FACILITIES.map((f) => [f.id, f.label])) as Record<string, string>
 /** 농장 행동 오류 문구: 농장 고유 코드 먼저, 아니면 낚시 공통 */
 const farmError = (code: string) => farmMessage(code) ?? fishingMessage(code)
+/** 장면에 넘길 금고 값(단계·1위 이름과 캐릭터). 금고를 못 받았으면 undefined(장면이 0단계·빈 받침대로 그린다) */
+const sceneVaultOf = (v: VaultView | null): SceneVault | undefined =>
+  v ? { stage: v.stage, top: v.top ? { handle: v.top.handle, avatar: v.top.avatar } : null } : undefined
+/** 기부 응답의 금고 값에는 캐릭터가 없다(vault_donate는 vault_view(null)): 다시 읽을 때까지 앞서 받은 캐릭터를 이름으로 채운다 */
+function keepAvatars(next: VaultView, prev: VaultView | null): VaultView {
+  if (!prev) return next
+  const face = new Map(prev.ranks.map((r) => [r.handle, r.avatar]))
+  if (prev.top) face.set(prev.top.handle, prev.top.avatar)
+  return {
+    ...next,
+    ranks: next.ranks.map((r) => ({ ...r, avatar: r.avatar ?? face.get(r.handle) ?? null })),
+    top: next.top ? { ...next.top, avatar: next.top.avatar ?? face.get(next.top.handle) ?? null } : null,
+  }
+}
 
 export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const { profile } = useAuth()
@@ -503,6 +521,37 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const [hofError, setHofError] = useState(false)
   const fameFramesRef = useRef<FameFrame[]>(fameFrames(null, gameId))
   const [fameSlot, setFameSlot] = useState<FameSlot | null>(null)
+  /** 마을 금고(플랫폼 vault_view). 화면에 들어올 때·마을에 들어올 때·창을 열 때·기부한 뒤 다시 읽는다. 못 받았으면 null */
+  const [vault, setVault] = useState<VaultView | null>(null)
+  const vaultRef = useRef<VaultView | null>(null)
+  const [vaultLoading, setVaultLoading] = useState(false)
+  /** 읽는 중인 요청 수 */
+  const vaultLoadingRef = useRef(0)
+  const [vaultBusy, setVaultBusy] = useState(false)
+  const vaultBusyRef = useRef(false)
+  /** 금고 값 순번: 요청(또는 기부 응답)마다 하나씩 받고, 마지막으로 쓴 값보다 오래된 응답은 버린다 */
+  const vaultSeq = useRef(0)
+  const vaultApplied = useRef(0)
+  /** seq를 받은 금고 값을 쓴다. 이미 더 새 값을 썼으면 버린다 */
+  const applyVault = (v: VaultView, seq: number) => {
+    if (seq < vaultApplied.current) return
+    vaultApplied.current = seq
+    vaultRef.current = v
+    setVault(v)
+  }
+  /** 금고를 다시 읽는다. 이미 읽는 중이면 그 결과를 쓴다(force: 기부 뒤처럼 꼭 새로 읽을 때). 실패하면 앞서 받은 값을 그대로 둔다 */
+  const refreshVault = (force = false) => {
+    if (vaultLoadingRef.current > 0 && !force) return
+    const seq = ++vaultSeq.current
+    vaultLoadingRef.current += 1
+    setVaultLoading(true)
+    loadVault(gameId).then((v) => {
+      vaultLoadingRef.current -= 1
+      if (!alive.current) return
+      setVaultLoading(vaultLoadingRef.current > 0)
+      if (v) applyVault(v, seq)
+    })
+  }
   const onOpenGamesRef = useRef(onOpenGames)
   onOpenGamesRef.current = onOpenGames
   const refreshFame = () => {
@@ -523,6 +572,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   /** 명예의 전당 액자가 있는 맵에 들어왔으면 새로 불러온다 */
   const enteredMap = (m: MapDef) => {
     if (m.fixtures.some((f) => f.act.kind === 'fame')) refreshFame()
+    if (m.fixtures.some((f) => f.act.kind === 'vault')) refreshVault()
   }
   const opened = useMemo(() => openedOf(view), [view])
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -998,6 +1048,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       } else if (at.kind === 'workbench') {
         setNotice(null)
         setMenu('workbench')
+      } else if (at.kind === 'vault') {
+        setNotice(null)
+        refreshVault()
+        setMenu('vault')
       } else if (at.kind === 'farm') {
         openFarmFixture(at.id)
       }
@@ -1291,6 +1345,50 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       }
       return parts.filter(Boolean).join(' · ') || '꺼낼 것이 없어요'
     })
+  }
+  /** 잔액을 화면 view.gold에 옮긴다(기부는 world 행동이 아니라 world 응답이 잔액을 바꿔 주지 않는다) */
+  const setViewGold = (gold: number) => {
+    const v = viewRef.current
+    if (!v || v.gold === gold) return
+    const next = { ...v, gold }
+    viewRef.current = next
+    setView(next)
+  }
+  /**
+   * 마을 금고에 기부한다(플랫폼 vault_donate, world 행동이 아니다). 성공하면 잔액(화면 view.gold·지갑 저장소)을 응답 값으로 바꾸고
+   * 지갑(my_wallet)과 금고(캐릭터 포함)를 다시 읽는다. 결과를 모르는 실패(network·bad_response 등)는 돈이 이미 빠졌을 수 있으므로
+   * 지갑·금고를 다시 읽어 맞추고 "다시 시도" 대신 잔액을 확인하라고 알린다(다시 누르면 새 기부가 된다).
+   * 후원 칭호·꾸미기 문턱은 다음 world 행동에서 서버가 ctx.donated로 본다. 성공했으면 true
+   */
+  async function donateVault(amount: number): Promise<boolean> {
+    if (vaultBusyRef.current) return false
+    vaultBusyRef.current = true
+    setVaultBusy(true)
+    setNotice(null)
+    try {
+      const r = await donateToVault(amount)
+      if (!alive.current) return false
+      if (!r.ok) {
+        setNotice({ kind: 'error', text: vaultDonateError(r.error) })
+        if (vaultDonateUnclear(r.error)) {
+          refreshVault(true)
+          await refreshWallet()
+          const bal = getWallet().balance
+          if (alive.current && bal !== null) setViewGold(bal)
+        }
+        return false
+      }
+      applyVault(keepAvatars(r.view, vaultRef.current), ++vaultSeq.current)
+      setBalance(r.balance)
+      setViewGold(r.balance)
+      setNotice({ kind: 'info', text: `${amount.toLocaleString('ko-KR')} JWD를 기부했어요` })
+      void refreshWallet()
+      refreshVault(true)
+      return true
+    } finally {
+      vaultBusyRef.current = false
+      if (alive.current) setVaultBusy(false)
+    }
   }
   const sellFarm = (items: Partial<Record<ItemId, number>>, seen: number) =>
     void farmAct<{ pay?: number }>({ type: 'farmSell', items, seen }, (r) => `${(r?.pay ?? seen).toLocaleString('ko-KR')} JWD를 받았어요`)
@@ -1632,6 +1730,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       // 광산 층 맵은 오늘 캔 바위를 이미 뺐다: 남은 바위가 모두 캘 수 있는 바위
       readyNodes: rt.map.id === 'mine' ? rt.map.nodes : rt.map.id === 'isle' && rt.owner === null ? readyNodesHere(Date.now() + rt.offset) : undefined,
       mineOpen: !!viewRef.current?.mine,
+      vault: rt.map.id === 'village' ? sceneVaultOf(vaultRef.current) : undefined,
       farm: rt.map.id === 'farm' && viewRef.current?.farm ? farmSceneNow(viewRef.current.farm, Date.now() + rt.offset) : undefined,
     }, size)
   }
@@ -1729,6 +1828,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   useEffect(() => {
     alive.current = true
     void load()
+    refreshVault()
     // 섬 이름용 섬 주인 목록(실패하면 "누군가의 섬")
     worldPlayers(gameId, PREVIEW_ISLE_KEY).then((list) => { if (alive.current) setIslePlayers(list) }, () => {})
     const pending = timers.current
@@ -2354,7 +2454,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const unlockName = unlockTarget ? AREAS.find((a) => a.id === unlockTarget)?.name ?? unlockTarget : ''
   const PANEL_TITLES: Record<Menu, string> = {
     gallery: '전시관', bag: '가방', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmBin: '출하함', farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
-    mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구',
+    mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구', vault: '마을 금고',
   }
   const panelTitle = menu ? PANEL_TITLES[menu] : ''
 
@@ -2531,6 +2631,11 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               {menu === 'mineFloor' && view.mine && (
                 <MineFloorPanel deepest={view.mine.deepest} here={rt.map.id === 'mine' ? rt.floor : 'door'} busy={busy} onGo={liftTo} />
               )}
+              {menu === 'vault' && (vault === null && vaultLoading ? (
+                <p className="muted">금고를 불러오는 중이에요</p>
+              ) : (
+                <VaultPanel view={vault} balance={view.gold} busy={busy || vaultBusy} onDonate={donateVault} onRetry={() => refreshVault()} />
+              ))}
               {menu === 'farmBed' && view.farm && (
                 <FarmBedPanel key={farmBed} farm={view.farm} bed={farmBed} now={serverNow} gold={view.gold} busy={busy} onHarvest={harvestBed} onPlant={plantBed} />
               )}
@@ -2571,13 +2676,14 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   onBuild={(level, price) => void ownAct({ type: 'build', level, price })}
                   onMake={(id, price) => void ownAct({ type: 'makeFurn', id, price })}
                   onMakeDeco={(id, price) => void ownAct({ type: 'makeDeco', id, price })}
+                  {...(vault ? { donated: vault.me.gift } : {})}
                 />
               )}
               {menu === 'unlock' && unlockTarget && (
                 <UnlockPanel view={view} area={unlockTarget} busy={busy} onUnlock={() => void unlock(unlockTarget)} />
               )}
               {menu === 'dex' && <DexPanel view={view} currentArea={rt.map.id} />}
-              {menu === 'challenges' && <GoalsPanel view={view} busy={busy} now={Date.now() + rt.offset} onReroll={(i) => void goalAct({ type: 'dailyReroll', index: i }, '과제를 바꿨어요')} onTitle={(id) => void goalAct({ type: 'setTitle', id }, id ? '칭호를 바꿨어요' : '칭호를 숨겼어요')} />}
+              {menu === 'challenges' && <GoalsPanel view={view} busy={busy} now={Date.now() + rt.offset} donated={vault?.me.gift ?? 0} onReroll={(i) => void goalAct({ type: 'dailyReroll', index: i }, '과제를 바꿨어요')} onTitle={(id) => void goalAct({ type: 'setTitle', id }, id ? '칭호를 바꿨어요' : '칭호를 숨겼어요')} />}
               {menu === 'map' && (
                 <MapPanel
                   view={view}

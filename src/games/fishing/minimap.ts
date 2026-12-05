@@ -41,6 +41,7 @@ export const MINIMAP_LOOK: Readonly<Record<TileKind, Look>> = {
   wall: look('#efe9df', '#efe9df'),
   bench: look('#78b85c', '#8b5a2b', ['bbb', 'bmb', 'bbb']),
   deco: look('#78b85c', '#c9a06a', ['bbb', 'bmb', 'bbb']),
+  monument: look('#f0dca8', '#8a8f96', ['bmb', 'bmb', 'mmm']),
   cliff: look('#8f8993', '#5a5560', ['bbb', 'bbb', 'mmm']),
   'cave-floor': look('#4a4553', '#4a4553'),
   'cave-wall': look('#25212c', '#25212c'),

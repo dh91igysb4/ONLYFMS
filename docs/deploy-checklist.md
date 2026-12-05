@@ -810,3 +810,22 @@ DB 변경 없음.
   - 앱(Vercel)·`world` 함수만 되돌리는 것은 안전하다: 옛 화면은 새 `my_wallet` 키를 무시하고, 옛 `world`는 업적 골드를 reason `world`로 보낸다(한도를 쓰게 될 뿐).
   - DB는 마이그레이션을 지워서 되돌리지 않는다. 되돌리려면 새(앞으로 가는) 마이그레이션으로 옛 `_gold_move`(사이트 하루 상한)·`_free_plays_gold`(도전과제 보너스·게임별 하루 상한)·`user_free_bonus`·`_free_bonus_pct`·`_economy()`(옛 키·옛 상금 표)를 다시 정의한다. `wallets.allowance` 열과 `reward` reason은 남겨도 옛 함수와 함께 동작한다
 - [ ] 농장·섬 일정 하네스(인수인계 묶음 `run.mjs`)는 낚시 수입이 한도를 받게 되어 병행 시나리오 결과가 바뀐다 — 농장 설계 전에 다시 돌림(이 저장소 밖 작업)
+
+## 금고 배포 (마을 금고, `feat/vault-1-db` → `feat/vault-2-village`, 2026-12-05)
+설계 `docs/superpowers/specs/2026-12-05-village-vault-design.md`. PR이 둘이다: ①은 DB·`world` 함수·플랫폼 금고 계층, ②는 낚시 화면(등대·패널·동상)과 `logic.version` 39. 순서를 지킨다.
+
+- [ ] 1. `npx supabase@2 db push --linked --dry-run`으로 ①의 마이그레이션 세 개(`20261204183150_vault_stages`·`20261204183732_village_vault`·`20261204190000_vault_rpc`)만 순서대로 나오는지 본 뒤(`--include-all` 금지) `db push --linked`
+- [ ] 2. ①의 브랜치에서 `npx supabase@2 functions deploy world --no-verify-jwt` (`_econ_rate_of`·`_vault_add`가 DB에 있어야 하므로 `db push` 뒤)
+- [ ] 3. ①을 main에 머지(Vercel)
+- [ ] 4. ②의 브랜치에서 `npx supabase@2 functions deploy world --no-verify-jwt` (낚시 v39, `ctx.donated`·칭호·후원자 보상)
+- [ ] 5. ②의 Vercel 미리보기에서 수동 확인(관리자 아닌 계정)
+  - 등대 앞 살펴보기로 금고 패널이 열리는지
+  - 1,000 JWD 기부 → 잔액·금고 누계·순위판·동상이 갱신되는지
+  - 활동 한도를 넘겨 낚시 판매 → 금고가 늘고 내 수입은 그대로인지
+  - 999 JWD·잔액 초과는 거절되고 지갑·금고가 그대로인지
+  - 금고 값을 못 받을 때 패널은 "불러오지 못했어요"와 다시 시도, 등대 0단계, 동상 빈 받침대인지
+  - 가이드북 "마을 등대와 금고" 절이 보이는지
+- [ ] 6. ②를 main에 머지
+- [ ] 되돌리지 않는 것
+  - `world`를 v39 아래로 되돌리지 않는다(옛 세이브 `migrate`가 후원자 보상을 읽는다). 앱만 되돌리는 것은 안전하다.
+  - 금고 DB(`vault`·`vault_log`·`vault_stages_done`)는 마이그레이션을 지워 되돌리지 않는다. 기부는 되돌릴 수 없고 단계·바닥은 한 번 오르면 내려가지 않는다.

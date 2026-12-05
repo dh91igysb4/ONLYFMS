@@ -4,10 +4,12 @@ import { ChallengePanel } from './Menus.tsx'
 import { rewardText, taskText, WEEK_NEED, type DailyTask } from './daily.ts'
 import { ACHIEVEMENTS, CAT_NAMES, achvScore, achvValue, hasTitle, newAchv, type AchvCat } from './achievements.ts'
 import { kstDayOf, newStats } from './stats.ts'
+import { PATRON_TITLES, patronTitleOk } from './patron.ts'
 import type { State, View } from './logic.ts'
 
 type Tab = 'daily' | 'achv' | 'region'
-type Props = { view: View; busy: boolean; now: number; onReroll(index: number): void; onTitle(id: string | null): void }
+/** donated: 마을 금고 직접 기부 누계(금고 view.me.gift). 문턱을 넘은 후원 칭호를 칭호 목록에 더한다. 모르면 0 */
+type Props = { view: View; busy: boolean; now: number; donated?: number; onReroll(index: number): void; onTitle(id: string | null): void }
 const TIER_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' } as const
 const MEDAL = ['동', '은', '금'] as const
 const CATS: readonly AchvCat[] = ['collect', 'skill', 'record', 'explore', 'economy', 'isle', 'gallery', 'daily', 'hidden']
@@ -28,7 +30,7 @@ function TaskRow({ t, canReroll, busy, onReroll }: { t: DailyTask; canReroll: bo
   )
 }
 
-export function GoalsPanel({ view, busy, now, onReroll, onTitle }: Props) {
+export function GoalsPanel({ view, busy, now, donated = 0, onReroll, onTitle }: Props) {
   const [tab, setTab] = useState<Tab>('daily')
   const [cat, setCat] = useState<AchvCat>('collect')
   const daily = view.daily
@@ -36,7 +38,11 @@ export function GoalsPanel({ view, busy, now, onReroll, onTitle }: Props) {
   const achv = view.achv ?? newAchv()
   const state = { ...view, stats: view.stats ?? newStats() } as unknown as State
   const score = achvScore(achv)
-  const titles = ACHIEVEMENTS.filter((d) => hasTitle(achv, d.id))
+  // 업적 칭호 + 후원 칭호(문턱을 넘었거나 지금 고른 것: 금고 값을 아직 못 받았어도 고른 칭호가 목록에서 빠지지 않게)
+  const titles: { id: string; title: string }[] = [
+    ...ACHIEVEMENTS.filter((d) => hasTitle(achv, d.id)),
+    ...PATRON_TITLES.filter((t) => patronTitleOk(t.id, donated) || achv.title === t.id),
+  ]
   return (
     <section className="fish-panel-body" aria-label="과제">
       <div className="fish-dex-tabs" role="tablist" aria-label="과제 종류">

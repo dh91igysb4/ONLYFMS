@@ -258,8 +258,9 @@ export type DecayTiers = readonly (readonly [upTo: number, pct: number])[]
  * incomeScale(기본 1): 낚시 판매 수입에 감쇠·한도 전에 곱한다. 실제 수입 ≈ 시뮬레이션 × ECON_CALIBRATION이라 "실측 모형"은 이 값을 ECON_CALIBRATION으로 둔다.
  * allowance: true이면 판매 수입마다 활동 한도(applyAllowance 'world')를 적용한다. 투자액 = 지금까지 산 것의 누적 가격,
  * 매일 같은 시각에 접속한다고 보고 하루 경계에서 allowanceNow로 충전한다(첫날은 하루치).
+ * floor(기본 0): 마을 금고 바닥. 충전량 = rateWithFloor(econRate(투자액), floor)(설계 2026-12-05-village-vault-design.md).
  */
-export type DayPlan = { hoursPerDay: number; decay?: DecayTiers; allowance?: true; incomeScale?: number }
+export type DayPlan = { hoursPerDay: number; decay?: DecayTiers; allowance?: true; incomeScale?: number; floor?: number }
 
 /**
  * 오늘 이미 soldToday마리 판 뒤 fish마리(소수 가능)를 마리당 per G에 팔 때 들어오는 양.
@@ -320,7 +321,7 @@ export function simulate(order: readonly Purchase[] = BUY_ORDER, day?: DayPlan):
   let steps = 0
   let soldToday = 0
   let invest = 0
-  let allowance = day?.allowance ? allowanceNow(0, null, 0, 0) : 0
+  let allowance = day?.allowance ? allowanceNow(0, null, 0, 0, day.floor ?? 0) : 0
   const DAY_MS = 86_400_000
   const out: Milestone[] = []
   let now = bestSpot(gear.areas, gear.rodTier, gear.bagTier, gear.owned)
@@ -341,7 +342,7 @@ export function simulate(order: readonly Purchase[] = BUY_ORDER, day?: DayPlan):
         soldToday = 0
         if (day.allowance) {
           const d = Math.round(steps * STEP_H * 1e6) / Math.round(day.hoursPerDay * 1e6)
-          allowance = allowanceNow(allowance, (d - 1) * DAY_MS, d * DAY_MS, invest)
+          allowance = allowanceNow(allowance, (d - 1) * DAY_MS, d * DAY_MS, invest, day.floor ?? 0)
         }
       }
     }

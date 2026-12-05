@@ -24,6 +24,7 @@ import {
 import { feetBlocked } from '../walk.ts'
 import { MAPS, mapFor } from './index.ts'
 import { CAVE } from './cave.ts'
+import { STATUE_TILE, VAULT_FRONT, VAULT_TILES } from './village.ts'
 import { mineMap } from '../mine/floors.ts'
 import { MINE_DOOR_FRONT } from '../mine/nav.ts'
 import { teleportFee } from '../teleport.ts'
@@ -795,5 +796,53 @@ describe('동굴 갱도 입구', () => {
     expect(mapFor('mine', null, 7)).toBe(mineMap(7))
     expect(mapFor('mine')).toBe(mineMap(1))
     expect(mapFor('mine', null, 7, ['f7r0'])).toBe(mineMap(7, ['f7r0']))
+  })
+})
+
+describe('마을 등대(금고)와 동상', () => {
+  const village = MAPS.village!
+
+  it('등대 앞에서 금고 상호작용이 열린다', () => {
+    const f = village.fixtures.find((x) => x.act.kind === 'vault')!
+    expect(f.front).toEqual(VAULT_FRONT)
+    expect(isWalkable(village, VAULT_FRONT.tx, VAULT_FRONT.ty, ALL_AREAS_OPEN)).toBe(true)
+    expect(isWalkable(village, STATUE_TILE.tx, STATUE_TILE.ty, ALL_AREAS_OPEN)).toBe(false)
+    expect(reachableTiles(village, [doorSpot(village)!], BASE_OPEN).has(key(VAULT_FRONT))).toBe(true)
+    expect(interactionAt(village, center(VAULT_FRONT.tx, VAULT_FRONT.ty), VAULT_FRONT.facing, BASE_OPEN)).toEqual({ kind: 'vault' })
+    expect(feetBlocked(village, center(VAULT_FRONT.tx, VAULT_FRONT.ty).x, center(VAULT_FRONT.tx, VAULT_FRONT.ty).y, ALL_AREAS_OPEN)).toBe(false)
+  })
+
+  it('등대 터 3×3칸과 받침대 1칸은 못 걷는 기념물 칸이고, 앞 칸은 등대 아래 가운데에서 등대를 본다', () => {
+    expect([VAULT_TILES.w, VAULT_TILES.h]).toEqual([3, 3])
+    for (let ty = VAULT_TILES.ty; ty < VAULT_TILES.ty + 3; ty++) for (let tx = VAULT_TILES.tx; tx < VAULT_TILES.tx + 3; tx++) {
+      expect(tileAt(village, tx, ty), `(${tx},${ty})`).toBe('monument')
+      expect(isWalkable(village, tx, ty, ALL_AREAS_OPEN), `(${tx},${ty})`).toBe(false)
+    }
+    expect(tileAt(village, STATUE_TILE.tx, STATUE_TILE.ty)).toBe('monument')
+    expect(VAULT_FRONT).toEqual({ tx: VAULT_TILES.tx + 1, ty: VAULT_TILES.ty + VAULT_TILES.h, facing: 'up' })
+    // 받침대는 등대 옆(맞닿은 칸)
+    const touches = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
+      const tx = STATUE_TILE.tx + dx
+      const ty = STATUE_TILE.ty + dy
+      return tx >= VAULT_TILES.tx && tx < VAULT_TILES.tx + 3 && ty >= VAULT_TILES.ty && ty < VAULT_TILES.ty + 3
+    })
+    expect(touches).toBe(true)
+  })
+
+  it('물가 가까이(앞 칸 바로 아래가 바다)이고 출구·문·선착장·순간이동기·부두와 겹치지 않는다', () => {
+    expect(tileAt(village, VAULT_FRONT.tx, VAULT_FRONT.ty + 1)).toBe('water')
+    const taken = new Set<string>()
+    for (const e of village.exits) for (const t of exitTiles(village, e)) taken.add(key(t))
+    for (const d of village.docks) taken.add(key(d.front))
+    for (const g of village.gates) taken.add(key(g.front))
+    const tp = village.teleporter!
+    taken.add(key(tp.front))
+    const mine = [key(VAULT_FRONT), key(STATUE_TILE)]
+    for (let ty = VAULT_TILES.ty; ty < VAULT_TILES.ty + 3; ty++) for (let tx = VAULT_TILES.tx; tx < VAULT_TILES.tx + 3; tx++) mine.push(key({ tx, ty }))
+    for (const k of mine) expect(taken.has(k), k).toBe(false)
+    // 등대 칸·받침대 둘레 한 칸 안에 길·부두·선착장·건물 칸이 없다
+    for (let ty = VAULT_TILES.ty - 1; ty <= VAULT_TILES.ty + 3; ty++) for (let tx = VAULT_TILES.tx - 1; tx <= STATUE_TILE.tx + 1; tx++) {
+      expect(['path', 'pier', 'dock', 'building', 'door'], `(${tx},${ty})`).not.toContain(tileAt(village, tx, ty))
+    }
   })
 })

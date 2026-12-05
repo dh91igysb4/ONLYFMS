@@ -34,7 +34,7 @@ test('가이드북: 제목·최근 수정·분류·목차가 뜨고 고치기·�
   const toc = screen.getByRole('navigation', { name: '목차' })
   const items = Array.from(toc.querySelectorAll('li')).map((li) => li.textContent)
   expect(items[0]).toBe('1. 개요')
-  expect(items).toContain('15. 전체 어종')
+  expect(items).toContain('16. 전체 어종')
   expect(screen.queryAllByRole('button')).toEqual([])
   expect(screen.getByRole('link', { name: '← 목록' }).getAttribute('href')).toBe('/board')
 })
