@@ -105,7 +105,7 @@ vi.mock('../index.ts', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../index.ts')>()
   return { ...orig, getWorld: (id: string) => { const w = orig.getWorld(id); return w && { ...w, manifest: { ...w.manifest, hidden: roomGate.hidden } } } }
 })
-vi.mock('./scene.ts', () => ({ drawWorld: vi.fn(), releaseSceneCache: vi.fn(), galleryScene: vi.fn(() => ({ exhibits: [], tape: [], theme: null })), SCENE_W: 160, SCENE_H: 240 }))
+vi.mock('./scene.ts', () => ({ drawWorld: vi.fn(), releaseSceneCache: vi.fn(), galleryScene: vi.fn(() => ({ exhibits: [], tape: [], theme: null })), SCENE_W: 160, SCENE_H: 240, statuePlateAt: () => ({ x: 9 * 16 + 8, y: 25 * 16 }) }))
 /** 명예의 전당 불러오기(플랫폼). 테스트마다 결과를 정한다 */
 const fameGate = vi.hoisted(() => ({ load: null as null | ((game: string, admin: boolean) => Promise<unknown>) }))
 vi.mock('../../platform/world/hallOfFame.ts', () => ({
@@ -4419,6 +4419,14 @@ describe('마을 금고(등대 앞)', () => {
     await advance(50)
     expect(vaultGate.loads).toBeGreaterThanOrEqual(1)
     expect(lastVault()).toEqual({ stage: 1, top: { handle: '가', avatar: 'o1' } })
+  })
+
+  test('동상 명판 이름은 캔버스가 아니라 HTML 이름표로 띄운다', async () => {
+    const { container } = await mount(makeView(), VAULT_AT)
+    await advance(50)
+    const plate = container.querySelector<HTMLElement>('span.fish-peer-tag[data-id="vault-statue"]')
+    expect(plate?.dataset.kind).toBe('plate')
+    expect(plate?.querySelector('.fish-peer-name')?.textContent).toBe('가')
   })
 
   test('금고를 못 받으면 장면에 넘기지 않고(0단계·빈 받침대) 창은 다시 시도', async () => {
