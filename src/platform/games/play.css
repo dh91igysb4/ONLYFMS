@@ -1,0 +1,10 @@
+/* 자유 플레이 "한 판 더"의 키 안내. 터치 기기에서는 숨긴다 */
+.next-key-hint {
+  font-size: 0.8em;
+  opacity: 0.75;
+}
+@media (pointer: coarse) {
+  .next-key-hint {
+    display: none;
+  }
+}

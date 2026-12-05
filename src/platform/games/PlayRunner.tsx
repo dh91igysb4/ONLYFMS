@@ -10,6 +10,7 @@ import { getWallet } from '../../lib/walletStore.ts'
 import { walletEnabled } from '../wallet/enabled.ts'
 import { refreshWallet } from '../wallet/useWallet.ts'
 import '../wallet/wallet.css'
+import './play.css'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import * as freeQueue from './freeQueue.ts'
 import * as freeLogQueue from './freeLogQueue.ts'
@@ -315,8 +316,40 @@ function LocalRunner({ gameId, options, onNext }: { gameId: string; options: Rec
         onAction={onAction}
       />
       {finished && earned && <FreeGoldLine {...earned} />}
-      {finished && onNext && <button className="btn btn-primary" onClick={onNext}>한 판 더</button>}
+      {finished && onNext && <NextRoundButton onNext={onNext} />}
     </div>
+  )
+}
+
+/** 끝난 직후 누르던 키가 바로 다음 판을 열지 않게 기다리는 시간 */
+const NEXT_KEY_DELAY_MS = 300
+
+function isTyping(el: Element | null): boolean {
+  if (!(el instanceof HTMLElement)) return false
+  if (el.isContentEditable) return true
+  return ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(el.tagName)
+}
+
+/** 자유 플레이 "한 판 더". 판이 끝나 보이는 동안 스페이스·Enter로도 누른다 (게임 id를 모른다) */
+function NextRoundButton({ onNext }: { onNext: () => void }) {
+  const next = useRef(onNext)
+  next.current = onNext
+  useEffect(() => {
+    const readyAt = Date.now() + NEXT_KEY_DELAY_MS
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== ' ' && e.key !== 'Enter') return
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      if (Date.now() < readyAt || isTyping(document.activeElement)) return
+      e.preventDefault()
+      next.current()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+  return (
+    <button className="btn btn-primary" onClick={onNext}>
+      한 판 더<span className="next-key-hint"> (스페이스)</span>
+    </button>
   )
 }
 
