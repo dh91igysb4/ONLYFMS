@@ -115,6 +115,17 @@ test('allowanceNow: 첫 계산·충전·이월 상한·시계 역행', () => {
   expect(allowanceNow(0, t, t + DAY / 2, 0)).toBe(Math.floor(econRate(0) / 2))
 })
 
+test('allowanceNow: 금고 바닥이 곡선보다 높으면 바닥으로 충전·상한', () => {
+  const t = 1_000_000
+  expect(allowanceNow(0, null, t, 0, 55_000)).toBe(55_000)
+  expect(allowanceNow(0, t, t + DAY / 2, 0, 55_000)).toBe(27_500)
+  expect(allowanceNow(0, t, t + 30 * DAY, 0, 55_000)).toBe(3 * 55_000)
+  // 바닥이 곡선보다 낮으면 곡선, 0이면(모름) 곡선
+  const last = ECON_CURVE[ECON_CURVE.length - 1]
+  expect(allowanceNow(0, null, t, last[0], 55_000)).toBe(last[1])
+  expect(allowanceNow(0, null, t, 0, 0)).toBe(econRate(0))
+})
+
 test('applyAllowance: 넘은 몫은 world 50%, free 0', () => {
   expect(applyAllowance(1000, 400, 'world')).toEqual({ got: 700, allowance: 0 })
   expect(applyAllowance(1000, 400, 'free')).toEqual({ got: 400, allowance: 0 })
@@ -138,6 +149,10 @@ test('freeGold: 진행 배율·최소 한 판 시간·남은 한도', () => {
   expect(freeGold(-1, g, 0, 100, null)).toEqual({ asked: 0, got: 0 })
   expect(freeGold(Number.NaN, g, 0, 100, null)).toEqual({ asked: 0, got: 0 })
   expect(freeGold(7.5, undefined, 0, 100, null)).toEqual({ asked: 0, got: 0 })
+  // 금고 바닥: 분자만 max(곡선, 바닥), 분모 econRate(0)은 그대로
+  expect(freeGold(7.5, g, 0, 100_000, null, false, 55_000).asked).toBe(Math.floor((480 * 55_000) / econRate(0)))
+  expect(freeGold(7.5, g, last[0], 100_000, null, false, 55_000).asked).toBe(Math.floor((480 * last[1]) / econRate(0)))
+  expect(freeGold(7.5, g, 0, 100_000, null, false, 0).asked).toBe(480)
   // 부동소수: 0.62 × 921 = 571.02 → 571, 0.29 × 100 → 29
   expect(freeGold(921, { perPoint: 0.62, playCap: 2860, minPlaySec: 0 }, 0, 1e6, null).asked).toBe(571)
   expect(freeGold(100, { perPoint: 0.29, playCap: 99999, minPlaySec: 0 }, 0, 1e6, null).asked).toBe(29)

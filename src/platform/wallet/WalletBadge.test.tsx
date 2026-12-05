@@ -33,6 +33,13 @@ test('활동 한도를 알면 보조 줄 "남은 한도 3.2만 / 9만"', () => {
   expect(screen.getByText('남은 한도 3.2만 / 9만')).toBeTruthy()
 })
 
+test('남은 한도 미리 계산은 하루 충전량(금고 바닥)으로 충전한다', () => {
+  // 투자 0(곡선 8,180)이지만 금고 바닥으로 하루 충전량이 5.5만. 받은 지 반나절 → 0 + 2.75만
+  setWallet({ balance: 1000, today: {}, allowance: 0, allowanceMax: 165000, dailyCharge: 55000, econInvest: 0, econRate: 6.7, allowanceAt: Date.now() - 43_200_000, lastFreeAt: null })
+  render(<WalletBadge />)
+  expect(screen.getByText('남은 한도 2.7만 / 16.5만')).toBeTruthy()
+})
+
 test('활동 한도를 모르면 보조 줄이 없다', () => {
   setWallet({ balance: 1000, today: {} })
   render(<WalletBadge />)
