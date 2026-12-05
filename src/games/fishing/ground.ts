@@ -22,7 +22,8 @@ function baseGround(map: MapDef, tx: number, ty: number, tide: Tide = 'high'): G
   // 얼음은 눈 땅으로 친다(얼음판 가의 바위·갈대가 눈 위에 놓이게). 얼음 칸 자체는 drawTile이 따로 그린다
   if (kind === 'ice' || kind === 'snow' || kind === 'snowpine') return 'snow'
   if (WATER_GROUND.has(kind)) return 'water'
-  if (kind === 'sand' || kind === 'palm') return 'sand'
+  // 마을 등대 터·동상 받침대는 모래사장 위에 선다
+  if (kind === 'sand' || kind === 'palm' || kind === 'monument') return 'sand'
   if (kind === 'cave-floor' || kind === 'cave-mouth') return 'cave'
   return 'grass'
 }

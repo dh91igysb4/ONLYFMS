@@ -7,6 +7,7 @@
 import { FISH_ART } from './fishArt.ts'
 import { HALL_EXTERIOR, HALL_GALLERY, HALL_INTERIOR } from './hallArt.ts'
 import { FARM_ART } from './farmArt.ts'
+import { LIGHTHOUSE_ART } from './lighthouseArt.ts'
 
 export type Sprite = { w: number; h: number; rows: string[]; palette: Record<string, string> }
 
@@ -3570,6 +3571,24 @@ const MINE_DOOR_OPEN = sprite(MINE_PAL, [
   'mMMoWwWWkKKkkkkkkkkkkKKkWwWWoMMm',
   'KKKoWwWWkWKkWkkWkkWkkWKkWwWWoKKK',
 ])
+const DECO_MEMORIAL_LAMP = sprite({ ...DECO_PAL, q: '#f2a93b', C: '#fff1b8', v: '#d7503a' }, [
+  '................',
+  '.......vv.......',
+  '......vvvv......',
+  '.....MqCCqM.....',
+  '....MqCCCCqM....',
+  '....MqCCCCqM....',
+  '....MqCCCCqM....',
+  '.....MqCCqM.....',
+  '......vvvv......',
+  '.......MM.......',
+  '.......MM.......',
+  '.......MM.......',
+  '.......MM.......',
+  '.......MM.......',
+  '.......MM.......',
+  '.....oooooo.....',
+])
 const DECO_CRYSTAL_LAMP = sprite({ ...DECO_PAL, q: '#6fd9ec', C: '#e2fcff', v: '#9a78e0' }, [
   '................',
   '......MMMM......',
@@ -6234,6 +6253,7 @@ export const SPRITES: Record<string, Sprite> = {
   'deco-bench': DECO_BENCH,
   'deco-lamp': DECO_LAMP,
   'deco-crystalLamp': DECO_CRYSTAL_LAMP,
+  'deco-memorialLamp': DECO_MEMORIAL_LAMP,
   'deco-mailbox': DECO_MAILBOX,
   'deco-pot': DECO_POT,
   'deco-flag': DECO_FLAG,
@@ -6263,6 +6283,8 @@ export const SPRITES: Record<string, Sprite> = {
   ...FISH_ART,
   // 내 농장: 흙·작물 8종×4단계·표지판·출하함·창고(farmArt.ts)
   ...FARM_ART,
+  // 마을 금고: 등대 0~5단계·동상 받침대(lighthouseArt.ts)
+  ...LIGHTHOUSE_ART,
 }
 
 /** 안 잡은 물고기 실루엣 색(모양만). 중간 밝기라 모든 팔레트의 어두운·밝은 패널에서 대비 3:1 이상(sprites.test) */

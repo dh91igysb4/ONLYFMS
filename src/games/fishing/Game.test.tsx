@@ -30,6 +30,7 @@ import { teleportFee } from './teleport.ts'
 import type { AreaId } from './data.ts'
 import fishingCss from './fishing.css?raw'
 import { WALK_SPEED, type Player } from './walk.ts'
+import { resetWallet, setBalance } from '../../lib/walletStore.ts'
 
 const SPAWN = VILLAGE.spawn
 const PIER_END = pierEnd(VILLAGE)!
@@ -75,9 +76,25 @@ vi.mock('../../platform/world/presence.ts', async () => {
     },
   }
 })
+/** 마을 금고(플랫폼 vault_view·vault_donate). 기본은 못 불러옴(null) */
+const vaultGate = vi.hoisted(() => ({
+  view: null as unknown,
+  loads: 0,
+  /** 있으면 loadVault가 이 함수의 약속을 돌려준다(늦게 오는 응답 시험) */
+  load: null as null | (() => Promise<unknown>),
+  donate: (async () => ({ ok: false, error: 'network' })) as (n: number) => Promise<unknown>,
+}))
+vi.mock('../../platform/vault/api.ts', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('../../platform/vault/api.ts')>()
+  return {
+    ...orig,
+    loadVault: async () => { vaultGate.loads += 1; return vaultGate.load ? vaultGate.load() : vaultGate.view },
+    donate: (n: number) => vaultGate.donate(n),
+  }
+})
 /** 지갑 다시 읽기(my_wallet). 농장 판매 금액이 어긋나면 부른다 */
-const walletGate = vi.hoisted(() => ({ refresh: 0 }))
-vi.mock('../../platform/wallet/useWallet.ts', () => ({ refreshWallet: () => { walletGate.refresh += 1; return Promise.resolve() } }))
+const walletGate = vi.hoisted(() => ({ refresh: 0, onRefresh: null as null | (() => void) }))
+vi.mock('../../platform/wallet/useWallet.ts', () => ({ refreshWallet: () => { walletGate.refresh += 1; walletGate.onRefresh?.(); return Promise.resolve() } }))
 /** 기능 플래그 farm(운영 값은 꺼짐). 농장 화면 시험에서만 켠다 */
 const farmGate = vi.hoisted(() => ({ on: false }))
 vi.mock('./research.ts', async (importOriginal) => {
@@ -4365,5 +4382,180 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     await flush()
     expect((calls('farmSell')[0] as { payload: unknown }).payload).toEqual({ type: 'farmSell', items: { radish: 10, wheat: 2 }, seen })
     expect(screen.getByText(`${seen.toLocaleString('ko-KR')} JWD를 받았어요`)).toBeInTheDocument()
+  })
+})
+
+describe('마을 금고(등대 앞)', () => {
+  const VAULT_AT: At = { pos: tileCenter(7, 25), facing: 'up' }
+  const VAULT = {
+    total: 1_240_000, stage: 1, floor: 15_000, next: { stage: 2, need: 1_800_000, left: 560_000 }, me: { gift: 60_000, auto: 9_000 },
+    ranks: [{ handle: '가', gift: 410_000, auto: 90_000, avatar: 'o1' }], top: { handle: '가', sum: 500_000, avatar: 'o1' },
+    stages: [{ stage: 1, doneAt: '2026-12-20T00:00:00Z', closer: '가', names: [{ handle: '가', gift: 410_000, auto: 90_000 }] }],
+  }
+  beforeEach(() => {
+    vaultGate.view = VAULT
+    vaultGate.loads = 0
+    walletGate.refresh = 0
+  })
+  afterEach(() => {
+    vaultGate.view = null
+    vaultGate.donate = async () => ({ ok: false, error: 'network' })
+    walletGate.onRefresh = null
+    resetWallet()
+  })
+  const lastVault = () => vi.mocked(drawWorld).mock.calls.at(-1)?.[1].vault
+  async function openVault(view = makeView()) {
+    stubTouch()
+    await mount(view, VAULT_AT)
+    expect(actionButton()).toHaveTextContent('살펴보기')
+    press()
+    release()
+    await flush()
+    await advance(300)
+  }
+
+  test('화면에 들어오면 금고를 읽고 마을 장면에 등대 단계·1위를 넘긴다', async () => {
+    await mount(makeView(), VAULT_AT)
+    await advance(50)
+    expect(vaultGate.loads).toBeGreaterThanOrEqual(1)
+    expect(lastVault()).toEqual({ stage: 1, top: { handle: '가', avatar: 'o1' } })
+  })
+
+  test('금고를 못 받으면 장면에 넘기지 않고(0단계·빈 받침대) 창은 다시 시도', async () => {
+    vaultGate.view = null
+    await openVault()
+    expect(lastVault()).toBeUndefined()
+    const panel = screen.getByRole('region', { name: '마을 금고' })
+    expect(panel).toHaveTextContent('금고를 불러오지 못했어요')
+    const before = vaultGate.loads
+    vaultGate.view = VAULT
+    fireEvent.click(within(panel).getByRole('button', { name: '다시 시도' }))
+    await flush()
+    expect(vaultGate.loads).toBe(before + 1)
+    expect(screen.getByText('마을 등대 — 1단계')).toBeInTheDocument()
+  })
+
+  test('등대 앞 행동으로 창을 열고, 기부하면 잔액·지갑·금고를 다시 맞춘다', async () => {
+    const asked: number[] = []
+    vaultGate.donate = async (n) => {
+      asked.push(n)
+      return { ok: true, view: { ...VAULT, total: VAULT.total + n, me: { gift: 62_000, auto: 9_000 }, top: { ...VAULT.top, avatar: null }, ranks: [{ ...VAULT.ranks[0], avatar: null }] }, balance: 1234 - n }
+    }
+    await openVault(makeView({ gold: 1234 }))
+    expect(screen.getByText('마을 등대 — 1단계')).toBeInTheDocument()
+    const loads = vaultGate.loads
+    // 기부 뒤 다시 읽기가 실패해도 기부 응답 값(캐릭터는 앞서 받은 값으로 채움)이 남는다
+    vaultGate.view = null
+    fireEvent.change(screen.getByRole('spinbutton', { name: '기부 금액' }), { target: { value: '1000' } })
+    fireEvent.click(screen.getByRole('button', { name: '기부하기' }))
+    fireEvent.click(screen.getByRole('button', { name: '기부' }))
+    await flush()
+    await flush()
+    expect(asked).toEqual([1000])
+    expect(screen.getByText('1,000 JWD를 기부했어요')).toBeInTheDocument()
+    expect(screen.getByText('234 JWD')).toBeInTheDocument()
+    expect(walletGate.refresh).toBe(1)
+    expect(vaultGate.loads).toBe(loads + 1)
+    expect(screen.getByText('금고 1,241,000 JWD')).toBeInTheDocument()
+    await advance(50)
+    expect(lastVault()?.top).toEqual({ handle: '가', avatar: 'o1' })
+  })
+
+  test('기부 거절은 오류 문구로 알리고 잔액을 바꾸지 않는다', async () => {
+    vaultGate.donate = async () => ({ ok: false, error: 'not_enough_gold' })
+    await openVault(makeView({ gold: 5000 }))
+    fireEvent.change(screen.getByRole('spinbutton', { name: '기부 금액' }), { target: { value: '2000' } })
+    fireEvent.click(screen.getByRole('button', { name: '기부하기' }))
+    fireEvent.click(screen.getByRole('button', { name: '기부' }))
+    await flush()
+    await flush()
+    expect(screen.getByRole('alert')).toHaveTextContent('JWD가 부족해요')
+    expect(screen.getByText('5,000 JWD')).toBeInTheDocument()
+    expect(walletGate.refresh).toBe(0)
+  })
+})
+
+describe('마을 금고 — 결과를 모르는 기부 실패', () => {
+  const VAULT_AT: At = { pos: tileCenter(7, 25), facing: 'up' }
+  const VAULT = {
+    total: 1_240_000, stage: 1, floor: 15_000, next: { stage: 2, need: 1_800_000, left: 560_000 }, me: { gift: 60_000, auto: 9_000 },
+    ranks: [], top: null, stages: [],
+  }
+  afterEach(() => {
+    vaultGate.view = null
+    vaultGate.donate = async () => ({ ok: false, error: 'network' })
+    vaultGate.load = null
+    walletGate.onRefresh = null
+    resetWallet()
+  })
+  test('기부 전에 나간 금고 읽기가 기부 뒤에 늦게 와도 새 값을 덮지 않는다', async () => {
+    let late: (v: unknown) => void = () => {}
+    vaultGate.load = () => new Promise((res) => { late = res })
+    vaultGate.donate = async (n) => ({ ok: true, view: { ...VAULT, total: VAULT.total + n }, balance: 5000 - n })
+    stubTouch()
+    await mount(makeView({ gold: 5000 }), VAULT_AT)
+    const firstLoad = late
+    // 첫 읽기가 아직 안 끝났다: 창을 열면 불러오는 중. 응답 전에 기부 화면을 쓰려고 기부 응답 값을 먼저 받는다
+    press()
+    release()
+    await flush()
+    await advance(300)
+    expect(screen.getByText('금고를 불러오는 중이에요')).toBeInTheDocument()
+    firstLoad(null)
+    await flush()
+    // 다시 시도: 이번 읽기도 늦게 온다
+    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    const secondLoad = late
+    await flush()
+    expect(screen.getByText('금고를 불러오는 중이에요')).toBeInTheDocument()
+    secondLoad(VAULT)
+    await flush()
+    // 새 읽기 하나를 띄워 두고(늦게 옴) 기부한다
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+    press()
+    release()
+    await flush()
+    await advance(300)
+    const staleLoad = late
+    vaultGate.load = null
+    vaultGate.view = null
+    fireEvent.change(screen.getByRole('spinbutton', { name: '기부 금액' }), { target: { value: '2000' } })
+    fireEvent.click(screen.getByRole('button', { name: '기부하기' }))
+    fireEvent.click(screen.getByRole('button', { name: '기부' }))
+    await flush()
+    await flush()
+    expect(screen.getByText('금고 1,242,000 JWD')).toBeInTheDocument()
+    await act(async () => { staleLoad(VAULT) })
+    expect(screen.getByText('금고 1,242,000 JWD')).toBeInTheDocument()
+  })
+  test('network 실패면 지갑·금고를 다시 읽어 잔액을 맞추고, 다시 시도 대신 잔액을 확인하라고 한다', async () => {
+    vaultGate.view = VAULT
+    vaultGate.loads = 0
+    walletGate.refresh = 0
+    vaultGate.donate = async () => ({ ok: false, error: 'network' })
+    stubTouch()
+    await mount(makeView({ gold: 5000 }), VAULT_AT)
+    press()
+    release()
+    await flush()
+    await advance(300)
+    // 서버에서는 이미 빠졌다: 다시 읽으면 3,000과 늘어난 금고
+    walletGate.onRefresh = () => setBalance(3000)
+    vaultGate.view = { ...VAULT, total: VAULT.total + 2000, me: { gift: 62_000, auto: 9_000 } }
+    const loads = vaultGate.loads
+    fireEvent.change(screen.getByRole('spinbutton', { name: '기부 금액' }), { target: { value: '2000' } })
+    fireEvent.click(screen.getByRole('button', { name: '기부하기' }))
+    fireEvent.click(screen.getByRole('button', { name: '기부' }))
+    await flush()
+    await flush()
+    await flush()
+    expect(walletGate.refresh).toBe(1)
+    expect(vaultGate.loads).toBe(loads + 1)
+    expect(screen.getByRole('alert')).toHaveTextContent('확인 중이에요. 잔액을 확인해 주세요')
+    expect(screen.queryByText('다시 시도해 주세요')).not.toBeInTheDocument()
+    expect(screen.getByText('3,000 JWD')).toBeInTheDocument()
+    expect(screen.getByText('금고 1,242,000 JWD')).toBeInTheDocument()
+    // 금액 입력은 그대로 남는다(성공한 기부가 아니다)
+    expect(screen.getByRole('spinbutton', { name: '기부 금액' })).toHaveValue(2000)
   })
 })

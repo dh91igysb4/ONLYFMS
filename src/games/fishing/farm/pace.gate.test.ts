@@ -24,6 +24,9 @@
 // 철광석 바위 1개로 다시 재기(2026-12-05, 로직 v38: 철광석 바위는 곡괭이 단계와 상관없이 1개. 다른 수치 조정 없음). 위 표와 같은 값이 나온다:
 // 병행 주 5회 신규·기존 100%, 훈제기 신규 43~44·기존 32~38, 철 막힘 신규 241 → 0·기존 0 → 0, 광산 연 날·깊이 그대로(20층).
 // 90일 끝 철 재고(시드 20개 최소~최대, 병행 주 5회): 신규 422~424, 기존 544~558. 광산 철이 하루 최대 18개로 줄었어도 막히지 않는다.
+//
+// 마을 금고 바닥 기록(2026-12-05, 게이트 아님, 설계 2026-12-05-village-vault-design.md §5): 바닥 0 → 55,000(5단계)에서
+// 신규 병행 주 5회 농장 60일 완성 100% → 100%, 마지막 시설(훈제기) 중앙값 43일 → 43일 (바닥은 충전량이 낮은 초반만 올린다).
 import { describe, expect, it } from 'vitest'
 import { FACILITIES, type FacilityId } from './data.ts'
 import { simulateFarm, type FarmSimOptions, type FarmSimResult } from './farmSim.ts'
@@ -94,5 +97,19 @@ describe('농장 진행 속도 (설계 §7)', () => {
       console.log(id, { withMine, without })
       expect(withMine).toBeLessThanOrEqual(without)
     }
+  }, 600_000)
+
+  it('기록: 금고 바닥 55,000에서 신규 병행 주 5회(게이트 아님)', () => {
+    const s = SCENARIOS.find((x) => x.id === 'new-mixed-5')!
+    const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)]
+    const run = (floor: number) => {
+      const fbs = SEEDS.map((seed) => simulateFarm({ ...s, seed, days: DAYS, floor }).firstBuilt)
+      const last = fbs.map((fb) => Math.max(...FACILITIES.map((f) => fb[f.id] ?? Infinity)))
+      return { medianDay: median(last), reach: fbs.filter((fb) => allBy(fb, TARGET_DAY)).length / SEEDS.length }
+    }
+    const base = run(0), floored = run(55_000)
+    console.log({ base, floored })
+    expect(floored.medianDay).toBeLessThanOrEqual(base.medianDay) // 바닥은 진행을 늦추지 않는다
+    expect(floored.reach).toBeGreaterThanOrEqual(base.reach)
   }, 600_000)
 })

@@ -327,7 +327,7 @@ type Played = { state: WS; result?: unknown; gold?: number; rewardGold?: number 
 const fresh = (over: Partial<WS> = {}): WS => {
   return { ...logic.init(), achv: DONE_ACHV, ...over }
 }
-function play(s: WS, action: Action | unknown, c: { now: number; rng: () => number; gold?: number }): Played {
+function play(s: WS, action: Action | unknown, c: { now: number; rng: () => number; gold?: number; donated?: number }): Played {
   const { gold: inState, ...state } = s
   const gold = inState ?? c.gold ?? 0
   const r = logic.apply(state as State, action as Action, { ...c, gold })
@@ -423,7 +423,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(38)
+    expect(logic.version).toBe(39)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -2278,7 +2278,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(38)
+    expect(logic.version).toBe(39)
   })
 })
 
@@ -2617,6 +2617,25 @@ describe('내 섬 D단계 바깥 꾸미기 (v25, 설계 2026-11-26-my-isle-d §4
     expect(err(play(fresh({ gold: 1e6, isle: isle() }), { type: 'makeDeco', id: 'flowers', price: 1 }, ctx()))).toBe('price_changed')
     expect(err(play(fresh({ gold: 1e6, isle: isle({ decoBox: { flowers: 99 } }) }), { type: 'makeDeco', id: 'flowers', price: 200 }, ctx()))).toBe('deco_full')
   })
+  it('기념 등불은 기부 10만부터 만든다(재료·골드 차감)', () => {
+    const mats = { wood: 2, stone: 2, iron: 1, crystal: 0, goldOre: 0 }
+    const s = fresh({ gold: 3000, isle: isle({ mats }) })
+    const a = { type: 'makeDeco', id: 'memorialLamp', price: 3000 } as const
+    expect(err(play(s, a, { ...ctx(), donated: 99_999 }))).toBe('need_vault_gift')
+    expect(err(play(s, a, ctx()))).toBe('need_vault_gift')
+    const r = ok(play(s, a, { ...ctx(), donated: 100_000 }))
+    expect(r.state.isle!.decoBox).toEqual({ memorialLamp: 1 })
+    expect(r.state.isle!.mats).toMatchObject({ wood: 0, stone: 0, iron: 0 })
+    expect(r.state.gold).toBe(0)
+  })
+  it('후원자 조끼는 기부 50만을 넘기는 행동에서 옷장에 들어오고 migrate 뒤에도 남는다', () => {
+    const s = fresh({})
+    const a = { type: 'setTitle', id: null } as const
+    expect(ok(play(s, a, ctx())).state.wardrobe).not.toContain('top:patron-vest')
+    const r = ok(play(s, a, { ...ctx(), donated: 500_000 }))
+    expect(r.state.wardrobe).toContain('top:patron-vest')
+    expect(logic.migrate(JSON.parse(JSON.stringify(r.state)), logic.version).wardrobe).toContain('top:patron-vest')
+  })
   it('decorate·undecorate: 보관함 ↔ 섬, 규칙은 canDecorate', () => {
     const s0 = fresh({ isle: isle({ decoBox: { bench: 1 } }) })
     const r = ok(play(s0, { type: 'decorate', id: 'bench', ...spot }, ctx()))
@@ -2766,6 +2785,14 @@ describe('광산 철광석 1개 (v38)', () => {
   it('v37 세이브는 그대로 옮겨진다', () => {
     const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
     expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
-    expect(logic.version).toBe(38)
+    expect(logic.version).toBe(39)
+  })
+})
+
+describe('마을 금고 후원 (v39)', () => {
+  it('v38 세이브는 그대로 옮겨진다', () => {
+    const raw = logic.init()
+    expect(logic.migrate(structuredClone(raw), 38)).toEqual(raw)
+    expect(logic.version).toBe(39)
   })
 })

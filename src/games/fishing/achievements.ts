@@ -3,6 +3,7 @@
 import { AREAS, BAGS, RODS, SHOES, SPECIES, TACKLES } from './data.ts'
 import { THEMES, THEME_PARTS } from './gallery.ts'
 import { ownedFacilities } from './facility.ts'
+import { isPatronTitle, patronTitleText } from './patron.ts'
 import type { State } from './logic.ts'
 
 export type AchvCat = 'collect' | 'skill' | 'record' | 'explore' | 'economy' | 'isle' | 'gallery' | 'daily' | 'hidden'
@@ -167,10 +168,11 @@ export function achvScore(a: Achv): { score: number; count: number } {
 
 /** 칭호를 가졌는가(그 업적 마지막 단계) */
 export const hasTitle = (a: Achv, id: string): boolean => {
+  if (isPatronTitle(id)) return false // 후원 칭호는 업적이 아니라 기부 누계가 정한다(setTitle이 ctx.donated로 검사)
   const d = ACHIEVEMENTS.find((x) => x.id === id)
   return !!d && (a.tiers[id] ?? 0) >= d.tiers.length
 }
-export const titleText = (id: string | null): string | null => (id ? ACHIEVEMENTS.find((x) => x.id === id)?.title ?? null : null)
+export const titleText = (id: string | null): string | null => (id ? ACHIEVEMENTS.find((x) => x.id === id)?.title ?? patronTitleText(id) : null)
 
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
 /** 세이브에서 읽기: 알려진 업적 id·단계 범위만, 칭호는 가진 것만 */
@@ -182,7 +184,8 @@ export function migrateAchv(raw: unknown): Achv {
     if (typeof v === 'number' && Number.isInteger(v) && v > 0) tiers[d.id] = Math.min(v, d.tiers.length)
   }
   const a: Achv = { tiers, title: null }
-  return typeof raw.title === 'string' && hasTitle(a, raw.title) ? { ...a, title: raw.title } : a
+  // 후원 칭호는 기부가 줄지 않으므로 저장된 값을 그대로 둔다
+  return typeof raw.title === 'string' && (hasTitle(a, raw.title) || isPatronTitle(raw.title)) ? { ...a, title: raw.title } : a
 }
 
 /** 모든 단계를 받은 업적 상태(시험에서 업적 골드를 빼고 보고 싶을 때) */

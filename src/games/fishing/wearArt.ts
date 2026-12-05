@@ -57,6 +57,7 @@ export const TOP_ART: Readonly<Record<string, TopArt | null>> = {
   suit: { body: '#26262e', shade: '#18181e', zip: WHITE },
   'gold-robe': { body: '#e7b93e', shade: '#b98a22', pattern: 'check', alt: ['#f6dd7a', '#d1a73a'], zip: '#8a5a12' },
   'lava-suit': { body: '#e8622a', shade: '#b2441a', zip: '#ffd23f', sleeve: ['#2e2428', '#1c1518'] },
+  'patron-vest': { body: '#2f4f8f', shade: '#223a6b', zip: '#f2c94c', sleeve: [WHITE, WHITE_SH] },
   'moss-vest': { body: '#4f7a3a', shade: '#3a5c2a', zip: '#2f4a22', sleeve: ['#c9b48a', '#a8946c'] },
 }
 
