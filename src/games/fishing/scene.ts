@@ -1329,6 +1329,13 @@ function pushVault(ctx: CanvasRenderingContext2D, s: WorldScene, tall: { key: nu
   tall.push({ key: (STATUE_TILE.ty + 1) * TILE, draw: () => drawStatue(ctx, top) })
 }
 
+/** 동상 캐릭터 그림. 1위의 캐릭터 문자열이 바뀔 때만 다시 푼다(매 프레임 decodeOutfit을 피한다) */
+let statueFigure: { avatar: string; sprite: Sprite | undefined } | null = null
+function statueSprite(avatar: string): Sprite | undefined {
+  if (statueFigure?.avatar !== avatar) statueFigure = { avatar, sprite: playerSprites(decodeOutfit(avatar))['player-idle-down'] }
+  return statueFigure.sprite
+}
+
 /** 받침대(칸 아래 끝에 맞춤), 그 위 1위 캐릭터(프로필 캐릭터 값을 친구 캐릭터와 같은 합성으로), 앞 명판에 이름 */
 function drawStatue(ctx: CanvasRenderingContext2D, top: SceneVault['top']): void {
   const x = STATUE_TILE.tx * TILE
@@ -1338,7 +1345,7 @@ function drawStatue(ctx: CanvasRenderingContext2D, top: SceneVault['top']): void
   drawSprite(ctx, 'statue-plinth', x, py, 1)
   if (!top) return
   if (top.avatar !== null) {
-    const figure = playerSprites(decodeOutfit(top.avatar))['player-idle-down']
+    const figure = statueSprite(top.avatar)
     // 그림 맨 아래 줄(장화 밑)이 받침대 윗면에 닿는다
     if (figure) drawSpriteData(ctx, figure, x + (TILE - PLAYER_W) / 2, py + PLINTH_TOP + 1 - PLAYER_H, 1)
   }

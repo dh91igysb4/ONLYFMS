@@ -814,7 +814,7 @@ DB 변경 없음.
 ## 금고 배포 (마을 금고, `feat/vault-1-db` → `feat/vault-2-village`, 2026-12-05)
 설계 `docs/superpowers/specs/2026-12-05-village-vault-design.md`. PR이 둘이다: ①은 DB·`world` 함수·플랫폼 금고 계층, ②는 낚시 화면(등대·패널·동상)과 `logic.version` 39. 순서를 지킨다.
 
-- [ ] 1. `npx supabase@2 db push --linked --dry-run`으로 ①의 마이그레이션 네 개만 순서대로 나오는지 본 뒤(`--include-all` 금지) `db push --linked`
+- [ ] 1. `npx supabase@2 db push --linked --dry-run`으로 ①의 마이그레이션 세 개(`20261204183150_vault_stages`·`20261204183732_village_vault`·`20261204190000_vault_rpc`)만 순서대로 나오는지 본 뒤(`--include-all` 금지) `db push --linked`
 - [ ] 2. ①의 브랜치에서 `npx supabase@2 functions deploy world --no-verify-jwt` (`_econ_rate_of`·`_vault_add`가 DB에 있어야 하므로 `db push` 뒤)
 - [ ] 3. ①을 main에 머지(Vercel)
 - [ ] 4. ②의 브랜치에서 `npx supabase@2 functions deploy world --no-verify-jwt` (낚시 v39, `ctx.donated`·칭호·후원자 보상)
