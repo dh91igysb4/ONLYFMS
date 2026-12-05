@@ -8,9 +8,9 @@ import { parseCsv } from './wikidata.ts'
 const TODAY = '2026-11-05'
 const NATIONS = new Map([['ENG1', 'Q21'], ['ENG2', 'Q21'], ['ITA', 'Q38'], ['KOR', 'Q884'], ['KSA', 'Q851'], ['COL', 'Q739'], ['ARG', 'Q414']])
 
-function sp(team: string, start: string, end = '', loan = false): SpellInput {
+function sp(team: string, start: string, end = '', loan = false, apps?: number): SpellInput {
   const precision = /^\d{4}$/.test(start) || /^\d{4}$/.test(end) ? 'year' : 'day'
-  return { player_id: 'P', team_id: team, start_date: start, end_date: end, date_precision: precision, loan: String(loan) }
+  return { player_id: 'P', team_id: team, start_date: start, end_date: end, date_precision: precision, loan: String(loan), ...(apps === undefined ? {} : { apps: String(apps) }) }
 }
 const derive = (spells: SpellInput[]) => deriveMemberships(spells, NATIONS, { from: 2012, to: 2026, today: TODAY })
 const teamsIn = (rows: Membership[], season: number) => rows.filter((r) => r.season === String(season)).map((r) => r.team_id).sort()
@@ -48,6 +48,47 @@ describe('시즌 소속', () => {
     const r = derive([sp('ENG1', '2021-08-12'), sp('ITA', '2023-08-29', '2024-06-30', true)])
     expect(teamsIn(r, 2023)).toEqual(['ITA'])
     expect(teamsIn(r, 2024)).toEqual(['ENG1'])
+  })
+
+  it('출전 기록이 있는 원 소속을 연도 단위 임대가 통째로 덮으면 출전한 임대만 뺀다 (요보형)', () => {
+    const r = derive([sp('ITA', '2013', '2015', false, 23), sp('ENG2', '2013', '2014', true, 0), sp('ENG1', '2014', '2015', true, 24)])
+    expect(teamsIn(r, 2013)).toEqual(['ENG2', 'ITA'])
+    expect(teamsIn(r, 2014)).toEqual(['ENG1'])
+  })
+
+  it('원 소속·임대 모두 출전 기록이 있는데 통째로 덮이면 원 소속은 시작 해 1~6월 반 시즌 (자카리아형)', () => {
+    const r = derive([sp('ITA', '2013', '2014', false, 11), sp('ENG1', '2013', '2014', true, 7)])
+    expect(teamsIn(r, 2012)).toEqual(['ITA'])
+    expect(teamsIn(r, 2013)).toEqual(['ENG1'])
+    expect(r.every((m) => m.estimated === 'true')).toBe(true)
+    // 일 단위 임대가 개막 이적시장 안에 시작해 남은 조각이 시즌 소속이 못 되는 경우(콰드라도 첼시형)
+    const c = derive([sp('ENG1', '2015', '2017', false, 13), sp('ITA', '2015-08-25', '2017-06-30', true, 58)])
+    expect(teamsIn(c, 2014)).toEqual(['ENG1'])
+    expect(teamsIn(c, 2015)).toEqual(['ITA'])
+  })
+
+  it('출전 기록이 있는 경력이 통째로 개막 이적시장 안이면 그 시즌 소속 (기우 선덜랜드형)', () => {
+    const r = derive([sp('ENG1', '2024-07-01'), sp('ENG2', '2025-08-06', '2025-09-01', true, 2), sp('ITA', '2025-09-01', '2026-06-30', true, 10)])
+    expect(teamsIn(r, 2025)).toEqual(['ENG2', 'ITA'])
+    // 출전 기록이 없으면 지금처럼 빠진다
+    const n = derive([sp('ENG1', '2024-07-01'), sp('ENG2', '2025-08-06', '2025-09-01', true), sp('ITA', '2025-09-01', '2026-06-30', true, 10)])
+    expect(teamsIn(n, 2025)).toEqual(['ITA'])
+    // 같은 시즌 다른 팀 임대에 덮였다가 되살린 경우도 같다(사무 그라나다 2023-07-01~08-21, 알라베스 임대 2023–24)
+    const g = derive([sp('ENG2', '2023-07-01', '2023-08-21', false, 1), sp('ENG1', '2023', '2024'), sp('ITA', '2023', '2024', true, 34)])
+    expect(teamsIn(g, 2023)).toEqual(['ENG2', 'ITA'])
+    // 긴 경력이 개막 이적시장 안에 끝난 건(마흐레즈형) 출전 기록이 있어도 그 시즌 소속이 아님
+    expect(teamsIn(derive([sp('ENG1', '2018-07-10', '2023-07-28', false, 236), sp('KSA', '2023-07-28')]), 2023)).toEqual(['KSA'])
+  })
+
+  it('달력 전환 해의 한 해짜리 경력은 새 가을–봄 첫 시즌 (러시아 2011형)', () => {
+    const nations = new Map([['RUS', 'Q159']])
+    const r = deriveMemberships([sp('RUS', '2011', '2011', true, 9)], nations, { from: 2009, to: 2013, today: TODAY })
+    expect(r.map((m) => m.season)).toEqual(['2011'])
+  })
+
+  it('출전 기록이 없거나 모르는 원 소속은 임대에 덮이면 그대로 빠진다 (키엘리니 로마형)', () => {
+    expect(teamsIn(derive([sp('ITA', '2013', '2014', false, 0), sp('ENG2', '2013', '2014', true, 0)]), 2013)).toEqual(['ENG2'])
+    expect(teamsIn(derive([sp('ITA', '2013', '2014'), sp('ENG2', '2013', '2014', true)]), 2013)).toEqual(['ENG2'])
   })
 
   it('겨울 임대는 두 팀 모두, 오래 머문 팀이 primary', () => {
