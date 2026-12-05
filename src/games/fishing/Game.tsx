@@ -43,7 +43,7 @@ import { HALL_ELEVATOR_ENTRY } from './maps/hall.ts'
 import { PREVIEW_ISLE_KEY, fishSellPrice, kstDay, teleporterOpen, type Action, type DiscardAt, type Fish, type PendingView, type View } from './logic.ts'
 import { barParams, barResult, gaugeAt, initBar, stepBar, type Bar, type BarParams } from './minigame.ts'
 import { conditionsAt, nextTideChange, tideAt, type Conditions } from './clock.ts'
-import { drawWorld, releaseSceneCache, SCENE_H, SCENE_W, type Phase, type ScenePeer } from './scene.ts'
+import { drawWorld, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type ScenePeer } from './scene.ts'
 import { spriteDataUrl } from './sprites.ts'
 import {
   addHole, castTarget, interactionAt, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileOf,
@@ -1798,6 +1798,14 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         out.push({ pos: { x: o.x, y: o.y }, facing: o.facing, moving: o.moving, walkMs: o.moving ? t : 0, act: o.act, outfit, holding })
         tags.push(tagFor(o.id, o.handle, o.x, o.y, show, o.tag))
       }
+    }
+    // 후원자 동상 명판: 캔버스 글꼴로는 한글이 깨지므로 친구 이름표와 같은 HTML 글자로 받침대 아래에 띄운다
+    const statueTop = rt.map.id === 'village' && !rt.trans ? vaultRef.current?.top ?? null : null
+    if (statueTop && statueTop.handle !== '') {
+      const at = statuePlateAt()
+      const x = (at.x - Math.round(camera.x)) * fit.scale
+      const y = (at.y - Math.round(camera.y)) * fit.scale
+      tags.push({ id: 'vault-statue', handle: statueTop.handle, x, y, visible: x >= 0 && x <= fit.w * fit.scale && y >= 0 && y <= fit.h * fit.scale, plate: true })
     }
     if (tagsRef.current) syncTags(tagsRef.current, tags)
     return out

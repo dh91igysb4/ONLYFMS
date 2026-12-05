@@ -2,7 +2,7 @@
 // 좌표: 월드 픽셀(맵 왼쪽 위 = 0,0), 화면 = 월드 - camera. 캐릭터 pos는 발 중앙.
 // 캔버스는 CSS로 정수 배 확대하고 image-rendering: pixelated, ctx.imageSmoothingEnabled = false.
 // 그리기는 fillRect만 쓴다(정적 레이어 캐시를 화면에 옮길 때만 drawImage). HUD 시계 글자도 픽셀 숫자 스프라이트다.
-// 예외 하나: 마을 후원자 동상 명판의 이름(사람마다 달라 스프라이트로 못 만든다)은 픽셀 글꼴 fillText로 쓴다.
+// 마을 후원자 동상 명판의 이름은 캔버스에 쓰지 않고 친구 이름표처럼 HTML 글자로 띄운다(Game.tsx, statuePlateAt).
 // 캔버스 내부 색은 theme 토큰 규칙의 승인된 예외(설계 §5)다.
 import { STATUE_TILE, VAULT_TILES } from './maps/village.ts'
 import { LIGHTHOUSE_STAGES, PLINTH_TOP } from './lighthouseArt.ts'
@@ -1305,14 +1305,8 @@ function drawTeleporter(ctx: CanvasRenderingContext2D, s: WorldScene, r: Rect, k
   if (s.teleporterOn) drawSprite(ctx, `teleporter-glow-${k}`, x, y, 1)
 }
 
-const STATUE_C = { plate: '#4a2e1a', plateEdge: '#1a0f08', ink: '#fff3d0' }
-const PLATE_FONT = "11px Galmuri11, 'Pretendard Variable', sans-serif"
-/** 명판 폭(px): 글자 수로 어림한다(넓은 글자 11, 좁은 글자 6) — measureText 없이 정수로 */
-function plateWidth(text: string): number {
-  let w = 6
-  for (const ch of text) w += (ch.codePointAt(0) ?? 0) >= 0x1100 ? 11 : 6
-  return Math.min(48, Math.max(16, w))
-}
+/** 동상 명판(HTML 이름표)의 기준점: 받침대 칸 아래 가운데(월드 px). 명판은 여기서 아래로 붙는다 */
+export const statuePlateAt = (): Vec => ({ x: STATUE_TILE.tx * TILE + TILE / 2, y: (STATUE_TILE.ty + 1) * TILE })
 
 /** 등대와 동상을 깊이 목록에 넣는다(마을 맵 전용, 그림은 lighthouseArt.ts) */
 function pushVault(ctx: CanvasRenderingContext2D, s: WorldScene, tall: { key: number; draw: () => void }[], tx0: number, ty0: number, tx1: number, ty1: number): void {
@@ -1336,7 +1330,7 @@ function statueSprite(avatar: string): Sprite | undefined {
   return statueFigure.sprite
 }
 
-/** 받침대(칸 아래 끝에 맞춤), 그 위 1위 캐릭터(프로필 캐릭터 값을 친구 캐릭터와 같은 합성으로), 앞 명판에 이름 */
+/** 받침대(칸 아래 끝에 맞춤)와 그 위 1위 캐릭터(프로필 캐릭터 값을 친구 캐릭터와 같은 합성으로). 이름은 HTML 명판(statuePlateAt) */
 function drawStatue(ctx: CanvasRenderingContext2D, top: SceneVault['top']): void {
   const x = STATUE_TILE.tx * TILE
   const y0 = STATUE_TILE.ty * TILE
@@ -1349,19 +1343,6 @@ function drawStatue(ctx: CanvasRenderingContext2D, top: SceneVault['top']): void
     // 그림 맨 아래 줄(장화 밑)이 받침대 윗면에 닿는다
     if (figure) drawSpriteData(ctx, figure, x + (TILE - PLAYER_W) / 2, py + PLINTH_TOP + 1 - PLAYER_H, 1)
   }
-  if (top.handle === '') return
-  const cx = x + TILE / 2
-  const w = plateWidth(top.handle)
-  const left = cx - Math.floor(w / 2)
-  rect(ctx, left, y0 + 1, w, 13, STATUE_C.plateEdge)
-  rect(ctx, left + 1, y0 + 2, w - 2, 11, STATUE_C.plate)
-  ctx.save()
-  ctx.font = PLATE_FONT
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'top'
-  ctx.fillStyle = STATUE_C.ink
-  ctx.fillText(top.handle, cx, y0 + 2, w - 4)
-  ctx.restore()
 }
 
 /** 월드 좌표로 그리는 움직이는 것들 */

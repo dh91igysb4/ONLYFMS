@@ -15,6 +15,14 @@ describe('syncTags', () => {
     expect(s[1].style.transform).toBe('translate(30px, 40px)')
   })
 
+  test('동상 명판은 data-kind="plate", 빠지면 표시도 없앤다', () => {
+    const c = document.createElement('div')
+    syncTags(c, [{ ...tag('s', '가'), plate: true }])
+    expect(spans(c)[0].dataset.kind).toBe('plate')
+    syncTags(c, [tag('s', '가')])
+    expect(spans(c)[0].dataset.kind).toBeUndefined()
+  })
+
   test('목록에서 빠진 사람의 span은 지운다', () => {
     const c = document.createElement('div')
     syncTags(c, [tag('a', 'kane'), tag('b', 'son')])
