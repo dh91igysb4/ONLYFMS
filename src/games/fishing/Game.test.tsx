@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { availableHeight, canvasScale, fitScene, Game, hudTopFor, TOUCH_HINT_BAND } from './Game.tsx'
+import { availableHeight, canvasScale, fitFullscreen, fitScene, Game, hudTopFor, TOUCH_HINT_BAND } from './Game.tsx'
 import { ApiError, world, worldPlayers, worldVisit } from '../../lib/api.ts'
 import { drawWorld, releaseSceneCache } from './scene.ts'
 import { releaseMinimapCache } from './minimap.ts'
@@ -872,7 +872,7 @@ describe('fishing Game', () => {
       await mount()
       expect((canvas() as HTMLCanvasElement).height).toBe(280) // 보통: 남은 높이 560
       fireEvent.click(screen.getByRole('button', { name: '전체화면' }))
-      const fit = fitScene(390, 700)
+      const fit = fitFullscreen(390, 700)
       expect(fit).toEqual({ scale: 2, w: 195, h: 350 })
       const c = canvas() as HTMLCanvasElement
       expect([c.width, c.height]).toEqual([fit.w, fit.h])
@@ -1794,6 +1794,36 @@ describe('fitScene', () => {
     expect(fitScene(0, 0)).toEqual({ scale: 1, w: 160, h: 240 })
     expect(fitScene(NaN, -5)).toEqual({ scale: 1, w: 160, h: 240 })
     expect(fitScene(Infinity, 600)).toEqual({ scale: 1, w: 160, h: 480 })
+  })
+})
+
+describe('fitFullscreen', () => {
+  const covers = (w: number, h: number) => {
+    const f = fitFullscreen(w, h)
+    expect(f.w * f.scale).toBeGreaterThanOrEqual(w)
+    expect(f.h * f.scale).toBeGreaterThanOrEqual(h)
+    // 넘치는 몫은 배율보다 작다(가장자리 몇 px만 잘린다)
+    expect(f.w * f.scale - w).toBeLessThan(f.scale)
+    expect(f.h * f.scale - h).toBeLessThan(f.scale)
+    return f
+  }
+
+  test('PC 모니터: 4배 상한에 묶이지 않고 칸을 덮는다', () => {
+    expect(covers(1920, 960)).toEqual({ scale: 4, w: 480, h: 240 })
+    expect(covers(1920, 930)).toEqual({ scale: 3, w: 640, h: 310 })
+    expect(covers(2560, 1320)).toEqual({ scale: 5, w: 512, h: 264 })
+    expect(covers(3840, 2000)).toEqual({ scale: 8, w: 480, h: 250 })
+  })
+
+  test('폰 세로·가로도 칸을 덮는다', () => {
+    expect(covers(390, 700)).toEqual({ scale: 2, w: 195, h: 350 })
+    expect(covers(844, 250)).toEqual({ scale: 1, w: 844, h: 250 })
+  })
+
+  test('칸이 최소 장면보다 작거나 크기를 모르면 fitScene과 같다', () => {
+    expect(fitFullscreen(150, 200)).toEqual({ scale: 1, w: 160, h: 240 })
+    expect(fitFullscreen(0, 0)).toEqual(fitScene(0, 0))
+    expect(fitFullscreen(NaN, 600)).toEqual(fitScene(NaN, 600))
   })
 })
 
