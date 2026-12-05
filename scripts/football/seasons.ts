@@ -6,6 +6,8 @@ import { cmp } from './wikidata.ts'
 /** 경력 한 줄에서 판정에 쓰는 열 (spells.csv와 같은 이름) */
 export type SpellInput = {
   player_id: string; team_id: string; start_date: string; end_date: string; date_precision: string; loan: string
+  /** 출전 수(빈칸 = 모름). 임대가 원 소속 경력을 통째로 지울 때만 본다 */
+  apps?: string
 }
 export type Membership = { player_id: string; season: string; team_id: string; primary: string; days: string; estimated: string }
 
@@ -50,8 +52,11 @@ export const daysBetween = (a: string, b: string) => Math.round((ms(b) - ms(a)) 
 const max = (a: string, b: string) => (a > b ? a : b)
 const min = (a: string, b: string) => (a < b ? a : b)
 
-/** 판정용 구간 [from, to). estimated: 연도 단위 날짜나 열린 경력 닫기로 만든 경계가 있음 */
-export type Interval = { from: string; to: string; estimated: boolean }
+/**
+ * 판정용 구간 [from, to). estimated: 연도 단위 날짜나 열린 경력 닫기로 만든 경계가 있음.
+ * played: 출전 기록이 있는 경력을 자르지 않은 그대로의 구간(개막 이적시장 안에 시작해 끝났어도 그 시즌에 뛴 것)
+ */
+export type Interval = { from: string; to: string; estimated: boolean; played?: boolean }
 type Built = { spell: SpellInput; from: string; to: string | null; estimated: boolean }
 export type CalOf = (teamId: string, season: number) => Calendar
 
@@ -64,8 +69,13 @@ function baseOf(spell: SpellInput, calOf: CalOf, today: string): Built {
   if (spell.end_date) {
     const ey = Number(spell.end_date.slice(0, 4))
     to = isYear ? yearEnd(calOf(spell.team_id, ey), ey) : spell.end_date
-    // 가을–봄 팀에서 시작·종료가 같은 해면 그해 1~6월(겨울 임대 등 반 시즌)로 본다
-    if (isYear && to <= from) from = `${sy}-01-01`
+    // 가을–봄 팀에서 시작·종료가 같은 해면 그해 1~6월(겨울 임대 등 반 시즌)로 본다.
+    // 단 앞 시즌이 단일 연도인 달력 전환 해(러시아 2011, 칠레 2013, 아르헨티나 2016, 우크라이나 1992)는 1~6월이 어느 시즌에도
+    // 걸리지 않으므로 그해 7~12월로 보고 새 가을–봄 첫 시즌에 넣는다(바르코스 벨레스 2016: 2016-17 리그 1라운드 데뷔)
+    if (isYear && to <= from) {
+      if (calOf(spell.team_id, sy - 1) === 'year') to = `${sy + 1}-01-01`
+      else from = `${sy}-01-01`
+    }
     if (to > today) to = null
   }
   return { spell, from, to, estimated: isYear }
@@ -106,24 +116,59 @@ export function playerIntervals(spells: readonly SpellInput[], calOf: CalOf, tod
   const done = built.filter((b) => b.to! > b.from) as (Built & { to: string })[]
   const loans = done.filter((b) => b.spell.loan === 'true')
   const out: { team_id: string; intervals: Interval[] }[] = []
-  for (const b of done) {
+  const played = (s: SpellInput) => Number(s.apps) > 0
+  const minus = (b: Built & { to: string }, ls: readonly (Built & { to: string })[]) => {
     let pieces: Interval[] = [{ from: b.from, to: b.to, estimated: b.estimated }]
-    if (b.spell.loan !== 'true') {
-      for (const l of loans) {
-        if (l.spell.team_id === b.spell.team_id) continue
-        pieces = pieces.flatMap((p) => {
-          if (l.to <= p.from || l.from >= p.to) return [p]
-          const est = p.estimated || l.estimated
-          const parts: Interval[] = []
-          if (l.from > p.from) parts.push({ from: p.from, to: l.from, estimated: est })
-          if (l.to < p.to) parts.push({ from: l.to, to: p.to, estimated: est })
-          return parts
-        })
-      }
+    for (const l of ls) {
+      if (l.spell.team_id === b.spell.team_id) continue
+      pieces = pieces.flatMap((p) => {
+        if (l.to <= p.from || l.from >= p.to) return [p]
+        const est = p.estimated || l.estimated
+        const parts: Interval[] = []
+        if (l.from > p.from) parts.push({ from: p.from, to: l.from, estimated: est })
+        if (l.to < p.to) parts.push({ from: l.to, to: p.to, estimated: est })
+        return parts
+      })
     }
+    return pieces
+  }
+  for (const b of done) {
+    let pieces: Interval[] = b.spell.loan === 'true' ? [{ from: b.from, to: b.to, estimated: b.estimated }] : minus(b, loans)
+    // 연도 단위 임대들이 출전 기록이 있는 원 소속 경력을 통째로 덮으면(요보 마르세유: 2001–03에서 테네리페 2001–02·에버턴 2002–03)
+    // 1) 출전 기록이 있는 임대만 뺀다(출전 0인 임대는 짧게 다녀온 것으로 본다). 2) 그래도 시즌 소속이 안 생기면
+    // 원 소속에서 뛴 건 임대 전 반 시즌이다. 연도 단위면 시작 해 1~6월(겨울 입단, 자카리아 유벤투스 2022 → 2021-22,
+    // 콰드라도 첼시 2015 → 2014-15), 일 단위면 시작일부터 한 해. 둘 다 추정
+    if (b.spell.loan !== 'true' && played(b.spell) && !countsAny(b.spell.team_id, pieces, calOf)) {
+      pieces = minus(b, loans.filter((l) => played(l.spell)))
+      if (!countsAny(b.spell.team_id, pieces, calOf)) {
+        const y = Number(b.spell.start_date.slice(0, 4))
+        pieces = b.spell.date_precision === 'year'
+          ? [{ from: `${y}-01-01`, to: `${y}-07-01`, estimated: true }]
+          : [{ from: b.from, to: min(b.to, `${y + 1}${b.from.slice(4)}`), estimated: true }]
+      }
+      for (const p of pieces) p.estimated = true
+    }
+    if (played(b.spell) && pieces.length === 1 && pieces[0].from === b.from && pieces[0].to === b.to) pieces[0].played = true
     out.push({ team_id: b.spell.team_id, intervals: pieces })
   }
   return out
+}
+
+/** 출전 기록이 있는 경력 전체가 개막 이적시장 안에 시작해 끝났으면(마르크 기우 선덜랜드 2025-08-06~09-01, 2경기) 그 시즌에 뛴 것 */
+const inWindow = (iv: Interval, r: { from: string }) => iv.played === true && iv.from >= r.from
+
+/** 구간들이 시즌 소속을 하나라도 만드는지 (deriveMemberships와 같은 판정: 개막 이적시장 안에서 끝난 구간 제외, 시즌별 MIN_DAYS) */
+function countsAny(team: string, pieces: readonly Interval[], calOf: CalOf): boolean {
+  const days = new Map<number, number>()
+  for (const iv of pieces) {
+    for (let s = Number(iv.from.slice(0, 4)) - 1; s <= Number(iv.to.slice(0, 4)); s++) {
+      const r = seasonRange(calOf(team, s), s)
+      if (iv.from >= r.to || iv.to <= r.from || (iv.to < r.windowEnd && !inWindow(iv, r))) continue
+      const d = daysBetween(max(iv.from, r.from), min(iv.to, r.to))
+      if (d > 0) days.set(s, (days.get(s) ?? 0) + d)
+    }
+  }
+  return [...days.values()].some((d) => d >= MIN_DAYS)
 }
 
 /**
@@ -152,7 +197,7 @@ export function deriveMemberships(
         for (let s = first; s <= last; s++) {
           const r = seasonRange(calOf(team_id, s), s)
           if (iv.from >= r.to || iv.to <= r.from) continue
-          if (iv.to < r.windowEnd) continue
+          if (iv.to < r.windowEnd && !inWindow(iv, r)) continue
           const days = daysBetween(max(iv.from, r.from), min(iv.to, r.to))
           if (days <= 0) continue
           let m = seasons.get(s)
