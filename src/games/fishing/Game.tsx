@@ -112,6 +112,25 @@ export function fitScene(availW: number, availH: number): SceneFit {
   }
 }
 
+/** 전체화면 장면 논리 크기의 목표 상한과 배율 상한(전체화면은 큰 모니터에서도 4배에 묶이지 않는다) */
+const FULL_TARGET_W = 480
+const FULL_TARGET_H = 360
+const FULL_MAX_SCALE = 8
+
+/**
+ * 전체화면 캔버스: 캔버스 칸을 남김없이 덮는다. 정수 배율은 그대로(픽셀이 선명), 장면 논리 크기를 칸 비율에 맞춘다.
+ * 배율은 장면이 목표 상한(480×360) 안에 드는 가장 작은 정수이되, 장면이 최소(160×240)보다 작아지면 한 단계씩 낮춘다.
+ * 장면 크기는 올림이라 캔버스가 칸보다 배율 미만(px)만큼 크고, 넘친 몫은 칸이 가운데 기준으로 잘라 낸다.
+ */
+export function fitFullscreen(availW: number, availH: number): SceneFit {
+  const aw = sizeOrZero(availW)
+  const ah = sizeOrZero(availH)
+  if (aw === 0 || ah === 0) return fitScene(aw, ah)
+  let scale = clamp(Math.ceil(Math.max(aw / FULL_TARGET_W, ah / FULL_TARGET_H)), 1, FULL_MAX_SCALE)
+  while (scale > 1 && (aw / scale < SCENE_W || ah / scale < SCENE_H)) scale -= 1
+  return { scale, w: Math.max(SCENE_W, Math.ceil(aw / scale)), h: Math.max(SCENE_H, Math.ceil(ah / scale)) }
+}
+
 /**
  * 터치 안내 줄(.fish-hint-top)이 캔버스 위쪽에 차지하는 띠(CSS px): 위 여백 8 + 한 줄 높이 36(줄 20 + 위아래 여백 5 + 테두리 3) + 틈 4.
  * 안내 줄은 한 줄로 고정한다(white-space: nowrap).
@@ -1951,7 +1970,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       return [el.clientWidth, availableHeight(window.innerHeight, stageTop, belowH)]
     }
     const measure = () => {
-      const next = fitScene(...available())
+      const next = fullscreen ? fitFullscreen(...available()) : fitScene(...available())
       setFit((prev) => (prev.scale === next.scale && prev.w === next.w && prev.h === next.h ? prev : next))
     }
     measure()
