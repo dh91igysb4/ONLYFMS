@@ -24,7 +24,7 @@
 //   "− 9"로 10층을 채운다.) 섬 계획에 곡괭이 3단계는 더하지 않는다(2단계까지).
 // - ironBlocked: 방문 끝에 시설(돈·나무·돌·앞 시설·수확 일수는 되는데 철만 모자람)이나 섬 계획 다음 단계(도구·돈·나무·돌은
 //   되는데 철만 모자람)가 하나라도 있으면 그 방문을 센다.
-import { ECON_CALIBRATION, allowanceNow, applyAllowance, econRate } from '../../economy.ts'
+import { ECON_CALIBRATION, allowanceNow, applyAllowance, econRate, rateWithFloor } from '../../economy.ts'
 import { BUY_ORDER, applyPurchase, bestSpot, newFishingGear, purchasePrice, stepIncome } from '../econSim.ts'
 import { MAT_VALUE } from '../invest.ts'
 import { isleNodes } from '../isle.ts'
@@ -48,6 +48,8 @@ export type FarmSimOptions = {
   start: 'new' | 'existing'; mode: 'farm' | 'mixed'; weekdays: number[]; seed: number; days: number
   /** 광산 방문(기본 true) */
   mine?: boolean
+  /** 마을 금고 바닥(기본 0): 충전량 = rateWithFloor(econRate(투자액), floor) */
+  floor?: number
 }
 export type FarmSimResult = {
   /** 시설마다 처음 지은 날(1일차부터). 못 지었으면 키가 없다 */
@@ -136,6 +138,7 @@ const pickCap = (pick: number) => (pick >= 3 ? 30 : pick === 2 ? 20 : 10)
 
 export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
   const rand = rng(opts.seed)
+  const floor = opts.floor ?? 0
   const existing = opts.start === 'existing'
   const mixed = opts.mode === 'mixed'
   let farm = newFarm()
@@ -174,7 +177,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
 
     const sell = (items: Partial<Record<ItemId, number>>) => {
       if (Object.keys(items).length === 0) return
-      const rate = econRate(invest())
+      const rate = rateWithFloor(econRate(invest()), floor)
       const q = sellQuote(farm, items, now, rate)
       const r = sellItems(farm, items, q.pay, now, rate)
       if ('error' in r) throw new Error(`sell ${r.error}`)
@@ -220,7 +223,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       farm = r.farm
     }
     {
-      const rate = econRate(invest())
+      const rate = rateWithFloor(econRate(invest()), floor)
       let left = marginLeft(farm, now, rate)
       const items: Partial<Record<ItemId, number>> = {}
       for (const id of FOOD_IDS) {
@@ -334,7 +337,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
     }
     if (mineDeepest > 0 && mineDay !== today) {
       mineDay = today
-      allowance = allowanceNow(allowance, allowanceAt, now, invest())
+      allowance = allowanceNow(allowance, allowanceAt, now, invest(), floor)
       allowanceAt = now
       const reach = Math.max(1, Math.min(mineDeepest, pickCap(isle.pick) - 9))
       let f = Math.max(1, Math.floor(reach / LIFT_EVERY) * LIFT_EVERY)
@@ -400,7 +403,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
 
     // 11. 낚시(병행): 남은 시간, 지금 지을 수 있는 시설값을 남기고 장비를 산다. 끝나면 한 번 더 짓는다
     if (mixed) {
-      allowance = allowanceNow(allowance, allowanceAt, now, invest())
+      allowance = allowanceNow(allowance, allowanceAt, now, invest(), floor)
       allowanceAt = now
       const steps = Math.max(0, Math.round((SESSION_MIN - seconds / 60) / 60 / STEP_H))
       let soldToday = 0

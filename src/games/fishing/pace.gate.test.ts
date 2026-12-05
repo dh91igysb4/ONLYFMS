@@ -1,4 +1,7 @@
 // 활동 한도 기준 낚시 진행 속도 게이트(느려서 기본 npm test에서는 빠지고 `npm run test:gate`로 돈다, 약 10분).
+//
+// 마을 금고 바닥 기록(2026-12-05, 게이트 아님, 설계 2026-12-05-village-vault-design.md §5): 바닥 0 → 55,000(5단계)에서
+// 신규 낚시 진행(실측 모형 + 한도, 하루 1시간) 구매 중앙값 날 4.39 → 4.20일, 마지막 구매(완료) 37.55 → 37.36일. 바닥은 충전량이 낮은 초반만 올려 전체 진행은 거의 그대로다.
 import { describe, expect, it } from 'vitest'
 import { ECON_CALIBRATION } from '../economy.ts'
 import { BUY_ORDER, simulate } from './econSim.ts'
@@ -40,4 +43,20 @@ describe('활동 한도 기준 하루 여러 시간 (기록, ±5%)', () => {
       }
     }
   })
+})
+
+// ---------------------------------------------------------------- 마을 금고 바닥 기록 (금고 설계 2026-12-05-village-vault-design.md §5, 게이트 아님)
+// 바닥은 충전량이 낮은 신규 플레이어만 끌어올린다. 실측 모형(ECON_CALIBRATION) + 활동 한도, 하루 1시간.
+describe('금고 바닥 기록 (신규, 바닥 0 vs 55,000)', () => {
+  const run = (floor: number) => {
+    const ms = simulate(BUY_ORDER, { hoursPerDay: 1, incomeScale: ECON_CALIBRATION, allowance: true, floor })
+    const days = ms.map((m) => m.atDay).sort((a, b) => a - b)
+    return { medianDay: days[Math.floor((days.length - 1) / 2)], lastDay: ms.at(-1)!.atDay }
+  }
+  it('기록: 금고 바닥 55,000에서 신규 진행(게이트 아님)', () => {
+    const base = run(0), floored = run(55_000)
+    console.log({ base, floored })
+    expect(floored.medianDay).toBeLessThanOrEqual(base.medianDay) // 바닥은 진행을 늦추지 않는다
+    expect(floored.lastDay).toBeLessThanOrEqual(base.lastDay)
+  }, 600_000)
 })
