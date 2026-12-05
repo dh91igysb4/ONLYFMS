@@ -18,6 +18,8 @@ export type Tag = {
   say?: string
   /** 칭호(이름 바로 아래) */
   title?: string
+  /** 동상 명판: 기준점 아래로 붙는 이름 한 줄(받침대 앞) */
+  plate?: true
 }
 
 /** 자식 하나를 있으면 맞추고 없으면 지운다. 새로 만들 때는 before 앞(없으면 맨 끝)에 넣는다 */
@@ -56,6 +58,8 @@ export function syncTags(container: HTMLElement, tags: Tag[]): void {
     part(el, 'fish-peer-title', t.title, name.nextElementSibling)
     const card = part(el, 'fish-peer-card', t.card?.text, null)
     if (card && t.card && card.dataset.tone !== t.card.tone) card.dataset.tone = t.card.tone
+    if (t.plate) el.dataset.kind = 'plate'
+    else delete el.dataset.kind
     el.style.transform = `translate(${Math.round(t.x)}px, ${Math.round(t.y)}px)`
     el.hidden = !t.visible
   }

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { SPRITES, drawSprite, drawSpriteData } from './sprites.ts'
 import { decodeOutfit, playerSprites } from './outfit.ts'
-import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, drawWorld, hudLayout, hudSide, releaseSceneCache, type Box, type Phase, type WorldScene } from './scene.ts'
+import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, drawWorld, hudLayout, hudSide, releaseSceneCache, statuePlateAt, type Box, type Phase, type WorldScene } from './scene.ts'
 import type { BarParams } from './minigame.ts'
 import { TILE, castTarget, defineMap, pierEnd, type Facing, type Opened, type Vec } from './map.ts'
 import { DEFAULT_AREAS, type AreaId } from './data.ts'
@@ -1805,36 +1805,32 @@ describe('마을 등대(금고)와 후원자 동상', () => {
     expect(ctx.texts).toHaveLength(0)
   })
 
-  test('1위가 있으면 받침대에 캐릭터와 이름', () => {
-    const { ctx, data, s } = drawVillage({ vault: { stage: 2, top: { handle: '가', avatar } } })
+  test('1위가 있으면 받침대에 캐릭터, 이름은 캔버스에 쓰지 않는다(HTML 명판)', () => {
+    const { ctx, data } = drawVillage({ vault: { stage: 2, top: { handle: '가', avatar } } })
     expect(ctx.sprites.filter((x) => x.name.startsWith('lighthouse-')).map((x) => x.name)).toEqual(['lighthouse-2'])
     expect(data).toEqual([playerSprites(decodeOutfit(avatar))['player-idle-down']])
-    expect(ctx.texts.map((t) => t.text)).toEqual(['가'])
-    // 명판은 받침대 칸 가운데 아래쪽
-    const t = ctx.texts[0]
-    expect(t.x).toBe(STATUE_TILE.tx * TILE + TILE / 2 - s.camera.x)
-    expect(t.y).toBeGreaterThan(STATUE_TILE.ty * TILE - s.camera.y - TILE)
+    expect(ctx.texts).toHaveLength(0)
   })
 
-  test('아바타가 없으면 명판만, top이 null이면 빈 받침대', () => {
+  test('명판 기준점은 받침대 칸 아래 가운데', () => {
+    expect(statuePlateAt()).toEqual({ x: STATUE_TILE.tx * TILE + TILE / 2, y: (STATUE_TILE.ty + 1) * TILE })
+  })
+
+  test('아바타가 없으면 받침대만, top이 null이면 빈 받침대', () => {
     const named = drawVillage({ vault: { stage: 5, top: { handle: '나', avatar: null } } })
     expect(named.ctx.sprites.some((x) => x.name === 'lighthouse-5')).toBe(true)
     expect(named.data).toHaveLength(0)
-    expect(named.ctx.texts.map((t) => t.text)).toEqual(['나'])
+    expect(named.ctx.texts).toHaveLength(0)
     const empty = drawVillage({ vault: { stage: 3, top: null } })
     expect(empty.ctx.sprites.some((x) => x.name === 'lighthouse-3')).toBe(true)
     expect(empty.data).toHaveLength(0)
     expect(empty.ctx.texts).toHaveLength(0)
   })
 
-  test('이름이 빈 1위는 캐릭터만 세우고 명판을 그리지 않는다', () => {
-    const named = drawVillage({ vault: { stage: 2, top: { handle: '가', avatar } } })
-    const plate = (r: Rect) => r.color === '#4a2e1a' || r.color === '#1a0f08'
-    expect(named.ctx.rects.some(plate)).toBe(true)
+  test('이름이 빈 1위도 캐릭터는 세운다', () => {
     const blank = drawVillage({ vault: { stage: 2, top: { handle: '', avatar } } })
     expect(blank.data).toEqual([playerSprites(decodeOutfit(avatar))['player-idle-down']])
     expect(blank.ctx.texts).toHaveLength(0)
-    expect(blank.ctx.rects.some(plate)).toBe(false)
   })
 
   test('마을이 아닌 맵에는 등대를 그리지 않는다', () => {
