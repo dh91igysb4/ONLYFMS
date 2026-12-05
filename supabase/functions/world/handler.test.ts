@@ -78,7 +78,7 @@ const wbase: WorldLogic<GS, GA, GS & { gold: number }> = {
     if (a.type === 'force') return { state: { ...state, n: state.n + 1 }, gold: a.n }
     if (a.type === 'frac') return { state: { ...state, n: state.n + 1 }, gold: 1.5 }
     if (a.type === 'inc') return { state: { ...state, n: state.n + 1 } }
-    if (a.type === 'rate') return { state: { ...state, n: state.n + 1 }, result: { econRate: ctx.econRate ?? null } }
+    if (a.type === 'rate') return { state: { ...state, n: state.n + 1 }, result: { econRate: ctx.econRate ?? null, donated: ctx.donated ?? null } }
     if (a.type === 'farm') return { state: { ...state, n: state.n + 1 }, baseGold: a.n }
     if (a.type === 'farmbad') return { state: { ...state, n: state.n + 1 }, baseGold: 1.5 }
     if (a.type === 'reward') {
@@ -116,7 +116,7 @@ const worlds = new Map<string, WorldModule>([
   ['test-world-badinvest', { manifest: manifest('test-world-badinvest', false), logic: { ...base, econInvest: () => -1 } }],
   ['test-world-fracinvest', { manifest: manifest('test-world-fracinvest', false), logic: { ...base, econInvest: () => 1.5 } }],
   ['test-wallet-base', { manifest: manifest('test-wallet-base', false), logic: wbase }],
-  ['test-world-rate', { manifest: manifest('test-world-rate', false), logic: { ...base, apply: (state: S, _a: A, ctx: { econRate?: number }) => ({ state: { n: state.n + 1 }, result: { econRate: ctx.econRate ?? null } }) } }],
+  ['test-world-rate', { manifest: manifest('test-world-rate', false), logic: { ...base, apply: (state: S, _a: A, ctx: { econRate?: number; donated?: number }) => ({ state: { n: state.n + 1 }, result: { econRate: ctx.econRate ?? null, donated: ctx.donated ?? null } }) } }],
   ['test-world-basegold', { manifest: manifest('test-world-basegold', false), logic: { ...base, apply: () => ({ state: { n: 1 }, baseGold: 500 }) } }],
   ['test-world-rewardgold', { manifest: manifest('test-world-rewardgold', false), logic: { ...base, apply: () => ({ state: { n: 1 }, rewardGold: 500 }) } }],
   ['test-world-preview', { manifest: manifest('test-world-preview', false), logic: { ...base, previewData: (state: S) => ({ p1: `t-${state.n}`, p2: 'fixed' }) } }],
@@ -1137,6 +1137,33 @@ t('ctx.econRate: equals _econ_rate(_econ_invest(user)) once invest exists', asyn
   assert.equal(Number(exp.r), 20520)
   const r = await act(u, { type: 'rate' }, 'test-wallet-base')
   assert.equal((r.body.result as { econRate: number }).econRate, Number(exp.r))
+})
+
+t('ctx.econRate: 금고 바닥을 반영한다', async () => {
+  const u = await user()
+  try {
+    await sql`update public.vault set total = 600000, stage = 1`
+    const r = await act(u, { type: 'rate' }, 'test-wallet-base')
+    assert.equal((r.body.result as { econRate: number }).econRate, 15000)
+  } finally {
+    await sql`update public.vault set total = 0, stage = 0`
+  }
+})
+
+t('ctx.donated: 내 직접 기부 합만(자동 적립 제외, 기부 없으면 0)', async () => {
+  const u = await user()
+  const r0 = await act(u, { type: 'rate' }, 'test-wallet-base')
+  assert.equal((r0.body.result as { donated: number }).donated, 0)
+  try {
+    await sql`select public._vault_add(${u}::uuid, 3000, 'gift', 'test', 'g1')`
+    await sql`select public._vault_add(${u}::uuid, 1000, 'gift', 'test', 'g2')`
+    await sql`select public._vault_add(${u}::uuid, 500, 'auto', 'test', 'a1')`
+    const r = await act(u, { type: 'rate' }, 'test-wallet-base')
+    assert.equal((r.body.result as { donated: number }).donated, 4000)
+  } finally {
+    await sql`delete from public.vault_log where user_id = ${u}`
+    await sql`update public.vault set total = 0, stage = 0`
+  }
 })
 
 t('ctx.econRate: not passed to non-wallet games', async () => {

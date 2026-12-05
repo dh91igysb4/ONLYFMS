@@ -71,8 +71,8 @@ const DAY_MS = 86_400_000
  * 지금 남은 한도. allowanceAtMs가 null(첫 계산)이면 하루 충전량 C 그대로,
  * 아니면 min(allowance + floor(C × 지난 ms / 하루), BANK_DAYS × C). 시계가 거꾸로 가면(Δ < 0) 0으로 본다.
  */
-export function allowanceNow(allowance: number, allowanceAtMs: number | null, nowMs: number, invest: number): number {
-  const c = econRate(invest)
+export function allowanceNow(allowance: number, allowanceAtMs: number | null, nowMs: number, invest: number, floor = 0): number {
+  const c = rateWithFloor(econRate(invest), floor)
   if (allowanceAtMs === null) return c
   // BANK_DAYS일보다 긴 Δ는 어차피 상한에 걸리므로 잘라서 큰 곱셈의 정밀도 손실을 피한다
   const delta = Math.min(Math.max(nowMs - allowanceAtMs, 0), BANK_DAYS * DAY_MS)
@@ -138,6 +138,7 @@ function scoreGold(score: number, perPoint: number): number {
  * (진행 배율) → 직전 판과 간격이 minPlaySec 미만이면 0 → 남은 한도(allowance)까지만(넘은 몫 0).
  * scaled = 이 판이 optionScale 옵션을 기본값이 아닌 값으로 골랐는지(goldScaled로 구한다). 그러면 진행 배율 전에 pct%.
  * sinceLastPlaySec = 같은 사람의 직전 자유 플레이(게임 무관)와의 간격(초, 서버 시각 기준), 첫 판이면 null(지급).
+ * floor = 금고 충전량 바닥(지갑 dailyCharge를 넘긴다, 0이면 곡선만). 분자만 max(econRate(invest), floor), 분모 econRate(0)은 그대로.
  * asked = 한도 전 금액, got = 실제 들어갈 금액. 모두 0 이상 정수.
  */
 export function freeGold(
@@ -147,13 +148,14 @@ export function freeGold(
   allowance: number,
   sinceLastPlaySec: number | null,
   scaled = false,
+  floor = 0,
 ): { asked: number; got: number } {
   if (!g || !Number.isFinite(score) || score <= 0) return { asked: 0, got: 0 }
   if (sinceLastPlaySec !== null && sinceLastPlaySec < g.minPlaySec) return { asked: 0, got: 0 }
   let base = Math.min(scoreGold(score, g.perPoint), g.playCap)
   if (scaled && g.optionScale) base = Math.floor((base * g.optionScale.pct) / 100)
   const r0 = econRate(0)
-  const asked = r0 > 0 ? Math.floor((base * econRate(invest)) / r0) : base
+  const asked = r0 > 0 ? Math.floor((base * rateWithFloor(econRate(invest), floor)) / r0) : base
   return { asked, got: applyAllowance(asked, allowance, 'free').got }
 }
 
@@ -208,3 +210,34 @@ export function farmMarginCap(econRate: number): number {
 
 /** 대회 참가비 상한(설계 §10) */
 export const FEE_MAX = REF * 2 // 41,000
+
+/** 마을 금고 단계: [누계 문턱, 충전량 바닥]. SQL 사본 _economy()->'vault_stages' (설계 village-vault) */
+// DB 제약 vault_stage_range가 단계 0..5만 허용한다. 단계를 더하려면 그 제약을 넓히는 마이그레이션이 필요하다
+export const VAULT_STAGES: readonly (readonly [need: number, floor: number])[] = [
+  [600_000, 15_000],
+  [1_800_000, 25_000],
+  [3_800_000, 35_000],
+  [7_000_000, 45_000],
+  [12_000_000, 55_000],
+]
+
+/** 직접 기부 최소액 */
+export const VAULT_MIN_GIFT = 1000
+
+/** 금고 누계가 닿은 단계(0~5) */
+export function vaultStage(total: number): number {
+  let n = 0
+  for (const [need] of VAULT_STAGES) if (total >= need) n++
+  return n
+}
+
+/** 단계의 충전량 바닥(0단계면 0) */
+export function vaultFloor(total: number): number {
+  const n = vaultStage(total)
+  return n === 0 ? 0 : VAULT_STAGES[n - 1][1]
+}
+
+/** 곡선 충전량에 금고 바닥을 건다 */
+export function rateWithFloor(rate: number, floor: number): number {
+  return Math.max(rate, floor)
+}

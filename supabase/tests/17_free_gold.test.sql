@@ -49,8 +49,8 @@ select is((select count(*)::int from public.game_modes
 -- 잠금 순서와 상한 위치 (Review Focus 3, 6)
 select ok(position('_wallet_lock(' in pg_get_functiondef('public._free_plays_gold()'::regprocedure)) > 0
       and position('_wallet_lock(' in pg_get_functiondef('public._free_plays_gold()'::regprocedure))
-        < position('_econ_invest(' in pg_get_functiondef('public._free_plays_gold()'::regprocedure)),
-  '트리거: _wallet_lock 뒤에 투자액·직전 판을 읽는다');
+        < position('_econ_rate_of(' in pg_get_functiondef('public._free_plays_gold()'::regprocedure)),
+  '트리거: _wallet_lock 뒤에 충전량(투자액·금고 바닥, _econ_rate_of)·직전 판을 읽는다');
 select ok(position('_economy' in pg_get_functiondef('public._free_plays_gold()'::regprocedure)) = 0
       and position('soft_cap' in pg_get_functiondef('public._free_plays_gold()'::regprocedure)) = 0,
   '트리거: 사이트 상한 계산 없음(_gold_move 한 곳)');

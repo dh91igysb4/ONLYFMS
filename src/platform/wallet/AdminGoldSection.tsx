@@ -26,6 +26,7 @@ export const REASON_LABEL: Record<LedgerReason, string> = {
   multi_refund: '멀티 판돈 환불',
   farm: '농사',
   reward: '보상',
+  vault: '마을 금고 기부',
 }
 
 const ADJUST_ERRORS: Record<string, string> = {

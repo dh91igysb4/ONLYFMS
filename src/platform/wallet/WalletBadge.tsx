@@ -14,7 +14,7 @@ export function WalletBadge() {
   const [open, setOpen] = useState(false)
   const text = w.balance === null ? '— JWD' : formatGold(w.balance)
   const known = w.allowanceMax > 0
-  const left = known ? Math.min(allowanceNow(w.allowance, w.allowanceAt, Date.now(), w.econInvest), w.allowanceMax) : 0
+  const left = known ? Math.min(allowanceNow(w.allowance, w.allowanceAt, Date.now(), w.econInvest, w.dailyCharge), w.allowanceMax) : 0
   return (
     <span className="wallet-wrap">
       <button type="button" className="wallet-badge" aria-label={`지갑 ${text}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
