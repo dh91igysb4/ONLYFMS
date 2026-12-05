@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { EMPTY_VAULT, type VaultView } from '../../platform/vault/api.ts'
-import { nextReward, VaultPanel, vaultDonateError } from './VaultPanel.tsx'
+import { act } from 'react'
+import { nextReward, VaultPanel, vaultDonateError, vaultDonateUnclear } from './VaultPanel.tsx'
 
 const view: VaultView = {
   ...EMPTY_VAULT,
@@ -119,9 +120,29 @@ describe('VaultPanel', () => {
     expect(onRetry).toHaveBeenCalled()
   })
 
-  it('기부 오류 문구', () => {
+  it('기부 오류 문구: 확실한 거절과 결과를 모르는 실패', () => {
     expect(vaultDonateError('not_enough_gold')).toBe('JWD가 부족해요')
     expect(vaultDonateError('bad_amount')).toBe('1,000 JWD부터 기부할 수 있어요')
-    expect(vaultDonateError('network')).toBe('다시 시도해 주세요')
+    expect(vaultDonateError('bad_ref')).toBe('다시 시도해 주세요')
+    for (const code of ['network', 'bad_response', 'unknown']) {
+      expect(vaultDonateUnclear(code)).toBe(true)
+      expect(vaultDonateError(code)).toBe('확인 중이에요. 잔액을 확인해 주세요')
+    }
+    for (const code of ['not_enough_gold', 'bad_amount', 'bad_ref', 'forbidden']) expect(vaultDonateUnclear(code)).toBe(false)
+  })
+
+  it('기부가 실패하면 금액을 남기고, 성공하면 비운다', async () => {
+    let result = false
+    panel({ onDonate: () => Promise.resolve(result) })
+    const give = async () => {
+      fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2000' } })
+      fireEvent.click(screen.getByRole('button', { name: '기부하기' }))
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: '기부' })) })
+    }
+    await give()
+    expect(screen.getByRole('spinbutton')).toHaveValue(2000)
+    result = true
+    await give()
+    expect(screen.getByRole('spinbutton')).toHaveValue(null)
   })
 })

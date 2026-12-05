@@ -1827,6 +1827,16 @@ describe('마을 등대(금고)와 후원자 동상', () => {
     expect(empty.ctx.texts).toHaveLength(0)
   })
 
+  test('이름이 빈 1위는 캐릭터만 세우고 명판을 그리지 않는다', () => {
+    const named = drawVillage({ vault: { stage: 2, top: { handle: '가', avatar } } })
+    const plate = (r: Rect) => r.color === '#4a2e1a' || r.color === '#1a0f08'
+    expect(named.ctx.rects.some(plate)).toBe(true)
+    const blank = drawVillage({ vault: { stage: 2, top: { handle: '', avatar } } })
+    expect(blank.data).toEqual([playerSprites(decodeOutfit(avatar))['player-idle-down']])
+    expect(blank.ctx.texts).toHaveLength(0)
+    expect(blank.ctx.rects.some(plate)).toBe(false)
+  })
+
   test('마을이 아닌 맵에는 등대를 그리지 않는다', () => {
     const ctx = new RecordingCtx()
     const p = player(tileCentre(5, 5))

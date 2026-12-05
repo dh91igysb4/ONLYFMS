@@ -23,11 +23,19 @@ export function nextReward(gift: number): { need: number; name: string; left: nu
   return r ? { ...r, left: r.need - gift } : null
 }
 
+/** 서버가 확실히 거절한 기부(돈이 빠지지 않았다). 그 밖(network·bad_response·unknown…)은 이미 빠졌을 수 있다 */
+const CLEAN_REJECTS: ReadonlySet<string> = new Set(['not_enough_gold', 'bad_amount', 'bad_ref', 'forbidden'])
+export const vaultDonateUnclear = (code: string): boolean => !CLEAN_REJECTS.has(code)
+/** 결과를 모르는 기부 실패 안내: 다시 누르면 새 기부가 되므로 "다시 시도"라고 하지 않는다 */
+export const UNCLEAR_TEXT = '확인 중이에요. 잔액을 확인해 주세요'
+
 /** 기부 오류 코드 → 화면 문구 */
 export function vaultDonateError(code: string): string {
   if (code === 'not_enough_gold') return SHORT_TEXT
   if (code === 'bad_amount') return MIN_TEXT
-  return '다시 시도해 주세요'
+  if (code === 'forbidden') return '승인된 사용자만 기부할 수 있어요'
+  if (code === 'bad_ref') return '다시 시도해 주세요'
+  return UNCLEAR_TEXT
 }
 
 /** 단계가 완성된 날(한국 시간) */
@@ -36,7 +44,8 @@ const dayText = (iso: string) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })
 }
 
-type Props = { view: VaultView | null; balance: number; busy: boolean; onDonate(amount: number): void; onRetry(): void }
+/** onDonate가 true로 끝나는 약속을 돌려주면(기부 성공) 입력칸을 비운다. 실패하면 금액을 남긴다 */
+type Props = { view: VaultView | null; balance: number; busy: boolean; onDonate(amount: number): void | Promise<boolean>; onRetry(): void }
 
 export function VaultPanel({ view, balance, busy, onDonate, onRetry }: Props) {
   const [text, setText] = useState('')
@@ -98,8 +107,8 @@ export function VaultPanel({ view, balance, busy, onDonate, onRetry }: Props) {
             disabled={busy}
             onClick={() => {
               setConfirm(null)
-              setText('')
-              onDonate(confirm)
+              const done = onDonate(confirm)
+              if (done) void done.then((ok) => { if (ok) setText('') })
             }}
           >
             기부

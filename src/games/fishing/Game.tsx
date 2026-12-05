@@ -31,7 +31,7 @@ import type { FarmState } from './farm/state.ts'
 import { econRate } from '../economy.ts'
 import { getWallet, setBalance, subscribeWallet } from '../../lib/walletStore.ts'
 import { donate as donateToVault, loadVault, type VaultView } from '../../platform/vault/api.ts'
-import { VaultPanel, vaultDonateError } from './VaultPanel.tsx'
+import { VaultPanel, vaultDonateError, vaultDonateUnclear } from './VaultPanel.tsx'
 import type { SceneVault } from './scene.ts'
 import { refreshWallet } from '../../platform/wallet/useWallet.ts'
 import { EconSection, econOf, type CastBait } from './EconPanel.tsx'
@@ -525,23 +525,31 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const [vault, setVault] = useState<VaultView | null>(null)
   const vaultRef = useRef<VaultView | null>(null)
   const [vaultLoading, setVaultLoading] = useState(false)
-  const vaultLoadingRef = useRef(false)
+  /** 읽는 중인 요청 수 */
+  const vaultLoadingRef = useRef(0)
   const [vaultBusy, setVaultBusy] = useState(false)
   const vaultBusyRef = useRef(false)
-  const applyVault = (v: VaultView | null) => {
+  /** 금고 값 순번: 요청(또는 기부 응답)마다 하나씩 받고, 마지막으로 쓴 값보다 오래된 응답은 버린다 */
+  const vaultSeq = useRef(0)
+  const vaultApplied = useRef(0)
+  /** seq를 받은 금고 값을 쓴다. 이미 더 새 값을 썼으면 버린다 */
+  const applyVault = (v: VaultView, seq: number) => {
+    if (seq < vaultApplied.current) return
+    vaultApplied.current = seq
     vaultRef.current = v
     setVault(v)
   }
   /** 금고를 다시 읽는다. 이미 읽는 중이면 그 결과를 쓴다(force: 기부 뒤처럼 꼭 새로 읽을 때). 실패하면 앞서 받은 값을 그대로 둔다 */
   const refreshVault = (force = false) => {
-    if (vaultLoadingRef.current && !force) return
-    vaultLoadingRef.current = true
+    if (vaultLoadingRef.current > 0 && !force) return
+    const seq = ++vaultSeq.current
+    vaultLoadingRef.current += 1
     setVaultLoading(true)
     loadVault(gameId).then((v) => {
-      vaultLoadingRef.current = false
+      vaultLoadingRef.current -= 1
       if (!alive.current) return
-      setVaultLoading(false)
-      if (v) applyVault(v)
+      setVaultLoading(vaultLoadingRef.current > 0)
+      if (v) applyVault(v, seq)
     })
   }
   const onOpenGamesRef = useRef(onOpenGames)
@@ -1338,33 +1346,45 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       return parts.filter(Boolean).join(' · ') || '꺼낼 것이 없어요'
     })
   }
+  /** 잔액을 화면 view.gold에 옮긴다(기부는 world 행동이 아니라 world 응답이 잔액을 바꿔 주지 않는다) */
+  const setViewGold = (gold: number) => {
+    const v = viewRef.current
+    if (!v || v.gold === gold) return
+    const next = { ...v, gold }
+    viewRef.current = next
+    setView(next)
+  }
   /**
    * 마을 금고에 기부한다(플랫폼 vault_donate, world 행동이 아니다). 성공하면 잔액(화면 view.gold·지갑 저장소)을 응답 값으로 바꾸고
-   * 지갑(my_wallet)과 금고(캐릭터 포함)를 다시 읽는다. 후원 칭호·꾸미기 문턱은 다음 world 행동에서 서버가 ctx.donated로 본다
+   * 지갑(my_wallet)과 금고(캐릭터 포함)를 다시 읽는다. 결과를 모르는 실패(network·bad_response 등)는 돈이 이미 빠졌을 수 있으므로
+   * 지갑·금고를 다시 읽어 맞추고 "다시 시도" 대신 잔액을 확인하라고 알린다(다시 누르면 새 기부가 된다).
+   * 후원 칭호·꾸미기 문턱은 다음 world 행동에서 서버가 ctx.donated로 본다. 성공했으면 true
    */
-  async function donateVault(amount: number) {
-    if (vaultBusyRef.current) return
+  async function donateVault(amount: number): Promise<boolean> {
+    if (vaultBusyRef.current) return false
     vaultBusyRef.current = true
     setVaultBusy(true)
     setNotice(null)
     try {
       const r = await donateToVault(amount)
-      if (!alive.current) return
+      if (!alive.current) return false
       if (!r.ok) {
         setNotice({ kind: 'error', text: vaultDonateError(r.error) })
-        return
+        if (vaultDonateUnclear(r.error)) {
+          refreshVault(true)
+          await refreshWallet()
+          const bal = getWallet().balance
+          if (alive.current && bal !== null) setViewGold(bal)
+        }
+        return false
       }
-      applyVault(keepAvatars(r.view, vaultRef.current))
+      applyVault(keepAvatars(r.view, vaultRef.current), ++vaultSeq.current)
       setBalance(r.balance)
-      const v = viewRef.current
-      if (v) {
-        const next = { ...v, gold: r.balance }
-        viewRef.current = next
-        setView(next)
-      }
+      setViewGold(r.balance)
       setNotice({ kind: 'info', text: `${amount.toLocaleString('ko-KR')} JWD를 기부했어요` })
       void refreshWallet()
       refreshVault(true)
+      return true
     } finally {
       vaultBusyRef.current = false
       if (alive.current) setVaultBusy(false)
@@ -2614,7 +2634,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               {menu === 'vault' && (vault === null && vaultLoading ? (
                 <p className="muted">금고를 불러오는 중이에요</p>
               ) : (
-                <VaultPanel view={vault} balance={view.gold} busy={busy || vaultBusy} onDonate={(n) => void donateVault(n)} onRetry={() => refreshVault()} />
+                <VaultPanel view={vault} balance={view.gold} busy={busy || vaultBusy} onDonate={donateVault} onRetry={() => refreshVault()} />
               ))}
               {menu === 'farmBed' && view.farm && (
                 <FarmBedPanel key={farmBed} farm={view.farm} bed={farmBed} now={serverNow} gold={view.gold} busy={busy} onHarvest={harvestBed} onPlant={plantBed} />
