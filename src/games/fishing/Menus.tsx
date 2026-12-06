@@ -126,6 +126,8 @@ type BagProps = {
   held?: HeldTool
   tiers?: ToolTiers
   onPickTool?(t: HeldTool): void
+  /** 도구 칸 잠금(아래 줄과 같은 규칙: 낚시 던지기~당기기 동안) */
+  toolsLocked?: boolean
 }
 
 export type BagTab = 'tools' | 'fish' | 'mats' | 'produce' | 'gems'
@@ -136,7 +138,7 @@ const BAG_MODES: readonly { mode: BagMode; label: string }[] = [
   { mode: 'brag', label: '자랑하기' },
   { mode: 'discard', label: '버리기' },
   { mode: 'grind', label: '어분' },
-  { mode: 'extract', label: '재료' },
+  { mode: 'extract', label: '추출' },
   { mode: 'donate', label: '기증' },
 ]
 /** 여러 마리 골라 한 번에 하는 모드 */
@@ -145,7 +147,7 @@ const MULTI: readonly BagMode[] = ['discard', 'grind', 'extract']
 const isOrdinaryFish = (id: string) => knownSpecies(id) && !isLegend(id) && !isMythic(id)
 
 /** atShop: 상점(마을회관 자판기) 앞에 서 있는가. 아니면 어디서 팔 수 있는지 알려 준다. 칸을 누르면 모드에 따라 잠금·자랑·버리기. */
-export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBrag, onDiscard, discardAt = 'bag', onGrind, onDonate, onExtract, econ, tab: tabProp, onTab, held, tiers, onPickTool }: BagProps) {
+export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBrag, onDiscard, discardAt = 'bag', onGrind, onDonate, onExtract, econ, tab: tabProp, onTab, held, tiers, onPickTool, toolsLocked }: BagProps) {
   const [tabState, setTabState] = useState<BagTab>('fish')
   const trash = discardAt === 'trash'
   const tab: BagTab = trash ? 'fish' : (tabProp ?? tabState)
@@ -303,7 +305,7 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
                 type="button"
                 className={`fish-cell${f.locked ? ' fish-cell-locked' : ''}${isLegend(f.species) ? ' fish-cell-legend' : ''}${isMythic(f.species) ? ' fish-cell-mythic' : ''}`}
                 aria-pressed={mode === 'lock' ? !!f.locked : MULTI.includes(mode) ? picked.includes(i) : undefined}
-                aria-label={`${isLegend(f.species) ? '전설 ' : isMythic(f.species) ? '신화 ' : ''}${speciesName(f.species)} ${f.sizeCm}cm ${f.origin === 'recatch' ? ' 재포획' : ''} ${mode === 'brag' ? '자랑하기' : mode === 'discard' ? '버리기' : mode === 'grind' ? '어분' : mode === 'extract' ? '재료' : mode === 'donate' ? '기증' : f.locked ? '잠금 해제' : '잠금'}`}
+                aria-label={`${isLegend(f.species) ? '전설 ' : isMythic(f.species) ? '신화 ' : ''}${speciesName(f.species)} ${f.sizeCm}cm ${f.origin === 'recatch' ? ' 재포획' : ''} ${mode === 'brag' ? '자랑하기' : mode === 'discard' ? '버리기' : mode === 'grind' ? '어분' : mode === 'extract' ? '재료 추출' : mode === 'donate' ? '기증' : f.locked ? '잠금 해제' : '잠금'}`}
                 disabled={busy || (mode !== 'lock' && !knownSpecies(f.species)) || (mode === 'discard' && !!f.locked) || ((mode === 'grind' || mode === 'extract') && (!!f.locked || !isOrdinaryFish(f.species))) || (mode === 'donate' && f.origin !== 'recatch')}
                 onClick={() => {
                   if (mode === 'brag') onBrag?.(i)
@@ -337,12 +339,12 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
       </div>
       {tab === 'tools' && (
         <>
-          {held && tiers && onPickTool && <ToolBar held={held} tiers={tiers} locked={busy || fishing} onPick={onPickTool} />}
+          {held && tiers && onPickTool && <ToolBar held={held} tiers={tiers} locked={toolsLocked ?? false} onPick={onPickTool} />}
           {econ}
         </>
       )}
       {tab === 'fish' && fishBody}
-      {tab === 'mats' && <BagMats mats={view.isle?.mats} />}
+      {tab === 'mats' && <BagMats mats={view.isle?.mats} meal={view.econ?.meal ?? 0} />}
       {tab === 'produce' && <BagProduce farm={view.farm} />}
       {tab === 'gems' && <BagGems gems={view.mine?.gems} />}
     </section>
@@ -352,13 +354,16 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
 const BAG_TABS: readonly (readonly [BagTab, string])[] = [['tools', '도구'], ['fish', '물고기'], ['mats', '재료'], ['produce', '농산물'], ['gems', '보석']]
 const jwdText = (n: number) => `${n.toLocaleString('ko-KR')} JWD`
 
-/** 재료 탭: 섬 재료 다섯 가지(0개도 보인다). 섬이 없으면 안내 */
-function BagMats({ mats }: { mats: Mats | undefined }) {
-  if (!mats) return <p className="muted">내 섬을 고르면 생겨요</p>
+/** 재료 탭: 어분과 섬 재료 다섯 가지(0개도 보인다). 섬이 없으면 안내 */
+function BagMats({ mats, meal }: { mats: Mats | undefined; meal: number }) {
   return (
-    <ul className="fish-workbench-list" aria-label="재료">
-      {MAT_KEYS.map((k) => <li key={k}>{`${MAT_LABEL[k]} ${mats[k]}`}</li>)}
-    </ul>
+    <>
+      <ul className="fish-workbench-list" aria-label="재료">
+        <li>{`어분 ${meal}`}</li>
+        {mats && MAT_KEYS.map((k) => <li key={k}>{`${MAT_LABEL[k]} ${mats[k]}`}</li>)}
+      </ul>
+      {!mats && <p className="muted">내 섬을 고르면 섬 재료가 생겨요</p>}
+    </>
   )
 }
 
@@ -373,7 +378,7 @@ function BagProduce({ farm }: { farm: FarmState | null | undefined }) {
           {items.map(([id, n]) => <li key={id}>{`${itemLabel(id)} ${n}개 · 개당 ${jwdText(itemSale(id))}`}</li>)}
         </ul>
       )}
-      <p className="fish-shop-note">마을 상점에서 팔 수 있어요</p>
+      <p className="fish-shop-note">마을회관 상점에서 팔 수 있어요 (오늘 농장 이익 한도를 넘으면 씨앗값)</p>
     </>
   )
 }

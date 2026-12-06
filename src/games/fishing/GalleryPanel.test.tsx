@@ -72,7 +72,7 @@ describe('BagPanel 기증·재료 모드', () => {
   test('재료: 일반 물고기를 골라 onExtract(칸)', () => {
     const onExtract = vi.fn()
     render(<BagPanel view={makeView({ bag: [fish(1, 'anchovy'), fish(2, 'goby')] })} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} onExtract={onExtract} />)
-    fireEvent.click(screen.getByRole('button', { name: '재료' }))
+    fireEvent.click(screen.getByRole('button', { name: '추출' }))
     fireEvent.click(screen.getByRole('button', { name: '잠기지 않은 것 모두 선택' }))
     fireEvent.click(screen.getByRole('button', { name: '재료 만들기 확인' }))
     expect(onExtract).toHaveBeenCalledWith([0, 1])

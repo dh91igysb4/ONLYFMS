@@ -704,7 +704,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
   /** 고를 수 있는(잠기지 않은) 도구로 바꿔 든다. 낚시 중(던지기~당기기)에는 바꾸지 않는다(도구 칸 locked와 같은 조건) */
   const pickTool = (t: HeldTool) => {
-    if (FISHING_PHASES.has(rt.phase) || !toolOpen(viewRef.current, t)) return
+    if (FISHING_PHASES.has(rt.phase) || rt.drill || !toolOpen(viewRef.current, t)) return
     setHeld(t)
   }
   /** 행동 버튼: 앞 대상에 맞는 도구가 있고 잠기지 않았으면 바꿔 든다(그다음 지금 행동을 그대로 한다) */
@@ -2674,6 +2674,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   onTab={setBagTab}
                   held={held}
                   tiers={toolTiers(view)}
+                  toolsLocked={menuLocked}
                   onPickTool={(t) => {
                     pickTool(t)
                     focusGame()
@@ -2885,18 +2886,18 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         </div>
         <div className="fish-menu">
           {(['bag', 'dex', 'challenges', 'map'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`btn btn-sm ${menu === m ? 'btn-primary' : 'btn-ghost'}`}
-                aria-pressed={menu === m}
-                disabled={menuLocked}
-                title={`단축키 ${HOTKEY_LABEL[m]}`}
-                aria-keyshortcuts={HOTKEY_LABEL[m]}
-                onClick={() => (m === 'map' ? toggleMap() : toggleMenu(m))}
-              >
-                {MENU_LABELS[m]}
-              </button>
+            <button
+              key={m}
+              type="button"
+              className={`btn btn-sm ${menu === m ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={menu === m}
+              disabled={menuLocked}
+              title={`단축키 ${HOTKEY_LABEL[m]}`}
+              aria-keyshortcuts={HOTKEY_LABEL[m]}
+              onClick={() => (m === 'map' ? toggleMap() : toggleMenu(m))}
+            >
+              {MENU_LABELS[m]}
+            </button>
           ))}
           <button
             type="button"

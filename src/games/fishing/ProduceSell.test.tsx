@@ -36,7 +36,7 @@ describe('ProduceSell', () => {
     expect(screen.getByText(`오늘 농장 이익 한도 ${(cap - 1000).toLocaleString('ko-KR')} / ${cap.toLocaleString('ko-KR')} JWD`)).toBeInTheDocument()
   })
 
-  test('품목별 팔기·전체 팔기는 sellQuote 금액을 seen으로 보낸다', () => {
+  test('품목별 팔기·모두 팔기는 sellQuote 금액을 seen으로 보낸다', () => {
     const onSell = vi.fn()
     const farm = farmWith({ stock })
     render(<ProduceSell farm={farm} now={now} econRate={rate} busy={false} onSell={onSell} />)
@@ -44,7 +44,7 @@ describe('ProduceSell', () => {
     fireEvent.click(screen.getByRole('button', { name: `무 40개 팔기 ${radish.toLocaleString('ko-KR')} JWD` }))
     expect(onSell).toHaveBeenLastCalledWith({ radish: 40 }, radish)
     const all = sellQuote(farm, stock, NOW, rate).pay
-    fireEvent.click(screen.getByRole('button', { name: `전체 팔기 ${all.toLocaleString('ko-KR')} JWD` }))
+    fireEvent.click(screen.getByRole('button', { name: `모두 팔기 ${all.toLocaleString('ko-KR')} JWD` }))
     expect(onSell).toHaveBeenLastCalledWith(stock, all)
   })
 
@@ -79,12 +79,12 @@ describe('상점 창의 농산물 팔기 구역', () => {
     return onSellProduce
   }
 
-  test('농산물이 있으면 구역이 보이고, 전체 팔기는 예전 출하함 때와 같은 items·seen을 보낸다', () => {
+  test('농산물이 있으면 구역이 보이고, 모두 팔기는 예전 출하함 때와 같은 items·seen을 보낸다', () => {
     const farm = farmWith({ stock: { radish: 10, wheat: 2 } })
     const onSell = shop(farm)
     expect(screen.getByRole('heading', { name: '농산물 팔기' })).toBeInTheDocument()
     const seen = sellQuote(farm, { radish: 10, wheat: 2 }, NOW, rate).pay
-    fireEvent.click(screen.getByRole('button', { name: `전체 팔기 ${seen.toLocaleString('ko-KR')} JWD` }))
+    fireEvent.click(screen.getByRole('button', { name: `모두 팔기 ${seen.toLocaleString('ko-KR')} JWD` }))
     expect(onSell).toHaveBeenCalledWith({ radish: 10, wheat: 2 }, seen)
   })
 

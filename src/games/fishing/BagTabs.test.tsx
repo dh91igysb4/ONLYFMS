@@ -46,6 +46,14 @@ describe('BagPanel 탭', () => {
     expect(screen.getByText('미끼 영역')).toBeInTheDocument()
   })
 
+  test('재료 탭: 어분 개수도 섬이 없어도 보이고, 도구 탭은 toolsLocked면 잠긴다', () => {
+    const { unmount } = render(<BagPanel view={makeView({ econ: { meal: 4 } as never })} {...base} tab="mats" />)
+    expect(within(screen.getByRole('list', { name: '재료' })).getByText('어분 4')).toBeInTheDocument()
+    unmount()
+    render(<BagPanel view={makeView()} {...base} tab="tools" held="rod" tiers={TIERS} onPickTool={() => {}} toolsLocked />)
+    for (const b of within(screen.getByRole('group', { name: '도구' })).getAllByRole('button')) expect(b).toHaveAttribute('aria-disabled', 'true')
+  })
+
   test('재료 탭: 개수를 0도 보인다. 섬이 없으면 안내', () => {
     const isle = newIsle('twin')
     isle.mats = { wood: 85, stone: 3, iron: 0, crystal: 0, goldOre: 0 }
@@ -56,7 +64,7 @@ describe('BagPanel 탭', () => {
     expect(within(list).getByText('금광석 0')).toBeInTheDocument()
     unmount()
     render(<BagPanel view={makeView()} {...base} tab="mats" />)
-    expect(screen.getByText('내 섬을 고르면 생겨요')).toBeInTheDocument()
+    expect(screen.getByText('내 섬을 고르면 섬 재료가 생겨요')).toBeInTheDocument()
   })
 
   test('농산물 탭: 창고 품목·개수·개당 판매가. 농장이 없으면 안내', () => {
@@ -65,7 +73,7 @@ describe('BagPanel 탭', () => {
     const { unmount } = render(<BagPanel view={makeView({ farm })} {...base} tab="produce" />)
     const list = screen.getByRole('list', { name: '농산물' })
     expect(list.textContent).toBe('호박 7개 · 개당 2,400 JWD')
-    expect(screen.getByText('마을 상점에서 팔 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('마을회관 상점에서 팔 수 있어요 (오늘 농장 이익 한도를 넘으면 씨앗값)')).toBeInTheDocument()
     unmount()
     render(<BagPanel view={makeView()} {...base} tab="produce" />)
     expect(screen.getByText('농장을 시작하면 생겨요')).toBeInTheDocument()

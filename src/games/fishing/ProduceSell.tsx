@@ -44,7 +44,7 @@ export function ProduceSell({ farm, now, econRate, busy, onSell }: Props) {
         })}
       </ul>
       {allQuote.capped && <p className="fish-shop-note">한도를 넘은 작물(요리 재료 포함)은 씨앗값만 쳐 줘요</p>}
-      <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => sell(all)}>{`전체 팔기 ${jwd(allQuote.pay)}`}</button>
+      <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => sell(all)}>{`모두 팔기 ${jwd(allQuote.pay)}`}</button>
     </section>
   )
 }
