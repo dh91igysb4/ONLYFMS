@@ -5,7 +5,7 @@ import { DEFAULT_OUTFIT, isShopItem, newlyEarned, ownsWear, unlockMet, WEAR, wea
 import { SEASON_ANCHOR_MS, conditionsAt, type Conditions, type Season, type Weather } from './clock.ts'
 import { AREAS, FISHING_AREAS, FRIDGE_SIZE, TP_BASE, TP_PER_10, BAGS, bagSize, BUFF_FX, CHALLENGES, DEFAULT_AREAS, HOOK_GRACE_MS, HOOK_WINDOW_MS, LEGEND_CHANCE, MIN_FIGHT_MS, MYTHIC_CHANCE, PIER_POWER_BONUS, ISLE_LAYOUTS, RODS, SPECIES, speciesAvailable, TACKLE_FX, TACKLES, UNLOCKS, type AreaId, type Species, type TackleId } from './data.ts'
 import { canDecorate, isleArrival, isleMap, isleNodes, isleZoneTiles } from './isle.ts'
-import { ALL_AREAS_OPEN, isWalkable, reachableTiles } from './map.ts'
+import { ALL_AREAS_OPEN, isWalkable, reachableTiles, tileAt } from './map.ts'
 import { migrateStats, newStats } from './stats.ts'
 import { newDaily } from './daily.ts'
 import { DONE_ACHV, newAchv } from './achievements.ts'
@@ -423,7 +423,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(39)
+    expect(logic.version).toBe(40)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -2278,7 +2278,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(39)
+    expect(logic.version).toBe(40)
   })
 })
 
@@ -2655,6 +2655,43 @@ describe('내 섬 D단계 바깥 꾸미기 (v25, 설계 2026-11-26-my-isle-d §4
     expect(m.deco).toEqual([{ id: 'bench', ...spot }])
     expect(m.decoBox).toEqual({ fence: 2, pot: 1, lamp: 1 })
   })
+  it('이미 길인 칸에는 돌길을 못 놓고(벤치는 된다), v39에 그렇게 놓인 돌길은 migrate가 보관함으로 돌린다', () => {
+    const base = isleMap('crescent', 0, 0, [])
+    let road: { tx: number; ty: number } | null = null
+    let lawn: { tx: number; ty: number } | null = null
+    for (let y = 0; y < base.h; y++) for (let x = 0; x < base.w; x++) {
+      const k = tileAt(base, x, y)
+      if (!road && k === 'path' && canDecorate({ layout: 'crescent' }, x, y, 'bench')) road = { tx: x, ty: y }
+      if (!lawn && (k === 'grass' || k === 'sand') && canDecorate({ layout: 'crescent' }, x, y, 'path')) lawn = { tx: x, ty: y }
+    }
+    expect(road).not.toBeNull()
+    expect(lawn).not.toBeNull()
+    const s0 = fresh({ isle: isle({ decoBox: { path: 1, bench: 1 } }) })
+    expect(err(play(s0, { type: 'decorate', id: 'path', ...road! }, ctx()))).toBe('bad_spot')
+    expect(ok(play(s0, { type: 'decorate', id: 'bench', ...road! }, ctx())).state.isle!.deco).toEqual([{ id: 'bench', ...road! }])
+    const old = logic.migrate({ ...logic.init(), isle: isle({ deco: [{ id: 'path', ...road! }, { id: 'path', ...lawn! }] }) }, 39).isle!
+    expect(old.deco).toEqual([{ id: 'path', ...lawn! }])
+    expect(old.decoBox).toEqual({ path: 1 })
+  })
+  it('이미 꽃 칸에는 꽃밭을 못 놓고(벤치는 된다), v39에 그렇게 놓인 꽃밭은 migrate가 보관함으로 돌린다', () => {
+    let bloom: { tx: number; ty: number } | null = null
+    for (const layout of ['crescent', 'twin'] as const) {
+      const base = isleMap(layout, 8, 0, [])
+      for (let y = 0; y < base.h && !bloom; y++) for (let x = 0; x < base.w && !bloom; x++) {
+        if (tileAt(base, x, y) === 'flower' && canDecorate({ layout, cleared: 8 }, x, y, 'bench')) bloom = { tx: x, ty: y }
+      }
+      if (!bloom) continue
+      const at = bloom as { tx: number; ty: number }
+      const s0 = fresh({ isle: isle({ layout, cleared: 8, decoBox: { flowers: 1, bench: 1 } }) })
+      expect(err(play(s0, { type: 'decorate', id: 'flowers', ...at }, ctx()))).toBe('bad_spot')
+      expect(ok(play(s0, { type: 'decorate', id: 'bench', ...at }, ctx())).state.isle!.deco).toEqual([{ id: 'bench', ...at }])
+      const old = logic.migrate({ ...logic.init(), isle: isle({ layout, cleared: 8, deco: [{ id: 'flowers', ...at }] }) }, 39).isle!
+      expect(old.deco).toEqual([])
+      expect(old.decoBox).toEqual({ flowers: 1 })
+      break
+    }
+    expect(bloom).not.toBeNull()
+  })
   it('기록 deco(꾸미기를 가진 적이 있으면 0도 기록해 치운 뒤에도 맞게)', () => {
     expect(logic.records!(fresh({ isle: isle({ deco: [{ id: 'bench', ...spot }] }) })).find((r) => r.key === 'deco')).toEqual({ key: 'deco', value: 1 })
     expect(logic.records!(fresh({ isle: isle({ decoBox: { bench: 1 } }) })).find((r) => r.key === 'deco')).toEqual({ key: 'deco', value: 0 })
@@ -2785,7 +2822,7 @@ describe('광산 철광석 1개 (v38)', () => {
   it('v37 세이브는 그대로 옮겨진다', () => {
     const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
     expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
-    expect(logic.version).toBe(39)
+    expect(logic.version).toBe(40)
   })
 })
 
@@ -2793,6 +2830,6 @@ describe('마을 금고 후원 (v39)', () => {
   it('v38 세이브는 그대로 옮겨진다', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 38)).toEqual(raw)
-    expect(logic.version).toBe(39)
+    expect(logic.version).toBe(40)
   })
 })

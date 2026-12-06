@@ -125,7 +125,7 @@ describe('fishing data', () => {
     expect(DEFAULT_AREAS).toEqual(['village', 'river', 'forest', 'hall', 'isle', 'home'])
     expect(AREAS.find((a) => a.id === 'isle')).toEqual({ id: 'isle', name: '내 섬', spots: [] })
     expect(AREAS.find((a) => a.id === 'hall')).toEqual({ id: 'hall', name: '마을회관', spots: [] })
-    expect(AREAS.find((a) => a.id === 'mine')).toEqual({ id: 'mine', name: '광산', spots: [] })
+    expect(AREAS.find((a) => a.id === 'mine')).toEqual({ id: 'mine', name: '폐광', spots: [] })
   })
   it('UNLOCKS: lake·cave·island 5000/15000/50000, 갯벌·늪지 30000/132000, 산정·난파선 264000/330000(v15)(난파선은 백골 이상)', () => {
     expect(Object.keys(UNLOCKS)).toEqual(['lake', 'cave', 'island', 'tideflat', 'swamp', 'summit', 'wreck'])

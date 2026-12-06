@@ -23,7 +23,7 @@ describe('mine/actions', () => {
   it('dig는 실패하면 입력을 바꾸지 않고, 범위 밖 층은 floorRocks에 닿기 전에 막는다', () => {
     const isle = newIsle('crescent')
     const mine = newMine()
-    expect(dig(mine, isle, 1, floorRocks(1)[0].id, 0, () => 0.5)).toMatchObject({ got: { mat: 'stone', n: 1 } })
+    expect(dig(mine, isle, 1, floorRocks(1).find((r) => r.kind === 'rock')!.id, 0, () => 0.5)).toMatchObject({ got: { mat: 'stone', n: 1 } })
     expect(mine.gathered.ids).toEqual([])
     for (const f of [-1, 0, 31, NaN, Infinity, 1e9, null, undefined]) expect(dig(mine, isle, f, 'f1r0', 0, () => 0.5)).toEqual({ error: 'bad_floor' })
   })

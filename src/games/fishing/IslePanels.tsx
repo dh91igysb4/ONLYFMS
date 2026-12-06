@@ -11,6 +11,7 @@ import { FURNITURE, type FurnId } from './home.ts'
 import { DECOS, type DecoId } from './deco.ts'
 import { LAMP_NEED } from './patron.ts'
 import type { IsleState } from './logic.ts'
+import type { TileKind } from './map.ts'
 
 type BoatProps = {
   busy: boolean
@@ -213,7 +214,7 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
 }
 
 /** 섬 꾸미기 놓기 창: 보관함의 꾸미기를 골라 앞 칸에 놓는다 */
-export function DecoPanel({ box, busy, allowed = () => true, onPick }: { box: Partial<Record<DecoId, number>>; busy: boolean; allowed?: (id: DecoId) => boolean; onPick: (id: DecoId) => void }) {
+export function DecoPanel({ box, busy, allowed = () => true, hint = null, onPick }: { box: Partial<Record<DecoId, number>>; busy: boolean; allowed?: (id: DecoId) => boolean; hint?: string | null; onPick: (id: DecoId) => void }) {
   const have = DECOS.filter((d) => (box[d.id] ?? 0) > 0)
   return (
     <section className="fish-panel-body fish-furn" aria-label="꾸미기 놓기">
@@ -226,8 +227,16 @@ export function DecoPanel({ box, busy, allowed = () => true, onPick }: { box: Pa
           ))}
         </div>
       )}
+      {hint && have.length > 0 && <p className="fish-shop-note">{hint}</p>}
     </section>
   )
+}
+
+/** 보관함 창 안내: 앞 칸이 이미 길(꽃)인데 돌길(꽃밭)을 가졌으면 왜 못 고르는지 알린다. 해당 없으면 null */
+export function sameGroundHint(box: Partial<Record<DecoId, number>>, ground: TileKind | null): string | null {
+  if (ground === 'path' && (box.path ?? 0) > 0) return '이미 길인 칸이라 돌길은 놓을 수 없어요'
+  if (ground === 'flower' && (box.flowers ?? 0) > 0) return '이미 꽃밭인 칸이라 꽃밭은 놓을 수 없어요'
+  return null
 }
 
 /** 집 안 가구 놓기 창: 보관함의 가구를 골라 앞 칸에 놓는다 */

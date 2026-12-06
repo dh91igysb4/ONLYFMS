@@ -73,11 +73,19 @@ describe('광산 행동', () => {
     expect(r.state.isle.mats.iron).toBe(1)
     expect(apply(r.state, { type: 'mineDig', floor: 3, id: rock.id })).toEqual({ error: 'gathered' })
   })
-  it('캐기: 돌바위는 곡괭이 단계만큼', () => {
+  it('캐기: 돌바위·버팀목 더미는 곡괭이 단계와 상관없이 1개(폐광 개편)', () => {
     const rock = floorRocks(3).find((r) => r.kind === 'rock')!
-    const r = apply(mined({ deepest: 3, pick: 2 }), { type: 'mineDig', floor: 3, id: rock.id })
-    expect(r.result).toEqual({ mat: 'stone', n: 2 })
-    expect(r.state.isle.mats.stone).toBe(2)
+    const r = apply(mined({ deepest: 3, pick: 4 }), { type: 'mineDig', floor: 3, id: rock.id })
+    expect(r.result).toEqual({ mat: 'stone', n: 1 })
+    expect(r.state.isle.mats.stone).toBe(1)
+    const timber = floorRocks(3).find((x) => x.kind === 'timber')!
+    const t = apply(mined({ deepest: 3, pick: 4 }), { type: 'mineDig', floor: 3, id: timber.id })
+    expect(t.result).toEqual({ mat: 'wood', n: 1 })
+    expect(t.state.isle.mats.wood).toBe(1)
+  })
+  it('캐기: 나무가 가득이면 버팀목 더미를 캐지 못한다', () => {
+    const timber = floorRocks(1).find((x) => x.kind === 'timber')!
+    expect(apply(mined({ deepest: 1, pick: 1, mats: { wood: 999 } }), { type: 'mineDig', floor: 1, id: timber.id })).toEqual({ error: 'mats_full' })
   })
   it('KST 날짜가 바뀌면 어제 캔 바위를 다시 캔다', () => {
     const rock = floorRocks(1)[0]

@@ -257,7 +257,8 @@ function mulberry32(seed: number): () => number {
 const ROCKS = new Map<number, readonly MineRock[]>()
 /**
  * 층의 바위(같은 층은 늘 같은 배열). 틀의 후보 칸을 시드 f × 7919로 섞어 앞 rockCount(f)개를 고르고,
- * 그 순서대로 철·보석·수정·금광석을 rockMix 개수만큼 매기고 나머지는 돌바위. id는 f<층>r<번호>.
+ * 그 순서대로 철·보석·수정·금광석을 rockMix 개수만큼 매기고, 나머지는 셋씩 묶어 앞 둘은 버팀목 더미·셋째는 돌바위
+ * (폐광 개편 2026-12-07: 돌과 나무를 모으는 날짜를 비슷하게). 자리·id(f<층>r<번호>)는 개편 전과 같다.
  */
 export function floorRocks(floor: number): readonly MineRock[] {
   const hit = ROCKS.get(floor)
@@ -273,7 +274,8 @@ export function floorRocks(floor: number): readonly MineRock[] {
     ...Array<RockKind>(mix.iron).fill('iron'), ...Array<RockKind>(mix.gem).fill('gem'),
     ...Array<RockKind>(mix.crystal).fill('crystal'), ...Array<RockKind>(mix.goldOre).fill('goldOre'),
   ]
-  const rocks = spots.slice(0, rockCount(floor)).map(({ tx, ty }, i): MineRock => ({ id: `f${floor}r${i}`, tx, ty, kind: kinds[i] ?? 'rock' }))
+  const rest = (i: number): RockKind => ((i - kinds.length) % 3 === 2 ? 'rock' : 'timber')
+  const rocks = spots.slice(0, rockCount(floor)).map(({ tx, ty }, i): MineRock => ({ id: `f${floor}r${i}`, tx, ty, kind: kinds[i] ?? rest(i) }))
   ROCKS.set(floor, rocks)
   return rocks
 }

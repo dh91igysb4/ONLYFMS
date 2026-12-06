@@ -28,7 +28,7 @@ export function descend(mine: MineState, isle: IsleState, floor: unknown): { min
   return { mine: { ...mine, deepest: Math.max(mine.deepest, floor + 1) } }
 }
 
-/** 바위 하나 캐기. 재료는 곡괭이 단계만큼(철광석은 1개), 보석은 1개(종류는 서버 난수) */
+/** 바위 하나 캐기. 재료 양은 rockYield(돌·버팀목·철 1개, 수정·금광석은 곡괭이 단계만큼), 보석은 1개(종류는 서버 난수) */
 export function dig(
   mine: MineState, isle: IsleState, floor: unknown, id: unknown, now: number, rng: () => number,
 ): { mine: MineState; isle: IsleState; got: { mat: keyof Mats; n: number } | { gem: GemId } } | Err {

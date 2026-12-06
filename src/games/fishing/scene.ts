@@ -85,7 +85,7 @@ export function LIGHTHOUSE_SPRITE(stage: number): string {
 }
 
 /** 바위 칸 종류별 그림(내 섬 자원 바위·광산 바위 공용) */
-export const ROCK_SPRITE: Readonly<Record<RockKind, string>> = { rock: 'node-stone', iron: 'node-iron', crystal: 'node-crystal', goldOre: 'node-gold', gem: 'node-gem' }
+export const ROCK_SPRITE: Readonly<Record<RockKind, string>> = { rock: 'node-stone', iron: 'node-iron', crystal: 'node-crystal', goldOre: 'node-gold', gem: 'node-gem', timber: 'node-timber' }
 
 const FIXTURE_STEP: Readonly<Record<Facing, { dx: number; dy: number }>> = { up: { dx: 0, dy: -1 }, down: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 }, right: { dx: 1, dy: 0 } }
 
@@ -302,6 +302,40 @@ function hash(a: number, b: number): number {
   return (h ^ (h >>> 16)) >>> 0
 }
 
+// ── 폐광(맵 id 'mine', 2026-12-07 폐광 개편) ─────────────────────────
+// 층 모양·걷기 판정은 동굴과 같다. 그림만 바꾼다: 바닥은 흙, 벽은 갈색 바위. 밟는 장식(레일·돌무더기)은 바닥 칸에,
+// 큰 장식(버팀목 틀·광차·꺼진 등불)은 바닥 칸 바로 위 벽 칸(벽 앞면)에만 그린다. 모두 칸 위치로 고정(프레임마다 같다).
+/** 레일이 지나가는 줄: 7줄마다 한 줄 */
+const MINE_RAIL_ROW = 3
+const MINE_RAIL_EVERY = 7
+
+/** 폐광 바닥 그림(칸마다 고정) */
+export function mineFloorSprite(tx: number, ty: number): string {
+  return hash(tx, ty) % 5 === 0 ? 'mine-floor-alt' : 'mine-floor'
+}
+
+/** 폐광 바닥 칸 위 덧그림: 레일 줄(양옆 중 하나가 바닥이면, 가끔 끊긴 레일) 또는 드문 돌무더기. 없으면 null */
+export function mineFloorDecor(map: MapDef, tx: number, ty: number): string | null {
+  // 바위 칸도 바닥으로 친다: 그날 캔 바위에 따라 장식이 나타났다 사라지지 않게
+  const floorAt = (x: number) => { const k = tileAt(map, x, ty); return k === 'cave-floor' || k === 'rock' }
+  const h = hash(tx + 101, ty + 17)
+  if (ty % MINE_RAIL_EVERY === MINE_RAIL_ROW && (floorAt(tx - 1) || floorAt(tx + 1))) return h % 6 === 0 ? 'mine-rail-broken' : 'mine-rail'
+  return h % 19 === 0 ? 'mine-rubble' : null
+}
+
+/** 폐광 벽 칸 앞면 덧그림: 바로 아래가 바닥(바위 칸 포함)이고 사다리·엘리베이터가 걸리지 않는 칸만. 버팀목 틀·광차·꺼진 등불, 없으면 null */
+export function mineWallDecor(map: MapDef, tx: number, ty: number): string | null {
+  const below = tileAt(map, tx, ty + 1)
+  if (below !== 'cave-floor' && below !== 'rock') return null
+  for (const f of map.fixtures) {
+    if (f.act.kind !== 'ladder' && f.act.kind !== 'mineLift') continue
+    const { dx, dy } = FIXTURE_STEP[f.front.facing]
+    if (f.front.tx + dx === tx && f.front.ty + dy === ty) return null
+  }
+  const h = hash(tx + 7, ty + 211) % 23
+  return h < 5 ? 'mine-beam' : h === 11 ? 'mine-cart' : h === 17 ? 'mine-lantern' : null
+}
+
 // ── 땅: 타일 아래 깔리는 바탕 ────────────────────────────────────
 
 /** 그리기에 쓰는 맵 + 계산해 둔 땅. tide는 진흙 그림을 정한다(물때 없는 맵은 늘 'high') */
@@ -483,7 +517,7 @@ function landSprite(g: MapGfx, tx: number, ty: number, ground: Ground): string {
   if (kind === 'path') return 'tile-path'
   if (kind === 'flower') return 'tile-flower'
   if (ground === 'snow') return hash(tx, ty) % 6 === 0 ? 'tile-snow-drift' : 'tile-snow'
-  if (ground === 'cave') return 'tile-cave-floor'
+  if (ground === 'cave') return g.map.id === 'mine' ? mineFloorSprite(tx, ty) : 'tile-cave-floor'
   if (ground === 'sand') return 'tile-sand'
   return hash(tx, ty) % 4 === 0 ? 'tile-grass-alt' : 'tile-grass'
 }
@@ -577,7 +611,13 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   if (kind === 'path') drawSprite(ctx, 'tile-path', x, y, 1)
   else if (kind === 'flower') drawSprite(ctx, 'tile-flower', x, y, 1)
   else if (kind === 'cliff') drawSprite(ctx, 'tile-cliff', x, y, 1)
-  else if (kind === 'cave-wall') drawSprite(ctx, 'tile-cave-wall', x, y, 1)
+  else if (kind === 'cave-wall') {
+    if (g.map.id === 'mine') {
+      drawSprite(ctx, 'mine-wall', x, y, 1)
+      const decor = mineWallDecor(g.map, tx, ty)
+      if (decor) drawSprite(ctx, decor, x, y, 1)
+    } else drawSprite(ctx, 'tile-cave-wall', x, y, 1)
+  }
   else if (kind === 'cave-mouth') drawSprite(ctx, 'tile-cave-mouth', x, y, 1)
   else if (kind === 'falls') drawSprite(ctx, `falls-${(k + tx) % 2}`, x, y, 1)
   else if (ground === 'water') {
@@ -597,7 +637,11 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     // 칸 몇 곳(칸마다 고정)은 바람에 쌓인 눈더미 결
     drawSprite(ctx, hash(tx, ty) % 6 === 0 ? 'tile-snow-drift' : 'tile-snow', x, y, 1)
   } else if (ground === 'cave') {
-    drawSprite(ctx, 'tile-cave-floor', x, y, 1)
+    if (g.map.id === 'mine') {
+      drawSprite(ctx, mineFloorSprite(tx, ty), x, y, 1)
+      const decor = kind === 'cave-floor' ? mineFloorDecor(g.map, tx, ty) : null
+      if (decor) drawSprite(ctx, decor, x, y, 1)
+    } else drawSprite(ctx, 'tile-cave-floor', x, y, 1)
   } else if (ground === 'sand') {
     drawSprite(ctx, 'tile-sand', x, y, 1)
     drawGrassFringe(ctx, g, tx, ty)

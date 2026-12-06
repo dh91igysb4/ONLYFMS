@@ -13,7 +13,7 @@ export function MineRepairPanel({ wood, hasIsle, busy = false, onRepair }: Repai
   if (!hasIsle) {
     return (
       <section className="fish-panel-body fish-mine" aria-label="갱도 보수">
-        <p className="muted">무너진 갱도예요. 내 섬의 나무로 보수할 수 있어요</p>
+        <p className="muted">오래전에 버려진 폐광이에요. 무너진 갱도를 내 섬의 나무로 보수할 수 있어요</p>
         <p className="fish-shop-note">내 섬을 먼저 골라야 해요</p>
       </section>
     )
@@ -21,7 +21,7 @@ export function MineRepairPanel({ wood, hasIsle, busy = false, onRepair }: Repai
   const short = wood < REPAIR_WOOD
   return (
     <section className="fish-panel-body fish-mine" aria-label="갱도 보수">
-      <p className="muted">무너진 갱도예요. 보수하면 광산에 들어갈 수 있어요</p>
+      <p className="muted">오래전에 버려진 폐광이에요. 무너진 갱도를 보수하면 들어갈 수 있어요. 안에는 쓰러진 버팀목과 남은 광석이 있어요</p>
       <p className={short ? 'fish-shop-note' : 'muted'}>
         {short ? `나무 ${REPAIR_WOOD}이 필요해요 (지금 ${wood})` : `나무 ${REPAIR_WOOD}을 써요 (지금 ${wood})`}
       </p>
@@ -39,7 +39,7 @@ export function MineFloorPanel({ deepest, here, busy = false, onGo }: FloorProps
     <section className="fish-panel-body fish-mine" aria-label="층 고르기">
       <div className="fish-boat-dests">
         {here !== 'door' && (
-          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onGo('door')}>광산 입구로</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onGo('door')}>폐광 입구로</button>
         )}
         {floors.map((f) => (
           <button key={f} type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onGo(f)}>{`${f}층`}</button>

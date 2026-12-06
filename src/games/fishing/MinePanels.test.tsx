@@ -33,8 +33,8 @@ describe('MineFloorPanel', () => {
   it('엘리베이터 층에서는 입구로 가기도 있고 지금 층은 없다', () => {
     const onGo = vi.fn()
     render(<MineFloorPanel deepest={17} here={10} onGo={onGo} />)
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['광산 입구로', '1층', '5층', '15층'])
-    fireEvent.click(screen.getByText('광산 입구로'))
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['폐광 입구로', '1층', '5층', '15층'])
+    fireEvent.click(screen.getByText('폐광 입구로'))
     expect(onGo).toHaveBeenCalledWith('door')
   })
 })

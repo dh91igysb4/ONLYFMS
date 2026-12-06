@@ -13,7 +13,7 @@ import { SPRITES } from './sprites.ts'
 import { AREAS, BAGS, bagSize, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
 import { canDecorate, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape } from './isle.ts'
 import { canPlace, type FurnId, type Placed } from './home.ts'
-import { BoatPanel, DecoPanel, FurnPanel, IsleChoosePanel, WorkbenchPanel } from './IslePanels.tsx'
+import { BoatPanel, DecoPanel, FurnPanel, IsleChoosePanel, sameGroundHint, WorkbenchPanel } from './IslePanels.tsx'
 import type { DecoId, DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
 import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, mineOn, type BaitKind } from './research.ts'
@@ -46,7 +46,7 @@ import { conditionsAt, nextTideChange, tideAt, type Conditions } from './clock.t
 import { drawWorld, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type ScenePeer } from './scene.ts'
 import { spriteDataUrl } from './sprites.ts'
 import {
-  addHole, castTarget, interactionAt, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileOf,
+  addHole, castTarget, interactionAt, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileAt, tileOf,
   type FameSlot, type Interaction, type MapDef, type MapDynamic, type Opened, type TileFacing, type Vec,
 } from './map.ts'
 import { mapFor } from './maps/index.ts'
@@ -706,7 +706,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const fx = tx + dx
       const fy = ty + dy
       if (sh?.deco?.some((d) => d.tx === fx && d.ty === fy)) return { kind: 'decoHere', tx: fx, ty: fy }
-      if (sh && canDecorate(sh, fx, fy, 'path')) return { kind: 'decoSpot', tx: fx, ty: fy }
+      // 길 칸에는 돌길이, 꽃 칸에는 꽃밭이 안 되므로 둘 중 하나라도 되면 놓을 칸이다(나머지 꾸미기는 보관함 창이 칸마다 가린다)
+      if (sh && (canDecorate(sh, fx, fy, 'path') || canDecorate(sh, fx, fy, 'flowers'))) return { kind: 'decoSpot', tx: fx, ty: fy }
     }
     // 내 섬의 개간 구역 나무·바위(자원 칸 아님): 왜 못 캐는지 알려 준다
     if (!at && rt.map.id === 'isle' && rt.owner === null) {
@@ -2686,6 +2687,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                     const sp = furnSpotRef.current
                     return !!sh && !!sp && canDecorate(sh, sp.tx, sp.ty, id)
                   }}
+                  hint={sameGroundHint(view.isle?.decoBox ?? {}, furnSpotRef.current ? tileAt(rt.map, furnSpotRef.current.tx, furnSpotRef.current.ty) : null)}
                   onPick={placeDeco}
                 />
               )}

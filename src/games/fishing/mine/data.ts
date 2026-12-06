@@ -15,18 +15,21 @@ export function pickNeeded(floor: number): 1 | 2 | 3 {
   return floor <= 10 ? 1 : floor <= 20 ? 2 : 3
 }
 
-/** 광산 바위 종류(NodeKind의 부분집합). 돌바위는 섬과 같은 'rock' */
-export type RockKind = 'rock' | 'iron' | 'crystal' | 'goldOre' | 'gem'
+/** 폐광 바위 종류(NodeKind의 부분집합). 돌바위는 섬과 같은 'rock', 무너진 버팀목 더미는 'timber'(나무) */
+export type RockKind = 'rock' | 'iron' | 'crystal' | 'goldOre' | 'gem' | 'timber'
 
 /** 재료 바위 → 얻는 섬 재료(보석 바위는 mine.gems로 간다) */
-export const ROCK_MAT: Readonly<Record<Exclude<RockKind, 'gem'>, keyof Mats>> = { rock: 'stone', iron: 'iron', crystal: 'crystal', goldOre: 'goldOre' }
+export const ROCK_MAT: Readonly<Record<Exclude<RockKind, 'gem'>, keyof Mats>> = { rock: 'stone', iron: 'iron', crystal: 'crystal', goldOre: 'goldOre', timber: 'wood' }
 
-/** 재료 바위 하나의 수확량: 철광석은 곡괭이 단계와 상관없이 1개(2026-12-05 결정), 나머지는 곡괭이 단계만큼. 서버(actions.dig)와 farmSim이 함께 쓴다 */
+/**
+ * 재료 바위 하나의 수확량. 서버(actions.dig)와 farmSim이 함께 쓴다.
+ * 철광석(2026-12-05)·돌바위·버팀목 더미(2026-12-07 폐광 개편)는 곡괭이 단계와 상관없이 1개, 수정·금광석은 곡괭이 단계만큼.
+ */
 export function rockYield(kind: Exclude<RockKind, 'gem'>, pickTier: number): number {
-  return kind === 'iron' ? 1 : pickTier
+  return kind === 'crystal' || kind === 'goldOre' ? pickTier : 1
 }
 
-/** 층 f의 특수 바위 수(나머지는 돌바위) */
+/** 층 f의 특수 바위 수(나머지 자리는 셋씩 묶어 버팀목 더미 둘·돌바위 하나, floorRocks) */
 export function rockMix(floor: number): { iron: number; gem: number; crystal: number; goldOre: number } {
   const f = floor
   return {
