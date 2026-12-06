@@ -8,6 +8,7 @@ import { FISH_ART } from './fishArt.ts'
 import { HALL_EXTERIOR, HALL_GALLERY, HALL_INTERIOR } from './hallArt.ts'
 import { FARM_ART } from './farmArt.ts'
 import { LIGHTHOUSE_ART } from './lighthouseArt.ts'
+import { TOOL_ICONS } from './toolArt.ts'
 
 export type Sprite = { w: number; h: number; rows: string[]; palette: Record<string, string> }
 
@@ -6498,6 +6499,7 @@ export const SPRITES: Record<string, Sprite> = {
   ...FARM_ART,
   // 마을 금고: 등대 0~5단계·동상 받침대(lighthouseArt.ts)
   ...LIGHTHOUSE_ART,
+  ...TOOL_ICONS,
 }
 
 /** 안 잡은 물고기 실루엣 색(모양만). 중간 밝기라 모든 팔레트의 어두운·밝은 패널에서 대비 3:1 이상(sprites.test) */

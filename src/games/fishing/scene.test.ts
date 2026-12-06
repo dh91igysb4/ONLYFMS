@@ -1473,6 +1473,60 @@ describe('낚시 5부 M3 타일: 산정 호수·난파선', () => {
   })
 })
 
+describe('들고 있는 도구와 휘두르기', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
+  })
+  const size = { w: 195, h: 280 }
+  const beach = tileCentre(20, 22)
+  const drawNames = (phase: Phase, p: Player, extra: Partial<WorldScene>) => {
+    const ctx = new RecordingCtx()
+    drawWorld(asCtx(ctx), scene(phase, p, size, extra), size)
+    return { ctx, names: players(ctx).map((x) => x.name) }
+  }
+
+  test('도끼를 들고 휘두르면 들어 올리기 → 내려치기 자세, 그 뒤 서기', () => {
+    for (const [ms, name] of [[0, 'player-cast'], [160, 'player-reel'], [400, 'player-idle-down']] as const) {
+      expect(drawNames('idle', player(beach), { held: 'axe', swingMs: ms }).names).toEqual([name])
+    }
+    expect(drawNames('idle', player(beach), { held: 'axe', swingMs: null }).names).toEqual(['player-idle-down'])
+    expect(drawNames('idle', player(beach, 'up'), { held: 'pick', swingMs: 0 }).names).toEqual(['player-cast-up'])
+  })
+
+  test('걷는 중에는 휘두르기를 무시한다', () => {
+    const { names } = drawNames('idle', player(beach, 'down', true), { held: 'pick', swingMs: 50 })
+    expect(names[0]).toMatch(/^player-walk-/)
+  })
+
+  test('낚싯대가 아니면 낚싯줄·찌를 그리지 않는다', () => {
+    const rod = drawNames('waiting', player(PIER_SPOT), { held: 'rod' }).ctx
+    const axe = drawNames('waiting', player(PIER_SPOT), { held: 'axe' }).ctx
+    expect(rod.sprites.some((x) => x.name === 'bobber')).toBe(true)
+    expect(axe.sprites.some((x) => x.name === 'bobber')).toBe(false)
+    expect(axe.rects.length).toBeLessThan(rod.rects.length)
+    // held를 생략하면 낚싯대
+    expect(drawNames('waiting', player(PIER_SPOT), {}).ctx.sprites.some((x) => x.name === 'bobber')).toBe(true)
+  })
+
+  test('내 캐릭터는 든 도구로 합성한 그림을 쓴다', () => {
+    const outfit = decodeOutfit('')
+    const calls: unknown[] = []
+    vi.mocked(drawSpriteData).mockImplementation((_c, data) => void calls.push(data))
+    drawWorld(asCtx(new RecordingCtx()), scene('idle', player(beach), size, { outfit, held: 'shovel' }), size)
+    expect(calls).toContain(playerSprites(outfit, 'shovel')['player-idle-down'])
+    expect(calls).not.toContain(playerSprites(outfit, 'rod')['player-idle-down'])
+  })
+
+  test('친구도 들고 있는 도구·휘두르기로 그린다', () => {
+    const outfit = decodeOutfit('')
+    const calls: unknown[] = []
+    vi.mocked(drawSpriteData).mockImplementation((_c, data) => void calls.push(data))
+    const peer = { pos: tileCentre(22, 22), facing: 'down' as Facing, moving: false, walkMs: 0, act: 'walk' as const, outfit, held: 'axe' as const, swingMs: 160 }
+    drawWorld(asCtx(new RecordingCtx()), scene('idle', player(beach), size, { others: [peer] }), size)
+    expect(calls).toContain(playerSprites(outfit, 'axe')['player-reel'])
+  })
+})
+
 describe('친구 캐릭터(others)', () => {
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)

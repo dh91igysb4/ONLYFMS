@@ -1266,8 +1266,12 @@ describe('fishing Game: walking and interaction', () => {
 
   test('the bottom row has bag, dex, challenges, map, talk, emote and fullscreen but no shop; the bag says where to sell', async () => {
     const { container } = await mount()
-    const bottom = container.querySelector('.fish-bottom') as HTMLElement
-    expect(within(bottom).getAllByRole('button').map((b) => b.textContent)).toEqual(['가방', '도감', '과제', '지도', '말', '이모트', '전체화면'])
+    const menu = container.querySelector('.fish-bottom .fish-menu') as HTMLElement
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['가방', '도감', '과제', '지도', '말', '이모트', '전체화면'])
+    // 아래 줄 앞쪽은 도구 칸 넷, 물고기 칸 수는 가방 버튼 옆 작은 숫자
+    const tools = within(container.querySelector('.fish-bottom') as HTMLElement).getByRole('group', { name: '도구' })
+    expect(within(tools).getAllByRole('button')).toHaveLength(4)
+    expect(menu.querySelector('.fish-bag-num')?.textContent).toBe('0/20')
     expect(screen.queryByRole('button', { name: '상점' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '가방' }))
     expect(within(screen.getByRole('region', { name: '가방' })).getByText('마을회관 상점에서 팔 수 있어요')).toBeInTheDocument()
@@ -3903,6 +3907,170 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     await flush()
     await advance(400)
     expect(lastScene().map).toBe(isleMap('twin', 5))
+  })
+})
+
+describe('도구 칸: 자동 바꿔 들기·휘두르기·친구 전송 (밸리 개편 설계 §4.1~4.2.1)', () => {
+  const near = (layout: 'crescent' | 'twin', tx: number, ty: number): At => {
+    const m = isleMap(layout, 0)
+    for (const [f, dx, dy] of [['up', 0, 1], ['down', 0, -1], ['left', 1, 0], ['right', -1, 0]] as const) {
+      if (!feetBlocked(m, tileCenter(tx + dx, ty + dy).x, tileCenter(tx + dx, ty + dy).y, new Set(DEFAULT_AREAS))) return { area: 'isle', pos: tileCenter(tx + dx, ty + dy), facing: f }
+    }
+    throw new Error('no free side')
+  }
+  const lastTick = () => roomGate.joins.at(-1)!.room.tick.mock.calls.at(-1)![1] as { outfit: string; show?: string }
+  const digit = (n: number) => fireEvent.keyDown(window, { code: `Digit${n}`, key: String(n) })
+  beforeEach(() => {
+    roomGate.joins = []
+    roomGate.peers = []
+    roomGate.hidden = false
+    vi.mocked(worldPlayers).mockReset().mockResolvedValue([])
+  })
+
+  test('나무 앞에서 한 번 누르면 도끼로 바꿔 들고 바로 채집 요청을 보낸다', async () => {
+    const tree = isleNodes('crescent').find((n) => n.zone === 0 && n.kind === 'tree')!
+    const view = makeView({ isle: newIsle('crescent') })
+    await mount(view, near('crescent', tree.tx, tree.ty))
+    await advance(50)
+    expect(lastScene().held).toBe('rod')
+    let resolveGather: (v: { view: View; result: unknown; server_now: number }) => void = () => {}
+    route({ gather: () => new Promise((r) => { resolveGather = r }) })
+    press()
+    release()
+    // 응답을 기다리지 않고 휘두르기와 요청이 함께 시작한다
+    expect(calls('gather')).toHaveLength(1)
+    expect(calls('gather')[0]).toMatchObject({ payload: { type: 'gather', id: tree.id } })
+    await advance(20)
+    expect(lastScene().held).toBe('axe')
+    expect(lastScene().swingMs).toBeGreaterThanOrEqual(0)
+    expect(lastScene().swingMs).toBeLessThan(150)
+    expect(screen.getByRole('button', { name: /도끼/ })).toHaveAttribute('aria-pressed', 'true')
+    resolveGather({ view, result: { res: 'wood', n: 1 }, server_now: Date.now() })
+    await flush()
+    await advance(400)
+    expect(lastScene().swingMs ?? null).toBeNull()
+    expect(lastScene().held).toBe('axe')
+    expect(calls('gather')).toHaveLength(1)
+  })
+
+  test('걸으면 휘두르기가 끊긴다', async () => {
+    const tree = isleNodes('crescent').find((n) => n.zone === 0 && n.kind === 'tree')!
+    const view = makeView({ isle: newIsle('crescent') })
+    const at = near('crescent', tree.tx, tree.ty)
+    await mount(view, at)
+    await advance(50)
+    route({ gather: () => ok(view, { res: 'wood', n: 1 }) })
+    press()
+    release()
+    await advance(20)
+    expect(lastScene().swingMs).toBeGreaterThanOrEqual(0)
+    const back = { up: 'ArrowDown', down: 'ArrowUp', left: 'ArrowRight', right: 'ArrowLeft' }[at.facing]
+    key(back, true)
+    await advance(30)
+    key(back, false)
+    expect(lastScene().swingMs ?? null).toBeNull()
+  })
+
+  test('도끼를 든 채 물 앞에서 누르면 낚싯대로 바꿔 들고 바로 던진다', async () => {
+    await mount(makeView({ isle: newIsle('crescent') }), PIER)
+    await advance(50)
+    digit(2)
+    await advance(20)
+    expect(lastScene().held).toBe('axe')
+    press()
+    await advance(20)
+    expect(lastScene().phase).toBe('charging')
+    expect(lastScene().held).toBe('rod')
+  })
+
+  test('숫자 키로 도구를 고르고, 섬이 없으면 2~4는 무시', async () => {
+    await mount(makeView({ isle: newIsle('crescent') }), SAND)
+    await advance(50)
+    digit(2)
+    await advance(20)
+    expect(lastScene().held).toBe('axe')
+    digit(4)
+    await advance(20)
+    expect(lastScene().held).toBe('shovel')
+    digit(1)
+    await advance(20)
+    expect(lastScene().held).toBe('rod')
+    cleanup()
+    await mount(makeView(), SAND)
+    await advance(50)
+    for (const n of [2, 3, 4]) digit(n)
+    await advance(20)
+    expect(lastScene().held).toBe('rod')
+    expect(screen.getByRole('button', { name: /곡괭이/ })).toHaveAttribute('title', expect.stringContaining('내 섬을 고르면 생겨요'))
+  })
+
+  test('입력칸에 초점이 있으면 숫자 키는 도구를 바꾸지 않는다', async () => {
+    await mount(makeView({ isle: newIsle('crescent') }), SAND)
+    await advance(50)
+    fireEvent.click(screen.getByRole('button', { name: '말' }))
+    const input = screen.getByRole('textbox')
+    input.focus()
+    fireEvent.keyDown(input, { code: 'Digit2', key: '2' })
+    await advance(20)
+    expect(lastScene().held).toBe('rod')
+  })
+
+  test('도구 칸을 누르면 든 도구가 바뀐다', async () => {
+    await mount(makeView({ isle: newIsle('crescent') }), SAND)
+    await advance(50)
+    fireEvent.click(screen.getByRole('button', { name: /곡괭이/ }))
+    await advance(20)
+    expect(lastScene().held).toBe('pick')
+    expect(screen.getByRole('button', { name: /곡괭이/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('위치 메시지에 held와 휘두르기를 싣고, 친구의 held·휘두르기를 장면에 넘긴다', async () => {
+    const rock = isleNodes('crescent').find((n) => n.zone === 0 && n.kind === 'rock')!
+    const view = makeView({ isle: newIsle('crescent') })
+    await mount(view, near('crescent', rock.tx, rock.ty))
+    await advance(50)
+    expect(JSON.parse(lastTick().outfit)).toEqual(DEFAULT_OUTFIT)
+    expect(lastTick().show).toBeUndefined()
+    route({ gather: () => ok(view, { res: 'stone', n: 1 }) })
+    press()
+    release()
+    await advance(30)
+    expect(JSON.parse(lastTick().outfit)).toEqual({ ...DEFAULT_OUTFIT, held: 'pick' })
+    expect(lastTick().show).toBe('w:pick')
+    await advance(400)
+    expect(lastTick().show).toBeUndefined()
+    expect(JSON.parse(lastTick().outfit).held).toBe('pick')
+
+    roomGate.peers = [{ id: 'u2', handle: 'son', x: 40, y: 40, facing: 'down', moving: false, act: 'walk', outfit: JSON.stringify({ ...DEFAULT_OUTFIT, held: 'axe' }), show: 'w:axe' }]
+    await advance(50)
+    const p = (lastScene().others ?? [])[0]
+    expect(p.held).toBe('axe')
+    expect(p.swingMs).toBeGreaterThanOrEqual(0)
+    expect(p.swingMs).toBeLessThan(300)
+    // 모르는 held는 낚싯대, 휘두르기 없는 show는 swingMs null
+    roomGate.peers = [{ id: 'u2', handle: 'son', x: 40, y: 40, facing: 'down', moving: false, act: 'walk', outfit: JSON.stringify({ ...DEFAULT_OUTFIT, held: 'saw' }) }]
+    await advance(50)
+    const q = (lastScene().others ?? [])[0]
+    expect(q.held).toBe('rod')
+    expect(q.swingMs ?? null).toBeNull()
+  })
+
+  test('자랑·이모트·말풍선을 보이는 중에는 휘두르기를 싣지 않는다', async () => {
+    const rock = isleNodes('crescent').find((n) => n.zone === 0 && n.kind === 'rock')!
+    const fish: Fish = { id: 1, species: 'anchovy', sizeCm: 10, locked: false, caughtAt: 0 } as unknown as Fish
+    const view = makeView({ isle: newIsle('crescent'), bag: [fish] })
+    await mount(view, near('crescent', rock.tx, rock.ty))
+    await advance(50)
+    fireEvent.click(screen.getByRole('button', { name: '이모트' }))
+    fireEvent.click(screen.getAllByRole('group', { name: '이모트' })[0].querySelector('button')!)
+    await advance(20)
+    const emoteShow = lastTick().show
+    expect(emoteShow).toMatch(/^e:/)
+    route({ gather: () => ok(view, { res: 'stone', n: 1 }) })
+    press()
+    release()
+    await advance(30)
+    expect(lastTick().show).toBe(emoteShow)
   })
 })
 

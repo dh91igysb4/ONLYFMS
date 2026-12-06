@@ -16,6 +16,7 @@ import { STATIC_DYNAMIC, TILE, tileAt, type Facing, type MapDef, type MapDynamic
 import type { Player } from './walk.ts'
 import { SPRITES, drawSprite, drawSpriteData, type Sprite } from './sprites.ts'
 import { composePose, decodeOutfit, playerSprites } from './outfit.ts'
+import { swingPhase, type HeldTool } from './tools.ts'
 import { FAME_ROW, type FameFrame } from './fame.ts'
 import type { Outfit } from './wardrobe.ts'
 import { computeGround, ON_NEIGHBOUR_GROUND, WATER_GROUND, type Ground } from './ground.ts'
@@ -57,6 +58,10 @@ export type WorldScene = {
   mythicFlashMs?: number | null
   /** 자랑: 내 캐릭터가 머리 위로 든 어종 id. 없으면 null·생략 */
   holding?: string | null
+  /** 들고 있는 도구. 없으면 낚싯대 */
+  held?: HeldTool
+  /** 휘두르기를 시작한 뒤 지난 ms(도끼·곡괭이로 캘 때). 없으면 null */
+  swingMs?: number | null
   /** 같은 지역의 다른 사람(온라인 설계 §4.3). 그리기만 하고 판정에는 쓰지 않는다 */
   others?: ScenePeer[]
   /** 마을회관 명예의 전당 액자(fame.ts). backdrop 맵에서만 그린다 */
@@ -107,7 +112,7 @@ function drawMineFixtures(ctx: CanvasRenderingContext2D, s: WorldScene): void {
 
 /** 같은 지역 친구 한 명. pos는 발 중앙(월드 픽셀) */
 /** holding: 자랑으로 머리 위에 든 어종 id(설계 2026-11-25-fishing-brag-discard). 없으면 null·생략 */
-export type ScenePeer = { pos: Vec; facing: Facing; moving: boolean; walkMs: number; act: 'walk' | 'fish'; outfit: Outfit; holding?: string | null }
+export type ScenePeer = { pos: Vec; facing: Facing; moving: boolean; walkMs: number; act: 'walk' | 'fish'; outfit: Outfit; holding?: string | null; held?: HeldTool; swingMs?: number | null }
 
 /** 화면 좌표 사각형 */
 export type Box = { x: number; y: number; w: number; h: number }
@@ -975,13 +980,16 @@ export function hudLayout(playerScreenX: number, w: number, h: number, hudTop: n
 
 type Pose = { name: string; flipX: boolean }
 
-function poseFor(phase: Phase, p: Player): Pose {
+function poseFor(phase: Phase, p: Player, swingMs: number | null = null): Pose {
   const dir = p.facing === 'left' || p.facing === 'right' ? 'side' : p.facing
   const flipX = p.facing === 'left'
   const suffix = dir === 'down' ? '' : `-${dir}`
   if (phase === 'charging' || phase === 'waiting' || phase === 'bite') return { name: `player-cast${suffix}`, flipX }
   if (phase === 'fighting') return { name: `player-reel${suffix}`, flipX }
   if (p.moving) return { name: `player-walk-${dir}-${Math.floor(p.walkMs / WALK_FRAME_MS) % 2}`, flipX }
+  const swing = swingPhase(swingMs ?? -1)
+  if (swing === 'raise') return { name: `player-cast${suffix}`, flipX }
+  if (swing === 'strike') return { name: `player-reel${suffix}`, flipX }
   return { name: `player-idle-${dir}`, flipX }
 }
 
@@ -1259,7 +1267,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, s: WorldScene, size: Sc
     }
   }
 
-  const pose = poseFor(s.phase, s.player)
+  const pose = poseFor(s.phase, s.player, s.swingMs)
   const shake = s.phase === 'fighting' ? (Math.floor(s.tMs / 90) % 2 === 0 ? -1 : 1) : 0
   const px = Math.round(s.player.pos.x) - PLAYER_W / 2 + shake
   const py = Math.round(s.player.pos.y) - PLAYER_H
@@ -1654,7 +1662,8 @@ function drawFame(ctx: CanvasRenderingContext2D, frames: readonly FameFrame[]): 
 function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose, px: number, py: number, cam: Vec, w: number, h: number): void {
   const t = s.tMs
   const b = s.bobber ? { x: Math.round(s.bobber.x), y: Math.round(s.bobber.y) } : null
-  const tip = rodTip(pose, px, py)
+  const rodHeld = (s.held ?? 'rod') === 'rod'
+  const tip = rodHeld ? rodTip(pose, px, py) : null
   const tx0 = Math.floor(cam.x / TILE)
   const tx1 = Math.floor((cam.x + w - 1) / TILE)
   const ty0 = Math.floor(cam.y / TILE)
@@ -1671,7 +1680,7 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   drawHoles(ctx, s, waterFrame(t), tx0, ty0, tx1, ty1)
 
   // 물 위 요소(물결·찌·줄)는 캐릭터보다 먼저
-  if (b) {
+  if (b && rodHeld) {
     if (s.phase === 'waiting') {
       ripple(ctx, b.x, b.y + 2, 3 + ((t % 1400) / 1400) * 7, C.ripple)
     } else if (s.phase === 'bite') {
@@ -1815,10 +1824,10 @@ function drawHeld(ctx: CanvasRenderingContext2D, species: string, cx: number, to
 
 /** 친구 캐릭터: 낚시 중이면 던진 자세, 아니면 내 캐릭터와 같은 대기·걷기 규칙. 찌·줄은 그리지 않는다 */
 function drawPeer(ctx: CanvasRenderingContext2D, o: ScenePeer, px: number, py: number): void {
-  const pose = poseFor(o.act === 'fish' ? 'waiting' : 'idle', o)
+  const pose = poseFor(o.act === 'fish' ? 'waiting' : 'idle', o, o.swingMs)
   rect(ctx, px + 3, py + PLAYER_H - 2, 10, 3, C.groundShadow)
   const flip = pose.flipX ? { flipX: true } : undefined
-  const dressed = playerSprites(o.outfit)[pose.name]
+  const dressed = playerSprites(o.outfit, o.held)[pose.name]
   if (dressed) drawSpriteData(ctx, dressed, px, py, 1, flip)
   else drawSprite(ctx, pose.name, px, py, 1, flip)
 }
@@ -1827,7 +1836,7 @@ function drawPlayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose, px
   // 발밑 그림자
   rect(ctx, px + 3, py + PLAYER_H - 2, 10, 3, C.groundShadow)
   const flip = pose.flipX ? { flipX: true } : undefined
-  const dressed = s.outfit ? playerSprites(s.outfit)[pose.name] : undefined
+  const dressed = s.outfit ? playerSprites(s.outfit, s.held)[pose.name] : undefined
   if (dressed) drawSpriteData(ctx, dressed, px, py, 1, flip)
   else drawSprite(ctx, pose.name, px, py, 1, flip)
   if (s.phase === 'lost') {

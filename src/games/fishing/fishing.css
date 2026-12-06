@@ -238,17 +238,43 @@
 .fish-action[aria-disabled='true'] { opacity: 0.35; }
 
 .fish-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.fish-bag-count { color: var(--muted); }
-.fish-bag-count strong { color: var(--ink); font-variant-numeric: tabular-nums; }
-.fish-bag-count .fish-floor { color: var(--accent-strong); }
 .fish-menu { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+/* 아래 줄 앞쪽: 폐광 층 이름 + 도구 칸 넷(밸리 개편 §4.1). 고른 칸은 강조 테두리, 잠긴 칸은 흐리게 */
+.fish-hands { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fish-hands .fish-floor { color: var(--accent-strong); font-size: 14px; white-space: nowrap; }
+.fish-tools { display: flex; gap: 4px; min-width: 0; }
+.fish-tool {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; min-height: 34px; padding: 2px 8px 2px 6px;
+  border: 1px solid var(--muted); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+}
+.fish-tool.on { border-color: var(--accent-edge); box-shadow: inset 0 0 0 1px var(--accent-edge); background: var(--fm-me); }
+.fish-tool.off { opacity: 0.45; cursor: not-allowed; }
+.fish-tool-icon { width: 24px; height: 24px; flex: none; image-rendering: pixelated; }
+.fish-tool-key { position: absolute; top: 1px; left: 3px; font-size: 9px; line-height: 1; color: var(--muted); }
+.fish-tool-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; text-align: left; }
+.fish-tool-name { font-size: 12px; white-space: nowrap; }
+.fish-tool-tier { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 폰에서만: 글자 대신 칸 오른쪽 아래 작은 단계 숫자 */
+.fish-tool-lv { display: none; position: absolute; right: 2px; bottom: 1px; font-size: 9px; line-height: 1; color: var(--muted); }
+/* 가방 버튼 모서리의 물고기 칸 수(폭을 쓰지 않게 버튼 위에 겹친다) */
+.fish-bag-btn { position: relative; display: inline-flex; }
+.fish-bag-num {
+  position: absolute; top: -7px; right: -4px; padding: 0 4px; border-radius: 999px; background: var(--panel); color: var(--muted);
+  box-shadow: inset 0 0 0 1px var(--muted); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; pointer-events: none;
+}
 /* 폰(≤600px): 캔버스 배율은 정수라 남은 높이가 480px보다 작으면 1배로 작아진다. 캔버스 위·아래 줄을 줄여 2배를 지킨다.
    - 게임 위 골드 줄은 숨긴다(머리글 지갑에 같은 골드가 있다). 전체화면에서는 머리글이 없으니 그대로 둔다.
-   - 메뉴 버튼은 한 줄을 고르게 나눠 쓰고, 버튼이 많아 넘치면(내 섬의 꾸미기) 고르게 두 줄로 내려간다. */
+   - 아래 줄(폐광 층 이름·도구 칸·메뉴 버튼)은 한 흐름으로 줄을 고르게 나눠 쓰고, 넘치면 고르게 두 줄로 내려간다.
+     도구 칸은 그림만 보이는 34px 칸(이름·단계 글자는 aria-label·title, 섬 도구 단계는 작은 숫자)이라 폭 360px에서 두 줄 안에 든다. */
 @media (max-width: 600px) {
   .fish:not(.fish-full) > .fish-top { display: none; }
-  .fish-menu { flex: 1 1 100%; flex-wrap: wrap; gap: 4px; }
+  .fish-bottom { gap: 4px; }
+  .fish-hands, .fish-menu { display: contents; }
   .fish-menu .btn { flex: 1 1 auto; padding: 0 6px; }
+  .fish-tool { width: 34px; padding: 0; justify-content: center; }
+  .fish-tool-text { display: none; }
+  .fish-tool-lv { display: block; }
+  .fish-bag-btn { flex: 1 1 auto; }
 }
 
 /* 큰 지도: 축소 그림(<img>) 위에 표시 버튼을 퍼센트 좌표로 띄운다. 그림 안 색은 minimap.ts(캔버스 예외), 여기는 토큰만 */

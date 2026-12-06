@@ -4,6 +4,7 @@ import { ROD_TIP } from './scene.ts'
 import { composePose, decodeOutfit, normalizeOutfit, outfitKey, playerSprites, POSE_FRAMES, POSES } from './outfit.ts'
 import { BOTTOM_ART, HAIR_ART, HAIR_COLORS, HAT_ART, ROD_ART, TOP_ART } from './wearArt.ts'
 import { DEFAULT_OUTFIT, WEAR, WEAR_SLOTS, type Outfit } from './wardrobe.ts'
+import { TOOL_ART, TOOL_COLORS } from './toolArt.ts'
 
 const color = (sp: Sprite, x: number, y: number): string | null => {
   const ch = sp.rows[y]?.[x]
@@ -140,5 +141,80 @@ describe('리뷰 반영 그림', () => {
       for (let y = 4; y <= 6; y++) for (const x of [0, 1, 15]) expect(color(sp, x, y), `${hair} ${x},${y}`).toBeNull()
       expect(color(sp, 2, 8)).toBe(HAIR_COLORS.pink[0])
     }
+  })
+})
+
+describe('든 도구 그림', () => {
+  const colorsOf = (sp: Sprite): string[] => [...new Set(sp.rows.flatMap((r) => [...r].filter((ch) => ch !== '.').map((ch) => sp.palette[ch])))]
+  /** ROD_ART 기본 스킨(없으면 원래 그림)의 r·R·g 색 */
+  const rodPaletteOf = (o: Outfit): string[] => {
+    const skin = ROD_ART[o.rodSkin]
+    const base = SPRITES['player-idle-down'].palette
+    return skin ? [skin.r, skin.R, skin.g] : [base.r, base.R, base.g]
+  }
+  const toolColors = (held: 'axe' | 'pick' | 'shovel'): string[] =>
+    [...new Set(Object.values(TOOL_ART[held]).flatMap((byDir) => Object.values(byDir).flatMap((l) => l.rows.flatMap((r) => [...r]))))]
+      .filter((ch) => ch !== '.' && ch !== 'k')
+      .map((ch) => TOOL_COLORS[ch])
+
+  test('낚싯대는 지금과 똑같다', () => {
+    expect(playerSprites(DEFAULT_OUTFIT, 'rod')).toEqual(playerSprites(DEFAULT_OUTFIT))
+  })
+
+  test('다른 도구를 들면 낚싯대 색 픽셀이 없고 도구 픽셀이 있다', () => {
+    const rodColors = rodPaletteOf(DEFAULT_OUTFIT)
+    for (const held of ['axe', 'pick', 'shovel'] as const) {
+      const s = playerSprites(DEFAULT_OUTFIT, held)
+      for (const name of ['player-idle-down', 'player-walk-side-0', 'player-cast-up', 'player-reel-side']) {
+        expect(colorsOf(s[name]).some((c) => rodColors.includes(c)), `${held} ${name}`).toBe(false)
+        expect(colorsOf(s[name]).some((c) => toolColors(held).includes(c)), `${held} ${name}`).toBe(true)
+      }
+    }
+  })
+
+  test('도구 그림은 모든 자세·방향이 있고 16×24 안에 들어간다', () => {
+    for (const t of ['axe', 'pick', 'shovel'] as const) for (const p of ['hold', 'raise', 'strike'] as const) for (const d of ['down', 'side', 'up'] as const) {
+      const l = TOOL_ART[t][p][d]
+      expect(l.y >= 0 && l.y + l.rows.length <= 24 && l.rows.every((r) => r.length <= 16), `${t} ${p} ${d}`).toBe(true)
+      for (const r of l.rows) for (const ch of r) expect(ch === '.' || ch === 'k' || Object.prototype.hasOwnProperty.call(TOOL_COLORS, ch), `${t} ${p} ${d} ${ch}`).toBe(true)
+    }
+  })
+
+  test('도구 색은 낚싯대 색과 겹치지 않는다(어떤 낚싯대 스킨이든)', () => {
+    for (const art of Object.values(ROD_ART)) {
+      const rod = art ? [art.r, art.R, art.g, ...(art.rainbow ?? [])] : rodPaletteOf(DEFAULT_OUTFIT)
+      for (const c of Object.values(TOOL_COLORS)) expect(rod).not.toContain(c)
+    }
+  })
+
+  test('도구마다 캐시가 따로다', () => {
+    expect(playerSprites(DEFAULT_OUTFIT, 'axe')).not.toBe(playerSprites(DEFAULT_OUTFIT, 'pick'))
+    expect(playerSprites(DEFAULT_OUTFIT, 'axe')).toBe(playerSprites(DEFAULT_OUTFIT, 'axe'))
+  })
+
+  test('도구를 들어도 모든 옷·자세가 16×24로 합성되고, 낚싯대 스킨은 아무 픽셀도 바꾸지 않는다', () => {
+    for (const held of ['axe', 'pick', 'shovel'] as const) {
+      for (const w of WEAR) {
+        const o: Outfit = { ...DEFAULT_OUTFIT, [w.slot]: w.id }
+        for (const name of POSES) {
+          const sp = composePose(name, o, held)
+          expect([sp.w, sp.h, sp.rows.length]).toEqual([16, 24, 24])
+          if (w.slot === 'rodSkin') expect(sp, `${held} ${w.id} ${name}`).toEqual(composePose(name, DEFAULT_OUTFIT, held))
+        }
+      }
+    }
+  })
+
+  test('낚싯대가 머리를 가로지르던 자리는 머리로 메운다(구멍이 없다)', () => {
+    // player-cast의 낚싯대는 비니 (8,3)을 지난다. 도구를 들면 그 칸은 비니 색
+    const sp = composePose('player-cast', DEFAULT_OUTFIT, 'pick')
+    expect(color(sp, 8, 3)).toBe(SPRITES['player-cast'].palette.h)
+    // 모자를 벗으면 같은 칸이 머리카락 색
+    const bare = composePose('player-cast', { ...DEFAULT_OUTFIT, hat: 'none' }, 'pick')
+    expect(color(bare, 8, 3)).toBe(SPRITES['player-cast'].palette.a)
+  })
+
+  test('동상·프로필 경로(composePose 기본값)는 낚싯대 그대로', () => {
+    for (const name of POSES) expect(composePose(name, DEFAULT_OUTFIT)).toEqual(composePose(name, DEFAULT_OUTFIT, 'rod'))
   })
 })
