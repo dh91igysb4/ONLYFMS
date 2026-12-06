@@ -256,12 +256,6 @@
 .fish-tool-tier { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 폰에서만: 글자 대신 칸 오른쪽 아래 작은 단계 숫자 */
 .fish-tool-lv { display: none; position: absolute; right: 2px; bottom: 1px; font-size: 9px; line-height: 1; color: var(--muted); }
-/* 가방 버튼 모서리의 물고기 칸 수(폭을 쓰지 않게 버튼 위에 겹친다) */
-.fish-bag-btn { position: relative; display: inline-flex; }
-.fish-bag-num {
-  position: absolute; top: -7px; right: -4px; padding: 0 4px; border-radius: 999px; background: var(--panel); color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--muted); font-size: 10px; line-height: 14px; font-variant-numeric: tabular-nums; pointer-events: none;
-}
 /* 폰(≤600px): 캔버스 배율은 정수라 남은 높이가 480px보다 작으면 1배로 작아진다. 캔버스 위·아래 줄을 줄여 2배를 지킨다.
    - 게임 위 골드 줄은 숨긴다(머리글 지갑에 같은 골드가 있다). 전체화면에서는 머리글이 없으니 그대로 둔다.
    - 아래 줄(폐광 층 이름·도구 칸·메뉴 버튼)은 한 흐름으로 줄을 고르게 나눠 쓰고, 넘치면 고르게 두 줄로 내려간다.
@@ -274,7 +268,6 @@
   .fish-tool { width: 34px; padding: 0; justify-content: center; }
   .fish-tool-text { display: none; }
   .fish-tool-lv { display: block; }
-  .fish-bag-btn { flex: 1 1 auto; }
 }
 
 /* 큰 지도: 축소 그림(<img>) 위에 표시 버튼을 퍼센트 좌표로 띄운다. 그림 안 색은 minimap.ts(캔버스 예외), 여기는 토큰만 */

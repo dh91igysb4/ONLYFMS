@@ -323,7 +323,8 @@ describe('fishing Game', () => {
     await mount(makeView({ gold: 12345, bag: [{ id: 901, origin: 'normal' as const, species: 'anchovy', sizeCm: 10, perfect: false }] }))
     expect(worldMock).toHaveBeenCalledWith({ game: 'fishing', action: 'load' })
     expect(screen.getByText('12,345 JWD')).toBeInTheDocument()
-    expect(screen.getByText('1/20')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '가방' }))
+    expect(screen.getByRole('tab', { name: '물고기 1/20' })).toBeInTheDocument()
   })
 
   test('load failure shows retry and retries', async () => {
@@ -464,7 +465,6 @@ describe('fishing Game', () => {
     expect(calls('sell')).toEqual([{ game: 'fishing', action: 'act', payload: { type: 'sell' } }])
     expect(screen.getByText('1,600 JWD')).toBeInTheDocument()
     expect(screen.getByText('1,500 JWD어치를 팔았어요')).toBeInTheDocument()
-    expect(screen.getByText('0/20')).toBeInTheDocument()
   })
 
   test('shop: sell over the site daily cap says what was sold and what actually came in (HUD = wallet)', async () => {
@@ -1268,13 +1268,14 @@ describe('fishing Game: walking and interaction', () => {
     const { container } = await mount()
     const menu = container.querySelector('.fish-bottom .fish-menu') as HTMLElement
     expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['가방', '도감', '과제', '지도', '말', '이모트', '전체화면'])
-    // 아래 줄 앞쪽은 도구 칸 넷, 물고기 칸 수는 가방 버튼 옆 작은 숫자
+    // 아래 줄 앞쪽은 도구 칸 넷. 물고기 칸 수는 가방 창의 물고기 탭에 있다
     const tools = within(container.querySelector('.fish-bottom') as HTMLElement).getByRole('group', { name: '도구' })
     expect(within(tools).getAllByRole('button')).toHaveLength(4)
-    expect(menu.querySelector('.fish-bag-num')?.textContent).toBe('0/20')
+    expect(menu.querySelector('.fish-bag-num')).toBeNull()
     expect(screen.queryByRole('button', { name: '상점' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '가방' }))
     expect(within(screen.getByRole('region', { name: '가방' })).getByText('마을회관 상점에서 팔 수 있어요')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: '물고기 0/20' })).toBeInTheDocument()
   })
 
   test('the bag panel has no sell hint when standing at the shop', async () => {
@@ -1724,7 +1725,6 @@ describe('fishing Game: walking and interaction', () => {
     fireEvent.click(buy)
     await flush()
     expect(calls('buyBag')).toEqual([{ game: 'fishing', action: 'act', payload: { type: 'buyBag', tier: 2, price: 800 } }])
-    expect(screen.getByText('0/30')).toBeInTheDocument()
   })
 
   test('shop: 신발 4종(이름·가격·속도), shoesTier 없는 응답은 기본 장화 사용 중, 딱 맞는 골드로 운동화를 사면 buyShoes', async () => {
@@ -1763,7 +1763,6 @@ describe('fishing Game: walking and interaction', () => {
     const top = screen.getByRole('list', { name: '가방 목록' })
     expect(within(top).queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByText('최고 단계예요')).toBeInTheDocument()
-    expect(screen.getByText('0/60')).toBeInTheDocument()
   })
 
   test('unmount releases the scene background cache', async () => {

@@ -10,7 +10,7 @@ import { joinWorldPresence, type OnlinePeer, type WorldPresence } from '../../pl
 import { syncTags, type Tag } from './peerTags.ts'
 import { BRAG_MS, bragCard, CHAT_GAP_MS, CHAT_MAX, CHAT_MS, cleanChat, EMOTE_MS, EMOTES, encodeBrag, encodeChat, encodeEmote, parseShow, type EmoteId, type Show } from './show.ts'
 import { SPRITES } from './sprites.ts'
-import { AREAS, BAGS, bagSize, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
+import { AREAS, BAGS, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
 import { canDecorate, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape } from './isle.ts'
 import { canPlace, type FurnId, type Placed } from './home.ts'
 import { BoatPanel, DecoPanel, FurnPanel, IsleChoosePanel, sameGroundHint, WorkbenchPanel } from './IslePanels.tsx'
@@ -55,7 +55,7 @@ import { VILLAGE } from './maps/village.ts'
 import { cameraFor, feetBlocked, keysVector, stepWalk, type MoveInput, type Player } from './walk.ts'
 import { loadPosition, savePosition, startPosition } from './position.ts'
 import { Controls, type ActionLabel, type ActionState } from './Controls.tsx'
-import { BagPanel, DexPanel, ShopPanel, TeleportPanel, UnlockPanel } from './Menus.tsx'
+import { BagPanel, type BagTab, DexPanel, ShopPanel, TeleportPanel, UnlockPanel } from './Menus.tsx'
 import { GoalsPanel } from './GoalsPanel.tsx'
 import { rewardText, type Reward } from './daily.ts'
 import { ACHIEVEMENTS, titleText } from './achievements.ts'
@@ -696,6 +696,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
   /** 손에 든 도구(밸리 개편 §4.1). 프레임은 rt.tool, 도구 칸은 화면 상태를 읽는다 */
   const [held, setHeldState] = useState<HeldTool>('rod')
+  /** 가방에서 마지막으로 연 탭(세션 안에서만 기억) */
+  const [bagTab, setBagTab] = useState<BagTab>('fish')
   const setHeld = (t: HeldTool) => {
     if (t !== rt.tool) rt.swingAt = null
     rt.tool = t
@@ -2669,6 +2671,14 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   busy={busy}
                   onEquip={(ids) => void equip(ids)}
                   onLock={(i, l) => void lockFish(i, l)}
+                  tab={bagTab}
+                  onTab={setBagTab}
+                  held={held}
+                  tiers={toolTiers(view)}
+                  onPickTool={(t) => {
+                    pickTool(t)
+                    focusGame()
+                  }}
                   onWardrobe={() => setMenu('wardrobe')}
                   onBrag={brag}
                   onDiscard={(is, fee, at) => void discard(is, fee, at)}
@@ -2872,8 +2882,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           />
         </div>
         <div className="fish-menu">
-          {(['bag', 'dex', 'challenges', 'map'] as const).map((m) => {
-            const button = (
+          {(['bag', 'dex', 'challenges', 'map'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
@@ -2886,15 +2895,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               >
                 {MENU_LABELS[m]}
               </button>
-            )
-            // 물고기 칸 수: 가방 버튼 모서리의 작은 숫자(PR ②에서 가방 물고기 탭으로 옮긴다)
-            return m === 'bag' ? (
-              <span key={m} className="fish-bag-btn">
-                {button}
-                <small className="fish-bag-num">{view.bag.length}/{bagSize(view.bagTier)}</small>
-              </span>
-            ) : button
-          })}
+          ))}
           <button
             type="button"
             className={`btn btn-sm ${chatOpen ? 'btn-primary' : 'btn-ghost'}`}

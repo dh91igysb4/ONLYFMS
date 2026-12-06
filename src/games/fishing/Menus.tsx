@@ -7,6 +7,14 @@ import { teleportFee } from './teleport.ts'
 import { spriteDataUrl } from './sprites.ts'
 import { GemSellSection } from './MinePanels.tsx'
 import type { GemId } from './mine/data.ts'
+import { GEMS, GEM_IDS } from './mine/data.ts'
+import type { MineState } from './mine/state.ts'
+import { ToolBar, type ToolTiers } from './ToolBar.tsx'
+import type { HeldTool } from './tools.ts'
+import { MAT_KEYS, MAT_LABEL, type Mats } from './isleEcon.ts'
+import { itemLabel, itemSale } from './farm/data.ts'
+import type { FarmState } from './farm/state.ts'
+import { stockList } from './FarmPanels.tsx'
 
 const ICON_SCALE = 2
 /** 신화를 뺀 어종이 요구하는 가장 높은 낚싯대. 이보다 높은 단계는 "고급 장비"(신화만 그 단계를 요구할 수 있다) */
@@ -109,7 +117,16 @@ type BagProps = {
   onExtract?(indices: number[]): void
   /** 미끼·연구 영역(경제 P1). Game이 플래그가 켜졌을 때만 넘긴다 */
   econ?: ReactNode
+  /** 가방 탭(밸리 개편 §4.3). 쓰레기통(`discardAt='trash'`)은 탭 없이 물고기 버리기만 */
+  tab?: BagTab
+  onTab?(t: BagTab): void
+  /** 도구 탭 위의 도구 칸. 셋 다 있을 때만 그린다 */
+  held?: HeldTool
+  tiers?: ToolTiers
+  onPickTool?(t: HeldTool): void
 }
+
+export type BagTab = 'tools' | 'fish' | 'mats' | 'produce' | 'gems'
 
 type BagMode = 'lock' | 'brag' | 'discard' | 'grind' | 'donate' | 'extract'
 const BAG_MODES: readonly { mode: BagMode; label: string }[] = [
@@ -126,7 +143,11 @@ const MULTI: readonly BagMode[] = ['discard', 'grind', 'extract']
 const isOrdinaryFish = (id: string) => knownSpecies(id) && !isLegend(id) && !isMythic(id)
 
 /** atShop: 상점(마을회관 자판기) 앞에 서 있는가. 아니면 어디서 팔 수 있는지 알려 준다. 칸을 누르면 모드에 따라 잠금·자랑·버리기. */
-export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBrag, onDiscard, discardAt = 'bag', onGrind, onDonate, onExtract, econ }: BagProps) {
+export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBrag, onDiscard, discardAt = 'bag', onGrind, onDonate, onExtract, econ, tab: tabProp, onTab, held, tiers, onPickTool }: BagProps) {
+  const [tabState, setTabState] = useState<BagTab>('fish')
+  const trash = discardAt === 'trash'
+  const tab: BagTab = trash ? 'fish' : (tabProp ?? tabState)
+  const setTab = (t: BagTab) => (onTab ? onTab(t) : setTabState(t))
   const [mode, setMode] = useState<BagMode>(discardAt === 'trash' ? 'discard' : 'lock')
   /** 버리기 모드에서 고른 칸(오름차순). 가방이 바뀌면(버림·다른 탭) 칸이 밀리므로 비운다 */
   const [picked, setPicked] = useState<number[]>([])
@@ -144,8 +165,8 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
   const equipped = view.equipped ?? []
   const full = equipped.length >= slots
   const toggle = (id: TackleId) => onEquip(equipped.includes(id) ? equipped.filter((x) => x !== id) : [...equipped, id])
-  return (
-    <section className="fish-panel-body" aria-label="가방">
+  const fishBody = (
+    <>
       {onWardrobe && (
         <button type="button" className="btn btn-ghost btn-sm fish-wear-open" disabled={busy} onClick={onWardrobe}>
           옷장
@@ -193,7 +214,6 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
         </div>
       )}
       <BuffList buffs={buffsOf(view)} />
-      {econ}
       <p className="muted">
         {view.bag.length}/{bagSize(view.bagTier)}칸
       </p>
@@ -301,7 +321,69 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
           ),
         )}
       </ul>
+    </>
+  )
+  if (trash) return <section className="fish-panel-body" aria-label="가방">{fishBody}</section>
+  return (
+    <section className="fish-panel-body" aria-label="가방">
+      <div className="fish-dex-tabs" role="tablist" aria-label="가방 종류">
+        {BAG_TABS.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`fish-dex-tab${tab === id ? ' fish-dex-tab-on' : ''}`} onClick={() => setTab(id)}>
+            {id === 'fish' ? `${label} ${view.bag.length}/${bagSize(view.bagTier)}` : label}
+          </button>
+        ))}
+      </div>
+      {tab === 'tools' && (
+        <>
+          {held && tiers && onPickTool && <ToolBar held={held} tiers={tiers} locked={busy || fishing} onPick={onPickTool} />}
+          {econ}
+        </>
+      )}
+      {tab === 'fish' && fishBody}
+      {tab === 'mats' && <BagMats mats={view.isle?.mats} />}
+      {tab === 'produce' && <BagProduce farm={view.farm} />}
+      {tab === 'gems' && <BagGems gems={view.mine?.gems} />}
     </section>
+  )
+}
+
+const BAG_TABS: readonly (readonly [BagTab, string])[] = [['tools', '도구'], ['fish', '물고기'], ['mats', '재료'], ['produce', '농산물'], ['gems', '보석']]
+const jwdText = (n: number) => `${n.toLocaleString('ko-KR')} JWD`
+
+/** 재료 탭: 섬 재료 다섯 가지(0개도 보인다). 섬이 없으면 안내 */
+function BagMats({ mats }: { mats: Mats | undefined }) {
+  if (!mats) return <p className="muted">내 섬을 고르면 생겨요</p>
+  return (
+    <ul className="fish-workbench-list" aria-label="재료">
+      {MAT_KEYS.map((k) => <li key={k}>{`${MAT_LABEL[k]} ${mats[k]}`}</li>)}
+    </ul>
+  )
+}
+
+/** 농산물 탭: 농장 창고 품목과 개당 판매가 */
+function BagProduce({ farm }: { farm: FarmState | null | undefined }) {
+  if (!farm) return <p className="muted">농장을 시작하면 생겨요</p>
+  const items = stockList(farm)
+  return (
+    <>
+      {items.length === 0 ? <p className="muted">창고가 비었어요</p> : (
+        <ul className="fish-workbench-list" aria-label="농산물">
+          {items.map(([id, n]) => <li key={id}>{`${itemLabel(id)} ${n}개 · 개당 ${jwdText(itemSale(id))}`}</li>)}
+        </ul>
+      )}
+      <p className="fish-shop-note">마을 상점에서 팔 수 있어요</p>
+    </>
+  )
+}
+
+/** 보석 탭: 폐광 보석 개수와 개당 값 */
+function BagGems({ gems }: { gems: MineState['gems'] | undefined }) {
+  const rows = GEM_IDS.map((id) => ({ id, n: gems?.[id] ?? 0 })).filter((r) => r.n > 0)
+  if (rows.length === 0) return <p className="muted">폐광에서 캐면 생겨요</p>
+  return (
+    <ul className="fish-workbench-list" aria-label="보석">
+      {rows.map((r) => <li key={r.id}>{`${GEMS[r.id].name} ${r.n}개 · 개당 ${jwdText(GEMS[r.id].price)}`}</li>)}
+    </ul>
   )
 }
 

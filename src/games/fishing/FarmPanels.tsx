@@ -188,7 +188,7 @@ type BinProps = {
   onSell: (items: Partial<Record<ItemId, number>>, seen: number) => void
 }
 
-const stockList = (farm: FarmState): [ItemId, number][] => ITEM_ORDER.flatMap((id) => (farm.stock[id] ? [[id, farm.stock[id]!] as [ItemId, number]] : []))
+export const stockList = (farm: FarmState): [ItemId, number][] => ITEM_ORDER.flatMap((id) => (farm.stock[id] ? [[id, farm.stock[id]!] as [ItemId, number]] : []))
 
 /** 출하함 창: 품목별·전체 판매. 한도를 넘은 작물은 씨앗값만(§5) */
 export function FarmBinPanel({ farm, now, econRate, busy, onSell }: BinProps) {
