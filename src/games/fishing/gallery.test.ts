@@ -34,6 +34,30 @@ describe('기증·영구 전시', () => {
     expect(err(act(two.state, { type: 'donate', index: 0, id: 3 }))).toBe('not_recatch')
     expect(err(act({ ...two.state, bag: [fish(4, 'grouper', { origin: 'recatch' })] }, { type: 'donate', index: 0, id: 4 }))).toBe('donated_full')
   })
+  // 제안 dc76efd0(천년 자라·설백 자치 기증 안 됨) 재현: 연구 미끼로 다시 잡으면 recatch로 들어오고 기증된다
+  it.each([
+    ['thousand-turtle', 'swamp', 'bog'],
+    ['snowwhite-taimen', 'summit', 'ice'],
+    ['grouper', 'village', 'pier'],
+  ])('%s: 연구 낚시로 다시 잡으면 재포획이고 기증할 수 있다', (sp, area, spot) => {
+    const base = logic.init()
+    let s = st({
+      rodTier: 5,
+      areas: [...new Set([...base.areas, area])] as State['areas'],
+      legends: [sp],
+      econ: { ...base.econ, license: true, baits: { attractor: 0, legend: 1, mythic: 0 }, pity: { [sp]: 99 } },
+    })
+    s = ok(act(s, { type: 'cast', area, spot, power: 1, bait: 'legend', target: sp }, { rng: () => 0.01 })).state
+    const p = s.pending!
+    expect(p.species).toBe(sp)
+    const bite = p.startedAt + p.biteDelayMs + 10
+    s = ok(act(s, { type: 'hook' }, { now: bite })).state
+    s = ok(act(s, { type: 'resolve', success: true, perfect: false }, { now: bite + MIN_FIGHT_MS + 100 })).state
+    const i = s.bag.length - 1
+    expect([s.bag[i].species, s.bag[i].origin]).toEqual([sp, 'recatch'])
+    const d = ok(act(s, { type: 'donate', index: i, id: s.bag[i].id }, { now: bite + MIN_FIGHT_MS + 200 }))
+    expect(d.state.gallery.donated).toEqual({ [sp]: 1 })
+  })
   it('전시: 기증 2 + 전설 10만·신화 25만, 기증 기록은 지운다, 두 번은 안 된다', () => {
     expect(err(act(st({ legends: ['grouper'] }, { donated: { grouper: 1 } }), { type: 'exhibit', species: 'grouper', price: 100_000 }))).toBe('need_donation')
     const s = st({ legends: ['grouper', 'imugi'] }, { donated: { grouper: 2, imugi: 2 } })
