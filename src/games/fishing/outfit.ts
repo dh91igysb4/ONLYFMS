@@ -1,10 +1,13 @@
 // 캐릭터 옷 합성(설계 2026-11-24-fishing-wardrobe §4). 순수 모듈: DOM·Date.now·Math.random 없음.
 // 지금 sprites.ts의 캐릭터 15장 위에 옷차림을 입혀 같은 Sprite 형식으로 돌려준다. 기본 옷차림은 원래 그림과 픽셀이 같다.
-// 순서: 색 바꾸기 → 상의·하의 무늬 → (비니가 아니면) 비니 벗기기 → 머리 모양 덧그림 → 모자 덧그림 → 낚싯대 다시 칠하기.
-// 화면은 playerSprites(옷차림)로 15장을 한 번에 받아 캐시한다(옷차림이 바뀔 때만 다시 합성).
+// 순서: 색 바꾸기 → 상의·하의 무늬 → (비니가 아니면) 비니 벗기기 → 머리 모양 덧그림 → 모자 덧그림 → 낚싯대 다시 칠하기(또는 든 도구 칠하기).
+// 화면은 playerSprites(옷차림, 든 도구)로 15장을 한 번에 받아 캐시한다(옷차림·도구가 바뀔 때만 다시 합성).
+// 도구를 들면 낚싯대 칸을 먼저 몸 그림으로 메운 뒤(rodless) 같은 순서로 입히고, 마지막에 toolArt.ts 덧그림을 칠한다.
 import { SPRITES, type Sprite } from './sprites.ts'
 import { BOTTOM_ART, HAIR_ART, HAIR_COLORS, HAT_ART, ROD_ART, TOP_ART, type Dir, type Layer, type Pattern } from './wearArt.ts'
 import { DEFAULT_OUTFIT, WEAR_SLOTS, wearItem, type Outfit } from './wardrobe.ts'
+import { TOOL_ART, TOOL_COLORS, type ToolPose } from './toolArt.ts'
+import type { HeldTool } from './tools.ts'
 
 /** 자세별 방향과 대기 그림 대비 머리 이동(px). 옆 걷기 0·위 던지기는 몸이 1px 내려가고, 옆 던지기는 머리를 젖혀 1px 앞이다 */
 export const POSE_FRAMES: Readonly<Record<string, { dir: Dir; dx: number; dy: number }>> = {
@@ -84,13 +87,34 @@ function stamp(g: Grid, layer: Layer, dx: number, dy: number, token: (ch: string
   })
 }
 
-/** 한 자세에 옷을 입힌 그림 */
-export function composePose(name: string, outfit: Outfit): Sprite {
+const IDLE_OF: Readonly<Record<Dir, string>> = { down: 'player-idle-down', up: 'player-idle-up', side: 'player-idle-side' }
+
+/** 자세 이름 → 도구 자세. 던지기 그림은 들어 올리기, 감기 그림은 내려치기, 나머지(서기·걷기)는 들기 */
+const toolPoseOf = (name: string): ToolPose => (name.startsWith('player-cast') ? 'raise' : name.startsWith('player-reel') ? 'strike' : 'hold')
+
+/**
+ * 낚싯대를 뺀 기본 그림. 낚싯대 칸은 그 방향 대기 그림(머리 이동만큼 옮긴 자리)의 글자로 메운다 — 낚싯대가 머리·다리를 가로지르던 자리에 구멍이 나지 않게.
+ * 대기 그림에서도 그 칸(옮긴 자리 또는 같은 자리)이 낚싯대면 몸 밖이라 비운다.
+ */
+function rodless(name: string, dir: Dir, dx: number, dy: number): string[] {
+  const ref = SPRITES[IDLE_OF[dir]].rows
+  const at = (x: number, y: number): string => ref[y]?.[x] ?? '.'
+  return SPRITES[name].rows.map((row, y) =>
+    [...row].map((ch, x) => {
+      if (!ROD_LETTERS.has(ch)) return ch
+      const under = at(x - dx, y - dy)
+      return ROD_LETTERS.has(under) || ROD_LETTERS.has(at(x, y)) ? '.' : under
+    }).join(''),
+  )
+}
+
+/** 한 자세에 옷을 입힌 그림. held가 낚싯대가 아니면 낚싯대 대신 그 도구를 든다(동상·프로필은 기본값 낚싯대) */
+export function composePose(name: string, outfit: Outfit, held: HeldTool = 'rod'): Sprite {
   const base = SPRITES[name]
   const frame = POSE_FRAMES[name]
   if (!base || !frame) throw new Error(`unknown pose: ${name}`)
   const { dir, dx, dy } = frame
-  const orig = base.rows
+  const orig = held === 'rod' ? base.rows : rodless(name, dir, dx, dy)
   const g: Grid = orig.map((r) => [...r])
   const P: Record<string, string> = { ...base.palette }
 
@@ -212,13 +236,25 @@ export function composePose(name: string, outfit: Outfit): Sprite {
     stamp(g, layer, dx, dy, (ch) => (ch === 'k' ? 'k' : hat.palette[ch] ?? 'k'))
   }
 
-  // 6. 낚싯대는 늘 맨 위(줄 끝 ROD_TIP 칸이 가려지지 않게)
-  for (let y = 0; y < orig.length; y++) {
-    for (let x = 0; x < orig[y].length; x++) {
-      const ch = orig[y][x]
-      if (!ROD_LETTERS.has(ch)) continue
-      g[y][x] = ch === 'r' && rod?.rainbow ? rod.rainbow[(((y - dy) % rod.rainbow.length) + rod.rainbow.length) % rod.rainbow.length] : ch
+  // 6. 낚싯대(또는 든 도구)는 늘 맨 위(줄 끝 ROD_TIP 칸이 가려지지 않게)
+  if (held === 'rod') {
+    for (let y = 0; y < orig.length; y++) {
+      for (let x = 0; x < orig[y].length; x++) {
+        const ch = orig[y][x]
+        if (!ROD_LETTERS.has(ch)) continue
+        g[y][x] = ch === 'r' && rod?.rainbow ? rod.rainbow[(((y - dy) % rod.rainbow.length) + rod.rainbow.length) % rod.rainbow.length] : ch
+      }
     }
+  } else {
+    const pose = toolPoseOf(name)
+    // 들기는 대기 그림 좌표라 머리 이동만큼 옮기고, 들어 올리기·내려치기는 그 자세 그림 좌표 그대로
+    const [ox, oy] = pose === 'hold' ? [dx, dy] : [0, 0]
+    stamp(g, TOOL_ART[held][pose][dir], ox, oy, (ch) => {
+      if (ch === 'k') return 'k'
+      const c = TOOL_COLORS[ch]
+      if (c === undefined) throw new Error(`no tool color for ${ch}`)
+      return c
+    })
   }
 
   return toSprite(g, P)
@@ -250,9 +286,9 @@ function toSprite(g: Grid, P: Record<string, string>): Sprite {
 const CACHE_MAX = 8
 const cache = new Map<string, Readonly<Record<string, Sprite>>>()
 
-/** 옷차림 하나의 15장(자세 이름 → Sprite). 키마다 한 번만 합성하고 최근 CACHE_MAX개를 둔다 */
-export function playerSprites(outfit: Outfit): Readonly<Record<string, Sprite>> {
-  const key = outfitKey(outfit)
+/** 옷차림·든 도구 하나의 15장(자세 이름 → Sprite). 키마다 한 번만 합성하고 최근 CACHE_MAX개를 둔다 */
+export function playerSprites(outfit: Outfit, held: HeldTool = 'rod'): Readonly<Record<string, Sprite>> {
+  const key = outfitKey(outfit) + '|' + held
   const hit = cache.get(key)
   if (hit) {
     cache.delete(key)
@@ -260,7 +296,7 @@ export function playerSprites(outfit: Outfit): Readonly<Record<string, Sprite>> 
     return hit
   }
   const set: Record<string, Sprite> = {}
-  for (const name of POSES) set[name] = composePose(name, outfit)
+  for (const name of POSES) set[name] = composePose(name, outfit, held)
   cache.set(key, set)
   while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!)
   return set
