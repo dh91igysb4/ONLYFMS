@@ -316,15 +316,17 @@ export function mineFloorSprite(tx: number, ty: number): string {
 
 /** 폐광 바닥 칸 위 덧그림: 레일 줄(양옆 중 하나가 바닥이면, 가끔 끊긴 레일) 또는 드문 돌무더기. 없으면 null */
 export function mineFloorDecor(map: MapDef, tx: number, ty: number): string | null {
-  const floorAt = (x: number) => tileAt(map, x, ty) === 'cave-floor'
+  // 바위 칸도 바닥으로 친다: 그날 캔 바위에 따라 장식이 나타났다 사라지지 않게
+  const floorAt = (x: number) => { const k = tileAt(map, x, ty); return k === 'cave-floor' || k === 'rock' }
   const h = hash(tx + 101, ty + 17)
   if (ty % MINE_RAIL_EVERY === MINE_RAIL_ROW && (floorAt(tx - 1) || floorAt(tx + 1))) return h % 6 === 0 ? 'mine-rail-broken' : 'mine-rail'
   return h % 19 === 0 ? 'mine-rubble' : null
 }
 
-/** 폐광 벽 칸 앞면 덧그림: 바로 아래가 바닥이고 사다리·엘리베이터가 걸리지 않는 칸만. 버팀목 틀·광차·꺼진 등불, 없으면 null */
+/** 폐광 벽 칸 앞면 덧그림: 바로 아래가 바닥(바위 칸 포함)이고 사다리·엘리베이터가 걸리지 않는 칸만. 버팀목 틀·광차·꺼진 등불, 없으면 null */
 export function mineWallDecor(map: MapDef, tx: number, ty: number): string | null {
-  if (tileAt(map, tx, ty + 1) !== 'cave-floor') return null
+  const below = tileAt(map, tx, ty + 1)
+  if (below !== 'cave-floor' && below !== 'rock') return null
   for (const f of map.fixtures) {
     if (f.act.kind !== 'ladder' && f.act.kind !== 'mineLift') continue
     const { dx, dy } = FIXTURE_STEP[f.front.facing]

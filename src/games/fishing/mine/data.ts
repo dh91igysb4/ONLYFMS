@@ -29,7 +29,7 @@ export function rockYield(kind: Exclude<RockKind, 'gem'>, pickTier: number): num
   return kind === 'crystal' || kind === 'goldOre' ? pickTier : 1
 }
 
-/** 층 f의 특수 바위 수(나머지는 돌바위) */
+/** 층 f의 특수 바위 수(나머지 자리는 셋씩 묶어 버팀목 더미 둘·돌바위 하나, floorRocks) */
 export function rockMix(floor: number): { iron: number; gem: number; crystal: number; goldOre: number } {
   const f = floor
   return {

@@ -8,7 +8,7 @@ import { DEFAULT_AREAS, type AreaId } from './data.ts'
 import { STATUE_TILE, VAULT_FRONT, VAULT_TILES, VILLAGE } from './maps/village.ts'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { CAVE } from './maps/cave.ts'
-import { mineMap } from './mine/floors.ts'
+import { floorRocks, mineMap } from './mine/floors.ts'
 import { HALL } from './maps/hall.ts'
 import { cameraFor, type Player } from './walk.ts'
 import type { Conditions } from './clock.ts'
@@ -1763,8 +1763,18 @@ describe('광산 그림', () => {
       for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
         const decor = tileAt(map, x, y) === 'cave-wall' ? mineWallDecor(map, x, y) : null
         if (!decor) continue
-        expect(tileAt(map, x, y + 1), `${f}:${x},${y}`).toBe('cave-floor')
+        expect(['cave-floor', 'rock'], `${f}:${x},${y}`).toContain(tileAt(map, x, y + 1))
         expect(targets).not.toContain(`${x},${y}`)
+      }
+    }
+  })
+  test('장식은 그날 캔 바위와 상관없이 같다', () => {
+    for (const f of [1, 12, 30]) {
+      const fresh = mineMap(f)
+      const dug = mineMap(f, floorRocks(f).map((r) => r.id))
+      for (let y = 0; y < fresh.h; y++) for (let x = 0; x < fresh.w; x++) {
+        if (tileAt(fresh, x, y) === 'cave-wall') expect(mineWallDecor(dug, x, y), `${f}:${x},${y}`).toBe(mineWallDecor(fresh, x, y))
+        if (tileAt(fresh, x, y) === 'cave-floor') expect(mineFloorDecor(dug, x, y), `${f}:${x},${y}`).toBe(mineFloorDecor(fresh, x, y))
       }
     }
   })

@@ -2673,6 +2673,25 @@ describe('내 섬 D단계 바깥 꾸미기 (v25, 설계 2026-11-26-my-isle-d §4
     expect(old.deco).toEqual([{ id: 'path', ...lawn! }])
     expect(old.decoBox).toEqual({ path: 1 })
   })
+  it('이미 꽃 칸에는 꽃밭을 못 놓고(벤치는 된다), v39에 그렇게 놓인 꽃밭은 migrate가 보관함으로 돌린다', () => {
+    let bloom: { tx: number; ty: number } | null = null
+    for (const layout of ['crescent', 'twin'] as const) {
+      const base = isleMap(layout, 8, 0, [])
+      for (let y = 0; y < base.h && !bloom; y++) for (let x = 0; x < base.w && !bloom; x++) {
+        if (tileAt(base, x, y) === 'flower' && canDecorate({ layout, cleared: 8 }, x, y, 'bench')) bloom = { tx: x, ty: y }
+      }
+      if (!bloom) continue
+      const at = bloom as { tx: number; ty: number }
+      const s0 = fresh({ isle: isle({ layout, cleared: 8, decoBox: { flowers: 1, bench: 1 } }) })
+      expect(err(play(s0, { type: 'decorate', id: 'flowers', ...at }, ctx()))).toBe('bad_spot')
+      expect(ok(play(s0, { type: 'decorate', id: 'bench', ...at }, ctx())).state.isle!.deco).toEqual([{ id: 'bench', ...at }])
+      const old = logic.migrate({ ...logic.init(), isle: isle({ layout, cleared: 8, deco: [{ id: 'flowers', ...at }] }) }, 39).isle!
+      expect(old.deco).toEqual([])
+      expect(old.decoBox).toEqual({ flowers: 1 })
+      break
+    }
+    expect(bloom).not.toBeNull()
+  })
   it('기록 deco(꾸미기를 가진 적이 있으면 0도 기록해 치운 뒤에도 맞게)', () => {
     expect(logic.records!(fresh({ isle: isle({ deco: [{ id: 'bench', ...spot }] }) })).find((r) => r.key === 'deco')).toEqual({ key: 'deco', value: 1 })
     expect(logic.records!(fresh({ isle: isle({ decoBox: { bench: 1 } }) })).find((r) => r.key === 'deco')).toEqual({ key: 'deco', value: 0 })
