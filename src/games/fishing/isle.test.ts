@@ -194,7 +194,7 @@ describe('광산 장소 키', () => {
   it('mine-<층>', () => {
     expect(placeKey('mine', null, 12)).toBe('mine-12')
     expect(placeKey('mine', 'abc', 3)).toBe('mine-3')
-    expect(placeName('mine-12', { selfId: null, players: [] })).toBe('광산 12층')
+    expect(placeName('mine-12', { selfId: null, players: [] })).toBe('폐광 12층')
     expect(ownerOfPlaceKey('mine-12')).toBeNull()
     expect('mine-30').toMatch(/^[a-z0-9-]{1,48}$/)
   })

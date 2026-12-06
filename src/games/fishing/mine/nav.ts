@@ -35,7 +35,7 @@ export function castArea(mapId: AreaId): AreaId {
   return mapId === 'mine' ? (MINE_CAST_AREA as AreaId) : mapId
 }
 
-export const floorLabel = (floor: number): string => `광산 ${floor}층`
+export const floorLabel = (floor: number): string => `폐광 ${floor}층`
 
 /** 사다리로 올라가기: 1층이면 동굴 갱도 입구 앞, 아니면 위층의 아래 사다리 앞 */
 export function ladderUp(floor: number): { area: 'cave'; entry: TileFacing } | { area: 'mine'; floor: number; entry: TileFacing } {
@@ -53,7 +53,7 @@ export function digNote(got: { mat: keyof Mats; n: number } | { gem: GemId }): s
   return 'gem' in got ? `${GEMS[got.gem].name}!` : `${MAT_LABEL[got.mat]} +${got.n}`
 }
 
-/** 화면 위 머리글의 층 이름: 광산 층 맵에 있을 때만 "광산 n층", 아니면 null */
+/** 화면 위 머리글의 층 이름: 폐광 층 맵에 있을 때만 "폐광 n층", 아니면 null */
 export function floorHeader(mapId: AreaId, floor: number): string | null {
   return mapId === 'mine' ? floorLabel(floor) : null
 }

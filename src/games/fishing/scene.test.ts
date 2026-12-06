@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { SPRITES, drawSprite, drawSpriteData } from './sprites.ts'
 import { decodeOutfit, playerSprites } from './outfit.ts'
-import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, drawWorld, hudLayout, hudSide, releaseSceneCache, statuePlateAt, type Box, type Phase, type WorldScene } from './scene.ts'
+import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, drawWorld, hudLayout, hudSide, mineFloorDecor, mineWallDecor, releaseSceneCache, statuePlateAt, type Box, type Phase, type WorldScene } from './scene.ts'
 import type { BarParams } from './minigame.ts'
-import { TILE, castTarget, defineMap, pierEnd, type Facing, type Opened, type Vec } from './map.ts'
+import { TILE, castTarget, defineMap, pierEnd, tileAt, type Facing, type Opened, type Vec } from './map.ts'
 import { DEFAULT_AREAS, type AreaId } from './data.ts'
 import { STATUE_TILE, VAULT_FRONT, VAULT_TILES, VILLAGE } from './maps/village.ts'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
@@ -1739,6 +1739,41 @@ describe('광산 그림', () => {
   test('엘리베이터는 5의 배수 층에만', () => {
     expect(drawMap(mineMap(5)).has('mine-lift')).toBe(true)
     expect(drawMap(mineMap(6)).has('mine-lift')).toBe(false)
+  })
+  test('폐광 층은 동굴 그림 대신 폐광 바닥·벽과 장식으로 그린다(동굴은 그대로)', () => {
+    for (const s2 of ['mine-floor', 'mine-floor-alt', 'mine-wall', 'mine-beam', 'mine-rail', 'mine-rail-broken', 'mine-rubble', 'mine-cart', 'mine-lantern', 'node-timber']) {
+      expect([SPRITES[s2]?.w, SPRITES[s2]?.h], s2).toEqual([16, 16])
+    }
+    const all = new Set<string>()
+    for (let f = 1; f <= 30; f++) for (const n of drawMap(mineMap(f))) all.add(n)
+    expect(all.has('tile-cave-floor')).toBe(false)
+    expect(all.has('tile-cave-wall')).toBe(false)
+    for (const n of ['mine-floor', 'mine-wall', 'mine-beam', 'mine-rail', 'node-timber']) expect(all.has(n), n).toBe(true)
+    const cave = drawMap(CAVE)
+    expect(cave.has('tile-cave-wall')).toBe(true)
+    expect(cave.has('mine-wall')).toBe(false)
+  })
+  test('폐광 큰 장식은 바닥 칸 바로 위 벽 칸에만, 사다리·엘리베이터 자리는 피한다', () => {
+    for (let f = 1; f <= 30; f++) {
+      const map = mineMap(f)
+      const targets = map.fixtures.filter((x) => x.act.kind === 'ladder' || x.act.kind === 'mineLift').map((x) => {
+        const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[x.front.facing]
+        return `${x.front.tx + d[0]},${x.front.ty + d[1]}`
+      })
+      for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+        const decor = tileAt(map, x, y) === 'cave-wall' ? mineWallDecor(map, x, y) : null
+        if (!decor) continue
+        expect(tileAt(map, x, y + 1), `${f}:${x},${y}`).toBe('cave-floor')
+        expect(targets).not.toContain(`${x},${y}`)
+      }
+    }
+  })
+  test('레일은 레일 줄의 바닥 칸에만 깔린다', () => {
+    const map = mineMap(1)
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+      const d = tileAt(map, x, y) === 'cave-floor' ? mineFloorDecor(map, x, y) : null
+      if (d === 'mine-rail' || d === 'mine-rail-broken') expect(y % 7).toBe(3)
+    }
   })
   test('동굴 입구는 mineOpen에 따라 두 그림', () => {
     const closed = drawMap(CAVE)

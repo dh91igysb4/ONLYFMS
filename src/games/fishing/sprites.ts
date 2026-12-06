@@ -3388,6 +3388,209 @@ const NODE_IRON = sprite({ k: '#1e1f28', l: '#8d91a3', m: '#636779', d: '#454858
   '.xxxxxxxxxxxxxx.',
 ])
 
+// ── 폐광(2026-12-07 폐광 개편): 흙바닥·버팀목 벽·녹슨 레일·쓰러진 광차·꺼진 등불·돌무더기·버팀목 더미 ──
+// 바닥·벽은 동굴 그림과 같은 틀(칸을 꽉 채움)에 갈색이 도는 흙·바위 색. 장식은 투명 배경 덧그림
+const MINE_FLOOR_C: Record<string, string> = {
+  f: '#4d4037', // 다져진 흙
+  d: '#3f342c', // 얼룩
+  l: '#67584b', // 자갈 윗면
+  k: '#2c241e', // 갈라진 금
+  w: '#5a4634', // 나뭇조각
+}
+const MINE_FLOOR = sprite(MINE_FLOOR_C, [
+  'ffffffffffffffff',
+  'fffffflfffffffff',
+  'ffdffffffffffdff',
+  'fffffffffffkffff',
+  'ffffffffffkdffff',
+  'ffffdfffffffffff',
+  'fffffffffffffflf',
+  'fflfffffffffffff',
+  'ffffffffffffffdf',
+  'ffffffffddffffff',
+  'fffffffffffffkff',
+  'ffdffffffffffdff',
+  'fffffflfffffffff',
+  'ffffffffffffffff',
+  'fffffffffffffffd',
+  'ffffffffffffffff',
+])
+const MINE_FLOOR_ALT = sprite(MINE_FLOOR_C, [
+  'ffffffffffffffff',
+  'ffffffffffffdfff',
+  'fffwwwffffffffff',
+  'fffffwwfffflffff',
+  'ffffffffffffffff',
+  'ffdffffffffffkff',
+  'fffffffffffffkdf',
+  'fffffffkkfffffff',
+  'ffffffkdffffflff',
+  'ffflffffffffffff',
+  'ffffffffffffdfff',
+  'ffffffffffffffff',
+  'ffffdffffwwwffff',
+  'ffffffffffffwfff',
+  'fflfffffffffffff',
+  'ffffffffffffffff',
+])
+const MINE_WALL = sprite({
+  k: '#1c1612', // 틈
+  h: '#7b6b5d', // 윗면
+  r: '#5d4f44', // 바위
+  m: '#473b32', // 그늘
+  d: '#332a22', // 아래 어둠
+}, [
+  'hhhhhrrkhhhhhhrk',
+  'rrrrrrmkrrrrrrmk',
+  'rrrrrmmkrrrrrmmk',
+  'mmrrmmmkmrrrmmmk',
+  'dmmmmmdkmmmmmmdk',
+  'kkkkkkkkkkkkkkkk',
+  'hhhkhhhhhhhhkhhh',
+  'rrrkrrrrrrrmkrrr',
+  'rrmkrrrrrrmmkrrr',
+  'mmmkmmrrrmmmkmmr',
+  'ddmkmmmmmmmdkmmm',
+  'kkkkkkkkkkkkkkkk',
+  'hhhhhhkhhhhhhhkh',
+  'rrrrrmkrrrrrrmkr',
+  'mmrmmmkmmrrmmmkm',
+  'kkkkkkkkkkkkkkkk',
+])
+// 벽 앞면 버팀목 틀: 기둥 둘과 가로보, 못 자국. 벽 위에 덧그린다
+const MINE_BEAM = sprite({ k: '#24170e', l: '#b07f4c', m: '#8c6239', d: '#5e3f22', n: '#8a8f99' }, [
+  'kkkkkkkkkkkkkkkk',
+  'kllllllllllllllk',
+  'kmmmnmmmmmmnmmmk',
+  'kddddddddddddddk',
+  'klmkkkkkkkkkklmk',
+  'klmk........klmk',
+  'klmk........klmk',
+  'knmk........knmk',
+  'klmk........klmk',
+  'kldk........kldk',
+  'klmk........klmk',
+  'klmk........klmk',
+  'kldk........kldk',
+  'klmk........klmk',
+  'kldk........kldk',
+  'kddk........kddk',
+])
+// 녹슨 레일: 침목 넷 위에 레일 두 줄(바닥 덧그림). 끊긴 것은 한쪽 레일이 휘고 침목이 빠졌다
+const RAIL_C = { t: '#5b4330', T: '#3e2d20', r: '#8a6f60', R: '#a5532e', s: '#c9b8a8' }
+const MINE_RAIL = sprite(RAIL_C, [
+  '................',
+  '................',
+  '................',
+  '.tt..tt..tt..tt.',
+  'ssssssssssssssss',
+  'rRrrrrRrrrrrRrrr',
+  '.tt..tt..tt..tt.',
+  '.tt..tt..tt..tt.',
+  '.tt..tt..tt..tt.',
+  'ssssssssssssssss',
+  'rrrRrrrrrRrrrrrR',
+  '.TT..TT..TT..TT.',
+  '................',
+  '................',
+  '................',
+  '................',
+])
+const MINE_RAIL_BROKEN = sprite(RAIL_C, [
+  '................',
+  '................',
+  '.............s..',
+  '.tt..tt......rs.',
+  'sssssssss...rR..',
+  'rRrrrrRr........',
+  '.tt..tt.........',
+  '.tt..tt.....tt..',
+  '.tt..tt.....tt..',
+  'ssssssssssssssss',
+  'rrrRrrrrrRrrrrrR',
+  '.TT..TT.....TT..',
+  '................',
+  '................',
+  '................',
+  '................',
+])
+// 흩어진 돌무더기(바닥 덧그림)
+const MINE_RUBBLE = sprite({ k: '#2a231d', l: '#9a8a7a', m: '#77685b', d: '#54483e' }, [
+  '................',
+  '................',
+  '................',
+  '................',
+  '..........kk....',
+  '.........klmk...',
+  '.........kmdk...',
+  '..kk......kk....',
+  '.klmk...........',
+  '.kmmdk.....kkk..',
+  '..kdk.....klmmk.',
+  '...k......kmddk.',
+  '...........kkk..',
+  '.....kk.........',
+  '....kmdk........',
+  '.....kk.........',
+])
+// 쓰러진 광차(바닥 칸 바로 위 벽 칸에 덧그린다: 벽 아래 움푹한 곳에 처박힌 모습)
+const MINE_CART = sprite({ k: '#1a1410', i: '#6e737d', I: '#9aa0aa', R: '#9a4a24', o: '#c4652e', w: '#3a3a40', W: '#5a5a62', x: '#00000044' }, [
+  '................',
+  '................',
+  '................',
+  '................',
+  '..kkkkkkkkkkk...',
+  '..kIIiiiiIIIkk..',
+  '..kiRRiiiRiiiik.',
+  '..kiiioRiiiiRik.',
+  '..kiRiiiiiioiik.',
+  '...kiiiRiiiiiik.',
+  '...kkkkkkkkkkkk.',
+  '...kWwk....kWwk.',
+  '...kwWk....kwWk.',
+  '....kk......kk..',
+  '..xxxxxxxxxxxx..',
+  '................',
+])
+// 꺼진 등불: 벽에 박힌 못에 걸린 깨진 등(벽 앞면 덧그림)
+const MINE_LANTERN = sprite({ k: '#1a1410', i: '#6e737d', I: '#9aa0aa', g: '#4a5a50', G: '#6f8576', R: '#8e4318' }, [
+  '................',
+  '................',
+  '.......kk.......',
+  '......kIIk......',
+  '.......kk.......',
+  '......kiik......',
+  '.....kiIIik.....',
+  '.....kGgGgk.....',
+  '.....kgGkGk.....',
+  '.....kGgggk.....',
+  '.....kRiiRk.....',
+  '......kkkk......',
+  '................',
+  '................',
+  '................',
+  '................',
+])
+// 버팀목 더미(자원): 무너진 버팀목 들보가 엇갈려 쌓인 더미. 캐면 나무
+const NODE_TIMBER = sprite({ k: '#24170e', l: '#c99560', m: '#9e6d3e', d: '#6e4a28', n: '#8a8f99', c: '#e7c08e', x: '#00000033' }, [
+  '................',
+  '................',
+  '................',
+  '...........kk...',
+  '..........kclk..',
+  '...kk....kclmk..',
+  '..kclkkkkclmk...',
+  '..klllllllmmkkk.',
+  '..kmmnmmmmmkclk.',
+  '...kdddkkkkllmmk',
+  '.kkkkkcllllmmdk.',
+  '.kclllllmmnmmdk.',
+  '.kmmmmmmmmmdddk.',
+  '..kdddddddddddk.',
+  '...kkkkkkkkkkk..',
+  '.xxxxxxxxxxxxxx.',
+])
+
 // ── 광산: 수정·금광석·보석 바위, 사다리·엘리베이터, 갱도 입구(무너짐·열림) ──
 const NODE_CRYSTAL = sprite({ k: '#1e1f28', m: '#636779', d: '#454858', l: '#8d91a3', c: '#6fd9ec', C: '#e2fcff', v: '#9a78e0', V: '#d3c2ff', x: '#00000033' }, [
   '................',
@@ -6265,6 +6468,16 @@ export const SPRITES: Record<string, Sprite> = {
   'node-crystal': NODE_CRYSTAL,
   'node-gold': NODE_GOLD,
   'node-gem': NODE_GEM,
+  'node-timber': NODE_TIMBER,
+  'mine-floor': MINE_FLOOR,
+  'mine-floor-alt': MINE_FLOOR_ALT,
+  'mine-wall': MINE_WALL,
+  'mine-beam': MINE_BEAM,
+  'mine-rail': MINE_RAIL,
+  'mine-rail-broken': MINE_RAIL_BROKEN,
+  'mine-rubble': MINE_RUBBLE,
+  'mine-cart': MINE_CART,
+  'mine-lantern': MINE_LANTERN,
   'mine-ladder-down': MINE_LADDER_DOWN,
   'mine-ladder-up': MINE_LADDER_UP,
   'mine-lift': MINE_LIFT,

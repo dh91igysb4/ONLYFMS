@@ -1388,7 +1388,9 @@ export const logic: WorldLogic<State, Action, View> = {
   // 37: 광산(세이브 mine, mineRepair·mineDescend·mineDig·mineSellGems)과 섬 재료 수정·금광석, 도구 4단계. v36 세이브는 mine null·새 재료 0. 행동은 MINE_FLAGS.mine이 켜져야 동작(광산 설계 2026-12-04-mine-design.md)
   // 38: 광산 철광석 바위는 곡괭이 단계와 상관없이 1개(2026-12-05). 세이브 형식 변화 없음
   // 39: 마을 금고 후원 칭호(patron-1~3)·기념 등불·후원자 조끼(ctx.donated 문턱). 세이브 형식 변화 없음
-  version: 39,
+  // 40: 폐광 개편 — 돌바위 자리 3분의 2가 버팀목 더미(timber → 나무), 돌·버팀목은 곡괭이 단계와 상관없이 1개. 이미 길(꽃) 칸에 돌길(꽃밭)은
+  //     못 놓고, 그렇게 놓여 있던 것은 migrate의 꾸미기 다시 놓기가 보관함으로 돌린다. 세이브 형식 변화 없음(설계 2026-12-07-abandoned-mine-design.md)
+  version: 40,
   wallet: true,
   init,
   migrate,

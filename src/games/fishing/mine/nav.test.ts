@@ -21,7 +21,7 @@ describe('광산 화면 도우미', () => {
     expect(arrival(1, 'lift')).toEqual(templateOf(1).up)
   })
   it('층 이름', () => {
-    expect(floorLabel(12)).toBe('광산 12층')
+    expect(floorLabel(12)).toBe('폐광 12층')
   })
   it('사다리 올라가기: 1층은 동굴 갱도 입구 앞, 아니면 위층 아래 사다리 앞', () => {
     expect(ladderUp(1)).toEqual({ area: 'cave', entry: MINE_DOOR_FRONT })
@@ -39,7 +39,7 @@ describe('광산 화면 도우미', () => {
     expect(digNote({ gem: 'amethyst' })).toBe('자수정!')
   })
   it('머리글 층 이름: 광산 층에서만', () => {
-    expect(floorHeader('mine', 12)).toBe('광산 12층')
+    expect(floorHeader('mine', 12)).toBe('폐광 12층')
     expect(floorHeader('cave', 12)).toBeNull()
   })
 })

@@ -204,7 +204,7 @@ export function isleMap(layout: IsleLayoutId, cleared = 0, house = 0, deco: read
 
 const DECO_GROUND = new Set(['sand', 'grass', 'path', 'flower'])
 /**
- * 바깥 꾸미기를 놓을 수 있는가(설계 D §4.3, 서버·화면 같은 규칙): 걸을 수 있는 땅(모래·풀·길·꽃), 비어 있음,
+ * 바깥 꾸미기를 놓을 수 있는가(설계 D §4.3, 서버·화면 같은 규칙): 걸을 수 있는 땅(모래·풀·길·꽃, 돌길은 길 아닌 칸·꽃밭은 꽃 아닌 칸), 비어 있음,
  * 배에서 내리는 칸·고정물 앞·선착장 앞·집 문 앞 아님. 막는 것이면 놓은 뒤에도 지금 닿는 땅이 모두 닿고,
  * 드러난 자원 칸마다 옆에 닿는 칸이 남아야 한다.
  */
@@ -214,6 +214,8 @@ export function canDecorate(shape: IsleShape, tx: number, ty: number, id: DecoId
   const kind = tileAt(m, tx, ty)
   if (!kind || !DECO_GROUND.has(kind) || !isWalkable(m, tx, ty, ALL_AREAS_OPEN)) return false
   if (deco.some((d) => d.tx === tx && d.ty === ty)) return false
+  // 바닥을 바꾸는 꾸미기는 이미 같은 바닥인 칸에 놓지 않는다(돌길 → 길, 꽃밭 → 꽃: 놓아도 달라지는 게 없다, 2026-12-07)
+  if ((id === 'path' && kind === 'path') || (id === 'flowers' && kind === 'flower')) return false
   const a = isleArrival(shape.layout)
   const b = m.building
   const fronts = [a, ...m.fixtures.map((f) => f.front), ...m.docks.map((d) => d.front), ...(b ? [{ tx: b.doorTx, ty: b.ty + b.h }] : [])]
@@ -272,6 +274,6 @@ export function placeName(key: string, opts: { selfId: string | null; players: r
     return p ? `${p.handle}의 ${what}` : `누군가의 ${what}`
   }
   const mine = /^mine-(\d{1,2})$/.exec(key)
-  if (mine) return `광산 ${Number(mine[1])}층`
+  if (mine) return `폐광 ${Number(mine[1])}층`
   return AREAS.find((a) => a.id === key)?.name ?? null
 }
