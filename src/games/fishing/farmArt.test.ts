@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { FARM_ART, animalPos, animalSprite, cropSprite, facilitySprite, farmScene } from './farmArt.ts'
-import { FARM_BEDS, FARM_BIN, FARM_SITE_IDS, FARM_SITES, FARM_STORAGE } from './maps/farm.ts'
+import { FARM_BEDS, FARM_SITE_IDS, FARM_SITES, FARM_STORAGE } from './maps/farm.ts'
 import { ANIMALS, CROPS, type AnimalId, type CropId } from './farm/data.ts'
 import { newFarm } from './farm/state.ts'
 
@@ -19,13 +19,12 @@ describe('농장 그림', () => {
     expect([FARM_ART['farm-storage'].w, FARM_ART['farm-storage'].h]).toEqual([32, 32])
   })
 
-  test('farmScene: 새 농장은 이랑 1개만 흙, 나머지 이랑·시설 8곳은 표지판, 출하함·창고', () => {
+  test('farmScene: 새 농장은 이랑 1개만 흙, 나머지 이랑·시설 8곳은 표지판, 창고', () => {
     const s = farmScene(newFarm(), 0)
     expect(s.soil).toEqual([FARM_BEDS[0]])
     expect(s.crops).toEqual([])
     const signs = s.props.filter((p) => p.sprite === 'farm-sign')
     expect(signs).toHaveLength(2 + FARM_SITE_IDS.length)
-    expect(s.props).toContainEqual({ sprite: 'farm-bin', tx: FARM_BIN.tx, ty: FARM_BIN.ty })
     expect(s.props).toContainEqual({ sprite: 'farm-storage', tx: FARM_STORAGE.tx, ty: FARM_STORAGE.ty })
   })
 

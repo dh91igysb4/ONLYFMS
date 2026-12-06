@@ -12,9 +12,11 @@ import type { MineState } from './mine/state.ts'
 import { ToolBar, type ToolTiers } from './ToolBar.tsx'
 import type { HeldTool } from './tools.ts'
 import { MAT_KEYS, MAT_LABEL, type Mats } from './isleEcon.ts'
-import { itemLabel, itemSale } from './farm/data.ts'
+import { itemLabel, itemSale, type ItemId } from './farm/data.ts'
 import type { FarmState } from './farm/state.ts'
 import { stockList } from './FarmPanels.tsx'
+import { ProduceSell } from './ProduceSell.tsx'
+import { econRate } from '../economy.ts'
 
 const ICON_SCALE = 2
 /** 신화를 뺀 어종이 요구하는 가장 높은 낚싯대. 이보다 높은 단계는 "고급 장비"(신화만 그 단계를 요구할 수 있다) */
@@ -387,9 +389,9 @@ function BagGems({ gems }: { gems: MineState['gems'] | undefined }) {
   )
 }
 
-type ShopProps = { view: View; busy: boolean; onSell(): void; onBuy(tier: number): void; onBuyBag(tier: number): void; onBuyShoes?(tier: number): void; onBuyTackle(id: TackleId): void; onSellGems?(items: Partial<Record<GemId, number>>, seen: number): void }
+type ShopProps = { view: View; busy: boolean; onSell(): void; onBuy(tier: number): void; onBuyBag(tier: number): void; onBuyShoes?(tier: number): void; onBuyTackle(id: TackleId): void; onSellGems?(items: Partial<Record<GemId, number>>, seen: number): void; farm?: FarmState | null; farmRate?: number; now?: () => number; onSellProduce?(items: Partial<Record<ItemId, number>>, seen: number): void }
 
-export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onBuyTackle, onSellGems }: ShopProps) {
+export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onBuyTackle, onSellGems, farm, farmRate, now, onSellProduce }: ShopProps) {
   // 잠긴 물고기는 팔리지 않는다 (서버 sell과 같은 규칙)
   const selling = view.bag.filter((f) => !f.locked)
   const lockedCount = view.bag.length - selling.length
@@ -417,6 +419,8 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
       </div>
       {/* 광산 보석(광산 설계 §6): 가진 보석이 있을 때만 */}
       {view.mine && onSellGems && <GemSellSection gems={view.mine.gems} busy={busy} onSell={onSellGems} />}
+      {/* 농장 농산물: 창고에 팔 품목이 있을 때만 */}
+      {farm && now && onSellProduce && <ProduceSell farm={farm} now={now} econRate={farmRate ?? econRate(0)} busy={busy} onSell={onSellProduce} />}
       <h3 className="fish-panel-sub">낚싯대</h3>
       {view.rodTier >= top && <p className="fish-shop-note">최고 단계예요</p>}
       <ul className="fish-rods" aria-label="낚싯대 목록">

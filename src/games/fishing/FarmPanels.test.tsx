@@ -1,11 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { FarmBedPanel, FarmBinPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage } from './FarmPanels.tsx'
+import { FarmBedPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage } from './FarmPanels.tsx'
 import type { AnimalSlot } from './farm/state.ts'
 import { newFarm, type FarmState } from './farm/state.ts'
-import { sellQuote } from './farm/sell.ts'
-import { econRate } from '../economy.ts'
-import { kstDate } from '../../shared/kst.ts'
 
 const NOW = 1_700_000_000_000
 const MIN = 60_000
@@ -89,54 +86,6 @@ describe('FarmBedPanel', () => {
     } finally {
       vi.useRealTimers()
     }
-  })
-})
-
-describe('FarmBinPanel', () => {
-  const rate = econRate(0)
-  const stock = { radish: 40, egg: 2 }
-
-  test('한도 줄: 오늘 농장 이익 한도 {남음} / {상한} JWD (오늘 쓴 이익을 뺀다)', () => {
-    const cap = Math.floor((rate * 30) / 100)
-    const farm = farmWith({ stock, margin: { day: kstDate(NOW), used: 1000 } })
-    render(<FarmBinPanel farm={farm} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)
-    expect(screen.getByText(`오늘 농장 이익 한도 ${(cap - 1000).toLocaleString('ko-KR')} / ${cap.toLocaleString('ko-KR')} JWD`)).toBeInTheDocument()
-  })
-
-  test('품목별 팔기·전체 팔기는 sellQuote 금액을 seen으로 보낸다', () => {
-    const onSell = vi.fn()
-    const farm = farmWith({ stock })
-    render(<FarmBinPanel farm={farm} now={now} econRate={rate} busy={false} onSell={onSell} />)
-    const radish = sellQuote(farm, { radish: 40 }, NOW, rate).pay
-    fireEvent.click(screen.getByRole('button', { name: `무 40개 팔기 ${radish.toLocaleString('ko-KR')} JWD` }))
-    expect(onSell).toHaveBeenLastCalledWith({ radish: 40 }, radish)
-    const all = sellQuote(farm, stock, NOW, rate).pay
-    fireEvent.click(screen.getByRole('button', { name: `전체 팔기 ${all.toLocaleString('ko-KR')} JWD` }))
-    expect(onSell).toHaveBeenLastCalledWith(stock, all)
-  })
-
-  test('한도를 넘으면 안내, 창고가 비면 안내만', () => {
-    const farm = farmWith({ stock: { pumpkin: 50 } })
-    const { rerender } = render(<FarmBinPanel farm={farm} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)
-    expect(screen.getByText('한도를 넘은 작물(요리 재료 포함)은 씨앗값만 쳐 줘요')).toBeInTheDocument()
-    rerender(<FarmBinPanel farm={newFarm()} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)
-    expect(screen.getByText('창고가 비었어요')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /전체 팔기/ })).not.toBeInTheDocument()
-  })
-})
-
-describe('FarmBinPanel 요리', () => {
-  test('요리도 출하함 목록에 보이고, 판매 예상은 재료 작물 몫을 한도에서 뺀다', () => {
-    const rate = econRate(0)
-    const cap = Math.floor((rate * 30) / 100)
-    // 한도를 다 쓴 날: 감자수프 = 4,900 − 재료 감자 3개의 작물 몫
-    const farm = farmWith({ stock: { soup: 1 }, margin: { day: kstDate(NOW), used: cap } })
-    render(<FarmBinPanel farm={farm} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)
-    const pay = sellQuote(farm, { soup: 1 }, NOW, rate).pay
-    expect(pay).toBeLessThan(4900)
-    expect(screen.getByText('감자수프 1개')).toBeInTheDocument()
-    expect(screen.getByText('한도를 넘은 작물(요리 재료 포함)은 씨앗값만 쳐 줘요')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: `감자수프 1개 팔기 ${pay.toLocaleString('ko-KR')} JWD` })).toBeInTheDocument()
   })
 })
 
@@ -305,7 +254,7 @@ describe('farmArrivalNote·farmMessage', () => {
     expect(farmArrivalNote(newFarm(), NOW)).toBeNull()
     expect(farmArrivalNote(farmWith({ plots: [{ crop: 'radish', readyAt: NOW }, { crop: 'radish', readyAt: NOW - 5 }, null, null, null, null] }), NOW)).toBe('다 자란 작물 2칸')
   })
-  test('들어올 때: 수거할 달걀·우유 n개, 출하할 돼지 n마리', () => {
+  test('들어올 때: 수거할 달걀·우유 n개, 다 자란 돼지 n마리', () => {
     const H = 3_600_000
     const farm = farmWith({
       animals: [
@@ -317,7 +266,7 @@ describe('farmArrivalNote·farmMessage', () => {
       ],
       plots: [{ crop: 'radish', readyAt: NOW }, null, null, null, null, null],
     })
-    expect(farmArrivalNote(farm, NOW)).toBe('다 자란 작물 1칸, 수거할 달걀 2개, 우유 1개, 출하할 돼지 1마리')
+    expect(farmArrivalNote(farm, NOW)).toBe('다 자란 작물 1칸, 수거할 달걀 2개, 우유 1개, 다 자란 돼지 1마리')
     expect(farmArrivalNote(farmWith({ animals: [{ id: 1, kind: 'cow', fedAt: NOW, cycles: 0, ready: 0 }] }), NOW)).toBeNull()
   })
   test('들어올 때: 다 된 요리 n개(사료는 따로 다 된 사료 n개)', () => {

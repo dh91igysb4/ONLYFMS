@@ -1,10 +1,8 @@
 // 내 농장 창(개인 농장 설계 docs/superpowers/specs/2026-12-04-personal-farm-design.md §4.3·§4.7·§5·§8).
-// 이랑 창: 다 자란 칸 모두 거두기, 빈 칸(또는 고른 칸) 모두 심기, 칸별 남은 시간. 출하함 창: 창고 품목별·전체 판매와 오늘 이익 한도.
-// 창고 창: 목록만. 금액 계산(sellQuote)은 서버와 같은 순수 함수라 화면이 본 금액을 seen으로 보낸다.
+// 이랑 창: 다 자란 칸 모두 거두기, 빈 칸(또는 고른 칸) 모두 심기, 칸별 남은 시간. 창고 창: 목록만. (농산물 판매는 상점 창, ProduceSell.tsx)
 // 공사 예정지 창(§4.4): 비용·재료·조건과 안 되는 이유, 짓기. 우리 창(§4.5): 마리별 상태, 모두 수거하고 먹이 주기, 가축 사기.
 // 설비 창(§4.6): 대기열 2칸, 다 된 것 꺼내기, 품목 넣기(꺼냄·넣기 가능 여부는 서버와 같은 runMachine으로 미리 센다).
 import { useEffect, useState } from 'react'
-import { farmMarginCap } from '../economy.ts'
 import { MAT_LABEL as MAT_LABELS, type MatCost, type Mats } from './isleEcon.ts'
 import {
   ANIMALS, ANIMAL_LABELS, BED_SIZE, CROPS, GOODS, QUEUE_SLOTS, RECIPES, itemLabel,
@@ -13,7 +11,6 @@ import {
 import { animalReady } from './farm/animals.ts'
 import { canBuild, facilityOf } from './farm/build.ts'
 import { runMachine } from './farm/machines.ts'
-import { marginLeft, sellQuote } from './farm/sell.ts'
 import type { AnimalSlot, FarmState } from './farm/state.ts'
 import { readyPlots } from './maps/farm.ts'
 
@@ -31,7 +28,7 @@ export function leftText(ms: number): string {
 }
 
 /** 1초마다 now()를 다시 읽는다(남은 시간·오늘 한도) */
-function useTicking(now: () => number): number {
+export function useTicking(now: () => number): number {
   const [t, setT] = useState(now)
   useEffect(() => {
     const id = setInterval(() => setT(now()), 1000)
@@ -88,7 +85,7 @@ export function farmArrivalNote(farm: FarmState, now: number): string | null {
   const pigs = farm.animals.filter((a) => a.kind === 'pig' && animalReady(a, now) > 0).length
   if (eggs > 0) parts.push(`수거할 달걀 ${eggs}개`)
   if (milk > 0) parts.push(`우유 ${milk}개`)
-  if (pigs > 0) parts.push(`출하할 돼지 ${pigs}마리`)
+  if (pigs > 0) parts.push(`다 자란 돼지 ${pigs}마리`)
   // 설비에서 다 된 것: 요리는 개수, 사료는 나올 사료 개수(작업당 3~4개)로 따로
   let dishes = 0
   let feed = 0
@@ -179,53 +176,7 @@ export function FarmBedPanel({ farm, bed, now, gold, busy, onHarvest, onPlant }:
   )
 }
 
-type BinProps = {
-  farm: FarmState
-  now: () => number
-  /** 내 하루 충전량(서버 econRate와 같은 값, my_wallet daily_charge) */
-  econRate: number
-  busy: boolean
-  onSell: (items: Partial<Record<ItemId, number>>, seen: number) => void
-}
-
 export const stockList = (farm: FarmState): [ItemId, number][] => ITEM_ORDER.flatMap((id) => (farm.stock[id] ? [[id, farm.stock[id]!] as [ItemId, number]] : []))
-
-/** 출하함 창: 품목별·전체 판매. 한도를 넘은 작물은 씨앗값만(§5) */
-export function FarmBinPanel({ farm, now, econRate, busy, onSell }: BinProps) {
-  const t = useTicking(now)
-  const items = stockList(farm)
-  const cap = farmMarginCap(econRate)
-  const all = Object.fromEntries(items) as Partial<Record<ItemId, number>>
-  const allQuote = sellQuote(farm, all, t, econRate)
-  // 누르는 순간의 서버 시각으로 다시 센다(날이 바뀌면 한도도 바뀐다)
-  const sell = (what: Partial<Record<ItemId, number>>) => onSell(what, sellQuote(farm, what, now(), econRate).pay)
-  return (
-    <section className="fish-panel-body fish-farm" aria-label="출하함">
-      <p className="muted">{`오늘 농장 이익 한도 ${marginLeft(farm, t, econRate).toLocaleString('ko-KR')} / ${cap.toLocaleString('ko-KR')} JWD`}</p>
-      {items.length === 0 ? (
-        <p className="muted">창고가 비었어요</p>
-      ) : (
-        <>
-          <ul className="fish-workbench-list">
-            {items.map(([id, n]) => {
-              const pay = sellQuote(farm, { [id]: n }, t, econRate).pay
-              return (
-                <li key={id} className="fish-farm-row">
-                  <span>{`${itemLabel(id)} ${n}개`}</span>
-                  <button type="button" className="btn btn-ghost btn-sm" aria-label={`${itemLabel(id)} ${n}개 팔기 ${jwd(pay)}`} disabled={busy} onClick={() => sell({ [id]: n })}>
-                    {`팔기 ${jwd(pay)}`}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-          {allQuote.capped && <p className="fish-shop-note">한도를 넘은 작물(요리 재료 포함)은 씨앗값만 쳐 줘요</p>}
-          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => sell(all)}>{`전체 팔기 ${jwd(allQuote.pay)}`}</button>
-        </>
-      )}
-    </section>
-  )
-}
 
 /** 창고 창: 창고 품목과 씨앗 목록 */
 export function FarmStoragePanel({ farm }: { farm: FarmState }) {

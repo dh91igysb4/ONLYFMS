@@ -28,7 +28,7 @@ export const FARM_ROWS: readonly string[] = [
   '~~~.,,xxxxxx,,,,,,,,=,,,,,,,,,,,,,,T.~~~',
   '~~~.,,,,,,,,,,,,,,,,=,,,,,,,,xxxx,,,.~~~',
   '~~~.,,,,,,,,,,,,,,,,=,,xx,,,,xxxx,,,.~~~',
-  '~~~.,,,,,,,,,,,,,x,,=,,xx,,,,xxxx,,,.~~~',
+  '~~~.,,,,,,,,,,,,,,,,=,,xx,,,,xxxx,,,.~~~',
   '~~~.,,,,,f,,,===============,,,,,,f,.~~~',
   '~~~..,,,,,,,,,,,,,,,=,,,,,,,,,,,,,,..~~~',
   '~~~~..,,,,,,,,,,,,,,=,,,,,,,,,,,,,..~~~~',
@@ -61,7 +61,6 @@ export const FARM_SITES: Readonly<Record<FacilityId, Rect>> = {
 }
 /** 밭 확장이 아닌 시설 8개(자리마다 고정물 site-<id>) */
 export const FARM_SITE_IDS: readonly FacilityId[] = ['stove', 'oven', 'mill', 'dairy', 'smoker', 'coop', 'barn', 'pen']
-export const FARM_BIN: Rect = { tx: 17, ty: 21, w: 1, h: 1 }
 export const FARM_STORAGE: Rect = { tx: 23, ty: 20, w: 2, h: 2 }
 /** 내 섬에서 배로 닿는 칸: 선착장 뿌리의 모래, 농장 쪽을 본다 */
 export const FARM_ARRIVAL: TileFacing = { tx: 20, ty: 25, facing: 'up' }
@@ -75,7 +74,6 @@ const FIXTURES: Fixture[] = [
   ...FARM_BEDS.flatMap((r, i) => Array.from({ length: r.w }, (_, j): Fixture => ({ front: below(r, j), act: { kind: 'farm', id: `bed-${i}` } }))),
   // 우리(4칸 폭)는 가운데 왼쪽, 설비(2칸 폭)는 왼쪽 칸 앞
   ...FARM_SITE_IDS.map((id): Fixture => ({ front: below(FARM_SITES[id], FARM_SITES[id].w > 2 ? 1 : 0), act: { kind: 'farm', id: `site-${id}` } })),
-  { front: below(FARM_BIN), act: { kind: 'farm', id: 'bin' } },
   { front: below(FARM_STORAGE), act: { kind: 'farm', id: 'storage' } },
 ]
 

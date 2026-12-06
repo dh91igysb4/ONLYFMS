@@ -1702,7 +1702,7 @@ describe('내 농장 장면 (개인 농장 §8)', () => {
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
   })
-  test('갈린 이랑 흙·작물 단계 그림·표지판·출하함·창고를 그린다', async () => {
+  test('갈린 이랑 흙·작물 단계 그림·표지판·창고를 그린다', async () => {
     const { FARM_MAP, FARM_ARRIVAL } = await import('./maps/farm.ts')
     const { farmScene } = await import('./farmArt.ts')
     const { newFarm } = await import('./farm/state.ts')
@@ -1716,7 +1716,7 @@ describe('내 농장 장면 (개인 농장 §8)', () => {
     expect(names.filter((n) => n === 'farm-soil')).toHaveLength(6)
     expect(names).toContain('crop-radish-3')
     expect(names).toContain('farm-sign')
-    expect(names).toContain('farm-bin')
+    expect(names).not.toContain('farm-bin')
     expect(names).toContain('farm-storage')
     expect(FARM_ARRIVAL.ty).toBeGreaterThan(0)
   })

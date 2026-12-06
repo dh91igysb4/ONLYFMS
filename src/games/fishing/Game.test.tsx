@@ -13,7 +13,7 @@ import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { TILE, exitAt, interactionAt, pierEnd, tileOf, type Facing, type MapDef, type Vec } from './map.ts'
 import { VILLAGE } from './maps/village.ts'
 import { ISLE_FARM_DOCK, isleArrival, isleMap, isleNodes, isleZoneTiles } from './isle.ts'
-import { FARM_ARRIVAL, FARM_BEDS, FARM_BIN, FARM_MAP, FARM_SITES } from './maps/farm.ts'
+import { FARM_ARRIVAL, FARM_BEDS, FARM_MAP, FARM_SITES } from './maps/farm.ts'
 import { newFarm, type FarmState } from './farm/state.ts'
 import { sellQuote } from './farm/sell.ts'
 import { econRate } from '../economy.ts'
@@ -4298,7 +4298,6 @@ describe('내 섬 D단계: 바깥 꾸미기 (설계 2026-11-26-my-isle-d §4.5)'
 describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
   const AT_FARM_DOCK: At = { area: 'isle', pos: tileCenter(ISLE_FARM_DOCK.front.tx, ISLE_FARM_DOCK.front.ty), facing: ISLE_FARM_DOCK.front.facing }
   const bedFront = (i: number): At => ({ area: 'farm', pos: tileCenter(FARM_BEDS[i].tx + 2, FARM_BEDS[i].ty + 1), facing: 'up' })
-  const BIN_FRONT: At = { area: 'farm', pos: tileCenter(FARM_BIN.tx, FARM_BIN.ty + 1), facing: 'up' }
   const farmView = (farm: Partial<FarmState> = {}) => makeView({ gold: 5000, isle: newIsle('twin'), farm: { ...newFarm(), ...farm } })
   async function interact() {
     press()
@@ -4555,24 +4554,24 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     stubTouch()
     walletGate.refresh = 0
     const view = farmView({ stock: { radish: 10 } })
-    await mount(view, BIN_FRONT)
+    await mount(view, VENDING)
     await advance(50)
     await interact()
     route({ farmSell: () => Promise.reject(new ApiError('price_mismatch', 409)) })
-    fireEvent.click(within(screen.getByRole('region', { name: '출하함' })).getByRole('button', { name: /^전체 팔기/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: '상점' })).getByRole('button', { name: /^전체 팔기/ }))
     await flush()
     expect(screen.getByRole('alert')).toHaveTextContent('금액이 바뀌었어요')
     expect(walletGate.refresh).toBe(1)
   })
 
-  test('출하함 창: 전체 팔기는 sellQuote 금액을 seen으로 보낸다', async () => {
+  test('상점 창: 농산물 전체 팔기는 sellQuote 금액을 seen으로 보낸다', async () => {
     stubTouch()
     const view = farmView({ stock: { radish: 10, wheat: 2 } })
-    await mount(view, BIN_FRONT)
+    await mount(view, VENDING)
     await advance(50)
-    expect(actionButton()).toHaveTextContent('출하함')
+    expect(actionButton()).toHaveTextContent('상점')
     await interact()
-    const panel = screen.getByRole('region', { name: '출하함' })
+    const panel = screen.getByRole('region', { name: '상점' })
     const seen = sellQuote(view.farm!, { radish: 10, wheat: 2 }, Date.now(), econRate(0)).pay
     route({ farmSell: () => ok({ ...view, farm: { ...view.farm!, stock: {} } }, { pay: seen, capped: false }) })
     fireEvent.click(within(panel).getByRole('button', { name: `전체 팔기 ${seen.toLocaleString('ko-KR')} JWD` }))
