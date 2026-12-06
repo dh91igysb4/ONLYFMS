@@ -283,7 +283,8 @@ function toSprite(g: Grid, P: Record<string, string>): Sprite {
   return { w: rows[0].length, h: rows.length, rows, palette }
 }
 
-const CACHE_MAX = 8
+// 친구마다 든 도구가 달라도 매 프레임 다시 합성하지 않도록 넉넉히 둔다
+const CACHE_MAX = 32
 const cache = new Map<string, Readonly<Record<string, Sprite>>>()
 
 /** 옷차림·든 도구 하나의 15장(자세 이름 → Sprite). 키마다 한 번만 합성하고 최근 CACHE_MAX개를 둔다 */
