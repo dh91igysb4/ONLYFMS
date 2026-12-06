@@ -3,10 +3,11 @@
 // 순서: 색 바꾸기 → 상의·하의 무늬 → (비니가 아니면) 비니 벗기기 → 머리 모양 덧그림 → 모자 덧그림 → 낚싯대 다시 칠하기(또는 든 도구 칠하기).
 // 화면은 playerSprites(옷차림, 든 도구)로 15장을 한 번에 받아 캐시한다(옷차림·도구가 바뀔 때만 다시 합성).
 // 도구를 들면 낚싯대 칸을 먼저 몸 그림으로 메운 뒤(rodless) 같은 순서로 입히고, 마지막에 toolArt.ts 덧그림을 칠한다.
+// 낚싯대도 서기·걷기 그림에서는 같은 길로 원래 대를 지우고 손에 쥔 덧그림(ROD_HOLD)을 칠한다. 던지기·감기는 원래 그림 그대로(줄 끝 ROD_TIP).
 import { SPRITES, type Sprite } from './sprites.ts'
 import { BOTTOM_ART, HAIR_ART, HAIR_COLORS, HAT_ART, ROD_ART, TOP_ART, type Dir, type Layer, type Pattern } from './wearArt.ts'
 import { DEFAULT_OUTFIT, WEAR_SLOTS, wearItem, type Outfit } from './wardrobe.ts'
-import { TOOL_ART, TOOL_COLORS, type ToolPose } from './toolArt.ts'
+import { ROD_HOLD, TOOL_ART, TOOL_COLORS, type ToolPose } from './toolArt.ts'
 import type { HeldTool } from './tools.ts'
 
 /** 자세별 방향과 대기 그림 대비 머리 이동(px). 옆 걷기 0·위 던지기는 몸이 1px 내려가고, 옆 던지기는 머리를 젖혀 1px 앞이다 */
@@ -72,7 +73,7 @@ export const outfitKey = (o: Outfit): string => WEAR_SLOTS.map((s) => o[s]).join
 /** 칸 값: '.' 투명, 글자(원래 팔레트 글자, 옷 색으로 풀린다), '#rrggbb' 정한 색 */
 type Grid = string[][]
 
-function stamp(g: Grid, layer: Layer, dx: number, dy: number, token: (ch: string) => string, skipAbove = -1): void {
+function stamp(g: Grid, layer: Layer, dx: number, dy: number, token: (ch: string, y: number) => string, skipAbove = -1): void {
   layer.rows.forEach((row, i) => {
     const y0 = layer.y + i
     if (y0 < skipAbove) return
@@ -82,7 +83,7 @@ function stamp(g: Grid, layer: Layer, dx: number, dy: number, token: (ch: string
       const ch = row[col]
       const x = col + dx
       if (ch === '.' || x < 0 || x >= g[y].length) continue
-      g[y][x] = token(ch)
+      g[y][x] = token(ch, y)
     }
   })
 }
@@ -108,13 +109,29 @@ function rodless(name: string, dir: Dir, dx: number, dy: number): string[] {
   )
 }
 
+/**
+ * 낚싯대를 쥔 옆 그림(서기·걷기 1)은 걷기 0처럼 팔을 앞으로 뻗어 몸 앞에서 대를 든다(손 x10, 17·18행).
+ * 몸통 13~18행을 걷기 0의 줄로 바꾸고 다리는 그대로 둔다 — 걸어도 쥔 팔은 흔들지 않는다.
+ */
+const ARM_FORWARD_POSES = new Set(['player-idle-side', 'player-walk-side-1'])
+/** 이 자세의 줄 → 걷기 0의 줄. 걷기 0은 몸이 1px 내려가 있어 13행(옷깃 아래 첫 줄)은 걷기 0의 14행을 한 번 더 쓴다 */
+const ARM_FORWARD_ROWS: Readonly<Record<number, number>> = { 13: 14, 14: 14, 15: 15, 16: 16, 17: 17, 18: 18 }
+
+function armForward(name: string, rows: string[]): string[] {
+  if (!ARM_FORWARD_POSES.has(name)) return rows
+  const src = rodless('player-walk-side-0', 'side', POSE_FRAMES['player-walk-side-0'].dx, POSE_FRAMES['player-walk-side-0'].dy)
+  return rows.map((row, y) => (ARM_FORWARD_ROWS[y] === undefined ? row : src[ARM_FORWARD_ROWS[y]]))
+}
+
 /** 한 자세에 옷을 입힌 그림. held가 낚싯대가 아니면 낚싯대 대신 그 도구를 든다(동상·프로필은 기본값 낚싯대) */
 export function composePose(name: string, outfit: Outfit, held: HeldTool = 'rod'): Sprite {
   const base = SPRITES[name]
   const frame = POSE_FRAMES[name]
   if (!base || !frame) throw new Error(`unknown pose: ${name}`)
   const { dir, dx, dy } = frame
-  const orig = held === 'rod' ? base.rows : rodless(name, dir, dx, dy)
+  // 낚싯대 들기(서기·걷기)도 원래 대를 지우고(옆은 팔을 앞으로) 마지막에 손에 쥔 덧그림을 칠한다. 던지기·감기 낚싯대는 원래 그림 그대로
+  const rodHold = held === 'rod' && toolPoseOf(name) === 'hold'
+  const orig = held === 'rod' && !rodHold ? base.rows : rodHold ? armForward(name, rodless(name, dir, dx, dy)) : rodless(name, dir, dx, dy)
   const g: Grid = orig.map((r) => [...r])
   const P: Record<string, string> = { ...base.palette }
 
@@ -237,12 +254,16 @@ export function composePose(name: string, outfit: Outfit, held: HeldTool = 'rod'
   }
 
   // 6. 낚싯대(또는 든 도구)는 늘 맨 위(줄 끝 ROD_TIP 칸이 가려지지 않게)
-  if (held === 'rod') {
+  const rodCell = (ch: string, y: number): string =>
+    ch === 'r' && rod?.rainbow ? rod.rainbow[(((y - dy) % rod.rainbow.length) + rod.rainbow.length) % rod.rainbow.length] : ch
+  if (rodHold) {
+    // 손에 쥔 낚싯대: 대·손잡이·릴은 스킨 색, 주먹(s)·외곽선(k)은 몸 색
+    stamp(g, ROD_HOLD[dir], 0, 0, rodCell)
+  } else if (held === 'rod') {
     for (let y = 0; y < orig.length; y++) {
       for (let x = 0; x < orig[y].length; x++) {
         const ch = orig[y][x]
-        if (!ROD_LETTERS.has(ch)) continue
-        g[y][x] = ch === 'r' && rod?.rainbow ? rod.rainbow[(((y - dy) % rod.rainbow.length) + rod.rainbow.length) % rod.rainbow.length] : ch
+        if (ROD_LETTERS.has(ch)) g[y][x] = rodCell(ch, y)
       }
     }
   } else {

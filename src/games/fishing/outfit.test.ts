@@ -2,9 +2,9 @@ import { describe, expect, test } from 'vitest'
 import { SPRITES, type Sprite } from './sprites.ts'
 import { ROD_TIP } from './scene.ts'
 import { composePose, decodeOutfit, normalizeOutfit, outfitKey, playerSprites, POSE_FRAMES, POSES } from './outfit.ts'
-import { BOTTOM_ART, HAIR_ART, HAIR_COLORS, HAT_ART, ROD_ART, TOP_ART } from './wearArt.ts'
+import { BOTTOM_ART, HAIR_ART, HAIR_COLORS, HAT_ART, ROD_ART, TOP_ART, type Layer } from './wearArt.ts'
 import { DEFAULT_OUTFIT, WEAR, WEAR_SLOTS, type Outfit } from './wardrobe.ts'
-import { TOOL_ART, TOOL_COLORS } from './toolArt.ts'
+import { ROD_HOLD, TOOL_ART, TOOL_COLORS } from './toolArt.ts'
 
 const color = (sp: Sprite, x: number, y: number): string | null => {
   const ch = sp.rows[y]?.[x]
@@ -12,17 +12,29 @@ const color = (sp: Sprite, x: number, y: number): string | null => {
 }
 const ART = { hat: HAT_ART, top: TOP_ART, bottom: BOTTOM_ART, hair: HAIR_ART, hairColor: HAIR_COLORS, rodSkin: ROD_ART } as const
 const IDLE = { down: 'player-idle-down', up: 'player-idle-up', side: 'player-idle-side' } as const
+/** 낚싯대를 손에 쥐는 서기·걷기 그림(던지기·감기 빼고) */
+const HOLD_POSES = POSES.filter((n) => !n.startsWith('player-cast') && !n.startsWith('player-reel'))
+const RODS = new Set(['r', 'R', 'g'])
+const paints = (l: Layer, x: number, y: number): boolean => (l.rows[y - l.y]?.[x] ?? '.') !== '.'
 
 describe('outfit compose', () => {
   test('every pose of the walk/fish animation is covered', () => {
     for (const name of Object.keys(SPRITES).filter((n) => n.startsWith('player-'))) expect(POSES, name).toContain(name)
   })
 
-  test('default outfit is pixel-identical to the original sprites', () => {
+  test('default outfit is pixel-identical to the original sprites (서기·걷기는 낚싯대 자리만 다르다)', () => {
     for (const name of POSES) {
       const a = SPRITES[name]
       const b = composePose(name, { ...DEFAULT_OUTFIT })
-      for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) expect(color(b, x, y), `${name} ${x},${y}`).toBe(color(a, x, y))
+      const hold = HOLD_POSES.includes(name)
+      const { dir } = POSE_FRAMES[name]
+      for (let y = 0; y < a.h; y++) {
+        for (let x = 0; x < a.w; x++) {
+          // 서기·걷기: 원래 대 칸, 쥔 대 덧그림 칸, 옆 그림의 팔(13~18행)은 뺀다
+          if (hold && (RODS.has(a.rows[y][x]) || paints(ROD_HOLD[dir], x, y) || (dir === 'side' && y >= 13 && y <= 18))) continue
+          expect(color(b, x, y), `${name} ${x},${y}`).toBe(color(a, x, y))
+        }
+      }
     }
   })
 
@@ -127,18 +139,22 @@ describe('리뷰 반영 그림', () => {
   })
 
   test('옆모습 소매는 앞뒤 가장자리가 아니라 팔 칸', () => {
-    const sp = composePose('player-idle-side', { ...DEFAULT_OUTFIT, top: 'kit-claret' })
     const sky = TOP_ART['kit-claret']!.sleeve!
-    // idle-side 팔: 13~17행 x5~8, 앞 가장자리(x11 지퍼 칸)는 소매색이 아니다
+    // 도구를 든 idle-side 팔: 13~17행 x5~8, 앞 가장자리(x11 지퍼 칸)는 소매색이 아니다
+    const sp = composePose('player-idle-side', { ...DEFAULT_OUTFIT, top: 'kit-claret' }, 'axe')
     expect(sky).toContain(color(sp, 5, 14))
     expect(sky).not.toContain(color(sp, 11, 14))
+    // 낚싯대를 쥐면 팔을 앞으로 뻗는다(걷기 0의 팔: 15행 x7). 지퍼 칸은 그대로 소매색이 아니다
+    const rod = composePose('player-idle-side', { ...DEFAULT_OUTFIT, top: 'kit-claret' })
+    expect(sky).toContain(color(rod, 7, 15))
+    expect(sky).not.toContain(color(rod, 11, 14))
   })
 
   test('모자를 쓰면 뽀글·양갈래는 얼굴 옆 덧그림(hatted)을 쓰고 모자 높이(4~6행)로 부풀지 않는다', () => {
     for (const hair of ['afro', 'twin']) {
       const sp = composePose('player-idle-down', { ...DEFAULT_OUTFIT, hair, hairColor: 'pink' })
-      // x14는 낚싯대라 뺀다
-      for (let y = 4; y <= 6; y++) for (const x of [0, 1, 15]) expect(color(sp, x, y), `${hair} ${x},${y}`).toBeNull()
+      // x15는 손에 쥔 낚싯대 끝이라 뺀다
+      for (let y = 4; y <= 6; y++) for (const x of [0, 1, 14]) expect(color(sp, x, y), `${hair} ${x},${y}`).toBeNull()
       expect(color(sp, 2, 8)).toBe(HAIR_COLORS.pink[0])
     }
   })
@@ -157,8 +173,101 @@ describe('든 도구 그림', () => {
       .filter((ch) => ch !== '.' && ch !== 'k')
       .map((ch) => TOOL_COLORS[ch])
 
-  test('낚싯대는 지금과 똑같다', () => {
+  test('낚싯대가 기본 도구다', () => {
     expect(playerSprites(DEFAULT_OUTFIT, 'rod')).toEqual(playerSprites(DEFAULT_OUTFIT))
+  })
+
+  test('던지기·감기 그림의 낚싯대는 원래 그림 그대로다(줄 끝 ROD_TIP) — 스킨은 대 칸 색만 바꾼다', () => {
+    const casts = POSES.filter((n) => !HOLD_POSES.includes(n))
+    expect(casts).toHaveLength(6)
+    for (const [id, skin] of Object.entries(ROD_ART)) {
+      const s = playerSprites({ ...DEFAULT_OUTFIT, rodSkin: id }, 'rod')
+      for (const name of casts) {
+        const base = SPRITES[name]
+        const plain = composePose(name, DEFAULT_OUTFIT)
+        for (let y = 0; y < 24; y++) {
+          for (let x = 0; x < 16; x++) {
+            const ch = base.rows[y][x]
+            const got = color(s[name], x, y)
+            if (!RODS.has(ch)) expect(got, `${id} ${name} ${x},${y}`).toBe(color(plain, x, y))
+            else if (!skin) expect(got, `${id} ${name} ${x},${y}`).toBe(base.palette[ch])
+            else if (ch === 'r' && skin.rainbow) expect(skin.rainbow, `${id} ${name} ${x},${y}`).toContain(got)
+            else expect(got, `${id} ${name} ${x},${y}`).toBe(skin[ch as 'r' | 'R' | 'g'])
+          }
+        }
+      }
+    }
+  })
+
+  test('서기·걷기에서는 낚싯대를 손에 쥔다: 손잡이 바로 아래 주먹이 팔과 이어지고, 대·주먹이 한 덩어리다', () => {
+    expect(HOLD_POSES).toHaveLength(10) // player-idle(=idle-down) + 서기 3 + 걷기 6
+    const pal = SPRITES['player-idle-down'].palette
+    const skin = pal.s
+    const rodC = new Set([pal.r, pal.R, pal.g])
+    const sp = playerSprites(DEFAULT_OUTFIT, 'rod')
+    for (const name of HOLD_POSES) {
+      const p = sp[name]
+      const at = (x: number, y: number) => color(p, x, y)
+      const cells = (pred: (c: string | null) => boolean) => p.rows.flatMap((r, y) => [...r].flatMap((_, x) => (pred(at(x, y)) ? [[x, y] as const] : [])))
+      // 주먹: 바로 위가 손잡이(R)인 피부 칸
+      const fists = cells((c) => c === skin).filter(([x, y]) => at(x, y - 1) === pal.R)
+      expect(fists.length, name).toBeGreaterThan(0)
+      // 주먹에서 피부 칸을 따라가면 옷(팔) 칸에 닿는다
+      const top = new Set([pal.j, pal.J])
+      const seen = new Set<string>()
+      const queue = [...fists]
+      let arm = false
+      while (queue.length > 0) {
+        const [x, y] = queue.pop()!
+        if (seen.has(`${x},${y}`)) continue
+        seen.add(`${x},${y}`)
+        for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
+          if (top.has(at(nx, ny)!)) arm = true
+          if (at(nx, ny) === skin) queue.push([nx, ny])
+        }
+      }
+      expect(arm, `${name} 주먹이 팔과 이어진다`).toBe(true)
+      // 대 칸 + 주먹은 8방향으로 한 덩어리(떠 있는 조각이 없다)
+      const rod = cells((c) => c !== null && rodC.has(c))
+      const group = new Set([...rod, ...fists].map(([x, y]) => `${x},${y}`))
+      const reach = new Set<string>()
+      const stack = [`${fists[0][0]},${fists[0][1]}`]
+      while (stack.length > 0) {
+        const k = stack.pop()!
+        if (reach.has(k)) continue
+        reach.add(k)
+        const [x, y] = k.split(',').map(Number)
+        for (let ddy = -1; ddy <= 1; ddy++) for (let ddx = -1; ddx <= 1; ddx++) if (group.has(`${x + ddx},${y + ddy}`)) stack.push(`${x + ddx},${y + ddy}`)
+      }
+      expect(reach.size, name).toBe(group.size)
+      // 대는 머리 위로 솟지 않는다(짧게 쥔다): 맨 윗 칸이 5행 아래
+      expect(Math.min(...rod.map(([, y]) => y)), name).toBeGreaterThanOrEqual(5)
+    }
+  })
+
+  test('서기·걷기의 쥔 낚싯대도 스킨(무지개 포함)이 다시 칠한다', () => {
+    const base = SPRITES['player-idle-down'].palette
+    for (const [id, skin] of Object.entries(ROD_ART)) {
+      if (!skin) continue
+      const s = playerSprites({ ...DEFAULT_OUTFIT, rodSkin: id }, 'rod')
+      for (const name of HOLD_POSES) {
+        const cs = colorsOf(s[name])
+        if (skin.rainbow) expect(skin.rainbow.filter((c) => cs.includes(c)).length, `${id} ${name}`).toBeGreaterThanOrEqual(3)
+        else expect(cs, `${id} ${name}`).toContain(skin.r)
+        expect(cs, `${id} ${name}`).toContain(skin.R)
+        expect(cs, `${id} ${name}`).toContain(skin.g)
+        // 원래 대나무 색은 남지 않는다(스킨 색과 같은 경우 빼고)
+        for (const c of [base.r, base.R, base.g]) if (![skin.r, skin.R, skin.g, ...(skin.rainbow ?? [])].includes(c)) expect(cs, `${id} ${name} ${c}`).not.toContain(c)
+      }
+    }
+  })
+
+  test('쥔 낚싯대 덧그림은 16×24 안이고 낚싯대·주먹·외곽선 글자만 쓴다', () => {
+    for (const d of ['down', 'side', 'up'] as const) {
+      const l = ROD_HOLD[d]
+      expect(l.y >= 0 && l.y + l.rows.length <= 24 && l.rows.every((r) => r.length <= 16), d).toBe(true)
+      for (const r of l.rows) for (const ch of r) expect('.rRgsk', `${d} ${ch}`).toContain(ch)
+    }
   })
 
   test('다른 도구를 들면 낚싯대 색 픽셀이 없고 도구 픽셀이 있다', () => {

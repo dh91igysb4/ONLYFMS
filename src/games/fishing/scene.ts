@@ -135,7 +135,7 @@ const PLAYER_H = 24
 
 // 자세별 낚싯대 끝(스프라이트 안 좌표, 오른쪽을 볼 때). 왼쪽은 x를 거울로 뒤집는다.
 export const ROD_TIP: Readonly<Record<string, [number, number]>> = {
-  'player-idle-down': [14, 2],
+  'player-idle-down': [15, 5], // 서기: 손에 쥔 짧은 대(toolArt ROD_HOLD)
   'player-cast': [5, 0],
   'player-reel': [15, 23],
   'player-cast-up': [3, 0],
