@@ -68,6 +68,8 @@ import { allBoards, boardIndexFor, fameFrames, type FameFrame } from './fame.ts'
 import { loadHallOfFame, type HallOfFame } from '../../platform/world/hallOfFame.ts'
 import { releaseMinimapCache } from './minimap.ts'
 import { decodeOutfit, normalizeOutfit } from './outfit.ts'
+import { encodeSwing, heldOf, parseSwing, SWING_BEAT_MS, swings, TOOLS, toolFor, withHeld, type HeldTool } from './tools.ts'
+import { ToolBar, type ToolTiers } from './ToolBar.tsx'
 import { DEFAULT_OUTFIT, type Outfit, type WearSlot } from './wardrobe.ts'
 import './fishing.css'
 
@@ -160,6 +162,34 @@ function outfitOf(view: View | null): Outfit {
   outfitMemo.set(view, o)
   return o
 }
+const heldMemo = new Map<string, HeldTool>()
+/** 친구 outfit 문자열의 든 도구(모르는 값·깨진 JSON은 낚싯대). 문자열마다 한 번만 읽는다 */
+function peerHeld(raw: string): HeldTool {
+  const hit = heldMemo.get(raw)
+  if (hit) return hit
+  let h: HeldTool = 'rod'
+  try {
+    h = heldOf(JSON.parse(raw))
+  } catch {
+    /* 깨진 옷 문자열: 낚싯대 */
+  }
+  if (heldMemo.size > 64) heldMemo.clear()
+  heldMemo.set(raw, h)
+  return h
+}
+/** 휘두르기 한 번의 길이(들어 올리기 + 내려치기) */
+const SWING_MS = SWING_BEAT_MS * 2
+/** 숫자 키(e.code) → 도구 */
+const TOOL_KEYS: Readonly<Record<string, HeldTool>> = Object.fromEntries(TOOLS.map((t) => [`Digit${t.key}`, t.id]))
+/** 도구 칸 단계: 낚싯대는 장착 낚싯대 짧은 이름, 섬 도구는 섬 tools 단계(섬이 없으면 null = 잠김) */
+function toolTiers(view: View | null): ToolTiers {
+  const rod = RODS.find((r) => r.tier === view?.rodTier)?.name.replace(/ 낚싯대$/, '') ?? '대나무'
+  const t = view?.isle?.tools
+  return { rod, axe: t?.axe ?? null, pick: t?.pick ?? null, shovel: t?.shovel ?? null }
+}
+const toolOpen = (view: View | null, t: HeldTool): boolean => toolTiers(view)[t] !== null
+/** 낚시 중 단계: 도구를 바꾸지 않는다 */
+const FISHING_PHASES: ReadonlySet<Phase> = new Set<Phase>(['charging', 'waiting', 'bite', 'fighting'])
 const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmBin', 'farmStorage', 'farmSite', 'farmPen', 'farmMachine', 'mineRepair', 'mineFloor', 'vault'])
 const MENU_LABELS = { bag: '가방', dex: '도감', challenges: '과제', map: '지도' } as const
 /** 컴퓨터 단축키(e.code → 할 일) */
@@ -265,6 +295,10 @@ type Runtime = {
   tideWarnKey: string | null
   /** 신화를 잡은 시각(performance.now). 장면이 캐릭터 둘레에 빛고리를 그린다 */
   mythicAt: number | null
+  /** 손에 든 도구(화면 상태, 세이브에 없다. 밸리 개편 §4.1). 화면 상태 held와 같은 값 */
+  tool: HeldTool
+  /** 도끼·곡괭이를 휘두르기 시작한 시각(performance.now). 다 휘둘렀거나 걸으면 null(§4.2.1) */
+  swingAt: number | null
 }
 /** 지역 전환 페이드 한 방향의 길이 */
 const FADE_MS = 150
@@ -531,6 +565,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const lastChatAt = useRef(-Infinity)
   const tagsRef = useRef<HTMLDivElement>(null)
   const peerOutfits = useRef(new Map<string, Outfit>())
+  /** 친구가 휘두르기를 보낸 것을 처음 받은 시각(Date.now, 친구 id별). 휘두르기 show가 사라지면 지운다 */
+  const peerSwings = useRef(new Map<string, number>())
   // 다른 지역까지 포함한 접속 중 친구(온라인 2단계-1): 게임 전체 프레즌스, 지역과 무관하게 한 번 들어간다
   const presenceRef = useRef<WorldPresence | null>(null)
   const [onlinePeers, setOnlinePeers] = useState<OnlinePeer[]>([])
@@ -645,6 +681,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       player, stick: STOP, keys: { ...NO_KEYS }, hereKey: interactionKey(interactionFor(map, player, openedOf(null))), castSpot: 'shore', bobber: null,
       offset: 0, hookServerNow: 0, bar: null, params: null, settling: false, caughtSpecies: null, lastFrame: 0, map, trans: null, fade: 0,
       holes: [], holeSet: new Set(), drill: null, tideWarnKey: null, mythicAt: null, owner: null, isleView: null, floor: 1,
+      tool: 'rod', swingAt: null,
     }
   })
   const [here, setHere] = useState<Interaction>(() => interactionFor(rt.map, rt.player, openedOf(null)))
@@ -656,6 +693,23 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const setPhase = (p: Phase) => {
     rt.phase = p
     setPhaseState(p)
+  }
+  /** 손에 든 도구(밸리 개편 §4.1). 프레임은 rt.tool, 도구 칸은 화면 상태를 읽는다 */
+  const [held, setHeldState] = useState<HeldTool>('rod')
+  const setHeld = (t: HeldTool) => {
+    if (t !== rt.tool) rt.swingAt = null
+    rt.tool = t
+    setHeldState(t)
+  }
+  /** 고를 수 있는(잠기지 않은) 도구로 바꿔 든다. 낚시 중(던지기~당기기)에는 바꾸지 않는다(도구 칸 locked와 같은 조건) */
+  const pickTool = (t: HeldTool) => {
+    if (FISHING_PHASES.has(rt.phase) || !toolOpen(viewRef.current, t)) return
+    setHeld(t)
+  }
+  /** 행동 버튼: 앞 대상에 맞는 도구가 있고 잠기지 않았으면 바꿔 든다(그다음 지금 행동을 그대로 한다) */
+  const holdFor = (at: Interaction) => {
+    const t = toolFor(at)
+    if (t && toolOpen(viewRef.current, t)) setHeld(t)
   }
   /** 지금 맵의 움직이는 상태: 서버 보정 시각의 물때와 이 방문의 얼음 구멍 */
   const dynAt = (cond: Conditions): MapDynamic => ({ tide: tideAt(cond.gameMinute), holes: rt.holeSet })
@@ -972,6 +1026,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         // 충전부터는 걷지 않으므로 자리와 방향이 그대로 고정된다.
         // 뗀 알림을 잃은 상점 누르기가 남아 있으면 버린다(같은 열쇠의 떼기를 상점 쪽이 가로채지 않게).
         setNotice(null)
+        holdFor(at)
         rt.openPress = null
         rt.chargeKey = key
         rt.castSpot = at.spot
@@ -1000,6 +1055,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (rt.phase !== 'idle' || rt.busy || rt.trans || rt.drill || menuRef.current) return
       const at = hereAt(opened, dynNow())
       if (!at || interactionKey(at) !== pressedAt) return
+      holdFor(at)
       if (at.kind === 'drill') {
         startDrill()
       } else if (at.kind === 'shop') {
@@ -1042,6 +1098,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       } else if (at.kind === 'notice') {
         flashInfo(at.text, TIDE_NOTICE_MS)
       } else if (at.kind === 'node') {
+        // 휘두르기를 시작하는 동시에 요청을 보낸다(응답을 기다리지 않는다, §4.2.1)
+        if (swings(rt.tool)) rt.swingAt = performance.now()
         if (rt.map.id === 'mine') void digRock(at.id)
         else void gatherNode(at.id)
       } else if (at.kind === 'mineDoor') {
@@ -1691,6 +1749,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       stepTransition(dt)
     } else if (rt.phase === 'idle' && !menuRef.current && !rt.drill) {
       const input = rt.stick.x !== 0 || rt.stick.y !== 0 ? rt.stick : keysVector(rt.keys)
+      // 걸으면 휘두르기가 끊긴다(자랑 동작과 같다)
+      if (input.x !== 0 || input.y !== 0) rt.swingAt = null
       rt.player = stepWalk(rt.map, rt.player, input, dt, opened, dyn, shoeSpeed(viewRef.current?.shoesTier ?? 1))
       // 걷는 중에만 출구를 본다(낚시 단계·메뉴·전환 중에는 보지 않는다). 안 연 지역·맵이 없는 지역으로 가는 출구는 무시한다
       const exit = openExitAt(rt.map, rt.player.pos, opened)
@@ -1720,7 +1780,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const sh = showRef.current
     const castingNow = rt.phase === 'charging' || rt.phase === 'waiting' || rt.phase === 'bite' || rt.phase === 'fighting'
     if (sh && (Date.now() >= sh.until || (sh.show.kind === 'brag' && (rt.player.moving || castingNow || rt.trans || rt.drill)))) showRef.current = null
-    const others = stepOnline(camera)
+    // 휘두르기는 두 박자(SWING_MS)가 지나면 끝난다
+    if (rt.swingAt !== null && now - rt.swingAt >= SWING_MS) rt.swingAt = null
+    const swingMs = rt.swingAt === null ? null : now - rt.swingAt
+    const others = stepOnline(camera, swingMs !== null && swings(rt.tool) ? encodeSwing(rt.tool as 'axe' | 'pick') : null)
     drawWorld(ctx, {
       map: rt.map,
       phase: rt.phase,
@@ -1739,6 +1802,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       opened,
       teleporterOn: tpOpen(viewRef.current, rt.map.id),
       outfit: outfitOf(viewRef.current),
+      held: rt.tool,
+      swingMs,
       dyn: dynAt(cond),
       drill: rt.drill,
       mythicFlashMs: rt.mythicAt === null ? null : now - rt.mythicAt,
@@ -1759,7 +1824,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
    * 같은 지역 친구: 지금 지역 방에 있게 맞추고(전환 중·첫 상태 전에는 방 없음), 내 상태를 보내고, 친구 목록과 이름표를 돌려준다.
    * 실시간 값은 그리기에만 쓴다. 시계는 Date.now()(방이 받은 시각과 같은 시계).
    */
-  function stepOnline(camera: Vec): ScenePeer[] {
+  function stepOnline(camera: Vec, swing: string | null): ScenePeer[] {
     // 장소 키: 지역 id, 섬이면 isle-<주인 id>(내 섬이면 내 id: 손님과 같은 방). 농장은 늘 내 것이라 farm-<내 id>(남과 방을 같이 쓰지 않는다)
     // 광산은 층마다 방이 다르다(mine-<층>)
     const place = placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'home' || rt.map.id === 'farm' ? rt.owner ?? profile?.id ?? null : null, rt.floor)
@@ -1801,11 +1866,14 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       presenceRef.current?.update({ id: profile.id, handle: profile.handle, area: place, act, ...standTile(rt.map, p.pos) }, t)
       room.tick(t, {
         id: profile.id, handle: profile.handle, x: p.pos.x, y: p.pos.y, facing: p.facing, moving: p.moving, act,
-        outfit: JSON.stringify(outfitOf(viewRef.current)),
-        ...(mine ? { show: mine.code } : {}),
+        outfit: JSON.stringify(withHeld(outfitOf(viewRef.current), rt.tool)),
+        // 자랑·이모트·말풍선을 보이는 중이면 휘두르기는 싣지 않는다
+        ...(mine ? { show: mine.code } : swing ? { show: swing } : {}),
         ...(myTitle ? { tag: myTitle } : {}),
       })
       const memo = peerOutfits.current
+      const swingsSeen = peerSwings.current
+      const seen = new Set<string>()
       for (const o of room.peers(t)) {
         let outfit = memo.get(o.outfit)
         if (!outfit) {
@@ -1813,11 +1881,21 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           if (memo.size > 64) memo.clear()
           memo.set(o.outfit, outfit)
         }
+        const held = peerHeld(o.outfit)
         const show = parseShow(o.show)
         const holding = show?.kind === 'brag' ? show.species : null
-        out.push({ pos: { x: o.x, y: o.y }, facing: o.facing, moving: o.moving, walkMs: o.moving ? t : 0, act: o.act, outfit, holding })
+        // 휘두르기: 받은 시각부터 두 박자를 잰다(show가 남아 있어도 다시 휘두르지 않는다)
+        let swingMs: number | null = null
+        if (parseSwing(o.show)) {
+          seen.add(o.id)
+          const at = swingsSeen.get(o.id) ?? t
+          swingsSeen.set(o.id, at)
+          if (t - at < SWING_MS) swingMs = t - at
+        }
+        out.push({ pos: { x: o.x, y: o.y }, facing: o.facing, moving: o.moving, walkMs: o.moving ? t : 0, act: o.act, outfit, holding, held, swingMs })
         tags.push(tagFor(o.id, o.handle, o.x, o.y, show, o.tag))
       }
+      for (const id of swingsSeen.keys()) if (!seen.has(id)) swingsSeen.delete(id)
     }
     // 후원자 동상 명판: 캔버스 글꼴로는 한글이 깨지므로 친구 이름표와 같은 HTML 글자로 받침대 아래에 띄운다
     const statueTop = rt.map.id === 'village' && !rt.trans ? vaultRef.current?.top ?? null : null
@@ -1849,8 +1927,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     } else if (k === 'emote') setEmoteOpen((o) => !o)
     else toggleMenu(k)
   }
-  const handlers = useRef({ press, release, frame, toggleMap, closeMap, hotkey })
-  handlers.current = { press, release, frame, toggleMap, closeMap, hotkey }
+  const handlers = useRef({ press, release, frame, toggleMap, closeMap, hotkey, pickTool })
+  handlers.current = { press, release, frame, toggleMap, closeMap, hotkey, pickTool }
 
   // ------------------------------------------------------------ 효과
   useEffect(() => {
@@ -2069,14 +2147,20 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     window.addEventListener('keydown', esc, true)
     return () => window.removeEventListener('keydown', esc, true)
   }, [])
-  // 단축키(e.code라 한글 입력 상태에서도): M 지도, E 가방, Q 도감, G 과제(다시 누르면 닫기), T 말 입력칸, Y 이모트.
-  // 입력칸에서 칠 때·낚시 중·다른 창이 열려 있을 때는 무시한다(말·이모트는 창이 열려 있어도 된다)
+  // 단축키(e.code라 한글 입력 상태에서도): M 지도, E 가방, Q 도감, G 과제(다시 누르면 닫기), T 말 입력칸, Y 이모트, 1~4 도구 칸.
+  // 입력칸에서 칠 때·낚시 중·다른 창이 열려 있을 때는 무시한다(말·이모트·도구는 창이 열려 있어도 된다)
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      const tool = TOOL_KEYS[e.code]
       const k = HOTKEYS[e.code]
-      if (!k || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      if ((!k && !tool) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
       const t = e.target
       if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select') !== null)) return
+      if (tool) {
+        e.preventDefault()
+        handlers.current.pickTool(tool)
+        return
+      }
       if (rt.phase === 'charging' || rt.phase === 'waiting' || rt.phase === 'bite' || rt.phase === 'fighting') return
       if (k === 'chat' || k === 'emote') {
         e.preventDefault()
@@ -2774,26 +2858,43 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
             ))}
           </div>
         )}
-        <span className="fish-bag-count">
+        <div className="fish-hands">
           {/* 광산 층 이름: 폰에서는 게임 위 줄이 숨겨지므로 늘 보이는 아래 줄에 둔다 */}
-          {floorTitle && <><strong className="fish-floor">{floorTitle}</strong>{' · '}</>}
-          가방 <strong>{view.bag.length}/{bagSize(view.bagTier)}</strong>
-        </span>
+          {floorTitle && <strong className="fish-floor">{floorTitle}</strong>}
+          <ToolBar
+            held={held}
+            tiers={toolTiers(view)}
+            locked={menuLocked}
+            onPick={(t) => {
+              pickTool(t)
+              focusGame()
+            }}
+          />
+        </div>
         <div className="fish-menu">
-          {(['bag', 'dex', 'challenges', 'map'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              className={`btn btn-sm ${menu === m ? 'btn-primary' : 'btn-ghost'}`}
-              aria-pressed={menu === m}
-              disabled={menuLocked}
-              title={`단축키 ${HOTKEY_LABEL[m]}`}
-              aria-keyshortcuts={HOTKEY_LABEL[m]}
-              onClick={() => (m === 'map' ? toggleMap() : toggleMenu(m))}
-            >
-              {MENU_LABELS[m]}
-            </button>
-          ))}
+          {(['bag', 'dex', 'challenges', 'map'] as const).map((m) => {
+            const button = (
+              <button
+                key={m}
+                type="button"
+                className={`btn btn-sm ${menu === m ? 'btn-primary' : 'btn-ghost'}`}
+                aria-pressed={menu === m}
+                disabled={menuLocked}
+                title={`단축키 ${HOTKEY_LABEL[m]}`}
+                aria-keyshortcuts={HOTKEY_LABEL[m]}
+                onClick={() => (m === 'map' ? toggleMap() : toggleMenu(m))}
+              >
+                {MENU_LABELS[m]}
+              </button>
+            )
+            // 물고기 칸 수: 가방 버튼 모서리의 작은 숫자(PR ②에서 가방 물고기 탭으로 옮긴다)
+            return m === 'bag' ? (
+              <span key={m} className="fish-bag-btn">
+                {button}
+                <small className="fish-bag-num">{view.bag.length}/{bagSize(view.bagTier)}</small>
+              </span>
+            ) : button
+          })}
           <button
             type="button"
             className={`btn btn-sm ${chatOpen ? 'btn-primary' : 'btn-ghost'}`}
