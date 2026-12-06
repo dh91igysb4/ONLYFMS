@@ -22,7 +22,7 @@ const renderPage = () => render(
 test('문서 목록에 가이드북이 분류·최근 수정일과 함께 뜨고 글쓰기는 없다', () => {
   renderPage()
   const link = screen.getByRole('link', { name: /펨타듀 밸리 가이드북/ })
-  expect(link.textContent).toContain('펨타듀 낚시')
+  expect(link.textContent).toContain('펨타듀 밸리')
   expect(link.textContent).toContain('최근 수정 2026. 12. 7.')
   expect(screen.getAllByRole('listitem')).toHaveLength(BOARD_DOCS.length)
   expect(screen.queryByText('글쓰기')).toBeNull()

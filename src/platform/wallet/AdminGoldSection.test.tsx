@@ -10,7 +10,7 @@ vi.mock('../../lib/api.ts', async (orig) => ({
 vi.mock('../../games/index.ts', () => ({
   games: [{ manifest: { id: 'test-guess', name: '숫자 맞추기' } }],
   duels: [],
-  worlds: [{ manifest: { id: 'fishing', name: '펨타듀 낚시' } }],
+  worlds: [{ manifest: { id: 'fishing', name: '펨타듀 밸리' } }],
 }))
 
 import { ApiError } from '../../lib/api.ts'
@@ -44,7 +44,7 @@ test('최근 장부: 시각 KST·아이디·이유 라벨+게임 이름·금액�
   expect(rows).toHaveLength(3)
   expect(rows[0]).toHaveTextContent('11.24 12:05')
   expect(rows[0]).toHaveTextContent('kane')
-  expect(rows[0]).toHaveTextContent('게임 안 · 펨타듀 낚시')
+  expect(rows[0]).toHaveTextContent('게임 안 · 펨타듀 밸리')
   expect(rows[0]).toHaveTextContent('+800')
   expect(rows[0]).toHaveTextContent('(상한, 원래 +1,000)')
   expect(rows[0]).toHaveTextContent('30,800')

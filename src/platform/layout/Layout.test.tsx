@@ -297,7 +297,7 @@ test('지갑 게임이 없으면 상금 알림도 없다', async () => {
 
 test('밸리 버튼: 미리보기가 있는 지속형 게임으로 가는 짧은 이름 버튼', () => {
   mount()
-  const btn = screen.getByRole('link', { name: '펨타듀 낚시 들어가기' })
+  const btn = screen.getByRole('link', { name: '펨타듀 밸리 들어가기' })
   expect(btn.textContent).toContain('밸리')
   expect(btn.getAttribute('href')).toBe('/world/fishing')
 })

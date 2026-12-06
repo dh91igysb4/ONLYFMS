@@ -79,7 +79,7 @@ describe('상점 창의 농산물 팔기 구역', () => {
     return onSellProduce
   }
 
-  test('농산물이 있으면 구역이 보이고, 전체 팔기는 출하함 때와 같은 items·seen을 보낸다', () => {
+  test('농산물이 있으면 구역이 보이고, 전체 팔기는 예전 출하함 때와 같은 items·seen을 보낸다', () => {
     const farm = farmWith({ stock: { radish: 10, wheat: 2 } })
     const onSell = shop(farm)
     expect(screen.getByRole('heading', { name: '농산물 팔기' })).toBeInTheDocument()
