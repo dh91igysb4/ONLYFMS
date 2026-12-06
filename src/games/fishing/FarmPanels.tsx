@@ -262,7 +262,7 @@ function animalStatus(a: AnimalSlot, t: number): { text: string; ready: boolean 
   const def = ANIMALS[a.kind]
   const ships = def.cycles > 1
   const r = animalReady(a, t)
-  if (r > 0) return { text: ships ? `출하 준비 (${GOODS[def.goods].label} ${r}개)` : `${GOODS[def.goods].label} ${r}개 수거 대기`, ready: true }
+  if (r > 0) return { text: ships ? `다 자랐어요 (${GOODS[def.goods].label} ${r}개)` : `${GOODS[def.goods].label} ${r}개 수거 대기`, ready: true }
   if (a.fedAt !== null) {
     const end = a.fedAt + def.minutes * 60_000
     if (t < end) return { text: `먹는 중 · ${leftText(end - t)}${ships ? ` (${a.cycles + 1}/${def.cycles}번째)` : ''}`, ready: false }

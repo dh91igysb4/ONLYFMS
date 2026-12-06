@@ -1,6 +1,6 @@
 // 내 농장(개인 농장 설계 docs/superpowers/specs/2026-12-04-personal-farm-design.md §8). 순수 모듈.
 // 내 섬 선착장의 농장행 배로만 오가는 작은 섬(40×31). 왼쪽에 이랑 3줄(6칸씩, 처음엔 1줄만 갈려 있다), 위쪽에 설비 5곳,
-// 오른쪽에 우리 3곳, 아래에 출하함·창고·선착장(섬행 배). 이랑·시설 자리·출하함·창고는 못 걷는 칸(x)이고
+// 오른쪽에 우리 3곳, 아래에 창고·선착장(섬행 배). 이랑·시설 자리·창고는 못 걷는 칸(x)이고
 // 그림은 장면이 농장 상태로 덧그린다(scene.ts farm). 앞 칸에서 위를 보면 farm 상호작용(id).
 import { BED_SIZE, CROPS, type CropId, type FacilityId } from '../farm/data.ts'
 import type { FarmState, Plot } from '../farm/state.ts'

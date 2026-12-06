@@ -202,14 +202,14 @@ describe('FarmPenPanel', () => {
     expect(screen.getByText('닭 사료 2개 · 없으면 한 마리 160 JWD')).toBeInTheDocument()
   })
 
-  test('돼지: 첫 주기 중이면 "먹는 중 · 1/2번째", 둘째가 끝나면 "출하 준비"', () => {
+  test('돼지: 첫 주기 중이면 "먹는 중 · 1/2번째", 둘째가 끝나면 "다 자랐어요"', () => {
     const farm = farmWith({
       built: ['pen'],
       animals: [{ id: 1, kind: 'pig', fedAt: NOW - H, cycles: 0, ready: 0 }, { id: 2, kind: 'pig', fedAt: NOW - 24 * H, cycles: 1, ready: 0 }],
     })
     render(<FarmPenPanel farm={farm} facility="pen" now={now} gold={0} busy={false} onTend={vi.fn()} onBuy={vi.fn()} />)
     expect(screen.getByText('먹는 중 · 23시간 (1/2번째)')).toBeInTheDocument()
-    expect(screen.getByText('출하 준비 (돼지고기 4개)')).toBeInTheDocument()
+    expect(screen.getByText('다 자랐어요 (돼지고기 4개)')).toBeInTheDocument()
   })
 
   test('"모두 수거하고 먹이 주기" → onTend(시설), 가축이 없으면 꺼짐', () => {
