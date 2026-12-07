@@ -1,58 +1,57 @@
-// 광산 상수·바위 구성·보석(광산 설계 docs/superpowers/specs/2026-12-04-mine-design.md, 계획 2026-12-04-mine.md). 순수 모듈.
-// 층 1~15(자원 역할 나누기 2026-12-07-resource-roles-design.md §4.2), 5층마다 엘리베이터, 5층 구간별 곡괭이 단계.
-// 층마다 바위 구성은 FLOOR_MIX 표(구간 합계가 설계 표와 같다), 보석 가중치는 옛 30층의 2f층 값을 쓴다.
+// 폐광 상수·물체·체력·폭탄·보석(탐험 개편 설계 docs/superpowers/specs/2026-12-08-mine-explore-design.md). 순수 모듈.
+// 40층, 5층마다 엘리베이터, 곡괭이 구간 1~10·11~25·26~40층. 층 모양은 서버가 만든다(floors.ts).
+// (조정)이 붙은 값은 시뮬레이션(작업 5)으로 맞춘다.
 import type { AreaId } from '../data.ts'
 import type { Mats } from '../isleEcon.ts'
 
-export const MINE_FLOORS = 15
+export const MINE_FLOORS = 40
 export const LIFT_EVERY = 5
 /** 갱도 보수 비용(나무, 사용자 결정 2026-12-04) */
 export const REPAIR_WOOD = 20
 /** 보석 종류별 보관 상한 */
 export const GEM_CAP = 999
 
-/** 그 층 바위를 캐는 데 필요한 곡괭이 단계: 1~5층 1, 6~10층 2, 11~15층 3 */
+/** 그 층에 들어가는 데 필요한 곡괭이 단계: 1~10층 1, 11~25층 2, 26~40층 3 */
 export function pickNeeded(floor: number): 1 | 2 | 3 {
-  return floor <= 5 ? 1 : floor <= 10 ? 2 : 3
+  return floor <= 10 ? 1 : floor <= 25 ? 2 : 3
 }
 
-/** 폐광 바위 종류(NodeKind의 부분집합). 돌바위는 'rock'(나무는 숲 벌목에서만 나온다, 2026-12-07) */
-export type RockKind = 'rock' | 'iron' | 'crystal' | 'goldOre' | 'gem'
+/** 폐광 물체 종류 */
+export type ObjKind = 'rock' | 'hard' | 'iron' | 'crystal' | 'goldOre' | 'gem' | 'weed'
+/** 물체 내구도. 곡괭이질 한 번에 곡괭이 단계만큼 깎인다 */
+export const OBJ_HP: Readonly<Record<ObjKind, number>> = { rock: 1, hard: 2, iron: 2, crystal: 3, goldOre: 4, gem: 3, weed: 1 }
 
-/** 재료 바위 → 얻는 섬 재료(보석 바위는 mine.gems로 간다) */
-export const ROCK_MAT: Readonly<Record<Exclude<RockKind, 'gem'>, keyof Mats>> = { rock: 'stone', iron: 'iron', crystal: 'crystal', goldOre: 'goldOre' }
-
-/**
- * 재료 바위 하나의 수확량. 서버(actions.dig)와 farmSim이 함께 쓴다.
- * 철광석(2026-12-05)·돌바위는 곡괭이 단계와 상관없이 1개, 수정·금광석은 곡괭이 단계만큼.
- */
-export function rockYield(kind: Exclude<RockKind, 'gem'>, pickTier: number): number {
-  return kind === 'crystal' || kind === 'goldOre' ? pickTier : 1
+/** 층 f의 물체 종류별 가중치(조정). hard·crystal 11층~, goldOre 26층~, gem 6층~, rock·iron·weed 전 층, 철은 깊을수록 많다 */
+export function objKindsAt(floor: number): Partial<Record<ObjKind, number>> {
+  const w: Partial<Record<ObjKind, number>> = { rock: 100, weed: 20, iron: 20 + Math.floor(floor / 2) }
+  if (floor >= 6) w.gem = 4
+  if (floor >= 11) { w.hard = 30; w.crystal = 20 }
+  if (floor >= 26) w.goldOre = 15
+  return w
 }
 
-export type FloorMix = { rock: number; iron: number; crystal: number; goldOre: number; gem: number }
-const mix = (rock: number, iron: number, crystal: number, goldOre: number, gem: number): FloorMix => ({ rock, iron, crystal, goldOre, gem })
-/**
- * 층마다 바위 구성(1층부터). 구간 합계(설계 §4.2 표): 1~5 돌 30·철 15·보석 2, 6~10 돌 25·철 15·수정 10·보석 3,
- * 11~15 돌 25·철 10·수정 10·금광석 10·보석 4. 보석 바위는 가중치 모양별로 30층 때와 같은 수(자수정만 4·자수정과 루비 3·셋 다 2)가
- * 되게 3·5·6·7 / 9·11·12 / 13·15층에 둔다.
- */
-const FLOOR_MIX: readonly FloorMix[] = [
-  mix(6, 3, 0, 0, 0), mix(6, 3, 0, 0, 0), mix(6, 3, 0, 0, 1), mix(6, 3, 0, 0, 0), mix(6, 3, 0, 0, 1),
-  mix(5, 3, 2, 0, 1), mix(5, 3, 2, 0, 1), mix(5, 3, 2, 0, 0), mix(5, 3, 2, 0, 1), mix(5, 3, 2, 0, 0),
-  mix(5, 2, 2, 2, 1), mix(5, 2, 2, 2, 1), mix(5, 2, 2, 2, 1), mix(5, 2, 2, 2, 0), mix(5, 2, 2, 2, 1),
-]
-const NO_MIX = mix(0, 0, 0, 0, 0)
+/** 돌바위·단단한 바위가 돌을 줄 확률(%, 조정) */
+export const ROCK_STONE_PCT = 50
+export const HARD_STONE_PCT = 80
 
-/** 층 f의 바위 종류별 수(층 밖이면 모두 0) */
-export function rockMix(floor: number): FloorMix {
-  return (Number.isInteger(floor) && FLOOR_MIX[floor - 1]) || NO_MIX
+export type Yield = { mat: keyof Mats; n: number } | { gem: GemId } | null
+
+/** 물체 하나를 깰 때 나오는 것. rng는 [0,1). 돌류는 확률로 돌 1, 철·수정·금광석은 1~2, 보석은 층 가중치, 잡초는 없음 */
+export function rollYield(kind: ObjKind, floor: number, rng: () => number): Yield {
+  switch (kind) {
+    case 'rock': return rng() * 100 < ROCK_STONE_PCT ? { mat: 'stone', n: 1 } : null
+    case 'hard': return rng() * 100 < HARD_STONE_PCT ? { mat: 'stone', n: 1 } : null
+    case 'iron': return { mat: 'iron', n: 1 + Math.floor(rng() * 2) }
+    case 'crystal': return { mat: 'crystal', n: 1 + Math.floor(rng() * 2) }
+    case 'goldOre': return { mat: 'goldOre', n: 1 + Math.floor(rng() * 2) }
+    case 'gem': return { gem: drawGem(floor, rng) }
+    case 'weed': return null
+  }
 }
 
-/** 층 f의 바위 수(9~12) */
-export function rockCount(floor: number): number {
-  const m = rockMix(floor)
-  return m.rock + m.iron + m.crystal + m.goldOre + m.gem
+/** 물체 하나가 줄 수 있는 최대 개수(가방 검사용). 보석 1·잡초 0 */
+export function maxYield(kind: ObjKind): number {
+  return kind === 'weed' ? 0 : kind === 'iron' || kind === 'crystal' || kind === 'goldOre' ? 2 : 1
 }
 
 export type GemId = 'amethyst' | 'ruby' | 'diamond'
@@ -63,12 +62,11 @@ export const GEMS: Readonly<Record<GemId, { name: string; price: number }>> = {
   diamond: { name: '다이아몬드', price: 9000 },
 }
 
-/** 층 f의 보석 가중치(옛 30층의 2f층 값): 3~7 자수정만, 8~12 자수정·루비, 13~15 셋 다. 3층 아래는 빈 객체(보석 바위가 없다) */
+/** 층 f의 보석 가중치(조정): 6층 아래 없음, 6~15 자수정, 16~30 자수정·루비, 31~40 셋 다 */
 export function gemWeights(floor: number): Partial<Record<GemId, number>> {
-  const old = floor * 2
-  if (old < 6) return {}
-  if (old <= 15) return { amethyst: 100 }
-  if (old <= 25) return { amethyst: 70, ruby: 30 }
+  if (floor < 6) return {}
+  if (floor <= 15) return { amethyst: 100 }
+  if (floor <= 30) return { amethyst: 70, ruby: 30 }
   return { amethyst: 50, ruby: 35, diamond: 15 }
 }
 
@@ -86,8 +84,8 @@ export function drawGem(floor: number, rng: () => number): GemId {
   return ids[ids.length - 1]
 }
 
-/** 호수 층과 그 물 글자: 5층 동굴 웅덩이(cave1), 10층 수정 웅덩이(cave2), 15층 용암(cave3) */
-export const LAKE_FLOORS: Readonly<Record<5 | 10 | 15, 'u' | 'q' | 'L'>> = { 5: 'u', 10: 'q', 15: 'L' }
+/** 호수 층과 그 물 글자: 10층 동굴 웅덩이(cave1), 25층 수정 웅덩이(cave2), 40층 용암(cave3) */
+export const LAKE_FLOORS: Readonly<Record<10 | 25 | 40, 'u' | 'q' | 'L'>> = { 10: 'u', 25: 'q', 40: 'L' }
 
 export function isLiftFloor(floor: number): boolean {
   return Number.isInteger(floor) && floor >= LIFT_EVERY && floor <= MINE_FLOORS && floor % LIFT_EVERY === 0
@@ -102,3 +100,30 @@ export function liftFloors(deepest: number): number[] {
 
 /** 호수 층에서 낚시할 때 서버 cast에 보내는 지역 */
 export const MINE_CAST_AREA: AreaId = 'cave'
+
+/** 폐광 체력 하루치(조정). 하루(24시간)에 걸쳐 시간에 비례해 차고 최대 ENERGY_BANK_DAYS일치 */
+export const ENERGY_DAY = 100
+export const ENERGY_BANK_DAYS = 3
+const DAY_MS = 86_400_000
+export const energyMax = (): number => ENERGY_DAY * ENERGY_BANK_DAYS
+
+/** 시각 now의 체력. now가 at보다 이르면 v 그대로, 아니면 시간 비례로 차서 상한까지 */
+export function energyNow(e: { v: number; at: number }, now: number): number {
+  if (now <= e.at) return e.v
+  return Math.min(energyMax(), e.v + ((now - e.at) / DAY_MS) * ENERGY_DAY)
+}
+
+/** 폭탄 1개 재료(조정), 보유 상한, 범위(dx²+dy² ≤ BOMB_R2 → 13칸) */
+export const BOMB_COST: Readonly<{ stone: number; iron: number }> = { stone: 5, iron: 1 }
+export const BOMB_CAP = 99
+export const BOMB_R2 = 4
+
+export type DailyTarget = { stone: number; iron: number; crystal: number; goldOre: number; gems: number; gemValue: number }
+/** 체력 하루치로 캘 때의 수급 목표(곡괭이 구간별, 설계 §4.6). 작업 5의 시뮬레이션이 ±15%로 맞춘다 */
+export const MINE_DAILY: Readonly<Record<1 | 2 | 3, DailyTarget>> = {
+  1: { stone: 30, iron: 15, crystal: 0, goldOre: 0, gems: 2, gemValue: 3000 },
+  2: { stone: 55, iron: 30, crystal: 20, goldOre: 0, gems: 5, gemValue: 8250 },
+  3: { stone: 80, iron: 40, crystal: 60, goldOre: 30, gems: 9, gemValue: 19750 },
+}
+/** 곡괭이 단계 → 목표(4단계 이상은 3을 쓴다) */
+export const dailyFor = (pick: number): DailyTarget => MINE_DAILY[pick >= 3 ? 3 : pick <= 1 ? 1 : 2]
