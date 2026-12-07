@@ -1,33 +1,34 @@
 :root {
-  --bg: #1c1030;
-  --panel: #2d2140;
+  /* 기본값 = 기본 팔레트 FM24 다크(palettes.ts DEFAULT_PALETTE, palettes.test.ts가 비교) */
+  --bg: #1e1e20;
+  --panel: #2c2c30;
   --card: #ffffff;
   --ink: #ffffff;
-  --muted: #a79cb8;
+  --muted: #adadb8;
   --hit: #5cc169;
   --near: #e9a43c;
   --miss: #97a3b8;
   /* 강조 채움색. 이름은 역사적 이유 — 팔레트마다 실제 색이 다르다 */
-  --lime: #c9f25c;
-  --on-accent: #1c1030;
-  --accent-strong: #c9f25c;
-  --warn-text: #e9a43c;
-  --win-text: #5cc169;
+  --lime: #7050d8;
+  --on-accent: #ffffff;
+  --accent-strong: #f0a020;
+  --warn-text: #ff8a65;
+  --win-text: #62cc6f;
   --lose-text: #ff8f7a;
   --live-bg: #5cc169;
   --on-live: #1c1030;
   /* 라이트 모드 경계선. 다크는 자기 채움색과 같아 보이지 않는다 (기존 화면과 동일) */
-  --line: #2d2140;
-  --edge: #2d2140;
-  --accent-edge: #c9f25c;
+  --line: #2c2c30;
+  --edge: #2c2c30;
+  --accent-edge: #7050d8;
   --shirt-hit: #3f9a4c;
   --shirt-miss: #6b7689;
   /* 흰 카드(--card) 위 글자·구분선·고른 줄·강조 테두리. 다크에서도 같은 팔레트 라이트 값 */
-  --card-ink: #1c1030;
-  --card-muted: #5b4a78;
-  --card-line: #c6c0d0;
-  --card-hover: #f4f1fa;
-  --card-accent: #4d6b00;
+  --card-ink: #1e1e20;
+  --card-muted: #55555f;
+  --card-line: #c6c6cc;
+  --card-hover: #f3f3f5;
+  --card-accent: #5b3fc4;
   --sky: #008fdb; /* 로고 하늘색 */
   /* FM 스타일 파생 색(설계 2026-11-28-fm-ui §4.1). 팔레트 토큰을 섞기만 한다 */
   --fm-head: color-mix(in srgb, var(--panel), var(--ink) 6%);
@@ -48,12 +49,6 @@ body {
 /* 게임 화면(useGameScreen)에서는 길게 눌러도 글자 선택·복사 메뉴가 뜨지 않게. 입력칸(후알야 검색, 채팅)은 예외 */
 html.game-screen body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 html.game-screen :is(input, textarea, [contenteditable="true"]) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
-
-.app-header {
-  padding: 6px 12px 0;
-  background: var(--panel);
-  border-bottom: 2px solid var(--accent-strong);
-}
 
 .app-title {
   margin: 0;
@@ -135,19 +130,94 @@ html.game-screen :is(input, textarea, [contenteditable="true"]) { -webkit-user-s
   .user-menu-button { position: relative; }
   .user-menu-button .user-menu-badge { position: absolute; top: 0; right: -4px; padding: 0 4px; font-size: 10px; line-height: 14px; }
 }
-.nav { display: flex; gap: 0; overflow-x: auto; margin-top: 2px; scrollbar-width: none; }
-.nav a {
-  padding: 8px 10px 9px;
-  font-size: 14px;
-  color: var(--muted);
-  text-decoration: none;
-  white-space: nowrap;
-  border-bottom: 2px solid transparent;
-}
-.nav a.active { color: var(--ink); border-bottom-color: var(--accent-strong); }
-/* 게시판 탭의 새 글 점 */
 .page { max-width: 720px; margin: 0 auto; padding: 16px; }
 .page-note { padding: 24px 16px; color: var(--muted); }
+
+/* ── 앱 껍데기 (설계 2026-12-08-fm24-default §3, Layout.tsx). FM24처럼 PC는 왼쪽 세로 메뉴 + 위 막대,
+   폰은 얇은 위 막대 + 아래 탭 막대(앞 4개 + 「더보기」 판). 색은 변수로만 받는다:
+   --side-bg 왼쪽 메뉴, --top-bg 위 막대(폰), --top-bg-wide 위 막대(PC), --tab-bg 아래 탭 막대·더보기 판,
+   --nav-ink/--nav-muted/--nav-on 메뉴 글자·고른 표시. 없으면 팔레트 판색·글자색 ── */
+.layout { --side-w: 216px; --top-h: 52px; --tab-h: 58px; min-height: 100vh; min-height: 100dvh; }
+.app-header {
+  position: sticky; top: 0; z-index: 30;
+  display: flex; align-items: center; gap: 8px; height: var(--top-h); padding: 0 6px 0 12px;
+  background: var(--top-bg, var(--panel));
+  box-shadow: inset 0 -1px 0 var(--fm-line);
+}
+.app-brand { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; align-self: stretch; color: inherit; text-decoration: none; }
+.app-brand:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
+.app-place { display: none; }
+.app-header .header-right { margin-left: auto; flex: none; }
+
+.nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+  background: var(--tab-bg, var(--panel));
+  box-shadow: inset 0 1px 0 var(--fm-line);
+}
+.nav-item {
+  font: inherit; position: relative; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 6px 2px; border: 0; background: transparent; cursor: pointer;
+  color: var(--nav-muted, var(--muted)); font-size: 11px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.nav-icon { flex: none; }
+.nav-label { overflow: hidden; text-overflow: ellipsis; }
+.nav-item.active, .nav-item[aria-expanded='true'] { color: var(--nav-ink, var(--ink)); font-weight: 800; }
+/* 고른 칸 표시: 폰은 위쪽 짧은 막대, PC는 왼쪽 세로 띠(아래 미디어 쿼리) */
+.nav-item.active::before {
+  content: ''; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 2px 2px;
+  background: var(--nav-on, var(--accent-strong));
+}
+.nav-item:focus-visible { outline: 2px solid var(--nav-on, var(--accent-strong)); outline-offset: -3px; border-radius: 6px; }
+.nav-extra { display: none; }
+.nav.is-more-open .nav-extra {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
+  position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); padding: 6px; border-radius: 8px;
+  background: var(--tab-bg, var(--panel));
+  box-shadow: inset 0 0 0 1px var(--fm-line), 0 12px 32px color-mix(in srgb, var(--bg) 80%, transparent);
+}
+@media (max-width: 899px) {
+  .nav-extra .nav-item { min-height: 64px; border-radius: 6px; font-size: 12px; }
+  .nav-extra .nav-item.active { background: color-mix(in srgb, var(--nav-ink, var(--ink)) 12%, transparent); }
+  .nav-extra .nav-item.active::before { display: none; }
+}
+.nav-backdrop { position: fixed; inset: 0; z-index: 35; background: color-mix(in srgb, var(--bg) 60%, transparent); }
+/* 아래 탭 막대만큼 본문 아래를 띄운다. 게임 화면은 탭 막대를 숨겨 게임 자리를 줄이지 않는다 */
+.layout > .page { padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 20px); }
+html.game-screen .nav, html.game-screen .nav-backdrop { display: none; }
+html.game-screen .layout > .page { padding-bottom: 16px; }
+
+@media (min-width: 900px) {
+  .layout { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .app-header {
+    grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr) auto;
+    gap: 20px; padding: 0 16px 0 0;
+    background: var(--top-bg-wide, var(--top-bg, var(--panel)));
+  }
+  .app-brand { padding: 0 16px; background: var(--side-bg, var(--panel)); }
+  .app-place {
+    display: block; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: 19px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink);
+  }
+  .nav {
+    position: sticky; top: var(--top-h); bottom: auto; grid-column: 1; grid-row: 2; align-self: start; z-index: 20;
+    display: flex; flex-direction: column; gap: 2px; height: calc(100vh - var(--top-h)); height: calc(100dvh - var(--top-h));
+    padding: 12px 8px; overflow-y: auto; background: var(--side-bg, var(--panel)); box-shadow: none;
+  }
+  .nav-item {
+    flex-direction: row; justify-content: flex-start; gap: 12px; flex: none;
+    min-height: 40px; padding: 0 12px; border-radius: 4px; font-size: 14px;
+  }
+  .nav-item:hover { color: var(--nav-ink, var(--ink)); background: color-mix(in srgb, var(--nav-ink, var(--ink)) 7%, transparent); }
+  .nav-item.active { background: color-mix(in srgb, var(--nav-ink, var(--ink)) 13%, transparent); }
+  .nav-item.active::before { top: 8px; bottom: 8px; left: 0; right: auto; width: 3px; height: auto; border-radius: 0 2px 2px 0; }
+  .nav-extra, .nav.is-more-open .nav-extra { display: contents; }
+  .nav-more, .nav-backdrop { display: none; }
+  .layout > .page { grid-column: 2; grid-row: 2; width: 100%; padding: 20px 24px 40px; }
+  html.game-screen .layout > .page { padding-bottom: 20px; }
+}
 
 .auth-page {
   max-width: 420px;
@@ -298,11 +368,9 @@ select.input { padding-right: 8px; }
 .duel-headline { margin: 0; font-size: 24px; font-weight: 700; color: var(--accent-strong); }
 .duel-score { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* 데스크톱 (900px 이상): 본문 폭 1100px, 머리글도 같은 폭·왼쪽 끝에 맞춘다 */
+/* 데스크톱 (900px 이상): 본문 폭 1180px(왼쪽 메뉴 옆 칸 안에서 가운데) */
 @media (min-width: 900px) {
-  .app-header { padding: 8px 0 0; }
-  .app-header-inner { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
-  .page { max-width: 1100px; }
+  .page { max-width: 1180px; }
   .free-option { flex: 0 1 220px; }
 
   .split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; align-items: start; }
@@ -474,23 +542,28 @@ a.fm-row:hover .fm-row-sub, a.fm-row:hover .fm-row-go { color: var(--ink); }
   --skin-edge: #262b3a;
 }
 
-/* 머리글 */
-:root[data-skin] .app-header { border-bottom: 0; }
-:root[data-skin='fm23'] .app-header {
-  background: repeating-linear-gradient(45deg, var(--skin-bar) 0 28px, var(--skin-bar-2) 28px 56px);
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--ink) 10%, transparent);
+/* 앱 껍데기 색(아래 '앱 껍데기' 블록이 읽는 변수). FM23·FM24는 왼쪽 메뉴가 스킨 막대색, FM27은 위 막대가 클럽색 */
+:root[data-skin] {
+  --nav-ink: var(--skin-bar-ink);
+  --nav-muted: var(--skin-bar-muted);
+  --nav-on: var(--skin-tab-on);
+  --tab-bg: var(--skin-bar-2);
 }
-:root[data-skin='fm24'] .app-header { background: linear-gradient(100deg, var(--skin-bar), var(--skin-bar-2)); }
-:root[data-skin='fm27'] .app-header { background: var(--skin-bar); }
-/* FM27 둘째 줄(탭)은 화면 끝까지 어두운 띠. 탭 줄 자체는 가로 스크롤이라 그림자로 양옆을 늘린다 */
-:root[data-skin='fm27'] .nav {
-  background: var(--skin-bar-2);
-  box-shadow: 0 0 0 100vmax var(--skin-bar-2);
-  clip-path: inset(0 -100vmax);
+:root[data-skin='fm23'] {
+  --side-bg: repeating-linear-gradient(45deg, var(--skin-bar) 0 28px, var(--skin-bar-2) 28px 56px);
+  --top-bg: var(--side-bg);
+  --top-bg-wide: var(--fm-head);
 }
-:root[data-skin] .nav a { color: var(--skin-bar-muted); font-weight: 600; }
-:root[data-skin='fm27'] .nav a { color: var(--skin-nav-muted); }
-:root[data-skin] .nav a.active { color: var(--skin-bar-ink); font-weight: 800; border-bottom-color: var(--skin-tab-on); }
+:root[data-skin='fm24'] {
+  --side-bg: linear-gradient(180deg, var(--skin-bar), var(--skin-bar-2));
+  --top-bg: linear-gradient(100deg, var(--skin-bar), var(--skin-bar-2));
+  --top-bg-wide: var(--fm-head);
+}
+:root[data-skin='fm27'] {
+  --nav-muted: var(--skin-nav-muted);
+  --side-bg: var(--skin-bar-2);
+  --top-bg: var(--skin-bar);
+}
 /* 머리글 밸리 버튼을 FM의 오른쪽 위 Continue 버튼 결로(색은 강조 채움 토큰 그대로) */
 /* 폰은 머리글 자리가 빠듯해 넓히지 않는다 */
 @media (min-width: 431px) {
@@ -512,7 +585,7 @@ a.fm-row:hover .fm-row-sub, a.fm-row:hover .fm-row-go { color: var(--ink); }
   font-size: 12px; font-weight: 800; letter-spacing: 0.04em;
 }
 :root[data-skin] .section-title { color: var(--accent-strong); font-weight: 800; }
-:root[data-skin='fm27'] .fm-panel-head { border-bottom: 1px solid var(--fm-line); }
+:root:is([data-skin='fm24'], [data-skin='fm27']) .fm-panel-head { border-bottom: 1px solid var(--fm-line); }
 :root[data-skin='fm27'] :is(.fm-panel, .fm-stats, .fm-tabs) { border-radius: 6px; box-shadow: inset 0 0 0 1px var(--skin-edge); }
 
 /* 표: 줄 사이 선 대신 줄무늬, 내 줄은 그대로 강조 */

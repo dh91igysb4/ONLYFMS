@@ -40,10 +40,10 @@ test('renders_current_choice', () => {
   expect(radio('라이트').checked).toBe(true)
 })
 
-test('defaults_when_missing', () => {
+test('defaults_when_missing (기본 팔레트 FM24)', () => {
   profile = { handle: 'kane' }
   render(<AppearanceSettings />)
-  expect(radio('기본 보라').checked).toBe(true)
+  expect(radio('FM24').checked).toBe(true)
   expect(radio('다크').checked).toBe(true)
 })
 

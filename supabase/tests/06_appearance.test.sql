@@ -8,7 +8,7 @@ insert into auth.users (id, email) values
 
 select is(
   (select palette || '/' || appearance from public.profiles where id = '00000000-0000-0000-0000-0000000000a1'),
-  'classic/dark', 'defaults: new profile is classic/dark');
+  'fm24/dark', 'defaults: new profile is fm24/dark');
 
 -- ---------------------------------------------------------------- A
 set local role authenticated;
@@ -41,7 +41,7 @@ select is(
   'navy/light', 'set_appearance: A row updated');
 select is(
   (select palette || '/' || appearance from public.profiles where id = '00000000-0000-0000-0000-0000000000b2'),
-  'classic/dark', 'set_appearance: B row untouched');
+  'fm24/dark', 'set_appearance: B row untouched');
 
 -- 프로필 행이 없는 uid
 set local role authenticated;

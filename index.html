@@ -3,12 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#1c1030" />
+    <meta name="theme-color" content="#1e1e20" />
     <script>
       (function () {
         try {
           var raw = localStorage.getItem('onlyfms.appearance.v1')
-          if (!raw) return
+          // 저장값이 없으면 기본 팔레트 FM24 스킨(theme.css :root 색과 같다)
+          if (!raw) { document.documentElement.setAttribute('data-skin', 'fm24'); return }
           var c = JSON.parse(raw)
           if (!c || typeof c !== 'object') return
           // FM 스킨 모양(theme.css :root[data-skin=…]). 값은 영문 소문자·숫자만
