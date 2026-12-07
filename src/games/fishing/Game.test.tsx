@@ -9,6 +9,7 @@ import { HOOK_WINDOW_MS, MIN_FIGHT_MS, SPECIES } from './data.ts'
 import { conditionsAt } from './clock.ts'
 import { BagPanel, conditionLabel, DexPanel, dexOrder } from './Menus.tsx'
 import { discardFee, kstDay, newIsle, price, type Fish, type PendingView, type View } from './logic.ts'
+import { newGallery } from './gallery.ts'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { TILE, exitAt, interactionAt, pierEnd, tileOf, type Facing, type MapDef, type Vec } from './map.ts'
 import { VILLAGE } from './maps/village.ts'
@@ -1317,6 +1318,14 @@ describe('fishing Game: walking and interaction', () => {
     const scale = parseInt((canvas() as HTMLCanvasElement).style.width) / (canvas() as HTMLCanvasElement).width
     expect(call?.[1].hudTop).toBe(hudTopFor(true, scale))
     expect(call?.[1].hudTop).toBeGreaterThan(0)
+  })
+
+  test('켜진 포션은 캔버스 위 꼬리표로 남은 분과 함께 보이고, 없으면 꼬리표가 없다', async () => {
+    const { unmount } = await mount(makeView({ gallery: { ...newGallery(), potions: { luck: 540_000 } } }))
+    expect(screen.getByRole('list', { name: '켜진 포션' })).toHaveTextContent('행운 9분')
+    unmount()
+    await mount()
+    expect(screen.queryByRole('list', { name: '켜진 포션' })).not.toBeInTheDocument()
   })
 
   test('desktop hides the touch controls; 안내 줄은 앞에 할 수 있는 일이 있을 때만(걷기 안내 없음)', async () => {
