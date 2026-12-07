@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ALL_AREAS_OPEN, defineMap, reachableTiles } from '../map.ts'
 import { LAKE_FLOORS, OBJ_HP, isLiftFloor, objKindsAt, type ObjKind } from './data.ts'
 import { genFloor, rollExit } from './gen.ts'
-import { mineMapOf } from './floors.ts'
+import { mineMapOf, TEMPLATES } from './floors.ts'
 import type { MineFloor } from './state.ts'
 
 /** 시드 난수(mulberry32), [0,1) */
@@ -62,6 +62,35 @@ describe('genFloor', () => {
     })
   })
 
+  it('방은 작다: 걷는 바닥 칸(물 제외)이 120~200, 틀의 나머지 바닥은 벽', () => {
+    for (let f = 1; f <= 40; f++) for (const s of SEEDS.slice(0, 4)) {
+      const mf = genFloor(f, mulberry32(s * 31 + f))
+      const n = floorCells(mf.rows).length
+      expect(n, `${f}/${s}`).toBeGreaterThanOrEqual(120)
+      expect(n, `${f}/${s}`).toBeLessThanOrEqual(200)
+      expect(mf.rows.length).toBe(TEMPLATES[mf.tpl].rows.length)
+      mf.rows.forEach((r, ty) => [...r].forEach((ch, tx) => {
+        // 남은 바닥은 틀에서도 바닥, 틀의 벽은 그대로 벽
+        if (ch === '_') expect(TEMPLATES[mf.tpl].rows[ty][tx]).toBe('_')
+        if (TEMPLATES[mf.tpl].rows[ty][tx] === 'W') expect(ch).toBe('W')
+      }))
+    }
+  })
+
+  it('엘리베이터 층: 엘리베이터는 도착 자리 옆 벽(맨해튼 6 이내), 앞 칸은 바닥이고 도착 칸과 다르다', () => {
+    for (const f of [5, 10, 15, 20, 25, 30, 35, 40]) for (const s of SEEDS) {
+      const mf = genFloor(f, mulberry32(s + f))
+      const lf = mf.lift!
+      expect(Math.abs(lf.tx - mf.up.tx) + Math.abs(lf.ty - mf.up.ty), `${f}/${s}`).toBeLessThanOrEqual(6)
+      expect(mf.rows[lf.ty][lf.tx]).toBe('_')
+      expect(key(lf)).not.toBe(key(mf.up))
+      const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[lf.facing]
+      const upD = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[mf.up.facing]
+      expect(mf.rows[lf.ty + d[1]][lf.tx + d[0]], `${f}/${s}`).toBe('W')
+      expect(`${lf.tx + d[0]},${lf.ty + d[1]}`).not.toBe(`${mf.up.tx + upD[0]},${mf.up.ty + upD[1]}`)
+    }
+  })
+
   it('숨은 칸은 물체 칸 중 하나(잡초가 아닌), 40층은 null', () => {
     each((mf, f) => {
       if (f === 40) return expect(mf.hidden).toBeNull()
@@ -98,6 +127,10 @@ describe('genFloor', () => {
         for (const n of around({ tx, ty }).slice(1)) expect(mf.rows[n.ty][n.tx], `${f} ${tx},${ty}`).not.toBe(water)
       }
       expect(mineMapOf(mf).spots).toEqual(want[f])
+      // 물은 자르지 않는다(틀의 물 칸 수 그대로), 물에 붙은 바닥 칸이 하나 이상 남는다(모든 바닥은 도착 칸에서 이어진다: 위 시험)
+      expect(all.split(water).length - 1).toBe(TEMPLATES[6].rows.join('').split('u').length - 1)
+      const shore = floorCells(mf.rows).filter((c) => around(c).slice(1).some((n) => mf.rows[n.ty]?.[n.tx] === water))
+      expect(shore.length, `${f}/${s}`).toBeGreaterThanOrEqual(1)
     }
     for (const f of [1, 11, 26, 39]) {
       const mf = genFloor(f, mulberry32(3))
