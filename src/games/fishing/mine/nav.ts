@@ -47,9 +47,9 @@ export function bombNote(r: { got: { mats: Partial<Mats>; gems: Partial<Record<G
   return r.lost ? `${base} (가방이 가득 차서 일부를 버렸어요)` : base
 }
 
-/** 나온 출구 알림 */
-export function exitNote(e: MineExit): string {
-  return e.kind === 'hole' ? `구멍이 나왔어요! ${e.to}층 아래로 떨어져요` : '사다리가 나왔어요'
+/** 나온 출구 알림. 구멍은 지금 층(floor)에서 몇 층 떨어지는지(e.to − floor) */
+export function exitNote(e: MineExit, floor: number): string {
+  return e.kind === 'hole' ? `구멍이 나왔어요! ${e.to - floor}층 아래로 떨어져요` : '사다리가 나왔어요'
 }
 
 /** 체력 글: "체력 87/300"(소수는 버린다) */

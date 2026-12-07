@@ -27,8 +27,9 @@ describe('광산 화면 도우미', () => {
     expect(bombNote({ got: { mats: {}, gems: {} }, lost: true })).toBe('아무것도 없었어요 (가방이 가득 차서 일부를 버렸어요)')
   })
   it('출구 알림', () => {
-    expect(exitNote({ tx: 1, ty: 1, kind: 'ladder', to: 4 })).toBe('사다리가 나왔어요')
-    expect(exitNote({ tx: 1, ty: 1, kind: 'hole', to: 7 })).toBe('구멍이 나왔어요! 7층 아래로 떨어져요')
+    expect(exitNote({ tx: 1, ty: 1, kind: 'ladder', to: 4 }, 3)).toBe('사다리가 나왔어요')
+    // 구멍은 떨어지는 층 수(도착 층 7 − 지금 층 4)
+    expect(exitNote({ tx: 1, ty: 1, kind: 'hole', to: 7 }, 4)).toBe('구멍이 나왔어요! 3층 아래로 떨어져요')
   })
   it('체력 글', () => {
     expect(energyText(87.6, 300)).toBe('체력 87/300')

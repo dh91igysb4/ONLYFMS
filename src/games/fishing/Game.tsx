@@ -1570,25 +1570,40 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     startTransition('mine', h.up, note ? `${floorLabel(h.floor)} · ${note}` : floorLabel(h.floor), undefined, h.floor)
   /** 지금 서 있는 칸(폐광 요청의 자리 at) */
   const standHere = () => standTile(rt.map, rt.player.pos, dynNow())
-  /** 폐광 응답 뒤: 같은 층에 있고 전환 중이 아니면 응답의 층으로 맵을 바꾼다(페이드 없이, 서 있는 칸은 그대로 걷는다) */
-  const syncMineMap = (v: View, floor: number) => {
-    const h = v.mine?.here
-    if (!h || h.floor !== floor || rt.map.id !== 'mine' || rt.floor !== floor || rt.trans) return
-    rt.map = mapFor('mine', null, h) ?? rt.map
+  /**
+   * 폐광 응답 뒤 화면을 서버의 머무는 층에 맞춘다(폐광 맵에 있고 전환 중이 아닐 때만).
+   * 같은 층이면 맵만 바꾼다(페이드 없이, 서 있는 칸은 그대로 걷는다). 층 번호가 다르거나 같은 번호라도 다른 층이면
+   * (다른 창·기기가 새로 들어갔다: 층 모양·도착 칸이 다르거나 서 있는 칸이 바닥이 아니다) 그 층 도착 칸으로 페이드,
+   * 층이 없으면(다른 창이 나갔다) 입구로
+   */
+  const syncMine = (v: View) => {
+    if (rt.map.id !== 'mine' || rt.trans || !v.mine) return
+    const h = v.mine.here
+    if (!h) {
+      startTransition('cave', MINE_DOOR_FRONT)
+      return
+    }
+    const next = mapFor('mine', null, h)
+    const me = standHere()
+    const cur = rt.map
+    const moved = h.floor !== rt.floor || !next || next.rows.length !== cur.rows.length || next.rows[0]?.length !== cur.rows[0]?.length
+      || h.up.tx !== cur.fixtures[0]?.front.tx || h.up.ty !== cur.fixtures[0]?.front.ty || next.rows[me.ty]?.[me.tx] !== '_'
+    if (moved) goFloor(h)
+    else rt.map = next
   }
   /**
    * 폐광 요청 거절 알림(bad_spot은 폐광 문구). 줄은 버린다. 층이 없으면(다른 창이 나갔다) 입구로 돌아가고,
-   * 없는 물체(bad_rock: 낡은 화면)면 서버 상태를 다시 받아 그 층 맵으로 맞춘다
+   * 없는 물체·맞지 않는 자리(bad_rock·bad_spot: 낡은 화면)면 서버 상태를 다시 받아 맞춘다
    */
   const mineError = (code: string) => {
     rt.mineQ = null
     setNotice({ kind: 'error', text: code === 'bad_spot' ? MINE_BAD_SPOT : fishingMessage(code) })
     if (code === 'no_floor' && rt.map.id === 'mine' && !rt.trans) startTransition('cave', MINE_DOOR_FRONT)
-    if (code === 'bad_rock') {
-      const floor = rt.floor
+    // 없는 물체·맞지 않는 자리: 화면 층이 낡았을 수 있으니 서버 상태를 한 번 다시 받아 맞춘다(다른 층이면 그 층으로)
+    if (code === 'bad_rock' || code === 'bad_spot') {
       void reload().then(() => {
         const v = viewRef.current
-        if (alive.current && v) syncMineMap(v, floor)
+        if (alive.current && v) syncMine(v)
       })
     }
   }
@@ -1607,7 +1622,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   function drainMine() {
     const q = rt.mineQ
     rt.mineQ = null
-    if (!q || rt.map.id !== 'mine' || rt.trans || menuRef.current || rt.phase !== 'idle') return
+    if (!q || rt.busy || rt.map.id !== 'mine' || rt.trans || menuRef.current || rt.phase !== 'idle') return
     if (q === 'bomb') placeBomb()
     else {
       const at = hereAt(opened, dynNow())
@@ -1638,11 +1653,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     setNotice(null)
     void mineRequest(async () => {
       const res = await act<HitResult>({ type: 'mineHit', tx, ty, at })
-      if (!alive.current) return
-      syncMineMap(res.view, floor)
+      // 기다리는 동안 다른 곳으로 갔으면 맵·알림을 건드리지 않는다
+      if (!alive.current || rt.map.id !== 'mine' || rt.floor !== floor || rt.trans) return
+      syncMine(res.view)
       const r = res.result
       if (!r?.broke) return
-      const note = [hitNote(r.got), r.exit ? exitNote(r.exit) : null].filter(Boolean).join(' · ')
+      const note = [hitNote(r.got), r.exit ? exitNote(r.exit, floor) : null].filter(Boolean).join(' · ')
       if (note) flashInfo(note, TIDE_NOTICE_MS)
     })
   }
@@ -1658,10 +1674,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (rt.map.id !== 'mine' || rt.phase !== 'idle' || rt.trans || rt.drill || menuRef.current) return
     const m = viewRef.current?.mine
     if (!m) return
-    if (m.bombs <= 0 || m.bombsLeftToday <= 0) {
-      setNotice({ kind: 'error', text: fishingMessage(m.bombs <= 0 ? 'no_bombs' : 'bombs_daily') })
-      return
-    }
+    if (bombBlocked(m)) return
     if (rt.bomb) {
       // 연출 중에 또 누르면 줄에 넣는다(연출이 끝나야 다음 폭탄)
       if (rt.minePending) rt.mineQ = 'bomb'
@@ -1669,10 +1682,17 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     }
     mineInput('bomb')
   }
+  /** 폭탄이 없거나 오늘 다 썼으면 알리고 true(요청은 보내지 않는다) */
+  function bombBlocked(m: NonNullable<View['mine']>): boolean {
+    if (m.bombs > 0 && m.bombsLeftToday > 0) return false
+    setNotice({ kind: 'error', text: fishingMessage(m.bombs <= 0 ? 'no_bombs' : 'bombs_daily') })
+    return true
+  }
   /** 폭탄을 놓고 곧바로 mineBomb을 보낸다. 2초 연출과 응답이 둘 다 끝나면 맵을 바꾸고 알림 */
   function placeBomb() {
     const m = viewRef.current?.mine
-    if (!m || m.bombs <= 0 || m.bombsLeftToday <= 0) return
+    // 줄에 있던 폭탄도 그새 다 썼으면 알린다
+    if (!m || bombBlocked(m)) return
     const t = bombTarget()
     const at = standHere()
     const floor = rt.floor
@@ -1685,10 +1705,11 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       try {
         const res = await act<BombResult>({ type: 'mineBomb', tx: t.tx, ty: t.ty, at })
         await show
-        if (!alive.current) return
-        syncMineMap(res.view, floor)
+        // 연출 중에 층을 떠났으면(전환이 rt.bomb을 지운다) 늦은 결과로 새 층을 덮거나 알리지 않는다
+        if (!alive.current || rt.bomb !== placed) return
+        syncMine(res.view)
         const r = res.result
-        if (r) flashInfo([bombNote(r), r.exit ? exitNote(r.exit) : null].filter(Boolean).join(' · '), TIDE_NOTICE_MS)
+        if (r) flashInfo([bombNote(r), r.exit ? exitNote(r.exit, floor) : null].filter(Boolean).join(' · '), TIDE_NOTICE_MS)
       } finally {
         if (rt.bomb === placed) rt.bomb = null
       }

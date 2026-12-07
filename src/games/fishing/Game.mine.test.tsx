@@ -294,6 +294,76 @@ describe('캐기 줄', () => {
   })
 })
 
+describe('다른 층 응답', () => {
+  const IRON: MineObj = [UP.tx, UP.ty + 1, 'iron', 2]
+  // 다른 틀(층 모양이 다르다)
+  const T1 = TEMPLATES[1]
+  const other = (floor: number): FloorView => ({ floor, rows: T1.rows, up: T1.up, lift: null, objs: [], exit: null })
+
+  test('응답의 층 번호가 다르면(다른 창이 새로 들어갔다) 그 층 도착 칸으로 페이드', async () => {
+    await enterFloor(fv({ objs: [IRON] }))
+    await turn('ArrowDown')
+    route({ mineHit: () => ok(makeView({ here: other(5) }), { broke: false, hp: 1, got: null, exit: null }) })
+    tap()
+    await flush()
+    await flush()
+    await advance(400)
+    expect(screen.getByText('폐광 5층', { selector: '.fish-floor' })).toBeInTheDocument()
+    expect(tileOf(lastScene().player.pos)).toEqual({ tx: T1.up.tx, ty: T1.up.ty })
+    expect(roomGate.joins).toContain('mine-5')
+  })
+
+  test('같은 번호라도 층 모양이 다르면 그 층 도착 칸으로 옮긴다', async () => {
+    await enterFloor(fv({ objs: [IRON] }))
+    await turn('ArrowDown')
+    route({ mineHit: () => ok(makeView({ here: other(1) }), { broke: false, hp: 1, got: null, exit: null }) })
+    tap()
+    await flush()
+    await flush()
+    await advance(400)
+    expect(lastScene().map.rows).toEqual(T1.rows)
+    expect(tileOf(lastScene().player.pos)).toEqual({ tx: T1.up.tx, ty: T1.up.ty })
+  })
+
+  test('응답에 머무는 층이 없으면(다른 창이 나갔다) 동굴 입구 앞으로', async () => {
+    await enterFloor(fv({ objs: [IRON] }))
+    await turn('ArrowDown')
+    route({ mineHit: () => ok(makeView({ here: null }), { broke: false, hp: 1, got: null, exit: null }) })
+    tap()
+    await flush()
+    await flush()
+    await advance(400)
+    expect(lastScene().map.id).toBe('cave')
+    expect(tileOf(lastScene().player.pos)).toEqual({ tx: MINE_DOOR_FRONT.tx, ty: MINE_DOOR_FRONT.ty })
+  })
+
+  test.each(['bad_rock', 'bad_spot'])('%s: 서버 상태를 한 번 다시 받아 다른 층이면 그 층으로', async (code) => {
+    await enterFloor(fv({ objs: [IRON] }))
+    await turn('ArrowDown')
+    const loads = worldMock.mock.calls.filter(([b]) => (b as Body).action === 'load').length
+    route({ mineHit: () => Promise.reject(new ApiError(code, 400)), load: () => ok(makeView({ here: other(2) })) })
+    tap()
+    await flush()
+    await flush()
+    await flush()
+    await advance(400)
+    expect(worldMock.mock.calls.filter(([b]) => (b as Body).action === 'load').length).toBe(loads + 1)
+    expect(calls('mineHit')).toHaveLength(1)
+    expect(screen.getByText('폐광 2층', { selector: '.fish-floor' })).toBeInTheDocument()
+  })
+
+  test('구멍이 나오면 떨어지는 층 수로 알린다', async () => {
+    await enterFloor(fv({ objs: [[UP.tx, UP.ty + 1, 'rock', 1]] }))
+    await turn('ArrowDown')
+    const exit = { tx: UP.tx, ty: UP.ty + 1, kind: 'hole' as const, to: 4 }
+    route({ mineHit: () => ok(makeView({ here: fv({ exit }) }), { broke: true, hp: 0, got: null, exit }) })
+    tap()
+    await flush()
+    await flush()
+    expect(screen.getByText('구멍이 나왔어요! 3층 아래로 떨어져요')).toBeInTheDocument()
+  })
+})
+
 describe('내려가기', () => {
   test('나온 사다리 앞 행동 → mineDown { at }, 응답 뒤 새 층 here.up으로 페이드', async () => {
     await enterFloor(fv({ exit: { tx: UP.tx, ty: UP.ty + 1, kind: 'ladder', to: 2 } }))
@@ -347,6 +417,40 @@ describe('폭탄', () => {
     expect(lastScene().blast ?? null).toBeNull()
     expect(lastScene().map.nodes).toHaveLength(0)
     expect(screen.getByText('돌 +2')).toBeInTheDocument()
+  })
+
+  test('연출 중에 폐광을 나가면 늦은 폭탄 결과로 맵·알림을 건드리지 않는다', async () => {
+    await enterFloor(fv({ objs: [ROCK] }))
+    route({
+      mineBomb: () => ok(makeView({ here: fv(), bombs: 2 }), { broke: 1, got: { mats: { stone: 2 }, gems: {} }, lost: false, exit: null }),
+      mineLeave: () => ok(makeView({ here: null, bombs: 2 })),
+    })
+    bombKey()
+    await flush()
+    await advance(300)
+    tap() // 올라가는 사다리 → 나가기
+    await flush()
+    await advance(400)
+    expect(lastScene().map.id).toBe('cave')
+    await advance(2000)
+    expect(screen.queryByText('돌 +2')).toBeNull()
+    expect(lastScene().map.id).toBe('cave')
+  })
+
+  test('줄에 넣은 폭탄을 그새 다 썼으면 보내지 않고 알린다', async () => {
+    await enterFloor(fv({ objs: [ROCK] }), { bombs: 1 })
+    let resolve: (r: Res) => void = () => {}
+    route({ mineBomb: () => new Promise<Res>((r) => { resolve = r }) })
+    bombKey()
+    await flush()
+    bombKey() // 응답 전: 폭탄 1개로 보여 줄에 넣는다
+    await flush()
+    resolve({ view: makeView({ here: fv(), bombs: 0 }), result: { broke: 1, got: { mats: {}, gems: {} }, lost: false, exit: null }, server_now: Date.now() })
+    await flush()
+    await advance(2100)
+    await flush()
+    expect(calls('mineBomb')).toHaveLength(1)
+    expect(screen.getByText('폭탄이 없어요')).toBeInTheDocument()
   })
 
   test('앞 칸이 빈 바닥이면 앞 칸에 놓는다', async () => {
