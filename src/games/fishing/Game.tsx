@@ -1,6 +1,6 @@
 // 낚시 게임 화면. 규칙·가격·난수는 모두 서버에 있고, 화면은 행동을 보내고 돌아온 view를 그린다.
 // 바 미니게임과 마을 걷기만 브라우저에서 돈다(서버는 검증하지 않는다). 단계 전환은 타이머, 그리기·미니게임·걷기는 rAF 한 개.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type SyntheticEvent } from 'react'
 import { ApiError, errorMessage, world, worldPlayers, worldVisit, type WorldPlayer, type WorldView } from '../../lib/api.ts'
 import { useAuth } from '../../platform/auth/AuthProvider.tsx'
 import type { WorldGameProps } from '../ui.ts'
@@ -71,6 +71,7 @@ import { loadHallOfFame, type HallOfFame } from '../../platform/world/hallOfFame
 import { releaseMinimapCache } from './minimap.ts'
 import { decodeOutfit, normalizeOutfit } from './outfit.ts'
 import { encodeSwing, heldOf, parseSwing, SWING_BEAT_MS, swings, TOOLS, toolFor, withHeld, type HeldTool } from './tools.ts'
+import { ValleyPanel } from './ValleyPanel.tsx'
 import { ToolBar, type ToolTiers } from './ToolBar.tsx'
 import { DEFAULT_OUTFIT, type Outfit, type WearSlot } from './wardrobe.ts'
 import './fishing.css'
@@ -152,7 +153,7 @@ export function availableHeight(innerH: number, stageTop: number, belowH: number
 }
 
 /** unlock: 잠긴 문·선착장 앞에서 연 지역 해금 창, teleport: 순간이동기 앞에서 연 창, challenges: 도전과제 목록, map: 큰 지도 */
-type Menu = 'gallery' | 'bag' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault'
+type Menu = 'gallery' | 'bag' | 'valley' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault'
 /** 열린 뒤 잠깐 누르기·클릭을 막는 창(서 있는 자리에서 행동으로 여는 창) */
 const outfitMemo = new WeakMap<object, Outfit>()
 /** 서버 view의 옷차림(모르는 id는 기본값). view 객체마다 한 번만 정리해 매 프레임 새 객체를 만들지 않는다 */
@@ -193,16 +194,18 @@ const toolOpen = (view: View | null, t: HeldTool): boolean => toolTiers(view)[t]
 /** 낚시 중 단계: 도구를 바꾸지 않는다 */
 const FISHING_PHASES: ReadonlySet<Phase> = new Set<Phase>(['charging', 'waiting', 'bite', 'fighting'])
 const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmStorage', 'farmSite', 'farmPen', 'farmMachine', 'mineRepair', 'mineFloor', 'vault'])
-const MENU_LABELS = { bag: '가방', dex: '도감', challenges: '과제', map: '지도' } as const
+const MENU_LABELS = { bag: '가방', valley: '밸리', dex: '도감', challenges: '과제', map: '지도' } as const
 /** 컴퓨터 단축키(e.code → 할 일) */
-const HOTKEYS: Record<string, 'map' | 'bag' | 'dex' | 'challenges' | 'chat' | 'emote'> = {
-  KeyM: 'map', KeyE: 'bag', KeyQ: 'dex', KeyG: 'challenges', KeyT: 'chat', KeyY: 'emote',
+const HOTKEYS: Record<string, 'map' | 'bag' | 'valley' | 'dex' | 'challenges' | 'chat' | 'emote'> = {
+  KeyM: 'map', KeyE: 'bag', KeyV: 'valley', KeyQ: 'dex', KeyG: 'challenges', KeyT: 'chat', KeyY: 'emote',
 }
-const HOTKEY_LABEL = { map: 'M', bag: 'E', dex: 'Q', challenges: 'G', chat: 'T', emote: 'Y' } as const
-/** 아래 주 메뉴 순서: 자주 여는 것부터(가방·지도), 과제, 도감 */
-const MAIN_MENUS = ['bag', 'map', 'challenges', 'dex'] as const
+const HOTKEY_LABEL = { map: 'M', bag: 'E', valley: 'V', dex: 'Q', challenges: 'G', chat: 'T', emote: 'Y' } as const
+/** 아래 주 메뉴 순서: 자주 여는 것부터(가방·밸리·지도), 과제, 도감 */
+const MAIN_MENUS = ['bag', 'valley', 'map', 'challenges', 'dex'] as const
 /** 할 일이 없을 때 행동 단추 이름: 든 도구의 일 */
 const IDLE_ACTION: Record<HeldTool, '낚시' | '베기' | '캐기' | '파기'> = { rod: '낚시', axe: '베기', pick: '캐기', shovel: '파기' }
+/** 창 안에서 Tab으로 갈 수 있는 것 */
+const PANEL_FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 /** 메뉴 창(.fish-panel) 좌우 안쪽 여백(css px). 큰 지도 배율 계산용 */
 const PANEL_PAD = 12
 type Outcome =
@@ -659,6 +662,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const [mapLayers, setMapLayers] = useState<MapLayers>(DEFAULT_LAYERS)
 
   const rootRef = useRef<HTMLElement>(null)
+  /** 열린 창(.fish-panel). 창이 열리거나 바뀌면 초점을 창 자체로 옮긴다(Tab이 창 안 단추부터, 스페이스는 여전히 행동) */
+  const panelRef = useRef<HTMLDivElement>(null)
   /** 사용자가 지금 전체화면을 원하는지, 요소 전체화면 요청이 아직 끝나지 않았는지 */
   const wantFullscreen = useRef(false)
   const fullscreenPending = useRef(false)
@@ -1939,7 +1944,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (menuRef.current) closeMenu()
   }
   /** 단축키: 가방·도감·과제는 열고 닫기, 말은 열고 입력칸에 초점, 이모트는 열고 닫기 */
-  const hotkey = (k: 'bag' | 'dex' | 'challenges' | 'chat' | 'emote') => {
+  const hotkey = (k: 'bag' | 'valley' | 'dex' | 'challenges' | 'chat' | 'emote') => {
     if (k === 'chat') {
       setChatHint(null)
       if (chatOpen) chatInputRef.current?.focus()
@@ -1951,6 +1956,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   handlers.current = { press, release, frame, toggleMap, closePanel, hotkey, pickTool }
 
   // ------------------------------------------------------------ 효과
+  // 창이 열리거나 다른 창으로 바뀌면 초점을 창으로(키보드·화면 읽기 사용자가 창 안에서 시작한다). 닫으면 closeMenu가 게임으로 돌린다
+  useEffect(() => {
+    if (menu) panelRef.current?.focus({ preventScroll: true })
+  }, [menu])
   useEffect(() => {
     alive.current = true
     void load()
@@ -2167,7 +2176,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     window.addEventListener('keydown', esc, true)
     return () => window.removeEventListener('keydown', esc, true)
   }, [])
-  // 단축키(e.code라 한글 입력 상태에서도): M 지도, E 가방, Q 도감, G 과제(다시 누르면 닫기), T 말 입력칸, Y 이모트, 1~4 도구 칸.
+  // 단축키(e.code라 한글 입력 상태에서도): M 지도, E 가방, V 내 밸리, Q 도감, G 과제(다시 누르면 닫기), T 말 입력칸, Y 이모트, 1~4 도구 칸.
   // 입력칸에서 칠 때·낚시 중·다른 창이 열려 있을 때는 무시한다(말·이모트·도구는 창이 열려 있어도 된다)
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -2494,6 +2503,24 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     }
   }
 
+  /** 창 안에서 Tab·Shift+Tab이 돌게 한다(창 뒤 단추로 새지 않게). 닫기는 Esc·닫기 단추·메뉴 단축키 */
+  const trapPanelTab = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab') return
+    const panel = e.currentTarget
+    const items = [...panel.querySelectorAll<HTMLElement>(PANEL_FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'))
+    if (items.length === 0) return
+    const first = items[0]
+    const last = items[items.length - 1]
+    const at = document.activeElement
+    if (e.shiftKey && (at === first || at === panel)) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && at === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+
   const toggleMenu = (m: Menu) => {
     focusGame()
     if (m === 'challenges' && menuRef.current !== m && !rt.busy) void openDaily(viewRef.current)
@@ -2585,7 +2612,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const hint = menu || (fullscreen && notices) ? null : phase === 'idle' ? idleHint : HINTS[phase]
   const unlockName = unlockTarget ? AREAS.find((a) => a.id === unlockTarget)?.name ?? unlockTarget : ''
   const PANEL_TITLES: Record<Menu, string> = {
-    gallery: '전시관', bag: '가방', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
+    gallery: '전시관', bag: '가방', valley: '내 밸리', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
     mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구', vault: '마을 금고',
   }
   const panelTitle = menu ? PANEL_TITLES[menu] : ''
@@ -2675,9 +2702,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           {!menu && !outcome && <PotionTags gallery={galleryOf(view)} on={featureOn('alchemy')} top={potionTagsTop(hudTopFor(touch, fit.scale), fit.scale)} />}
           {menu && (
             <div
+              ref={panelRef}
               className="fish-panel"
               role="dialog"
               aria-labelledby="fish-panel-title"
+              tabIndex={-1}
+              onKeyDown={trapPanelTab}
               onPointerDownCapture={guardPanel}
               onPointerUpCapture={guardPanel}
               onClickCapture={guardPanel}
@@ -2833,6 +2863,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               {menu === 'unlock' && unlockTarget && (
                 <UnlockPanel view={view} area={unlockTarget} busy={busy} onUnlock={() => void unlock(unlockTarget)} />
               )}
+              {menu === 'valley' && <ValleyPanel view={view} now={serverNow()} farmOn={farmOn()} />}
               {menu === 'dex' && <DexPanel view={view} currentArea={rt.map.id} />}
               {menu === 'challenges' && <GoalsPanel view={view} busy={busy} now={Date.now() + rt.offset} donated={vault?.me.gift ?? 0} onReroll={(i) => void goalAct({ type: 'dailyReroll', index: i }, '과제를 바꿨어요')} onTitle={(id) => void goalAct({ type: 'setTitle', id }, id ? '칭호를 바꿨어요' : '칭호를 숨겼어요')} />}
               {menu === 'map' && (
