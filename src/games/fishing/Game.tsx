@@ -354,6 +354,7 @@ const FISHING_MESSAGES: Record<string, string> = {
   bag_full: '가방이 가득 찼어요',
   gathered: '오늘은 다 캤어요',
   chopped: '오늘은 이미 벤 나무예요',
+  bad_tree: '벨 수 없는 나무예요. 새로고침해 주세요',
   already_repaired: '갱도는 이미 보수했어요',
   mats_full: '재료가 가득 찼어요(최대 999)',
   not_enough_mats: '재료가 모자라요',
