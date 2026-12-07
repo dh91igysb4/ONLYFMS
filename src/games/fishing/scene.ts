@@ -70,7 +70,7 @@ export type WorldScene = {
   gallery?: GalleryScene
   /** 내 섬(또는 구경하는 섬)의 시설 외형(facility.ts). 바다 칸 위에 그린다 */
   facilities?: readonly { id: FacilityId; tx: number; ty: number }[]
-  /** 내 섬에서 오늘 아직 안 캔 자원 칸(드러난 칸만). 위에 반짝이를 띄운다 */
+  /** 오늘 아직 안 캔 자원 칸(폐광 바위·숲 벌목 나무). 위에 반짝이를 띄운다 */
   readyNodes?: readonly { tx: number; ty: number; kind: NodeKind }[]
   /** 내 농장: 갈린 이랑·작물 단계·공사 예정지 테두리·표지판·건물·창고·가축(farmArt.ts farmScene) */
   farm?: FarmScene
@@ -282,9 +282,9 @@ function drawSpritePart(ctx: CanvasRenderingContext2D, name: string, x: number, 
 }
 
 const TREE_BOTTOM: Part = { col0: 0, col1: TILE, row0: TILE, row1: 2 * TILE }
-/** 그 칸의 자원 칸(내 섬). 없으면 undefined */
+/** 그 칸의 자원 칸(폐광 바위). 없으면 undefined */
 const nodeAt = (map: MapDef, tx: number, ty: number) => (map.nodes.length ? map.nodes.find((n) => n.tx === tx && n.ty === ty) : undefined)
-/** 캘 수 있음 표시: 흰·노랑 반짝이(테두리 진한 색), 사과나무는 잎 위, 바위는 바위 위. 0.5초마다 1px 오르내림 */
+/** 캘 수 있음 표시: 흰·노랑 반짝이(테두리 진한 색), 나무는 잎 위, 바위는 바위 위. 0.5초마다 1px 오르내림 */
 function drawNodeReady(ctx: CanvasRenderingContext2D, n: { tx: number; ty: number; kind: NodeKind }, tMs: number): void {
   const cx = n.tx * TILE + 8
   const top = n.kind === 'tree' ? (n.ty - 1) * TILE + 7 : n.ty * TILE + 3
@@ -344,7 +344,18 @@ export function mineWallDecor(map: MapDef, tx: number, ty: number): string | nul
 // ── 땅: 타일 아래 깔리는 바탕 ────────────────────────────────────
 
 /** 그리기에 쓰는 맵 + 계산해 둔 땅. tide는 진흙 그림을 정한다(물때 없는 맵은 늘 'high') */
-type MapGfx = { map: MapDef; ground: readonly (Ground | null)[]; tide: Tide; field: ShoreField }
+/** stumps: 맵의 그루터기 칸(map.stumps, 숲 벌목) */
+type MapGfx = { map: MapDef; ground: readonly (Ground | null)[]; tide: Tide; field: ShoreField; stumps: ReadonlySet<string> }
+
+const NO_STUMPS: ReadonlySet<string> = new Set()
+const STUMPS = new WeakMap<MapDef, ReadonlySet<string>>()
+/** 맵의 그루터기 칸 집합(맵 객체마다 한 번) */
+function stumpSet(map: MapDef): ReadonlySet<string> {
+  if (!map.stumps?.length) return NO_STUMPS
+  let set = STUMPS.get(map)
+  if (!set) STUMPS.set(map, (set = new Set(map.stumps.map((p) => `${p.tx},${p.ty}`))))
+  return set
+}
 
 function groundAt(g: MapGfx, tx: number, ty: number): Ground | null {
   if (tx < 0 || ty < 0 || tx >= g.map.w || ty >= g.map.h) return null
@@ -663,8 +674,9 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   // 돛대는 갑판 위에 선다
   if (kind === 'mast') drawSprite(ctx, 'deck-plank', x, y, 1)
   if (tall) {
-    // 내 섬 자원 나무는 그림 자체가 사과나무(개간 구역 나무와 한눈에 구별)
-    drawSpritePart(ctx, kind === 'tree' && nodeAt(g.map, tx, ty)?.kind === 'tree' ? 'node-fruit-tree' : tall, x, y - TILE, TREE_BOTTOM)
+    // 숲에서 오늘 벤 벌목 나무는 그루터기(나무 윗부분도 그리지 않는다)
+    if (kind === 'tree' && g.stumps.has(`${tx},${ty}`)) drawSprite(ctx, 'node-stump', x, y, 1)
+    else drawSpritePart(ctx, tall, x, y - TILE, TREE_BOTTOM)
   } else if (kind === 'rock') {
     // 내 섬 자원 바위: 밝은 채석 바위·짙은 철광 바위(일반 바위 그림 대신)
     const node = nodeAt(g.map, tx, ty)
@@ -940,7 +952,7 @@ function mapCache(map: MapDef, tide: Tide = 'high'): Cache {
   const t: Tide = map.tidal ? tide : 'high'
   if (!cache || cache.gfx.map.id !== map.id || cache.gfx.map !== map || cache.gfx.tide !== t) {
     disposeCache(cache)
-    const gfx: MapGfx = { map, ground: computeGround(map, t), tide: t, field: shoreField(map, t) }
+    const gfx: MapGfx = { map, ground: computeGround(map, t), tide: t, field: shoreField(map, t), stumps: stumpSet(map) }
     const first = renderFrame(gfx, 0)
     cache = { gfx, frames: first ? [first] : null }
   } else if (cache.frames && cache.frames.length < 2) {
@@ -1704,10 +1716,11 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
 
   // 캐릭터와 서 있는 것들(나무·야자수 윗부분, 순간이동기 탑): 기준선이 캐릭터 발 이하면 캐릭터 뒤(먼저), 아니면 앞
   const tall: { key: number; draw: () => void }[] = []
+  const stumps = stumpSet(s.map)
   for (let ty = ty0; ty <= ty1; ty++) {
     for (let tx = tx0; tx <= tx1; tx++) {
       const kind = tileAt(s.map, tx, ty)
-      const name = kind === null ? undefined : kind === 'tree' && nodeAt(s.map, tx, ty)?.kind === 'tree' ? 'node-fruit-tree' : TALL_SPRITE[kind]
+      const name = kind === null || (kind === 'tree' && stumps.has(`${tx},${ty}`)) ? undefined : TALL_SPRITE[kind]
       if (name) tall.push({ key: ty * TILE + TREE_BASE, draw: () => drawSpritePart(ctx, name, tx * TILE, (ty - 1) * TILE, TREE_TOP) })
     }
   }

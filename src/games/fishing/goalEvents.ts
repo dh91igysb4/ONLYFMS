@@ -38,8 +38,12 @@ export function goalEvents(prev: State, next: State, action: unknown, result: un
       if (n > 0) out.push({ k: 'sell', n, income, soldBefore })
       break
     }
-    case 'gather':
-      out.push({ k: 'gather' })
+    // 숲 벌목(v41)과 폐광 바위 캐기: 업적 a-gather(자원 캐기)는 둘 다, 데일리 d-gather는 벌목만 센다
+    case 'chop':
+      out.push({ k: 'chop' })
+      break
+    case 'mineDig':
+      out.push({ k: 'dig' })
       break
     case 'teleport':
       out.push({ k: 'teleport' })

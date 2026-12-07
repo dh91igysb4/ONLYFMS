@@ -27,7 +27,7 @@
 import { ECON_CALIBRATION, allowanceNow, applyAllowance, econRate, rateWithFloor } from '../../economy.ts'
 import { BUY_ORDER, applyPurchase, bestSpot, newFishingGear, purchasePrice, stepIncome } from '../econSim.ts'
 import { MAT_VALUE } from '../invest.ts'
-import { isleNodes } from '../isle.ts'
+import { CHOP_TREES } from '../chop.ts'
 import { GEMS, LIFT_EVERY, MINE_FLOORS, REPAIR_WOOD, ROCK_MAT, gemWeights, pickNeeded, rockYield, type GemId } from '../mine/data.ts'
 import { floorRocks } from '../mine/floors.ts'
 import { MAT_CAP, clearCost, toolCost, zoneNeeds, type Cost, type Mats } from '../isleEcon.ts'
@@ -148,7 +148,6 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
     cleared: existing ? 2 : 0, pick: 1, axe: 1,
     mats: existing ? { wood: 20, stone: 15, iron: 4, crystal: 0, goldOre: 0 } : { wood: 0, stone: 0, iron: 0, crystal: 0, goldOre: 0 }, gatheredDay: '',
   }
-  const nodes = isleNodes(isle.layout)
   let isleInvest = 0
   for (let k = 1; k <= isle.cleared; k++) isleInvest += worth(clearCost(k))
   let islePlanAt = ISLE_PLAN.findIndex((s) => !(s.kind === 'clear' && s.zone <= isle.cleared))
@@ -315,17 +314,12 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       }
       sell(items)
     }
-    // 7. 섬 채집(logic.ts gather 규칙)
+    // 7. 숲 벌목(logic.ts chop 규칙): 벌목 나무마다 KST 하루 한 번 나무 +도끼 단계, 999까지
     const today = kstDate(now)
     if (isle.gatheredDay !== today) {
       isle.gatheredDay = today
-      const open = nodes.filter((n) => n.zone <= isle.cleared)
-      for (const n of open) {
-        const res = n.kind === 'tree' ? 'wood' : n.kind === 'rock' ? 'stone' : 'iron'
-        const got = n.kind === 'tree' ? isle.axe : isle.pick
-        if (isle.mats[res] + got <= MAT_CAP) isle.mats[res] += got
-      }
-      seconds += 40 + open.length * 6
+      for (let i = 0; i < CHOP_TREES.length; i++) if (isle.mats.wood + isle.axe <= MAT_CAP) isle.mats.wood += isle.axe
+      seconds += 40 + CHOP_TREES.length * 6
     }
     // 7b. 광산: 보수(동굴 해금·나무 REPAIR_WOOD) → 하루 한 번 최대 10층
     if (useMine && mineDeepest === 0 && gear.areas.includes('cave') && isle.mats.wood >= REPAIR_WOOD) {

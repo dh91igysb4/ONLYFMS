@@ -32,7 +32,8 @@ export type GoalEvent =
   | { k: 'miss' }
   | { k: 'sell'; n: number; income: number; soldBefore: number }
   | { k: 'meal'; n: number }
-  | { k: 'gather' }
+  | { k: 'chop' }
+  | { k: 'dig' }
   | { k: 'teleport' }
   | { k: 'trash'; n: number }
   | { k: 'potion' }
@@ -144,7 +145,9 @@ export function applyStats(s0: Stats, events: readonly GoalEvent[], now: number)
         s = { ...s, day: { ...s.day, sold, income: s.day.income + e.income }, cleanDays: s.cleanDays + (clean ? 1 : 0) }
         break
       }
-      case 'gather':
+      // 자원 캐기 횟수(업적 a-gather): 숲 벌목 + 폐광 바위(v41, 그 전 섬 자원 칸 횟수는 그대로 이어 센다)
+      case 'chop':
+      case 'dig':
         s = { ...s, gathers: s.gathers + 1 }
         break
       case 'teleport':

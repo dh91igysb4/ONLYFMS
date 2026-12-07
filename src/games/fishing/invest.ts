@@ -7,8 +7,8 @@ import { farmInvest } from './farm/build.ts'
 import { REPAIR_WOOD } from './mine/data.ts'
 
 /**
- * 재료 하나의 JWD 환산(설계 §5.2는 "모으는 시간 × econRate(0)"). 섬 채집(logic.ts `gather`)은 칸마다 하루 한 번
- * 도구 단계만큼 캐는 방식이라 시간 모델(행동당 걸리는 시간)이 코드에 없다. 그래서 시간으로 도출하지 못하고 고정값을 쓴다:
+ * 재료 하나의 JWD 환산(설계 §5.2는 "모으는 시간 × econRate(0)"). 숲 벌목·폐광 캐기(chop.ts·mine/actions.ts)는 칸마다 하루 한 번
+ * 정해진 양을 얻는 방식이라 시간 모델(행동당 걸리는 시간)이 코드에 없다. 그래서 시간으로 도출하지 못하고 고정값을 쓴다:
  * 나무 100, 돌 150, 철 400, 수정 800, 금광석 1,200 (철은 곡괭이 2단계 이상이 닿는 드문 자원이라 가장 비싸게).
  */
 export const MAT_VALUE: Readonly<Mats> = { wood: 100, stone: 150, iron: 400, crystal: 800, goldOre: 1200 }

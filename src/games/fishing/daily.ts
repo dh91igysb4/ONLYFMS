@@ -4,7 +4,6 @@ import { conditionsAt, GAME_DAY_MS, weatherOf, type Season } from './clock.ts'
 import { AREAS, SPECIES, type AreaId } from './data.ts'
 import { MAT_MAX, stageB, type MatArea } from './gallery.ts'
 import { MAT_CAP, MAT_LABEL, type Mats } from './isleEcon.ts'
-import { isleNodes } from './isle.ts'
 import { featureOn, type BaitKind } from './research.ts'
 import { kstDayOf, sizePct, type GoalEvent } from './stats.ts'
 import type { State } from './logic.ts'
@@ -51,7 +50,7 @@ const FISHING = AREAS.filter((a) => a.spots.length > 0).map((a) => a.id)
 const DEEP: readonly [AreaId, string][] = [['cave', 'cave3'], ['summit', 'ice'], ['wreck', 'abyss']]
 const AREA_NAME = Object.fromEntries(AREAS.map((a) => [a.id, a.name])) as Record<AreaId, string>
 
-type Ctx = { rod: number; areas: AreaId[]; season: Season; rainToday: boolean; isleNodes: number; stage: Stage }
+type Ctx = { rod: number; areas: AreaId[]; season: Season; rainToday: boolean; stage: Stage }
 type Picked = { area?: AreaId; spot?: string; species?: string }
 type Cand = {
   id: string
@@ -85,7 +84,8 @@ export const CANDIDATES: readonly Cand[] = [
   },
   { id: 'd-perfect', tier: 'easy', n: [3, 5], ok: always },
   { id: 'd-sell', tier: 'easy', n: [20, 40], ok: always },
-  { id: 'd-gather', tier: 'easy', n: [3, 6], ok: (s, c) => !!s.isle && c.isleNodes >= 6, extra: (s) => ({ isle: { [lowestIsle(s)]: 2 } }) },
+  // 숲에서 나무 베기(v41, 섬 자원 칸 대신): 나무는 섬 재료라 섬을 고른 사람만
+  { id: 'd-gather', tier: 'easy', n: [3, 6], ok: (s) => !!s.isle && s.areas.includes('forest'), extra: (s) => ({ isle: { [lowestIsle(s)]: 2 } }) },
   { id: 'd-potion', tier: 'easy', n: [10, 10], ok: (_s, c) => c.stage === 2 && featureOn('alchemy') },
   { id: 'd-uncommon', tier: 'normal', n: [4, 8], ok: always, extra: () => ({ meal: 3 }) },
   { id: 'd-big', tier: 'normal', n: [3, 5], ok: always },
@@ -174,13 +174,11 @@ export function weekStart(day: string): string {
 }
 
 function ctxOf(s: State, now: number): Ctx {
-  const isle = s.isle
   return {
     rod: s.rodTier,
     areas: FISHING.filter((a) => s.areas.includes(a)),
     season: conditionsAt(now).season,
     rainToday: rainOnDay(kstDayOf(now)),
-    isleNodes: isle ? isleNodes(isle.layout).filter((n) => n.zone <= isle.cleared).length : 0,
     stage: stageOf(s),
   }
 }
@@ -293,7 +291,7 @@ function step(t: DailyTask, e: GoalEvent): DailyTask {
     case 'd-grind':
       return e.k === 'meal' ? inc(e.n) : t
     case 'd-gather':
-      return e.k === 'gather' ? inc(1) : t
+      return e.k === 'chop' ? inc(1) : t
     case 'd-extract':
       return e.k === 'extract' ? inc(e.n) : t
     case 'd-research':
@@ -401,7 +399,7 @@ export function taskText(t: Pick<DailyTask, 'id' | 'target' | 'area' | 'spot' | 
     case 'd-species': return `오늘의 어종: ${sp} 잡기`
     case 'd-perfect': return `퍼펙트 ${t.target}번`
     case 'd-sell': return `물고기 ${t.target}마리 팔기`
-    case 'd-gather': return `섬 자원 칸 ${t.target}번 캐기`
+    case 'd-gather': return `숲에서 나무 ${t.target}그루 베기`
     case 'd-potion': return `포션을 마신 채 ${t.target}마리`
     case 'd-uncommon': return `드묾 이상 ${t.target}마리`
     case 'd-big': return `크기 상위 30% 물고기 ${t.target}마리`

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { ISLE_LAYOUTS } from './data.ts'
-import { ALL_AREAS_OPEN, TILE, interactionAt, reachableTiles, tileAt, type Facing, type MapDef } from './map.ts'
-import { isleArrival, isleMap, isleNodes, isleZoneTiles, ownerOfPlaceKey, placeKey, placeName } from './isle.ts'
+import { ALL_AREAS_OPEN, TILE, defineMap, interactionAt, reachableTiles, tileAt, type Facing, type MapDef } from './map.ts'
+import { canDecorateOn, isleArrival, isleFreedSpots, isleMap, isleZoneTiles, ownerOfPlaceKey, placeKey, placeName } from './isle.ts'
+import { ISLE_CRESCENT_OPTS, ISLE_CRESCENT_ROWS } from './maps/isle-crescent.ts'
+import { ISLE_TWIN_OPTS, ISLE_TWIN_ROWS } from './maps/isle-twin.ts'
 import { ISLE_ZONES } from './isleEcon.ts'
 import { mapFor } from './maps/index.ts'
 import { homeMap } from './home.ts'
@@ -120,26 +122,19 @@ describe('장소 키(내 섬 설계 §5.6)', () => {
   })
 })
 
-describe('내 섬 B: 자원 칸·구역·작업대 (설계 2026-11-26-my-isle-b §5.2)', () => {
+describe('내 섬 B: 구역·작업대, 섬 자원 칸 없음 (설계 2026-11-26-my-isle-b §5.2, 자원 역할 나누기 2026-12-07 §4.3)', () => {
   for (const { id } of ISLE_LAYOUTS) {
     describe(id, () => {
-      const nodes = isleNodes(id)
+      const freed = isleFreedSpots(id)
       const zones = isleZoneTiles(id)
-      it('처음 닿는 자원 칸은 나무 4·바위 3, 철광은 구역 1 이후에만', () => {
-        const start = nodes.filter((n) => n.zone === 0)
-        expect(start.filter((n) => n.kind === 'tree')).toHaveLength(4)
-        expect(start.filter((n) => n.kind === 'rock')).toHaveLength(3)
-        expect(start.filter((n) => n.kind === 'iron')).toHaveLength(0)
-        expect(nodes.filter((n) => n.kind === 'iron').length).toBeGreaterThanOrEqual(3)
-        expect(new Set(nodes.map((n) => n.id)).size).toBe(nodes.length)
-      })
-      it('구역은 1..8, 구역마다 칸이 있고 자원 칸은 구역에 들지 않는다', () => {
+      it('구역은 1..8, 구역마다 칸이 있고 옛 자원 칸 자리는 구역에 들지 않는다(v40과 같은 구역)', () => {
         const counts = new Map<number, number>()
         for (const z of zones.values()) counts.set(z, (counts.get(z) ?? 0) + 1)
         expect([...counts.keys()].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
-        for (const n of nodes) expect(zones.has(`${n.tx},${n.ty}`)).toBe(false)
+        for (const n of freed) expect(zones.has(`${n.tx},${n.ty}`)).toBe(false)
+        expect(freed.filter((n) => n.zone === 0).length).toBeGreaterThanOrEqual(7)
       })
-      it('cleared 0..8마다: 치운 칸은 풀밭, 드러난 자원 칸만 맵에 있고 모두 걸어 닿는다, 작업대·텐트 앞도', () => {
+      it('cleared 0..8마다: 치운 칸·드러난 옛 자원 칸은 풀밭이고 걸어 닿는다, 자원 칸(nodes)은 없다, 작업대·텐트 앞도 닿는다', () => {
         for (let k = 0; k <= ISLE_ZONES; k++) {
           const m = isleMap(id, k)
           const reach = reachableTiles(m, [isleArrival(id)], ALL_AREAS_OPEN)
@@ -148,15 +143,30 @@ describe('내 섬 B: 자원 칸·구역·작업대 (설계 2026-11-26-my-isle-b 
             if (z <= k) expect(tileAt(m, x, y), `${id} k${k} ${key}`).toBe('grass')
             else expect(['tree', 'rock']).toContain(tileAt(m, x, y))
           }
-          expect(m.nodes.map((n) => n.id).sort()).toEqual(nodes.filter((n) => n.zone <= k).map((n) => n.id).sort())
-          for (const n of m.nodes) {
-            const fronts = FACINGS.map((f) => ({ f, dx: f === 'left' ? 1 : f === 'right' ? -1 : 0, dy: f === 'up' ? 1 : f === 'down' ? -1 : 0 }))
-              .filter(({ dx, dy }) => reach.has(`${n.tx + dx},${n.ty + dy}`))
-            expect(fronts.length, `${id} k${k} ${n.id}`).toBeGreaterThan(0)
-            const { f, dx, dy } = fronts[0]
-            expect(interactionAt(m, center(n.tx + dx, n.ty + dy), f, ALL_AREAS_OPEN)).toEqual({ kind: 'node', id: n.id, res: n.kind })
+          expect(m.nodes).toEqual([])
+          for (const n of freed) {
+            if (n.zone <= k) {
+              expect(tileAt(m, n.tx, n.ty), `${id} k${k} ${n.tx},${n.ty}`).toBe('grass')
+              expect(reach.has(`${n.tx},${n.ty}`), `${id} k${k} ${n.tx},${n.ty}`).toBe(true)
+            } else expect(['tree', 'rock']).toContain(tileAt(m, n.tx, n.ty))
           }
           for (const fx of m.fixtures) expect(reach.has(`${fx.front.tx},${fx.front.ty}`), `${id} k${k} fixture`).toBe(true)
+        }
+      })
+      it('옛 세이브의 꾸미기는 새 맵에서도 놓을 수 있다: 옛 맵(자원 칸 있음)에서 되던 자리는 모두 된다', () => {
+        const base = id === 'crescent' ? ISLE_CRESCENT_ROWS : ISLE_TWIN_ROWS
+        const opts = id === 'crescent' ? ISLE_CRESCENT_OPTS : ISLE_TWIN_OPTS
+        for (const k of [0, 2, 4, 8]) {
+          const now = isleMap(id, k)
+          // 옛 맵: 드러난 옛 자원 칸 자리를 원래 나무·바위로 되돌리고 자원 칸(nodes)으로 둔다(v40 isleMap과 같은 칸)
+          const shown = freed.filter((n) => n.zone <= k)
+          const at = new Set(shown.map((n) => `${n.tx},${n.ty}`))
+          const rows = now.rows.map((row, y) => [...row].map((ch, x) => (at.has(`${x},${y}`) ? base[y][x] : ch)).join(''))
+          const old = defineMap('isle', rows, { ...opts, nodes: shown.map((n, i) => ({ id: `n${i}`, tx: n.tx, ty: n.ty, kind: 'tree' as const })) })
+          const shape = { layout: id, cleared: k }
+          for (const { tx, ty } of allTiles(now)) for (const d of ['lamp', 'path', 'flowers'] as const) {
+            if (canDecorateOn(old, shape, tx, ty, d)) expect(canDecorateOn(now, shape, tx, ty, d), `${id} k${k} ${d} ${tx},${ty}`).toBe(true)
+          }
         }
       })
       it('작업대: 고정물 workbench, 그 칸은 bench(못 걷는 칸)', () => {
@@ -173,18 +183,10 @@ describe('내 섬 B: 자원 칸·구역·작업대 (설계 2026-11-26-my-isle-b 
   }
 })
 
-describe('철광 구역 (농장 설계 §6)', () => {
-  const ironZones = (id: 'crescent' | 'twin') => isleNodes(id).filter((n) => n.kind === 'iron').map((n) => n.zone).sort((a, b) => a - b)
-  it('초승달 둘째 철광은 4구역, 쌍둥이 만은 그대로', () => {
-    expect(ironZones('crescent')).toEqual([2, 4, 6])
-    expect(ironZones('twin')).toEqual([1, 4, 7])
-  })
-})
-
-describe('내 섬 구역·자원 칸 고정(세이브의 cleared·자원 칸 id가 가리키는 것이 바뀌면 안 된다)', () => {
-  it('자원 칸 id·위치·구역과 구역 칸 수가 그대로', () => {
+describe('내 섬 구역 고정(세이브의 cleared가 가리키는 칸이 바뀌면 안 된다)', () => {
+  it('옛 자원 칸 자리·드러나는 구역과 구역 칸 수가 그대로', () => {
     for (const { id } of ISLE_LAYOUTS) {
-      expect(isleNodes(id).map((n) => `${n.id}@${n.tx},${n.ty}:${n.kind}:${n.zone}`)).toMatchSnapshot()
+      expect(isleFreedSpots(id).map((n) => `${n.tx},${n.ty}:${n.zone}`)).toMatchSnapshot()
       expect([...isleZoneTiles(id)].map(([k, z]) => `${k}=${z}`).join(' ')).toMatchSnapshot()
     }
   })

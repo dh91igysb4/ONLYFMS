@@ -8,7 +8,8 @@ import {
   type AreaId, type BagTier, type BuffId, type Challenge, type Rod, type RodTier, type Species, type TackleId, SHOES, type ShoeTier } from './data.ts'
 import { teleportFee, teleporterWorld } from './teleport.ts'
 import { DEFAULT_OUTFIT, isShopItem, isWearSlot, newlyEarned, ownsWear, WEAR, WEAR_SLOTS, wearItem, wearKey, type Outfit } from './wardrobe.ts'
-import { canDecorate, isleNodes, type IsleNodeKind } from './isle.ts'
+import { canDecorate } from './isle.ts'
+import { CHOP_TREES, chopTree } from './chop.ts'
 import { ownedFacilities } from './facility.ts'
 import { applyStats, migrateStats, newStats, type Stats } from './stats.ts'
 import { econInvest } from './invest.ts'
@@ -362,8 +363,8 @@ export type Action =
   | { type: 'wear'; slot: string; id: string }
   // 내 섬(v22): 섬 모양 고르기(한 번만, 무료)
   | { type: 'isleChoose'; layout: string }
-  // 내 섬 B(v23): 자원 칸 캐기(하루 한 번), 도구 올리기, 다음 구역 개간
-  | { type: 'gather'; id: string }
+  // 내 섬 B(v23): 도구 올리기, 다음 구역 개간. 숲 벌목(v41, 하루 한 번 나무마다; v40까지의 섬 자원 칸 gather는 없앴다)
+  | { type: 'chop'; id: string }
   | { type: 'craft'; tool: string; tier: number; price: number }
   | { type: 'clear'; zone: number; price: number }
   // 내 섬 C(v24): 집 짓기, 가구 만들기·놓기·치우기
@@ -407,7 +408,7 @@ export type IsleState = {
   tools: Record<ToolId, number>
   /** 재료 0..MAT_CAP. 팔 수 없다 */
   mats: Mats
-  /** 오늘(KST) 캔 자원 칸 id */
+  /** 오늘(KST) 벤 숲 벌목 나무 id(v41~, chop.ts. v40까지는 섬 자원 칸 id였다) */
   gathered: { day: string; ids: string[] }
   /** 집 단계 0..HOUSE_MAX(v24, 0 텐트) */
   house: number
@@ -986,7 +987,7 @@ function migrate(raw: unknown, fromVersion: number): State {
     sold: parseSold(raw.sold),
     fridge: numbered.fridge,
     // v21 이하에는 섬이 없다. 모르는 모양도 null(다시 고른다)
-    isle: migrateIsle(raw.isle),
+    isle: migrateIsle(raw.isle, fromVersion),
     pending: migratePending(raw.pending, fromVersion),
     nextFishId: numbered.nextFishId,
     econ: fromVersion >= ECON_VERSION ? migrateEcon(raw.econ, legends) : newEcon(),
@@ -1080,14 +1081,15 @@ function replayDeco(shape: { layout: IsleLayoutId; cleared: number; house: numbe
 }
 
 /** 내 섬: v21 이하에는 없다(null), v22는 {layout}만(B 기본값), 모르는 모양은 null. 깨진 값은 기본값·범위 안으로 */
-function migrateIsle(raw: unknown): IsleState | null {
+function migrateIsle(raw: unknown, fromVersion: number): IsleState | null {
   if (!isObj(raw) || !ISLE_LAYOUTS.some((l) => l.id === raw.layout)) return null
   const base = newIsle(raw.layout as IsleLayoutId)
   const int = (v: unknown, lo: number, hi: number, d: number) => (isNum(v) ? Math.max(lo, Math.min(hi, Math.floor(v))) : d)
   const t = isObj(raw.tools) ? raw.tools : {}
   const m = isObj(raw.mats) ? raw.mats : {}
   const g = isObj(raw.gathered) ? raw.gathered : {}
-  const known = new Set(isleNodes(base.layout).map((n) => n.id))
+  // v40까지의 gathered는 섬 자원 칸 기록이라 비운다(그날 숲 나무를 벨 수 있다)
+  const known = new Set(fromVersion >= 41 ? CHOP_TREES.map((t) => t.id) : [])
   // 집(v24): 단계, 보관함(0~99, 모르는 가구 버림), 놓인 가구(방 안·겹침 없이 canPlace 순서대로, 안 되는 것은 보관함으로)
   const house = int(raw.house, 0, HOUSE_MAX, 0)
   const furniture: Partial<Record<FurnId, number>> = {}
@@ -1391,7 +1393,8 @@ export const logic: WorldLogic<State, Action, View> = {
   // 40: 폐광 개편 — 돌바위 자리 3분의 2가 버팀목 더미(timber → 나무), 돌·버팀목은 곡괭이 단계와 상관없이 1개. 이미 길(꽃) 칸에 돌길(꽃밭)은
   //     못 놓고, 그렇게 놓여 있던 것은 migrate의 꾸미기 다시 놓기가 보관함으로 돌린다. 세이브 형식 변화 없음(설계 2026-12-07-abandoned-mine-design.md)
   // 41: 폐광 15층(층당 바위 9~12, 버팀목 더미 없음, 곡괭이 구간 1~5/6~10/11~15, 호수 5·10·15층). migrate는 mine.deepest를
-  //     ceil(d/2)(최대 15)로, 그날 캔 폐광 기록은 비운다(설계 2026-12-07-resource-roles-design.md)
+  //     ceil(d/2)(최대 15)로, 그날 캔 폐광 기록은 비운다. 섬 자원 칸·gather를 없애고 숲 벌목 chop(나무 31그루, KST 하루 한 번,
+  //     도끼 단계만큼)을 더한다. isle.gathered는 오늘 벤 나무 id가 되고 옛 기록은 비운다(설계 2026-12-07-resource-roles-design.md)
   version: 41,
   wallet: true,
   init,
@@ -1438,26 +1441,11 @@ function isleChoose(state: State, a: Record<string, unknown>): Out {
   return { state: { ...state, isle: newIsle(layout.id) } }
 }
 
-const MAT_OF: Readonly<Record<IsleNodeKind, keyof Mats>> = { tree: 'wood', rock: 'stone', iron: 'iron' }
-
-/** 자원 칸 캐기: 오늘 처음이면 도구 단계만큼 재료(나무 → 도끼, 돌·철 → 곡괭이) */
-function gather(state: State, a: Record<string, unknown>, now: number): Out {
+/** 숲 벌목(v41, chop.ts): 오늘 처음 베는 나무면 나무 +도끼 단계 */
+function chop(state: State, a: Record<string, unknown>, now: number): Out {
   if (state.pending) return { error: 'busy' }
-  const isle = state.isle
-  if (!isle) return { error: 'no_isle' }
-  const node = isleNodes(isle.layout).find((n) => n.id === a.id)
-  if (!node) return { error: 'bad_node' }
-  if (node.zone > isle.cleared) return { error: 'node_locked' }
-  const day = kstDay(now)
-  const ids = isle.gathered.day === day ? isle.gathered.ids : []
-  if (ids.includes(node.id)) return { error: 'gathered' }
-  const res = MAT_OF[node.kind]
-  const n = node.kind === 'tree' ? isle.tools.axe : isle.tools.pick
-  if (isle.mats[res] + n > MAT_CAP) return { error: 'mats_full' }
-  return {
-    state: { ...state, isle: { ...isle, mats: { ...isle.mats, [res]: isle.mats[res] + n }, gathered: { day, ids: [...ids, node.id] } } },
-    result: { res, n },
-  }
+  const r = chopTree(state.isle, a.id, now)
+  return 'error' in r ? r : { state: { ...state, isle: r.isle }, result: { res: 'wood', n: r.n } }
 }
 
 /** 작업대에서 도구를 한 단계 올린다 */
@@ -1839,8 +1827,8 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
       return wear(state, action)
     case 'isleChoose':
       return isleChoose(state, action)
-    case 'gather':
-      return gather(state, action, ctx.now)
+    case 'chop':
+      return chop(state, action, ctx.now)
     case 'craft':
       return craft(state, action, ctx.gold)
     case 'clear':

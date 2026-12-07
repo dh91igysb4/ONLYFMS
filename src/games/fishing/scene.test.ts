@@ -1939,3 +1939,29 @@ describe('마을 등대(금고)와 후원자 동상', () => {
     expect(ctx.sprites.some((x) => x.name.startsWith('lighthouse-') || x.name === 'statue-plinth')).toBe(false)
   })
 })
+
+describe('숲 벌목 그루터기(자원 역할 나누기 2026-12-07 §4.1)', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
+  })
+  test('오늘 벤 벌목 나무 자리는 나무 대신 그루터기, 다른 나무는 그대로', async () => {
+    const { CHOP_TREES, forestMap } = await import('./chop.ts')
+    const t = CHOP_TREES[0]
+    const size = { w: 60 * TILE, h: 60 * TILE }
+    const p: Player = { pos: { x: 8 * TILE, y: 8 * TILE }, facing: 'down', moving: false, walkMs: 0 }
+    const draw = (chopped: string[]) => {
+      releaseSceneCache()
+      const ctx = new RecordingCtx()
+      drawWorld(asCtx(ctx), { ...scene('idle', p, size), map: forestMap(chopped), camera: { x: 0, y: 0 } }, size)
+      // 나무는 픽셀 단위(drawSpritePart, fillRect)로 그려 이름이 남지 않는다: 그루터기 이름과 나무 윗칸의 픽셀 수로 본다
+      const names = ctx.sprites.filter((s) => s.x === t.tx * TILE && s.y === t.ty * TILE).map((s) => s.name)
+      const top = ctx.rects.filter((r) => r.x >= t.tx * TILE && r.x < (t.tx + 1) * TILE && r.y >= (t.ty - 1) * TILE && r.y < t.ty * TILE).length
+      return { names, top }
+    }
+    const whole = draw([])
+    const cut = draw([t.id])
+    expect(whole.names).not.toContain('node-stump')
+    expect(cut.names).toContain('node-stump')
+    expect(cut.top).toBeLessThan(whole.top)
+  })
+})

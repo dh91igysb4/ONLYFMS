@@ -12,6 +12,7 @@ import { BRAG_MS, bragCard, CHAT_GAP_MS, CHAT_MAX, CHAT_MS, cleanChat, EMOTE_MS,
 import { SPRITES } from './sprites.ts'
 import { AREAS, BAGS, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
 import { canDecorate, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape } from './isle.ts'
+import { choppedToday, forestMap } from './chop.ts'
 import { canPlace, type FurnId, type Placed } from './home.ts'
 import { BoatPanel, DecoPanel, FurnPanel, IsleChoosePanel, sameGroundHint, WorkbenchPanel } from './IslePanels.tsx'
 import type { DecoId, DecoPlaced } from './deco.ts'
@@ -40,7 +41,7 @@ import { CALM_BAR, potionOn, stageB } from './gallery.ts'
 import { galleryScene } from './scene.ts'
 import { facilityScene } from './facility.ts'
 import { HALL_ELEVATOR_ENTRY } from './maps/hall.ts'
-import { PREVIEW_ISLE_KEY, fishSellPrice, kstDay, teleporterOpen, type Action, type DiscardAt, type Fish, type PendingView, type View } from './logic.ts'
+import { PREVIEW_ISLE_KEY, fishSellPrice, teleporterOpen, type Action, type DiscardAt, type Fish, type PendingView, type View } from './logic.ts'
 import { barParams, barResult, gaugeAt, initBar, stepBar, type Bar, type BarParams } from './minigame.ts'
 import { conditionsAt, nextTideChange, tideAt, type Conditions } from './clock.ts'
 import { drawWorld, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type ScenePeer } from './scene.ts'
@@ -352,6 +353,7 @@ const FISHING_MESSAGES: Record<string, string> = {
   fridge_full: '냉장고가 가득 찼어요',
   bag_full: '가방이 가득 찼어요',
   gathered: '오늘은 다 캤어요',
+  chopped: '오늘은 이미 벤 나무예요',
   already_repaired: '갱도는 이미 보수했어요',
   mats_full: '재료가 가득 찼어요(최대 999)',
   not_enough_mats: '재료가 모자라요',
@@ -504,9 +506,8 @@ const FIXTURE_ACTION: Readonly<Partial<Record<NonNullable<Interaction>['kind'], 
   wardrobe: '옷 가게', laptop: '노트북', elevator: '엘리베이터', fame: '보기', notice: '살펴보기', fridge: '냉장고', trash: '쓰레기통', workbench: '작업대', gallery: '전시관', mineDoor: '들어가기', mineLift: '엘리베이터', vault: '살펴보기',
 }
 /** 개간 구역 나무·바위 앞 안내 */
-const ZONE_TREE_NOTICE = '작업대에서 개간하면 치울 수 있어요. 사과나무·흰 줄무늬 바위·주황 광석 바위를 캐 주세요'
+const ZONE_TREE_NOTICE = '작업대에서 개간하면 치울 수 있어요. 나무는 숲에서 베고 돌·철은 폐광에서 캐 주세요'
 /** 재료 이름(캐기 안내) */
-const MAT_NAMES = { wood: '나무', stone: '돌', iron: '철' } as const
 /** 지역 순간이동기가 켜져 있는가. 옛 서버 응답(challenges 없음)은 꺼진 것으로 본다 */
 const tpOpen = (view: View | null, area: AreaId): boolean =>
   !!view && teleporterOpen({ areas: view.areas, challenges: view.challenges ?? {} }, area)
@@ -764,7 +765,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       // 길 칸에는 돌길이, 꽃 칸에는 꽃밭이 안 되므로 둘 중 하나라도 되면 놓을 칸이다(나머지 꾸미기는 보관함 창이 칸마다 가린다)
       if (sh && (canDecorate(sh, fx, fy, 'path') || canDecorate(sh, fx, fy, 'flowers'))) return { kind: 'decoSpot', tx: fx, ty: fy }
     }
-    // 내 섬의 개간 구역 나무·바위(자원 칸 아님): 왜 못 캐는지 알려 준다
+    // 내 섬의 개간 구역 나무·바위: 왜 못 캐는지 알려 준다
     if (!at && rt.map.id === 'isle' && rt.owner === null) {
       const sh = ownShapeOf(viewRef.current?.isle)
       const { tx, ty } = tileOf(rt.player.pos)
@@ -794,7 +795,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const areas = openedOf(v)
     const shape = ownShapeOf(v.isle)
     const start = startPosition(savedStart.current, areas, shape)
-    rt.map = mapFor(start.area, shape) ?? VILLAGE
+    rt.map = start.area === 'forest' ? forestNow(v) : mapFor(start.area, shape) ?? VILLAGE
     rt.player = { pos: { ...start.pos }, facing: start.facing, moving: false, walkMs: 0 }
     syncOwnIsle()
     enteredMap(rt.map)
@@ -1102,7 +1103,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         // 휘두르기를 시작하는 동시에 요청을 보낸다(응답을 기다리지 않는다, §4.2.1)
         if (swings(rt.tool)) rt.swingAt = performance.now()
         if (rt.map.id === 'mine') void digRock(at.id)
-        else void gatherNode(at.id)
+        else if (rt.map.id === 'forest') void chopForest(at.id)
       } else if (at.kind === 'mineDoor') {
         setNotice(null)
         setMenu(viewRef.current?.mine ? 'mineFloor' : 'mineRepair')
@@ -1236,12 +1237,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     startTransition('isle', isleArrival(shape.layout), owner && handle ? `${handle}의 섬` : undefined, { ...shape, owner })
   }
   /** 지금 있는(또는 갈) 섬·집의 맵 값: 남의 섬이면 구경 값, 아니면 내 서버 상태 */
-  /** 내 섬에서 오늘 아직 안 캔 자원 칸(맵에 드러난 칸만). 날짜는 서버와 같은 한국 시간 하루 */
-  const readyNodesHere = (now: number) => {
-    const g = viewRef.current?.isle?.gathered
-    const done = g && g.day === kstDay(now) ? g.ids : []
-    return rt.map.nodes.filter((n) => !done.includes(n.id))
-  }
+  /** 숲 맵: 오늘 벤 나무(그 뷰의 섬 기록, 섬이 없으면 없음)를 뺀 벌목 나무 nodes. 날짜는 서버와 같은 한국 시간 하루 */
+  const forestNow = (v: View | null | undefined) => forestMap(choppedToday(v?.isle, Date.now() + rt.offset))
   /** 지금 섬(내 섬 또는 구경하는 섬)의 시설 외형. 남의 섬은 publicView의 facilities(옛 서버면 없음) */
   const facilitiesHere = () => {
     if (rt.owner !== null) {
@@ -1486,13 +1483,26 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
 
   // ------------------------------------------------------------ 내 섬 B(설계 2026-11-26-my-isle-b §5.5)
-  async function gatherNode(id: string) {
+  /** 숲 벌목 나무 베기(v41). 섬이 없으면 요청하지 않고 안내만 한다(나무는 섬 재료) */
+  async function chopForest(id: string) {
     setNotice(null)
+    if (!viewRef.current?.isle) {
+      flashInfo('내 섬을 고르면 나무를 벨 수 있어요', TIDE_NOTICE_MS)
+      return
+    }
     try {
-      const res = await act<{ res: 'wood' | 'stone' | 'iron'; n: number }>({ type: 'gather', id })
+      const res = await act<{ res: 'wood'; n: number }>({ type: 'chop', id })
       if (!alive.current || !res.result) return
-      flashInfo(`${MAT_NAMES[res.result.res]} +${res.result.n}`, TIDE_NOTICE_MS)
+      flashInfo(`나무 +${res.result.n}`, TIDE_NOTICE_MS)
+      // 벤 나무가 그루터기가 된 숲 맵으로 바꾼다(맵 모양은 같아 서 있는 칸은 그대로)
+      if (rt.map.id === 'forest' && !rt.trans) rt.map = forestNow(res.view)
     } catch (e) {
+      if (!alive.current) return
+      // 이미 벤 나무(다른 창·낡은 화면): 서버 상태를 다시 받아 그 나무가 그루터기인 맵으로 바꾼다
+      if (codeOf(e) === 'chopped') {
+        await reload()
+        if (alive.current && rt.map.id === 'forest' && !rt.trans) rt.map = forestNow(viewRef.current)
+      }
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
     }
   }
@@ -1681,8 +1691,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const ownPlace = tr.target === 'isle' || tr.target === 'home'
       const go: IsleGo | null = tr.isle ?? (ownPlace ? (() => { const sh = shapeNow(); return sh && { ...sh, owner: rt.owner } })() : null)
       // 광산은 층과 오늘 캔 바위로 층 맵을 만든다(같은 광산 안 층 바꿈도 새 맵)
+      // 숲은 오늘 벤 나무가 빠진 맵(벌목 나무 nodes)
       const next = tr.target === 'mine' ? mapFor('mine', null, tr.floor ?? 1, dugToday(viewRef.current?.mine, Date.now() + rt.offset))
-        : tr.target === rt.map.id && tr.say && !tr.isle ? rt.map : mapFor(tr.target, go)
+        : tr.target === rt.map.id && tr.say && !tr.isle ? rt.map : tr.target === 'forest' ? forestNow(viewRef.current) : mapFor(tr.target, go)
       if (!next) {
         // 맵이 없는 지역으로 가는 출구는 만들지 않지만, 있다면 전환을 접는다
         rt.trans = null
@@ -1814,7 +1825,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       gallery: rt.map.id === 'hall2' && viewRef.current ? galleryScene(galleryOf(viewRef.current)) : undefined,
       facilities: rt.map.id === 'isle' ? facilitiesHere() : undefined,
       // 광산 층 맵은 오늘 캔 바위를 이미 뺐다: 남은 바위가 모두 캘 수 있는 바위
-      readyNodes: rt.map.id === 'mine' ? rt.map.nodes : rt.map.id === 'isle' && rt.owner === null ? readyNodesHere(Date.now() + rt.offset) : undefined,
+      // 숲 벌목 나무는 섬을 고른 사람에게만 반짝이(섬이 없으면 벨 수 없다), 벤 나무는 그루터기
+      readyNodes: rt.map.id === 'mine' ? rt.map.nodes : rt.map.id === 'forest' && viewRef.current?.isle ? rt.map.nodes : undefined,
       mineOpen: !!viewRef.current?.mine,
       vault: rt.map.id === 'village' ? sceneVaultOf(vaultRef.current) : undefined,
       farm: rt.map.id === 'farm' && viewRef.current?.farm ? farmSceneNow(viewRef.current.farm, Date.now() + rt.offset) : undefined,
