@@ -29,10 +29,13 @@ const MIX = { sfx: 0.8, ui: 0.5, engine: 0.75, reverb: 0.16, engineReverb: 0.05 
 const MAX_VOICES = 40
 /** 상대 엔진 목소리 상한(render OPP_MAX와 같다) */
 const MAX_OPPS = 5
-/** 엔진 회전수(rpm): 공회전 ~ 레드존. 6기통 4행정이면 점화 주파수 = rpm/60 × 3 */
+/**
+ * 엔진 회전수(rpm): 공회전 ~ 최고. 4기통 4행정이면 점화 주파수 = rpm/60 × 2 → 약 28Hz ~ 173Hz
+ * (2026-12-08 사용자 요청 "엔진이 더 저음이여야 돼": 6기통 42~380Hz에서 한 옥타브 가까이 내렸다)
+ */
 const IDLE_RPM = 850
-const RED_RPM = 7600
-const CYL_HALF = 3
+const RED_RPM = 5200
+const CYL_HALF = 2
 
 export function createRaceAudio(prefs: SoundPrefs): RaceAudio | null {
   const AC = typeof window === 'undefined' ? undefined : (window.AudioContext ?? (window as Win).webkitAudioContext)
@@ -164,9 +167,10 @@ function build(ctx: AudioContext, initial: SoundPrefs): RaceAudio {
     for (let h = 1; h < n; h++) {
       const pulse = Math.abs(Math.sin(Math.PI * h * duty)) / (Math.PI * h * duty)
       const rough = 0.75 + 0.5 * rnd()
-      // 낮은 배음(배기 몸통)을 조금 더
-      const body = h <= 3 ? 1.4 : 1
-      imag[h] = pulse * rough * body
+      // 기본음·2배음(배기 몸통)을 키우고 3~4배음은 남겨 작은 스피커에서도 들리게, 높은 배음은 줄여 째지지 않게
+      const body = h === 1 ? 2 : h === 2 ? 1.7 : h <= 4 ? 1.3 : 1
+      const tame = 1 / (1 + (h / 14) ** 2)
+      imag[h] = pulse * rough * body * tame
       real[h] = pulse * 0.25 * (rnd() * 2 - 1)
     }
     return ctx.createPeriodicWave(real, imag)
@@ -305,11 +309,11 @@ function build(ctx: AudioContext, initial: SoundPrefs): RaceAudio {
     lp.frequency.value = 500
     const shelf = ctx.createBiquadFilter() // 낮은 웅웅거림(니트로 때 키운다)
     shelf.type = 'lowshelf'
-    shelf.frequency.value = 140
+    shelf.frequency.value = 110
     shelf.gain.value = 3
     const res = ctx.createBiquadFilter() // 배기관 공명
     res.type = 'peaking'
-    res.frequency.value = 160
+    res.frequency.value = 120
     res.Q.value = 1.3
     res.gain.value = 5
     const drive = ctx.createGain()
@@ -365,8 +369,9 @@ function build(ctx: AudioContext, initial: SoundPrefs): RaceAudio {
         const tc = t < shiftUntil ? 0.012 : 0.05
         for (const { o, mul } of oscs) o.frequency.setTargetAtTime(f * mul, t, tc)
         const open = 0.35 + 0.65 * throttle
-        lp.frequency.setTargetAtTime(180 + f * (3 + 7 * open) + nitro * 600, t, 0.06)
-        res.frequency.setTargetAtTime(110 + rpm * 140, t, 0.1)
+        // 컷오프는 낮게, 그래도 공회전에서 3~4배음(작은 스피커가 내는 대역)이 남게 바닥을 둔다
+        lp.frequency.setTargetAtTime(Math.max(480, 140 + f * (3 + 4.5 * open)) + nitro * 300, t, 0.06)
+        res.frequency.setTargetAtTime(80 + rpm * 110, t, 0.1)
         shelf.gain.setTargetAtTime(3 + nitro * 7, t, 0.08)
         drive.gain.setTargetAtTime(0.5 + 0.9 * throttle + 0.4 * nitro, t, 0.05)
         // 스로틀을 놓으면 부드럽게 줄고(엔진 브레이크), 밟으면 빨리 커진다
@@ -374,7 +379,7 @@ function build(ctx: AudioContext, initial: SoundPrefs): RaceAudio {
         amp.gain.setTargetAtTime(target, t, throttle >= lastThrottle ? 0.05 : 0.18)
         if (intake) {
           intake.filter.frequency.setTargetAtTime(f * 5.5, t, 0.05)
-          intake.gain.gain.setTargetAtTime(level * (0.015 + 0.09 * throttle * (0.3 + rpm)), t, 0.06)
+          intake.gain.gain.setTargetAtTime(level * (0.01 + 0.06 * throttle * (0.3 + rpm)), t, 0.06)
         }
         if (exhaust) {
           exhaust.filter.frequency.setTargetAtTime(f * 2.2, t, 0.05)
