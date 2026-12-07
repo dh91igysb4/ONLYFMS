@@ -37,6 +37,7 @@ import type { SceneVault } from './scene.ts'
 import { refreshWallet } from '../../platform/wallet/useWallet.ts'
 import { EconSection, econOf, type CastBait } from './EconPanel.tsx'
 import { GalleryPanel, galleryOf } from './GalleryPanel.tsx'
+import { PotionTags, potionTagsTop } from './PotionTags.tsx'
 import { CALM_BAR, potionOn, stageB } from './gallery.ts'
 import { galleryScene } from './scene.ts'
 import { facilityScene } from './facility.ts'
@@ -2698,6 +2699,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
             </div>
           )}
           {hint && !outcome && <p className={touch ? 'fish-hint fish-hint-top' : 'fish-hint'}>{hint}</p>}
+          {!menu && !outcome && <PotionTags gallery={galleryOf(view)} on={featureOn('alchemy')} top={potionTagsTop(hudTopFor(touch, fit.scale), fit.scale)} />}
           {menu && (
             <div
               ref={panelRef}
