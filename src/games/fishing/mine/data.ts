@@ -21,37 +21,72 @@ export type ObjKind = 'rock' | 'hard' | 'iron' | 'crystal' | 'goldOre' | 'gem' |
 /** 물체 내구도. 곡괭이질 한 번에 곡괭이 단계만큼 깎인다 */
 export const OBJ_HP: Readonly<Record<ObjKind, number>> = { rock: 1, hard: 2, iron: 2, crystal: 3, goldOre: 4, gem: 3, weed: 1 }
 
-/** 층 f의 물체 종류별 가중치(조정). hard·crystal 11층~, goldOre 26층~, gem 6층~, rock·iron·weed 전 층, 철은 깊을수록 많다 */
+/** 곡괭이 구간: 1~10층 1, 11~25층 2, 26~40층 3(pickNeeded와 같다). 수확·가중치 표의 열 */
+export type Band = 1 | 2 | 3
+export const bandOf = (floor: number): Band => pickNeeded(floor)
+
+/**
+ * 구간별 물체 종류 가중치(조정, 작업 5 수급 시뮬레이션 supply.test.ts). 종류가 나오는 층은 고정이다:
+ * hard·crystal 11층~, goldOre 26층~, gem 6층~, rock·iron·weed 전 층. 철은 깊은 구간일수록 많다.
+ */
+export const KIND_WEIGHTS: Readonly<Record<Band, Readonly<Partial<Record<ObjKind, number>>>>> = {
+  1: { rock: 1450, weed: 300, iron: 45, gem: 20 },
+  2: { rock: 400, weed: 300, iron: 70, gem: 30, hard: 550, crystal: 60 },
+  3: { rock: 30, weed: 300, iron: 100, gem: 90, hard: 850, crystal: 175, goldOre: 110 },
+}
+
+/** 층 f의 물체 종류별 가중치: 구간 표에서 6층 아래는 보석을 뺀다 */
 export function objKindsAt(floor: number): Partial<Record<ObjKind, number>> {
-  const w: Partial<Record<ObjKind, number>> = { rock: 100, weed: 20, iron: 20 + Math.floor(floor / 2) }
-  if (floor >= 6) w.gem = 4
-  if (floor >= 11) { w.hard = 30; w.crystal = 20 }
-  if (floor >= 26) w.goldOre = 15
+  const w: Partial<Record<ObjKind, number>> = { ...KIND_WEIGHTS[bandOf(floor)] }
+  if (floor < 6) delete w.gem
   return w
 }
 
-/** 돌바위·단단한 바위가 돌을 줄 확률(%, 조정) */
-export const ROCK_STONE_PCT = 50
-export const HARD_STONE_PCT = 80
+/** 재료가 나오는 물체 */
+export type MatKind = 'rock' | 'hard' | 'iron' | 'crystal' | 'goldOre'
+/** 수확 규칙: pct(%) 확률로 min~max개(고르게). pct가 100이면 언제나 */
+export type YieldSpec = { pct: number; min: number; max: number }
+/**
+ * 구간별 수확(조정, 작업 5 수급 시뮬레이션 supply.test.ts). 같은 종류는 깊은 구간이 얕은 구간보다 가난하지 않다(pct·min·max 모두).
+ * 돌바위·단단한 바위는 돌, 철광석·수정·금광석은 그 재료. 그 구간에 나오지 않는 종류(1구간 hard·crystal, 1·2구간 goldOre)는
+ * 다음 구간 값을 그대로 둔다(생성되지 않으므로 쓰이지 않는다).
+ */
+export const YIELDS: Readonly<Record<Band, Readonly<Record<MatKind, YieldSpec>>>> = {
+  1: {
+    rock: { pct: 31, min: 1, max: 1 }, hard: { pct: 90, min: 2, max: 2 }, iron: { pct: 100, min: 1, max: 2 },
+    crystal: { pct: 100, min: 2, max: 3 }, goldOre: { pct: 100, min: 4, max: 5 },
+  },
+  2: {
+    rock: { pct: 51, min: 1, max: 1 }, hard: { pct: 90, min: 2, max: 2 }, iron: { pct: 100, min: 2, max: 3 },
+    crystal: { pct: 100, min: 2, max: 3 }, goldOre: { pct: 100, min: 4, max: 5 },
+  },
+  3: {
+    rock: { pct: 71, min: 2, max: 3 }, hard: { pct: 100, min: 4, max: 5 }, iron: { pct: 100, min: 3, max: 3 },
+    crystal: { pct: 100, min: 4, max: 5 }, goldOre: { pct: 100, min: 4, max: 5 },
+  },
+}
+const MAT_OF_KIND: Readonly<Record<MatKind, keyof Mats>> = { rock: 'stone', hard: 'stone', iron: 'iron', crystal: 'crystal', goldOre: 'goldOre' }
 
 export type Yield = { mat: keyof Mats; n: number } | { gem: GemId } | null
 
-/** 물체 하나를 깰 때 나오는 것. rng는 [0,1). 돌류는 확률로 돌 1, 철·수정·금광석은 1~2, 보석은 층 가중치, 잡초는 없음 */
+/**
+ * 물체 하나를 깰 때 나오는 것. rng는 [0,1). 재료는 그 층 구간의 YIELDS(pct가 100 미만이면 rng 하나로 확률, min < max면 rng 하나로 개수),
+ * 보석은 층 가중치, 잡초는 없음
+ */
 export function rollYield(kind: ObjKind, floor: number, rng: () => number): Yield {
-  switch (kind) {
-    case 'rock': return rng() * 100 < ROCK_STONE_PCT ? { mat: 'stone', n: 1 } : null
-    case 'hard': return rng() * 100 < HARD_STONE_PCT ? { mat: 'stone', n: 1 } : null
-    case 'iron': return { mat: 'iron', n: 1 + Math.floor(rng() * 2) }
-    case 'crystal': return { mat: 'crystal', n: 1 + Math.floor(rng() * 2) }
-    case 'goldOre': return { mat: 'goldOre', n: 1 + Math.floor(rng() * 2) }
-    case 'gem': return { gem: drawGem(floor, rng) }
-    case 'weed': return null
-  }
+  if (kind === 'weed') return null
+  if (kind === 'gem') return { gem: drawGem(floor, rng) }
+  const y = YIELDS[bandOf(floor)][kind]
+  if (y.pct < 100 && rng() * 100 >= y.pct) return null
+  const n = y.min < y.max ? y.min + Math.min(y.max - y.min, Math.floor(rng() * (y.max - y.min + 1))) : y.min
+  return { mat: MAT_OF_KIND[kind], n }
 }
 
-/** 물체 하나가 줄 수 있는 최대 개수(가방 검사용). 보석 1·잡초 0 */
-export function maxYield(kind: ObjKind): number {
-  return kind === 'weed' ? 0 : kind === 'iron' || kind === 'crystal' || kind === 'goldOre' ? 2 : 1
+/** 그 층에서 물체 하나가 줄 수 있는 최대 개수(가방 검사용). 보석 1·잡초 0 */
+export function maxYield(kind: ObjKind, floor: number): number {
+  if (kind === 'weed') return 0
+  if (kind === 'gem') return 1
+  return YIELDS[bandOf(floor)][kind].max
 }
 
 export type GemId = 'amethyst' | 'ruby' | 'diamond'
@@ -62,11 +97,14 @@ export const GEMS: Readonly<Record<GemId, { name: string; price: number }>> = {
   diamond: { name: '다이아몬드', price: 9000 },
 }
 
-/** 층 f의 보석 가중치(조정): 6층 아래 없음, 6~15 자수정, 16~30 자수정·루비, 31~40 셋 다 */
+/** 자수정만 나오는 마지막 층, 자수정·루비가 나오는 마지막 층(조정). 그 뒤는 셋 다 */
+export const GEM_AMETHYST_TO = 20
+export const GEM_RUBY_TO = 36
+/** 층 f의 보석 가중치: 6층 아래 없음, 6~20 자수정, 21~36 자수정·루비, 37~40 셋 다 */
 export function gemWeights(floor: number): Partial<Record<GemId, number>> {
   if (floor < 6) return {}
-  if (floor <= 15) return { amethyst: 100 }
-  if (floor <= 30) return { amethyst: 70, ruby: 30 }
+  if (floor <= GEM_AMETHYST_TO) return { amethyst: 100 }
+  if (floor <= GEM_RUBY_TO) return { amethyst: 70, ruby: 30 }
   return { amethyst: 50, ruby: 35, diamond: 15 }
 }
 
@@ -102,7 +140,7 @@ export function liftFloors(deepest: number): number[] {
 export const MINE_CAST_AREA: AreaId = 'cave'
 
 /** 폐광 체력 하루치(조정). 하루(24시간)에 걸쳐 시간에 비례해 차고 최대 ENERGY_BANK_DAYS일치 */
-export const ENERGY_DAY = 100
+export const ENERGY_DAY = 120
 export const ENERGY_BANK_DAYS = 3
 const DAY_MS = 86_400_000
 export const energyMax = (): number => ENERGY_DAY * ENERGY_BANK_DAYS
@@ -114,7 +152,7 @@ export function energyNow(e: { v: number; at: number }, now: number): number {
 }
 
 /** 폭탄 1개 재료(조정), 보유 상한, 범위(dx²+dy² ≤ BOMB_R2 → 13칸) */
-export const BOMB_COST: Readonly<{ stone: number; iron: number }> = { stone: 5, iron: 1 }
+export const BOMB_COST: Readonly<{ stone: number; iron: number }> = { stone: 2, iron: 1 }
 export const BOMB_CAP = 99
 export const BOMB_R2 = 4
 

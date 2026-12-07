@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ENERGY_DAY, MINE_DAILY, MINE_FLOORS, OBJ_HP, BOMB_CAP, BOMB_COST, BOMB_R2, dailyFor, energyMax, energyNow, gemWeights,
-  isLiftFloor, liftFloors, maxYield, objKindsAt, pickNeeded, rollYield, LAKE_FLOORS,
+  isLiftFloor, liftFloors, maxYield, objKindsAt, pickNeeded, rollYield, LAKE_FLOORS, YIELDS, bandOf, GEM_AMETHYST_TO, GEM_RUBY_TO,
 } from './data.ts'
 
 const HOUR = 3_600_000
@@ -39,40 +39,68 @@ describe('폐광 40층 상수', () => {
   it('내구도 표', () => {
     expect(OBJ_HP).toEqual({ rock: 1, hard: 2, iron: 2, crystal: 3, goldOre: 4, gem: 3, weed: 1 })
   })
-  it('수확', () => {
+  it('수확: 그 층 구간의 YIELDS', () => {
     expect(rollYield('weed', 1, () => 0.1)).toBeNull()
     for (const r of [0, 0.4, 0.5, 0.99]) {
       const y = rollYield('iron', 1, () => r)
       expect(y && 'mat' in y && y.mat).toBe('iron')
       expect([1, 2]).toContain(y && 'n' in y ? y.n : 0)
     }
-    expect(rollYield('crystal', 12, () => 0.99)).toEqual({ mat: 'crystal', n: 2 })
-    expect(rollYield('goldOre', 30, () => 0)).toEqual({ mat: 'goldOre', n: 1 })
+    expect(rollYield('crystal', 12, () => 0.99)).toEqual({ mat: 'crystal', n: YIELDS[2].crystal.max })
+    expect(rollYield('goldOre', 30, () => 0)).toEqual({ mat: 'goldOre', n: YIELDS[3].goldOre.min })
     expect(rollYield('rock', 1, () => 0)).toEqual({ mat: 'stone', n: 1 })
     expect(rollYield('rock', 1, () => 0.999)).toBeNull()
-    expect(rollYield('hard', 12, () => 0)).toEqual({ mat: 'stone', n: 1 })
+    expect(rollYield('hard', 12, () => 0)).toEqual({ mat: 'stone', n: YIELDS[2].hard.min })
     expect(rollYield('gem', 6, () => 0)).toEqual({ gem: 'amethyst' })
-    expect(maxYield('gem')).toBe(1)
-    expect(maxYield('weed')).toBe(0)
-    expect(maxYield('iron')).toBe(2)
-    expect(maxYield('rock')).toBe(1)
+    expect(maxYield('gem', 30)).toBe(1)
+    expect(maxYield('weed', 1)).toBe(0)
+    expect(maxYield('iron', 1)).toBe(YIELDS[1].iron.max)
+    expect(maxYield('iron', 40)).toBe(YIELDS[3].iron.max)
+    expect(maxYield('goldOre', 26)).toBe(YIELDS[3].goldOre.max)
+  })
+  it('수확 범위: 나온 개수는 늘 min~max 안이고 maxYield 이하', () => {
+    const kinds = ['rock', 'hard', 'iron', 'crystal', 'goldOre'] as const
+    for (const f of [1, 10, 11, 25, 26, 40]) for (const k of kinds) for (const r of [0, 0.3, 0.5, 0.7, 0.999]) {
+      const y = rollYield(k, f, () => r)
+      if (y && 'n' in y) {
+        expect(y.n).toBeGreaterThanOrEqual(YIELDS[bandOf(f)][k].min)
+        expect(y.n).toBeLessThanOrEqual(maxYield(k, f))
+      }
+    }
+  })
+  it('깊은 구간은 같은 종류에서 얕은 구간보다 가난하지 않다(확률·최소·최대)', () => {
+    for (const k of ['rock', 'hard', 'iron', 'crystal', 'goldOre'] as const) {
+      for (const [a, b] of [[1, 2], [2, 3]] as const) {
+        expect(YIELDS[b][k].pct, `${k} ${a}→${b}`).toBeGreaterThanOrEqual(YIELDS[a][k].pct)
+        expect(YIELDS[b][k].min, `${k} ${a}→${b}`).toBeGreaterThanOrEqual(YIELDS[a][k].min)
+        expect(YIELDS[b][k].max, `${k} ${a}→${b}`).toBeGreaterThanOrEqual(YIELDS[a][k].max)
+      }
+      for (const b of [1, 2, 3] as const) {
+        expect(YIELDS[b][k].min).toBeGreaterThanOrEqual(1)
+        expect(YIELDS[b][k].max).toBeGreaterThanOrEqual(YIELDS[b][k].min)
+        expect(YIELDS[b][k].pct).toBeGreaterThan(0)
+        expect(YIELDS[b][k].pct).toBeLessThanOrEqual(100)
+      }
+    }
   })
   it('보석 가중치', () => {
     expect(gemWeights(5)).toEqual({})
     expect(gemWeights(6)).toEqual({ amethyst: 100 })
-    expect(gemWeights(15)).toEqual({ amethyst: 100 })
-    expect(gemWeights(16)).toEqual({ amethyst: 70, ruby: 30 })
-    expect(gemWeights(30)).toEqual({ amethyst: 70, ruby: 30 })
-    expect(gemWeights(31)).toEqual({ amethyst: 50, ruby: 35, diamond: 15 })
+    expect(gemWeights(GEM_AMETHYST_TO)).toEqual({ amethyst: 100 })
+    expect(gemWeights(GEM_AMETHYST_TO + 1)).toEqual({ amethyst: 70, ruby: 30 })
+    expect(gemWeights(GEM_RUBY_TO)).toEqual({ amethyst: 70, ruby: 30 })
+    expect(gemWeights(GEM_RUBY_TO + 1)).toEqual({ amethyst: 50, ruby: 35, diamond: 15 })
+    expect(gemWeights(40)).toEqual({ amethyst: 50, ruby: 35, diamond: 15 })
   })
   it('체력', () => {
     expect(energyMax()).toBe(ENERGY_DAY * 3)
     expect(energyNow({ v: 0, at: 1000 }, 1000 + 12 * HOUR)).toBeCloseTo(ENERGY_DAY / 2)
-    expect(energyNow({ v: 250, at: 0 }, 24 * HOUR)).toBe(300)
+    expect(energyNow({ v: energyMax() - 50, at: 0 }, 24 * HOUR)).toBe(energyMax())
     expect(energyNow({ v: 40, at: 5000 }, 1000)).toBe(40)
   })
   it('폭탄', () => {
-    expect(BOMB_COST).toEqual({ stone: 5, iron: 1 })
+    expect(BOMB_COST.iron).toBeGreaterThanOrEqual(1)
+    expect(BOMB_COST.stone + BOMB_COST.iron).toBeGreaterThanOrEqual(2)
     expect(BOMB_CAP).toBe(99)
     expect(BOMB_R2).toBe(4)
   })

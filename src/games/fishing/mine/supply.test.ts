@@ -1,68 +1,65 @@
-import { expect, it } from 'vitest'
-import { MINE_FLOORS, drawGem, gemWeights, liftFloors, pickNeeded, rockMix, rockYield, type RockKind } from './data.ts'
-import { floorRocks } from './floors.ts'
+import { describe, expect, it } from 'vitest'
+import { BOMB_COST, MINE_DAILY, type DailyTarget } from './data.ts'
+import { mulberry32, simAvg, simBomb, type SimDay } from './sim.ts'
 
-// 폐광 15층(자원 역할 나누기 설계 2026-12-07-resource-roles-design.md §4.2): 구간(5층)별 하루 합계를 이 숫자로 맞춘다.
-const kindIn = (from: number, to: number, kind: RockKind) => {
-  let n = 0
-  for (let f = from; f <= to; f++) n += floorRocks(f).filter((r) => r.kind === kind).length
-  return n
-}
-const band = (from: number, to: number) => (['rock', 'iron', 'crystal', 'goldOre', 'gem'] as const).map((k) => kindIn(from, to, k))
+// 폐광 하루 수급(탐험 개편 설계 2026-12-08-mine-explore-design.md §4.6). sim.ts의 단순한 사람이 체력 하루치를 다 쓴 평균을
+// MINE_DAILY와 비교한다. (조정) 상수를 바꾸면 이 시험이 지킨다.
+//
+// 조정 결과(2026-12-08, 작업 5. 컨트롤러 결정: 구간별 수확 허용·체력 하루치 150 이하·폭탄 기준 = 1~25층 재료 ÷ 값 개수 1.0~2.5):
+// - ENERGY_DAY 100 → 120. BOMB_COST 돌 5·철 1 → 돌 2·철 1. gen.ts EXIT_BASE 0.02 → 0, EXIT_LEFT_K 1 → 0.5(HOLE_SHARE 0.2·밀도·MAX_ROOM 그대로).
+// - 보석 구간 경계 15/30 → GEM_AMETHYST_TO 20 / GEM_RUBY_TO 36.
+// - 구간별 가중치 KIND_WEIGHTS(1~10 / 11~25 / 26~40): rock 1450/400/30, weed 300, iron 45/70/100, gem 20/30/90(6층~),
+//   hard -/550/850, crystal -/60/175, goldOre -/-/110. (옛 rock 100·weed 20·iron 20+층/2·gem 4·hard 30·crystal 20·goldOre 15)
+// - 구간별 수확 YIELDS(확률 % · 개수): rock 31%·1 / 51%·1 / 71%·2~3, hard -/90%·2/100%·4~5, iron 1~2 / 2~3 / 3,
+//   crystal -/2~3/4~5, goldOre -/-/4~5. (옛 rock 50%·1, hard 80%·1, 광석 1~2)
+// 측정(DAYS 600, SEED 아래, 목표 대비):
+//   곡괭이 1: 돌 28.8(−4%) 철 15.3(+2%) 보석 2.05(+3%) 값 3,075(+3%), 층 4.4
+//   곡괭이 2: 돌 55.2(0%) 철 31.0(+3%) 수정 21.0(+5%) 보석 5.03(+1%) 값 8,591(+4%)
+//   곡괭이 3: 돌 80.0(0%) 철 38.6(−3%) 수정 60.7(+1%) 금광석 29.2(−3%) 보석 8.90(−1%) 값 19,262(−2%)
+//   곡괭이 4(기록): 돌 87.6 철 44.1 수정 71.3 금광석 34.5 보석 9.99 값 22,598 → 3단계 대비 재료 +14%·보석 값 +17%
+//   폭탄: 1~25층 평균 재료 4.33개 ÷ 값 3개 = 1.44
+// 300일 표본은 시드에 따라 ±14%까지 흔들려서 600일로 잰다.
+const DAYS = 600
+const SEED = 20261208
+const KEYS = ['stone', 'iron', 'crystal', 'goldOre', 'gems', 'gemValue'] as const
+const avgOf = (pick: number) => simAvg(pick, DAYS, SEED + pick)
+const total = (d: SimDay | DailyTarget) => d.stone + d.iron + d.crystal + d.goldOre
 
-it('15층, 구간별 바위 수(돌·철·수정·금광석·보석)가 설계 표와 같다', () => {
-  expect(MINE_FLOORS).toBe(15)
-  expect(band(1, 5)).toEqual([30, 15, 0, 0, 2])
-  expect(band(6, 10)).toEqual([25, 15, 10, 0, 3])
-  expect(band(11, 15)).toEqual([25, 10, 10, 10, 4])
-  expect(band(1, 15)).toEqual([80, 40, 20, 10, 9])
-})
+describe('폐광 하루 수급 시뮬레이션', () => {
+  for (const pick of [1, 2, 3] as const) {
+    it(`곡괭이 ${pick}단계 평균이 MINE_DAILY의 ±15%`, () => {
+      const a = avgOf(pick)
+      const want = MINE_DAILY[pick]
+      console.log(`곡괭이 ${pick}`, a)
+      for (const k of KEYS) {
+        if (want[k] === 0) expect(a[k], k).toBe(0)
+        else {
+          expect(a[k], k).toBeGreaterThanOrEqual(want[k] * 0.85)
+          expect(a[k], k).toBeLessThanOrEqual(want[k] * 1.15)
+        }
+      }
+    })
+  }
 
-it('버팀목 더미(나무)는 없다', () => {
-  for (let f = 1; f <= MINE_FLOORS; f++) expect(floorRocks(f).map((r) => r.kind)).not.toContain('timber')
-})
+  it('곡괭이 4단계 평균을 기록하고, 3단계 대비 이득(재료·보석 값 합)이 30% 이하', () => {
+    const a3 = avgOf(3)
+    const a4 = avgOf(4)
+    console.log('곡괭이 4', a4)
+    expect(total(a4) / total(a3)).toBeLessThanOrEqual(1.3)
+    expect(a4.gemValue / a3.gemValue).toBeLessThanOrEqual(1.3)
+  })
 
-it('수확량: 돌·철 1개, 수정·금광석은 곡괭이 단계만큼', () => {
-  expect([1, 2, 3, 4].map((t) => rockYield('iron', t))).toEqual([1, 1, 1, 1])
-  expect([1, 2, 3, 4].map((t) => rockYield('rock', t))).toEqual([1, 1, 1, 1])
-  expect(rockYield('crystal', 3)).toBe(3)
-  expect(rockYield('goldOre', 2)).toBe(2)
-})
-
-it('보석 구성은 30층 때와 같다: 자수정만 4·자수정과 루비 3·셋 다 2', () => {
-  const gems = Array.from({ length: MINE_FLOORS }, (_, i) => i + 1).flatMap((f) => Array(rockMix(f).gem).fill(f) as number[])
-  const shape = (f: number) => Object.keys(gemWeights(f)).sort().join(',')
-  const count = (s: string) => gems.filter((f) => shape(f) === s).length
-  expect(gems.length).toBe(9)
-  expect(count('amethyst')).toBe(4)
-  expect(count('amethyst,ruby')).toBe(3)
-  expect(count('amethyst,diamond,ruby')).toBe(2)
-  // 새 층 f는 옛 층 2f의 가중치
-  expect(gemWeights(3)).toEqual({ amethyst: 100 })
-  expect(gemWeights(8)).toEqual({ amethyst: 70, ruby: 30 })
-  expect(gemWeights(13)).toEqual({ amethyst: 50, ruby: 35, diamond: 15 })
-  expect(gemWeights(2)).toEqual({})
-})
-
-it('바위 자리 고정 스냅숏(바뀌면 그날 캔 기록·갇히는 칸에 닿는다)', () => {
-  const at = (f: number) => floorRocks(f).map((r) => [r.tx, r.ty])
-  expect(at(1)).toEqual([[18, 7], [16, 18], [9, 18], [28, 5], [27, 13], [6, 13], [30, 10], [4, 6], [26, 17]])
-  expect(at(8)).toEqual([[5, 3], [19, 6], [31, 7], [35, 4], [14, 15], [7, 7], [32, 9], [30, 13], [11, 9], [15, 17]])
-  expect(at(15)).toEqual([[26, 17], [5, 9], [12, 16], [14, 3], [12, 4], [5, 12], [14, 19], [31, 11], [12, 18], [22, 15], [20, 17], [18, 16]])
-})
-
-it('보석 뽑기는 층 범위를 지킨다', () => {
-  const seq = (xs: number[]) => { let i = 0; return () => xs[i++ % xs.length] }
-  expect(drawGem(5, seq([0.99]))).toBe('amethyst')
-  expect(drawGem(8, seq([0.99]))).toBe('ruby')
-  expect(drawGem(13, seq([0.99]))).toBe('diamond')
-  expect(drawGem(12, seq([0.99]))).not.toBe('diamond')
-  expect(drawGem(13, seq([0]))).toBe('amethyst')
-})
-
-it('엘리베이터 층 목록·곡괭이 구간', () => {
-  expect(liftFloors(1)).toEqual([1])
-  expect(liftFloors(9)).toEqual([1, 5])
-  expect(liftFloors(15)).toEqual([1, 5, 10, 15])
-  expect([1, 5, 6, 10, 11, 15].map(pickNeeded)).toEqual([1, 1, 2, 2, 3, 3])
+  it('폭탄 하나의 평균 재료(1~25층 고르게, 돌·철·수정·금광석) ÷ BOMB_COST 개수가 1.0~2.5, 값은 2개 이상·철 1개 이상', () => {
+    const cost = BOMB_COST.stone + BOMB_COST.iron
+    expect(cost).toBeGreaterThanOrEqual(2)
+    expect(BOMB_COST.iron).toBeGreaterThanOrEqual(1)
+    const rng = mulberry32(SEED)
+    const N = 2000
+    let items = 0
+    for (let i = 0; i < N; i++) items += simBomb(1 + Math.floor(rng() * 25), rng).items
+    const ratio = items / N / cost
+    console.log('폭탄 평균 재료', items / N, '비율', ratio)
+    expect(ratio).toBeGreaterThanOrEqual(1)
+    expect(ratio).toBeLessThanOrEqual(2.5)
+  })
 })

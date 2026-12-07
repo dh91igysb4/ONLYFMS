@@ -106,7 +106,7 @@ export type HitResult = { broke: boolean; hp: number; got: Yield; exit: MineExit
 
 /**
  * 곡괭이질 한 번 { tx, ty, at }: 대상 물체의 내구도를 곡괭이 단계만큼 깎는다. 잡초가 아니면 체력 1(0 미만이면 no_energy).
- * 이번에 깨지면 가방 검사(재료는 maxYield 자리, 보석은 그 층 종류 중 하나라도 가득이면 거절)를 체력을 쓰기 전에 하고,
+ * 이번에 깨지면 가방 검사(재료는 그 층의 maxYield 자리, 보석은 그 층 종류 중 하나라도 가득이면 거절)를 체력을 쓰기 전에 하고,
  * 내용물은 rollYield, 출구는 rollExit(잡초는 출구를 굴리지 않는다).
  */
 export function hit(
@@ -126,7 +126,7 @@ export function hit(
   const breaks = left <= 0
   if (breaks) {
     const mat = MAT_OF[kind]
-    if (mat && isle.mats[mat] + maxYield(kind) > MAT_CAP) return { error: 'mats_full' }
+    if (mat && isle.mats[mat] + maxYield(kind, mf.floor) > MAT_CAP) return { error: 'mats_full' }
     if (kind === 'gem' && gemsFull(mine.gems, mf.floor)) return { error: 'gems_full' }
   }
   const energy = weed ? mine.energy : { v: e - 1, at: now }

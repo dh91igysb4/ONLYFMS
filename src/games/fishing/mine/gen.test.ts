@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ALL_AREAS_OPEN, defineMap, reachableTiles } from '../map.ts'
 import { LAKE_FLOORS, OBJ_HP, isLiftFloor, objKindsAt, type ObjKind } from './data.ts'
-import { genFloor, rollExit } from './gen.ts'
+import { EXIT_BASE, EXIT_LEFT_K, genFloor, rollExit } from './gen.ts'
 import { mineMapOf, TEMPLATES } from './floors.ts'
 import type { MineFloor } from './state.ts'
 
@@ -164,13 +164,15 @@ describe('rollExit', () => {
     }
   })
 
-  it('숨은 칸이 아니면 확률: rng가 크면 null, 0이면 나온다. 마지막 물체면 반드시 나온다', () => {
+  it('숨은 칸이 아니면 확률: rng가 크면 null, 0이면 나온다. 마지막 물체면 EXIT_BASE + EXIT_LEFT_K', () => {
     const mf = genFloor(3, mulberry32(77))
     const i = mf.objs.findIndex(([tx, ty]) => tx !== mf.hidden![0] || ty !== mf.hidden![1])
     expect(rollExit(mf, at(mf, i), () => 0.999)).toBeNull()
     expect(rollExit(mf, at(mf, i), () => 0)).not.toBeNull()
     const last: MineFloor = { ...mf, objs: [mf.objs[i]], hidden: null }
-    expect(rollExit(last, at(mf, i), () => 0.98)).not.toBeNull()
+    const pLast = Math.min(1, EXIT_BASE + EXIT_LEFT_K)
+    expect(rollExit(last, at(mf, i), () => pLast - 0.01)).not.toBeNull()
+    if (pLast < 1) expect(rollExit(last, at(mf, i), () => pLast + 0.01)).toBeNull()
   })
 
   it('구멍은 2~4층, 곡괭이 구간 끝(10·25·40)을 넘지 않고, 줄여서 1층이면 사다리. 10층에서는 사다리 to 11', () => {

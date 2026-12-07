@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { newIsle, type IsleState } from '../logic.ts'
 import { MAT_CAP, type Mats } from '../isleEcon.ts'
-import { BOMB_CAP, ENERGY_DAY, GEMS, GEM_CAP, energyMax } from './data.ts'
+import { BOMB_CAP, BOMB_COST, ENERGY_DAY, GEMS, GEM_AMETHYST_TO, GEM_CAP, YIELDS, energyMax } from './data.ts'
 import { ENERGY_UNSET_AT, bomb, craftBomb, down, energyAt, enter, gemsQuote, hit, leave, mineView, sellGems, settleEnergy } from './actions.ts'
 import { newMine, type MineFloor, type MineObj, type MineState } from './state.ts'
 
@@ -117,7 +117,7 @@ describe('hit', () => {
     expect(hit(m, isle(2, { iron: MAT_CAP - 1 }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0)).toEqual({ error: 'mats_full' })
     // 깨지지 않는 곡괭이질은 가방과 무관
     expect(ok(hit(m, isle(1, { iron: MAT_CAP }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0)).result).toMatchObject({ broke: false })
-    const g = at({ gems: { ruby: GEM_CAP } }, room([[3, 3, 'gem', 3], ...FILL], { floor: 20 }))
+    const g = at({ gems: { ruby: GEM_CAP } }, room([[3, 3, 'gem', 3], ...FILL], { floor: GEM_AMETHYST_TO + 1 }))
     for (const v of [0, 0.5, 0.99]) expect(hit(g, isle(3), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => v)).toEqual({ error: 'gems_full' })
     const ok1 = ok(hit({ ...g, gems: { ruby: GEM_CAP - 1 } }, isle(3), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
     expect(ok1.result.got).toEqual({ gem: 'ruby' })
@@ -142,8 +142,10 @@ describe('bomb', () => {
     expect(r.mine.here!.objs).toEqual([[1, 1, 'rock', 1], [5, 5, 'iron', 2]])
     expect(r.mine.bombs).toBe(1)
     expect(r.mine.energy).toBe(m.energy)
-    expect(r.result).toEqual({ broke: 5, got: { mats: { iron: 2, crystal: 2, goldOre: 2 }, gems: {} }, lost: false, exit: null })
-    expect(r.isle.mats).toEqual(mats({ iron: 2, crystal: 2, goldOre: 2 }))
+    // 3층(1구간), rng 0.99: 돌바위는 확률에 걸려 없음, 나머지는 그 구간 최대
+    const got = { iron: YIELDS[1].iron.max, crystal: YIELDS[1].crystal.max, goldOre: YIELDS[1].goldOre.max }
+    expect(r.result).toEqual({ broke: 5, got: { mats: got, gems: {} }, lost: false, exit: null })
+    expect(r.isle.mats).toEqual(mats(got))
     // 발밑에 놓아도 된다(대상 = 서 있는 칸)
     expect(ok(bomb(m, isle(1), { tx: 3, ty: 4, at: { tx: 3, ty: 4 } }, () => 0.99)).result.broke).toBe(3)
   })
@@ -170,11 +172,12 @@ describe('bomb', () => {
 })
 
 describe('craftBomb', () => {
-  it('폭탄 n개 = 돌 5n·철 n, 상한 99', () => {
-    const r = ok(craftBomb(newMine(NOW), isle(1, { stone: 12, iron: 3 }), 2))
+  it('폭탄 n개 = BOMB_COST × n, 상한 99', () => {
+    const r = ok(craftBomb(newMine(NOW), isle(1, { stone: 2 * BOMB_COST.stone + 2, iron: 2 * BOMB_COST.iron + 1 }), 2))
     expect(r.mine.bombs).toBe(2)
     expect(r.isle.mats).toEqual(mats({ stone: 2, iron: 1 }))
-    expect(craftBomb(newMine(NOW), isle(1, { stone: 9, iron: 9 }), 2)).toEqual({ error: 'not_enough_mats' })
+    expect(craftBomb(newMine(NOW), isle(1, { stone: 2 * BOMB_COST.stone - 1, iron: 99 }), 2)).toEqual({ error: 'not_enough_mats' })
+    expect(craftBomb(newMine(NOW), isle(1, { stone: 99, iron: 2 * BOMB_COST.iron - 1 }), 2)).toEqual({ error: 'not_enough_mats' })
     expect(craftBomb({ ...newMine(NOW), bombs: BOMB_CAP - 1 }, isle(1, { stone: 99, iron: 99 }), 2)).toEqual({ error: 'bombs_full' })
     for (const n of [0, -1, 1.5, 100, '2', null]) expect(craftBomb(newMine(NOW), isle(1, { stone: 999, iron: 999 }), n)).toEqual({ error: 'bad_action' })
   })

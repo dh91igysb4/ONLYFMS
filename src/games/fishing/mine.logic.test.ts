@@ -10,7 +10,7 @@ import { DEFAULT_AREAS } from './data.ts'
 import { econInvest } from './invest.ts'
 import { logic, newIsle, type State, type View } from './logic.ts'
 import { MAT_CAP, type Mats } from './isleEcon.ts'
-import { ENERGY_DAY, type GemId } from './mine/data.ts'
+import { BOMB_COST, ENERGY_DAY, type GemId } from './mine/data.ts'
 import { ENERGY_UNSET_AT, type MineView } from './mine/actions.ts'
 import { newMine, type MineFloor, type MineObj } from './mine/state.ts'
 
@@ -160,11 +160,12 @@ describe('폐광 탐험 행동(v42)', () => {
     expect(r.result).toMatchObject({ broke: 3, lost: false })
     expect(apply(r.state, { type: 'mineBomb', tx: 3, ty: 3, at: { tx: 3, ty: 4 } })).toEqual({ error: 'no_bombs' })
   })
-  it('mineCraftBomb: 돌 5·철 1씩, 재료 부족, 99개 상한', () => {
-    const r = apply(mined({ mats: { stone: 10, iron: 2 } }), { type: 'mineCraftBomb', n: 2 })
+  it('mineCraftBomb: BOMB_COST씩, 재료 부족, 99개 상한', () => {
+    const two = { stone: 2 * BOMB_COST.stone, iron: 2 * BOMB_COST.iron }
+    const r = apply(mined({ mats: two }), { type: 'mineCraftBomb', n: 2 })
     expect(r.state.isle.mats).toEqual(mats())
     expect(r.state.mine.bombs).toBe(2)
-    expect(apply(mined({ mats: { stone: 9, iron: 2 } }), { type: 'mineCraftBomb', n: 2 })).toEqual({ error: 'not_enough_mats' })
+    expect(apply(mined({ mats: { ...two, stone: two.stone - 1 } }), { type: 'mineCraftBomb', n: 2 })).toEqual({ error: 'not_enough_mats' })
     expect(apply(mined({ bombs: 98, mats: { stone: 99, iron: 99 } }), { type: 'mineCraftBomb', n: 2 })).toEqual({ error: 'bombs_full' })
     expect(apply(save({ areas: [...DEFAULT_AREAS, 'cave'], mats: { stone: 10, iron: 2 } }), { type: 'mineCraftBomb', n: 2 })).toEqual({ error: 'no_mine' })
   })
