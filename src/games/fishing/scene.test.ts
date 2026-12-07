@@ -8,7 +8,8 @@ import { DEFAULT_AREAS, type AreaId } from './data.ts'
 import { STATUE_TILE, VAULT_FRONT, VAULT_TILES, VILLAGE } from './maps/village.ts'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { CAVE } from './maps/cave.ts'
-import { floorRocks, mineMap } from './mine/floors.ts'
+import { mineMapOf, type FloorView } from './mine/floors.ts'
+import { genFloor } from './mine/gen.ts'
 import { HALL } from './maps/hall.ts'
 import { cameraFor, type Player } from './walk.ts'
 import type { Conditions } from './clock.ts'
@@ -1766,40 +1767,58 @@ describe('광산 그림', () => {
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
   })
-  const drawMap = (map: typeof VILLAGE, extra: Partial<WorldScene> = {}) => {
+  const drawCalls = (map: typeof VILLAGE, extra: Partial<WorldScene> = {}) => {
     const ctx = new RecordingCtx()
     const big = { w: 60 * TILE, h: 60 * TILE }
     const p: Player = { pos: { x: 8 * TILE, y: 8 * TILE }, facing: 'down', moving: false, walkMs: 0 }
     drawWorld(asCtx(ctx), { ...scene('idle', p, big, extra), map, camera: { x: 0, y: 0 } }, big)
-    return new Set(ctx.sprites.map((s) => s.name))
+    return ctx.sprites
   }
+  const drawMap = (map: typeof VILLAGE, extra: Partial<WorldScene> = {}) => new Set(drawCalls(map, extra).map((s) => s.name))
   test('바위·고정물·수정 등 그림이 모두 있다', () => {
     for (const s of Object.values(ROCK_SPRITE)) expect(SPRITES[s]).toBeDefined()
     for (const s of ['mine-ladder-down', 'mine-ladder-up', 'mine-lift', 'mine-door-broken', 'mine-door-open', 'deco-crystalLamp', 'deco-memorialLamp']) expect(SPRITES[s], s).toBeDefined()
   })
-  test('12층·10층(호수 층)·15층이 오류 없이 그려지고 사다리를 덧그린다', () => {
-    for (const f of [12, 10, 15]) {
-      const names = drawMap(mineMap(f))
-      expect(names.has('mine-ladder-up'), `${f}`).toBe(true)
-      expect(names.has('mine-ladder-down'), `${f}`).toBe(f < 15)
+  // 서버가 만드는 층과 같은 생성기로 만든 층(시드 고정). withExit이면 가운데 물체 자리에 나온 사다리
+  const floorOf = (f: number, seed = f, withExit = false): FloorView => {
+    let st = seed * 7919 + 13
+    const mf = genFloor(f, () => ((st = (Math.imul(st, 1103515245) + 12345) >>> 0) / 4294967296))
+    if (!withExit) return mf
+    const [tx, ty] = mf.objs[mf.objs.length >> 1]
+    return { ...mf, objs: mf.objs.filter(([x, y]) => x !== tx || y !== ty), exit: { tx, ty, kind: 'ladder', to: f + 1 } }
+  }
+  const mineOf = (f: number, seed = f, withExit = false) => mineMapOf(floorOf(f, seed, withExit))
+  test('12층·10층(호수 층)·40층이 오류 없이 그려지고 올라가는 사다리를 덧그린다, 나온 사다리가 있으면 내려가는 사다리도', () => {
+    for (const f of [12, 10, 40]) {
+      expect(drawMap(mineOf(f)).has('mine-ladder-up'), `${f}`).toBe(true)
+      expect(drawMap(mineOf(f)).has('mine-ladder-down'), `${f}`).toBe(false)
     }
+    const fv = floorOf(12, 12, true)
+    const calls = drawCalls(mineMapOf(fv))
+    const at = calls.filter((c) => c.x === fv.exit!.tx * TILE && c.y === fv.exit!.ty * TILE).map((c) => c.name)
+    expect(at).toContain('mine-ladder-down')
+    // 나온 사다리 칸에는 바위 그림을 그리지 않는다(틀의 장식 바위 'o'는 그대로 바위 그림)
+    expect(at).not.toContain('tile-rock')
+    expect(calls.some((c) => c.name === 'tile-rock')).toBe(fv.rows.some((r) => r.includes('o')))
   })
-  test('광산 바위는 종류별 그림으로 그려진다(12층: 수정·금광석·보석 포함)', () => {
-    const map = mineMap(12)
+  test('광산 물체는 종류별 그림으로 그려진다(30층: 수정·금광석·보석 포함)', () => {
+    const map = mineOf(30)
     const kinds = new Set(map.nodes.map((n) => n.kind))
+    for (const kd of ['crystal', 'goldOre', 'iron', 'rock']) expect(kinds.has(kd as never), kd).toBe(true)
     const names = drawMap(map)
     for (const kd of kinds) expect(names.has(ROCK_SPRITE[kd as keyof typeof ROCK_SPRITE]), kd).toBe(true)
   })
   test('엘리베이터는 5의 배수 층에만', () => {
-    expect(drawMap(mineMap(5)).has('mine-lift')).toBe(true)
-    expect(drawMap(mineMap(6)).has('mine-lift')).toBe(false)
+    expect(drawMap(mineOf(5)).has('mine-lift')).toBe(true)
+    expect(drawMap(mineOf(6)).has('mine-lift')).toBe(false)
   })
+  const SAMPLE = [1, 4, 5, 9, 10, 12, 17, 25, 26, 33, 40]
   test('폐광 층은 동굴 그림 대신 폐광 바닥·벽과 장식으로 그린다(동굴은 그대로)', () => {
     for (const s2 of ['mine-floor', 'mine-floor-alt', 'mine-wall', 'mine-beam', 'mine-rail', 'mine-rail-broken', 'mine-rubble', 'mine-cart', 'mine-lantern']) {
       expect([SPRITES[s2]?.w, SPRITES[s2]?.h], s2).toEqual([16, 16])
     }
     const all = new Set<string>()
-    for (let f = 1; f <= 15; f++) for (const n of drawMap(mineMap(f))) all.add(n)
+    for (const f of SAMPLE) for (const n of drawMap(mineOf(f))) all.add(n)
     expect(all.has('tile-cave-floor')).toBe(false)
     expect(all.has('tile-cave-wall')).toBe(false)
     for (const n of ['mine-floor', 'mine-wall', 'mine-beam', 'mine-rail']) expect(all.has(n), n).toBe(true)
@@ -1808,8 +1827,8 @@ describe('광산 그림', () => {
     expect(cave.has('mine-wall')).toBe(false)
   })
   test('폐광 큰 장식은 바닥 칸 바로 위 벽 칸에만, 사다리·엘리베이터 자리는 피한다', () => {
-    for (let f = 1; f <= 15; f++) {
-      const map = mineMap(f)
+    for (const f of SAMPLE) {
+      const map = mineOf(f, f, true)
       const targets = map.fixtures.filter((x) => x.act.kind === 'ladder' || x.act.kind === 'mineLift').map((x) => {
         const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[x.front.facing]
         return `${x.front.tx + d[0]},${x.front.ty + d[1]}`
@@ -1822,18 +1841,19 @@ describe('광산 그림', () => {
       }
     }
   })
-  test('장식은 그날 캔 바위와 상관없이 같다', () => {
-    for (const f of [1, 12, 15]) {
-      const fresh = mineMap(f)
-      const dug = mineMap(f, floorRocks(f).map((r) => r.id))
+  test('장식은 물체·나온 사다리와 상관없이 같다', () => {
+    for (const f of [1, 12, 40]) {
+      const full = floorOf(f, f, true)
+      const fresh = mineMapOf(full)
+      const bare = mineMapOf({ ...full, objs: [], exit: null })
       for (let y = 0; y < fresh.h; y++) for (let x = 0; x < fresh.w; x++) {
-        if (tileAt(fresh, x, y) === 'cave-wall') expect(mineWallDecor(dug, x, y), `${f}:${x},${y}`).toBe(mineWallDecor(fresh, x, y))
-        if (tileAt(fresh, x, y) === 'cave-floor') expect(mineFloorDecor(dug, x, y), `${f}:${x},${y}`).toBe(mineFloorDecor(fresh, x, y))
+        if (tileAt(fresh, x, y) === 'cave-wall') expect(mineWallDecor(bare, x, y), `${f}:${x},${y}`).toBe(mineWallDecor(fresh, x, y))
+        if (tileAt(bare, x, y) === 'cave-floor') expect(mineFloorDecor(bare, x, y), `${f}:${x},${y}`).toBe(mineFloorDecor(fresh, x, y))
       }
     }
   })
   test('레일은 레일 줄의 바닥 칸에만 깔린다', () => {
-    const map = mineMap(1)
+    const map = mineOf(1)
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
       const d = tileAt(map, x, y) === 'cave-floor' ? mineFloorDecor(map, x, y) : null
       if (d === 'mine-rail' || d === 'mine-rail-broken') expect(y % 7).toBe(3)

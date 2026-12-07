@@ -142,8 +142,8 @@ export type Teleporter = { tiles: Rect; front: TileFacing }
 
 /** 명예의 전당 액자 칸: 이 게임 기록 하나(record) 또는 사이트 게시판 순번(site) */
 export type FameSlot = { group: 'record'; key: string } | { group: 'site'; index: number }
-/** 자원 칸: 숲 벌목 나무(도끼 → 나무, chop.ts), 폐광 바위(곡괭이 → 돌·철·수정·금광석·보석, mine/data.ts RockKind) */
-export type NodeKind = 'tree' | 'rock' | 'iron' | 'crystal' | 'goldOre' | 'gem'
+/** 자원 칸: 숲 벌목 나무(도끼 → 나무, chop.ts), 폐광 물체(곡괭이 → 돌·철·수정·금광석·보석, 잡초는 없음, mine/data.ts ObjKind) */
+export type NodeKind = 'tree' | 'rock' | 'hard' | 'iron' | 'crystal' | 'goldOre' | 'gem' | 'weed'
 export type MapNode = { id: string; tx: number; ty: number; kind: NodeKind }
 /** 칸 위 물건 그림. id는 상호작용에 돌려줄 값(가구 id) */
 export type MapProp = { tx: number; ty: number; sprite: string; id?: string }
@@ -163,9 +163,9 @@ export type FixtureAct =
   | { kind: 'gallery' }
   // 내 농장(maps/farm.ts): 이랑 bed-0..2, 시설 자리 site-<시설 id>, 창고 storage. 무엇을 열지는 화면이 농장 상태로 정한다
   | { kind: 'farm'; id: string }
-  // 광산(mine/floors.ts): 동굴의 갱도 입구, 층의 위·아래 사다리, 엘리베이터(층 고르기). 어디로 갈지는 화면이 정한다
+  // 광산(mine/floors.ts): 동굴의 갱도 입구, 층의 올라가는 사다리(입구로 나가기)·나온 사다리/구멍(hole), 엘리베이터(층 고르기). 어디로 갈지는 화면이 정한다
   | { kind: 'mineDoor' }
-  | { kind: 'ladder'; dir: 'up' | 'down' }
+  | { kind: 'ladder'; dir: 'up' | 'down'; hole?: boolean }
   | { kind: 'mineLift' }
   // 마을 등대(maps/village.ts VAULT_FRONT): 마을 금고 패널. 금고 값·기부는 플랫폼 RPC, 여는 자리만 게임이 정한다
   | { kind: 'vault' }

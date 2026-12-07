@@ -25,7 +25,8 @@ import { feetBlocked } from '../walk.ts'
 import { MAPS, mapFor } from './index.ts'
 import { CAVE } from './cave.ts'
 import { STATUE_TILE, VAULT_FRONT, VAULT_TILES } from './village.ts'
-import { mineMap } from '../mine/floors.ts'
+import { mineMapOf } from '../mine/floors.ts'
+import { genFloor } from '../mine/gen.ts'
 import { MINE_DOOR_FRONT } from '../mine/nav.ts'
 import { teleportFee } from '../teleport.ts'
 import { ISLE_FARM_DOCK, isleMap } from '../isle.ts'
@@ -792,10 +793,11 @@ describe('동굴 갱도 입구', () => {
     expect(interactionAt(CAVE, center(door.front.tx, door.front.ty), door.front.facing, ALL_AREAS_OPEN)).toMatchObject({ kind: 'mineDoor' })
     for (const [dx, dy] of [[0, -1], [1, -1], [0, -2], [1, -2]]) expect(isWalkable(CAVE, door.front.tx + dx, door.front.ty + dy, ALL_AREAS_OPEN)).toBe(false)
   })
-  it('mapFor mine', () => {
-    expect(mapFor('mine', null, 7)).toBe(mineMap(7))
-    expect(mapFor('mine')).toBe(mineMap(1))
-    expect(mapFor('mine', null, 7, ['f7r0'])).toBe(mineMap(7, ['f7r0']))
+  it('mapFor mine: 서버가 만든 층이 있을 때만 그 층 맵', () => {
+    let s = 7
+    const fv = genFloor(7, () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296))
+    expect(mapFor('mine', null, fv)).toBe(mineMapOf(fv))
+    expect(mapFor('mine')).toBeNull()
   })
 })
 

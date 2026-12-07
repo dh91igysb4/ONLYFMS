@@ -7,7 +7,8 @@ import { isleArrival, isleMap } from './isle.ts'
 import { homeArrival, homeMap } from './home.ts'
 import { ISLE_ZONES, HOUSE_MAX } from './isleEcon.ts'
 import { shoreClassAt, shoreField } from './shore.ts'
-import { mineMap } from './mine/floors.ts'
+import { mineMapOf } from './mine/floors.ts'
+import { genFloor } from './mine/gen.ts'
 import { feetBlocked, pointBlocked, stepWalk } from './walk.ts'
 
 const LOW: MapDynamic = { tide: 'low', holes: new Set() }
@@ -36,10 +37,17 @@ for (const layout of ['crescent', 'twin'] as const) {
   }
 }
 
-// 광산 30층(층마다 틀·바위가 다르다). 고정물 앞(사다리·엘리베이터)에도 설 수 있어야 한다
-for (let f = 1; f <= 30; f++) {
-  const map = mineMap(f)
-  cases.push({ name: `mine-${f}`, map, extra: map.fixtures.map((x) => x.front) })
+// 폐광: 만든 층 24개(호수 층 포함, 틀은 rng)와 나온 사다리. 고정물 앞(사다리·엘리베이터)에도 설 수 있어야 한다
+{
+  let s = 11
+  const rng = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296)
+  for (let i = 0; i < 24; i++) {
+    const f = i < 3 ? [10, 25, 40][i] : 1 + ((i * 7) % 39)
+    const mf = genFloor(f, rng)
+    const [tx, ty] = mf.objs[mf.objs.length >> 1]
+    const map = mineMapOf({ ...mf, objs: mf.objs.filter(([x, y]) => x !== tx || y !== ty), exit: { tx, ty, kind: 'ladder', to: f + 1 } })
+    cases.push({ name: `mine-${f}-t${mf.tpl}`, map, extra: map.fixtures.map((x) => x.front) })
+  }
 }
 
 const dyns = (m: MapDef) => (m.tidal ? [HIGH, LOW] : [HIGH])

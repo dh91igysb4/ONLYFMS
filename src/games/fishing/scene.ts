@@ -8,7 +8,7 @@ import { STATUE_TILE, VAULT_TILES } from './maps/village.ts'
 import { LIGHTHOUSE_STAGES, PLINTH_TOP } from './lighthouseArt.ts'
 import { HALL2_GALLERY_RIGHT, HALL2_PEDESTALS, HALL2_THEME_FLOOR, HALL2_WINGS } from './maps/hall2.ts'
 import type { FacilityId } from './facility.ts'
-import type { RockKind } from './mine/data.ts'
+import type { ObjKind } from './mine/data.ts'
 import { animalPos, animalSprite, cropSprite, type FarmMachine, type FarmScene } from './farmArt.ts'
 import { THEME_LOOK, themeLook, type Gallery, type ThemeId } from './gallery.ts'
 import { effectiveBarSize, surgePhase, type Bar, type BarParams } from './minigame.ts'
@@ -89,8 +89,8 @@ export function LIGHTHOUSE_SPRITE(stage: number): string {
   return `lighthouse-${s}`
 }
 
-/** 바위 칸 종류별 그림(내 섬 자원 바위·광산 바위 공용) */
-export const ROCK_SPRITE: Readonly<Record<RockKind, string>> = { rock: 'node-stone', iron: 'node-iron', crystal: 'node-crystal', goldOre: 'node-gold', gem: 'node-gem' }
+/** 바위 칸 종류별 그림(폐광 물체). 단단한 바위·잡초는 그림이 생길 때까지(작업 6) 돌바위 그림 */
+export const ROCK_SPRITE: Readonly<Record<ObjKind, string>> = { rock: 'node-stone', hard: 'node-stone', iron: 'node-iron', crystal: 'node-crystal', goldOre: 'node-gold', gem: 'node-gem', weed: 'node-stone' }
 
 const FIXTURE_STEP: Readonly<Record<Facing, { dx: number; dy: number }>> = { up: { dx: 0, dy: -1 }, down: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 }, right: { dx: 1, dy: 0 } }
 
@@ -108,6 +108,15 @@ function drawMineFixtures(ctx: CanvasRenderingContext2D, s: WorldScene): void {
     const name = k === 'mineLift' ? 'mine-lift' : f.act.kind === 'ladder' && f.act.dir === 'up' ? 'mine-ladder-up' : 'mine-ladder-down'
     drawSprite(ctx, name, (tx + dx) * TILE, (ty + dy) * TILE, 1)
   }
+}
+
+/** 폐광 층에서 내려가는 사다리·구멍 고정물이 바라보는 칸인가(나온 출구 칸) */
+function isMineExitTile(map: MapDef, tx: number, ty: number): boolean {
+  return map.fixtures.some((f) => {
+    if (f.act.kind !== 'ladder' || f.act.dir !== 'down') return false
+    const { dx, dy } = FIXTURE_STEP[f.front.facing]
+    return f.front.tx + dx === tx && f.front.ty + dy === ty
+  })
 }
 
 /** 같은 지역 친구 한 명. pos는 발 중앙(월드 픽셀) */
@@ -680,7 +689,9 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   } else if (kind === 'rock') {
     // 내 섬 자원 바위: 밝은 채석 바위·짙은 철광 바위(일반 바위 그림 대신)
     const node = nodeAt(g.map, tx, ty)
-    if (node) drawSprite(ctx, ROCK_SPRITE[node.kind as RockKind] ?? 'node-stone', x, y, 1)
+    if (node) drawSprite(ctx, ROCK_SPRITE[node.kind as ObjKind] ?? 'node-stone', x, y, 1)
+    // 폐광의 나온 사다리·구멍 칸(못 걷는 'o' 칸): 바닥만 그리고 사다리는 drawMineFixtures가 덧그린다
+    else if (g.map.id === 'mine' && isMineExitTile(g.map, tx, ty)) { /* 바닥만 */ }
     else if (ground === 'water') drawSprite(ctx, 'rock', x + 1, y + 4, 1)
     else drawSprite(ctx, ground === 'snow' ? 'tile-rock-snow' : 'tile-rock', x, y, 1)
   } else if (kind === 'bench') drawSprite(ctx, 'workbench', x, y, 1)

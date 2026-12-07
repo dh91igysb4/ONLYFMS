@@ -1,111 +1,115 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_AREAS_OPEN, defineMap, isWalkable, reachableTiles } from '../map.ts'
-import { MINE_FLOORS, isLiftFloor, rockCount, rockMix, type RockKind } from './data.ts'
-import { floorRocks, mineMap, templateOf, TEMPLATES } from './floors.ts'
+import { ALL_AREAS_OPEN, defineMap, interactionAt, isWalkable, reachableTiles, TILE, type Facing } from '../map.ts'
+import { mapFor } from '../maps/index.ts'
+import { genFloor } from './gen.ts'
+import { mineMapOf, TEMPLATES, type FloorView } from './floors.ts'
 
-const FLOORS = Array.from({ length: MINE_FLOORS }, (_, i) => i + 1)
+let seed = 1
+/** 시험용 난수(선형 합동), [0,1) */
+const rngOf = (s: number) => () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296)
+const view = (f: number): FloorView => genFloor(f, rngOf(seed++ * 7919 + f))
 type T = { tx: number; ty: number }
 const key = (t: T) => `${t.tx},${t.ty}`
-const neighbors = (t: T): T[] => [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([dx, dy]) => ({ tx: t.tx + dx, ty: t.ty + dy }))
+const D4: readonly (readonly [number, number, Facing])[] = [[0, 1, 'up'], [0, -1, 'down'], [1, 0, 'left'], [-1, 0, 'right']]
+const center = (t: T) => ({ x: t.tx * TILE + TILE / 2, y: t.ty * TILE + TILE / 2 })
 
-describe('광산 층', () => {
-  it('바위 개수 8~14, 같은 층은 늘 같은 배치, id는 전 층에서 유일, 층 밖은 빈 배열', () => {
-    for (const f of [0, 16, 30, 2.5]) expect(floorRocks(f)).toEqual([])
-    const ids = new Set<string>()
-    for (const f of FLOORS) {
-      const r = floorRocks(f)
-      expect(r.length).toBe(rockCount(f))
-      expect(r.length).toBeGreaterThanOrEqual(8)
-      expect(r.length).toBeLessThanOrEqual(14)
-      expect(floorRocks(f)).toEqual(r)
-      for (const x of r) {
-        expect(x.id).toMatch(new RegExp(`^f${f}r\\d+$`))
-        ids.add(x.id)
-      }
-    }
-    expect(ids.size).toBe(FLOORS.reduce((a, f) => a + rockCount(f), 0))
-  })
-
-  it('층마다 바위 종류 수가 rockMix와 같고, 나오는 층 범위를 지킨다', () => {
-    for (const f of FLOORS) {
-      const kinds = floorRocks(f).map((r) => r.kind)
-      const n = (k: RockKind) => kinds.filter((x) => x === k).length
-      expect({ rock: n('rock'), iron: n('iron'), gem: n('gem'), crystal: n('crystal'), goldOre: n('goldOre') }).toEqual(rockMix(f))
-      if (f < 3) expect(n('gem')).toBe(0)
-      if (f < 6) expect(n('crystal')).toBe(0)
-      if (f < 11) expect(n('goldOre')).toBe(0)
-    }
-  })
-
-  it('모든 층에서 스폰(위 사다리 앞)으로부터 모든 바위 옆 칸·아래 사다리·엘리베이터 앞에 걸어서 닿는다', () => {
-    for (const f of FLOORS) {
-      const map = mineMap(f)
-      const t = templateOf(f)
-      const reach = reachableTiles(map, [t.up], ALL_AREAS_OPEN)
-      for (const r of floorRocks(f)) expect(neighbors(r).some((n) => reach.has(key(n))), `${f} ${r.id}`).toBe(true)
-      if (f < MINE_FLOORS) expect(reach.has(key(t.down)), `${f} down`).toBe(true)
-      if (isLiftFloor(f)) expect(reach.has(key(t.lift)), `${f} lift`).toBe(true)
-    }
-  })
-
-  it('틀마다 후보 칸 18곳 이상, 바닥이고 고정물 앞과 겹치지 않으며 후보를 모두 바위로 채워도 다 닿는다', () => {
+describe('층 틀', () => {
+  it('틀 7개(일반 6 + 호수), 크기 28~40 × 20~30, 바닥 칸이 위 사다리 앞에서 모두 이어진다', () => {
     expect(TEMPLATES.length).toBe(7)
+    expect(TEMPLATES.map((t) => t.lake)).toEqual([false, false, false, false, false, false, true])
     TEMPLATES.forEach((t, i) => {
       expect(t.rows[0].length, `틀 ${i} 가로`).toBeGreaterThanOrEqual(28)
       expect(t.rows[0].length, `틀 ${i} 가로`).toBeLessThanOrEqual(40)
       expect(t.rows.length, `틀 ${i} 세로`).toBeGreaterThanOrEqual(20)
       expect(t.rows.length, `틀 ${i} 세로`).toBeLessThanOrEqual(30)
-      expect(t.rockSpots.length, `틀 ${i}`).toBeGreaterThanOrEqual(18)
-      const spots = new Set(t.rockSpots.map(key))
-      expect(spots.size).toBe(t.rockSpots.length)
-      for (const fx of [t.up, t.down, t.lift]) expect(spots.has(key(fx)), `틀 ${i} 고정물 앞`).toBe(false)
-      for (const s of t.rockSpots) expect(t.rows[s.ty][s.tx], `틀 ${i} ${key(s)}`).toBe('_')
-      const full = t.rows.map((row, y) => [...row].map((ch, x) => (spots.has(`${x},${y}`) ? 'o' : ch)).join(''))
-      const map = defineMap('mine', full, { indoor: true })
-      const reach = reachableTiles(map, [t.up], ALL_AREAS_OPEN)
-      for (const s of t.rockSpots) expect(neighbors(s).some((n) => reach.has(key(n))), `틀 ${i} ${key(s)}`).toBe(true)
-      expect(reach.has(key(t.down)), `틀 ${i} down`).toBe(true)
+      const reach = reachableTiles(defineMap('mine', t.rows, { indoor: true }), [t.up], ALL_AREAS_OPEN)
+      t.rows.forEach((r, ty) => [...r].forEach((ch, tx) => { if (ch === '_') expect(reach.has(`${tx},${ty}`), `틀 ${i} ${tx},${ty}`).toBe(true) }))
       expect(reach.has(key(t.lift)), `틀 ${i} lift`).toBe(true)
     })
   })
+})
 
-  it('호수는 5·10·15층에만, 그 층 물은 기존 동굴 낚시 자리로', () => {
-    expect(mineMap(5).spots).toEqual({ 'cave-pool': 'cave1' })
-    expect(mineMap(10).spots).toEqual({ crystal: 'cave2' })
-    expect(mineMap(15).spots).toEqual({ lava: 'cave3' })
-    expect(mineMap(10).rows.join('')).toContain('q')
-    expect(mineMap(10).rows.join('')).not.toContain('u')
-    expect(mineMap(15).rows.join('')).toContain('L')
-    for (const f of FLOORS.filter((x) => ![5, 10, 15].includes(x))) {
-      expect(mineMap(f).spots).toEqual({})
-      expect(templateOf(f).lake).toBe(false)
+describe('mineMapOf', () => {
+  it('광산 실내 맵, 세계 지도에 없다. nodes 수 = objs 수(id "tx,ty", kind = 물체 종류), 물체 칸은 못 걷는다', () => {
+    for (const f of [1, 7, 12, 30]) {
+      const fv = view(f)
+      const m = mineMapOf(fv)
+      expect(m.id).toBe('mine')
+      expect(m.indoor).toBe(true)
+      expect(m.onWorldMap).toBe(false)
+      expect(m.nodes.length).toBe(fv.objs.length)
+      for (const [tx, ty, kind] of fv.objs) {
+        expect(m.nodes).toContainEqual({ id: `${tx},${ty}`, tx, ty, kind })
+        expect(isWalkable(m, tx, ty, ALL_AREAS_OPEN)).toBe(false)
+      }
+      // 물체 없는 바닥은 걷는다
+      expect(isWalkable(m, fv.up.tx, fv.up.ty, ALL_AREAS_OPEN)).toBe(true)
     }
   })
 
-  it('틀 7개를 모두 쓰고 15층은 아래 사다리가 없다, 엘리베이터는 5·10·15층', () => {
-    expect(new Set(FLOORS.map((f) => templateOf(f))).size).toBe(7)
-    const kinds = (f: number) => mineMap(f).fixtures.map((x) => x.act)
-    expect(kinds(15)).not.toContainEqual({ kind: 'ladder', dir: 'down' })
-    expect(kinds(14)).toContainEqual({ kind: 'ladder', dir: 'down' })
-    expect(FLOORS.filter(isLiftFloor)).toEqual([5, 10, 15])
-    expect(kinds(1)).toContainEqual({ kind: 'ladder', dir: 'up' })
-    expect(kinds(5)).toContainEqual({ kind: 'mineLift' })
-    expect(kinds(6)).not.toContainEqual({ kind: 'mineLift' })
+  it('물체를 깨면(objs에서 빠지면) 그 칸은 걷는다', () => {
+    const fv = view(3)
+    const [tx, ty] = fv.objs[0]
+    const m = mineMapOf({ ...fv, objs: fv.objs.slice(1) })
+    expect(isWalkable(m, tx, ty, ALL_AREAS_OPEN)).toBe(true)
+    expect(m.nodes.some((n) => n.id === `${tx},${ty}`)).toBe(false)
   })
 
-  it('맵은 광산 실내이고 세계 지도에 없다, 바위는 nodes', () => {
-    const m = mineMap(7)
-    expect(m.id).toBe('mine')
-    expect(m.indoor).toBe(true)
-    expect(m.onWorldMap).toBe(false)
-    expect(m.nodes.map((n) => n.id)).toEqual(floorRocks(7).map((r) => r.id))
-    for (const r of floorRocks(7)) expect(isWalkable(m, r.tx, r.ty, ALL_AREAS_OPEN)).toBe(false)
+  it('올라가는 사다리는 up 앞 고정물, 엘리베이터 층만 mineLift', () => {
+    for (const f of [1, 4, 5, 6, 10, 35, 40]) {
+      const fv = view(f)
+      const m = mineMapOf(fv)
+      expect(m.fixtures).toContainEqual({ front: fv.up, act: { kind: 'ladder', dir: 'up' } })
+      const lifts = m.fixtures.filter((x) => x.act.kind === 'mineLift')
+      if (f % 5 === 0) expect(lifts).toEqual([{ front: fv.lift, act: { kind: 'mineLift' } }])
+      else expect(lifts).toEqual([])
+      expect(m.fixtures.some((x) => x.act.kind === 'ladder' && x.act.dir === 'down')).toBe(false)
+    }
   })
 
-  it('캔 바위는 맵에서 빠지고 그 칸은 걸을 수 있다', () => {
-    const [r] = floorRocks(4)
-    const map = mineMap(4, [r.id])
-    expect(map.nodes.some((n) => n.id === r.id)).toBe(false)
-    expect(isWalkable(map, r.tx, r.ty, ALL_AREAS_OPEN)).toBe(true)
+  it('exit 칸은 못 걷고, 그 칸의 걷는 4이웃마다 그 칸을 보는 down 고정물(구멍이면 hole: true)', () => {
+    for (const kind of ['ladder', 'hole'] as const) {
+      const fv = view(8)
+      // 물체 하나를 깨서 그 자리에 exit, 이웃 물체 하나는 남긴다
+      const [tx, ty] = fv.objs[Math.floor(fv.objs.length / 2)]
+      const objs = fv.objs.filter(([x, y]) => x !== tx || y !== ty)
+      const exit = { tx, ty, kind, to: kind === 'hole' ? 11 : 9 }
+      const m = mineMapOf({ ...fv, objs, exit })
+      expect(isWalkable(m, tx, ty, ALL_AREAS_OPEN)).toBe(false)
+      expect(m.nodes.some((n) => n.tx === tx && n.ty === ty)).toBe(false)
+      const downs = m.fixtures.filter((x) => x.act.kind === 'ladder' && x.act.dir === 'down')
+      const want = D4.flatMap(([dx, dy, facing]) => {
+        const n = { tx: tx + dx, ty: ty + dy }
+        return isWalkable(m, n.tx, n.ty, ALL_AREAS_OPEN) ? [{ front: { ...n, facing }, act: kind === 'hole' ? { kind: 'ladder', dir: 'down', hole: true } : { kind: 'ladder', dir: 'down' } }] : []
+      })
+      expect(downs).toEqual(want)
+      for (const d of downs) expect(interactionAt(m, center(d.front), d.front.facing, ALL_AREAS_OPEN)).toEqual(d.act)
+    }
+  })
+
+  it('물체로 둘러싸인 exit은 이웃 물체가 깨지면 그쪽에 고정물이 생긴다', () => {
+    const fv = view(2)
+    const [tx, ty] = fv.objs[0]
+    const ring: FloorView = { ...fv, objs: fv.objs.filter(([x, y]) => x !== tx || y !== ty), exit: { tx, ty, kind: 'ladder', to: 3 } }
+    const before = mineMapOf(ring).fixtures.filter((x) => x.act.kind === 'ladder' && x.act.dir === 'down').length
+    const neighbor = ring.objs.find(([x, y]) => Math.abs(x - tx) + Math.abs(y - ty) === 1)
+    if (!neighbor) return
+    const after = mineMapOf({ ...ring, objs: ring.objs.filter((o) => o !== neighbor) })
+    expect(after.fixtures.filter((x) => x.act.kind === 'ladder' && x.act.dir === 'down').length).toBe(before + 1)
+  })
+
+  it('같은 입력이면 같은 객체, 다른 입력이면 다른 맵', () => {
+    const fv = view(14)
+    const a = mineMapOf(fv)
+    expect(mineMapOf(fv)).toBe(a)
+    expect(mineMapOf({ ...fv, objs: fv.objs.map((o) => [...o] as typeof o), rows: [...fv.rows] })).toBe(a)
+    expect(mineMapOf({ ...fv, objs: fv.objs.slice(1) })).not.toBe(a)
+  })
+
+  it('mapFor: 광산은 층(FloorView)이 있어야 맵, 없으면 null', () => {
+    const fv = view(6)
+    expect(mapFor('mine', null, fv)).toBe(mineMapOf(fv))
+    expect(mapFor('mine')).toBeNull()
+    expect(mapFor('mine', null, null)).toBeNull()
   })
 })
