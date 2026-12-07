@@ -82,7 +82,7 @@ describe('신화 표시', () => {
 
 describe('신화의 힘(버프) 화면', () => {
   it('버프 없음: "신화의 힘 0/3"과 자물쇠 + "???" 셋, 이름·설명은 어디에도(alt·aria-label 포함) 없다', () => {
-    const { container } = render(<BagPanel view={makeView()} atShop={false} busy={false} onEquip={noop} onLock={noop} />)
+    const { container } = render(<BagPanel view={makeView()} atShop={false} busy={false} onEquip={noop} onLock={noop} tab="tools" />)
     const group = screen.getByRole('group', { name: '신화의 힘' })
     expect(within(group).getByText('신화의 힘 0/3')).toBeInTheDocument()
     expect(within(group).getAllByText('???')).toHaveLength(3)
@@ -91,11 +91,11 @@ describe('신화의 힘(버프) 화면', () => {
   it('옛 서버 응답(buffs 없음)도 0/3', () => {
     const v = makeView()
     delete (v as Partial<View>).buffs
-    render(<BagPanel view={v} atShop={false} busy={false} onEquip={noop} onLock={noop} />)
+    render(<BagPanel view={v} atShop={false} busy={false} onEquip={noop} onLock={noop} tab="tools" />)
     expect(screen.getByText('신화의 힘 0/3')).toBeInTheDocument()
   })
   it('용왕의 여의주가 있으면 그림·이름·설명, 나머지는 ???', () => {
-    render(<BagPanel view={makeView({ buffs: ['dragon-pearl'] })} atShop={false} busy={false} onEquip={noop} onLock={noop} />)
+    render(<BagPanel view={makeView({ buffs: ['dragon-pearl'] })} atShop={false} busy={false} onEquip={noop} onLock={noop} tab="tools" />)
     const group = screen.getByRole('group', { name: '신화의 힘' })
     expect(within(group).getByText('신화의 힘 1/3')).toBeInTheDocument()
     expect(within(group).getByText('용왕의 여의주')).toBeInTheDocument()
