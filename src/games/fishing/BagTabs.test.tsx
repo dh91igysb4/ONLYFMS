@@ -24,7 +24,7 @@ describe('BagPanel 탭', () => {
   test('탭 다섯이 보이고 처음은 물고기 탭이다', () => {
     render(<BagPanel view={makeView()} {...base} />)
     const tabs = within(screen.getByRole('tablist')).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['도구', '물고기 0/20', '재료', '농산물', '보석'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['물고기 0/20', '도구·장비', '재료', '농산물', '보석'])
     expect(screen.getByRole('tab', { name: '물고기 0/20' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText('마을회관 상점에서 팔 수 있어요')).toBeInTheDocument()
   })

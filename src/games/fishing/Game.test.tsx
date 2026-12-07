@@ -2559,7 +2559,7 @@ describe('찌 상점·장비', () => {
     await mountAtShop(old as View)
     expect(within(screen.getByRole('list', { name: '찌 목록' })).getAllByRole('listitem')).toHaveLength(5)
     cleanup()
-    render(<BagPanel view={old as View} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} />)
+    render(<BagPanel view={old as View} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} tab="tools" />)
     expect(within(screen.getByRole('group', { name: '장비' })).getAllByTestId('fish-slot')).toHaveLength(1)
   })
 
@@ -2599,19 +2599,22 @@ describe('찌 상점·장비', () => {
     expect(names).toEqual(dexOrder(SPECIES.filter((s) => s.area === 'village')).map((s) => s.name))
   })
 
-  test('가방: 장비 구역이 가방 칸보다 위, 찌를 사기 전에도 칸과 안내가 보인다', () => {
+  test('가방: 장비는 도구·장비 탭에(물고기 탭에는 물고기만), 찌를 사기 전에도 칸과 안내가 보인다', () => {
     const view = makeView({ rodTier: 2, tackles: ['cork'] })
     const { container } = render(<BagPanel view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} />)
-    const gear = screen.getByRole('group', { name: '장비' })
-    const grid = container.querySelector('.fish-bag') as Element
-    expect(gear.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(container.querySelector('.fish-bag')).not.toBeNull()
+    expect(screen.queryByRole('group', { name: '장비' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: '신화의 힘' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: '도구·장비' }))
+    expect(screen.getByRole('group', { name: '장비' })).toBeInTheDocument()
+    expect(container.querySelector('.fish-bag')).toBeNull()
     expect(screen.getByText('카본 낚싯대부터 낄 수 있어요')).toBeInTheDocument()
     cleanup()
-    render(<BagPanel view={makeView({ rodTier: 3 })} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} />)
+    render(<BagPanel view={makeView({ rodTier: 3 })} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} tab="tools" />)
     expect(screen.getByRole('group', { name: '장비' })).toBeInTheDocument()
     expect(screen.getAllByTestId('fish-slot')).toHaveLength(1)
     cleanup()
-    render(<BagPanel view={makeView({ rodTier: 2 })} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} />)
+    render(<BagPanel view={makeView({ rodTier: 2 })} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} tab="tools" />)
     expect(screen.queryByRole('group', { name: '장비' })).not.toBeInTheDocument()
   })
 
@@ -2629,6 +2632,7 @@ describe('찌 상점·장비', () => {
     await mount(view)
     route({ equip: (b) => ok({ ...view, equipped: (b as Extract<Body, { action: 'act' }>).payload.ids as never[] }) })
     fireEvent.click(screen.getByRole('button', { name: '가방' }))
+    fireEvent.click(screen.getByRole('tab', { name: '도구·장비' }))
     const gear = screen.getByRole('group', { name: '장비' })
     expect(within(gear).getAllByTestId('fish-slot')).toHaveLength(1)
     fireEvent.click(within(gear).getByRole('button', { name: '코르크 찌' }))
@@ -2642,7 +2646,7 @@ describe('찌 상점·장비', () => {
 
   test('낚시 중이면 장비 구역이 비활성이고 문구가 보인다', () => {
     const view = makeView({ rodTier: 3, tackles: ['cork'], pending: pending() })
-    render(<BagPanel view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} />)
+    render(<BagPanel view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} tab="tools" />)
     expect(screen.getByText('낚시 중에는 바꿀 수 없어요')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '코르크 찌' })).toBeDisabled()
   })
@@ -3002,6 +3006,7 @@ describe('옷장', () => {
   test('가방의 옷장 버튼으로 열면 사기는 꺼져 있고 옷 가게 위치를 알려 준다(자판기 상점 앞에서도)', async () => {
     await mount(makeView({ gold: 1_000_000 }), VENDING)
     fireEvent.click(screen.getByRole('button', { name: '가방' }))
+    fireEvent.click(screen.getByRole('tab', { name: '도구·장비' }))
     fireEvent.click(screen.getByRole('button', { name: '옷장' }))
     await flush()
     expect(screen.getByRole('heading', { name: '옷장' })).toBeInTheDocument()
