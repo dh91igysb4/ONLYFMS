@@ -10,7 +10,7 @@ import { DEFAULT_AREAS } from './data.ts'
 import { econInvest } from './invest.ts'
 import { logic, newIsle, type State, type View } from './logic.ts'
 import { MAT_CAP, type Mats } from './isleEcon.ts'
-import { BOMB_COST, ENERGY_DAY, type GemId } from './mine/data.ts'
+import { BOMB_COST, BOMB_DAILY, ENERGY_DAY, type GemId } from './mine/data.ts'
 import { ENERGY_UNSET_AT, type MineView } from './mine/actions.ts'
 import { newMine, type MineFloor, type MineObj } from './mine/state.ts'
 
@@ -160,8 +160,27 @@ describe('폐광 탐험 행동(v42)', () => {
     expect(mv(r.state).energy).toBe(7)
     expect(r.result).toMatchObject({ broke: 3, lost: false })
     expect(apply(r.state, { type: 'mineBomb', tx: 3, ty: 3, at: { tx: 3, ty: 4 } })).toEqual({ error: 'no_bombs' })
+    expect(mv(r.state).bombsLeftToday).toBe(BOMB_DAILY - 1)
     // 물체 칸에는 못 놓는다
     expect(apply(s, { type: 'mineBomb', tx: 4, ty: 3, at: { tx: 4, ty: 4 } })).toEqual({ error: 'bad_spot' })
+  })
+  it(`mineBomb: 하루 ${BOMB_DAILY}개까지, 넘으면 bombs_daily(폭탄·층·재료 그대로), 다음 날 다시`, () => {
+    const objs: MineObj[] = [[3, 2, 'iron', 2], [1, 1, 'rock', 1]]
+    const bombIt = (st: State, now = NOW) => apply({ ...st, mine: { ...st.mine!, here: room(objs) } }, { type: 'mineBomb', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { now, rng: () => 0.99 })
+    let s = mined({ bombs: BOMB_DAILY + 2, here: room(objs) })
+    for (let i = 0; i < BOMB_DAILY; i++) s = bombIt(s).state
+    expect(mv(s).bombsLeftToday).toBe(0)
+    const before = { ...s, mine: { ...s.mine!, here: room(objs) } }
+    const mats0 = before.isle!.mats
+    expect(bombIt(before)).toEqual({ error: 'bombs_daily' })
+    expect(before.mine!.bombs).toBe(2)
+    expect(before.mine!.here!.objs).toEqual(objs)
+    expect(before.isle!.mats).toBe(mats0)
+    const next = Date.UTC(2026, 11, 8, 15, 0, 1) // KST 12-09 00:00:01
+    const r = bombIt(before, next)
+    expect(r.error).toBeUndefined()
+    expect(r.state.mine.bombs).toBe(1)
+    expect(mv(r.state, next).bombsLeftToday).toBe(BOMB_DAILY - 1)
   })
   it('mineCraftBomb: BOMB_COST씩, 재료 부족, 99개 상한', () => {
     const two = { stone: 2 * BOMB_COST.stone, iron: 2 * BOMB_COST.iron }
@@ -229,7 +248,7 @@ describe('폐광 탐험 행동(v42)', () => {
   it('v41 세이브: deepest 15 → 40, 보석 보존, 층 없음, 체력은 하루치(첫 행동 때 시각을 잰다), v42로 다시 읽어도 같다', () => {
     const v41 = { ...structuredClone(save({ areas: [...DEFAULT_AREAS, 'cave'], mats: { stone: 7 } })), mine: { deepest: 15, gathered: { day: '2026-12-08', ids: ['f9r0'] }, gems: { ruby: 2 } } }
     const m = logic.migrate(structuredClone(v41), 41)
-    expect(m.mine).toEqual({ deepest: 40, gems: { ruby: 2 }, bombs: 0, energy: { v: ENERGY_DAY, at: ENERGY_UNSET_AT }, here: null })
+    expect(m.mine).toEqual({ deepest: 40, gems: { ruby: 2 }, bombs: 0, bombsUsed: { day: '', n: 0 }, energy: { v: ENERGY_DAY, at: ENERGY_UNSET_AT }, here: null })
     expect(m.isle!.mats.stone).toBe(7)
     expect(logic.migrate(structuredClone(m), 42)).toEqual(m)
     // 며칠이 지나도 첫 행동 전에는 하루치로 보이고, 행동 하나(무엇이든)에 그 시각부터 잰다
@@ -245,7 +264,7 @@ describe('폐광 탐험 행동(v42)', () => {
     }
     for (const [d, want] of [[30, 40], [10, 10], [20, 25], [1, 2]] as const) {
       const m = logic.migrate(at(d), 40)
-      expect(m.mine).toEqual({ deepest: want, gems: { ruby: 2 }, bombs: 0, energy: { v: ENERGY_DAY, at: ENERGY_UNSET_AT }, here: null })
+      expect(m.mine).toEqual({ deepest: want, gems: { ruby: 2 }, bombs: 0, bombsUsed: { day: '', n: 0 }, energy: { v: ENERGY_DAY, at: ENERGY_UNSET_AT }, here: null })
       expect(m.isle!.mats).toEqual(mats({ stone: 7, iron: 4, wood: 9 }))
       expect(m.isle!.tools.pick).toBe(3)
     }

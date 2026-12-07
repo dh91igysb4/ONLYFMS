@@ -5,11 +5,12 @@ import type { AreaId } from '../data.ts'
 import type { IsleState } from '../logic.ts'
 import { MAT_CAP, hasMats, minusMats, type Mats } from '../isleEcon.ts'
 import {
-  BOMB_CAP, BOMB_COST, BOMB_R2, ENERGY_DAY, GEMS, GEM_CAP, GEM_IDS, REPAIR_WOOD,
+  BOMB_CAP, BOMB_COST, BOMB_DAILY, BOMB_R2, ENERGY_DAY, GEMS, GEM_CAP, GEM_IDS, REPAIR_WOOD,
   energyMax, energyNow, gemWeights, liftFloors, maxYield, pickNeeded, rollYield, type GemId, type ObjKind, type Yield,
 } from './data.ts'
 import type { FloorView } from './floors.ts'
 import { genFloor, rollExit } from './gen.ts'
+import { kstDayOf } from '../stats.ts'
 import { newMine, type MineExit, type MineFloor, type MineState } from './state.ts'
 
 type Err = { error: string }
@@ -41,11 +42,16 @@ export type MineView = {
   deepest: number
   gems: Partial<Record<GemId, number>>
   bombs: number
+  /** 오늘(KST) 더 터뜨릴 수 있는 폭탄 수(BOMB_DAILY − 오늘 쓴 수, 0 이상) */
+  bombsLeftToday: number
   energy: number
   energyMax: number
   energyDay: number
   here: FloorView | null
 }
+
+/** 오늘(KST) 터뜨린 폭탄 수 */
+const bombsToday = (m: MineState, now: number): number => (m.bombsUsed.day === kstDayOf(now) ? m.bombsUsed.n : 0)
 
 export function mineView(m: MineState, now: number): MineView {
   const h = m.here
@@ -53,6 +59,7 @@ export function mineView(m: MineState, now: number): MineView {
     deepest: m.deepest,
     gems: m.gems,
     bombs: m.bombs,
+    bombsLeftToday: Math.max(0, BOMB_DAILY - bombsToday(m, now)),
     energy: Math.floor(energyAt(m.energy, now)),
     energyMax: energyMax(),
     energyDay: ENERGY_DAY,
@@ -153,14 +160,16 @@ export type BombResult = { broke: number; got: { mats: Partial<Mats>; gems: Part
 /**
  * 폭탄 { tx, ty, at }: 대상은 서 있는 칸 at이나 그 4이웃의 빈 바닥 칸(물체·출구 칸에는 못 놓는다). dx²+dy² ≤ BOMB_R2 안의 물체를 내구도와 상관없이 모두 깬다.
  * 체력은 쓰지 않고 폭탄 1개. 내용물은 물체마다 rollYield(상한을 넘는 몫은 버리고 lost), 출구는 잡초가 아닌 물체마다 rollExit
- * (층 순서대로, 이미 나왔으면 더 굴리지 않는다). got은 실제로 들어간 양.
+ * (층 순서대로, 이미 나왔으면 더 굴리지 않는다). got은 실제로 들어간 양. 하루(KST) BOMB_DAILY개까지(넘으면 bombs_daily).
  */
 export function bomb(
-  mine: MineState, isle: IsleState, a: Record<string, unknown>, rng: () => number,
+  mine: MineState, isle: IsleState, a: Record<string, unknown>, now: number, rng: () => number,
 ): { mine: MineState; isle: IsleState; result: BombResult } | Err {
   const mf = mine.here
   if (!mf) return { error: 'no_floor' }
   if (mine.bombs <= 0) return { error: 'no_bombs' }
+  const used = bombsToday(mine, now)
+  if (used >= BOMB_DAILY) return { error: 'bombs_daily' }
   const at = standAt(mf, a.at)
   if (!at || !isInt(a.tx) || !isInt(a.ty)) return { error: 'bad_spot' }
   const tx = a.tx
@@ -201,7 +210,7 @@ export function bomb(
     } else lost = true
   }
   return {
-    mine: { ...mine, bombs: mine.bombs - 1, gems, here: cur },
+    mine: { ...mine, bombs: mine.bombs - 1, bombsUsed: { day: kstDayOf(now), n: used + 1 }, gems, here: cur },
     isle: { ...isle, mats },
     result: { broke: hitSet.length, got: { mats: gotMats, gems: gotGems }, lost, exit },
   }

@@ -25,12 +25,14 @@ export type MineState = {
   /** 가진 보석(0개인 종류는 키를 지운다) */
   gems: Partial<Record<GemId, number>>
   bombs: number
+  /** 그날(KST, kstDayOf) 터뜨린 폭탄 수. 날짜가 다르면 0으로 본다 */
+  bombsUsed: { day: string; n: number }
   /** 체력: 값 v와 그 값이던 시각 at(ms). 지금 값은 energyNow */
   energy: { v: number; at: number }
   here: MineFloor | null
 }
 
-export const newMine = (now: number): MineState => ({ deepest: 1, gems: {}, bombs: 0, energy: { v: ENERGY_DAY, at: now }, here: null })
+export const newMine = (now: number): MineState => ({ deepest: 1, gems: {}, bombs: 0, bombsUsed: { day: '', n: 0 }, energy: { v: ENERGY_DAY, at: now }, here: null })
 
 const isRec = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v)
@@ -68,7 +70,7 @@ function readFloor(v: unknown): MineFloor | null {
  * 저장된 값을 읽는다. 객체가 아니면 null, 모르는 값은 버리고 던지지 않는다.
  * v42 미만: deepest를 40층 기준으로 옮기고(v41은 15층 기준 사상, 그 아래는 먼저 ceil(d/2)로 15층 기준을 만든다)
  * 체력은 하루치(at = now)·폭탄 0·머무는 층 없음으로 시작한다. 그날 캔 기록은 버린다.
- * v42는 here(모양이 틀리면 null)·bombs(0~BOMB_CAP)·energy를 읽는다.
+ * v42는 here(모양이 틀리면 null)·bombs(0~BOMB_CAP)·bombsUsed(모양이 틀리면 기본값)·energy를 읽는다.
  */
 export function migrateMine(raw: unknown, fromVersion: number, now: number): MineState | null {
   if (!isRec(raw)) return null
@@ -90,6 +92,8 @@ export function migrateMine(raw: unknown, fromVersion: number, now: number): Min
   }
   if (cur) {
     if (isNum(raw.bombs)) m.bombs = Math.min(BOMB_CAP, Math.max(0, Math.floor(raw.bombs)))
+    const u = raw.bombsUsed
+    if (isRec(u) && typeof u.day === 'string' && isInt(u.n) && u.n >= 0) m.bombsUsed = { day: u.day, n: u.n }
     if (isRec(raw.energy) && isNum(raw.energy.v) && isNum(raw.energy.at)) m.energy = { v: Math.max(0, raw.energy.v), at: raw.energy.at }
     m.here = readFloor(raw.here)
   }

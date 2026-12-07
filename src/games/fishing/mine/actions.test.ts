@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { newIsle, type IsleState } from '../logic.ts'
 import { MAT_CAP, type Mats } from '../isleEcon.ts'
-import { BOMB_CAP, BOMB_COST, ENERGY_DAY, GEMS, GEM_AMETHYST_TO, GEM_CAP, YIELDS, energyMax } from './data.ts'
+import { BOMB_CAP, BOMB_DAILY, BOMB_COST, ENERGY_DAY, GEMS, GEM_AMETHYST_TO, GEM_CAP, YIELDS, energyMax } from './data.ts'
 import { ENERGY_UNSET_AT, bomb, craftBomb, down, energyAt, enter, gemsQuote, hit, leave, mineView, sellGems, settleEnergy } from './actions.ts'
 import { newMine, type MineFloor, type MineObj, type MineState } from './state.ts'
 
@@ -42,7 +42,7 @@ describe('mineView', () => {
     const m = at({ energy: { v: 10.7, at: NOW }, bombs: 3, gems: { ruby: 1 }, deepest: 7 }, room([[3, 3, 'rock', 1], [4, 3, 'iron', 2]], { hidden: [3, 3] }))
     const v = mineView(m, NOW)
     expect(v).toEqual({
-      deepest: 7, gems: { ruby: 1 }, bombs: 3, energy: 10, energyMax: energyMax(), energyDay: ENERGY_DAY,
+      deepest: 7, gems: { ruby: 1 }, bombs: 3, bombsLeftToday: BOMB_DAILY, energy: 10, energyMax: energyMax(), energyDay: ENERGY_DAY,
       here: { floor: 3, rows: ROWS, up: { tx: 1, ty: 1, facing: 'up' }, lift: null, objs: [[3, 3, 'rock', 1], [4, 3, 'iron', 2]], exit: null },
     })
     expect(JSON.stringify(v)).not.toContain('hidden')
@@ -139,7 +139,7 @@ describe('bomb', () => {
   ]
   it('범위 안 물체를 내구도와 상관없이 모두 깨고 체력은 쓰지 않는다', () => {
     const m = at({ bombs: 2, energy: { v: 0, at: NOW } }, room(objs))
-    const r = ok(bomb(m, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, () => 0.99))
+    const r = ok(bomb(m, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
     expect(r.mine.here!.objs).toEqual([[1, 1, 'rock', 1], [5, 5, 'iron', 2]])
     expect(r.mine.bombs).toBe(1)
     expect(r.mine.energy).toBe(m.energy)
@@ -148,31 +148,58 @@ describe('bomb', () => {
     expect(r.result).toEqual({ broke: 5, got: { mats: got, gems: {} }, lost: false, exit: null })
     expect(r.isle.mats).toEqual(mats(got))
     // 발밑에 놓아도 된다(대상 = 서 있는 칸)
-    expect(ok(bomb(m, isle(1), { tx: 3, ty: 4, at: { tx: 3, ty: 4 } }, () => 0.99)).result.broke).toBe(3)
+    expect(ok(bomb(m, isle(1), { tx: 3, ty: 4, at: { tx: 3, ty: 4 } }, NOW, () => 0.99)).result.broke).toBe(3)
   })
   it('넘치는 몫은 버리고 lost', () => {
     const m = at({ bombs: 1 }, room(objs))
-    const r = ok(bomb(m, isle(1, { iron: MAT_CAP - 1 }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, () => 0.99))
+    const r = ok(bomb(m, isle(1, { iron: MAT_CAP - 1 }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
     expect(r.isle.mats.iron).toBe(MAT_CAP)
     expect(r.result.got.mats.iron).toBe(1)
     expect(r.result.lost).toBe(true)
-    const g = ok(bomb(at({ bombs: 1, gems: { amethyst: GEM_CAP } }, room([[3, 2, 'gem', 3], ...FILL], { floor: 8 })), isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, () => 0.99))
+    const g = ok(bomb(at({ bombs: 1, gems: { amethyst: GEM_CAP } }, room([[3, 2, 'gem', 3], ...FILL], { floor: 8 })), isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
     expect(g.mine.gems.amethyst).toBe(GEM_CAP)
     expect(g.result).toMatchObject({ lost: true, got: { gems: {} } })
   })
   it('숨은 칸이 범위 안이면 사다리, 폭탄 없음·자리 오류', () => {
     const m = at({ bombs: 1 }, room(objs, { hidden: [3, 2] }))
-    const r = ok(bomb(m, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, () => 0.99))
+    const r = ok(bomb(m, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
     expect(r.result.exit).toEqual({ tx: 3, ty: 2, kind: 'ladder', to: 4 })
     expect(r.mine.here!.exit).toEqual(r.result.exit)
-    expect(bomb({ ...m, bombs: 0 }, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, () => 0.5)).toEqual({ error: 'no_bombs' })
+    expect(bomb({ ...m, bombs: 0 }, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.5)).toEqual({ error: 'no_bombs' })
     // 대각·먼 칸·벽·물체 칸에 서기·옆 물체 칸(돌바위)을 대상으로
     for (const [tx, ty, spot] of [[3, 3, { tx: 2, ty: 2 }], [2, 2, { tx: 3, ty: 4 }], [0, 4, { tx: 1, ty: 4 }], [4, 3, { tx: 4, ty: 3 }], [4, 3, { tx: 4, ty: 4 }], [3, 2, { tx: 3, ty: 3 }]] as const) {
-      expect(bomb(m, isle(1), { tx, ty, at: spot }, () => 0.5)).toEqual({ error: 'bad_spot' })
+      expect(bomb(m, isle(1), { tx, ty, at: spot }, NOW, () => 0.5)).toEqual({ error: 'bad_spot' })
     }
     // 나온 출구 칸도 대상이 될 수 없다
     const ex = at({ bombs: 1 }, room(objs, { exit: { tx: 3, ty: 3, kind: 'ladder', to: 4 } }))
-    expect(bomb(ex, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, () => 0.5)).toEqual({ error: 'bad_spot' })
+    expect(bomb(ex, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.5)).toEqual({ error: 'bad_spot' })
+  })
+})
+
+describe('bomb 하루 한도', () => {
+  const objs: MineObj[] = [[3, 2, 'iron', 2], [1, 1, 'rock', 1]]
+  const go = (m: MineState, now = NOW) => bomb(m, isle(1, { iron: 5 }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, now, () => 0.99)
+  it(`하루 ${BOMB_DAILY}개까지, 다음 개는 bombs_daily(아무것도 바뀌지 않음), KST 다음 날 다시 된다`, () => {
+    let m = at({ bombs: BOMB_DAILY + 3 }, room(objs))
+    for (let i = 0; i < BOMB_DAILY; i++) {
+      expect(mineView(m, NOW).bombsLeftToday).toBe(BOMB_DAILY - i)
+      m = ok(go({ ...m, here: room(objs) })).mine
+    }
+    expect(m.bombsUsed).toEqual({ day: '2026-12-08', n: BOMB_DAILY })
+    expect(m.bombs).toBe(3)
+    expect(mineView(m, NOW).bombsLeftToday).toBe(0)
+    const full = { ...m, here: room(objs) }
+    expect(go(full)).toEqual({ error: 'bombs_daily' })
+    expect(full.bombs).toBe(3)
+    expect(full.here!.objs).toEqual(objs)
+    // 폭탄이 없으면 no_bombs가 먼저
+    expect(go({ ...full, bombs: 0 })).toEqual({ error: 'no_bombs' })
+    // KST 자정 지나면(UTC 15시) 새 날
+    const next = Date.UTC(2026, 11, 8, 15, 0, 1)
+    expect(mineView(full, next).bombsLeftToday).toBe(BOMB_DAILY)
+    const r = ok(go(full, next))
+    expect(r.mine.bombsUsed).toEqual({ day: '2026-12-09', n: 1 })
+    expect(r.mine.bombs).toBe(2)
   })
 })
 

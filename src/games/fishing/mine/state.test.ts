@@ -11,7 +11,7 @@ const floor = (over: Partial<MineFloor> = {}): MineFloor => ({
 
 describe('newMine', () => {
   it('처음 값', () => {
-    expect(newMine(NOW)).toEqual({ deepest: 1, gems: {}, bombs: 0, energy: { v: ENERGY_DAY, at: NOW }, here: null })
+    expect(newMine(NOW)).toEqual({ deepest: 1, gems: {}, bombs: 0, bombsUsed: { day: '', n: 0 }, energy: { v: ENERGY_DAY, at: NOW }, here: null })
   })
 })
 
@@ -62,5 +62,13 @@ describe('migrateMine', () => {
     expect(migrateMine({ deepest: 1, bombs: 3.9 }, 42, NOW)!.bombs).toBe(3)
     expect(migrateMine({ deepest: 1, energy: { v: 'a' } }, 42, NOW)!.energy).toEqual({ v: ENERGY_DAY, at: NOW })
     expect(migrateMine({ deepest: 99 }, 42, NOW)!.deepest).toBe(40)
+  })
+  it('bombsUsed: v42는 읽고 모양이 틀리면 기본값, 옛 세이브는 기본값', () => {
+    const used = { day: '2026-12-08', n: 3 }
+    expect(migrateMine({ deepest: 1, bombsUsed: used }, 42, NOW)!.bombsUsed).toEqual(used)
+    for (const bad of [null, 'x', { day: 3, n: 1 }, { day: '2026-12-08', n: -1 }, { day: '2026-12-08', n: 1.5 }, { day: '2026-12-08' }]) {
+      expect(migrateMine({ deepest: 1, bombsUsed: bad }, 42, NOW)!.bombsUsed).toEqual({ day: '', n: 0 })
+    }
+    expect(migrateMine({ deepest: 1, bombsUsed: used }, 41, NOW)!.bombsUsed).toEqual({ day: '', n: 0 })
   })
 })

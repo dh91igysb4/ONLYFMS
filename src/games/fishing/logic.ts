@@ -1234,7 +1234,7 @@ function mineAction(state: State, a: Record<string, unknown>, ctx: Ctx): Out {
       return 'error' in r ? r : { state: { ...state, isle: r.isle, mine: r.mine }, result: r.result }
     }
     case 'mineBomb': {
-      const r = bomb(mine, isle, a, ctx.rng)
+      const r = bomb(mine, isle, a, ctx.now, ctx.rng)
       return 'error' in r ? r : { state: { ...state, isle: r.isle, mine: r.mine }, result: r.result }
     }
     case 'mineDown': {
