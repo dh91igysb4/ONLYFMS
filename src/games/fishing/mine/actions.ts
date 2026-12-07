@@ -151,7 +151,7 @@ export function hit(
 export type BombResult = { broke: number; got: { mats: Partial<Mats>; gems: Partial<Record<GemId, number>> }; lost: boolean; exit: MineExit | null }
 
 /**
- * 폭탄 { tx, ty, at }: 대상은 서 있는 칸 at이나 그 4이웃의 바닥 칸. dx²+dy² ≤ BOMB_R2 안의 물체를 내구도와 상관없이 모두 깬다.
+ * 폭탄 { tx, ty, at }: 대상은 서 있는 칸 at이나 그 4이웃의 빈 바닥 칸(물체·출구 칸에는 못 놓는다). dx²+dy² ≤ BOMB_R2 안의 물체를 내구도와 상관없이 모두 깬다.
  * 체력은 쓰지 않고 폭탄 1개. 내용물은 물체마다 rollYield(상한을 넘는 몫은 버리고 lost), 출구는 잡초가 아닌 물체마다 rollExit
  * (층 순서대로, 이미 나왔으면 더 굴리지 않는다). got은 실제로 들어간 양.
  */
@@ -166,7 +166,8 @@ export function bomb(
   const tx = a.tx
   const ty = a.ty
   if (!(tx === at.tx && ty === at.ty) && !adjacent(at, tx, ty)) return { error: 'bad_spot' }
-  if (mf.rows[ty]?.[tx] !== '_') return { error: 'bad_spot' }
+  // 대상도 빈 바닥 칸(물체·나온 출구가 없는 바닥)이어야 한다: 서 있는 칸 또는 그 옆 빈 칸에만 놓는다
+  if (!emptyFloor(mf, tx, ty)) return { error: 'bad_spot' }
 
   const hitSet = mf.objs.filter((o) => (o[0] - tx) ** 2 + (o[1] - ty) ** 2 <= BOMB_R2)
   let cur: MineFloor = mf

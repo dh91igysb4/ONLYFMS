@@ -151,7 +151,8 @@ describe('폐광 탐험 행동(v42)', () => {
     expect(apply(ten, { type: 'mineDown', at: { tx: 3, ty: 4 } })).toEqual({ error: 'need_pick' })
   })
   it('mineBomb: 범위 안 물체는 모두 사라지고 범위 밖은 그대로, 체력은 그대로, 폭탄 −1', () => {
-    const objs: MineObj[] = [[3, 3, 'rock', 1], [3, 2, 'iron', 2], [5, 3, 'crystal', 3], [1, 1, 'rock', 1], [5, 5, 'iron', 2]]
+    // 대상 (3,3)은 빈 바닥(서 있는 칸 (3,4)의 옆 칸)
+    const objs: MineObj[] = [[3, 2, 'iron', 2], [4, 3, 'rock', 1], [5, 3, 'crystal', 3], [1, 1, 'rock', 1], [5, 5, 'iron', 2]]
     const s = mined({ bombs: 1, energy: 7, here: room(objs) })
     const r = apply(s, { type: 'mineBomb', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { rng: () => 0.99 })
     expect(r.state.mine.here.objs).toEqual([[1, 1, 'rock', 1], [5, 5, 'iron', 2]])
@@ -159,6 +160,8 @@ describe('폐광 탐험 행동(v42)', () => {
     expect(mv(r.state).energy).toBe(7)
     expect(r.result).toMatchObject({ broke: 3, lost: false })
     expect(apply(r.state, { type: 'mineBomb', tx: 3, ty: 3, at: { tx: 3, ty: 4 } })).toEqual({ error: 'no_bombs' })
+    // 물체 칸에는 못 놓는다
+    expect(apply(s, { type: 'mineBomb', tx: 4, ty: 3, at: { tx: 4, ty: 4 } })).toEqual({ error: 'bad_spot' })
   })
   it('mineCraftBomb: BOMB_COST씩, 재료 부족, 99개 상한', () => {
     const two = { stone: 2 * BOMB_COST.stone, iron: 2 * BOMB_COST.iron }
@@ -179,12 +182,20 @@ describe('폐광 탐험 행동(v42)', () => {
     const run = () => {
       let s = apply(mined({ deepest: 5 }), { type: 'mineEnter', floor: 5 }, { rng: mulberry32(42) }).state as State
       const here = s.mine!.here!
-      const up = here.up
-      const steps = [[0, -1], [0, 1], [-1, 0], [1, 0]] as const
-      const t = steps.map(([dx, dy]) => ({ tx: up.tx + dx, ty: up.ty + dy })).find((c) => here.rows[c.ty]?.[c.tx] === '_')!
-      const target = here.objs.find((o) => Math.abs(o[0] - t.tx) + Math.abs(o[1] - t.ty) === 1)
-      if (target) s = apply(s, { type: 'mineHit', tx: target[0], ty: target[1], at: t }, { rng: mulberry32(43) }).state
-      return s.mine
+      // 물체 옆 빈 바닥 칸 하나(층의 절반쯤이 물체라 늘 있다)
+      const occupied = new Set(here.objs.map((o) => `${o[0]},${o[1]}`))
+      let t: { tx: number; ty: number } | undefined
+      let target: MineObj | undefined
+      here.rows.forEach((r, ty) => [...r].forEach((ch, tx) => {
+        if (t || ch !== '_' || occupied.has(`${tx},${ty}`)) return
+        const o = here.objs.find((x) => Math.abs(x[0] - tx) + Math.abs(x[1] - ty) === 1)
+        if (o) { t = { tx, ty }; target = o }
+      }))
+      expect(target).toBeDefined()
+      const r = apply(s, { type: 'mineHit', tx: target![0], ty: target![1], at: t }, { rng: mulberry32(43) })
+      expect(r.error).toBeUndefined()
+      s = r.state
+      return { mine: s.mine, result: r.result }
     }
     expect(run()).toEqual(run())
   })
@@ -226,6 +237,18 @@ describe('폐광 탐험 행동(v42)', () => {
     const r = apply(m, { type: 'mineLeave' })
     expect(r.state.mine.energy).toEqual({ v: ENERGY_DAY, at: NOW })
     expect(apply(m, { type: 'setAutoMeal', price: null }).state.mine.energy).toEqual({ v: ENERGY_DAY, at: NOW })
+  })
+  it('v40 세이브(30층 기준): deepest는 15층 기준을 거쳐 40층 기준으로, 재료·도구는 그대로', () => {
+    const at = (deepest: number) => {
+      const s = mined({ deepest, pick: 3, mats: { stone: 7, iron: 4, wood: 9 } })
+      return { ...structuredClone(s), mine: { deepest, gathered: { day: '2026-12-07', ids: ['f12r3'] }, gems: { ruby: 2 } } }
+    }
+    for (const [d, want] of [[30, 40], [10, 10], [20, 25], [1, 2]] as const) {
+      const m = logic.migrate(at(d), 40)
+      expect(m.mine).toEqual({ deepest: want, gems: { ruby: 2 }, bombs: 0, energy: { v: ENERGY_DAY, at: ENERGY_UNSET_AT }, here: null })
+      expect(m.isle!.mats).toEqual(mats({ stone: 7, iron: 4, wood: 9 }))
+      expect(m.isle!.tools.pick).toBe(3)
+    }
   })
   it('v36 세이브는 mine null, 망가진 mine은 null', () => {
     const v36 = structuredClone(save({ mats: { wood: 3 } })) as Partial<State>

@@ -108,7 +108,8 @@ describe('숲 벌목·폐광 캐기 사건(자원 역할 나누기 2026-12-07 §
     expect(half.state.stats.gathers - s.stats.gathers).toBe(0)
     const weed = act(s, { type: 'mineHit', tx: 2, ty: 3, at: { tx: 2, ty: 4 } })
     expect(weed.state.stats.gathers - s.stats.gathers).toBe(0)
-    const b0 = withIsle([[3, 3, 'rock', 1], [3, 2, 'iron', 2], [4, 3, 'crystal', 3], [2, 3, 'weed', 1]], 1)
+    // 폭탄 대상 (3,3)은 빈 바닥, 범위 안에 잡초 아닌 물체 3개 + 잡초 1개
+    const b0 = withIsle([[3, 1, 'rock', 1], [3, 2, 'iron', 2], [4, 3, 'crystal', 3], [2, 3, 'weed', 1]], 1)
     const bomb = { type: 'mineBomb', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }
     const b = act(b0, bomb)
     expect(goalEvents(b0, b.state, bomb, b.result, T)).toEqual([{ k: 'dig' }, { k: 'dig' }, { k: 'dig' }])

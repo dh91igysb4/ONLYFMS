@@ -132,8 +132,9 @@ describe('hit', () => {
 })
 
 describe('bomb', () => {
+  // 대상 (3,3)은 빈 바닥, 서 있는 칸 (3,4)
   const objs: MineObj[] = [
-    [3, 3, 'rock', 1], [3, 2, 'iron', 2], [2, 3, 'weed', 1], [5, 3, 'crystal', 3], [3, 1, 'goldOre', 4], // 범위 안(대상 (3,3))
+    [3, 2, 'iron', 2], [2, 3, 'weed', 1], [4, 3, 'rock', 1], [5, 3, 'crystal', 3], [3, 1, 'goldOre', 4], // 범위 안
     [1, 1, 'rock', 1], [5, 5, 'iron', 2], // 범위 밖(dx²+dy² = 8)
   ]
   it('범위 안 물체를 내구도와 상관없이 모두 깨고 체력은 쓰지 않는다', () => {
@@ -155,7 +156,7 @@ describe('bomb', () => {
     expect(r.isle.mats.iron).toBe(MAT_CAP)
     expect(r.result.got.mats.iron).toBe(1)
     expect(r.result.lost).toBe(true)
-    const g = ok(bomb(at({ bombs: 1, gems: { amethyst: GEM_CAP } }, room([[3, 3, 'gem', 3], ...FILL], { floor: 8 })), isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, () => 0.99))
+    const g = ok(bomb(at({ bombs: 1, gems: { amethyst: GEM_CAP } }, room([[3, 2, 'gem', 3], ...FILL], { floor: 8 })), isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, () => 0.99))
     expect(g.mine.gems.amethyst).toBe(GEM_CAP)
     expect(g.result).toMatchObject({ lost: true, got: { gems: {} } })
   })
@@ -165,9 +166,13 @@ describe('bomb', () => {
     expect(r.result.exit).toEqual({ tx: 3, ty: 2, kind: 'ladder', to: 4 })
     expect(r.mine.here!.exit).toEqual(r.result.exit)
     expect(bomb({ ...m, bombs: 0 }, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, () => 0.5)).toEqual({ error: 'no_bombs' })
-    for (const [tx, ty, spot] of [[3, 3, { tx: 2, ty: 2 }], [2, 2, { tx: 3, ty: 4 }], [0, 4, { tx: 1, ty: 4 }], [3, 3, { tx: 3, ty: 3 }]] as const) {
+    // 대각·먼 칸·벽·물체 칸에 서기·옆 물체 칸(돌바위)을 대상으로
+    for (const [tx, ty, spot] of [[3, 3, { tx: 2, ty: 2 }], [2, 2, { tx: 3, ty: 4 }], [0, 4, { tx: 1, ty: 4 }], [4, 3, { tx: 4, ty: 3 }], [4, 3, { tx: 4, ty: 4 }], [3, 2, { tx: 3, ty: 3 }]] as const) {
       expect(bomb(m, isle(1), { tx, ty, at: spot }, () => 0.5)).toEqual({ error: 'bad_spot' })
     }
+    // 나온 출구 칸도 대상이 될 수 없다
+    const ex = at({ bombs: 1 }, room(objs, { exit: { tx: 3, ty: 3, kind: 'ladder', to: 4 } }))
+    expect(bomb(ex, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, () => 0.5)).toEqual({ error: 'bad_spot' })
   })
 })
 
