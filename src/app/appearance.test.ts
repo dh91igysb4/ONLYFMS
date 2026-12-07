@@ -65,7 +65,7 @@ describe('appearance', () => {
 
   it('unknown_values_fall_back', () => {
     expect(() => applyAppearance('neon', 'dim')).not.toThrow()
-    expect(bg()).toBe('#1c1030')
+    expect(bg()).toBe('#1e1e20') // 기본 팔레트 FM24
   })
 
   it('no_matchmedia_means_dark', () => {

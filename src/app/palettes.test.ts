@@ -5,6 +5,7 @@ import walletCss from '../platform/wallet/wallet.css?raw';
 import profileCss from '../platform/profile/profile.css?raw';
 import {
   CSS_VAR,
+  DEFAULT_PALETTE,
   PALETTES,
   PALETTE_IDS,
   SKIN_IDS,
@@ -108,12 +109,12 @@ describe('palettes', () => {
     }
   });
 
-  it('classic_dark_matches_theme_css', () => {
+  it('default_dark_matches_theme_css', () => {
     const root = /:root\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
     const vars: Record<string, string> = {};
     for (const m of root.matchAll(/(--[\w-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) vars[m[1]] = m[2].toLowerCase();
     for (const token of Object.keys(CSS_VAR) as TokenName[]) {
-      expect(vars[CSS_VAR[token]], `${CSS_VAR[token]}`).toBe(PALETTES.classic.dark[token]);
+      expect(vars[CSS_VAR[token]], `${CSS_VAR[token]}`).toBe(PALETTES[DEFAULT_PALETTE].dark[token]);
     }
   });
 
@@ -144,7 +145,7 @@ describe('palettes', () => {
   });
 
   it('resolve_unknown_falls_back', () => {
-    expect(resolveTokens('neon', 'dark')).toEqual(PALETTES.classic.dark);
+    expect(resolveTokens('neon', 'dark')).toEqual(PALETTES[DEFAULT_PALETTE].dark);
     expect(isPaletteId('navy')).toBe(true);
     expect(isPaletteId('neon')).toBe(false);
     expect(isAppearance('system')).toBe(true);

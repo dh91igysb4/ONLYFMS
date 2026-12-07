@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { CSS_VAR, PALETTES, isAppearance, isPaletteId, isSkinId, resolveTokens } from './palettes.ts'
+import { CSS_VAR, DEFAULT_PALETTE, PALETTES, isAppearance, isPaletteId, isSkinId, resolveTokens } from './palettes.ts'
 import type { Appearance, Mode, TokenName, Tokens } from './palettes.ts'
 
 export const CACHE_KEY = 'onlyfms.appearance.v1'
@@ -51,7 +51,7 @@ function paint(palette: string, mode: Mode) {
 }
 
 export function applyAppearance(palette: string, appearance: string): void {
-  const pal = isPaletteId(palette) ? palette : 'classic'
+  const pal = isPaletteId(palette) ? palette : DEFAULT_PALETTE
   const app: Appearance = isAppearance(appearance) ? appearance : 'dark'
 
   const skin = isSkinId(pal)
@@ -91,6 +91,6 @@ export function applyAppearance(palette: string, appearance: string): void {
 export function useAppearance(palette: string | undefined, appearance: string | undefined): void {
   useEffect(() => {
     if (palette === undefined && appearance === undefined) return
-    applyAppearance(palette ?? 'classic', appearance ?? 'dark')
+    applyAppearance(palette ?? DEFAULT_PALETTE, appearance ?? 'dark')
   }, [palette, appearance])
 }

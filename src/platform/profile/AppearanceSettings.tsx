@@ -1,7 +1,7 @@
 import { useId, useState, useSyncExternalStore } from 'react'
 import { Switch } from '../layout/Switch.tsx'
 import { ApiError, errorMessage, rpc } from '../../lib/api.ts'
-import { PALETTES, PALETTE_IDS, SKIN_IDS, isAppearance, isPaletteId, isSkinId } from '../../app/palettes.ts'
+import { DEFAULT_PALETTE, PALETTES, PALETTE_IDS, SKIN_IDS, isAppearance, isPaletteId, isSkinId } from '../../app/palettes.ts'
 import type { Appearance, PaletteId, SkinId } from '../../app/palettes.ts'
 import { applyAppearance, effectiveMode } from '../../app/appearance.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -26,7 +26,7 @@ const SKIN_NOTE: Record<SkinId, string> = {
 export function AppearanceSettings() {
   const { profile, refresh } = useAuth()
   const titleId = useId()
-  const [palette, setPalette] = useState<string>(isPaletteId(profile?.palette) ? profile.palette : 'classic')
+  const [palette, setPalette] = useState<string>(isPaletteId(profile?.palette) ? profile.palette : DEFAULT_PALETTE)
   const [appearance, setAppearance] = useState<string>(isAppearance(profile?.appearance) ? profile.appearance : 'dark')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
