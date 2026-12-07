@@ -15,7 +15,7 @@ export const TOOLS: readonly { id: HeldTool; name: string; key: '1' | '2' | '3' 
 export function toolFor(i: Interaction): HeldTool | null {
   if (i === null) return null
   if (i.kind === 'fish' || i.kind === 'drill') return 'rod'
-  if (i.kind === 'node') return i.res === 'tree' || i.res === 'timber' ? 'axe' : 'pick'
+  if (i.kind === 'node') return i.res === 'tree' ? 'axe' : 'pick'
   if (i.kind === 'farm') return /^bed-\d+$/.test(i.id) ? 'shovel' : null
   return null
 }

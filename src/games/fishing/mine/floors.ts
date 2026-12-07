@@ -11,7 +11,7 @@ export type FloorTemplate = {
   rows: readonly string[]
   /** 위 사다리 앞 칸과 사다리를 보는 방향(내려오면 여기 선다) */
   up: TileFacing
-  /** 아래 사다리 앞 칸(30층에는 고정물이 없다) */
+  /** 아래 사다리 앞 칸(맨 아래 15층에는 고정물이 없다) */
   down: TileFacing
   /** 엘리베이터 앞 칸(엘리베이터 층에만 고정물) */
   lift: TileFacing
@@ -237,7 +237,7 @@ export const TEMPLATES: readonly FloorTemplate[] = [...PLAIN, LAKE]
 
 const lakeChar = (floor: number): 'u' | 'q' | 'L' | null => (LAKE_FLOORS as Partial<Record<number, 'u' | 'q' | 'L'>>)[floor] ?? null
 
-/** 층의 틀: 호수 층(10·20·30)은 호수 틀, 나머지는 PLAIN[(f × 5) % 6] */
+/** 층의 틀: 호수 층(5·10·15)은 호수 틀, 나머지는 PLAIN[(f × 5) % 6](호수 아닌 12층이 일반 틀 6개를 모두 쓴다) */
 export function templateOf(floor: number): FloorTemplate {
   return lakeChar(floor) ? LAKE : PLAIN[(floor * 5) % PLAIN.length]
 }
@@ -256,13 +256,13 @@ function mulberry32(seed: number): () => number {
 
 const ROCKS = new Map<number, readonly MineRock[]>()
 /**
- * 층의 바위(같은 층은 늘 같은 배열). 틀의 후보 칸을 시드 f × 7919로 섞어 앞 rockCount(f)개를 고르고,
- * 그 순서대로 철·보석·수정·금광석을 rockMix 개수만큼 매기고, 나머지는 셋씩 묶어 앞 둘은 버팀목 더미·셋째는 돌바위
- * (폐광 개편 2026-12-07: 돌과 나무를 모으는 날짜를 비슷하게). 자리·id(f<층>r<번호>)는 개편 전과 같다.
+ * 층의 바위(같은 층은 늘 같은 배열, 층 밖은 빈 배열). 틀의 후보 칸을 시드 f × 7919로 섞어 앞 rockCount(f)개를 고르고,
+ * 그 순서대로 철·보석·수정·금광석을 rockMix 개수만큼 매기고 나머지는 돌바위(15층 개편 2026-12-07, 버팀목 더미 없음). id는 f<층>r<번호>.
  */
 export function floorRocks(floor: number): readonly MineRock[] {
   const hit = ROCKS.get(floor)
   if (hit) return hit
+  if (!Number.isInteger(floor) || floor < 1 || floor > MINE_FLOORS) return []
   const spots = [...templateOf(floor).rockSpots]
   const rng = mulberry32(floor * 7919)
   for (let i = spots.length - 1; i > 0; i--) {
@@ -274,8 +274,7 @@ export function floorRocks(floor: number): readonly MineRock[] {
     ...Array<RockKind>(mix.iron).fill('iron'), ...Array<RockKind>(mix.gem).fill('gem'),
     ...Array<RockKind>(mix.crystal).fill('crystal'), ...Array<RockKind>(mix.goldOre).fill('goldOre'),
   ]
-  const rest = (i: number): RockKind => ((i - kinds.length) % 3 === 2 ? 'rock' : 'timber')
-  const rocks = spots.slice(0, rockCount(floor)).map(({ tx, ty }, i): MineRock => ({ id: `f${floor}r${i}`, tx, ty, kind: kinds[i] ?? rest(i) }))
+  const rocks = spots.slice(0, rockCount(floor)).map(({ tx, ty }, i): MineRock => ({ id: `f${floor}r${i}`, tx, ty, kind: kinds[i] ?? 'rock' }))
   ROCKS.set(floor, rocks)
   return rocks
 }
@@ -283,7 +282,7 @@ export function floorRocks(floor: number): readonly MineRock[] {
 const MAPS = new Map<string, MapDef>()
 /**
  * 층 맵(id 'mine', 실내, 세계 지도 밖). 캐지 않은 바위는 'o' 칸 + nodes, 캔 바위(dug의 id)는 바닥.
- * 고정물: 위 사다리(1층도 — 화면이 동굴로 보낸다), 30층이 아니면 아래 사다리, 엘리베이터 층이면 엘리베이터.
+ * 고정물: 위 사다리(1층도 — 화면이 동굴로 보낸다), 맨 아래층이 아니면 아래 사다리, 엘리베이터 층이면 엘리베이터.
  * 호수 층은 물 글자를 층에 맞게 바꾸고 그 물만 기존 동굴 낚시 자리로 잇는다. 같은 값이면 같은 객체.
  */
 export function mineMap(floor: number, dug: readonly string[] = []): MapDef {

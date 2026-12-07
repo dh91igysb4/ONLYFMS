@@ -1,59 +1,68 @@
 import { expect, it } from 'vitest'
-import { drawGem, liftFloors, pickNeeded, rockMix, rockYield } from './data.ts'
+import { MINE_FLOORS, drawGem, gemWeights, liftFloors, pickNeeded, rockMix, rockYield, type RockKind } from './data.ts'
 import { floorRocks } from './floors.ts'
 
-// 철광석 바위는 곡괭이 단계와 상관없이 1개(2026-12-05 사용자 결정: 곡괭이 3·4단계에서 하루 54·72개가 나와 철 수요 약 213개를 다 덮어 철이 의미를 잃었다)
-const ironOver = (floors: number) =>
-  Array.from({ length: floors }, (_, i) => floorRocks(i + 1).filter((r) => r.kind === 'iron').length * rockYield('iron', 3)).reduce((a, b) => a + b, 0)
+// 폐광 15층(자원 역할 나누기 설계 2026-12-07-resource-roles-design.md §4.2): 구간(5층)별 하루 합계를 이 숫자로 맞춘다.
+const kindIn = (from: number, to: number, kind: RockKind) => {
+  let n = 0
+  for (let f = from; f <= to; f++) n += floorRocks(f).filter((r) => r.kind === kind).length
+  return n
+}
+const band = (from: number, to: number) => (['rock', 'iron', 'crystal', 'goldOre', 'gem'] as const).map((k) => kindIn(from, to, k))
 
-it('하루 철 공급은 곡괭이 단계와 무관: 1~30층 18개, 1~10층 5개', () => {
-  expect(ironOver(30)).toBe(18)
-  expect(ironOver(10)).toBe(5)
+it('15층, 구간별 바위 수(돌·철·수정·금광석·보석)가 설계 표와 같다', () => {
+  expect(MINE_FLOORS).toBe(15)
+  expect(band(1, 5)).toEqual([30, 15, 0, 0, 2])
+  expect(band(6, 10)).toEqual([25, 15, 10, 0, 3])
+  expect(band(11, 15)).toEqual([25, 10, 10, 10, 4])
+  expect(band(1, 15)).toEqual([80, 40, 20, 10, 9])
+})
+
+it('버팀목 더미(나무)는 없다', () => {
+  for (let f = 1; f <= MINE_FLOORS; f++) expect(floorRocks(f).map((r) => r.kind)).not.toContain('timber')
+})
+
+it('수확량: 돌·철 1개, 수정·금광석은 곡괭이 단계만큼', () => {
   expect([1, 2, 3, 4].map((t) => rockYield('iron', t))).toEqual([1, 1, 1, 1])
   expect([1, 2, 3, 4].map((t) => rockYield('rock', t))).toEqual([1, 1, 1, 1])
-  expect([1, 2, 3, 4].map((t) => rockYield('timber', t))).toEqual([1, 1, 1, 1])
   expect(rockYield('crystal', 3)).toBe(3)
   expect(rockYield('goldOre', 2)).toBe(2)
 })
 
-// 폐광 개편(2026-12-07): 남은 돌바위 자리의 3분의 2가 버팀목 더미. 돌과 나무를 모으는 날짜가 비슷하게(설계 2026-12-07-abandoned-mine-design.md)
-const kindOver = (floors: number, kind: 'rock' | 'timber') =>
-  Array.from({ length: floors }, (_, i) => floorRocks(i + 1).filter((r) => r.kind === kind).length).reduce((a, b) => a + b, 0)
-
-it('하루 돌·나무 공급(곡괭이 무관): 1~10층 30·73, 1~30층 82·193', () => {
-  expect([kindOver(10, 'rock'), kindOver(10, 'timber')]).toEqual([30, 73])
-  expect([kindOver(30, 'rock'), kindOver(30, 'timber')]).toEqual([82, 193])
-})
-
-it('개편 전과 바위 자리·id·특수 바위 수는 같다(돌 자리만 돌/버팀목으로 나뉜다)', () => {
-  for (let f = 1; f <= 30; f++) {
-    const rocks = floorRocks(f)
-    expect(rocks.map((r) => r.id)).toEqual(rocks.map((_, i) => `f${f}r${i}`))
-    const special = rocks.filter((r) => r.kind !== 'rock' && r.kind !== 'timber').length
-    const mix = rockMix(f)
-    expect(special).toBe(Math.min(rocks.length, mix.iron + mix.gem + mix.crystal + mix.goldOre))
-  }
+it('보석 구성은 30층 때와 같다: 자수정만 4·자수정과 루비 3·셋 다 2', () => {
+  const gems = Array.from({ length: MINE_FLOORS }, (_, i) => i + 1).flatMap((f) => Array(rockMix(f).gem).fill(f) as number[])
+  const shape = (f: number) => Object.keys(gemWeights(f)).sort().join(',')
+  const count = (s: string) => gems.filter((f) => shape(f) === s).length
+  expect(gems.length).toBe(9)
+  expect(count('amethyst')).toBe(4)
+  expect(count('amethyst,ruby')).toBe(3)
+  expect(count('amethyst,diamond,ruby')).toBe(2)
+  // 새 층 f는 옛 층 2f의 가중치
+  expect(gemWeights(3)).toEqual({ amethyst: 100 })
+  expect(gemWeights(8)).toEqual({ amethyst: 70, ruby: 30 })
+  expect(gemWeights(13)).toEqual({ amethyst: 50, ruby: 35, diamond: 15 })
+  expect(gemWeights(2)).toEqual({})
 })
 
 it('바위 자리 고정 스냅숏(바뀌면 그날 캔 기록·갇히는 칸에 닿는다)', () => {
   const at = (f: number) => floorRocks(f).map((r) => [r.tx, r.ty])
-  expect(at(1)).toEqual([[18, 7], [16, 18], [9, 18], [28, 5], [27, 13], [6, 13], [30, 10], [4, 6], [26, 17], [15, 16], [25, 10], [12, 9], [30, 7]])
-  expect(at(12)).toEqual([[27, 9], [25, 14], [14, 8], [11, 12], [14, 6], [8, 4], [24, 16], [22, 5], [19, 18], [27, 7], [15, 20], [13, 14]])
-  expect(at(30)).toEqual([[26, 17], [12, 16], [14, 3], [22, 15], [14, 19], [5, 9], [9, 5], [29, 13], [18, 16], [20, 17], [12, 18]])
+  expect(at(1)).toEqual([[18, 7], [16, 18], [9, 18], [28, 5], [27, 13], [6, 13], [30, 10], [4, 6], [26, 17]])
+  expect(at(8)).toEqual([[5, 3], [19, 6], [31, 7], [35, 4], [14, 15], [7, 7], [32, 9], [30, 13], [11, 9], [15, 17]])
+  expect(at(15)).toEqual([[26, 17], [5, 9], [12, 16], [14, 3], [12, 4], [5, 12], [14, 19], [31, 11], [12, 18], [22, 15], [20, 17], [18, 16]])
 })
 
 it('보석 뽑기는 층 범위를 지킨다', () => {
   const seq = (xs: number[]) => { let i = 0; return () => xs[i++ % xs.length] }
-  expect(drawGem(9, seq([0.99]))).toBe('amethyst')
-  expect(drawGem(16, seq([0.99]))).toBe('ruby')
-  expect(drawGem(26, seq([0.99]))).toBe('diamond')
-  expect(drawGem(25, seq([0.99]))).not.toBe('diamond')
-  expect(drawGem(26, seq([0]))).toBe('amethyst')
+  expect(drawGem(5, seq([0.99]))).toBe('amethyst')
+  expect(drawGem(8, seq([0.99]))).toBe('ruby')
+  expect(drawGem(13, seq([0.99]))).toBe('diamond')
+  expect(drawGem(12, seq([0.99]))).not.toBe('diamond')
+  expect(drawGem(13, seq([0]))).toBe('amethyst')
 })
 
-it('엘리베이터 층 목록', () => {
+it('엘리베이터 층 목록·곡괭이 구간', () => {
   expect(liftFloors(1)).toEqual([1])
-  expect(liftFloors(14)).toEqual([1, 5, 10])
-  expect(liftFloors(30)).toEqual([1, 5, 10, 15, 20, 25, 30])
-  expect([1, 10, 11, 20, 21, 30].map(pickNeeded)).toEqual([1, 1, 2, 2, 3, 3])
+  expect(liftFloors(9)).toEqual([1, 5])
+  expect(liftFloors(15)).toEqual([1, 5, 10, 15])
+  expect([1, 5, 6, 10, 11, 15].map(pickNeeded)).toEqual([1, 1, 2, 2, 3, 3])
 })

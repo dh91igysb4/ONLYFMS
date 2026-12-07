@@ -90,7 +90,7 @@ export function LIGHTHOUSE_SPRITE(stage: number): string {
 }
 
 /** 바위 칸 종류별 그림(내 섬 자원 바위·광산 바위 공용) */
-export const ROCK_SPRITE: Readonly<Record<RockKind, string>> = { rock: 'node-stone', iron: 'node-iron', crystal: 'node-crystal', goldOre: 'node-gold', gem: 'node-gem', timber: 'node-timber' }
+export const ROCK_SPRITE: Readonly<Record<RockKind, string>> = { rock: 'node-stone', iron: 'node-iron', crystal: 'node-crystal', goldOre: 'node-gold', gem: 'node-gem' }
 
 const FIXTURE_STEP: Readonly<Record<Facing, { dx: number; dy: number }>> = { up: { dx: 0, dy: -1 }, down: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 }, right: { dx: 1, dy: 0 } }
 

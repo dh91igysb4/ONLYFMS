@@ -3389,7 +3389,7 @@ const NODE_IRON = sprite({ k: '#1e1f28', l: '#8d91a3', m: '#636779', d: '#454858
   '.xxxxxxxxxxxxxx.',
 ])
 
-// ── 폐광(2026-12-07 폐광 개편): 흙바닥·버팀목 벽·녹슨 레일·쓰러진 광차·꺼진 등불·돌무더기·버팀목 더미 ──
+// ── 폐광(2026-12-07 폐광 개편): 흙바닥·버팀목 벽·녹슨 레일·쓰러진 광차·꺼진 등불·돌무더기 ──
 // 바닥·벽은 동굴 그림과 같은 틀(칸을 꽉 채움)에 갈색이 도는 흙·바위 색. 장식은 투명 배경 덧그림
 const MINE_FLOOR_C: Record<string, string> = {
   f: '#4d4037', // 다져진 흙
@@ -3571,25 +3571,6 @@ const MINE_LANTERN = sprite({ k: '#1a1410', i: '#6e737d', I: '#9aa0aa', g: '#4a5
   '................',
   '................',
   '................',
-])
-// 버팀목 더미(자원): 무너진 버팀목 들보가 엇갈려 쌓인 더미. 캐면 나무
-const NODE_TIMBER = sprite({ k: '#24170e', l: '#c99560', m: '#9e6d3e', d: '#6e4a28', n: '#8a8f99', c: '#e7c08e', x: '#00000033' }, [
-  '................',
-  '................',
-  '................',
-  '...........kk...',
-  '..........kclk..',
-  '...kk....kclmk..',
-  '..kclkkkkclmk...',
-  '..klllllllmmkkk.',
-  '..kmmnmmmmmkclk.',
-  '...kdddkkkkllmmk',
-  '.kkkkkcllllmmdk.',
-  '.kclllllmmnmmdk.',
-  '.kmmmmmmmmmdddk.',
-  '..kdddddddddddk.',
-  '...kkkkkkkkkkk..',
-  '.xxxxxxxxxxxxxx.',
 ])
 
 // ── 광산: 수정·금광석·보석 바위, 사다리·엘리베이터, 갱도 입구(무너짐·열림) ──
@@ -6469,7 +6450,6 @@ export const SPRITES: Record<string, Sprite> = {
   'node-crystal': NODE_CRYSTAL,
   'node-gold': NODE_GOLD,
   'node-gem': NODE_GEM,
-  'node-timber': NODE_TIMBER,
   'mine-floor': MINE_FLOOR,
   'mine-floor-alt': MINE_FLOOR_ALT,
   'mine-wall': MINE_WALL,

@@ -28,7 +28,7 @@ import { ECON_CALIBRATION, allowanceNow, applyAllowance, econRate, rateWithFloor
 import { BUY_ORDER, applyPurchase, bestSpot, newFishingGear, purchasePrice, stepIncome } from '../econSim.ts'
 import { MAT_VALUE } from '../invest.ts'
 import { isleNodes } from '../isle.ts'
-import { GEMS, LIFT_EVERY, REPAIR_WOOD, ROCK_MAT, gemWeights, pickNeeded, rockYield, type GemId } from '../mine/data.ts'
+import { GEMS, LIFT_EVERY, MINE_FLOORS, REPAIR_WOOD, ROCK_MAT, gemWeights, pickNeeded, rockYield, type GemId } from '../mine/data.ts'
 import { floorRocks } from '../mine/floors.ts'
 import { MAT_CAP, clearCost, toolCost, zoneNeeds, type Cost, type Mats } from '../isleEcon.ts'
 import type { IsleLayoutId } from '../data.ts'
@@ -134,7 +134,7 @@ function gemValue(floor: number): number {
   return total === 0 ? GEMS.amethyst.price : ids.reduce((a, id) => a + w[id]! * GEMS[id].price, 0) / total
 }
 /** 곡괭이 단계로 캘 수 있는 가장 깊은 층 */
-const pickCap = (pick: number) => (pick >= 3 ? 30 : pick === 2 ? 20 : 10)
+const pickCap = (pick: number) => (pick >= 3 ? 15 : pick === 2 ? 10 : 5)
 
 export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
   const rand = rng(opts.seed)
@@ -341,7 +341,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       allowanceAt = now
       const reach = Math.max(1, Math.min(mineDeepest, pickCap(isle.pick) - 9))
       let f = Math.max(1, Math.floor(reach / LIFT_EVERY) * LIFT_EVERY)
-      for (let visited = 0; visited < 10 && f <= 30 && pickNeeded(f) <= isle.pick; visited++, f++) {
+      for (let visited = 0; visited < 10 && f <= MINE_FLOORS && pickNeeded(f) <= isle.pick; visited++, f++) {
         for (const r of floorRocks(f)) {
           if (r.kind === 'gem') {
             const g = applyAllowance(Math.round(gemValue(f)), allowance, 'world')
@@ -354,7 +354,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
           }
         }
         seconds += 60
-        if (f + 1 <= 30 && pickNeeded(f + 1) <= isle.pick) mineDeepest = Math.max(mineDeepest, f + 1)
+        if (f + 1 <= MINE_FLOORS && pickNeeded(f + 1) <= isle.pick) mineDeepest = Math.max(mineDeepest, f + 1)
       }
     }
     // 8. 짓기 → 9. 섬 개간·도구(계획 순서, 남겨 둘 돈을 넘을 때)

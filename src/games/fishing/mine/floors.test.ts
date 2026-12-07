@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { ALL_AREAS_OPEN, defineMap, isWalkable, reachableTiles } from '../map.ts'
-import { isLiftFloor, rockCount, rockMix, type RockKind } from './data.ts'
+import { MINE_FLOORS, isLiftFloor, rockCount, rockMix, type RockKind } from './data.ts'
 import { floorRocks, mineMap, templateOf, TEMPLATES } from './floors.ts'
 
-const FLOORS = Array.from({ length: 30 }, (_, i) => i + 1)
+const FLOORS = Array.from({ length: MINE_FLOORS }, (_, i) => i + 1)
 type T = { tx: number; ty: number }
 const key = (t: T) => `${t.tx},${t.ty}`
 const neighbors = (t: T): T[] => [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([dx, dy]) => ({ tx: t.tx + dx, ty: t.ty + dy }))
 
 describe('광산 층', () => {
-  it('바위 개수 8~14, 같은 층은 늘 같은 배치, id는 전 층에서 유일', () => {
+  it('바위 개수 8~14, 같은 층은 늘 같은 배치, id는 전 층에서 유일, 층 밖은 빈 배열', () => {
+    for (const f of [0, 16, 30, 2.5]) expect(floorRocks(f)).toEqual([])
     const ids = new Set<string>()
     for (const f of FLOORS) {
       const r = floorRocks(f)
@@ -29,11 +30,10 @@ describe('광산 층', () => {
     for (const f of FLOORS) {
       const kinds = floorRocks(f).map((r) => r.kind)
       const n = (k: RockKind) => kinds.filter((x) => x === k).length
-      expect({ iron: n('iron'), gem: n('gem'), crystal: n('crystal'), goldOre: n('goldOre') }).toEqual(rockMix(f))
-      if (f < 3) expect(n('iron')).toBe(0)
-      if (f < 6) expect(n('gem')).toBe(0)
-      if (f < 11) expect(n('crystal')).toBe(0)
-      if (f < 21) expect(n('goldOre')).toBe(0)
+      expect({ rock: n('rock'), iron: n('iron'), gem: n('gem'), crystal: n('crystal'), goldOre: n('goldOre') }).toEqual(rockMix(f))
+      if (f < 3) expect(n('gem')).toBe(0)
+      if (f < 6) expect(n('crystal')).toBe(0)
+      if (f < 11) expect(n('goldOre')).toBe(0)
     }
   })
 
@@ -43,7 +43,7 @@ describe('광산 층', () => {
       const t = templateOf(f)
       const reach = reachableTiles(map, [t.up], ALL_AREAS_OPEN)
       for (const r of floorRocks(f)) expect(neighbors(r).some((n) => reach.has(key(n))), `${f} ${r.id}`).toBe(true)
-      if (f < 30) expect(reach.has(key(t.down)), `${f} down`).toBe(true)
+      if (f < MINE_FLOORS) expect(reach.has(key(t.down)), `${f} down`).toBe(true)
       if (isLiftFloor(f)) expect(reach.has(key(t.lift)), `${f} lift`).toBe(true)
     }
   })
@@ -69,24 +69,25 @@ describe('광산 층', () => {
     })
   })
 
-  it('호수는 10·20·30층에만, 그 층 물은 기존 동굴 낚시 자리로', () => {
-    expect(mineMap(10).spots).toEqual({ 'cave-pool': 'cave1' })
-    expect(mineMap(20).spots).toEqual({ crystal: 'cave2' })
-    expect(mineMap(30).spots).toEqual({ lava: 'cave3' })
-    expect(mineMap(20).rows.join('')).toContain('q')
-    expect(mineMap(20).rows.join('')).not.toContain('u')
-    expect(mineMap(30).rows.join('')).toContain('L')
-    for (const f of FLOORS.filter((x) => ![10, 20, 30].includes(x))) {
+  it('호수는 5·10·15층에만, 그 층 물은 기존 동굴 낚시 자리로', () => {
+    expect(mineMap(5).spots).toEqual({ 'cave-pool': 'cave1' })
+    expect(mineMap(10).spots).toEqual({ crystal: 'cave2' })
+    expect(mineMap(15).spots).toEqual({ lava: 'cave3' })
+    expect(mineMap(10).rows.join('')).toContain('q')
+    expect(mineMap(10).rows.join('')).not.toContain('u')
+    expect(mineMap(15).rows.join('')).toContain('L')
+    for (const f of FLOORS.filter((x) => ![5, 10, 15].includes(x))) {
       expect(mineMap(f).spots).toEqual({})
       expect(templateOf(f).lake).toBe(false)
     }
   })
 
-  it('틀 7개를 모두 쓰고 30층은 아래 사다리가 없다', () => {
+  it('틀 7개를 모두 쓰고 15층은 아래 사다리가 없다, 엘리베이터는 5·10·15층', () => {
     expect(new Set(FLOORS.map((f) => templateOf(f))).size).toBe(7)
     const kinds = (f: number) => mineMap(f).fixtures.map((x) => x.act)
-    expect(kinds(30)).not.toContainEqual({ kind: 'ladder', dir: 'down' })
-    expect(kinds(29)).toContainEqual({ kind: 'ladder', dir: 'down' })
+    expect(kinds(15)).not.toContainEqual({ kind: 'ladder', dir: 'down' })
+    expect(kinds(14)).toContainEqual({ kind: 'ladder', dir: 'down' })
+    expect(FLOORS.filter(isLiftFloor)).toEqual([5, 10, 15])
     expect(kinds(1)).toContainEqual({ kind: 'ladder', dir: 'up' })
     expect(kinds(5)).toContainEqual({ kind: 'mineLift' })
     expect(kinds(6)).not.toContainEqual({ kind: 'mineLift' })

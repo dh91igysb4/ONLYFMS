@@ -997,8 +997,8 @@ function migrate(raw: unknown, fromVersion: number): State {
     achv: fromVersion >= GOALS_VERSION ? migrateAchv(raw.achv) : newAchv(),
     // v32 이하에는 농장이 없다(null). 객체가 아니면 null
     farm: migrateFarm(raw.farm),
-    // v36 이하에는 광산이 없다(null). 망가진 모양은 고쳐 읽는다
-    mine: migrateMine(raw.mine),
+    // v36 이하에는 광산이 없다(null). 망가진 모양은 고쳐 읽는다. v40 이하는 30층 세이브라 deepest를 반으로(mine/state.ts)
+    mine: migrateMine(raw.mine, fromVersion),
   }
 }
 
@@ -1390,7 +1390,9 @@ export const logic: WorldLogic<State, Action, View> = {
   // 39: 마을 금고 후원 칭호(patron-1~3)·기념 등불·후원자 조끼(ctx.donated 문턱). 세이브 형식 변화 없음
   // 40: 폐광 개편 — 돌바위 자리 3분의 2가 버팀목 더미(timber → 나무), 돌·버팀목은 곡괭이 단계와 상관없이 1개. 이미 길(꽃) 칸에 돌길(꽃밭)은
   //     못 놓고, 그렇게 놓여 있던 것은 migrate의 꾸미기 다시 놓기가 보관함으로 돌린다. 세이브 형식 변화 없음(설계 2026-12-07-abandoned-mine-design.md)
-  version: 40,
+  // 41: 폐광 15층(층당 바위 9~12, 버팀목 더미 없음, 곡괭이 구간 1~5/6~10/11~15, 호수 5·10·15층). migrate는 mine.deepest를
+  //     ceil(d/2)(최대 15)로, 그날 캔 폐광 기록은 비운다(설계 2026-12-07-resource-roles-design.md)
+  version: 41,
   wallet: true,
   init,
   migrate,
