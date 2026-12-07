@@ -299,6 +299,34 @@ describe('createRenderer', () => {
     expect(sets).not.toContain('shadowBlur')
   })
 
+  it('충돌 흔들림·번쩍임은 끝나면 화면을 제자리(이동 0)로 돌려놓는다', () => {
+    const { canvas, calls } = fakeCanvas()
+    const r = createRenderer(canvas, { reduceMotion: false })
+    r.resize(360, 640, 1)
+    r.render(s0, s0, 1, course, 0)
+    const dead: SimState = { ...s0, tick: 1, dead: 'crash' }
+    r.render(s0, dead, 1, course, 16)
+    const moves = () => calls.filter((c) => c.name === 'setTransform').map((c) => [c.args[4], c.args[5]] as number[])
+    expect(moves().some(([x, y]) => x !== 0 || y !== 0)).toBe(true)
+    expect(calls.some((c) => c.name === 'fillRect' && c.args[2] === 360 && c.args[3] === 640)).toBe(true)
+    const n = calls.length
+    for (let t = 32; t <= 1000; t += 16) r.render(dead, dead, 1, course, t)
+    const after = calls.slice(n).filter((c) => c.name === 'setTransform').slice(-3)
+    for (const c of after) expect([c.args[4], c.args[5]]).toEqual([0, 0])
+  })
+
+  it('움직임 줄이기에서는 착지·충돌에도 화면을 옮기지 않는다', () => {
+    const { canvas, calls } = fakeCanvas()
+    const r = createRenderer(canvas, { reduceMotion: true })
+    r.resize(360, 640, 1)
+    const air: SimState = { ...s0, rear: { ...s0.rear, ground: false }, front: { ...s0.front, ground: false } }
+    r.render(air, air, 1, course, 0)
+    const landed: SimState = { ...s0, tick: 80, lastAward: { tick: 80, flips: 2, perfect: true, points: 4 }, flipScore: 4 }
+    r.render(air, landed, 1, course, 16)
+    r.render(landed, { ...landed, tick: 81, dead: 'crash' }, 1, course, 32)
+    for (const c of calls.filter((c) => c.name === 'setTransform')) expect([c.args[4], c.args[5]]).toEqual([0, 0])
+  })
+
   it('착지 "+N"은 지급된 곳이 아니라 차의 현재 화면 위치를 따라간다', () => {
     const { canvas, calls } = fakeCanvas()
     const r = createRenderer(canvas)
