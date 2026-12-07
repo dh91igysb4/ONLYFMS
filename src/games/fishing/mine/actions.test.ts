@@ -87,7 +87,7 @@ describe('hit', () => {
   it('내구도는 곡괭이 단계만큼, 깨질 때만 내용물·출구, 체력 1', () => {
     const m = at({}, room([[3, 3, 'iron', 2], ...FILL]))
     const a = ok(hit(m, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 2 } }, NOW, () => 0.99))
-    expect(a.result).toEqual({ broke: false, hp: 1, got: null, exit: null })
+    expect(a.result).toEqual({ broke: false, hp: 1, got: null, exit: null, lost: false })
     expect(a.mine.here!.objs[0]).toEqual([3, 3, 'iron', 1])
     expect(a.mine.energy).toEqual({ v: ENERGY_DAY - 1, at: NOW })
     const b = ok(hit(a.mine, a.isle, { tx: 3, ty: 3, at: { tx: 2, ty: 3 } }, NOW, () => 0.99))
@@ -108,17 +108,31 @@ describe('hit', () => {
   it('잡초는 체력 0에서도 깨고 체력·출구와 무관, 바위는 no_energy', () => {
     const m = at({ energy: { v: 0.5, at: NOW } }, room([[3, 3, 'weed', 1], [4, 4, 'rock', 1]], { hidden: [3, 3] }))
     const r = ok(hit(m, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0))
-    expect(r.result).toEqual({ broke: true, hp: 0, got: null, exit: null })
+    expect(r.result).toEqual({ broke: true, hp: 0, got: null, exit: null, lost: false })
     expect(r.mine.energy).toBe(m.energy)
     expect(hit(m, isle(1), { tx: 4, ty: 4, at: { tx: 4, ty: 3 } }, NOW, () => 0)).toEqual({ error: 'no_energy' })
   })
-  it('가방: 깨지는 철은 최대 2개 자리가 있어야, 보석은 그 층 종류 중 하나라도 가득이면(난수 무관), 체력은 그대로', () => {
+  it('가방: 상한이어도 깨지는 곡괭이질은 깨고 들어가는 만큼만 넣고 lost, 체력은 평소처럼(설계 §8, 바위가 길을 막지 않게)', () => {
     const m = at({}, room([[3, 3, 'iron', 2], ...FILL]))
-    expect(hit(m, isle(2, { iron: MAT_CAP - 1 }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0)).toEqual({ error: 'mats_full' })
+    // 철 MAT_CAP − 1: 1개만 들어가고 나머지는 버린다
+    const r = ok(hit(m, isle(2, { iron: MAT_CAP - 1 }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
+    expect(r.result).toMatchObject({ broke: true, got: { mat: 'iron', n: 1 }, lost: true })
+    expect(r.isle.mats.iron).toBe(MAT_CAP)
+    expect(r.mine.here!.objs.some((o) => o[0] === 3 && o[1] === 3)).toBe(false)
+    expect(r.mine.energy.v).toBe(ENERGY_DAY - 1)
+    // 이미 가득: 아무것도 안 들어가고(got null) lost, 그래도 깨진다
+    const full = ok(hit(m, isle(2, { iron: MAT_CAP }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
+    expect(full.result).toMatchObject({ broke: true, got: null, lost: true })
+    expect(full.isle.mats.iron).toBe(MAT_CAP)
+    // 넉넉하면 lost false
+    expect(ok(hit(m, isle(2), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99)).result.lost).toBe(false)
     // 깨지지 않는 곡괭이질은 가방과 무관
-    expect(ok(hit(m, isle(1, { iron: MAT_CAP }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0)).result).toMatchObject({ broke: false })
+    expect(ok(hit(m, isle(1, { iron: MAT_CAP }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0)).result).toMatchObject({ broke: false, lost: false })
+    // 보석: 나온 종류가 가득이면 버리고 lost, 아니면 들어간다
     const g = at({ gems: { ruby: GEM_CAP } }, room([[3, 3, 'gem', 3], ...FILL], { floor: GEM_AMETHYST_TO + 1 }))
-    for (const v of [0, 0.5, 0.99]) expect(hit(g, isle(3), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => v)).toEqual({ error: 'gems_full' })
+    const lostGem = ok(hit(g, isle(3), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
+    expect(lostGem.result).toMatchObject({ broke: true, got: null, lost: true })
+    expect(lostGem.mine.gems.ruby).toBe(GEM_CAP)
     const ok1 = ok(hit({ ...g, gems: { ruby: GEM_CAP - 1 } }, isle(3), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
     expect(ok1.result.got).toEqual({ gem: 'ruby' })
     expect(ok1.mine.gems.ruby).toBe(GEM_CAP)

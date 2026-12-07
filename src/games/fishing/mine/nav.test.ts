@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MINE_DOOR_FRONT, bombNote, castArea, energyText, exitNote, floorHeader, floorLabel, hitNote } from './nav.ts'
+import { MINE_DOOR_FRONT, bombNote, castArea, energyText, exitNote, floorHeader, floorLabel, hitNote, hitResultNote } from './nav.ts'
 
 describe('광산 화면 도우미', () => {
   it('호수 낚시는 cave로 보낸다', () => {
@@ -18,6 +18,12 @@ describe('광산 화면 도우미', () => {
     expect(hitNote({ mat: 'iron', n: 2 })).toBe('철 +2')
     expect(hitNote({ gem: 'amethyst' })).toBe('자수정!')
     expect(hitNote(null)).toBeNull()
+  })
+  it('깨진 곡괭이질 알림: 가방이 넘치면 버렸다는 안내를 붙인다', () => {
+    expect(hitResultNote({ got: { mat: 'stone', n: 1 }, lost: false })).toBe('돌 +1')
+    expect(hitResultNote({ got: null, lost: false })).toBeNull()
+    expect(hitResultNote({ got: { mat: 'iron', n: 1 }, lost: true })).toBe('철 +1 (가방이 가득 차서 일부를 버렸어요)')
+    expect(hitResultNote({ got: null, lost: true })).toBe('가방이 가득 차서 버렸어요')
   })
   it('폭탄 알림: 재료 합계·빈손·버림', () => {
     expect(bombNote({ got: { mats: { stone: 7, iron: 3 }, gems: {} }, lost: false })).toBe('돌 +7 · 철 +3')

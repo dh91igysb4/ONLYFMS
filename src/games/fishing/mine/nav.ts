@@ -30,6 +30,16 @@ export function hitNote(got: Yield): string | null {
   return 'gem' in got ? `${GEMS[got.gem].name}!` : `${MAT_LABEL[got.mat]} +${got.n}`
 }
 
+/** 가방이 넘쳐 버렸을 때 알림 뒤에 붙는 안내 */
+const LOST_NOTE = '(가방이 가득 차서 일부를 버렸어요)'
+
+/** 깬 곡괭이질의 알림: hitNote에 가방이 넘쳐 버린 안내를 붙인다. 아무것도 없으면 null */
+export function hitResultNote(r: { got: Yield; lost: boolean }): string | null {
+  const base = hitNote(r.got)
+  if (!r.lost) return base
+  return base ? `${base} ${LOST_NOTE}` : '가방이 가득 차서 버렸어요'
+}
+
 const MAT_ORDER: readonly (keyof Mats)[] = ['stone', 'iron', 'crystal', 'goldOre', 'wood']
 
 /** 폭탄 결과 알림: "돌 +7 · 철 +3", 비면 "아무것도 없었어요", 가방이 넘쳤으면 뒤에 안내 */
@@ -44,7 +54,7 @@ export function bombNote(r: { got: { mats: Partial<Mats>; gems: Partial<Record<G
     if (n > 0) parts.push(`${GEMS[g].name} +${n}`)
   }
   const base = parts.length ? parts.join(' · ') : '아무것도 없었어요'
-  return r.lost ? `${base} (가방이 가득 차서 일부를 버렸어요)` : base
+  return r.lost ? `${base} ${LOST_NOTE}` : base
 }
 
 /** 나온 출구 알림. 구멍은 지금 층(floor)에서 몇 층 떨어지는지(e.to − floor) */

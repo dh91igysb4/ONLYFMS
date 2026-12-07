@@ -6,7 +6,7 @@ import type { IsleState } from '../logic.ts'
 import { MAT_CAP, hasMats, minusMats, type Mats } from '../isleEcon.ts'
 import {
   BOMB_CAP, BOMB_COST, BOMB_DAILY, BOMB_R2, ENERGY_DAY, GEMS, GEM_CAP, GEM_IDS, REPAIR_WOOD,
-  energyMax, energyNow, gemWeights, liftFloors, maxYield, pickNeeded, rollYield, type GemId, type ObjKind, type Yield,
+  energyMax, energyNow, liftFloors, pickNeeded, rollYield, type GemId, type Yield,
 } from './data.ts'
 import type { FloorView } from './floors.ts'
 import { genFloor, rollExit } from './gen.ts'
@@ -99,22 +99,20 @@ function standAt(mf: MineFloor, at: unknown): T | null {
 const adjacent = (a: T, tx: unknown, ty: unknown): boolean =>
   isInt(tx) && isInt(ty) && N4.some(([dx, dy]) => a.tx + dx === tx && a.ty + dy === ty)
 
-/** 물체 종류 → 나오는 재료(보석·잡초는 null) */
-const MAT_OF: Readonly<Partial<Record<ObjKind, keyof Mats>>> = { rock: 'stone', hard: 'stone', iron: 'iron', crystal: 'crystal', goldOre: 'goldOre' }
-
-/** 그 층 보석 바위에서 나올 수 있는 종류 중 하나라도 가득인가(가중치가 없는 층은 drawGem이 자수정을 준다) */
-function gemsFull(gems: MineState['gems'], floor: number): boolean {
-  const w = gemWeights(floor)
-  const ids = GEM_IDS.filter((g) => (w[g] ?? 0) > 0)
-  return (ids.length > 0 ? ids : (['amethyst'] as GemId[])).some((g) => (gems[g] ?? 0) >= GEM_CAP)
+export type HitResult = {
+  broke: boolean
+  hp: number
+  /** 실제로 가방에 들어간 것(넘쳐서 하나도 안 들어갔으면 null) */
+  got: Yield
+  exit: MineExit | null
+  /** 가방(재료 MAT_CAP·보석 GEM_CAP)이 가득 차서 나온 것의 일부나 전부를 버렸다 */
+  lost: boolean
 }
-
-export type HitResult = { broke: boolean; hp: number; got: Yield; exit: MineExit | null }
 
 /**
  * 곡괭이질 한 번 { tx, ty, at }: 대상 물체의 내구도를 곡괭이 단계만큼 깎는다. 잡초가 아니면 체력 1(0 미만이면 no_energy).
- * 이번에 깨지면 가방 검사(재료는 그 층의 maxYield 자리, 보석은 그 층 종류 중 하나라도 가득이면 거절)를 체력을 쓰기 전에 하고,
- * 내용물은 rollYield, 출구는 rollExit(잡초는 출구를 굴리지 않는다).
+ * 이번에 깨지면 내용물은 rollYield, 출구는 rollExit(잡초는 출구를 굴리지 않는다). 가방이 가득이어도 깨지고(바위가 길과 숨은 사다리를
+ * 막지 않게, 설계 §8) 들어가는 만큼만 넣고 넘친 몫은 버린다(lost, 폭탄과 같다). 체력은 평소처럼 쓴다.
  */
 export function hit(
   mine: MineState, isle: IsleState, a: Record<string, unknown>, now: number, rng: () => number,
@@ -130,28 +128,35 @@ export function hit(
   const e = energyAt(mine.energy, now)
   if (!weed && e < 1) return { error: 'no_energy' }
   const left = hp - isle.tools.pick
-  const breaks = left <= 0
-  if (breaks) {
-    const mat = MAT_OF[kind]
-    if (mat && isle.mats[mat] + maxYield(kind, mf.floor) > MAT_CAP) return { error: 'mats_full' }
-    if (kind === 'gem' && gemsFull(mine.gems, mf.floor)) return { error: 'gems_full' }
-  }
   const energy = weed ? mine.energy : { v: e - 1, at: now }
-  if (!breaks) {
+  if (left > 0) {
     const objs = mf.objs.map((o, i) => (i === idx ? ([tx, ty, kind, left] as typeof o) : o))
-    return { mine: { ...mine, energy, here: { ...mf, objs } }, isle, result: { broke: false, hp: left, got: null, exit: null } }
+    return { mine: { ...mine, energy, here: { ...mf, objs } }, isle, result: { broke: false, hp: left, got: null, exit: null, lost: false } }
   }
-  const got = rollYield(kind, mf.floor, rng)
+  const rolled = rollYield(kind, mf.floor, rng)
   const objs = mf.objs.filter((_, i) => i !== idx)
   const exit = weed ? null : rollExit(mf, { tx, ty }, rng)
   let mats = isle.mats
   let gems = mine.gems
-  if (got && 'mat' in got) mats = { ...mats, [got.mat]: mats[got.mat] + got.n }
-  else if (got) gems = { ...gems, [got.gem]: (gems[got.gem] ?? 0) + 1 }
+  let got: Yield = null
+  let lost = false
+  if (rolled && 'mat' in rolled) {
+    const add = Math.min(rolled.n, MAT_CAP - mats[rolled.mat])
+    lost = add < rolled.n
+    if (add > 0) {
+      mats = { ...mats, [rolled.mat]: mats[rolled.mat] + add }
+      got = { mat: rolled.mat, n: add }
+    }
+  } else if (rolled) {
+    if ((gems[rolled.gem] ?? 0) < GEM_CAP) {
+      gems = { ...gems, [rolled.gem]: (gems[rolled.gem] ?? 0) + 1 }
+      got = rolled
+    } else lost = true
+  }
   return {
     mine: { ...mine, energy, gems, here: { ...mf, objs, exit: mf.exit ?? exit } },
     isle: mats === isle.mats ? isle : { ...isle, mats },
-    result: { broke: true, hp: 0, got, exit },
+    result: { broke: true, hp: 0, got, exit, lost },
   }
 }
 

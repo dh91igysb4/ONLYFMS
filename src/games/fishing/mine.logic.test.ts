@@ -125,10 +125,12 @@ describe('폐광 탐험 행동(v42)', () => {
     expect(apply(s, { type: 'mineHit', tx: 2, ty: 2, at: { tx: 2, ty: 3 } })).toEqual({ error: 'bad_rock' })
     expect(apply(mined({}), { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } })).toEqual({ error: 'no_floor' })
   })
-  it('철이 MAT_CAP − 1이면 깨지는 철은 mats_full, 체력 그대로', () => {
+  it('철이 MAT_CAP − 1이어도 깨지는 철은 깨진다: 들어가는 만큼만, lost, 체력 −1', () => {
     const s = mined({ pick: 2, mats: { iron: MAT_CAP - 1 }, here: room([[3, 3, 'iron', 2], ...FILL]) })
-    expect(apply(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } })).toEqual({ error: 'mats_full' })
-    expect(mv(s).energy).toBe(ENERGY_DAY)
+    const r = apply(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { rng: () => 0.99 })
+    expect(r.result).toMatchObject({ broke: true, lost: true })
+    expect(r.state.isle.mats.iron).toBe(MAT_CAP)
+    expect(mv(r.state).energy).toBe(ENERGY_DAY - 1)
   })
   it('숨은 칸 물체를 깨면 사다리(to 4), view에도 같은 exit', () => {
     const s = mined({ here: room([[3, 3, 'rock', 1], ...FILL], { hidden: [3, 3] }) })

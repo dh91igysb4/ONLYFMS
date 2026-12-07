@@ -19,7 +19,7 @@ import type { DecoId, DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
 import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, mineOn, type BaitKind } from './research.ts'
 import { EnergyBar, MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
-import { MINE_BAD_SPOT, MINE_DOOR_FRONT, bombNote, castArea, exitNote, floorHeader, floorLabel, hitNote } from './mine/nav.ts'
+import { MINE_BAD_SPOT, MINE_DOOR_FRONT, bombNote, castArea, exitNote, floorHeader, floorLabel, hitResultNote } from './mine/nav.ts'
 import { BOMB_DAILY, type GemId } from './mine/data.ts'
 import type { BombResult, HitResult } from './mine/actions.ts'
 import type { FloorView } from './mine/floors.ts'
@@ -1658,7 +1658,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       syncMine(res.view)
       const r = res.result
       if (!r?.broke) return
-      const note = [hitNote(r.got), r.exit ? exitNote(r.exit, floor) : null].filter(Boolean).join(' · ')
+      const note = [hitResultNote(r), r.exit ? exitNote(r.exit, floor) : null].filter(Boolean).join(' · ')
       if (note) flashInfo(note, TIDE_NOTICE_MS)
     })
   }

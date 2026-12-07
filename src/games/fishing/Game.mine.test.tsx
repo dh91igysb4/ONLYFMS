@@ -283,6 +283,16 @@ describe('캐기 줄', () => {
     expect(screen.getByText(MINE_BAD_SPOT)).toBeInTheDocument()
   })
 
+  test('가방이 가득 차서 버렸으면(lost) 알림 뒤에 안내를 붙인다', async () => {
+    await enterFloor(fv({ objs: [IRON] }))
+    await turn('ArrowDown')
+    route({ mineHit: () => ok(makeView({ here: fv() }), { broke: true, hp: 0, got: { mat: 'iron', n: 1 }, exit: null, lost: true }) })
+    tap()
+    await flush()
+    await flush()
+    expect(screen.getByText('철 +1 (가방이 가득 차서 일부를 버렸어요)')).toBeInTheDocument()
+  })
+
   test('체력이 없으면 체력 문구', async () => {
     await enterFloor(fv({ objs: [IRON] }))
     await turn('ArrowDown')
