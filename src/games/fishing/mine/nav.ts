@@ -6,6 +6,9 @@ import type { TileFacing } from '../map.ts'
 import { GEMS, GEM_IDS, MINE_CAST_AREA, type GemId, type Yield } from './data.ts'
 import type { MineExit } from './state.ts'
 
+/** 폐광에서 bad_spot(자리가 멀다) 문구. 화면 오류 표의 bad_spot은 가구·꾸미기 문구라 폐광 응답에서만 이 값을 쓴다 */
+export const MINE_BAD_SPOT = '조금 더 가까이 가야 해요'
+
 /** 동굴 입구 앞 칸(maps/cave.ts 고정물의 front). 1층 위 사다리로 나오면 여기 선다 */
 export const MINE_DOOR_FRONT: TileFacing = { tx: 20, ty: 2, facing: 'up' }
 

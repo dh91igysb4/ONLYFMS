@@ -21,6 +21,8 @@ type Props = {
   walking: boolean
   onTapDown(pointerId: number): void
   onTapUp(pointerId: number): void
+  /** 행동 버튼 위 작은 버튼(폐광 폭탄). 있을 때만 보인다 */
+  bomb?: { label: string; onPress(): void }
 }
 
 type Vec = { x: number; y: number }
@@ -33,7 +35,7 @@ function capture(e: ReactPointerEvent<HTMLElement>): void {
   }
 }
 
-export function Controls({ onMove, action, onActionDown, onActionUp, walking, onTapDown, onTapUp }: Props) {
+export function Controls({ onMove, action, onActionDown, onActionUp, walking, onTapDown, onTapUp, bomb }: Props) {
   // 조이스틱: 누른 자리가 중심. 새 손가락이 누르면 그 손가락으로 넘어간다(떼는 알림을 놓쳐도 갇히지 않게).
   // 누를 때 걸을 수 있으면 'walk'(방향 입력), 아니면 'tap'(누르기)으로 그 손가락이 뗄 때까지 간다.
   const stickId = useRef<number | null>(null)
@@ -153,6 +155,20 @@ export function Controls({ onMove, action, onActionDown, onActionUp, walking, on
       >
         {action.label}
       </button>
+      {bomb && (
+        <button
+          type="button"
+          className="fish-action fish-bomb"
+          data-testid="fish-bomb"
+          onPointerDown={(e) => {
+            e.preventDefault()
+            bomb.onPress()
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {bomb.label}
+        </button>
+      )}
     </div>
   )
 }

@@ -18,10 +18,11 @@ import { BoatPanel, DecoPanel, FurnPanel, IsleChoosePanel, sameGroundHint, Workb
 import type { DecoId, DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
 import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, mineOn, type BaitKind } from './research.ts'
-import { MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
-import { MINE_DOOR_FRONT, arrival, castArea, descendAction, digNote, dugToday, floorHeader, floorLabel, ladderDown, ladderUp } from './mine/nav.ts'
-import type { GemId } from './mine/data.ts'
-import type { Mats } from './isleEcon.ts'
+import { EnergyBar, MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
+import { MINE_BAD_SPOT, MINE_DOOR_FRONT, bombNote, castArea, exitNote, floorHeader, floorLabel, hitNote } from './mine/nav.ts'
+import { BOMB_DAILY, type GemId } from './mine/data.ts'
+import type { BombResult, HitResult } from './mine/actions.ts'
+import type { FloorView } from './mine/floors.ts'
 import { FarmBedPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage, withObject } from './FarmPanels.tsx'
 import { farmScene, type FarmScene } from './farmArt.ts'
 import { FARM_ARRIVAL, ISLE_FROM_FARM, bedOfFixture, farmBeds, siteOfFixture } from './maps/farm.ts'
@@ -194,6 +195,8 @@ const toolOpen = (view: View | null, t: HeldTool): boolean => toolTiers(view)[t]
 const FISHING_PHASES: ReadonlySet<Phase> = new Set<Phase>(['charging', 'waiting', 'bite', 'fighting'])
 const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmStorage', 'farmSite', 'farmPen', 'farmMachine', 'mineRepair', 'mineFloor', 'vault'])
 const MENU_LABELS = { bag: '가방', dex: '도감', challenges: '과제', map: '지도' } as const
+/** 폐광 폭탄 키(e.code) */
+const BOMB_KEY = 'KeyB'
 /** 컴퓨터 단축키(e.code → 할 일) */
 const HOTKEYS: Record<string, 'map' | 'bag' | 'dex' | 'challenges' | 'chat' | 'emote'> = {
   KeyM: 'map', KeyE: 'bag', KeyQ: 'dex', KeyG: 'challenges', KeyT: 'chat', KeyY: 'emote',
@@ -284,6 +287,12 @@ type Runtime = {
   trans: { target: AreaId; entry: TileFacing; ms: number; swapped: boolean; say?: string; isle?: IsleGo; floor?: number } | null
   /** 광산 맵(id 'mine')에 있을 때 지금 층. 다른 맵에서는 마지막 층(쓰지 않는다) */
   floor: number
+  /** 폐광 곡괭이질·폭탄·내려가기 요청이 진행 중인가(그동안 들어온 입력은 mineQ 하나만 줄 세운다) */
+  minePending: boolean
+  /** 요청이 진행 중일 때 들어온 폐광 입력 하나(새것이 옛것을 바꾼다). 응답 뒤 지금 자리에서 대상을 다시 구해 보낸다 */
+  mineQ: 'hit' | 'bomb' | null
+  /** 놓은 폭탄(칸과 놓은 시각 performance.now). 연출(BOMB_SHOW_MS)이 끝나면 null */
+  bomb: { tx: number; ty: number; at: number } | null
   /** 남의 섬에 있으면 그 주인 id, 아니면 null(내 섬 설계 §5.6) */
   owner: string | null
   /** 남의 섬 구경 값(publicView: 섬 모양·옷차림). 남의 섬이 아니면 null */
@@ -318,6 +327,12 @@ const TIDE_WARN_TEXT = '곧 밀물이에요'
 const TIDE_IN_TEXT = '밀물이 들어와 물가로 나왔어요'
 const REFROZE_TEXT = '구멍이 다시 얼었어요'
 const TIDE_NOTICE_MS = 3000
+/** 폭탄 연출: 심지가 타는 시간과 터지는 시간(합 2초, 설계 §4.3). 요청은 놓는 순간 보내고 연출과 응답이 둘 다 끝나면 맵을 바꾼다 */
+const BOMB_FUSE_MS = 1600
+const BOMB_SHOW_MS = 2000
+/** 폐광 체력 막대를 다시 그리는 간격(체력은 시간에 비례해 찬다) */
+const ENERGY_TICK_MS = 10_000
+const ENERGY_DAY_MS = 86_400_000
 
 /** 전체화면 요청·해제는 실패해도(거절·미지원) 조용히 넘긴다. */
 function ignoreRejection(fn: () => Promise<void> | void): void {
@@ -348,8 +363,6 @@ const GEMS_CHANGED = '보석이 바뀌었어요. 다시 확인해 주세요'
 /** need_rod: 낚싯대 요구가 있는 해금(난파선 앞바다)의 가장 낮은 단계 이름으로 만든다("백골 낚싯대 이상이 있어야 해요") */
 const NEED_ROD_TIER = Math.min(...Object.values(UNLOCKS).flatMap((u) => (u?.minRod ? [u.minRod] : [])), ...AREAS.flatMap((a) => (a.minRod ? [a.minRod] : [])))
 const NEED_ROD = `${rodAtLeast(NEED_ROD_TIER)}이 있어야 해요`
-/** 폐광에서 bad_spot(자리가 멀다) 문구. 표의 bad_spot은 가구·꾸미기 문구라 폐광 화면이 이 값을 따로 쓴다(작업 7) */
-export const MINE_BAD_SPOT = '조금 더 가까이 가야 해요'
 const FISHING_MESSAGES: Record<string, string> = {
   bag_empty: '팔 물고기가 없어요',
   not_enough_gold: 'JWD가 부족해요',
@@ -406,6 +419,7 @@ const FISHING_MESSAGES: Record<string, string> = {
   no_floor: '층 정보가 없어요. 입구로 다시 들어가 주세요',
   no_energy: '체력이 바닥났어요. 시간이 지나면 다시 차요',
   no_bombs: '폭탄이 없어요',
+  bombs_daily: `오늘은 폭탄을 더 쓸 수 없어요 (하루 ${BOMB_DAILY}개)`,
   bombs_full: '폭탄은 99개까지 가질 수 있어요',
   no_exit: '아직 내려갈 길이 없어요',
   need_cave: '동굴을 먼저 열어야 해요',
@@ -650,6 +664,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const [menu, setMenuState] = useState<Menu | null>(null)
   /** 화면 위 머리글의 층 이름("광산 n층"). 광산 층 맵에 있을 때만, 맵을 바꿀 때마다 stepTransition이 고친다 */
   const [floorTitle, setFloorTitle] = useState<string | null>(null)
+  /** 폐광 안에서 체력 막대를 다시 그리게 하는 눈금(ENERGY_TICK_MS마다) */
+  const [, setEnergyTick] = useState(0)
+  useEffect(() => {
+    if (floorTitle === null) return
+    const id = window.setInterval(() => setEnergyTick((n) => n + 1), ENERGY_TICK_MS)
+    return () => window.clearInterval(id)
+  }, [floorTitle])
   /** 다음 투척에 쓸 미끼(경제 P1). 미끼가 다 떨어지면 비운다. 투척 함수가 최신 값을 읽게 ref도 둔다 */
   const [castBait, setCastBaitState] = useState<CastBait | null>(null)
   const castBaitRef = useRef<CastBait | null>(null)
@@ -674,6 +695,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<View | null>(null)
+  /** viewRef의 view를 서버가 만든 시각(server_now). 폐광 체력은 이 시각 뒤 흐른 시간만큼 더해 보인다 */
+  const viewAtRef = useRef(0)
   const menuRef = useRef<Menu | null>(null)
   /** 해금 창이 보여 주는 지역 */
   const [unlockTarget, setUnlockTarget] = useState<AreaId | null>(null)
@@ -695,6 +718,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       player, stick: STOP, keys: { ...NO_KEYS }, hereKey: interactionKey(interactionFor(map, player, openedOf(null))), hereFacing: player.facing, castSpot: 'shore', bobber: null,
       offset: 0, hookServerNow: 0, bar: null, params: null, settling: false, caughtSpecies: null, lastFrame: 0, map, trans: null, fade: 0,
       holes: [], holeSet: new Set(), drill: null, tideWarnKey: null, mythicAt: null, owner: null, isleView: null, floor: 1,
+      minePending: false, mineQ: null, bomb: null,
       tool: 'rod', swingAt: null,
     }
   })
@@ -870,6 +894,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         // 첫 프레임(첫 view가 그려진 뒤 시작)보다 먼저 시작 자리를 잡는다
         if (!placed.current) place(res.view)
         viewRef.current = res.view
+        viewAtRef.current = res.server_now
         setView(res.view)
       }
       return res
@@ -1037,6 +1062,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   // ------------------------------------------------------------ 입력
   function press(source: Source, key: string) {
     rt.held.add(key)
+    // 폐광 캐기 줄: 곡괭이질 요청이 진행 중이어도 행동 누르기를 받는다(뗄 때 줄에 넣는다)
+    if (rt.busy && rt.minePending && source === 'action' && rt.phase === 'idle' && rt.map.id === 'mine' && !rt.trans && !menuRef.current) {
+      const at = hereAt(opened, dynNow())
+      if (at?.kind === 'node') rt.openPress = { key, at: interactionKey(at) }
+      return
+    }
     if (rt.busy || rt.trans || rt.drill || menuRef.current || !viewRef.current) return
     switch (rt.phase) {
       case 'idle': {
@@ -1076,10 +1107,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (key === rt.openPress?.key) {
       const pressedAt = rt.openPress.at
       rt.openPress = null
-      // 아직 대기 중이고 누를 때와 같은 자리(상점 문·잠긴 문·선착장 앞)일 때만
-      if (rt.phase !== 'idle' || rt.busy || rt.trans || rt.drill || menuRef.current) return
+      // 아직 대기 중이고 누를 때와 같은 자리(상점 문·잠긴 문·선착장 앞)일 때만. 폐광 요청 중의 바위 누르기는 줄에 넣는다
+      const queueing = rt.busy && rt.minePending && rt.map.id === 'mine'
+      if (rt.phase !== 'idle' || (rt.busy && !queueing) || rt.trans || rt.drill || menuRef.current) return
       const at = hereAt(opened, dynNow())
       if (!at || interactionKey(at) !== pressedAt) return
+      if (queueing && at.kind !== 'node') return
       // 옆 칸 대상이면 그쪽으로 돌아선 뒤 행동한다(휘두르기·내려놓기 방향이 맞게)
       if (rt.hereFacing !== rt.player.facing) rt.player = { ...rt.player, facing: rt.hereFacing }
       holdFor(at)
@@ -1127,7 +1160,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       } else if (at.kind === 'node') {
         // 휘두르기를 시작하는 동시에 요청을 보낸다(응답을 기다리지 않는다, §4.2.1)
         if (swings(rt.tool)) rt.swingAt = performance.now()
-        if (rt.map.id === 'mine') void digRock(at.id)
+        if (rt.map.id === 'mine') mineInput('hit')
         else if (rt.map.id === 'forest') void chopForest(at.id)
       } else if (at.kind === 'mineDoor') {
         setNotice(null)
@@ -1136,8 +1169,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         setNotice(null)
         setMenu('mineFloor')
       } else if (at.kind === 'ladder') {
-        if (at.dir === 'up') climbUp()
-        else void climbDown()
+        if (at.dir === 'up') leaveMine()
+        else void mineDown()
       } else if (at.kind === 'furnSpot') {
         setNotice(null)
         furnSpotRef.current = { tx: at.tx, ty: at.ty }
@@ -1531,9 +1564,159 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
     }
   }
-  // ------------------------------------------------------------ 광산(광산 설계 2026-12-04-mine-design.md §6)
-  /** 광산 층으로 간다(페이드, 실시간 방이 mine-<층>으로 바뀐다) */
-  const goFloor = (floor: number, entry: TileFacing) => startTransition('mine', entry, floorLabel(floor), undefined, floor)
+  // ------------------------------------------------------------ 폐광(탐험 개편 설계 2026-12-08-mine-explore-design.md §4.1~4.4)
+  /** 폐광 층(서버 view의 here)으로 간다: 페이드 뒤 도착 칸(here.up), 실시간 방이 mine-<층>으로 바뀐다 */
+  const goFloor = (h: FloorView, note?: string) =>
+    startTransition('mine', h.up, note ? `${floorLabel(h.floor)} · ${note}` : floorLabel(h.floor), undefined, h.floor)
+  /** 지금 서 있는 칸(폐광 요청의 자리 at) */
+  const standHere = () => standTile(rt.map, rt.player.pos, dynNow())
+  /** 폐광 응답 뒤: 같은 층에 있고 전환 중이 아니면 응답의 층으로 맵을 바꾼다(페이드 없이, 서 있는 칸은 그대로 걷는다) */
+  const syncMineMap = (v: View, floor: number) => {
+    const h = v.mine?.here
+    if (!h || h.floor !== floor || rt.map.id !== 'mine' || rt.floor !== floor || rt.trans) return
+    rt.map = mapFor('mine', null, h) ?? rt.map
+  }
+  /**
+   * 폐광 요청 거절 알림(bad_spot은 폐광 문구). 줄은 버린다. 층이 없으면(다른 창이 나갔다) 입구로 돌아가고,
+   * 없는 물체(bad_rock: 낡은 화면)면 서버 상태를 다시 받아 그 층 맵으로 맞춘다
+   */
+  const mineError = (code: string) => {
+    rt.mineQ = null
+    setNotice({ kind: 'error', text: code === 'bad_spot' ? MINE_BAD_SPOT : fishingMessage(code) })
+    if (code === 'no_floor' && rt.map.id === 'mine' && !rt.trans) startTransition('cave', MINE_DOOR_FRONT)
+    if (code === 'bad_rock') {
+      const floor = rt.floor
+      void reload().then(() => {
+        const v = viewRef.current
+        if (alive.current && v) syncMineMap(v, floor)
+      })
+    }
+  }
+  /** 폐광 요청 하나를 보낸다(한 번에 하나). 끝나면 줄에 남은 입력을 지금 자리에서 다시 구해 보낸다 */
+  async function mineRequest(run: () => Promise<void>) {
+    rt.minePending = true
+    try {
+      await run()
+    } catch (e) {
+      if (alive.current) mineError(codeOf(e))
+    } finally {
+      rt.minePending = false
+      if (alive.current) drainMine()
+    }
+  }
+  function drainMine() {
+    const q = rt.mineQ
+    rt.mineQ = null
+    if (!q || rt.map.id !== 'mine' || rt.trans || menuRef.current || rt.phase !== 'idle') return
+    if (q === 'bomb') placeBomb()
+    else {
+      const at = hereAt(opened, dynNow())
+      if (at?.kind !== 'node') return
+      if (rt.hereFacing !== rt.player.facing) rt.player = { ...rt.player, facing: rt.hereFacing }
+      if (rt.swingAt === null && swings(rt.tool)) rt.swingAt = performance.now()
+      hitRock(at.id)
+    }
+  }
+  /** 폐광 입력(곡괭이질·폭탄): 요청 중이면 줄에 하나만(새것으로 바꾼다), 다른 요청 중이면 버린다 */
+  function mineInput(kind: 'hit' | 'bomb') {
+    if (rt.minePending) {
+      rt.mineQ = kind
+      return
+    }
+    if (rt.busy) return
+    if (kind === 'bomb') placeBomb()
+    else {
+      const at = hereAt(opened, dynNow())
+      if (at?.kind === 'node') hitRock(at.id)
+    }
+  }
+  /** 곡괭이질 { tx, ty, at }: 깨졌으면 나온 것·출구 알림 */
+  function hitRock(id: string) {
+    const [tx, ty] = id.split(',').map(Number)
+    const floor = rt.floor
+    const at = standHere()
+    setNotice(null)
+    void mineRequest(async () => {
+      const res = await act<HitResult>({ type: 'mineHit', tx, ty, at })
+      if (!alive.current) return
+      syncMineMap(res.view, floor)
+      const r = res.result
+      if (!r?.broke) return
+      const note = [hitNote(r.got), r.exit ? exitNote(r.exit) : null].filter(Boolean).join(' · ')
+      if (note) flashInfo(note, TIDE_NOTICE_MS)
+    })
+  }
+  /** 폭탄 놓는 칸: 앞 칸이 빈 바닥이면 앞 칸, 아니면 발밑 */
+  function bombTarget(): { tx: number; ty: number } {
+    const me = standHere()
+    const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[rt.player.facing]
+    const f = { tx: me.tx + dx, ty: me.ty + dy }
+    return rt.map.rows[f.ty]?.[f.tx] === '_' ? f : me
+  }
+  /** 폭탄(키 B·터치 폭탄 버튼): 폐광 안 대기 중에만. 없거나 오늘 다 썼으면 보내지 않고 알린다 */
+  function bombKey() {
+    if (rt.map.id !== 'mine' || rt.phase !== 'idle' || rt.trans || rt.drill || menuRef.current) return
+    const m = viewRef.current?.mine
+    if (!m) return
+    if (m.bombs <= 0 || m.bombsLeftToday <= 0) {
+      setNotice({ kind: 'error', text: fishingMessage(m.bombs <= 0 ? 'no_bombs' : 'bombs_daily') })
+      return
+    }
+    if (rt.bomb) {
+      // 연출 중에 또 누르면 줄에 넣는다(연출이 끝나야 다음 폭탄)
+      if (rt.minePending) rt.mineQ = 'bomb'
+      return
+    }
+    mineInput('bomb')
+  }
+  /** 폭탄을 놓고 곧바로 mineBomb을 보낸다. 2초 연출과 응답이 둘 다 끝나면 맵을 바꾸고 알림 */
+  function placeBomb() {
+    const m = viewRef.current?.mine
+    if (!m || m.bombs <= 0 || m.bombsLeftToday <= 0) return
+    const t = bombTarget()
+    const at = standHere()
+    const floor = rt.floor
+    const placed = { ...t, at: performance.now() }
+    rt.bomb = placed
+    setNotice(null)
+    // 연출 시간은 화면 타이머(later)와 따로 잰다: recover가 타이머를 지워도 줄이 멈추지 않게
+    const show = new Promise<void>((r) => window.setTimeout(r, BOMB_SHOW_MS))
+    void mineRequest(async () => {
+      try {
+        const res = await act<BombResult>({ type: 'mineBomb', tx: t.tx, ty: t.ty, at })
+        await show
+        if (!alive.current) return
+        syncMineMap(res.view, floor)
+        const r = res.result
+        if (r) flashInfo([bombNote(r), r.exit ? exitNote(r.exit) : null].filter(Boolean).join(' · '), TIDE_NOTICE_MS)
+      } finally {
+        if (rt.bomb === placed) rt.bomb = null
+      }
+    })
+  }
+  /** 나온 사다리·구멍으로 내려가기 { at }: 응답 뒤 새 층 도착 칸으로 페이드(구멍은 떨어진 층 수 알림) */
+  async function mineDown() {
+    if (rt.busy || rt.minePending) return
+    const from = rt.floor
+    const at = standHere()
+    setNotice(null)
+    await mineRequest(async () => {
+      const res = await act<{ floor: number }>({ type: 'mineDown', at })
+      const h = res.view.mine?.here
+      // 기다리는 동안 다른 곳으로 갔으면 옮기지 않는다
+      if (!alive.current || !h || rt.map.id !== 'mine' || rt.floor !== from || rt.trans) return
+      goFloor(h, h.floor - from > 1 ? `${h.floor - from}층 아래로 떨어졌어요` : undefined)
+    })
+  }
+  /** 폐광 입구로 나가기(올라가는 사다리·창의 "폐광 입구로"): mineLeave를 보내고 응답을 기다리지 않고 동굴 입구 앞으로 */
+  function leaveMine() {
+    if (rt.trans || rt.busy) return
+    rt.mineQ = null
+    act({ type: 'mineLeave' }).catch(() => {
+      // 실패해도 다음 mineEnter가 머물던 층을 버린다
+    })
+    startTransition('cave', MINE_DOOR_FRONT)
+  }
   async function repairMine() {
     setNotice(null)
     try {
@@ -1546,57 +1729,40 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
     }
   }
-  /** 갱도 입구·엘리베이터에서 층 고르기: 입구로 나가거나 그 층 엘리베이터 앞(1층은 위 사다리 앞)으로 */
-  function liftTo(to: number | 'door') {
-    if (rt.trans) return
-    closeMenu()
-    if (to === 'door') startTransition('cave', MINE_DOOR_FRONT)
-    else goFloor(to, arrival(to, 'lift'))
-  }
-  function climbUp() {
-    const up = ladderUp(rt.floor)
-    if (up.area === 'cave') startTransition('cave', up.entry)
-    else goFloor(up.floor, up.entry)
-  }
-  async function climbDown() {
-    const v = viewRef.current
-    if (!v?.mine || !v.isle) return
-    const r = ladderDown(rt.floor, v.mine, v.isle.tools.pick)
-    if ('blocked' in r) {
-      flashInfo(r.blocked, TIDE_NOTICE_MS)
+  /**
+   * 갱도 입구·엘리베이터 창: 층을 고르면 mineEnter(언제나 새 층) → 응답 뒤 그 층으로. "이어 하기"는 요청 없이 머무는 층으로,
+   * "폐광 입구로"는 나가기
+   */
+  async function liftTo(to: number | 'door' | 'resume') {
+    if (rt.trans || rt.busy) return
+    if (to === 'door') {
+      closeMenu()
+      leaveMine()
       return
     }
-    const from = rt.floor
-    if (r.descend) {
-      setNotice(null)
-      try {
-        await act<{ deepest: number }>(descendAction(r))
-      } catch (e) {
-        if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
-        return
-      }
-      // 기다리는 동안 다른 곳으로 갔으면 옮기지 않는다
-      if (!alive.current || rt.map.id !== 'mine' || rt.floor !== from || rt.trans) return
+    if (to === 'resume') {
+      const h = viewRef.current?.mine?.here
+      closeMenu()
+      if (h) goFloor(h)
+      return
     }
-    goFloor(r.go, arrival(r.go, 'down'))
-  }
-  async function digRock(id: string) {
     setNotice(null)
-    const floor = rt.floor
     try {
-      const res = await act<{ mat: keyof Mats; n: number } | { gem: GemId }>({ type: 'mineDig', floor, id })
-      if (!alive.current || !res.result) return
-      flashInfo(digNote(res.result), TIDE_NOTICE_MS)
-      // 캔 바위 칸이 바닥이 된 층 맵으로 바꾼다(페이드 없이, 서 있는 칸은 그대로 걸을 수 있다)
-      if (rt.map.id === 'mine' && rt.floor === floor && !rt.trans) rt.map = mapFor('mine', null, floor, dugToday(res.view.mine, Date.now() + rt.offset)) ?? rt.map
+      const res = await act<{ floor: number }>({ type: 'mineEnter', floor: to })
+      const h = res.view.mine?.here
+      if (!alive.current || !h || rt.trans) return
+      if (menuRef.current === 'mineFloor') closeMenu()
+      goFloor(h)
     } catch (e) {
-      if (!alive.current) return
-      // 이미 캔 바위(다른 창·낡은 화면): 서버 상태를 다시 받아 그 바위가 사라진 층 맵으로 바꾼다
-      if (codeOf(e) === 'gathered') {
-        await reload()
-        const mv = viewRef.current?.mine
-        if (alive.current && mv && rt.map.id === 'mine' && rt.floor === floor && !rt.trans) rt.map = mapFor('mine', null, floor, dugToday(mv, Date.now() + rt.offset)) ?? rt.map
-      }
+      if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
+    }
+  }
+  async function craftBombs(n: number) {
+    setNotice(null)
+    try {
+      await act({ type: 'mineCraftBomb', n })
+      if (alive.current) flashInfo(`폭탄 ${n}개를 만들었어요`, TIDE_NOTICE_MS)
+    } catch (e) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
     }
   }
@@ -1715,9 +1881,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       // 섬·집으로 가는 출구(섬 ↔ 집 안)는 지금 장소의 주인·상태를 그대로 쓴다
       const ownPlace = tr.target === 'isle' || tr.target === 'home'
       const go: IsleGo | null = tr.isle ?? (ownPlace ? (() => { const sh = shapeNow(); return sh && { ...sh, owner: rt.owner } })() : null)
-      // 광산은 층과 오늘 캔 바위로 층 맵을 만든다(같은 광산 안 층 바꿈도 새 맵)
+      // 폐광은 서버 view의 머무는 층(here)으로 층 맵을 만든다(가려는 층과 다르면 접는다)
       // 숲은 오늘 벤 나무가 빠진 맵(벌목 나무 nodes)
-      const next = tr.target === 'mine' ? mapFor('mine', null, tr.floor ?? 1, dugToday(viewRef.current?.mine, Date.now() + rt.offset))
+      const mineHere = viewRef.current?.mine?.here
+      const next = tr.target === 'mine' ? (mineHere && mineHere.floor === tr.floor ? mapFor('mine', null, mineHere) : null)
         : tr.target === rt.map.id && tr.say && !tr.isle ? rt.map : tr.target === 'forest' ? forestNow(viewRef.current) : mapFor(tr.target, go)
       if (!next) {
         // 맵이 없는 지역으로 가는 출구는 만들지 않지만, 있다면 전환을 접는다
@@ -1735,6 +1902,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         setHoles([])
         rt.drill = null
       }
+      rt.bomb = null
+      rt.mineQ = null
       rt.map = next
       if (next.id === 'mine') rt.floor = tr.floor ?? 1
       setFloorTitle(floorHeader(next.id, rt.floor))
@@ -1849,13 +2018,24 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       fame: rt.map.id === 'hall' ? fameFramesRef.current : undefined,
       gallery: rt.map.id === 'hall2' && viewRef.current ? galleryScene(galleryOf(viewRef.current)) : undefined,
       facilities: rt.map.id === 'isle' ? facilitiesHere() : undefined,
-      // 광산 층 맵은 오늘 캔 바위를 이미 뺐다: 남은 바위가 모두 캘 수 있는 바위
+      // 폐광 층 맵의 물체는 모두 캘 수 있다
       // 숲 벌목 나무는 섬을 고른 사람에게만 반짝이(섬이 없으면 벨 수 없다), 벤 나무는 그루터기
       readyNodes: rt.map.id === 'mine' ? rt.map.nodes : rt.map.id === 'forest' && viewRef.current?.isle ? rt.map.nodes : undefined,
       mineOpen: !!viewRef.current?.mine,
+      ...bombScene(now),
       vault: rt.map.id === 'village' ? sceneVaultOf(vaultRef.current) : undefined,
       farm: rt.map.id === 'farm' && viewRef.current?.farm ? farmSceneNow(viewRef.current.farm, Date.now() + rt.offset) : undefined,
     }, size)
+  }
+
+  /** 놓은 폭탄의 연출: 심지(bombAt) BOMB_FUSE_MS 뒤 터짐(blast, t 0..1) */
+  function bombScene(now: number): { bombAt: { tx: number; ty: number } | null; blast: { tx: number; ty: number; t: number } | null } {
+    const b = rt.map.id === 'mine' ? rt.bomb : null
+    if (!b) return { bombAt: null, blast: null }
+    const el = now - b.at
+    if (el < BOMB_FUSE_MS) return { bombAt: { tx: b.tx, ty: b.ty }, blast: null }
+    if (el < BOMB_SHOW_MS) return { bombAt: null, blast: { tx: b.tx, ty: b.ty, t: (el - BOMB_FUSE_MS) / (BOMB_SHOW_MS - BOMB_FUSE_MS) } }
+    return { bombAt: null, blast: null }
   }
 
   /**
@@ -1930,6 +2110,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           swingsSeen.set(o.id, at)
           if (t - at < SWING_MS) swingMs = t - at
         }
+        // 폐광 층은 사람마다 모양이 달라 다른 사람과 이름표를 그리지 않는다(접속 방 mine-<층>은 그대로)
+        if (rt.map.id === 'mine') continue
         out.push({ pos: { x: o.x, y: o.y }, facing: o.facing, moving: o.moving, walkMs: o.moving ? t : 0, act: o.act, outfit, holding, held, swingMs })
         tags.push(tagFor(o.id, o.handle, o.x, o.y, show, o.tag))
       }
@@ -1965,8 +2147,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     } else if (k === 'emote') setEmoteOpen((o) => !o)
     else toggleMenu(k)
   }
-  const handlers = useRef({ press, release, frame, toggleMap, closeMap, hotkey, pickTool })
-  handlers.current = { press, release, frame, toggleMap, closeMap, hotkey, pickTool }
+  const handlers = useRef({ press, release, frame, toggleMap, closeMap, hotkey, pickTool, bombKey })
+  handlers.current = { press, release, frame, toggleMap, closeMap, hotkey, pickTool, bombKey }
 
   // ------------------------------------------------------------ 효과
   useEffect(() => {
@@ -2022,6 +2204,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
+
+  /** 폐광 체력: 서버 값에 그 view를 만든 시각 뒤 흐른 시간만큼 더한다(하루치가 24시간에 걸쳐 찬다, 상한 energyMax) */
+  const mineEnergy = (m: NonNullable<View['mine']>): number =>
+    Math.min(m.energyMax, m.energy + (Math.max(0, Date.now() + rt.offset - viewAtRef.current) / ENERGY_DAY_MS) * m.energyDay)
 
   const loaded = view !== null
 
@@ -2185,15 +2371,21 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     window.addEventListener('keydown', esc, true)
     return () => window.removeEventListener('keydown', esc, true)
   }, [])
-  // 단축키(e.code라 한글 입력 상태에서도): M 지도, E 가방, Q 도감, G 과제(다시 누르면 닫기), T 말 입력칸, Y 이모트, 1~4 도구 칸.
+  // 단축키(e.code라 한글 입력 상태에서도): M 지도, E 가방, Q 도감, G 과제(다시 누르면 닫기), T 말 입력칸, Y 이모트, 1~4 도구 칸, B 폐광 폭탄.
   // 입력칸에서 칠 때·낚시 중·다른 창이 열려 있을 때는 무시한다(말·이모트·도구는 창이 열려 있어도 된다)
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const tool = TOOL_KEYS[e.code]
       const k = HOTKEYS[e.code]
-      if ((!k && !tool) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      const bomb = e.code === BOMB_KEY
+      if ((!k && !tool && !bomb) || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
       const t = e.target
       if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select') !== null)) return
+      if (bomb) {
+        // 폭탄은 폐광 안 대기 중에만(그 밖에서는 아무것도 하지 않는다)
+        handlers.current.bombKey()
+        return
+      }
       if (tool) {
         e.preventDefault()
         handlers.current.pickTool(tool)
@@ -2652,6 +2844,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                 if (rt.phase !== 'waiting') handlers.current.press('canvas', `stick:${id}`)
               }}
               onTapUp={(id) => handlers.current.release(`stick:${id}`)}
+              {...(floorTitle && view.mine ? { bomb: { label: `폭탄 ${view.mine.bombs}`, onPress: () => handlers.current.bombKey() } } : {})}
             />
           )}
           {outcome && (
@@ -2793,7 +2986,14 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                 <MineRepairPanel wood={view.isle?.mats.wood ?? 0} hasIsle={!!view.isle} busy={busy} onRepair={() => void repairMine()} />
               )}
               {menu === 'mineFloor' && view.mine && (
-                <MineFloorPanel deepest={view.mine.deepest} here={rt.map.id === 'mine' ? rt.floor : 'door'} busy={busy} onGo={liftTo} />
+                <MineFloorPanel
+                  deepest={view.mine.deepest}
+                  here={rt.map.id === 'mine' ? rt.floor : 'door'}
+                  // 머무는 층은 입구 창에서만 이어 간다(폐광 안 엘리베이터에서는 지금 층이 그 층이다)
+                  resume={rt.map.id !== 'mine' ? view.mine.here?.floor ?? null : null}
+                  busy={busy}
+                  onGo={(to) => void liftTo(to)}
+                />
               )}
               {menu === 'vault' && (vault === null && vaultLoading ? (
                 <p className="muted">금고를 불러오는 중이에요</p>
@@ -2841,6 +3041,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   onMake={(id, price) => void ownAct({ type: 'makeFurn', id, price })}
                   onMakeDeco={(id, price) => void ownAct({ type: 'makeDeco', id, price })}
                   {...(vault ? { donated: vault.me.gift } : {})}
+                  {...(view.mine ? { bombs: view.mine.bombs, onBomb: (n: number) => void craftBombs(n) } : {})}
                 />
               )}
               {menu === 'unlock' && unlockTarget && (
@@ -2912,6 +3113,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         <div className="fish-hands">
           {/* 광산 층 이름: 폰에서는 게임 위 줄이 숨겨지므로 늘 보이는 아래 줄에 둔다 */}
           {floorTitle && <strong className="fish-floor">{floorTitle}</strong>}
+          {floorTitle && view.mine && <EnergyBar energy={mineEnergy(view.mine)} max={view.mine.energyMax} />}
+          {floorTitle && view.mine && !touch && <span className="fish-floor-bombs muted">{`폭탄 ${view.mine.bombs} · B`}</span>}
           <ToolBar
             held={held}
             tiers={toolTiers(view)}

@@ -118,7 +118,7 @@ vi.mock('../../platform/world/hallOfFame.ts', () => ({
 const mapGate = vi.hoisted(() => ({ hideRiver: false }))
 vi.mock('./maps/index.ts', async (importOriginal) => {
   const orig = await importOriginal<typeof import('./maps/index.ts')>()
-  return { ...orig, mapFor: (area: AreaId, shape?: Parameters<typeof orig.mapFor>[1]) => (mapGate.hideRiver && area === 'river' ? null : orig.mapFor(area, shape)) }
+  return { ...orig, mapFor: (area: AreaId, shape?: Parameters<typeof orig.mapFor>[1], floor?: Parameters<typeof orig.mapFor>[2]) => (mapGate.hideRiver && area === 'river' ? null : orig.mapFor(area, shape, floor)) }
 })
 vi.mock('./minimap.ts', async (importOriginal) => {
   const orig = await importOriginal<typeof import('./minimap.ts')>()
