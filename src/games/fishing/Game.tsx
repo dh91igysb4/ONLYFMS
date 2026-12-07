@@ -1,6 +1,6 @@
 // 낚시 게임 화면. 규칙·가격·난수는 모두 서버에 있고, 화면은 행동을 보내고 돌아온 view를 그린다.
 // 바 미니게임과 마을 걷기만 브라우저에서 돈다(서버는 검증하지 않는다). 단계 전환은 타이머, 그리기·미니게임·걷기는 rAF 한 개.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type SyntheticEvent } from 'react'
 import { ApiError, errorMessage, world, worldPlayers, worldVisit, type WorldPlayer, type WorldView } from '../../lib/api.ts'
 import { useAuth } from '../../platform/auth/AuthProvider.tsx'
 import type { WorldGameProps } from '../ui.ts'
@@ -204,6 +204,8 @@ const HOTKEY_LABEL = { map: 'M', bag: 'E', valley: 'V', dex: 'Q', challenges: 'G
 const MAIN_MENUS = ['bag', 'valley', 'map', 'challenges', 'dex'] as const
 /** 할 일이 없을 때 행동 단추 이름: 든 도구의 일 */
 const IDLE_ACTION: Record<HeldTool, '낚시' | '베기' | '캐기' | '파기'> = { rod: '낚시', axe: '베기', pick: '캐기', shovel: '파기' }
+/** 창 안에서 Tab으로 갈 수 있는 것 */
+const PANEL_FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 /** 메뉴 창(.fish-panel) 좌우 안쪽 여백(css px). 큰 지도 배율 계산용 */
 const PANEL_PAD = 12
 type Outcome =
@@ -660,6 +662,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const [mapLayers, setMapLayers] = useState<MapLayers>(DEFAULT_LAYERS)
 
   const rootRef = useRef<HTMLElement>(null)
+  /** 열린 창(.fish-panel). 창이 열리거나 바뀌면 초점을 창 자체로 옮긴다(Tab이 창 안 단추부터, 스페이스는 여전히 행동) */
+  const panelRef = useRef<HTMLDivElement>(null)
   /** 사용자가 지금 전체화면을 원하는지, 요소 전체화면 요청이 아직 끝나지 않았는지 */
   const wantFullscreen = useRef(false)
   const fullscreenPending = useRef(false)
@@ -1952,6 +1956,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   handlers.current = { press, release, frame, toggleMap, closePanel, hotkey, pickTool }
 
   // ------------------------------------------------------------ 효과
+  // 창이 열리거나 다른 창으로 바뀌면 초점을 창으로(키보드·화면 읽기 사용자가 창 안에서 시작한다). 닫으면 closeMenu가 게임으로 돌린다
+  useEffect(() => {
+    if (menu) panelRef.current?.focus({ preventScroll: true })
+  }, [menu])
   useEffect(() => {
     alive.current = true
     void load()
@@ -2495,6 +2503,24 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     }
   }
 
+  /** 창 안에서 Tab·Shift+Tab이 돌게 한다(창 뒤 단추로 새지 않게). 닫기는 Esc·닫기 단추·메뉴 단축키 */
+  const trapPanelTab = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab') return
+    const panel = e.currentTarget
+    const items = [...panel.querySelectorAll<HTMLElement>(PANEL_FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'))
+    if (items.length === 0) return
+    const first = items[0]
+    const last = items[items.length - 1]
+    const at = document.activeElement
+    if (e.shiftKey && (at === first || at === panel)) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && at === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+
   const toggleMenu = (m: Menu) => {
     focusGame()
     if (m === 'challenges' && menuRef.current !== m && !rt.busy) void openDaily(viewRef.current)
@@ -2676,9 +2702,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           {!menu && !outcome && <PotionTags gallery={galleryOf(view)} on={featureOn('alchemy')} top={potionTagsTop(hudTopFor(touch, fit.scale), fit.scale)} />}
           {menu && (
             <div
+              ref={panelRef}
               className="fish-panel"
               role="dialog"
               aria-labelledby="fish-panel-title"
+              tabIndex={-1}
+              onKeyDown={trapPanelTab}
               onPointerDownCapture={guardPanel}
               onPointerUpCapture={guardPanel}
               onClickCapture={guardPanel}
