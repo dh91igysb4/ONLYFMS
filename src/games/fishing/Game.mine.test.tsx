@@ -276,13 +276,13 @@ describe('캐기 줄', () => {
     await flush()
     expect(calls('mineHit')).toHaveLength(1)
     // 첫 응답: 철광석 내구도 1로 깎임 → 줄에 있던 입력 하나를 지금 자리에서 다시 구해 보낸다
-    resolvers[0]({ view: makeView({ here: fv({ objs: [[IRON[0], IRON[1], 'iron', 1]] }), energy: 99 }), result: { broke: false, hp: 1, got: null, exit: null }, server_now: Date.now() })
+    resolvers[0]({ view: makeView({ here: fv({ objs: [[IRON[0], IRON[1], 'iron', 1]] }), energy: 99 }), result: { broke: false, hp: 1, got: [], exit: null }, server_now: Date.now() })
     await flush()
     await flush()
     expect(calls('mineHit')).toHaveLength(2)
     await advance(20)
     expect(lastScene().map.nodes.find((n) => n.id === `${IRON[0]},${IRON[1]}`)?.hp).toBe(1)
-    resolvers[1]({ view: makeView({ here: fv(), energy: 98 }), result: { broke: true, hp: 0, got: { mat: 'iron', n: 2 }, exit: { tx: IRON[0], ty: IRON[1], kind: 'ladder', to: 2 } }, server_now: Date.now() })
+    resolvers[1]({ view: makeView({ here: fv(), energy: 98 }), result: { broke: true, hp: 0, got: [{ mat: 'iron', n: 2 }], exit: { tx: IRON[0], ty: IRON[1], kind: 'ladder', to: 2 } }, server_now: Date.now() })
     await flush()
     await flush()
     await advance(50)
@@ -310,7 +310,7 @@ describe('캐기 줄', () => {
   test('가방이 가득 차서 버렸으면(lost) 알림 뒤에 안내를 붙인다', async () => {
     await enterFloor(fv({ objs: [IRON] }))
     await turn('ArrowDown')
-    route({ mineHit: () => ok(makeView({ here: fv() }), { broke: true, hp: 0, got: { mat: 'iron', n: 1 }, exit: null, lost: true }) })
+    route({ mineHit: () => ok(makeView({ here: fv() }), { broke: true, hp: 0, got: [{ mat: 'iron', n: 1 }], exit: null, lost: true }) })
     tap()
     await flush()
     await flush()
@@ -337,7 +337,7 @@ describe('다른 층 응답', () => {
   test('응답의 층 번호가 다르면(다른 창이 새로 들어갔다) 그 층 도착 칸으로 페이드', async () => {
     await enterFloor(fv({ objs: [IRON] }))
     await turn('ArrowDown')
-    route({ mineHit: () => ok(makeView({ here: other(5) }), { broke: false, hp: 1, got: null, exit: null }) })
+    route({ mineHit: () => ok(makeView({ here: other(5) }), { broke: false, hp: 1, got: [], exit: null }) })
     tap()
     await flush()
     await flush()
@@ -350,7 +350,7 @@ describe('다른 층 응답', () => {
   test('같은 번호라도 층 모양이 다르면 그 층 도착 칸으로 옮긴다', async () => {
     await enterFloor(fv({ objs: [IRON] }))
     await turn('ArrowDown')
-    route({ mineHit: () => ok(makeView({ here: other(1) }), { broke: false, hp: 1, got: null, exit: null }) })
+    route({ mineHit: () => ok(makeView({ here: other(1) }), { broke: false, hp: 1, got: [], exit: null }) })
     tap()
     await flush()
     await flush()
@@ -362,7 +362,7 @@ describe('다른 층 응답', () => {
   test('응답에 머무는 층이 없으면(다른 창이 나갔다) 동굴 입구 앞으로', async () => {
     await enterFloor(fv({ objs: [IRON] }))
     await turn('ArrowDown')
-    route({ mineHit: () => ok(makeView({ here: null }), { broke: false, hp: 1, got: null, exit: null }) })
+    route({ mineHit: () => ok(makeView({ here: null }), { broke: false, hp: 1, got: [], exit: null }) })
     tap()
     await flush()
     await flush()
@@ -390,7 +390,7 @@ describe('다른 층 응답', () => {
     await enterFloor(fv({ objs: [[UP.tx, UP.ty + 1, 'rock', 1]] }))
     await turn('ArrowDown')
     const exit = { tx: UP.tx, ty: UP.ty + 1, kind: 'hole' as const, to: 4 }
-    route({ mineHit: () => ok(makeView({ here: fv({ exit }) }), { broke: true, hp: 0, got: null, exit }) })
+    route({ mineHit: () => ok(makeView({ here: fv({ exit }) }), { broke: true, hp: 0, got: [], exit }) })
     tap()
     await flush()
     await flush()
@@ -422,7 +422,7 @@ describe('내려가기', () => {
     await turn('ArrowDown')
     const exit = { tx: UP.tx, ty: UP.ty + 1, kind: 'ladder' as const, to: 2 }
     route({
-      mineHit: () => ok(makeView({ here: fv({ exit }) }), { broke: true, hp: 0, got: null, exit, lost: false }),
+      mineHit: () => ok(makeView({ here: fv({ exit }) }), { broke: true, hp: 0, got: [], exit, lost: false }),
       mineDown: () => ok(makeView({ here: fv({ floor: 2 }) }), { floor: 2 }),
     })
     tap()
@@ -449,7 +449,7 @@ describe('내려가기', () => {
     await enterFloor(fv({ objs: [ROCK], exit }))
     await turn('ArrowDown')
     route({
-      mineHit: () => ok(makeView({ here: fv({ exit }) }), { broke: true, hp: 0, got: null, exit: null, lost: false }),
+      mineHit: () => ok(makeView({ here: fv({ exit }) }), { broke: true, hp: 0, got: [], exit: null, lost: false }),
       mineDown: () => ok(makeView({ here: fv({ floor: 2 }) }), { floor: 2 }),
     })
     tap()

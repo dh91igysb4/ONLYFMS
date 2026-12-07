@@ -97,7 +97,7 @@ describe('WorkbenchPanel 폭탄 줄', () => {
     expect(screen.queryByText(/^폭탄/)).not.toBeInTheDocument()
   })
   test('가진 수·비용을 보여 주고 5개 만들기가 onBomb(5)', () => {
-    const onBomb = open(10, 5, 3)
+    const onBomb = open(BOMB_COST.stone * 5, BOMB_COST.iron * 5, 3)
     expect(screen.getByText('폭탄 · 가진 것 3/99')).toBeInTheDocument()
     expect(screen.getByText(`돌 ${BOMB_COST.stone} · 철 ${BOMB_COST.iron}`)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '5개 만들기' }))

@@ -96,19 +96,20 @@ describe('폐광 탐험 행동(v42)', () => {
   })
   it('mineHit: 돌바위는 곡괭이 1로 한 번, 체력 −1, 물체 사라짐', () => {
     const s = mined({ here: room([[3, 3, 'rock', 1], ...FILL]) })
-    const r = apply(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { rng: () => 0.3 })
-    expect(r.result).toMatchObject({ broke: true, hp: 0, got: { mat: 'stone', n: 1 }, exit: null })
+    const r = apply(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { rng: () => 0.4 })
+    expect(r.result).toMatchObject({ broke: true, hp: 0, got: [{ mat: 'stone', n: 1 }], exit: null })
     expect(r.state.isle.mats.stone).toBe(1)
     expect(r.state.mine.here.objs.some((o: MineObj) => o[0] === 3 && o[1] === 3)).toBe(false)
     expect(mv(r.state).energy).toBe(ENERGY_DAY - 1)
   })
   it('mineHit: 철(hp 2)은 곡괭이 1로 두 번, 곡괭이 2로 한 번', () => {
     const s = mined({ here: room([[3, 3, 'iron', 2], ...FILL]) })
-    const hitIt = (st: State) => apply(st, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 2, ty: 3 } }, { rng: () => 0.99 })
+    // rng 0.5: 철광석 확률(1구간 YIELDS)에 들고 무작위 출구는 안 나온다
+    const hitIt = (st: State) => apply(st, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 2, ty: 3 } }, { rng: () => 0.5 })
     const a = hitIt(s)
     expect(a.result).toMatchObject({ broke: false, hp: 1 })
     const b = hitIt(a.state)
-    expect(b.result).toMatchObject({ broke: true, got: { mat: 'iron', n: 2 } })
+    expect(b.result).toMatchObject({ broke: true, got: [{ mat: 'iron', n: 1 }] })
     expect(mv(b.state).energy).toBe(ENERGY_DAY - 2)
     const c = hitIt({ ...s, isle: { ...s.isle!, tools: { ...s.isle!.tools, pick: 2 } } })
     expect(c.result).toMatchObject({ broke: true })
@@ -116,7 +117,7 @@ describe('폐광 탐험 행동(v42)', () => {
   it('잡초는 체력 0에서도 깨진다. 체력 0이면 돌바위는 no_energy', () => {
     const s = mined({ energy: 0, here: room([[3, 3, 'weed', 1], [4, 4, 'rock', 1], ...FILL]) })
     const r = apply(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } })
-    expect(r.result).toMatchObject({ broke: true, got: null })
+    expect(r.result).toMatchObject({ broke: true, got: [] })
     expect(apply(s, { type: 'mineHit', tx: 4, ty: 4, at: { tx: 4, ty: 3 } })).toEqual({ error: 'no_energy' })
   })
   it('자리: 대각·두 칸 떨어짐·물체 칸은 bad_spot, 빈 대상은 bad_rock, 층 없음은 no_floor', () => {
@@ -125,11 +126,12 @@ describe('폐광 탐험 행동(v42)', () => {
     expect(apply(s, { type: 'mineHit', tx: 2, ty: 2, at: { tx: 2, ty: 3 } })).toEqual({ error: 'bad_rock' })
     expect(apply(mined({}), { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } })).toEqual({ error: 'no_floor' })
   })
-  it('철이 MAT_CAP − 1이어도 깨지는 철은 깨진다: 들어가는 만큼만, lost, 체력 −1', () => {
-    const s = mined({ pick: 2, mats: { iron: MAT_CAP - 1 }, here: room([[3, 3, 'iron', 2], ...FILL]) })
+  it('돌이 MAT_CAP − 1이어도 깨지는 단단한 바위는 깨진다: 들어가는 만큼만, lost, 체력 −1', () => {
+    // 12층 단단한 바위(곡괭이 2로 한 번), rng 0.99: 돌 최대 개수, 덤·보석 덤 없음
+    const s = mined({ pick: 2, deepest: 15, mats: { stone: MAT_CAP - 1 }, here: room([[3, 3, 'hard', 2], ...FILL], { floor: 12 }) })
     const r = apply(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { rng: () => 0.99 })
-    expect(r.result).toMatchObject({ broke: true, lost: true })
-    expect(r.state.isle.mats.iron).toBe(MAT_CAP)
+    expect(r.result).toMatchObject({ broke: true, lost: true, got: [{ mat: 'stone', n: 1 }] })
+    expect(r.state.isle.mats.stone).toBe(MAT_CAP)
     expect(mv(r.state).energy).toBe(ENERGY_DAY - 1)
   })
   it('숨은 칸 물체를 깨면 사다리(to 4), view에도 같은 exit', () => {

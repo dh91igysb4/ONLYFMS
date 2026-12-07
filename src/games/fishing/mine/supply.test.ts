@@ -1,70 +1,92 @@
 import { describe, expect, it } from 'vitest'
 import { BOMB_COST, BOMB_DAILY, MINE_DAILY, type DailyTarget } from './data.ts'
-import { mulberry32, simAvg, simBomb, type SimDay } from './sim.ts'
+import { bestRational, mulberry32, simAvg, simAvgRational, simBomb, sweepOpts, type RationalOpts, type SimDay } from './sim.ts'
 
-// 폐광 하루 수급(탐험 개편 설계 2026-12-08-mine-explore-design.md §4.6). sim.ts의 단순한 사람이 체력 하루치를 다 쓴 평균을
-// MINE_DAILY와 비교한다. (조정) 상수를 바꾸면 이 시험이 지킨다.
+// 폐광 하루 수급(탐험 개편 설계 2026-12-08-mine-explore-design.md §4.6·§8). (조정) 상수를 바꾸면 이 시험이 지킨다.
 //
-// 조정 결과(2026-12-08, 작업 5. 컨트롤러 결정: 구간별 수확 허용·체력 하루치 150 이하·폭탄 기준 = 1~25층 재료 ÷ 값 개수 1.0~2.5):
-// - ENERGY_DAY 100 → 120. BOMB_COST 돌 5·철 1 → 돌 2·철 1. gen.ts EXIT_BASE 0.02 → 0, EXIT_LEFT_K 1 → 0.5(HOLE_SHARE 0.2·밀도·MAX_ROOM 그대로).
-// - 보석 구간 경계 15/30 → GEM_AMETHYST_TO 20 / GEM_RUBY_TO 36.
-// - 구간별 가중치 KIND_WEIGHTS(1~10 / 11~25 / 26~40): rock 1450/400/30, weed 300, iron 45/70/100, gem 20/30/90(6층~),
-//   hard -/550/850, crystal -/60/175, goldOre -/-/110. (옛 rock 100·weed 20·iron 20+층/2·gem 4·hard 30·crystal 20·goldOre 15)
-// - 구간별 수확 YIELDS(확률 % · 개수): rock 31%·1 / 51%·1 / 71%·2~3, hard -/90%·2/100%·4~5, iron 1~2 / 2~3 / 3,
-//   crystal -/2~3/4~5, goldOre -/-/4~5. (옛 rock 50%·1, hard 80%·1, 광석 1~2)
-// 측정(DAYS 600, SEED 아래, 목표 대비):
-//   곡괭이 1: 돌 28.8(−4%) 철 15.3(+2%) 보석 2.05(+3%) 값 3,075(+3%), 층 4.4
-//   곡괭이 2: 돌 55.2(0%) 철 31.0(+3%) 수정 21.0(+5%) 보석 5.03(+1%) 값 8,591(+4%)
-//   곡괭이 3: 돌 80.0(0%) 철 38.6(−3%) 수정 60.7(+1%) 금광석 29.2(−3%) 보석 8.90(−1%) 값 19,262(−2%)
-//   곡괭이 4(기록): 돌 87.6 철 44.1 수정 71.3 금광석 34.5 보석 9.99 값 22,598 → 3단계 대비 재료 +14%·보석 값 +17%
-//   폭탄: 1~25층 평균 재료 4.33개 ÷ 값 3개 = 1.44(2차에서 빈 바닥 칸 기준으로 1.41)
-// 300일 표본은 시드에 따라 ±14%까지 흔들려서 600일로 잰다.
+// 기준은 똑똑한 사람(sim.ts simDayRational, 최종 검토 결정 2026-12-08): mineEnter는 체력이 안 들고 언제나 새 층이며 광석 종류가 보이므로
+// 갈 수 있는 맨 아래 구간의 엘리베이터 층으로 다시 들어가며 광석까지 가장 싼 길을 판다. 엘리베이터 층 × 문턱(길 값) 후보 가운데
+// 목표 대비 몫(haulOf)이 가장 큰 설정을 고르고 그 평균이 MINE_DAILY의 ±15% 안이어야 한다. 단순한 사람(simDay, 무작위 엘리베이터 층에서
+// 광석 먼저·사다리 따라 내려감)은 위쪽 한도(각 목표 +15% 이하)만 본다. 다 깨는 사람(sweep)은 보석 값 위쪽 한도(+15%)만 본다.
 //
-// 폭탄을 넣은 하루(2026-12-08, 작업 5 2차, 컨트롤러 결정: 폭탄 하루 상한 BOMB_DAILY, 대상은 빈 바닥 칸).
-// - simBomb의 터지는 칸은 무게중심에 가장 가까운 빈 바닥 칸(물체·출구 없음): 비율 1.44 → 1.41.
-// - 하루 모형(sim.ts 머리 주석): 체력을 다 쓴 뒤 그날 마지막 층에 BOMB_DAILY개를, 매번 범위 안 물체가 가장 많은 빈 바닥 칸에 터뜨린다.
-//   (재료 − 폭탄 값) 합과 보석 값이 MINE_DAILY의 +25% 이하여야 한다.
-// - BOMB_DAILY 5 → 3: 5개면 곡괭이 3단계 순재료가 시드에 따라 +20~31%(1,000일)로 기준을 넘었다. 3개면 +14~19%.
-// 측정(DAYS 600, BOMB_DAILY 3, 목표 대비 순재료 / 보석 값): 아래 '폭탄을 넣은 하루' 시험의 시드로
-//   곡괭이 1: 순재료 41.7/45(−7%) 보석 값 3,178(+6%) / 곡괭이 2: 115.3/105(+10%) 8,297(+1%) / 곡괭이 3: 246.6/210(+17%) 20,600(+4%)
+// 조정 결과(2026-12-08 최종 수정). 옛 값(체력 120, 광석 위주)은 똑똑한 사람이 목표의 2~3배를 가져갔다(곡괭이 3단계 보석 값 46.6k).
+// - 체력 하루치 ENERGY_DAY 120 → 80. 1구간 철광석은 곡괭이질 두 번에 철 하나라 언제나 주면 철만 골라 캐는 길이 목표의 두 배가 된다 → 60%.
+// - 바위가 광석보다 곡괭이질당 값이 조금 높게(목표 대비, 문턱 0의 몫보다 10~25% 높게): 광석은 적고 수확을 줄이고(YIELDS),
+//   바위 덤 재료(ROCK_DROPS 철 10/40/70%, 수정 -/17/80%, 금광석 -/-/4%)를 더했다.
+// - 보석: 재료가 나오는 모든 물체가 곡괭이질 한 번마다 GEM_PER_HIT(2.2/6.4/10.4%)의 보석 덤(실제 곡괭이 단계 기준)이라
+//   어떻게 캐도(광석만·다 깨기·곡괭이 4단계) 보석 수입이 같다. 보석 바위는 약 40층에 하나로 드물다.
+//   보석 종류: 자수정만 6~25층, 26~36층 70/30, 37~40층 74/21/5(똑똑한 사람의 층 평균 값이 목표의 보석 하나 값과 맞게).
+// - EXIT_BASE 0 → 0.2(사다리가 자주 나와 단순한 사람이 바위만 오래 깨지 않는다). BOMB_COST 돌 3·철 1, BOMB_DAILY 2.
+// 측정(DAYS 600, 고르기 100일, SEED 아래, 목표 대비):
+//   곡괭이 1(10층·문턱 10): 돌 29.3(−2%) 철 15.3(+2%) 보석 2.1(+6%) 값 3,168(+6%) | 문턱 0 몫 2.77 vs 최선 3.05
+//   곡괭이 2(25층·문턱 4): 돌 57.4(+4%) 철 30.8(+3%) 수정 19.3(−4%) 보석 5.1(+2%) 값 7,660(−7%) | 문턱 0 몫 3.13 vs 3.96
+//   곡괭이 3(40층·문턱 4): 돌 82.6(+3%) 철 39.5(−1%) 수정 59.1(−2%) 금광석 29.8(−1%) 보석 8.4(−6%) 값 20,256(+3%) | 4.23 vs 5.02
+//   곡괭이 4(40층·문턱 10): 3단계 대비 재료 +17%, 보석 값 −0.3%
+//   단순한 사람: 1단계 돌 −11% 철 +7% 값 −47% / 2단계 돌 −71% 철 −8% 수정 −8% 값 −17% / 3단계 돌 −79% 철 −19% 수정 −37% 금광석 −33% 값 −40%
+//   다 깨는 사람(기록, 보석 값만 시험): 1단계 돌 +84% 철 −46% 값 −9% / 2단계 돌 +127% 철 +10% 수정 −32% 값 −4% /
+//     3단계 돌 +131% 철 +39% 수정 +11% 금광석 −88% 값 −1%
+//   폭탄 하루 2개: 순재료 +1%/+16%/+17%, 보석 값 +14%/+9%/+16%. 폭탄 하나 1~25층 재료 ÷ 값 4개 = 1.94
+// 다른 시드 4개(문턱 고정)에서도 똑똑한 사람의 목표마다 ±8% 안이었다.
 const DAYS = 600
+const PICK_DAYS = 100
 const SEED = 20261208
 const KEYS = ['stone', 'iron', 'crystal', 'goldOre', 'gems', 'gemValue'] as const
-const memo = new Map<string, SimDay>()
-/** 시드 고정 평균(같은 인자는 한 번만 잰다) */
-const avgOf = (pick: number, bombs = 0): SimDay => {
-  const key = `${pick}:${bombs}`
-  if (!memo.has(key)) memo.set(key, simAvg(pick, DAYS, SEED + pick, bombs))
-  return memo.get(key)!
+const memo = new Map<string, unknown>()
+const once = <T,>(key: string, f: () => T): T => {
+  if (!memo.has(key)) memo.set(key, f())
+  return memo.get(key) as T
 }
+/** 곡괭이 단계의 똑똑한 사람(가장 많이 가져가는 설정과 그 평균) */
+const rational = (pick: number) => once(`r${pick}`, () => bestRational(pick, PICK_DAYS, DAYS, SEED + pick))
 const total = (d: SimDay | DailyTarget) => d.stone + d.iron + d.crystal + d.goldOre
+const pct = (a: number, b: number) => `${Math.round((a / b - 1) * 100)}%`
+const T = 180_000
 
-describe('폐광 하루 수급 시뮬레이션', () => {
+describe('폐광 하루 수급: 똑똑한 사람이 기준', () => {
   for (const pick of [1, 2, 3] as const) {
-    it(`곡괭이 ${pick}단계 평균이 MINE_DAILY의 ±15%`, () => {
-      const a = avgOf(pick)
+    it(`곡괭이 ${pick}단계: 똑똑한 사람의 평균이 MINE_DAILY의 ±15%, 바로 옆 광석만 캐고 다시 들어가기(문턱 0)는 최선이 아니다`, () => {
+      const { opts, avg } = rational(pick)
       const want = MINE_DAILY[pick]
+      expect(opts.threshold, JSON.stringify(opts)).toBeGreaterThan(0)
       for (const k of KEYS) {
-        if (want[k] === 0) expect(a[k], k).toBe(0)
+        if (want[k] === 0) expect(avg[k], k).toBe(0)
         else {
-          expect(a[k], k).toBeGreaterThanOrEqual(want[k] * 0.85)
-          expect(a[k], k).toBeLessThanOrEqual(want[k] * 1.15)
+          expect(avg[k], `${k} ${pct(avg[k], want[k])}`).toBeGreaterThanOrEqual(want[k] * 0.85)
+          expect(avg[k], `${k} ${pct(avg[k], want[k])}`).toBeLessThanOrEqual(want[k] * 1.15)
         }
       }
-    })
+    }, T)
   }
 
-  it('곡괭이 4단계 평균을 기록하고, 3단계 대비 이득(재료·보석 값 합)이 30% 이하', () => {
-    const a3 = avgOf(3)
-    const a4 = avgOf(4)
+  it('곡괭이 4단계(똑똑한 사람)의 3단계 대비 이득(재료 합·보석 값)이 30% 이하', () => {
+    const a3 = rational(3).avg
+    const a4 = rational(4).avg
     expect(total(a4) / total(a3)).toBeLessThanOrEqual(1.3)
     expect(a4.gemValue / a3.gemValue).toBeLessThanOrEqual(1.3)
-  })
+  }, T)
 
-  it('폭탄 하나의 평균 재료(1~25층 고르게, 돌·철·수정·금광석) ÷ BOMB_COST 개수가 1.0~2.5, 값은 2개 이상·철 1개 이상', () => {
+  for (const pick of [1, 2, 3] as const) {
+    it(`곡괭이 ${pick}단계: 단순한 사람은 각 목표의 +15% 이하(위쪽 한도)`, () => {
+      const a = simAvg(pick, DAYS, SEED + pick)
+      const want = MINE_DAILY[pick]
+      for (const k of KEYS) expect(a[k], `${k} ${pct(a[k], want[k] || 1)}`).toBeLessThanOrEqual(want[k] * 1.15)
+    }, T)
+
+    it(`곡괭이 ${pick}단계: 다 깨는 사람(똑똑한 사람의 층)도 보석 값은 +15% 이하(어떻게 캐도 보석 수입이 몰리지 않는다)`, () => {
+      const lift = rational(pick).opts.lift
+      const a = simAvgRational(pick, DAYS, SEED + 10 + pick, sweepOpts(lift))
+      const want = MINE_DAILY[pick]
+      expect(a.gemValue, pct(a.gemValue, want.gemValue)).toBeLessThanOrEqual(want.gemValue * 1.15)
+    }, T)
+  }
+})
+
+describe('폭탄', () => {
+  it('폭탄 하나의 평균 재료(1~25층 고르게, 돌·철·수정·금광석) ÷ BOMB_COST 개수가 1.0~2.5, 값은 2개 이상·철 1개 이상, 하루 2개 이상', () => {
     const cost = BOMB_COST.stone + BOMB_COST.iron
     expect(cost).toBeGreaterThanOrEqual(2)
     expect(BOMB_COST.iron).toBeGreaterThanOrEqual(1)
+    expect(BOMB_DAILY).toBeGreaterThanOrEqual(2)
     const rng = mulberry32(SEED)
     const N = 2000
     let items = 0
@@ -75,13 +97,14 @@ describe('폐광 하루 수급 시뮬레이션', () => {
   })
 
   for (const pick of [1, 2, 3] as const) {
-    it(`폭탄을 넣은 하루(곡괭이 ${pick}단계, BOMB_DAILY개): (재료 − 폭탄 값)과 보석 값이 MINE_DAILY의 +25% 이하`, () => {
-      const a = avgOf(pick, BOMB_DAILY)
+    it(`폭탄을 넣은 하루(곡괭이 ${pick}단계, 똑똑한 사람, BOMB_DAILY개를 새 층마다): (재료 − 폭탄 값)과 보석 값이 MINE_DAILY의 +25% 이하`, () => {
+      const opts: RationalOpts = rational(pick).opts
+      const a = simAvgRational(pick, DAYS, SEED + 20 + pick, opts, BOMB_DAILY)
       const want = MINE_DAILY[pick]
       expect(a.bombs).toBeGreaterThan(BOMB_DAILY - 0.1) // 실제로 거의 다 터뜨렸다(안 쓰면 공허하게 통과)
       const net = total(a) - a.bombs * (BOMB_COST.stone + BOMB_COST.iron)
-      expect(net).toBeLessThanOrEqual(total(want) * 1.25)
-      expect(a.gemValue).toBeLessThanOrEqual(want.gemValue * 1.25)
-    })
+      expect(net, pct(net, total(want))).toBeLessThanOrEqual(total(want) * 1.25)
+      expect(a.gemValue, pct(a.gemValue, want.gemValue)).toBeLessThanOrEqual(want.gemValue * 1.25)
+    }, T)
   }
 })

@@ -27,10 +27,10 @@ export function floorHeader(mapId: AreaId, floor: number): string | null {
   return mapId === 'mine' ? floorLabel(floor) : null
 }
 
-/** 곡괭이질 한 번의 알림: "철 +2", "자수정!", 나온 게 없으면 null */
+/** 곡괭이질 한 번의 알림: "철 +2", "자수정!", 바위의 덤은 "돌 +2 · 철 +1", 나온 게 없으면 null */
 export function hitNote(got: Yield): string | null {
-  if (!got) return null
-  return 'gem' in got ? `${GEMS[got.gem].name}!` : `${MAT_LABEL[got.mat]} +${got.n}`
+  if (got.length === 0) return null
+  return got.map((d) => ('gem' in d ? `${GEMS[d.gem].name}!` : `${MAT_LABEL[d.mat]} +${d.n}`)).join(' · ')
 }
 
 /** 가방이 넘쳐 버렸을 때 알림 뒤에 붙는 안내 */

@@ -99,10 +99,33 @@ function standAt(mf: MineFloor, at: unknown): T | null {
 const adjacent = (a: T, tx: unknown, ty: unknown): boolean =>
   isInt(tx) && isInt(ty) && N4.some(([dx, dy]) => a.tx + dx === tx && a.ty + dy === ty)
 
+/**
+ * 나온 것들을 가방에 넣는다(mats·gems는 고쳐도 되는 사본). 재료는 MAT_CAP, 보석은 종류마다 GEM_CAP까지만 넣고 넘친 몫은 버린다(lost).
+ * got은 실제로 들어간 것(재료 개수는 들어간 만큼), changed는 무엇이든 들어갔는가
+ */
+function stow(mats: Mats, gems: Partial<Record<GemId, number>>, drops: Yield): { mats: Mats; gems: Partial<Record<GemId, number>>; got: Yield; lost: boolean; changed: boolean } {
+  const got: Yield = []
+  let lost = false
+  for (const d of drops) {
+    if ('mat' in d) {
+      const add = Math.min(d.n, MAT_CAP - mats[d.mat])
+      if (add < d.n) lost = true
+      if (add > 0) {
+        mats[d.mat] += add
+        got.push({ mat: d.mat, n: add })
+      }
+    } else if ((gems[d.gem] ?? 0) < GEM_CAP) {
+      gems[d.gem] = (gems[d.gem] ?? 0) + 1
+      got.push(d)
+    } else lost = true
+  }
+  return { mats, gems, got, lost, changed: got.length > 0 }
+}
+
 export type HitResult = {
   broke: boolean
   hp: number
-  /** 실제로 가방에 들어간 것(넘쳐서 하나도 안 들어갔으면 null) */
+  /** 실제로 가방에 들어간 것(넘쳐서 버린 몫은 빼고, 없으면 빈 배열) */
   got: Yield
   exit: MineExit | null
   /** 가방(재료 MAT_CAP·보석 GEM_CAP)이 가득 차서 나온 것의 일부나 전부를 버렸다 */
@@ -131,28 +154,15 @@ export function hit(
   const energy = weed ? mine.energy : { v: e - 1, at: now }
   if (left > 0) {
     const objs = mf.objs.map((o, i) => (i === idx ? ([tx, ty, kind, left] as typeof o) : o))
-    return { mine: { ...mine, energy, here: { ...mf, objs } }, isle, result: { broke: false, hp: left, got: null, exit: null, lost: false } }
+    return { mine: { ...mine, energy, here: { ...mf, objs } }, isle, result: { broke: false, hp: left, got: [], exit: null, lost: false } }
   }
-  const rolled = rollYield(kind, mf.floor, rng)
+  const drops = rollYield(kind, mf.floor, rng, isle.tools.pick)
   const objs = mf.objs.filter((_, i) => i !== idx)
   const exit = weed ? null : rollExit(mf, { tx, ty }, rng)
-  let mats = isle.mats
-  let gems = mine.gems
-  let got: Yield = null
-  let lost = false
-  if (rolled && 'mat' in rolled) {
-    const add = Math.min(rolled.n, MAT_CAP - mats[rolled.mat])
-    lost = add < rolled.n
-    if (add > 0) {
-      mats = { ...mats, [rolled.mat]: mats[rolled.mat] + add }
-      got = { mat: rolled.mat, n: add }
-    }
-  } else if (rolled) {
-    if ((gems[rolled.gem] ?? 0) < GEM_CAP) {
-      gems = { ...gems, [rolled.gem]: (gems[rolled.gem] ?? 0) + 1 }
-      got = rolled
-    } else lost = true
-  }
+  const bag = stow({ ...isle.mats }, { ...mine.gems }, drops)
+  const mats = bag.changed ? bag.mats : isle.mats
+  const gems = bag.changed ? bag.gems : mine.gems
+  const { got, lost } = bag
   return {
     mine: { ...mine, energy, gems, here: { ...mf, objs, exit: mf.exit ?? exit } },
     isle: mats === isle.mats ? isle : { ...isle, mats },
@@ -192,7 +202,7 @@ export function bomb(
   const gotGems: Partial<Record<GemId, number>> = {}
   let lost = false
   for (const o of hitSet) {
-    const y = rollYield(o[2], mf.floor, rng)
+    const drops = rollYield(o[2], mf.floor, rng)
     cur = { ...cur, objs: cur.objs.filter((x) => x !== o) }
     if (o[2] !== 'weed') {
       const e = rollExit(cur, { tx: o[0], ty: o[1] }, rng)
@@ -201,18 +211,12 @@ export function bomb(
         cur = { ...cur, exit: e }
       }
     }
-    if (!y) continue
-    if ('mat' in y) {
-      const add = Math.min(y.n, MAT_CAP - mats[y.mat])
-      if (add < y.n) lost = true
-      if (add > 0) {
-        mats[y.mat] += add
-        gotMats[y.mat] = (gotMats[y.mat] ?? 0) + add
-      }
-    } else if ((gems[y.gem] ?? 0) < GEM_CAP) {
-      gems[y.gem] = (gems[y.gem] ?? 0) + 1
-      gotGems[y.gem] = (gotGems[y.gem] ?? 0) + 1
-    } else lost = true
+    const b = stow(mats, gems, drops)
+    if (b.lost) lost = true
+    for (const d of b.got) {
+      if ('mat' in d) gotMats[d.mat] = (gotMats[d.mat] ?? 0) + d.n
+      else gotGems[d.gem] = (gotGems[d.gem] ?? 0) + 1
+    }
   }
   return {
     mine: { ...mine, bombs: mine.bombs - 1, bombsUsed: { day: kstDayOf(now), n: used + 1 }, gems, here: cur },

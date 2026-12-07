@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { newIsle, type IsleState } from '../logic.ts'
 import { MAT_CAP, type Mats } from '../isleEcon.ts'
-import { BOMB_CAP, BOMB_DAILY, BOMB_COST, ENERGY_DAY, GEMS, GEM_AMETHYST_TO, GEM_CAP, YIELDS, energyMax } from './data.ts'
+import { BOMB_CAP, BOMB_DAILY, BOMB_COST, ENERGY_DAY, GEMS, GEM_CAP, GEM_RUBY_TO, YIELDS, energyMax } from './data.ts'
 import { ENERGY_UNSET_AT, bomb, craftBomb, down, energyAt, enter, gemsQuote, hit, leave, mineView, sellGems, settleEnergy } from './actions.ts'
 import { newMine, type MineFloor, type MineObj, type MineState } from './state.ts'
 
@@ -86,13 +86,14 @@ describe('enter·down·leave', () => {
 describe('hit', () => {
   it('내구도는 곡괭이 단계만큼, 깨질 때만 내용물·출구, 체력 1', () => {
     const m = at({}, room([[3, 3, 'iron', 2], ...FILL]))
-    const a = ok(hit(m, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 2 } }, NOW, () => 0.99))
-    expect(a.result).toEqual({ broke: false, hp: 1, got: null, exit: null, lost: false })
+    // rng 0.5: 철광석 확률(1구간 YIELDS)에 들고 무작위 출구는 안 나온다
+    const a = ok(hit(m, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 2 } }, NOW, () => 0.5))
+    expect(a.result).toEqual({ broke: false, hp: 1, got: [], exit: null, lost: false })
     expect(a.mine.here!.objs[0]).toEqual([3, 3, 'iron', 1])
     expect(a.mine.energy).toEqual({ v: ENERGY_DAY - 1, at: NOW })
-    const b = ok(hit(a.mine, a.isle, { tx: 3, ty: 3, at: { tx: 2, ty: 3 } }, NOW, () => 0.99))
-    expect(b.result).toMatchObject({ broke: true, hp: 0, got: { mat: 'iron', n: 2 }, exit: null })
-    expect(b.isle.mats.iron).toBe(2)
+    const b = ok(hit(a.mine, a.isle, { tx: 3, ty: 3, at: { tx: 2, ty: 3 } }, NOW, () => 0.5))
+    expect(b.result).toMatchObject({ broke: true, hp: 0, got: [{ mat: 'iron', n: 1 }], exit: null })
+    expect(b.isle.mats.iron).toBe(1)
     expect(b.mine.here!.objs.some((o) => o[0] === 3 && o[1] === 3)).toBe(false)
     // 원본은 그대로
     expect(m.here!.objs[0]).toEqual([3, 3, 'iron', 2])
@@ -108,33 +109,33 @@ describe('hit', () => {
   it('잡초는 체력 0에서도 깨고 체력·출구와 무관, 바위는 no_energy', () => {
     const m = at({ energy: { v: 0.5, at: NOW } }, room([[3, 3, 'weed', 1], [4, 4, 'rock', 1]], { hidden: [3, 3] }))
     const r = ok(hit(m, isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0))
-    expect(r.result).toEqual({ broke: true, hp: 0, got: null, exit: null, lost: false })
+    expect(r.result).toEqual({ broke: true, hp: 0, got: [], exit: null, lost: false })
     expect(r.mine.energy).toBe(m.energy)
     expect(hit(m, isle(1), { tx: 4, ty: 4, at: { tx: 4, ty: 3 } }, NOW, () => 0)).toEqual({ error: 'no_energy' })
   })
   it('가방: 상한이어도 깨지는 곡괭이질은 깨고 들어가는 만큼만 넣고 lost, 체력은 평소처럼(설계 §8, 바위가 길을 막지 않게)', () => {
-    const m = at({}, room([[3, 3, 'iron', 2], ...FILL]))
-    // 철 MAT_CAP − 1: 1개만 들어가고 나머지는 버린다
-    const r = ok(hit(m, isle(2, { iron: MAT_CAP - 1 }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
-    expect(r.result).toMatchObject({ broke: true, got: { mat: 'iron', n: 1 }, lost: true })
-    expect(r.isle.mats.iron).toBe(MAT_CAP)
+    // 12층 단단한 바위(곡괭이 2로 한 번), rng 0.99: 돌 최대 개수(YIELDS[2].hard.max ≥ 2), 덤·보석 덤·출구 없음
+    const m = at({}, room([[3, 3, 'hard', 2], ...FILL], { floor: 12 }))
+    const r = ok(hit(m, isle(2, { stone: MAT_CAP - 1 }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
+    expect(r.result).toMatchObject({ broke: true, got: [{ mat: 'stone', n: 1 }], lost: true })
+    expect(r.isle.mats.stone).toBe(MAT_CAP)
     expect(r.mine.here!.objs.some((o) => o[0] === 3 && o[1] === 3)).toBe(false)
     expect(r.mine.energy.v).toBe(ENERGY_DAY - 1)
-    // 이미 가득: 아무것도 안 들어가고(got null) lost, 그래도 깨진다
-    const full = ok(hit(m, isle(2, { iron: MAT_CAP }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
-    expect(full.result).toMatchObject({ broke: true, got: null, lost: true })
-    expect(full.isle.mats.iron).toBe(MAT_CAP)
+    // 이미 가득: 아무것도 안 들어가고(got 빈 배열) lost, 그래도 깨진다
+    const full = ok(hit(m, isle(2, { stone: MAT_CAP }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
+    expect(full.result).toMatchObject({ broke: true, got: [], lost: true })
+    expect(full.isle.mats.stone).toBe(MAT_CAP)
     // 넉넉하면 lost false
-    expect(ok(hit(m, isle(2), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99)).result.lost).toBe(false)
+    expect(ok(hit(m, isle(2), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99)).result).toMatchObject({ lost: false, got: [{ mat: 'stone', n: YIELDS[2].hard.max }] })
     // 깨지지 않는 곡괭이질은 가방과 무관
-    expect(ok(hit(m, isle(1, { iron: MAT_CAP }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0)).result).toMatchObject({ broke: false, lost: false })
+    expect(ok(hit(m, isle(1, { stone: MAT_CAP }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0)).result).toMatchObject({ broke: false, lost: false })
     // 보석: 나온 종류가 가득이면 버리고 lost, 아니면 들어간다
-    const g = at({ gems: { ruby: GEM_CAP } }, room([[3, 3, 'gem', 3], ...FILL], { floor: GEM_AMETHYST_TO + 1 }))
+    const g = at({ gems: { ruby: GEM_CAP } }, room([[3, 3, 'gem', 3], ...FILL], { floor: GEM_RUBY_TO }))
     const lostGem = ok(hit(g, isle(3), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
-    expect(lostGem.result).toMatchObject({ broke: true, got: null, lost: true })
+    expect(lostGem.result).toMatchObject({ broke: true, got: [], lost: true })
     expect(lostGem.mine.gems.ruby).toBe(GEM_CAP)
     const ok1 = ok(hit({ ...g, gems: { ruby: GEM_CAP - 1 } }, isle(3), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
-    expect(ok1.result.got).toEqual({ gem: 'ruby' })
+    expect(ok1.result.got).toEqual([{ gem: 'ruby' }])
     expect(ok1.mine.gems.ruby).toBe(GEM_CAP)
   })
   it('숨은 칸 물체를 깨면 그 칸에 사다리(to = 층 + 1)', () => {
@@ -157,8 +158,8 @@ describe('bomb', () => {
     expect(r.mine.here!.objs).toEqual([[1, 1, 'rock', 1], [5, 5, 'iron', 2]])
     expect(r.mine.bombs).toBe(1)
     expect(r.mine.energy).toBe(m.energy)
-    // 3층(1구간), rng 0.99: 돌바위는 확률에 걸려 없음, 나머지는 그 구간 최대
-    const got = { iron: YIELDS[1].iron.max, crystal: YIELDS[1].crystal.max, goldOre: YIELDS[1].goldOre.max }
+    // 3층(1구간), rng 0.99: 돌바위·철광석(확률 100% 미만)은 확률에 걸려 없음, 나머지는 그 구간 최대, 덤 없음
+    const got = { crystal: YIELDS[1].crystal.max, goldOre: YIELDS[1].goldOre.max }
     expect(r.result).toEqual({ broke: 5, got: { mats: got, gems: {} }, lost: false, exit: null })
     expect(r.isle.mats).toEqual(mats(got))
     // 발밑에 놓아도 된다(대상 = 서 있는 칸)
@@ -166,9 +167,9 @@ describe('bomb', () => {
   })
   it('넘치는 몫은 버리고 lost', () => {
     const m = at({ bombs: 1 }, room(objs))
-    const r = ok(bomb(m, isle(1, { iron: MAT_CAP - 1 }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
-    expect(r.isle.mats.iron).toBe(MAT_CAP)
-    expect(r.result.got.mats.iron).toBe(1)
+    const r = ok(bomb(m, isle(1, { goldOre: MAT_CAP - 1 }), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
+    expect(r.isle.mats.goldOre).toBe(MAT_CAP)
+    expect(r.result.got.mats.goldOre).toBe(1)
     expect(r.result.lost).toBe(true)
     const g = ok(bomb(at({ bombs: 1, gems: { amethyst: GEM_CAP } }, room([[3, 2, 'gem', 3], ...FILL], { floor: 8 })), isle(1), { tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, NOW, () => 0.99))
     expect(g.mine.gems.amethyst).toBe(GEM_CAP)

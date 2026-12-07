@@ -13,7 +13,7 @@ const ROOM_HARD_MAX = 200
 export const OBJ_DENSITY_MIN = 0.48
 export const OBJ_DENSITY_MAX = 0.57
 /** 숨은 칸이 아닌 물체를 깰 때 사다리가 나올 확률 = EXIT_BASE + EXIT_LEFT_K / max(1, 남은 물체 수)(조정, 스타듀식: 적게 남을수록 높다) */
-export const EXIT_BASE = 0
+export const EXIT_BASE = 0.2
 export const EXIT_LEFT_K = 0.5
 /** 확률로 나온 출구 가운데 구멍인 몫(조정). 숨은 칸은 늘 사다리 */
 export const HOLE_SHARE = 0.2
