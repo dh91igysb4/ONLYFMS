@@ -13,7 +13,7 @@ import { buildRoad, sideAt } from '../course/road.ts'
 import type { Course } from '../course/types.ts'
 import { quatYPR } from '../physics/world.ts'
 import type { Pose, RaceSnapshot } from '../race.ts'
-import { chaseCamera, type CamPose } from './camera.ts'
+import { bumpTrauma, chaseCamera, decayTrauma, shakeOffset, type CamPose } from './camera.ts'
 import { cityBlocks } from './city.ts'
 import { curbSpots, finishGate, lampSpots, pillarSpots, sceneryOpts, scenerySpots, shouldSkid, signSpots } from './props.ts'
 import { THEMES } from './themes.ts'
@@ -32,6 +32,8 @@ export const OPP_MAX = 5
 
 export type Scene3D = {
   draw(snap: RaceSnapshot, alpha: number): void
+  /** 상대 차와 부딪힌 세기(m/s)만큼 카메라를 잠깐 흔든다(그리기 전용) */
+  bump(dv: number): void
   /** 다음 draw에 그릴 상대 차(칸 i, 0..OPP_MAX-1). null이면 숨김 */
   setOpponent(i: number, o: OpponentDraw | null, alpha: number): void
   /** 내 차 모델과 색 */
@@ -1092,6 +1094,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   let cam: CamPose | null = null
   const lastCarPos = new Vector3()
   let lastNow = 0
+  /** 부딪힘 흔들림 트라우마(0..1, 그리기 전용) */
+  let trauma = 0
 
   function draw(snap: RaceSnapshot, alpha: number): void {
     const s = snap.car
@@ -1137,6 +1141,14 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     cam = chaseCamera(cam, { pos: car.position, quat: car.quaternion, vel: s.vel }, dt)
     camera.position.set(cam.pos.x, cam.pos.y, cam.pos.z)
     camera.lookAt(cam.look.x, cam.look.y, cam.look.z)
+    // 부딪힘 흔들림: 카메라 기준으로만 옮기고 기울인다(cam 상태·차는 그대로라 다음 프레임에 제자리)
+    trauma = decayTrauma(trauma, dt)
+    if (trauma > 0) {
+      const sh = shakeOffset(trauma, now / 1000)
+      camera.translateX(sh.x)
+      camera.translateY(sh.y)
+      camera.rotateZ(sh.roll)
+    }
     const fov = cam.fov
     sky.position.copy(camera.position)
     if (stars) stars.position.copy(camera.position)
@@ -1174,6 +1186,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
 
   return {
     draw,
+    bump: (dv) => { trauma = Math.min(1, trauma + bumpTrauma(dv)) },
     setOpponent: (i, o, alpha) => slots[i]?.set(o, alpha),
     labelAt: (i) => {
       const x = slots[i]
