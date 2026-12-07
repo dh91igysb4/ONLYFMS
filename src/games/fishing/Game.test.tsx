@@ -1722,7 +1722,21 @@ describe('fishing Game: walking and interaction', () => {
     expect(screen.getByText('입질을 기다리는 중…')).toBeInTheDocument()
   })
 
-  test('desktop: after the bag or dex button (and the panel close button) focus returns to the game so Space casts', async () => {
+  test('panel: Tab and Shift+Tab cycle inside the open panel', async () => {
+    await mount(makeView())
+    fireEvent.click(screen.getByRole('button', { name: '가방' }))
+    const panel = screen.getByRole('dialog')
+    const items = [...panel.querySelectorAll<HTMLElement>('button, [href], input, select, textarea')].filter((el) => !el.hasAttribute('disabled'))
+    const [first, last] = [items[0], items[items.length - 1]]
+    // 창 자체에 초점이 있을 때 Shift+Tab → 마지막, 마지막에서 Tab → 첫 번째(닫기)
+    fireEvent.keyDown(panel, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(document.activeElement).toBe(first)
+    expect(first).toHaveAccessibleName('닫기')
+  })
+
+  test('desktop: the bag or dex button moves focus into the panel (inside the game), the close button returns it to the game so Space casts', async () => {
     const view = makeView()
     const { container } = await mount(view, PIER)
     const root = container.querySelector('.fish') as HTMLElement
@@ -1730,7 +1744,8 @@ describe('fishing Game: walking and interaction', () => {
       const btn = screen.getByRole('button', { name })
       btn.focus()
       fireEvent.click(btn)
-      expect(document.activeElement).toBe(root)
+      expect(document.activeElement).toBe(screen.getByRole('dialog'))
+      expect(root.contains(document.activeElement)).toBe(true)
       const close = screen.getByRole('button', { name: '닫기' })
       close.focus()
       fireEvent.click(close)
