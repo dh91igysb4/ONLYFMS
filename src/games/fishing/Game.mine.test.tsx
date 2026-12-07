@@ -392,6 +392,57 @@ describe('내려가기', () => {
     expect(roomGate.joins).toContain('mine-2')
   })
 
+  test('곡괭이질로 사다리가 막 나오면 0.5초 동안은 눌러도 내려가지 않는다(연타 보호)', async () => {
+    const ROCK: MineObj = [UP.tx, UP.ty + 1, 'rock', 1]
+    await enterFloor(fv({ objs: [ROCK] }))
+    await turn('ArrowDown')
+    const exit = { tx: UP.tx, ty: UP.ty + 1, kind: 'ladder' as const, to: 2 }
+    route({
+      mineHit: () => ok(makeView({ here: fv({ exit }) }), { broke: true, hp: 0, got: null, exit, lost: false }),
+      mineDown: () => ok(makeView({ here: fv({ floor: 2 }) }), { floor: 2 }),
+    })
+    tap()
+    await flush()
+    await flush()
+    await advance(100)
+    // 연타: 사다리가 앞 칸에 나왔지만 아직 0.5초가 안 됐다
+    tap()
+    await flush()
+    await advance(100)
+    tap()
+    await flush()
+    expect(calls('mineDown')).toHaveLength(0)
+    await advance(400)
+    tap()
+    await flush()
+    expect(calls('mineDown')).toHaveLength(1)
+  })
+
+  test('곡괭이질을 보낸 직후 0.5초는 옆의 사다리로 돌아서 눌러도 내려가지 않는다', async () => {
+    // 사다리는 왼쪽(아래를 볼 때 시계 방향으로 다음 칸), 바위는 아래
+    const ROCK: MineObj = [UP.tx, UP.ty + 1, 'rock', 1]
+    const exit = { tx: UP.tx - 1, ty: UP.ty, kind: 'ladder' as const, to: 2 }
+    await enterFloor(fv({ objs: [ROCK], exit }))
+    await turn('ArrowDown')
+    route({
+      mineHit: () => ok(makeView({ here: fv({ exit }) }), { broke: true, hp: 0, got: null, exit: null, lost: false }),
+      mineDown: () => ok(makeView({ here: fv({ floor: 2 }) }), { floor: 2 }),
+    })
+    tap()
+    await flush()
+    await flush()
+    expect(calls('mineHit')).toHaveLength(1)
+    // 바위가 사라져 앞 칸이 비었으니 행동은 옆 칸 사다리로 돌아선다
+    tap()
+    await flush()
+    expect(calls('mineDown')).toHaveLength(0)
+    expect(calls('mineLeave')).toHaveLength(0)
+    await advance(500)
+    tap()
+    await flush()
+    expect(calls('mineDown')).toHaveLength(1)
+  })
+
   test('구멍으로 떨어지면 "n층 아래로 떨어졌어요"', async () => {
     await enterFloor(fv({ exit: { tx: UP.tx, ty: UP.ty + 1, kind: 'hole', to: 4 } }))
     await turn('ArrowDown')

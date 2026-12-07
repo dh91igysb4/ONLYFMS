@@ -19,7 +19,7 @@ import type { DecoId, DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
 import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, mineOn, type BaitKind } from './research.ts'
 import { EnergyBar, MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
-import { MINE_BAD_SPOT, MINE_DOOR_FRONT, bombNote, castArea, exitNote, floorHeader, floorLabel, hitResultNote } from './mine/nav.ts'
+import { MINE_BAD_SPOT, MINE_DOOR_FRONT, MINE_DOWN_GUARD_MS, bombNote, castArea, exitNote, floorHeader, floorLabel, hitResultNote } from './mine/nav.ts'
 import { BOMB_DAILY, type GemId } from './mine/data.ts'
 import type { BombResult, HitResult } from './mine/actions.ts'
 import type { FloorView } from './mine/floors.ts'
@@ -291,6 +291,11 @@ type Runtime = {
   minePending: boolean
   /** 요청이 진행 중일 때 들어온 폐광 입력 하나(새것이 옛것을 바꾼다). 응답 뒤 지금 자리에서 대상을 다시 구해 보낸다 */
   mineQ: 'hit' | 'bomb' | null
+  /**
+   * 이 시각(performance.now)까지는 나온 사다리·구멍 앞 행동(내려가기)을 무시한다. 곡괭이질을 보낼 때와 출구가 나온 응답을 받을 때
+   * MINE_DOWN_GUARD_MS 뒤로 미룬다(바위를 연타하다 막 나온 사다리로 한 층 떨어지지 않게)
+   */
+  mineDownAfter: number
   /** 놓은 폭탄(칸과 놓은 시각 performance.now). 연출(BOMB_SHOW_MS)이 끝나면 null */
   bomb: { tx: number; ty: number; at: number } | null
   /** 남의 섬에 있으면 그 주인 id, 아니면 null(내 섬 설계 §5.6) */
@@ -718,7 +723,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       player, stick: STOP, keys: { ...NO_KEYS }, hereKey: interactionKey(interactionFor(map, player, openedOf(null))), hereFacing: player.facing, castSpot: 'shore', bobber: null,
       offset: 0, hookServerNow: 0, bar: null, params: null, settling: false, caughtSpecies: null, lastFrame: 0, map, trans: null, fade: 0,
       holes: [], holeSet: new Set(), drill: null, tideWarnKey: null, mythicAt: null, owner: null, isleView: null, floor: 1,
-      minePending: false, mineQ: null, bomb: null,
+      minePending: false, mineQ: null, mineDownAfter: 0, bomb: null,
       tool: 'rod', swingAt: null,
     }
   })
@@ -1170,7 +1175,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         setMenu('mineFloor')
       } else if (at.kind === 'ladder') {
         if (at.dir === 'up') leaveMine()
-        else void mineDown()
+        // 곡괭이질 직후·출구가 막 나온 직후의 누르기는 연타로 보고 내려가지 않는다
+        else if (performance.now() >= rt.mineDownAfter) void mineDown()
       } else if (at.kind === 'furnSpot') {
         setNotice(null)
         furnSpotRef.current = { tx: at.tx, ty: at.ty }
@@ -1645,12 +1651,15 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (at?.kind === 'node') hitRock(at.id)
     }
   }
+  /** 내려가기를 지금부터 MINE_DOWN_GUARD_MS 동안 막는다(rt.mineDownAfter) */
+  const holdMineDown = () => { rt.mineDownAfter = performance.now() + MINE_DOWN_GUARD_MS }
   /** 곡괭이질 { tx, ty, at }: 깨졌으면 나온 것·출구 알림 */
   function hitRock(id: string) {
     const [tx, ty] = id.split(',').map(Number)
     const floor = rt.floor
     const at = standHere()
     setNotice(null)
+    holdMineDown()
     void mineRequest(async () => {
       const res = await act<HitResult>({ type: 'mineHit', tx, ty, at })
       // 기다리는 동안 다른 곳으로 갔으면 맵·알림을 건드리지 않는다
@@ -1658,6 +1667,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       syncMine(res.view)
       const r = res.result
       if (!r?.broke) return
+      if (r.exit) holdMineDown()
       const note = [hitResultNote(r), r.exit ? exitNote(r.exit, floor) : null].filter(Boolean).join(' · ')
       if (note) flashInfo(note, TIDE_NOTICE_MS)
     })
@@ -1709,6 +1719,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         if (!alive.current || rt.bomb !== placed) return
         syncMine(res.view)
         const r = res.result
+        if (r?.exit) holdMineDown()
         if (r) flashInfo([bombNote(r), r.exit ? exitNote(r.exit, floor) : null].filter(Boolean).join(' · '), TIDE_NOTICE_MS)
       } finally {
         if (rt.bomb === placed) rt.bomb = null
