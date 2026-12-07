@@ -2,7 +2,6 @@
 import type { AreaId } from '../data.ts'
 import { MAT_LABEL, type Mats } from '../isleEcon.ts'
 import type { TileFacing } from '../map.ts'
-import { kstDayOf } from '../stats.ts'
 import { GEMS, MINE_CAST_AREA, MINE_FLOORS, pickNeeded, type GemId } from './data.ts'
 import { templateOf } from './floors.ts'
 import type { MineState } from './state.ts'
@@ -43,9 +42,10 @@ export function ladderUp(floor: number): { area: 'cave'; entry: TileFacing } | {
   return { area: 'mine', floor: floor - 1, entry: arrival(floor - 1, 'up') }
 }
 
-/** 오늘(KST) 캔 바위 id: 층 맵에서 뺄 바위. 날짜가 지났거나 광산이 없으면 빈 목록(서버 mineDig와 같은 하루) */
-export function dugToday(mine: MineState | null | undefined, now: number): readonly string[] {
-  return mine && mine.gathered.day === kstDayOf(now) ? mine.gathered.ids : []
+/** 옛 오늘 캔 바위 id. v42(폐광 탐험)부터 그날 캔 기록이 없어 늘 빈 목록(작업 6에서 nav.ts를 다시 쓰며 지운다).
+ *  maps/cave.ts를 거쳐 world 함수 번들에 들어가므로 타입 검사가 통하게 둔다 */
+export function dugToday(_mine: unknown, _now: number): readonly string[] {
+  return []
 }
 
 /** 캐기 결과 알림: "철 +3", "자수정!" */

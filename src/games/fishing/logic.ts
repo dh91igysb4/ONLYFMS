@@ -17,7 +17,7 @@ import { econRate } from '../economy.ts'
 import { migrateFarm, newFarm, type FarmState } from './farm/state.ts'
 import { migrateMine, type MineState } from './mine/state.ts'
 import type { GemId } from './mine/data.ts'
-import { descend, dig, repair, sellGems } from './mine/actions.ts'
+import { ENERGY_UNSET_AT, bomb, craftBomb, down, enter, hit, leave, mineView, repair, sellGems, settleEnergy, type MineView } from './mine/actions.ts'
 import { buySeeds, harvestBed, plantBed, sellItems } from './farm/crops.ts'
 import { build as buildFacility, canBuild, facilityOf } from './farm/build.ts'
 import { buyAnimal, tend } from './farm/animals.ts'
@@ -389,10 +389,15 @@ export type Action =
   | { type: 'farmTend'; facility: FacilityId }
   // 농장 가공 설비(v36): 끝난 작업 꺼내기 + load(레시피 순서)를 빈 칸에 넣기. 수수료는 지갑에서 gold 음수
   | { type: 'farmMachine'; facility: FacilityId; load?: RecipeId[] }
-  // 광산(v37, 기능 플래그 mine): 갱도 보수·내려가기·바위 캐기·보석 팔기(seen은 화면이 본 합계)
+  // 폐광(v37, 기능 플래그 mine. v42 탐험): 갱도 보수·층 고르기·곡괭이질·폭탄·내려가기·나가기·폭탄 만들기·보석 팔기(seen은 화면이 본 합계).
+  // at은 화면이 서 있는 칸(서버는 그 층의 빈 바닥 칸인지와 대상이 옆 칸인지만 본다)
   | { type: 'mineRepair' }
-  | { type: 'mineDescend'; floor: number }
-  | { type: 'mineDig'; floor: number; id: string }
+  | { type: 'mineEnter'; floor: number }
+  | { type: 'mineHit'; tx: number; ty: number; at: { tx: number; ty: number } }
+  | { type: 'mineBomb'; tx: number; ty: number; at: { tx: number; ty: number } }
+  | { type: 'mineDown'; at: { tx: number; ty: number } }
+  | { type: 'mineLeave' }
+  | { type: 'mineCraftBomb'; n: number }
   | { type: 'mineSellGems'; items: Partial<Record<GemId, number>>; seen: number }
 // pending의 어종·크기는 `hook` 뒤에만 내보낸다. 다시 던져 어종을 고르는 것을 막는다.
 // buffs는 v11 서버부터 나간다: 옛 서버 응답에는 없으니 화면은 없으면 빈 목록으로 본다.
@@ -426,7 +431,7 @@ export const newIsle = (layout: IsleLayoutId): IsleState => ({
   house: 0, furniture: {}, placed: [], decoBox: {}, deco: [],
 })
 // econ은 v27 서버부터 나간다: 옛 서버 응답에는 없으니 화면은 없으면 newEcon()으로 본다.
-export type View = Omit<State, 'pending' | 'buffs' | 'sold' | 'fridge' | 'shoesTier' | 'isle' | 'nextFishId' | 'econ' | 'gallery' | 'stats' | 'daily' | 'achv' | 'farm' | 'mine'> & { pending: PendingView | null; farm?: FarmState | null; mine?: MineState | null; buffs?: BuffId[]; sold?: Sold; fridge?: Fish[]; shoesTier?: ShoeTier; isle?: State['isle']; econ?: Econ; gallery?: Gallery; stats?: Stats; daily?: Daily; achv?: Achv; gold: number }
+export type View = Omit<State, 'pending' | 'buffs' | 'sold' | 'fridge' | 'shoesTier' | 'isle' | 'nextFishId' | 'econ' | 'gallery' | 'stats' | 'daily' | 'achv' | 'farm' | 'mine'> & { pending: PendingView | null; farm?: FarmState | null; mine?: MineView | null; buffs?: BuffId[]; sold?: Sold; fridge?: Fish[]; shoesTier?: ShoeTier; isle?: State['isle']; econ?: Econ; gallery?: Gallery; stats?: Stats; daily?: Daily; achv?: Achv; gold: number }
 
 type Out = { state: State; result?: unknown; gold?: number; baseGold?: number } | { error: string }
 type Ctx = { now: number; rng: () => number; gold: number; econRate?: number; donated?: number }
@@ -998,8 +1003,9 @@ function migrate(raw: unknown, fromVersion: number): State {
     achv: fromVersion >= GOALS_VERSION ? migrateAchv(raw.achv) : newAchv(),
     // v32 이하에는 농장이 없다(null). 객체가 아니면 null
     farm: migrateFarm(raw.farm),
-    // v36 이하에는 광산이 없다(null). 망가진 모양은 고쳐 읽는다. v40 이하는 30층 세이브라 deepest를 반으로(mine/state.ts)
-    mine: migrateMine(raw.mine, fromVersion),
+    // v36 이하에는 광산이 없다(null). 망가진 모양은 고쳐 읽는다. v41 이하는 deepest를 40층 기준으로 옮긴다(mine/state.ts).
+    // migrate에는 시계가 없어 체력 시각은 표시 ENERGY_UNSET_AT(하루치로 읽고, 다음 행동에서 그 시각으로 잰다: apply·mine/actions.ts)
+    mine: migrateMine(raw.mine, fromVersion, ENERGY_UNSET_AT),
   }
 }
 
@@ -1206,26 +1212,40 @@ export const PREVIEW_AREAS_KEY = 'areas'
 export const PREVIEW_ISLE_KEY = 'isle'
 
 /** 칭호 고르기(v31): 가진 칭호의 업적 id 또는 null(안 보이기) */
-// ---------------------------------------------------------------- 광산(v37). 규칙은 mine/actions.ts
+// ---------------------------------------------------------------- 폐광(v37, v42 탐험). 규칙은 mine/actions.ts
 function mineAction(state: State, a: Record<string, unknown>, ctx: Ctx): Out {
   if (!mineOn()) return { error: 'feature_off' }
   if (state.pending) return { error: 'busy' }
   const isle = state.isle
   if (isle === null) return { error: 'no_isle' }
   if (a.type === 'mineRepair') {
-    const r = repair(isle, state.mine, state.areas)
+    const r = repair(isle, state.mine, state.areas, ctx.now)
     return 'error' in r ? r : { state: { ...state, isle: r.isle, mine: r.mine } }
   }
   const mine = state.mine
   if (mine === null) return { error: 'no_mine' }
   switch (a.type) {
-    case 'mineDescend': {
-      const r = descend(mine, isle, a.floor)
-      return 'error' in r ? r : { state: { ...state, mine: r.mine }, result: { deepest: r.mine.deepest } }
+    case 'mineEnter': {
+      const r = enter(mine, isle, a.floor, ctx.rng)
+      return 'error' in r ? r : { state: { ...state, mine: r.mine }, result: { floor: r.mine.here!.floor } }
     }
-    case 'mineDig': {
-      const r = dig(mine, isle, a.floor, a.id, ctx.now, ctx.rng)
-      return 'error' in r ? r : { state: { ...state, isle: r.isle, mine: r.mine }, result: r.got }
+    case 'mineHit': {
+      const r = hit(mine, isle, a, ctx.now, ctx.rng)
+      return 'error' in r ? r : { state: { ...state, isle: r.isle, mine: r.mine }, result: r.result }
+    }
+    case 'mineBomb': {
+      const r = bomb(mine, isle, a, ctx.rng)
+      return 'error' in r ? r : { state: { ...state, isle: r.isle, mine: r.mine }, result: r.result }
+    }
+    case 'mineDown': {
+      const r = down(mine, isle, a.at, ctx.rng)
+      return 'error' in r ? r : { state: { ...state, mine: r.mine }, result: { floor: r.mine.here!.floor } }
+    }
+    case 'mineLeave':
+      return { state: { ...state, mine: leave(mine).mine } }
+    case 'mineCraftBomb': {
+      const r = craftBomb(mine, isle, a.n)
+      return 'error' in r ? r : { state: { ...state, isle: r.isle, mine: r.mine }, result: { bombs: r.mine.bombs } }
     }
     case 'mineSellGems': {
       const r = sellGems(mine, a.items, a.seen)
@@ -1395,13 +1415,16 @@ export const logic: WorldLogic<State, Action, View> = {
   // 41: 폐광 15층(층당 바위 9~12, 버팀목 더미 없음, 곡괭이 구간 1~5/6~10/11~15, 호수 5·10·15층). migrate는 mine.deepest를
   //     ceil(d/2)(최대 15)로, 그날 캔 폐광 기록은 비운다. 섬 자원 칸·gather를 없애고 숲 벌목 chop(나무 31그루, KST 하루 한 번,
   //     도끼 단계만큼)을 더한다. isle.gathered는 오늘 벤 나무 id가 되고 옛 기록은 비운다(설계 2026-12-07-resource-roles-design.md)
-  version: 41,
+  // 42: 폐광 탐험 — 40층 무작위 층·체력·폭탄(mineEnter·mineHit·mineBomb·mineDown·mineLeave·mineCraftBomb), migrate는 깊이를 곡괭이 구간 비례로 옮기고 그날 캔 기록을 버린다(설계 2026-12-08-mine-explore-design.md)
+  version: 42,
   wallet: true,
   init,
   migrate,
   legacyGold,
   // action은 네트워크에서 온 JSON이라 unknown으로 다루고 필드마다 검증한다.
-  apply(state, action: unknown, ctx) {
+  apply(state0, action: unknown, ctx) {
+    // migrate가 남긴 폐광 체력 표시(시계 없음)는 행동 하나에 그 시각 하루치로 바꾼다(mine/actions.ts ENERGY_UNSET_AT)
+    const state = state0.mine && state0.mine.energy.at < 0 ? { ...state0, mine: settleEnergy(state0.mine, ctx.now) } : state0
     const r = applyAction(state, action, ctx)
     if ('error' in r) return r
     const g = withGoals(state, r, action, ctx)
@@ -1411,7 +1434,8 @@ export const logic: WorldLogic<State, Action, View> = {
   view: (state, ctx): View => {
     // 다음 물고기 번호는 화면에 필요 없다
     const { nextFishId: _next, ...rest } = state
-    return { ...rest, gold: ctx.gold, pending: state.pending && pendingView(state.pending) }
+    // 폐광은 숨은 사다리 칸·틀 번호를 빼고 체력은 지금 값(mine/actions.ts mineView)
+    return { ...rest, gold: ctx.gold, pending: state.pending && pendingView(state.pending), mine: state.mine && mineView(state.mine, ctx.now) }
   },
   records,
   // 프로필 캐릭터(설계 옷장 §7): 입은 옷 JSON. 화면 Avatar가 읽는다
@@ -1889,8 +1913,12 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
     case 'farmMachine':
       return farmAction(state, action, ctx)
     case 'mineRepair':
-    case 'mineDescend':
-    case 'mineDig':
+    case 'mineEnter':
+    case 'mineHit':
+    case 'mineBomb':
+    case 'mineDown':
+    case 'mineLeave':
+    case 'mineCraftBomb':
     case 'mineSellGems':
       return mineAction(state, action, ctx)
     default:
