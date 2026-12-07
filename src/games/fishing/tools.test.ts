@@ -9,7 +9,6 @@ describe('도구 모듈', () => {
     expect(toolFor({ kind: 'fish', spot: 'pier' })).toBe('rod')
     expect(toolFor({ kind: 'drill' })).toBe('rod')
     expect(toolFor({ kind: 'node', id: 'x', res: 'tree' })).toBe('axe')
-    expect(toolFor({ kind: 'node', id: 'x', res: 'timber' })).toBe('axe')
     for (const res of ['rock', 'iron', 'crystal', 'goldOre', 'gem'] as const) expect(toolFor({ kind: 'node', id: 'x', res })).toBe('pick')
     expect(toolFor({ kind: 'farm', id: 'bed-3' })).toBe('shovel')
     expect(toolFor({ kind: 'farm', id: 'storage' })).toBeNull()

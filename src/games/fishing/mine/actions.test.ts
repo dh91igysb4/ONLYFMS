@@ -6,8 +6,8 @@ import { floorRocks } from './floors.ts'
 import { newMine } from './state.ts'
 
 describe('mine/actions', () => {
-  it('보석 가중치 합계는 6층부터 100', () => {
-    for (let f = 6; f <= 30; f++) expect(Object.values(gemWeights(f)).reduce((a, b) => a + b, 0)).toBe(100)
+  it('보석 가중치 합계는 3층부터 100', () => {
+    for (let f = 3; f <= 15; f++) expect(Object.values(gemWeights(f)).reduce((a, b) => a + b, 0)).toBe(100)
   })
   it('gemsQuote는 종류별 값을 합산하고 읽기만 한다', () => {
     const mine = { ...newMine(), gems: { amethyst: 3, ruby: 2, diamond: 1 } }
@@ -25,6 +25,6 @@ describe('mine/actions', () => {
     const mine = newMine()
     expect(dig(mine, isle, 1, floorRocks(1).find((r) => r.kind === 'rock')!.id, 0, () => 0.5)).toMatchObject({ got: { mat: 'stone', n: 1 } })
     expect(mine.gathered.ids).toEqual([])
-    for (const f of [-1, 0, 31, NaN, Infinity, 1e9, null, undefined]) expect(dig(mine, isle, f, 'f1r0', 0, () => 0.5)).toEqual({ error: 'bad_floor' })
+    for (const f of [-1, 0, 16, 31, NaN, Infinity, 1e9, null, undefined]) expect(dig(mine, isle, f, 'f1r0', 0, () => 0.5)).toEqual({ error: 'bad_floor' })
   })
 })

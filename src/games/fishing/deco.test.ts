@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ALL_AREAS_OPEN, TILE, interactionAt, isWalkable, reachableTiles, tileAt } from './map.ts'
 import { DECOS, DECO_MAX, decoWalkable } from './deco.ts'
-import { canDecorate, isleArrival, isleMap, isleNodes, type IsleShape } from './isle.ts'
+import { canDecorate, isleArrival, isleFreedSpots, isleMap, type IsleShape } from './isle.ts'
 import { ISLE_LAYOUTS } from './data.ts'
 import { SPRITES } from './sprites.ts'
 
@@ -61,8 +61,9 @@ describe('섬 꾸미기 맵·규칙 (설계 §4.3)', () => {
           for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
             if (isWalkable(m, x, y, ALL_AREAS_OPEN)) expect(reach.has(`${x},${y}`), `${layout} c${cleared} ${x},${y}`).toBe(true)
           }
-          for (const n of isleNodes(layout).filter((n) => n.zone <= cleared)) {
-            expect([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => reach.has(`${n.tx + dx},${n.ty + dy}`)), n.id).toBe(true)
+          // 드러난 옛 자원 칸 자리(풀밭, 꾸미기를 놓지 않은 칸)도 막히지 않는다
+          for (const n of isleFreedSpots(layout).filter((n) => n.zone <= cleared && !deco.some((d) => d.tx === n.tx && d.ty === n.ty))) {
+            expect(reach.has(`${n.tx},${n.ty}`), `${n.tx},${n.ty}`).toBe(true)
           }
           for (const f of m.fixtures) expect(reach.has(`${f.front.tx},${f.front.ty}`)).toBe(true)
         }

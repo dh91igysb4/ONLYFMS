@@ -45,13 +45,14 @@ describe('광산 행동', () => {
     expect(apply(save({ areas: [...DEFAULT_AREAS, 'cave'], mats: { wood: 19 } }), { type: 'mineRepair' })).toEqual({ error: 'not_enough_wood' })
   })
   it('내려가기: deepest를 한 층씩, 곡괭이 단계가 모자라면 막힌다', () => {
-    const s = mined({ deepest: 10, pick: 1 })
-    expect(apply(s, { type: 'mineDescend', floor: 9 }).state.mine.deepest).toBe(10)
-    expect(apply(s, { type: 'mineDescend', floor: 10 })).toEqual({ error: 'need_pick' })
-    expect(apply(mined({ deepest: 10, pick: 2 }), { type: 'mineDescend', floor: 10 }).state.mine.deepest).toBe(11)
-    expect(apply(s, { type: 'mineDescend', floor: 11 })).toEqual({ error: 'bad_floor' })
-    expect(apply(mined({ deepest: 30, pick: 3 }), { type: 'mineDescend', floor: 30 })).toEqual({ error: 'bad_floor' })
-    expect(apply(s, { type: 'mineDescend', floor: 9 }).result).toEqual({ deepest: 10 })
+    const s = mined({ deepest: 5, pick: 1 })
+    expect(apply(s, { type: 'mineDescend', floor: 4 }).state.mine.deepest).toBe(5)
+    expect(apply(s, { type: 'mineDescend', floor: 5 })).toEqual({ error: 'need_pick' })
+    expect(apply(mined({ deepest: 5, pick: 2 }), { type: 'mineDescend', floor: 5 }).state.mine.deepest).toBe(6)
+    expect(apply(mined({ deepest: 10, pick: 2 }), { type: 'mineDescend', floor: 10 })).toEqual({ error: 'need_pick' })
+    expect(apply(s, { type: 'mineDescend', floor: 6 })).toEqual({ error: 'bad_floor' })
+    expect(apply(mined({ deepest: 15, pick: 3 }), { type: 'mineDescend', floor: 15 })).toEqual({ error: 'bad_floor' })
+    expect(apply(s, { type: 'mineDescend', floor: 4 }).result).toEqual({ deepest: 5 })
   })
   it('화면이 만든 내려가기 행동을 그대로 넣으면 받아들여지고 deepest가 한 층 늘어난다', () => {
     const s = mined({ deepest: 1, pick: 1 })
@@ -73,19 +74,14 @@ describe('광산 행동', () => {
     expect(r.state.isle.mats.iron).toBe(1)
     expect(apply(r.state, { type: 'mineDig', floor: 3, id: rock.id })).toEqual({ error: 'gathered' })
   })
-  it('캐기: 돌바위·버팀목 더미는 곡괭이 단계와 상관없이 1개(폐광 개편)', () => {
+  it('캐기: 돌바위는 곡괭이 단계와 상관없이 1개, 폐광에서는 나무가 나오지 않는다', () => {
     const rock = floorRocks(3).find((r) => r.kind === 'rock')!
     const r = apply(mined({ deepest: 3, pick: 4 }), { type: 'mineDig', floor: 3, id: rock.id })
     expect(r.result).toEqual({ mat: 'stone', n: 1 })
     expect(r.state.isle.mats.stone).toBe(1)
-    const timber = floorRocks(3).find((x) => x.kind === 'timber')!
-    const t = apply(mined({ deepest: 3, pick: 4 }), { type: 'mineDig', floor: 3, id: timber.id })
-    expect(t.result).toEqual({ mat: 'wood', n: 1 })
-    expect(t.state.isle.mats.wood).toBe(1)
-  })
-  it('캐기: 나무가 가득이면 버팀목 더미를 캐지 못한다', () => {
-    const timber = floorRocks(1).find((x) => x.kind === 'timber')!
-    expect(apply(mined({ deepest: 1, pick: 1, mats: { wood: 999 } }), { type: 'mineDig', floor: 1, id: timber.id })).toEqual({ error: 'mats_full' })
+    let s = mined({ deepest: 1, pick: 1 })
+    for (const x of floorRocks(1)) s = apply(s, { type: 'mineDig', floor: 1, id: x.id }).state
+    expect(s.isle!.mats.wood).toBe(0)
   })
   it('KST 날짜가 바뀌면 어제 캔 바위를 다시 캔다', () => {
     const rock = floorRocks(1)[0]
@@ -97,8 +93,8 @@ describe('광산 행동', () => {
     expect(r2.state.mine.gathered).toEqual({ day: '2026-12-09', ids: [rock.id] })
   })
   it('보석 바위는 보석 1개, 종류는 서버 난수', () => {
-    const gem = floorRocks(6).find((r) => r.kind === 'gem')!
-    const r = apply(mined({ deepest: 6, pick: 3 }), { type: 'mineDig', floor: 6, id: gem.id }, { rng: () => 0 })
+    const gem = floorRocks(3).find((r) => r.kind === 'gem')!
+    const r = apply(mined({ deepest: 3, pick: 1 }), { type: 'mineDig', floor: 3, id: gem.id }, { rng: () => 0 })
     expect(r.result).toEqual({ gem: 'amethyst' })
     expect(r.state.mine.gems).toEqual({ amethyst: 1 })
   })
@@ -106,19 +102,18 @@ describe('광산 행동', () => {
     const rock = floorRocks(1).find((r) => r.kind === 'rock')!
     const s = mined({ deepest: 1, pick: 1, mats: { stone: 999 } })
     expect(apply(s, { type: 'mineDig', floor: 1, id: rock.id })).toEqual({ error: 'mats_full' })
-    const gem = floorRocks(6).find((r) => r.kind === 'gem')!
-    const g = mined({ deepest: 6, pick: 1, gems: { amethyst: 999 } })
-    expect(apply(g, { type: 'mineDig', floor: 6, id: gem.id }, { rng: () => 0 })).toEqual({ error: 'gems_full' })
+    const gem = floorRocks(3).find((r) => r.kind === 'gem')!
+    const g = mined({ deepest: 3, pick: 1, gems: { amethyst: 999 } })
+    expect(apply(g, { type: 'mineDig', floor: 3, id: gem.id }, { rng: () => 0 })).toEqual({ error: 'gems_full' })
     // 거절된 바위는 캔 것으로 남지 않는다: 자리를 비우면 같은 날 같은 바위를 다시 캘 수 있다
     const freed = apply({ ...s, isle: { ...s.isle!, mats: mats({ stone: 0 }) } }, { type: 'mineDig', floor: 1, id: rock.id })
     expect('error' in freed).toBe(false)
-    const gFreed = apply({ ...g, mine: { ...g.mine!, gems: { amethyst: 998 } } }, { type: 'mineDig', floor: 6, id: gem.id }, { rng: () => 0 })
+    const gFreed = apply({ ...g, mine: { ...g.mine!, gems: { amethyst: 998 } } }, { type: 'mineDig', floor: 3, id: gem.id }, { rng: () => 0 })
     expect(gFreed.result).toEqual({ gem: 'amethyst' })
   })
   it('보석: 그 층에서 나올 종류 중 하나라도 가득이면 뽑기 전에 거절(난수와 무관)', () => {
-    const gem = floorRocks(16).find((r) => r.kind === 'gem')
-    const id = gem ? gem.id : floorRocks(18).find((r) => r.kind === 'gem')!.id
-    const floor = gem ? 16 : 18
+    const floor = 9
+    const id = floorRocks(floor).find((r) => r.kind === 'gem')!.id
     const s = mined({ deepest: floor, pick: 2, gems: { ruby: 999 } })
     for (const v of [0, 0.5, 0.99]) expect(apply(s, { type: 'mineDig', floor, id }, { rng: () => v })).toEqual({ error: 'gems_full' })
   })
@@ -127,7 +122,7 @@ describe('광산 행동', () => {
     for (const floor of [0, 6, 31, 2.5, '3']) expect(apply(s, { type: 'mineDig', floor, id: floorRocks(1)[0].id })).toEqual({ error: 'bad_floor' })
     expect(apply(s, { type: 'mineDig', floor: 2, id: floorRocks(1)[0].id })).toEqual({ error: 'bad_rock' })
     expect(apply(s, { type: 'mineDig', floor: 1, id: 7 })).toEqual({ error: 'bad_rock' })
-    expect(apply(mined({ deepest: 11, pick: 1 }), { type: 'mineDig', floor: 11, id: floorRocks(11)[0].id })).toEqual({ error: 'need_pick' })
+    expect(apply(mined({ deepest: 6, pick: 1 }), { type: 'mineDig', floor: 6, id: floorRocks(6)[0].id })).toEqual({ error: 'need_pick' })
   })
   it('보석 팔기: 화면이 본 값이 맞아야 하고 수입은 world 골드·판매 누계', () => {
     const s = mined({ deepest: 1, pick: 1, gems: { amethyst: 2, ruby: 1 } })
@@ -158,7 +153,22 @@ describe('광산 행동', () => {
     expect(logic.migrate(v36, 36).mine).toBeNull()
     expect(logic.migrate({ ...structuredClone(save({})), mine: 'x' }, 37).mine).toBeNull()
     expect(migrateMine({ deepest: 99, gathered: { day: 3, ids: [1, 'f1r0'] }, gems: { ruby: 5000, topaz: 1, amethyst: -2 } }))
-      .toEqual({ deepest: 30, gathered: { day: '', ids: ['f1r0'] }, gems: { ruby: 999 } })
+      .toEqual({ deepest: 15, gathered: { day: '', ids: ['f1r0'] }, gems: { ruby: 999 } })
+  })
+  it('v40 세이브(30층): deepest는 반으로 올림(최대 15), 그날 캔 기록은 비우고 보석·재료·도구는 그대로', () => {
+    const at = (deepest: number) => {
+      const s = mined({ deepest, pick: 3, mats: { stone: 7, iron: 4, wood: 9 }, gems: { ruby: 2 } })
+      return { ...s, mine: { ...s.mine!, gathered: { day: '2026-12-07', ids: ['f12r3', 'f25r0'] } } }
+    }
+    for (const [d, want] of [[1, 1], [2, 1], [3, 2], [10, 5], [11, 6], [29, 15], [30, 15]] as const) {
+      const m = logic.migrate(structuredClone(at(d)), 40)
+      expect(m.mine).toEqual({ deepest: want, gathered: { day: '', ids: [] }, gems: { ruby: 2 } })
+      expect(m.isle!.mats).toEqual(mats({ stone: 7, iron: 4, wood: 9 }))
+      expect(m.isle!.tools.pick).toBe(3)
+    }
+    // v41 세이브는 그대로 읽는다
+    const v41 = { ...at(9), mine: { deepest: 9, gathered: { day: '2026-12-08', ids: ['f9r0'] }, gems: {} } }
+    expect(logic.migrate(structuredClone(v41), 41).mine).toEqual(v41.mine)
   })
   it('투자액: 보수한 세이브는 나무 20 × 100 = 2,000 더', () => {
     expect(econInvest(mined({ deepest: 1, pick: 1 })) - econInvest(save({ areas: [...DEFAULT_AREAS, 'cave'] }))).toBe(2000)

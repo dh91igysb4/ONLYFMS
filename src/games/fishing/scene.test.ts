@@ -1777,14 +1777,14 @@ describe('광산 그림', () => {
     for (const s of Object.values(ROCK_SPRITE)) expect(SPRITES[s]).toBeDefined()
     for (const s of ['mine-ladder-down', 'mine-ladder-up', 'mine-lift', 'mine-door-broken', 'mine-door-open', 'deco-crystalLamp', 'deco-memorialLamp']) expect(SPRITES[s], s).toBeDefined()
   })
-  test('12층·20층(호수 층)·30층이 오류 없이 그려지고 사다리를 덧그린다', () => {
-    for (const f of [12, 20, 30]) {
+  test('12층·10층(호수 층)·15층이 오류 없이 그려지고 사다리를 덧그린다', () => {
+    for (const f of [12, 10, 15]) {
       const names = drawMap(mineMap(f))
       expect(names.has('mine-ladder-up'), `${f}`).toBe(true)
-      expect(names.has('mine-ladder-down'), `${f}`).toBe(f < 30)
+      expect(names.has('mine-ladder-down'), `${f}`).toBe(f < 15)
     }
   })
-  test('광산 바위는 종류별 그림으로 그려진다(12층: 수정·보석 포함)', () => {
+  test('광산 바위는 종류별 그림으로 그려진다(12층: 수정·금광석·보석 포함)', () => {
     const map = mineMap(12)
     const kinds = new Set(map.nodes.map((n) => n.kind))
     const names = drawMap(map)
@@ -1795,20 +1795,20 @@ describe('광산 그림', () => {
     expect(drawMap(mineMap(6)).has('mine-lift')).toBe(false)
   })
   test('폐광 층은 동굴 그림 대신 폐광 바닥·벽과 장식으로 그린다(동굴은 그대로)', () => {
-    for (const s2 of ['mine-floor', 'mine-floor-alt', 'mine-wall', 'mine-beam', 'mine-rail', 'mine-rail-broken', 'mine-rubble', 'mine-cart', 'mine-lantern', 'node-timber']) {
+    for (const s2 of ['mine-floor', 'mine-floor-alt', 'mine-wall', 'mine-beam', 'mine-rail', 'mine-rail-broken', 'mine-rubble', 'mine-cart', 'mine-lantern']) {
       expect([SPRITES[s2]?.w, SPRITES[s2]?.h], s2).toEqual([16, 16])
     }
     const all = new Set<string>()
-    for (let f = 1; f <= 30; f++) for (const n of drawMap(mineMap(f))) all.add(n)
+    for (let f = 1; f <= 15; f++) for (const n of drawMap(mineMap(f))) all.add(n)
     expect(all.has('tile-cave-floor')).toBe(false)
     expect(all.has('tile-cave-wall')).toBe(false)
-    for (const n of ['mine-floor', 'mine-wall', 'mine-beam', 'mine-rail', 'node-timber']) expect(all.has(n), n).toBe(true)
+    for (const n of ['mine-floor', 'mine-wall', 'mine-beam', 'mine-rail']) expect(all.has(n), n).toBe(true)
     const cave = drawMap(CAVE)
     expect(cave.has('tile-cave-wall')).toBe(true)
     expect(cave.has('mine-wall')).toBe(false)
   })
   test('폐광 큰 장식은 바닥 칸 바로 위 벽 칸에만, 사다리·엘리베이터 자리는 피한다', () => {
-    for (let f = 1; f <= 30; f++) {
+    for (let f = 1; f <= 15; f++) {
       const map = mineMap(f)
       const targets = map.fixtures.filter((x) => x.act.kind === 'ladder' || x.act.kind === 'mineLift').map((x) => {
         const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[x.front.facing]
@@ -1823,7 +1823,7 @@ describe('광산 그림', () => {
     }
   })
   test('장식은 그날 캔 바위와 상관없이 같다', () => {
-    for (const f of [1, 12, 30]) {
+    for (const f of [1, 12, 15]) {
       const fresh = mineMap(f)
       const dug = mineMap(f, floorRocks(f).map((r) => r.id))
       for (let y = 0; y < fresh.h; y++) for (let x = 0; x < fresh.w; x++) {
@@ -1937,5 +1937,31 @@ describe('마을 등대(금고)와 후원자 동상', () => {
     const p = player(tileCentre(5, 5))
     drawWorld(asCtx(ctx), { ...scene('idle', p, size, { vault: { stage: 5, top: { handle: '가', avatar } } }), map: CAVE, camera: cameraFor(CAVE, p.pos, size) }, size)
     expect(ctx.sprites.some((x) => x.name.startsWith('lighthouse-') || x.name === 'statue-plinth')).toBe(false)
+  })
+})
+
+describe('숲 벌목 그루터기(자원 역할 나누기 2026-12-07 §4.1)', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
+  })
+  test('오늘 벤 벌목 나무 자리는 나무 대신 그루터기, 다른 나무는 그대로', async () => {
+    const { CHOP_TREES, forestMap } = await import('./chop.ts')
+    const t = CHOP_TREES[0]
+    const size = { w: 60 * TILE, h: 60 * TILE }
+    const p: Player = { pos: { x: 8 * TILE, y: 8 * TILE }, facing: 'down', moving: false, walkMs: 0 }
+    const draw = (chopped: string[]) => {
+      releaseSceneCache()
+      const ctx = new RecordingCtx()
+      drawWorld(asCtx(ctx), { ...scene('idle', p, size), map: forestMap(chopped), camera: { x: 0, y: 0 } }, size)
+      // 나무는 픽셀 단위(drawSpritePart, fillRect)로 그려 이름이 남지 않는다: 그루터기 이름과 나무 윗칸의 픽셀 수로 본다
+      const names = ctx.sprites.filter((s) => s.x === t.tx * TILE && s.y === t.ty * TILE).map((s) => s.name)
+      const top = ctx.rects.filter((r) => r.x >= t.tx * TILE && r.x < (t.tx + 1) * TILE && r.y >= (t.ty - 1) * TILE && r.y < t.ty * TILE).length
+      return { names, top }
+    }
+    const whole = draw([])
+    const cut = draw([t.id])
+    expect(whole.names).not.toContain('node-stump')
+    expect(cut.names).toContain('node-stump')
+    expect(cut.top).toBeLessThan(whole.top)
   })
 })

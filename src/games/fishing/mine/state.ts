@@ -15,14 +15,22 @@ export const newMine = (): MineState => ({ deepest: 1, gathered: { day: '', ids:
 
 const isRec = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
 
-/** 저장된 값을 읽는다. 객체가 아니면 null, 모르는 값은 버리고 던지지 않는다 */
-export function migrateMine(raw: unknown): MineState | null {
+/** 폐광이 15층이 된 로직 버전(자원 역할 나누기 2026-12-07). 그 전 세이브는 30층 기준 */
+export const MINE15_VERSION = 41
+
+/**
+ * 저장된 값을 읽는다. 객체가 아니면 null, 모르는 값은 버리고 던지지 않는다.
+ * fromVersion이 MINE15_VERSION 아래(30층 세이브)면 deepest를 반으로 올림(최대 15)하고 그날 캔 기록은 비운다(옛 바위 id라 그날 한 번 더 캔다).
+ */
+export function migrateMine(raw: unknown, fromVersion = MINE15_VERSION): MineState | null {
   if (!isRec(raw)) return null
   const m = newMine()
+  const old = fromVersion < MINE15_VERSION
   if (typeof raw.deepest === 'number' && Number.isFinite(raw.deepest)) {
-    m.deepest = Math.min(MINE_FLOORS, Math.max(1, Math.floor(raw.deepest)))
+    const d = Math.max(1, Math.floor(raw.deepest))
+    m.deepest = Math.min(MINE_FLOORS, old ? Math.ceil(d / 2) : d)
   }
-  if (isRec(raw.gathered)) {
+  if (isRec(raw.gathered) && !old) {
     m.gathered = {
       day: typeof raw.gathered.day === 'string' ? raw.gathered.day : '',
       ids: Array.isArray(raw.gathered.ids) ? raw.gathered.ids.filter((x): x is string => typeof x === 'string') : [],

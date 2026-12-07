@@ -3313,45 +3313,26 @@ const DECO_FOUNTAIN = sprite(DECO_PAL, [
   'SSSSSSSSSSSSSSSS',
 ])
 
-
-// 내 섬 자원 칸 표시(16×16 겹침): 나무는 붉은 열매, 바위는 반짝이
-
-// 내 섬 자원 칸(B단계): 일반 나무·바위와 한눈에 구별되게 그림 자체를 바꾼다. 둥근 연두 사과나무(16×32, 위 칸은 TREE_TOP으로 따로),
-// 밝은 채석 바위(금·흰 석영), 짙은 철광 바위(주황 광석 덩어리)
-const NODE_FRUIT_TREE = sprite({ k: '#1d2b17', L: '#a6dc6e', h: '#d6f5a0', T: '#79bd4f', t: '#4f8f34', w: '#ffe0d8', a: '#e8463a', A: '#9e2a20', b: '#7a5634', q: '#9c7148', B: '#5a3d24', x: '#00000033' }, [
+// 그루터기(숲 벌목, 2026-12-07): 오늘 벤 벌목 나무 자리. 나이테가 보이는 밑동과 뿌리, 다음 날 다시 자란다
+const NODE_STUMP = sprite({ k: '#2a1a0e', b: '#7a5634', q: '#9c7148', B: '#5a3d24', r: '#e2c48e', R: '#c49a5e', g: '#4f8f34', x: '#00000033' }, [
   '................',
   '................',
   '................',
   '................',
   '................',
   '................',
-  '................',
-  '.....kkkkkk.....',
-  '...kkLLLLTTkk...',
-  '..kLLLLLLtTTTk..',
-  '.kLLwahLLLTTTTk.',
-  'kkLLaAhhLLTTTTkk',
-  'kLLLhhhLLLTTTttk',
-  'kLLLLLLwaLTTtttk',
-  'kTLtLLLaATTwattk',
-  'kTTLLLLLTTTaAttk',
-  'kTTTTTTTTTtttttk',
-  'kkTTwaTTTtttttkk',
-  '.kTTaATTttttttk.',
-  '..kTTTTtwatttk..',
-  '...kkTttaAtkk...',
-  '.....kkkkkk.....',
-  '.....kbqbBk.....',
-  '.....kbqbBk.....',
-  '.....kbqbBk.....',
-  '.....kbqbBk.....',
-  '.....kbqbBk.....',
-  '.....kbqbBk.....',
-  '...kBbbqbBbBk...',
-  '...kkkkkkkkkk...',
+  '....kkkkkkkk....',
+  '...krrRrrRrrk...',
+  '...krRrrrrRrk...',
+  '...kRrrRRrrRk...',
+  '...kbrrrrrrBk...',
+  '...kbqbbqbBBk...',
+  '..kbbqbbqbBBBk..',
+  '.kBbkqbbqbBkBBk.',
+  '.kkg.kkkkkk.gkk.',
   '..xxxxxxxxxxxx..',
-  '................',
 ])
+// 폐광 돌바위(밝은 채석 바위, 금·흰 석영)와 철광석 바위(짙은 바위에 주황 광석 덩어리)
 const NODE_STONE = sprite({ k: '#3a3530', l: '#ebe4d4', m: '#cfc6b3', d: '#a2988a', c: '#7c7266', q: '#ffffff', Q: '#bfe9ff', x: '#00000033' }, [
   '................',
   '................',
@@ -3389,7 +3370,7 @@ const NODE_IRON = sprite({ k: '#1e1f28', l: '#8d91a3', m: '#636779', d: '#454858
   '.xxxxxxxxxxxxxx.',
 ])
 
-// ── 폐광(2026-12-07 폐광 개편): 흙바닥·버팀목 벽·녹슨 레일·쓰러진 광차·꺼진 등불·돌무더기·버팀목 더미 ──
+// ── 폐광(2026-12-07 폐광 개편): 흙바닥·버팀목 벽·녹슨 레일·쓰러진 광차·꺼진 등불·돌무더기 ──
 // 바닥·벽은 동굴 그림과 같은 틀(칸을 꽉 채움)에 갈색이 도는 흙·바위 색. 장식은 투명 배경 덧그림
 const MINE_FLOOR_C: Record<string, string> = {
   f: '#4d4037', // 다져진 흙
@@ -3571,25 +3552,6 @@ const MINE_LANTERN = sprite({ k: '#1a1410', i: '#6e737d', I: '#9aa0aa', g: '#4a5
   '................',
   '................',
   '................',
-])
-// 버팀목 더미(자원): 무너진 버팀목 들보가 엇갈려 쌓인 더미. 캐면 나무
-const NODE_TIMBER = sprite({ k: '#24170e', l: '#c99560', m: '#9e6d3e', d: '#6e4a28', n: '#8a8f99', c: '#e7c08e', x: '#00000033' }, [
-  '................',
-  '................',
-  '................',
-  '...........kk...',
-  '..........kclk..',
-  '...kk....kclmk..',
-  '..kclkkkkclmk...',
-  '..klllllllmmkkk.',
-  '..kmmnmmmmmkclk.',
-  '...kdddkkkkllmmk',
-  '.kkkkkcllllmmdk.',
-  '.kclllllmmnmmdk.',
-  '.kmmmmmmmmmdddk.',
-  '..kdddddddddddk.',
-  '...kkkkkkkkkkk..',
-  '.xxxxxxxxxxxxxx.',
 ])
 
 // ── 광산: 수정·금광석·보석 바위, 사다리·엘리베이터, 갱도 입구(무너짐·열림) ──
@@ -6463,13 +6425,12 @@ export const SPRITES: Record<string, Sprite> = {
   'deco-flag': DECO_FLAG,
   'deco-statue': DECO_STATUE,
   'deco-fountain': DECO_FOUNTAIN,
-  'node-fruit-tree': NODE_FRUIT_TREE,
+  'node-stump': NODE_STUMP,
   'node-stone': NODE_STONE,
   'node-iron': NODE_IRON,
   'node-crystal': NODE_CRYSTAL,
   'node-gold': NODE_GOLD,
   'node-gem': NODE_GEM,
-  'node-timber': NODE_TIMBER,
   'mine-floor': MINE_FLOOR,
   'mine-floor-alt': MINE_FLOOR_ALT,
   'mine-wall': MINE_WALL,

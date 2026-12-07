@@ -142,8 +142,8 @@ export type Teleporter = { tiles: Rect; front: TileFacing }
 
 /** 명예의 전당 액자 칸: 이 게임 기록 하나(record) 또는 사이트 게시판 순번(site) */
 export type FameSlot = { group: 'record'; key: string } | { group: 'site'; index: number }
-/** 자원 칸: 나무(도끼 → 나무), 바위(곡괭이 → 돌), 철광(곡괭이 → 철). 폐광에는 버팀목 더미(→ 나무)·수정·금광석·보석 바위도 있다(mine/data.ts RockKind) */
-export type NodeKind = 'tree' | 'rock' | 'iron' | 'crystal' | 'goldOre' | 'gem' | 'timber'
+/** 자원 칸: 숲 벌목 나무(도끼 → 나무, chop.ts), 폐광 바위(곡괭이 → 돌·철·수정·금광석·보석, mine/data.ts RockKind) */
+export type NodeKind = 'tree' | 'rock' | 'iron' | 'crystal' | 'goldOre' | 'gem'
 export type MapNode = { id: string; tx: number; ty: number; kind: NodeKind }
 /** 칸 위 물건 그림. id는 상호작용에 돌려줄 값(가구 id) */
 export type MapProp = { tx: number; ty: number; sprite: string; id?: string }
@@ -220,8 +220,10 @@ export type MapDef = {
   onWorldMap: boolean
   /** 칸 그림 대신 정적 레이어에 (0,0)부터 그릴 스프라이트 이름. 없으면 null */
   backdrop: string | null
-  /** 자원 칸(내 섬 B): 그 칸을 보면 { kind: 'node' }. 드러난 칸만 */
+  /** 자원 칸(폐광 바위·숲 벌목 나무): 그 칸을 보면 { kind: 'node' }. 오늘 캘 수 있는 칸만 */
   nodes: readonly MapNode[]
+  /** 그루터기로 그릴 나무 칸(숲에서 오늘 벤 벌목 나무, chop.ts forestMap만 채운다). 걷기와 무관 */
+  stumps?: readonly { tx: number; ty: number }[]
   /** 칸 위에 그리는 물건(집 안 가구). 그 칸은 rows에서 이미 못 걷는 칸이다 */
   props: readonly MapProp[]
   /** 가구를 놓는 맵(집 안): 빈 바닥을 보면 { kind: 'furnSpot' } */

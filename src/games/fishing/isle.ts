@@ -1,7 +1,7 @@
 // 내 섬(내 섬 설계 docs/superpowers/specs/2026-11-25-my-island-design.md §5). 순수 모듈.
 // 섬 모양별 맵, 배에서 내리는 칸, 주인 있는 장소 키(접속 방·위치 표시용)와 그 이름.
 import { AREAS, type AreaId, type IsleLayoutId } from './data.ts'
-import { ALL_AREAS_OPEN, defineMap, isWalkable, tileAt, type Dock, type MapDef, type MapNode, type MapOpts, type NodeKind, type TileFacing } from './map.ts'
+import { ALL_AREAS_OPEN, defineMap, isWalkable, tileAt, type Dock, type MapDef, type MapOpts, type TileFacing } from './map.ts'
 import { ISLE_CRESCENT, ISLE_CRESCENT_OPTS, ISLE_CRESCENT_ROWS } from './maps/isle-crescent.ts'
 import { ISLE_TWIN, ISLE_TWIN_OPTS, ISLE_TWIN_ROWS } from './maps/isle-twin.ts'
 import { HOUSE_MAX, ISLE_ZONES } from './isleEcon.ts'
@@ -15,10 +15,11 @@ const ISLE_BASE: Readonly<Record<IsleLayoutId, { map: MapDef; rows: readonly str
 }
 
 /**
- * 자원 칸 위치(내 섬 B 설계 §5.2). 처음 닿는 칸(작은 나무·바위 덩어리)은 나무 4·바위 3,
- * 나머지는 큰 덩어리 안쪽이라 구역을 치우면 드러난다. 드러나는 구역(zone)은 아래에서 계산한다.
+ * 옛 자원 칸 위치(내 섬 B 설계 §5.2, v40까지). 섬 자원 칸은 v41에 없앴다(자원 역할 나누기 2026-12-07 §4.3): 이 칸은 걸을 수 있는
+ * 풀밭이 된다. 구역 나누기(cleared가 가리키는 칸)를 옛 세이브와 같게 두려고 위치는 그대로 남겨 구역 계산에서 빼고,
+ * 옛 자원 칸이 드러나던 구역(zone)을 치우면 풀밭으로 바뀐다(그 전에는 원래 나무·바위 그림 그대로 막혀 있다). 종류는 기록용.
  */
-const NODE_SPOTS: Readonly<Record<IsleLayoutId, readonly (readonly [number, number, IsleNodeKind])[]>> = {
+const NODE_SPOTS: Readonly<Record<IsleLayoutId, readonly (readonly [number, number, 'tree' | 'rock' | 'iron'])[]>> = {
   crescent: [
     [16, 8, 'tree'], [14, 8, 'tree'], [34, 22, 'tree'], [18, 8, 'tree'], [17, 8, 'rock'], [9, 15, 'rock'], [18, 7, 'rock'],
     [30, 24, 'tree'], [29, 25, 'iron'], [31, 25, 'tree'], [28, 26, 'rock'], [19, 11, 'tree'], [18, 12, 'rock'],
@@ -39,16 +40,15 @@ const BLOCK_CHARS = new Set(['T', 'o'])
 const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 const key = (x: number, y: number) => `${x},${y}`
 
-/** 섬 자원 칸 종류(광산 바위 종류는 섬에 없다) */
-export type IsleNodeKind = Extract<NodeKind, 'tree' | 'rock' | 'iron'>
-export type IsleNode = MapNode & { kind: IsleNodeKind; zone: number }
-type Plan = { zones: ReadonlyMap<string, number>; nodes: readonly IsleNode[] }
+/** 옛 자원 칸 자리와 풀밭이 되는 구역(그 옆 칸이 처음 걸을 수 있게 되는 구역) */
+export type FreedSpot = { tx: number; ty: number; zone: number }
+type Plan = { zones: ReadonlyMap<string, number>; freed: readonly FreedSpot[] }
 const PLANS = new Map<IsleLayoutId, Plan>()
 
 /**
  * 구역 나누기(설계 §5.2): SMALL_CLUSTER보다 큰 나무·바위 덩어리를 작은 덩어리부터, 덩어리 안은 처음 걸을 수 있는 땅에서
- * 가까운 칸부터(같으면 위·왼쪽) 줄 세워 ISLE_ZONES등분한다. 자원 칸은 구역에 넣지 않는다(치우지 않음).
- * 이 순서라 구역 k의 칸은 늘 구역 k−1까지 치운 땅 옆이다. 자원 칸의 zone은 그 옆 칸이 처음 걸을 수 있게 되는 구역.
+ * 가까운 칸부터(같으면 위·왼쪽) 줄 세워 ISLE_ZONES등분한다. 옛 자원 칸은 구역에 넣지 않는다(v40과 같은 구역).
+ * 이 순서라 구역 k의 칸은 늘 구역 k−1까지 치운 땅 옆이다. 옛 자원 칸의 zone은 그 옆 칸이 처음 걸을 수 있게 되는 구역.
  */
 function plan(layout: IsleLayoutId): Plan {
   const hit = PLANS.get(layout)
@@ -127,18 +127,18 @@ function plan(layout: IsleLayoutId): Plan {
   order.forEach(([x, y], i) => zones.set(key(x, y), 1 + Math.floor((i * ISLE_ZONES) / order.length)))
   const walkAfter = (k: number) => flood(ARRIVAL, (x, y) => WALK_CHARS.has(rows[y][x]) || (zones.get(key(x, y)) ?? Infinity) <= k)
   const reach = Array.from({ length: ISLE_ZONES + 1 }, (_, k) => walkAfter(k))
-  const nodes = NODE_SPOTS[layout].map(([tx, ty, kind], i): IsleNode => {
+  const freed = NODE_SPOTS[layout].map(([tx, ty]): FreedSpot => {
     const zone = reach.findIndex((r) => D4.some(([dx, dy]) => r.has(key(tx + dx, ty + dy))))
-    return { id: `${layout[0]}${i + 1}`, tx, ty, kind, zone: zone < 0 ? Infinity : zone }
+    return { tx, ty, zone: zone < 0 ? Infinity : zone }
   })
-  const p = { zones, nodes }
+  const p = { zones, freed }
   PLANS.set(layout, p)
   return p
 }
 
-/** 섬 모양의 자원 칸 전부(드러나는 구역 포함) */
-export function isleNodes(layout: IsleLayoutId): readonly IsleNode[] {
-  return plan(layout).nodes
+/** 섬 모양의 옛 자원 칸 자리(풀밭이 되는 구역 포함) */
+export function isleFreedSpots(layout: IsleLayoutId): readonly FreedSpot[] {
+  return plan(layout).freed
 }
 
 /** 개간 칸 → 구역(1..ISLE_ZONES) */
@@ -163,7 +163,7 @@ export const HOUSE_SPRITES = ['tent', 'hut', 'cottage', 'house', 'manor'] as con
 
 const MAPS = new Map<string, MapDef>()
 /**
- * 섬 모양·치운 구역 수·집 단계의 맵(치운 칸은 풀밭, 드러난 자원 칸만 nodes). 같은 값이면 같은 객체.
+ * 섬 모양·치운 구역 수·집 단계의 맵(치운 칸과 드러난 옛 자원 칸은 풀밭, 자원 칸 nodes는 없다). 같은 값이면 같은 객체.
  * 집 1단계부터 건물 그림이 바뀌고 문이 집 안(home)으로 가는 출구가 된다(텐트 안내는 빠진다).
  */
 export function isleMap(layout: IsleLayoutId, cleared = 0, house = 0, deco: readonly DecoPlaced[] = [], farmDock = false): MapDef {
@@ -173,23 +173,22 @@ export function isleMap(layout: IsleLayoutId, cleared = 0, house = 0, deco: read
   const hit = MAPS.get(k)
   if (hit) return hit
   const base = ISLE_BASE[layout]
-  const { zones, nodes } = plan(layout)
+  const { zones, freed } = plan(layout)
+  const open = new Set(freed.filter((f) => f.zone <= c).map((f) => key(f.tx, f.ty)))
   // 바깥 꾸미기(D): 길 '=', 꽃밭 'f', 막는 것 'x'(그림은 props)
   const decoAt = new Map(deco.map((d) => [key(d.tx, d.ty), d.id] as const))
   const decoChar = (id: DecoId) => (id === 'path' ? '=' : id === 'flowers' ? 'f' : 'x')
-  const rows = c === 0 && deco.length === 0 ? base.rows : base.rows.map((row, y) =>
+  const rows = base.rows.map((row, y) =>
     [...row].map((ch, x) => {
       const d = decoAt.get(key(x, y))
       if (d) return decoChar(d)
-      return (zones.get(key(x, y)) ?? Infinity) <= c ? ',' : ch
+      return (zones.get(key(x, y)) ?? Infinity) <= c || open.has(key(x, y)) ? ',' : ch
     }).join(''))
   const props = deco.filter((d) => !decoWalkable(d.id)).map((d) => ({ tx: d.tx, ty: d.ty, sprite: `deco-${d.id}` }))
-  const shown = nodes.filter((n) => n.zone <= c).map(({ id, tx, ty, kind }) => ({ id, tx, ty, kind }))
   const door = base.map.building!
   const docks = farmDock ? [...(base.opts.docks ?? []), ISLE_FARM_DOCK] : base.opts.docks
-  const opts: MapOpts = h === 0 ? { ...base.opts, nodes: shown, props, docks } : {
+  const opts: MapOpts = h === 0 ? { ...base.opts, props, docks } : {
     ...base.opts,
-    nodes: shown,
     props,
     docks,
     buildingSprite: HOUSE_SPRITES[h],
@@ -206,11 +205,15 @@ const DECO_GROUND = new Set(['sand', 'grass', 'path', 'flower'])
 /**
  * 바깥 꾸미기를 놓을 수 있는가(설계 D §4.3, 서버·화면 같은 규칙): 걸을 수 있는 땅(모래·풀·길·꽃, 돌길은 길 아닌 칸·꽃밭은 꽃 아닌 칸), 비어 있음,
  * 배에서 내리는 칸·고정물 앞·선착장 앞·집 문 앞 아님. 막는 것이면 놓은 뒤에도 지금 닿는 땅이 모두 닿고,
- * 드러난 자원 칸마다 옆에 닿는 칸이 남아야 한다.
+ * 맵에 자원 칸(nodes)이 있으면 그 칸마다 옆에 닿는 칸이 남아야 한다(v41부터 섬에는 없다).
  */
 export function canDecorate(shape: IsleShape, tx: number, ty: number, id: DecoId): boolean {
+  return canDecorateOn(isleMap(shape.layout, shape.cleared ?? 0, shape.house ?? 0, shape.deco ?? []), shape, tx, ty, id)
+}
+
+/** canDecorate의 규칙을 주어진 섬 맵 m에서 본다(시험이 옛 자원 칸이 있던 맵과 견줄 때도 쓴다) */
+export function canDecorateOn(m: MapDef, shape: IsleShape, tx: number, ty: number, id: DecoId): boolean {
   const deco = shape.deco ?? []
-  const m = isleMap(shape.layout, shape.cleared ?? 0, shape.house ?? 0, deco)
   const kind = tileAt(m, tx, ty)
   if (!kind || !DECO_GROUND.has(kind) || !isWalkable(m, tx, ty, ALL_AREAS_OPEN)) return false
   if (deco.some((d) => d.tx === tx && d.ty === ty)) return false

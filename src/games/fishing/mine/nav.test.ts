@@ -5,10 +5,11 @@ import { newMine } from './state.ts'
 
 describe('광산 화면 도우미', () => {
   it('사다리 내려가기: 처음 가는 층은 서버에 먼저 알린다', () => {
-    expect(ladderDown(4, { ...newMine(), deepest: 4 }, 1)).toEqual({ go: 5, descend: true })
-    expect(ladderDown(4, { ...newMine(), deepest: 9 }, 1)).toEqual({ go: 5, descend: false })
-    expect(ladderDown(10, { ...newMine(), deepest: 10 }, 1)).toEqual({ blocked: '곡괭이 2단계가 필요해요' })
-    expect(ladderDown(30, { ...newMine(), deepest: 30 }, 3)).toEqual({ blocked: '더 내려갈 수 없어요' })
+    expect(ladderDown(3, { ...newMine(), deepest: 3 }, 1)).toEqual({ go: 4, descend: true })
+    expect(ladderDown(3, { ...newMine(), deepest: 5 }, 1)).toEqual({ go: 4, descend: false })
+    expect(ladderDown(5, { ...newMine(), deepest: 5 }, 1)).toEqual({ blocked: '곡괭이 2단계가 필요해요' })
+    expect(ladderDown(10, { ...newMine(), deepest: 10 }, 2)).toEqual({ blocked: '곡괭이 3단계가 필요해요' })
+    expect(ladderDown(15, { ...newMine(), deepest: 15 }, 3)).toEqual({ blocked: '더 내려갈 수 없어요' })
   })
   it('호수 낚시는 cave로 보낸다', () => {
     expect(castArea('mine')).toBe('cave')

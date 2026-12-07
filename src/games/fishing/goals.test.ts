@@ -1,8 +1,10 @@
 // 데일리 과제·업적(설계 2026-11-28-fishing-daily-achievements-design.md): 통계·사건·데일리·업적·logic 연결(v31).
 import { describe, expect, it } from 'vitest'
 import { conditionsAt } from './clock.ts'
-import { MIN_FIGHT_MS, RODS, SPECIES, type AreaId } from './data.ts'
-import { logic, type State } from './logic.ts'
+import { DEFAULT_AREAS, MIN_FIGHT_MS, RODS, SPECIES, type AreaId } from './data.ts'
+import { logic, newIsle, type State } from './logic.ts'
+import { floorRocks } from './mine/floors.ts'
+import { newMine } from './mine/state.ts'
 import { applyStats, migrateStats, newStats, type GoalEvent } from './stats.ts'
 import { goalEvents } from './goalEvents.ts'
 import {
@@ -79,6 +81,33 @@ describe('사건(goalEvents.ts)', () => {
     expect(goalEvents(base({ bag }), base(), { type: 'sell' }, { earned: 30 }, T)).toEqual([{ k: 'sell', n: 1, income: 30, soldBefore: 0 }])
     expect(goalEvents(base({ bag }), base(), { type: 'discard', at: 'trash' }, {}, T)).toEqual([{ k: 'trash', n: 1 }])
     expect(goalEvents(base(), base({ econ: { ...newEcon(), meal: 3 } }), { type: 'grind' }, {}, T)).toEqual([{ k: 'meal', n: 3 }])
+  })
+})
+
+describe('숲 벌목·폐광 캐기 사건(자원 역할 나누기 2026-12-07 §4.3)', () => {
+  const withIsle = (): State => base({ isle: { ...newIsle('crescent') }, areas: [...DEFAULT_AREAS, 'cave'], mine: { ...newMine(), deepest: 1 } })
+  it('chop은 chop, mineDig는 dig 사건, 업적 자원 캐기(gathers)는 둘 다 세고 옛 횟수에 이어 센다', () => {
+    const s0 = withIsle()
+    const c = ok(logic.apply(s0, { type: 'chop', id: 't0' }, { now: T, rng: () => 0.5, gold: 0 }))
+    expect(goalEvents(s0, c.state, { type: 'chop', id: 't0' }, c.result, T)).toEqual([{ k: 'chop' }])
+    const rock = floorRocks(1)[0]
+    const d = ok(logic.apply(c.state, { type: 'mineDig', floor: 1, id: rock.id }, { now: T, rng: () => 0.5, gold: 0 }))
+    expect(goalEvents(c.state, d.state, { type: 'mineDig', floor: 1, id: rock.id }, d.result, T)).toEqual([{ k: 'dig' }])
+    expect(applyStats({ ...newStats(), gathers: 40 }, [{ k: 'chop' }, { k: 'dig' }, { k: 'chop' }], T).gathers).toBe(43)
+    expect(achvValue({ ...d.state, stats: applyStats(newStats(), [{ k: 'chop' }, { k: 'dig' }], T) }, 'a-gather')).toBe(2)
+    expect(c.state.stats.gathers - s0.stats.gathers).toBe(1)
+    expect(d.state.stats.gathers - c.state.stats.gathers).toBe(1)
+  })
+  it('d-gather는 숲에서 나무 베기: chop만 센다, 섬을 고른 사람에게만 나온다', () => {
+    const mk = (): State => base({ isle: newIsle('crescent'), daily: { ...newDaily(), day: '2026-11-28', tasks: [{ id: 'd-gather', tier: 'easy', target: 2, progress: 0, done: false, reward: { meal: 3 } }] } })
+    let o = progressDaily(mk(), [{ k: 'dig' }, { k: 'chop' }], T)
+    expect(o.state.daily.tasks[0].progress).toBe(1)
+    o = progressDaily(o.state, [{ k: 'chop' }], T)
+    expect(o.state.daily.tasks[0].done).toBe(true)
+    expect(taskText({ id: 'd-gather', target: 4 })).toBe('숲에서 나무 4그루 베기')
+    let seen = false
+    for (let i = 0; i < 400 && !seen; i++) seen = ensureDaily(base({ isle: newIsle('crescent') }), T, dailyRng(`g${i}`)).daily.tasks.some((t) => t.id === 'd-gather')
+    expect(seen).toBe(true)
   })
 })
 

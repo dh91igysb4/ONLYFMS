@@ -21,7 +21,7 @@ export function MineRepairPanel({ wood, hasIsle, busy = false, onRepair }: Repai
   const short = wood < REPAIR_WOOD
   return (
     <section className="fish-panel-body fish-mine" aria-label="갱도 보수">
-      <p className="muted">오래전에 버려진 폐광이에요. 무너진 갱도를 보수하면 들어갈 수 있어요. 안에는 쓰러진 버팀목과 남은 광석이 있어요</p>
+      <p className="muted">오래전에 버려진 폐광이에요. 무너진 갱도를 보수하면 들어갈 수 있어요. 안에는 남은 돌과 광석이 있어요</p>
       <p className={short ? 'fish-shop-note' : 'muted'}>
         {short ? `나무 ${REPAIR_WOOD}이 필요해요 (지금 ${wood})` : `나무 ${REPAIR_WOOD}을 써요 (지금 ${wood})`}
       </p>
