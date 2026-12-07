@@ -1292,9 +1292,14 @@ describe('fishing Game: walking and interaction', () => {
     const { container } = await mount()
     const menu = container.querySelector('.fish-bottom .fish-menu') as HTMLElement
     // 주 메뉴(가방·지도·과제·도감, 단축키 글자는 이름에서 빠진다) + 보조(말·이모트·전체화면)
-    expect(within(within(menu).getByRole('group', { name: '메뉴' })).getAllByRole('button').map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['E', 'M', 'G', 'Q'])
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent?.replace(/^[A-Z]/, ''))).toEqual(['가방', '지도', '과제', '도감', '말', '이모트', '전체화면'])
-    for (const name of ['가방', '지도', '과제', '도감']) expect(within(menu).getByRole('button', { name })).toBeInTheDocument()
+    expect(within(within(menu).getByRole('group', { name: '메뉴' })).getAllByRole('button').map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['E', 'V', 'M', 'G', 'Q'])
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent?.replace(/^[A-Z]/, ''))).toEqual(['가방', '밸리', '지도', '과제', '도감', '말', '이모트', '전체화면'])
+    for (const name of ['가방', '밸리', '지도', '과제', '도감']) expect(within(menu).getByRole('button', { name })).toBeInTheDocument()
+    // 밸리 단추·V 키 = 내 밸리 창
+    fireEvent.keyDown(window, { code: 'KeyV', key: 'v' })
+    expect(screen.getByRole('region', { name: '내 밸리' })).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: '내 밸리' })).not.toBeInTheDocument()
     // 아래 줄 앞쪽은 도구 칸 넷. 물고기 칸 수는 가방 창의 물고기 탭에 있다
     const tools = within(container.querySelector('.fish-bottom') as HTMLElement).getByRole('group', { name: '도구' })
     expect(within(tools).getAllByRole('button')).toHaveLength(4)

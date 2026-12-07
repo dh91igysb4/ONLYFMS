@@ -1,6 +1,7 @@
 // 내 섬 창(내 섬 설계 docs/superpowers/specs/2026-11-25-my-island-design.md §5.3).
 // 배 창: 마을 선착장에서 섬(낚시 섬)·내 섬·친구 섬 중 고른다. 섬 고르기 창: 처음 내 섬에 갈 때 모양을 하나 고른다.
 // 작업대 창(B단계): 도구 올리기·다음 구역 개간. 섬 그림 캔버스 내부 색은 낚시 캔버스 예외.
+import { HOUSE_NAMES } from './valley.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { WorldPlayer } from '../../lib/api.ts'
 import { ISLE_LAYOUTS, type IsleLayoutId } from './data.ts'
@@ -108,7 +109,6 @@ type WorkbenchProps = {
   donated?: number
 }
 const LAMP_NOTE = `마을 금고에 직접 ${LAMP_NEED.toLocaleString('ko-KR')} JWD 이상 기부하면 만들 수 있어요`
-const HOUSE_NAMES = ['텐트', '오두막', '작은 집', '집', '큰 집'] as const
 type BenchTab = 'tools' | 'clear' | 'house' | 'furn' | 'deco'
 const BENCH_TABS: readonly [BenchTab, string][] = [['tools', '도구'], ['clear', '개간'], ['house', '집'], ['furn', '가구'], ['deco', '꾸미기']]
 
