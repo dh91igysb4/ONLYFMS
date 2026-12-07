@@ -27,6 +27,9 @@
 //
 // 마을 금고 바닥 기록(2026-12-05, 게이트 아님, 설계 2026-12-05-village-vault-design.md §5): 바닥 0 → 55,000(5단계)에서
 // 신규 병행 주 5회 농장 60일 완성 100% → 100%, 마지막 시설(훈제기) 중앙값 43일 → 43일 (바닥은 충전량이 낮은 초반만 올린다).
+// 자원 역할 나누기 다시 재기(2026-12-07, 로직 v41, 설계 2026-12-07-resource-roles-design.md §8. 수치 조정 없음):
+// 섬 자원 칸 → 숲 벌목 31그루(도끼 1), 폐광 15층(곡괭이 2단계면 하루 1~10층, 돌 55·철 30). 병행 주 5회 신규 100%·훈제기 36~37일,
+// 기존 100%·32~33일, 폐광 연 날 신규 4·기존 2, 철 막힘 신규 0·기존 20. 농사만 시나리오는 동굴을 열지 않아 돌·철이 0이다(기록만).
 import { describe, expect, it } from 'vitest'
 import { FACILITIES, type FacilityId } from './data.ts'
 import { simulateFarm, type FarmSimOptions, type FarmSimResult } from './farmSim.ts'

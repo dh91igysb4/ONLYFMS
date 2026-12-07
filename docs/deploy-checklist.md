@@ -191,6 +191,9 @@ curl -sS -i -X POST "<함수 주소>" -H "x-worker-token: <값>" -H 'content-typ
 - [ ] 확인이 끝나면 ②를 머지한다(Vercel이 화면을 켠다). 열어 둔 낚시 탭은 새로고침
 - [ ] 되돌리지 않는다: v37 세이브가 생긴 뒤 `world`를 v37 아래로 되돌리면 409 `version_newer`로 낚시에 들어가지 못한다(세이브가 지워지지는 않는다). 광산만 막으려면 `MINE_FLAGS.mine = false`인 새 커밋으로 `world`와 화면을 다시 배포한다(같은 v37이라 세이브 `mine`은 남는다)
 - [ ] v38(철광석 바위 1개, 2026-12-05): `world` 재배포가 필요하다(`npx supabase@2 functions deploy world --no-verify-jwt`, 서버가 철 수확량을 판정한다). 세이브 형식은 v37과 같다. v38 배포 뒤에는 `world`를 v38 아래로 되돌리지 않는다
+- [ ] v41(자원 역할 나누기, 2026-12-07, 설계 `docs/superpowers/specs/2026-12-07-resource-roles-design.md`): 폐광 15층·버팀목 더미 없음, 숲 벌목 `chop`, 섬 자원 칸·`gather` 없앰. DB 변경 없음. 머지한 main에서 `npx supabase@2 functions deploy world --no-verify-jwt`를 먼저 하고 Vercel을 배포한다(옛 화면은 `gather`를 보내 `bad_action`을 받고, 새 화면은 옛 `world`에 `chop`을 보내 `bad_action`을 받는다. 둘 사이 몇 분은 열어 둔 낚시 탭을 새로고침하라고 안내). `migrate`가 `mine.deepest`를 반으로 올림(최대 15)하고 그날 캔 폐광 기록·섬 채집 기록을 비운다(재료·보석·도구 단계는 그대로). 진행 중 데일리가 적은 새벽(KST)에 배포한다
+  - [ ] 확인(미리보기는 운영 `world`를 부른다): 숲 벌목 나무 앞에서 도끼로 바꿔 들고 베기 → "나무 +n"·그루터기, 같은 나무 두 번째는 "오늘은 이미 벤 나무예요", 섬 없는 계정은 "내 섬을 고르면 나무를 벨 수 있어요", 폐광 엘리베이터 1·5·10·15층과 깊이(옛 deepest의 반), 내 섬에 반짝이는 자원 칸이 없고 꾸미기가 그대로인지
+  - [ ] 되돌리지 않는다: v41 세이브가 생긴 뒤 `world`를 v41 아래로 되돌리면 409 `version_newer`로 낚시에 들어가지 못한다(세이브가 지워지지는 않는다). 옛 v40 `migrate`는 15층 기준 `deepest`를 다시 30층 기준으로 읽지 못한다. 문제가 생기면 고쳐서 앞으로 배포한다
 
 ## 내 섬 D단계 배포 (`feat/my-isle-d`, 낚시 `logic.version` 25)
 설계 `docs/superpowers/specs/2026-11-26-my-isle-d-design.md`. 바깥 꾸미기 10종 만들기·놓기·치우기, 꾸미기 모드 버튼. DB 변경 없음. B·C를 먼저 배포한다.
