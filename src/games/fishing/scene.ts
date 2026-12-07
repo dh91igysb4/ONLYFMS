@@ -72,7 +72,7 @@ export type WorldScene = {
   facilities?: readonly { id: FacilityId; tx: number; ty: number }[]
   /** 내 섬에서 오늘 아직 안 캔 자원 칸(드러난 칸만). 위에 반짝이를 띄운다 */
   readyNodes?: readonly { tx: number; ty: number; kind: NodeKind }[]
-  /** 내 농장: 갈린 이랑·작물 단계·공사 예정지 테두리·표지판·건물·출하함·창고·가축(farmArt.ts farmScene) */
+  /** 내 농장: 갈린 이랑·작물 단계·공사 예정지 테두리·표지판·건물·창고·가축(farmArt.ts farmScene) */
   farm?: FarmScene
   /** 동굴(cave) 맵의 갱도 입구 상태: true면 보수해 열린 입구, 아니면 무너진 입구 */
   mineOpen?: boolean
@@ -1718,7 +1718,7 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   }
   // 마을 등대(터 3×3칸 아래 끝이 기준선)와 후원자 동상(받침대 칸 아래 끝이 기준선). 캐릭터는 두 곳에 설 수 없다
   if (s.map.id === 'village') pushVault(ctx, s, tall, tx0, ty0, tx1, ty1)
-  // 농장의 서 있는 물건(표지판·건물·출하함·창고): 그림 아래 끝이 기준선
+  // 농장의 서 있는 물건(표지판·건물·창고): 그림 아래 끝이 기준선
   for (const p of s.farm?.props ?? []) {
     const sp = SPRITES[p.sprite]
     if (!sp || !rectInView({ tx: p.tx, ty: p.ty, w: Math.ceil(sp.w / TILE), h: Math.ceil(sp.h / TILE) }, tx0, ty0, tx1, ty1)) continue

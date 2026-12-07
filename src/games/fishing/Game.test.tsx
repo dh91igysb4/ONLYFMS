@@ -13,7 +13,7 @@ import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { TILE, exitAt, interactionAt, pierEnd, tileOf, type Facing, type MapDef, type Vec } from './map.ts'
 import { VILLAGE } from './maps/village.ts'
 import { ISLE_FARM_DOCK, isleArrival, isleMap, isleNodes, isleZoneTiles } from './isle.ts'
-import { FARM_ARRIVAL, FARM_BEDS, FARM_BIN, FARM_MAP, FARM_SITES } from './maps/farm.ts'
+import { FARM_ARRIVAL, FARM_BEDS, FARM_MAP, FARM_SITES } from './maps/farm.ts'
 import { newFarm, type FarmState } from './farm/state.ts'
 import { sellQuote } from './farm/sell.ts'
 import { econRate } from '../economy.ts'
@@ -318,12 +318,19 @@ async function castAndWait(view = makeView(), biteDelayMs = 3000) {
   await flush()
 }
 
+/** 상점에서 가방 창으로 바꿔 물고기 탭 이름(칸 수)을 본다 */
+const expectBagTab = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: '가방' }))
+  expect(screen.getByRole('tab', { name })).toBeInTheDocument()
+}
+
 describe('fishing Game', () => {
   test('loads and shows gold and bag count', async () => {
     await mount(makeView({ gold: 12345, bag: [{ id: 901, origin: 'normal' as const, species: 'anchovy', sizeCm: 10, perfect: false }] }))
     expect(worldMock).toHaveBeenCalledWith({ game: 'fishing', action: 'load' })
     expect(screen.getByText('12,345 JWD')).toBeInTheDocument()
-    expect(screen.getByText('1/20')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '가방' }))
+    expect(screen.getByRole('tab', { name: '물고기 1/20' })).toBeInTheDocument()
   })
 
   test('load failure shows retry and retries', async () => {
@@ -455,6 +462,7 @@ describe('fishing Game', () => {
     expect(document.querySelector('.fish-toast-price')).toBeNull()
   })
 
+
   test('shop: sell calls act sell and updates gold from the response', async () => {
     const view = makeView({ gold: 100, bag: [{ id: 905, origin: 'normal' as const, species: 'anchovy', sizeCm: 10, perfect: false }] })
     await mountAtShop(view)
@@ -464,7 +472,7 @@ describe('fishing Game', () => {
     expect(calls('sell')).toEqual([{ game: 'fishing', action: 'act', payload: { type: 'sell' } }])
     expect(screen.getByText('1,600 JWD')).toBeInTheDocument()
     expect(screen.getByText('1,500 JWD어치를 팔았어요')).toBeInTheDocument()
-    expect(screen.getByText('0/20')).toBeInTheDocument()
+    expectBagTab('물고기 0/20')
   })
 
   test('shop: sell over the site daily cap says what was sold and what actually came in (HUD = wallet)', async () => {
@@ -1268,13 +1276,14 @@ describe('fishing Game: walking and interaction', () => {
     const { container } = await mount()
     const menu = container.querySelector('.fish-bottom .fish-menu') as HTMLElement
     expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['가방', '도감', '과제', '지도', '말', '이모트', '전체화면'])
-    // 아래 줄 앞쪽은 도구 칸 넷, 물고기 칸 수는 가방 버튼 옆 작은 숫자
+    // 아래 줄 앞쪽은 도구 칸 넷. 물고기 칸 수는 가방 창의 물고기 탭에 있다
     const tools = within(container.querySelector('.fish-bottom') as HTMLElement).getByRole('group', { name: '도구' })
     expect(within(tools).getAllByRole('button')).toHaveLength(4)
-    expect(menu.querySelector('.fish-bag-num')?.textContent).toBe('0/20')
+    expect(menu.querySelector('.fish-bag-num')).toBeNull()
     expect(screen.queryByRole('button', { name: '상점' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '가방' }))
     expect(within(screen.getByRole('region', { name: '가방' })).getByText('마을회관 상점에서 팔 수 있어요')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: '물고기 0/20' })).toBeInTheDocument()
   })
 
   test('the bag panel has no sell hint when standing at the shop', async () => {
@@ -1724,7 +1733,7 @@ describe('fishing Game: walking and interaction', () => {
     fireEvent.click(buy)
     await flush()
     expect(calls('buyBag')).toEqual([{ game: 'fishing', action: 'act', payload: { type: 'buyBag', tier: 2, price: 800 } }])
-    expect(screen.getByText('0/30')).toBeInTheDocument()
+    expectBagTab('물고기 0/30')
   })
 
   test('shop: 신발 4종(이름·가격·속도), shoesTier 없는 응답은 기본 장화 사용 중, 딱 맞는 골드로 운동화를 사면 buyShoes', async () => {
@@ -1763,7 +1772,7 @@ describe('fishing Game: walking and interaction', () => {
     const top = screen.getByRole('list', { name: '가방 목록' })
     expect(within(top).queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByText('최고 단계예요')).toBeInTheDocument()
-    expect(screen.getByText('0/60')).toBeInTheDocument()
+    expectBagTab('물고기 0/60')
   })
 
   test('unmount releases the scene background cache', async () => {
@@ -4299,7 +4308,6 @@ describe('내 섬 D단계: 바깥 꾸미기 (설계 2026-11-26-my-isle-d §4.5)'
 describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
   const AT_FARM_DOCK: At = { area: 'isle', pos: tileCenter(ISLE_FARM_DOCK.front.tx, ISLE_FARM_DOCK.front.ty), facing: ISLE_FARM_DOCK.front.facing }
   const bedFront = (i: number): At => ({ area: 'farm', pos: tileCenter(FARM_BEDS[i].tx + 2, FARM_BEDS[i].ty + 1), facing: 'up' })
-  const BIN_FRONT: At = { area: 'farm', pos: tileCenter(FARM_BIN.tx, FARM_BIN.ty + 1), facing: 'up' }
   const farmView = (farm: Partial<FarmState> = {}) => makeView({ gold: 5000, isle: newIsle('twin'), farm: { ...newFarm(), ...farm } })
   async function interact() {
     press()
@@ -4556,27 +4564,27 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     stubTouch()
     walletGate.refresh = 0
     const view = farmView({ stock: { radish: 10 } })
-    await mount(view, BIN_FRONT)
+    await mount(view, VENDING)
     await advance(50)
     await interact()
     route({ farmSell: () => Promise.reject(new ApiError('price_mismatch', 409)) })
-    fireEvent.click(within(screen.getByRole('region', { name: '출하함' })).getByRole('button', { name: /^전체 팔기/ }))
+    fireEvent.click(within(screen.getByRole('region', { name: '상점' })).getByRole('button', { name: /^모두 팔기/ }))
     await flush()
     expect(screen.getByRole('alert')).toHaveTextContent('금액이 바뀌었어요')
     expect(walletGate.refresh).toBe(1)
   })
 
-  test('출하함 창: 전체 팔기는 sellQuote 금액을 seen으로 보낸다', async () => {
+  test('상점 창: 농산물 모두 팔기는 sellQuote 금액을 seen으로 보낸다', async () => {
     stubTouch()
     const view = farmView({ stock: { radish: 10, wheat: 2 } })
-    await mount(view, BIN_FRONT)
+    await mount(view, VENDING)
     await advance(50)
-    expect(actionButton()).toHaveTextContent('출하함')
+    expect(actionButton()).toHaveTextContent('상점')
     await interact()
-    const panel = screen.getByRole('region', { name: '출하함' })
+    const panel = screen.getByRole('region', { name: '상점' })
     const seen = sellQuote(view.farm!, { radish: 10, wheat: 2 }, Date.now(), econRate(0)).pay
     route({ farmSell: () => ok({ ...view, farm: { ...view.farm!, stock: {} } }, { pay: seen, capped: false }) })
-    fireEvent.click(within(panel).getByRole('button', { name: `전체 팔기 ${seen.toLocaleString('ko-KR')} JWD` }))
+    fireEvent.click(within(panel).getByRole('button', { name: `모두 팔기 ${seen.toLocaleString('ko-KR')} JWD` }))
     await flush()
     expect((calls('farmSell')[0] as { payload: unknown }).payload).toEqual({ type: 'farmSell', items: { radish: 10, wheat: 2 }, seen })
     expect(screen.getByText(`${seen.toLocaleString('ko-KR')} JWD를 받았어요`)).toBeInTheDocument()

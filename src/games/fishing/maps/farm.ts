@@ -1,6 +1,6 @@
 // 내 농장(개인 농장 설계 docs/superpowers/specs/2026-12-04-personal-farm-design.md §8). 순수 모듈.
 // 내 섬 선착장의 농장행 배로만 오가는 작은 섬(40×31). 왼쪽에 이랑 3줄(6칸씩, 처음엔 1줄만 갈려 있다), 위쪽에 설비 5곳,
-// 오른쪽에 우리 3곳, 아래에 출하함·창고·선착장(섬행 배). 이랑·시설 자리·출하함·창고는 못 걷는 칸(x)이고
+// 오른쪽에 우리 3곳, 아래에 창고·선착장(섬행 배). 이랑·시설 자리·창고는 못 걷는 칸(x)이고
 // 그림은 장면이 농장 상태로 덧그린다(scene.ts farm). 앞 칸에서 위를 보면 farm 상호작용(id).
 import { BED_SIZE, CROPS, type CropId, type FacilityId } from '../farm/data.ts'
 import type { FarmState, Plot } from '../farm/state.ts'
@@ -28,7 +28,7 @@ export const FARM_ROWS: readonly string[] = [
   '~~~.,,xxxxxx,,,,,,,,=,,,,,,,,,,,,,,T.~~~',
   '~~~.,,,,,,,,,,,,,,,,=,,,,,,,,xxxx,,,.~~~',
   '~~~.,,,,,,,,,,,,,,,,=,,xx,,,,xxxx,,,.~~~',
-  '~~~.,,,,,,,,,,,,,x,,=,,xx,,,,xxxx,,,.~~~',
+  '~~~.,,,,,,,,,,,,,,,,=,,xx,,,,xxxx,,,.~~~',
   '~~~.,,,,,f,,,===============,,,,,,f,.~~~',
   '~~~..,,,,,,,,,,,,,,,=,,,,,,,,,,,,,,..~~~',
   '~~~~..,,,,,,,,,,,,,,=,,,,,,,,,,,,,..~~~~',
@@ -61,7 +61,6 @@ export const FARM_SITES: Readonly<Record<FacilityId, Rect>> = {
 }
 /** 밭 확장이 아닌 시설 8개(자리마다 고정물 site-<id>) */
 export const FARM_SITE_IDS: readonly FacilityId[] = ['stove', 'oven', 'mill', 'dairy', 'smoker', 'coop', 'barn', 'pen']
-export const FARM_BIN: Rect = { tx: 17, ty: 21, w: 1, h: 1 }
 export const FARM_STORAGE: Rect = { tx: 23, ty: 20, w: 2, h: 2 }
 /** 내 섬에서 배로 닿는 칸: 선착장 뿌리의 모래, 농장 쪽을 본다 */
 export const FARM_ARRIVAL: TileFacing = { tx: 20, ty: 25, facing: 'up' }
@@ -75,7 +74,6 @@ const FIXTURES: Fixture[] = [
   ...FARM_BEDS.flatMap((r, i) => Array.from({ length: r.w }, (_, j): Fixture => ({ front: below(r, j), act: { kind: 'farm', id: `bed-${i}` } }))),
   // 우리(4칸 폭)는 가운데 왼쪽, 설비(2칸 폭)는 왼쪽 칸 앞
   ...FARM_SITE_IDS.map((id): Fixture => ({ front: below(FARM_SITES[id], FARM_SITES[id].w > 2 ? 1 : 0), act: { kind: 'farm', id: `site-${id}` } })),
-  { front: below(FARM_BIN), act: { kind: 'farm', id: 'bin' } },
   { front: below(FARM_STORAGE), act: { kind: 'farm', id: 'storage' } },
 ]
 

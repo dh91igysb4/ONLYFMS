@@ -59,7 +59,7 @@ export function GalleryPanel({ view, busy, onAct }: Props) {
         <>
           <h3 className="fish-panel-sub">지역 재료</h3>
           <p className="muted">{MAT_AREAS.map((a) => `${AREA_NAMES[a]} ${g.mats[a] ?? 0}`).join(' · ')}</p>
-          <p className="muted">가방 "재료" 모드에서 일반 물고기를 그 지역 재료로 바꿔요(흔함 1·드묾 2·희귀 3)</p>
+          <p className="muted">가방 "추출" 모드에서 일반 물고기를 그 지역 재료로 바꿔요(흔함 1·드묾 2·희귀 3)</p>
 
           <h3 className="fish-panel-sub">포션</h3>
           <ul className="fish-rods" aria-label="포션">

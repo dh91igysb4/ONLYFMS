@@ -243,6 +243,6 @@ test('home groups games into topic sections, world games first in each', async (
   const other = screen.getByRole('region', { name: '다른 게임' })
   expect(within(other).getByRole('heading').textContent).toBe('다른 게임')
   const rows = [...other.querySelectorAll('.fm-row')]
-  expect(rows[0].textContent).toContain('펨타듀 낚시') // 지속형 게임이 맨 위
+  expect(rows[0].textContent).toContain('펨타듀 밸리') // 지속형 게임이 맨 위
   expect(rows.some((x) => x.textContent?.includes('테스트 숫자 맞히기'))).toBe(true)
 })

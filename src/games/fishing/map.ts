@@ -161,7 +161,7 @@ export type FixtureAct =
   // 계단(마을회관 1·2층): 그 지역의 entry로 옮긴다. 2층은 기능 플래그 exhibit가 꺼져 있으면 화면이 막는다
   // 2층 전시관 받침대·데스크 → 전시관 창
   | { kind: 'gallery' }
-  // 내 농장(maps/farm.ts): 이랑 bed-0..2, 시설 자리 site-<시설 id>, 출하함 bin, 창고 storage. 무엇을 열지는 화면이 농장 상태로 정한다
+  // 내 농장(maps/farm.ts): 이랑 bed-0..2, 시설 자리 site-<시설 id>, 창고 storage. 무엇을 열지는 화면이 농장 상태로 정한다
   | { kind: 'farm'; id: string }
   // 광산(mine/floors.ts): 동굴의 갱도 입구, 층의 위·아래 사다리, 엘리베이터(층 고르기). 어디로 갈지는 화면이 정한다
   | { kind: 'mineDoor' }

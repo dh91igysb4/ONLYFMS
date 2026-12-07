@@ -10,7 +10,7 @@ import { joinWorldPresence, type OnlinePeer, type WorldPresence } from '../../pl
 import { syncTags, type Tag } from './peerTags.ts'
 import { BRAG_MS, bragCard, CHAT_GAP_MS, CHAT_MAX, CHAT_MS, cleanChat, EMOTE_MS, EMOTES, encodeBrag, encodeChat, encodeEmote, parseShow, type EmoteId, type Show } from './show.ts'
 import { SPRITES } from './sprites.ts'
-import { AREAS, BAGS, bagSize, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
+import { AREAS, BAGS, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
 import { canDecorate, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape } from './isle.ts'
 import { canPlace, type FurnId, type Placed } from './home.ts'
 import { BoatPanel, DecoPanel, FurnPanel, IsleChoosePanel, sameGroundHint, WorkbenchPanel } from './IslePanels.tsx'
@@ -21,7 +21,7 @@ import { MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
 import { MINE_DOOR_FRONT, arrival, castArea, descendAction, digNote, dugToday, floorHeader, floorLabel, ladderDown, ladderUp } from './mine/nav.ts'
 import type { GemId } from './mine/data.ts'
 import type { Mats } from './isleEcon.ts'
-import { FarmBedPanel, FarmBinPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage, withObject } from './FarmPanels.tsx'
+import { FarmBedPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage, withObject } from './FarmPanels.tsx'
 import { farmScene, type FarmScene } from './farmArt.ts'
 import { FARM_ARRIVAL, ISLE_FROM_FARM, bedOfFixture, farmBeds, siteOfFixture } from './maps/farm.ts'
 import { ANIMAL_LABELS, CROPS, FACILITIES, GOODS, RECIPES, itemLabel, type AnimalId, type CropId, type FacilityId, type GoodsId, type ItemId, type RecipeId } from './farm/data.ts'
@@ -55,7 +55,7 @@ import { VILLAGE } from './maps/village.ts'
 import { cameraFor, feetBlocked, keysVector, stepWalk, type MoveInput, type Player } from './walk.ts'
 import { loadPosition, savePosition, startPosition } from './position.ts'
 import { Controls, type ActionLabel, type ActionState } from './Controls.tsx'
-import { BagPanel, DexPanel, ShopPanel, TeleportPanel, UnlockPanel } from './Menus.tsx'
+import { BagPanel, type BagTab, DexPanel, ShopPanel, TeleportPanel, UnlockPanel } from './Menus.tsx'
 import { GoalsPanel } from './GoalsPanel.tsx'
 import { rewardText, type Reward } from './daily.ts'
 import { ACHIEVEMENTS, titleText } from './achievements.ts'
@@ -150,7 +150,7 @@ export function availableHeight(innerH: number, stageTop: number, belowH: number
 }
 
 /** unlock: 잠긴 문·선착장 앞에서 연 지역 해금 창, teleport: 순간이동기 앞에서 연 창, challenges: 도전과제 목록, map: 큰 지도 */
-type Menu = 'gallery' | 'bag' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmBin' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault'
+type Menu = 'gallery' | 'bag' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault'
 /** 열린 뒤 잠깐 누르기·클릭을 막는 창(서 있는 자리에서 행동으로 여는 창) */
 const outfitMemo = new WeakMap<object, Outfit>()
 /** 서버 view의 옷차림(모르는 id는 기본값). view 객체마다 한 번만 정리해 매 프레임 새 객체를 만들지 않는다 */
@@ -190,7 +190,7 @@ function toolTiers(view: View | null): ToolTiers {
 const toolOpen = (view: View | null, t: HeldTool): boolean => toolTiers(view)[t] !== null
 /** 낚시 중 단계: 도구를 바꾸지 않는다 */
 const FISHING_PHASES: ReadonlySet<Phase> = new Set<Phase>(['charging', 'waiting', 'bite', 'fighting'])
-const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmBin', 'farmStorage', 'farmSite', 'farmPen', 'farmMachine', 'mineRepair', 'mineFloor', 'vault'])
+const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmStorage', 'farmSite', 'farmPen', 'farmMachine', 'mineRepair', 'mineFloor', 'vault'])
 const MENU_LABELS = { bag: '가방', dex: '도감', challenges: '과제', map: '지도' } as const
 /** 컴퓨터 단축키(e.code → 할 일) */
 const HOTKEYS: Record<string, 'map' | 'bag' | 'dex' | 'challenges' | 'chat' | 'emote'> = {
@@ -520,7 +520,6 @@ const openedOf = (view: View | null): Opened => new Set<AreaId>([
 ])
 /** 농장 고정물 앞 행동 버튼 이름: 갈린 이랑은 밭, 안 간 이랑·안 지은 자리는 공사, 지은 우리는 우리, 지은 설비는 설비 */
 function farmActionLabel(id: string, farm: FarmState | null | undefined): ActionLabel {
-  if (id === 'bin') return '출하함'
   if (id === 'storage') return '창고'
   const bed = bedOfFixture(id)
   if (bed !== null) return farm && bed >= farmBeds(farm) ? '공사' : '밭'
@@ -696,6 +695,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
   /** 손에 든 도구(밸리 개편 §4.1). 프레임은 rt.tool, 도구 칸은 화면 상태를 읽는다 */
   const [held, setHeldState] = useState<HeldTool>('rod')
+  /** 가방에서 마지막으로 연 탭(세션 안에서만 기억) */
+  const [bagTab, setBagTab] = useState<BagTab>('fish')
   const setHeld = (t: HeldTool) => {
     if (t !== rt.tool) rt.swingAt = null
     rt.tool = t
@@ -703,7 +704,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
   /** 고를 수 있는(잠기지 않은) 도구로 바꿔 든다. 낚시 중(던지기~당기기)에는 바꾸지 않는다(도구 칸 locked와 같은 조건) */
   const pickTool = (t: HeldTool) => {
-    if (FISHING_PHASES.has(rt.phase) || !toolOpen(viewRef.current, t)) return
+    if (FISHING_PHASES.has(rt.phase) || rt.drill || !toolOpen(viewRef.current, t)) return
     setHeld(t)
   }
   /** 행동 버튼: 앞 대상에 맞는 도구가 있고 잠기지 않았으면 바꿔 든다(그다음 지금 행동을 그대로 한다) */
@@ -1334,7 +1335,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const sh = ownShapeOf(viewRef.current?.isle)
     if (sh) startTransition('isle', ISLE_FROM_FARM, undefined, { ...sh, owner: null })
   }
-  /** 농장 고정물: 갈린 이랑이면 이랑 창, 안 간 이랑·안 지은 자리는 공사 예정지 창, 지은 우리는 우리 창, 지은 설비는 설비 창, 출하함·창고 창 */
+  /** 농장 고정물: 갈린 이랑이면 이랑 창, 안 간 이랑·안 지은 자리는 공사 예정지 창, 지은 우리는 우리 창, 지은 설비는 설비 창, 창고 창 */
   function openFarmFixture(id: string) {
     const farm = viewRef.current?.farm
     if (!farm) return
@@ -1362,9 +1363,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       }
       return
     }
-    if (id === 'bin' || id === 'storage') {
+    if (id === 'storage') {
       setNotice(null)
-      setMenu(id === 'bin' ? 'farmBin' : 'farmStorage')
+      setMenu('farmStorage')
     }
   }
   /** 농장 행동: 성공하면 done(결과)을 잠깐 알리고 true, 실패하면 농장 문구로 알리고 false */
@@ -2565,7 +2566,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const hint = menu || (fullscreen && notices) ? null : phase === 'idle' ? idleHint : HINTS[phase]
   const unlockName = unlockTarget ? AREAS.find((a) => a.id === unlockTarget)?.name ?? unlockTarget : ''
   const PANEL_TITLES: Record<Menu, string> = {
-    gallery: '전시관', bag: '가방', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmBin: '출하함', farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
+    gallery: '전시관', bag: '가방', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
     mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구', vault: '마을 금고',
   }
   const panelTitle = menu ? PANEL_TITLES[menu] : ''
@@ -2669,6 +2670,15 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   busy={busy}
                   onEquip={(ids) => void equip(ids)}
                   onLock={(i, l) => void lockFish(i, l)}
+                  tab={bagTab}
+                  onTab={setBagTab}
+                  held={held}
+                  tiers={toolTiers(view)}
+                  toolsLocked={menuLocked}
+                  onPickTool={(t) => {
+                    pickTool(t)
+                    focusGame()
+                  }}
                   onWardrobe={() => setMenu('wardrobe')}
                   onBrag={brag}
                   onDiscard={(is, fee, at) => void discard(is, fee, at)}
@@ -2711,6 +2721,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   onBuyShoes={(t) => void buyShoes(t)}
                   onBuyTackle={(id) => void buyTackle(id)}
                   onSellGems={(items, seen) => void sellGems(items, seen)}
+                  farm={farmOn() ? view.farm : null}
+                  farmRate={farmRate}
+                  now={serverNow}
+                  onSellProduce={sellFarm}
                 />
               )}
               {menu === 'wardrobe' && (
@@ -2751,7 +2765,6 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               {menu === 'farmBed' && view.farm && (
                 <FarmBedPanel key={farmBed} farm={view.farm} bed={farmBed} now={serverNow} gold={view.gold} busy={busy} onHarvest={harvestBed} onPlant={plantBed} />
               )}
-              {menu === 'farmBin' && view.farm && <FarmBinPanel farm={view.farm} now={serverNow} econRate={farmRate} busy={busy} onSell={sellFarm} />}
               {menu === 'farmStorage' && view.farm && <FarmStoragePanel farm={view.farm} />}
               {menu === 'farmSite' && view.farm && view.isle && (
                 <FarmSitePanel farm={view.farm} mats={view.isle.mats} id={farmSite} gold={view.gold} busy={busy} onBuild={buildFarm} />
@@ -2872,29 +2885,20 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           />
         </div>
         <div className="fish-menu">
-          {(['bag', 'dex', 'challenges', 'map'] as const).map((m) => {
-            const button = (
-              <button
-                key={m}
-                type="button"
-                className={`btn btn-sm ${menu === m ? 'btn-primary' : 'btn-ghost'}`}
-                aria-pressed={menu === m}
-                disabled={menuLocked}
-                title={`단축키 ${HOTKEY_LABEL[m]}`}
-                aria-keyshortcuts={HOTKEY_LABEL[m]}
-                onClick={() => (m === 'map' ? toggleMap() : toggleMenu(m))}
-              >
-                {MENU_LABELS[m]}
-              </button>
-            )
-            // 물고기 칸 수: 가방 버튼 모서리의 작은 숫자(PR ②에서 가방 물고기 탭으로 옮긴다)
-            return m === 'bag' ? (
-              <span key={m} className="fish-bag-btn">
-                {button}
-                <small className="fish-bag-num">{view.bag.length}/{bagSize(view.bagTier)}</small>
-              </span>
-            ) : button
-          })}
+          {(['bag', 'dex', 'challenges', 'map'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={`btn btn-sm ${menu === m ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={menu === m}
+              disabled={menuLocked}
+              title={`단축키 ${HOTKEY_LABEL[m]}`}
+              aria-keyshortcuts={HOTKEY_LABEL[m]}
+              onClick={() => (m === 'map' ? toggleMap() : toggleMenu(m))}
+            >
+              {MENU_LABELS[m]}
+            </button>
+          ))}
           <button
             type="button"
             className={`btn btn-sm ${chatOpen ? 'btn-primary' : 'btn-ghost'}`}

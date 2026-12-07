@@ -2,9 +2,9 @@ import type { Manifest } from '../types.ts'
 
 export const manifest: Manifest = {
   id: 'fishing',
-  name: '펨타듀 낚시',
+  name: '펨타듀 밸리',
   shortName: '밸리',
-  description: '물고기를 낚아 팔고 더 좋은 낚싯대를 산다',
+  description: '낚시·내 섬·농장·폐광을 오가는 밸리 생활 게임',
   hidden: false,
   modes: { daily: false, contest: false, free: false },
   puzzleSource: 'generate',

@@ -1,9 +1,9 @@
 // 내 농장 그림(개인 농장 설계 §8). 자체 디자인 픽셀, 글자 하나가 픽셀 하나('.' = 투명). 캔버스 내부 색은 낚시 캔버스 예외.
 // 갈린 흙(16×16), 작물 8종 × 4단계(씨앗·새싹·자람·다 자람, 16×16, 흙 위에 얹는다), 공사 예정지 표지판(16×16),
-// 출하함(16×16), 창고(32×32, 2×2칸), 설비 5곳(32×32), 우리 3곳(64×48, 4×3칸), 닭·소·돼지(16×16).
+// 창고(32×32, 2×2칸), 설비 5곳(32×32), 우리 3곳(64×48, 4×3칸), 닭·소·돼지(16×16).
 // farmScene이 농장 상태로 그릴 자리를 정하고 장면(scene.ts)이 덧그린다. 설비·우리 그림은 아래 작은 붓(paint)으로 짠다.
 import { ANIMALS, MACHINES, type AnimalId, type CropId, type FacilityId } from './farm/data.ts'
-import { FARM_BEDS, FARM_BIN, FARM_SITE_IDS, FARM_SITES, FARM_STORAGE, farmBeds, farmCropCells, type FarmCropCell } from './maps/farm.ts'
+import { FARM_BEDS, FARM_SITE_IDS, FARM_SITES, FARM_STORAGE, farmBeds, farmCropCells, type FarmCropCell } from './maps/farm.ts'
 import type { FarmState } from './farm/state.ts'
 
 type Art = { w: number; h: number; rows: string[]; palette: Record<string, string> }
@@ -294,26 +294,6 @@ const FARM_SIGN = art({ k: '#3b2a1e', w: '#d9b27a', W: '#b88a52', p: '#8b5a2b', 
   '................',
 ])
 
-/** 출하함: 뚜껑 달린 나무 상자 */
-const BIN_ART = art({ k: '#3b2a1e', w: '#c08a4c', W: '#8b5a2b', l: '#e0b070', m: '#9aa3ad', g: '#00000033' }, [
-  '................',
-  '................',
-  '..kkkkkkkkkkkk..',
-  '.kllllllllllllk.',
-  '.kllllllllllllk.',
-  '.kWWWWWmmWWWWWk.',
-  '.kkkkkkmmkkkkkk.',
-  '.kwwwwwwwwwwwwk.',
-  '.kwWwwwwwwwwWwk.',
-  '.kwwwwwwwwwwwwk.',
-  '.kwWwwwwwwwwWwk.',
-  '.kwwwwwwwwwwwwk.',
-  '.kWWWWWWWWWWWWk.',
-  '.kkkkkkkkkkkkkk.',
-  '..gggggggggggg..',
-  '................',
-])
-
 /** 창고: 빨간 지붕 헛간(2×2칸) */
 const STORAGE_ART = art({ k: '#3b2a1e', r: '#b8433a', R: '#8a2f28', h: '#d86a5a', w: '#d9b27a', W: '#a8804a', d: '#6b4a2b', x: '#efe6cc', g: '#00000033' }, [
   '................................',
@@ -593,7 +573,6 @@ export const cropSprite = (crop: CropId, stage: 0 | 1 | 2 | 3): string => `crop-
 export const FARM_ART: Readonly<Record<string, Art>> = {
   'farm-soil': FARM_SOIL,
   'farm-sign': FARM_SIGN,
-  'farm-bin': BIN_ART,
   'farm-storage': STORAGE_ART,
   'farm-done': DONE_ART,
   ...Object.fromEntries(Object.entries(FACILITY_ART).map(([id, a]) => [facilitySprite(id as FacilityId), a] as const)),
@@ -611,7 +590,7 @@ export type PixelBox = { x0: number; y0: number; x1: number; y1: number }
 export type FarmAnimal = { id: number; kind: AnimalId; box: PixelBox; base: number }
 /** 지은 설비의 상태: done = 꺼낼 작업이 있음(말풍선), busy = 도는 작업만 있음(김). 빈 설비는 넣지 않는다 */
 export type FarmMachine = { id: FacilityId; tx: number; ty: number; w: number; state: 'busy' | 'done' }
-/** 농장 장면: 갈린 이랑, 심은 칸, 공사 예정지 테두리(말뚝·줄), 서 있는 물건(표지판·건물·출하함·창고, 왼쪽 위 칸 기준), 가축, 설비 상태 */
+/** 농장 장면: 갈린 이랑, 심은 칸, 공사 예정지 테두리(말뚝·줄), 서 있는 물건(표지판·건물·창고, 왼쪽 위 칸 기준), 가축, 설비 상태 */
 export type FarmScene = {
   soil: readonly TileRect[]
   crops: readonly FarmCropCell[]
@@ -668,7 +647,6 @@ export function farmScene(farm: Pick<FarmState, 'plots' | 'built' | 'animals'> &
       ...FARM_BEDS.slice(beds).map((r) => ({ sprite: 'farm-sign', tx: r.tx, ty: r.ty })),
       ...unbuilt.map((id) => signAt(FARM_SITES[id])),
       ...built.map((id) => ({ sprite: facilitySprite(id), tx: FARM_SITES[id].tx, ty: FARM_SITES[id].ty })),
-      { sprite: 'farm-bin', tx: FARM_BIN.tx, ty: FARM_BIN.ty },
       { sprite: 'farm-storage', tx: FARM_STORAGE.tx, ty: FARM_STORAGE.ty },
     ],
     animals,

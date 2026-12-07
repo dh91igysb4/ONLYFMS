@@ -27,7 +27,7 @@ describe('buildHallOfFame', () => {
 
   it('낚시 기록 게시판은 manifest records 순서, 키 avatar 같은 건 없다', () => {
     expect(hof.records.map((b) => b.key)).toEqual(['total_earned', 'biggest', 'dex', 'challenges', 'isle_cleared', 'house', 'deco', 'achv', 'farm_built'])
-    expect(hof.records.every((b) => b.group === 'record' && b.gameId === 'fishing' && b.title === '펨타듀 낚시')).toBe(true)
+    expect(hof.records.every((b) => b.group === 'record' && b.gameId === 'fishing' && b.title === '펨타듀 밸리')).toBe(true)
   })
 
   it('최대어 text는 값+단위, detail은 어종, avatar 그대로', () => {

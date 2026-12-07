@@ -43,7 +43,7 @@ vi.mock('./shortcuts.ts', async (orig) => ({
 }))
 vi.mock('../../games/index.ts', () => {
   const manifest = (id: string, extra: Partial<Manifest>) => ({
-    id, name: id === 'fishing' ? '펨타듀 낚시' : id, description: '', hidden: false,
+    id, name: id === 'fishing' ? '펨타듀 밸리' : id, description: '', hidden: false,
     modes: { daily: false, contest: false, free: false }, puzzleSource: 'generate', dailyTimeLimitSec: null, options: [],
     category: 'world', ...extra,
   })
@@ -127,7 +127,7 @@ describe('HomePage', () => {
   test('미리보기는 preview가 있는 지속형 게임으로 들어가는 링크 안에 있다', async () => {
     view()
     expect(await screen.findByTestId('preview')).toBeTruthy()
-    const a = screen.getByRole('link', { name: '펨타듀 낚시 들어가기' })
+    const a = screen.getByRole('link', { name: '펨타듀 밸리 들어가기' })
     expect(a.getAttribute('href')).toBe('/world/fishing')
     expect(screen.getByRole('region', { name: '게임' })).toBeTruthy()
   })
@@ -154,7 +154,7 @@ describe('HomePage', () => {
     previewMode = 'fail'
     view()
     fireEvent.click(await screen.findByRole('button', { name: '실패시키기' }))
-    const a = screen.getByRole('link', { name: '펨타듀 낚시 들어가기' })
+    const a = screen.getByRole('link', { name: '펨타듀 밸리 들어가기' })
     expect(a.getAttribute('href')).toBe('/world/fishing')
     expect(a.className).toContain('btn')
     expect(screen.queryByRole('button', { name: '실패시키기' })).toBeNull()
@@ -164,7 +164,7 @@ describe('HomePage', () => {
   test('미리보기가 렌더 중 던지면 대체 버튼, 바로가기는 그대로', async () => {
     previewMode = 'throw'
     view()
-    await waitFor(() => expect(screen.getByRole('link', { name: '펨타듀 낚시 들어가기' }).className).toContain('btn'))
+    await waitFor(() => expect(screen.getByRole('link', { name: '펨타듀 밸리 들어가기' }).className).toContain('btn'))
     expect(screen.getByRole('region', { name: '게임' })).toBeTruthy()
   })
 
@@ -173,7 +173,7 @@ describe('HomePage', () => {
     rpcMock.mockReset().mockReturnValue(new Promise((r) => { resolve = r }))
     view()
     expect(previewProps).not.toHaveBeenCalled()
-    const a = screen.getByRole('link', { name: '펨타듀 낚시 들어가기' })
+    const a = screen.getByRole('link', { name: '펨타듀 밸리 들어가기' })
     expect(a.getAttribute('href')).toBe('/world/fishing')
     await act(async () => { resolve([{ game_id: 'fishing', key: 'avatar', value: 0, detail: 'x' }]) })
     expect(previewProps).toHaveBeenCalled()
@@ -189,7 +189,7 @@ describe('HomePage', () => {
   test('미리보기 게임이 숨김이고 관리자가 아니면 미리보기·대체 버튼 없이 바로가기만', () => {
     fishingHidden = true
     view()
-    expect(screen.queryByRole('link', { name: '펨타듀 낚시 들어가기' })).toBeNull()
+    expect(screen.queryByRole('link', { name: '펨타듀 밸리 들어가기' })).toBeNull()
     expect(screen.getByRole('region', { name: '게임' })).toBeTruthy()
   })
 
@@ -213,8 +213,8 @@ describe('HomePage: 판', () => {
   test('판 순서: 밸리 → 오늘 → 오늘 순위 → 최근 대전 → 게임', async () => {
     view()
     await screen.findByText('vs son')
-    expect(regions()).toEqual(['펨타듀 낚시', '오늘', '오늘 순위', '최근 대전', '게임'])
-    const valley = screen.getByRole('region', { name: '펨타듀 낚시' })
+    expect(regions()).toEqual(['펨타듀 밸리', '오늘', '오늘 순위', '최근 대전', '게임'])
+    const valley = screen.getByRole('region', { name: '펨타듀 밸리' })
     expect(valley.textContent).toContain('입장 ›')
   })
 

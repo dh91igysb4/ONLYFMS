@@ -6495,7 +6495,7 @@ export const SPRITES: Record<string, Sprite> = {
   'map-teleporter': MAP_TELEPORTER,
   // 어종 확장(2026-11-25) 75종
   ...FISH_ART,
-  // 내 농장: 흙·작물 8종×4단계·표지판·출하함·창고(farmArt.ts)
+  // 내 농장: 흙·작물 8종×4단계·표지판·창고(farmArt.ts)
   ...FARM_ART,
   // 마을 금고: 등대 0~5단계·동상 받침대(lighthouseArt.ts)
   ...LIGHTHOUSE_ART,
