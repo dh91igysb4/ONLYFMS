@@ -13,6 +13,7 @@ import { moverSegsAt } from './movers.ts'
 import type { Seg } from './pieces.ts'
 import { moverRuns, scoreOf } from './sim.ts'
 import { TURN } from './trig.ts'
+import { addDip, addTrauma, feelOffset, landingTier, newFeel, popScale } from './juice.ts'
 import type { SimState } from './sim.ts'
 
 export type Camera = { x: number; y: number; scale: number } // (x, y): 화면 기준점에 오는 세계 좌표. scale: px / u
@@ -59,6 +60,18 @@ const POPUP_MS = 900
 const PRAISE_MS = 800
 const DEATH_PARTICLES = 24
 const GEM_PARTICLES = 8
+// 화면 반응(juice.ts). 길이는 차 길이(CAR_LEN) 배수.
+const TRAIL_MS = 320 // 네온 꼬리가 남는 시간
+const TRAIL_WIDTH = 0.11 // 꼬리 머리 굵기
+const SHAKE_MAX = 0.12 // trauma 1의 흔들림 폭
+const LAND_SPARKS = [0, 5, 12] // 착지 세기별 바퀴 불꽃 수
+const LAND_TRAUMA = [0, 0.12, 0.3]
+const LAND_DIP = [0, 0.035, 0.07]
+const PERFECT_TRAUMA = 0.2
+const RING_MS = 380 // 퍼펙트 착지 고리가 퍼지는 시간
+const CRASH_TRAUMA = 0.75
+const FLASH_MS = 160 // 충돌 번쩍임(한 판에 한 번)
+const FLASH_ALPHA = 0.35
 
 // 차 옆모습(mm). a: 뒷바퀴 중심에서 앞바퀴 쪽, b: 축선에서 위. 실제 차 비율(쿠페 지붕 꼭대기 580 mm).
 // 판정은 두 바퀴(반지름 180)·지붕 원(축 가운데 위 headOffset, 반지름 headR)·차대 캡슐(축선을 bodyDY 올린 선분, 반지름 bodyR)이고 차마다 cars.ts 값이다.
@@ -264,7 +277,9 @@ function hash(n: number, salt: number): number {
   return (h >>> 0) / 4294967296
 }
 
-type Particle = { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number }
+type Particle = { x: number; y: number; vx: number; vy: number; born: number; life: number; size: number; color: string }
+type TrailPt = { x: number; y: number; t: number }
+type Ring = { born: number; color: string; big: boolean }
 type Popup = { text: string; born: number } // 차의 현재 화면 위치 옆에 그린다
 type Praise = { text: string; born: number }
 
@@ -272,6 +287,10 @@ export type Renderer = {
   resize(widthPx: number, heightPx: number, dpr: number): void
   render(prev: SimState, cur: SimState, alpha: number, course: Course, nowMs: number): void
   dispose(): void
+}
+
+function carColor(carId: string): string {
+  return CAR_COLOR[carById(carId).id] ?? CAR_BODY
 }
 
 /** 차 하나를 그린다(게임 화면·상점 미리보기 공용). R·F는 뒷·앞바퀴 중심 화면 좌표, len은 둘 사이 px, wr은 바퀴 반지름 px. */
@@ -362,8 +381,18 @@ export function paintCar(c: CanvasRenderingContext2D, carId: string, R: { x: num
   }
 }
 
-export function createRenderer(canvas: HTMLCanvasElement): Renderer {
+function prefersReducedMotion(): boolean {
+  try {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  } catch {
+    return false
+  }
+}
+
+/** reduceMotion: 흔들림·눌림·번쩍임을 끈다(기본은 브라우저 prefers-reduced-motion). */
+export function createRenderer(canvas: HTMLCanvasElement, opts: { reduceMotion?: boolean } = {}): Renderer {
   const ctx = canvas.getContext('2d')
+  const calm = opts.reduceMotion ?? prefersReducedMotion()
   let disposed = false
   let w = 0
   let h = 0
@@ -384,6 +413,13 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
   let particles: Particle[] = []
   let popups: Popup[] = []
   let praise: Praise | null = null
+  let feel = newFeel()
+  let trail: TrailPt[] = []
+  let rings: Ring[] = []
+  let flashAt = -Infinity
+  let scorePopAt = -Infinity
+  let gemPopAt = -Infinity
+  let airFrom: number | null = null // 두 바퀴가 모두 뜬 첫 틱
 
   const reset = (cur: SimState, nowMs: number) => {
     cam = null
@@ -391,6 +427,13 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     particles = []
     popups = []
     praise = null
+    feel = newFeel()
+    trail = []
+    rings = []
+    flashAt = -Infinity
+    scorePopAt = -Infinity
+    gemPopAt = -Infinity
+    airFrom = !cur.rear.ground && !cur.front.ground ? cur.tick : null
     seenAward = cur.lastAward ? cur.lastAward.tick : -1
     seenGems = cur.gems
     seenDead = cur.dead !== null
@@ -399,13 +442,13 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
 
   const font = (weight: number, px: number) => `${weight} ${Math.round(px)}px ${FONT_STACK}`
 
-  const burst = (x: number, y: number, n: number, speed: number, life: number, size: number, now: number) => {
+  const burst = (x: number, y: number, n: number, speed: number, life: number, size: number, now: number, color = YELLOW, spread = Math.PI) => {
     for (let k = 0; k < n; k++) {
-      const a = Math.random() * Math.PI * 2
+      const a = Math.PI / 2 + (Math.random() * 2 - 1) * spread
       const v = speed * (0.35 + Math.random() * 0.65)
       particles.push({
         x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v + speed * 0.4,
-        born: now, life: life * (0.7 + Math.random() * 0.6), size: size * (0.6 + Math.random() * 0.8),
+        born: now, life: life * (0.7 + Math.random() * 0.6), size: size * (0.6 + Math.random() * 0.8), color,
       })
     }
   }
@@ -418,12 +461,48 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     if (cur.lastAward && cur.lastAward.tick !== seenAward) {
       seenAward = cur.lastAward.tick
       const { flips, perfect, points, tick } = cur.lastAward
-      if (points > 0) popups.push({ text: `+${points}`, born: nowMs })
+      if (points > 0) {
+        popups.push({ text: `+${points}`, born: nowMs })
+        scorePopAt = nowMs
+      }
       if (flips > 0) praise = { text: praiseFor(flips, perfect, tick), born: nowMs }
+      if (flips > 0 && perfect) {
+        rings.push({ born: nowMs, color: carColor(cur.car), big: flips >= 2 })
+        if (!calm) addTrauma(feel, PERFECT_TRAUMA)
+      }
     }
-    if (cur.gems > seenGems) burst(cx, cy + WHEEL_R, GEM_PARTICLES * (cur.gems - seenGems), 1.4 * CAR_LEN, 450, 0.05, nowMs)
+    if (cur.gems > seenGems) {
+      burst(cx, cy + WHEEL_R, GEM_PARTICLES * (cur.gems - seenGems), 1.4 * CAR_LEN, 450, 0.05, nowMs)
+      gemPopAt = nowMs
+    }
     seenGems = cur.gems
-    if (cur.dead && !seenDead && cur.dead !== 'give_up') burst(cx, cy, DEATH_PARTICLES, 2.6 * CAR_LEN, 1200, 0.08, nowMs)
+    // 착지: 두 바퀴가 모두 떠 있다가 하나라도 닿은 틱. 오래 떠 있었을수록 세게.
+    const air = !cur.rear.ground && !cur.front.ground
+    if (cur.dead === null && air && airFrom === null) airFrom = cur.tick
+    else if (!air && airFrom !== null) {
+      const tier = cur.dead === null ? landingTier(cur.tick - airFrom) : 0
+      airFrom = null
+      if (tier > 0) {
+        const col = carColor(cur.car)
+        for (const wh of [cur.rear, cur.front]) {
+          if (wh.ground) burst(wh.x, wh.y - WHEEL_R, LAND_SPARKS[tier], 1.1 * CAR_LEN, 320, 0.035, nowMs, col, 1.2)
+        }
+        if (!calm) {
+          addTrauma(feel, LAND_TRAUMA[tier])
+          addDip(feel, LAND_DIP[tier], nowMs)
+        }
+      }
+    }
+    if (cur.dead && !seenDead && cur.dead !== 'give_up') {
+      burst(cx, cy, DEATH_PARTICLES, 2.6 * CAR_LEN, 1200, 0.08, nowMs)
+      if (cur.dead === 'crash') {
+        burst(cx, cy, DEATH_PARTICLES / 2, 1.8 * CAR_LEN, 900, 0.06, nowMs, carColor(cur.car))
+        if (!calm) {
+          addTrauma(feel, CRASH_TRAUMA)
+          flashAt = nowMs
+        }
+      }
+    }
     seenDead = cur.dead !== null
   }
 
@@ -774,6 +853,28 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     paintCar(c, car, R, F, len, WHEEL_R * view.scale)
   }
 
+  // 네온 꼬리: 뒷바퀴가 지나간 자리(세계 좌표)를 TRAIL_MS 동안 남겨 점점 가늘고 옅게 긋는다.
+  const drawTrail = (c: CanvasRenderingContext2D, view: Camera, color: string, nowMs: number) => {
+    trail = trail.filter((p) => nowMs - p.t < TRAIL_MS)
+    if (trail.length < 2) return
+    const carPx = CAR_LEN * view.scale
+    c.lineCap = 'round'
+    c.strokeStyle = color
+    let a = toScreen(view, w, h, trail[0].x, trail[0].y)
+    for (let k = 1; k < trail.length; k++) {
+      const b = toScreen(view, w, h, trail[k].x, trail[k].y)
+      const life = 1 - (nowMs - trail[k].t) / TRAIL_MS
+      c.globalAlpha = 0.55 * life
+      c.lineWidth = Math.max(1, carPx * TRAIL_WIDTH * life)
+      c.beginPath()
+      c.moveTo(a.x, a.y)
+      c.lineTo(b.x, b.y)
+      c.stroke()
+      a = b
+    }
+    c.globalAlpha = 1
+  }
+
   const drawEffects = (c: CanvasRenderingContext2D, view: Camera, car: { x: number; y: number }, nowMs: number, dt: number) => {
     const carPx = CAR_LEN * view.scale
     const g = 5 * CAR_LEN // u/s²
@@ -786,8 +887,20 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       const t = (nowMs - p.born) / p.life
       const size = Math.max(1.5, p.size * carPx * (1 - t * 0.5))
       c.globalAlpha = 1 - t
-      c.fillStyle = YELLOW
+      c.fillStyle = p.color
       c.fillRect(s.x - size / 2, s.y - size / 2, size, size)
+    }
+    c.globalAlpha = 1
+    rings = rings.filter((r) => nowMs - r.born < RING_MS)
+    for (const r of rings) {
+      const t = (nowMs - r.born) / RING_MS
+      const e = 1 - (1 - t) * (1 - t) * (1 - t) // 빨리 퍼졌다가 느려진다
+      c.globalAlpha = 1 - t
+      c.strokeStyle = r.color
+      c.lineWidth = Math.max(1.5, carPx * 0.06 * (1 - t))
+      c.beginPath()
+      c.arc(car.x, car.y, carPx * (0.5 + e * (r.big ? 1.6 : 1.1)), 0, TAU)
+      c.stroke()
     }
     c.globalAlpha = 1
     popups = popups.filter((p) => nowMs - p.born < POPUP_MS)
@@ -816,17 +929,18 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     }
   }
 
-  const drawHud = (c: CanvasRenderingContext2D, cur: SimState) => {
+  const drawHud = (c: CanvasRenderingContext2D, cur: SimState, nowMs: number) => {
     const big = Math.min(w * 0.15, h * 0.1)
     const top = Math.max(14, h * 0.035)
     const score = String(scoreOf(cur))
     c.textBaseline = 'top'
     c.textAlign = 'center'
-    c.font = font(200, big)
+    c.font = font(200, big * popScale(scorePopAt, nowMs))
     c.fillStyle = WHITE
     c.fillText(score, w / 2, top)
     if (cur.pending && cur.pending.flips > 0) {
       const pts = cur.pending.flips * (cur.pending.perfect ? PERFECT_MULT : 1)
+      c.font = font(200, big)
       const half = c.measureText(score).width / 2
       c.textAlign = 'left'
       c.font = font(300, big * 0.45)
@@ -844,7 +958,7 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
     const label = String(cur.gems)
     c.fillText(label, gx, gy)
     const dx = gx - c.measureText(label).width - small * 0.55
-    const r = small * 0.38
+    const r = small * 0.38 * popScale(gemPopAt, nowMs)
     c.fillStyle = YELLOW
     c.beginPath()
     c.moveTo(dx, gy - r)
@@ -881,6 +995,10 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       c.setTransform(dpr, 0, 0, dpr, 0, 0)
       c.globalAlpha = 1
       drawBackground(c, view)
+      // 흔들림·착지 눌림은 길·차·효과만 옮긴다(배경·HUD·번쩍임은 그대로). 카메라 상태(cam)는 바꾸지 않는다.
+      const carPx = CAR_LEN * view.scale
+      const off = feelOffset(feel, dt, nowMs, SHAKE_MAX)
+      c.setTransform(dpr, 0, 0, dpr, dpr * off.x * carPx, dpr * off.y * carPx)
       const margin = CAR_LEN
       const xMin = view.x - (w * ANCHOR_X) / view.scale - margin
       const xMax = view.x + (w * (1 - ANCHOR_X)) / view.scale + margin
@@ -895,6 +1013,8 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
       drawBlocks(c, view, course, prev, cur, alpha, box)
       drawHazards(c, view, course, Tr, nowMs, box)
       drawGems(c, view, course, lo, hi, nowMs)
+      if (cur.dead === null) trail.push({ x: lerp(prev.rear.x, cur.rear.x, alpha), y: lerp(prev.rear.y, cur.rear.y, alpha), t: nowMs })
+      drawTrail(c, view, carColor(cur.car), nowMs)
       if (cur.dead !== 'crash') drawCar(c, view, prev, cur, alpha)
       const car = toScreen(
         view, w, h,
@@ -902,13 +1022,23 @@ export function createRenderer(canvas: HTMLCanvasElement): Renderer {
         lerp((prev.rear.y + prev.front.y) / 2, (cur.rear.y + cur.front.y) / 2, alpha),
       )
       drawEffects(c, view, car, nowMs, dt)
-      drawHud(c, cur)
+      c.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const ft = (nowMs - flashAt) / FLASH_MS
+      if (ft >= 0 && ft < 1) {
+        c.globalAlpha = FLASH_ALPHA * (1 - ft)
+        c.fillStyle = WHITE
+        c.fillRect(0, 0, w, h)
+        c.globalAlpha = 1
+      }
+      drawHud(c, cur, nowMs)
     },
     dispose() {
       disposed = true
       particles = []
       popups = []
       praise = null
+      trail = []
+      rings = []
     },
   }
 }

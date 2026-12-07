@@ -117,3 +117,28 @@ export function saveGhostChoice(v: GhostChoice): void {
     /* 저장 못 하면 이번만 쓴다 */
   }
 }
+
+const SOUND_KEY = 'racer.sound'
+/** 소리 설정: 켜기, 전체 음량·엔진 음량(0..1 슬라이더 값, gain은 제곱) */
+export type SoundPrefs = { on: boolean; volume: number; engine: number }
+export const SOUND_DEFAULT: SoundPrefs = { on: true, volume: 0.7, engine: 0.7 }
+
+const unit = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d)
+
+export function loadSound(): SoundPrefs {
+  try {
+    const v = JSON.parse(localStorage.getItem(SOUND_KEY) ?? 'null') as Partial<SoundPrefs> | null
+    if (!v || typeof v !== 'object') return SOUND_DEFAULT
+    return { on: typeof v.on === 'boolean' ? v.on : SOUND_DEFAULT.on, volume: unit(v.volume, SOUND_DEFAULT.volume), engine: unit(v.engine, SOUND_DEFAULT.engine) }
+  } catch {
+    return SOUND_DEFAULT
+  }
+}
+
+export function saveSound(v: SoundPrefs): void {
+  try {
+    localStorage.setItem(SOUND_KEY, JSON.stringify(v))
+  } catch {
+    /* 저장 못 하면 이번만 쓴다 */
+  }
+}

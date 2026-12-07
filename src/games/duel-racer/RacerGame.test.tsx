@@ -715,7 +715,8 @@ test('practice has no drift tuning panel and ignores old saved tuning', async ()
   mount()
   await loaded()
   expect(screen.queryByRole('button', { name: '드리프트 조정' })).toBeNull()
-  expect(screen.queryByRole('slider')).toBeNull()
+  // 메뉴의 슬라이더는 소리 설정뿐
+  expect(screen.queryAllByRole('slider').map((x) => x.getAttribute('aria-label'))).toEqual(['전체 음량', '엔진 소리'])
   expect({ ...driftTune }).toEqual(DRIFT_DEFAULTS)
   // 남은 옛 저장값은 지운다
   expect(localStorage.getItem('racer.driftTune')).toBeNull()
@@ -1019,5 +1020,48 @@ describe('key settings', () => {
     // A로 시작하지 않았다(고르는 동안 게임 입력 무시): 닫으면 아직 메뉴
     fireEvent.click(within(dialog).getByRole('button', { name: '닫기' }))
     expect(screen.getByRole('button', { name: '레이스 시작' })).toBeTruthy()
+  })
+})
+
+// ---------------------------------------------------------------- 소리(2026-12-08)
+describe('sound', () => {
+  test('practice menu turns sound off and sets volume, and remembers it', async () => {
+    mount()
+    await loaded()
+    fireEvent.click(screen.getByRole('button', { name: '소리 켜짐' }))
+    expect(JSON.parse(localStorage.getItem('racer.sound')!).on).toBe(false)
+    expect((screen.getByRole('slider', { name: '전체 음량' }) as HTMLInputElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: '소리 꺼짐' }))
+    fireEvent.change(screen.getByRole('slider', { name: '전체 음량' }), { target: { value: '30' } })
+    expect(JSON.parse(localStorage.getItem('racer.sound')!)).toMatchObject({ on: true, volume: 0.3 })
+    cleanup()
+    mount()
+    await loaded()
+    expect((screen.getByRole('slider', { name: '전체 음량' }) as HTMLInputElement).value).toBe('30')
+  })
+
+  test('during a race the 소리 설정 button opens the sound panel (no AudioContext in jsdom: the race still runs)', async () => {
+    mount()
+    await loaded()
+    fireEvent.click(screen.getByRole('button', { name: '레이스 시작' }))
+    await frame()
+    await frame()
+    expect(screen.queryByRole('slider', { name: '엔진 소리' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '소리 설정' }))
+    fireEvent.change(screen.getByRole('slider', { name: '엔진 소리' }), { target: { value: '0' } })
+    expect(JSON.parse(localStorage.getItem('racer.sound')!).engine).toBe(0)
+  })
+
+  test('match mode also has the 소리 설정 button', async () => {
+    h.view = matchViewOf({ phase: 'countdown', heard: true, snap: { ...baseSnap(), countdown: 2 } })
+    render(
+      <RacerGame
+        gameId="duel-racer" mode="match" onExit={onExit} roundId="r1" mySeat={0} names={['kane', 'son']}
+        startAt={1_005_000} serverNow={() => 1_000_000} link={{ send() {}, onMessage: () => () => {}, status: () => 'direct' }}
+        result={null} report={() => {}} view={{ course: 'neon-1' }}
+      />,
+    )
+    await loaded()
+    expect(screen.getByRole('button', { name: '소리 설정' })).toBeTruthy()
   })
 })
