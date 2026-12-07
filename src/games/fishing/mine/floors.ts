@@ -11,12 +11,8 @@ export type FloorTemplate = {
   rows: readonly string[]
   /** 올라가는 사다리 앞 칸과 사다리를 보는 방향(층에 도착하면 여기 선다) */
   up: TileFacing
-  /** 옛 아래 사다리 앞 칸(고정물로 쓰지 않는다. nav.ts가 작업 6에서 바뀌기 전까지만 읽는다) */
-  down: TileFacing
   /** 엘리베이터 앞 칸(엘리베이터 층에만 고정물) */
   lift: TileFacing
-  /** 옛 바위 후보 칸(생성기는 쓰지 않는다: 물체는 모든 바닥 칸에 둘 수 있다) */
-  rockSpots: readonly { tx: number; ty: number }[]
   lake: boolean
 }
 
@@ -223,12 +219,10 @@ function frontOf(raw: readonly string[], mark: string): TileFacing {
 }
 
 function parse(raw: readonly string[], lake: boolean): FloorTemplate {
-  const rockSpots: { tx: number; ty: number }[] = []
-  raw.forEach((r, ty) => [...r].forEach((ch, tx) => { if (ch === '*') rockSpots.push({ tx, ty }) }))
   const rows = raw.map((r) => r.replace(/\*/g, '_').replace(/[123]/g, 'W'))
-  // '*' 자리가 바닥으로 바뀐 뒤 고정물 앞 칸을 찾는다(앞 칸이 후보 칸이면 안 된다: 시험이 막는다)
+  // '*' 자리가 바닥으로 바뀐 뒤 고정물 앞 칸을 찾는다
   const clean = raw.map((r) => r.replace(/\*/g, '_'))
-  return { rows, up: frontOf(clean, '1'), down: frontOf(clean, '2'), lift: frontOf(clean, '3'), rockSpots, lake }
+  return { rows, up: frontOf(clean, '1'), lift: frontOf(clean, '3'), lake }
 }
 
 const PLAIN: readonly FloorTemplate[] = [RAW_P0, RAW_P1, RAW_P2, RAW_P3, RAW_P4, RAW_P5].map((r) => parse(r, false))
@@ -240,11 +234,6 @@ export const LAKE_TEMPLATE = TEMPLATES.length - 1
 
 /** 층의 호수 물 글자(호수 층 10·25·40), 아니면 null */
 export const lakeChar = (floor: number): 'u' | 'q' | 'L' | null => (LAKE_FLOORS as Partial<Record<number, 'u' | 'q' | 'L'>>)[floor] ?? null
-
-/** 옛 고정 틀 고르기(호수 층은 호수 틀). 층 생성은 rng로 고르므로 쓰지 않는다 — nav.ts가 작업 6에서 바뀌면 지운다 */
-export function templateOf(floor: number): FloorTemplate {
-  return lakeChar(floor) ? LAKE : PLAIN[(floor * 5) % PLAIN.length]
-}
 
 /** 화면이 받는 층(서버 view): 숨은 사다리·틀 번호는 없다 */
 export type FloorView = {
@@ -289,7 +278,8 @@ export function mineMapOf(fv: FloorView): MapDef {
     onWorldMap: false,
     spots: water ? SPOTS[water] : {},
     fixtures,
-    nodes: fv.objs.map(([tx, ty, kind]) => ({ id: `${tx},${ty}`, tx, ty, kind })),
+    nodes: fv.objs.map(([tx, ty, kind, hp]) => ({ id: `${tx},${ty}`, tx, ty, kind, hp })),
+    mineExit: e ? { tx: e.tx, ty: e.ty, hole: e.kind === 'hole' } : undefined,
   })
   if (MAPS.size > 256) MAPS.clear()
   MAPS.set(k, map)

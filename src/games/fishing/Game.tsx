@@ -348,6 +348,8 @@ const GEMS_CHANGED = '보석이 바뀌었어요. 다시 확인해 주세요'
 /** need_rod: 낚싯대 요구가 있는 해금(난파선 앞바다)의 가장 낮은 단계 이름으로 만든다("백골 낚싯대 이상이 있어야 해요") */
 const NEED_ROD_TIER = Math.min(...Object.values(UNLOCKS).flatMap((u) => (u?.minRod ? [u.minRod] : [])), ...AREAS.flatMap((a) => (a.minRod ? [a.minRod] : [])))
 const NEED_ROD = `${rodAtLeast(NEED_ROD_TIER)}이 있어야 해요`
+/** 폐광에서 bad_spot(자리가 멀다) 문구. 표의 bad_spot은 가구·꾸미기 문구라 폐광 화면이 이 값을 따로 쓴다(작업 7) */
+export const MINE_BAD_SPOT = '조금 더 가까이 가야 해요'
 const FISHING_MESSAGES: Record<string, string> = {
   bag_empty: '팔 물고기가 없어요',
   not_enough_gold: 'JWD가 부족해요',
@@ -401,6 +403,11 @@ const FISHING_MESSAGES: Record<string, string> = {
   not_open: '아직 켜지지 않은 순간이동기예요',
   bad_wear: RETRY,
   no_mine: '갱도를 먼저 보수해야 해요',
+  no_floor: '층 정보가 없어요. 입구로 다시 들어가 주세요',
+  no_energy: '체력이 바닥났어요. 시간이 지나면 다시 차요',
+  no_bombs: '폭탄이 없어요',
+  bombs_full: '폭탄은 99개까지 가질 수 있어요',
+  no_exit: '아직 내려갈 길이 없어요',
   need_cave: '동굴을 먼저 열어야 해요',
   need_vault_gift: '마을 금고에 더 기부해야 해요',
   not_enough_wood: '나무가 모자라요',

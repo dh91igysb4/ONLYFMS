@@ -6,6 +6,7 @@ import type { WorldPlayer } from '../../lib/api.ts'
 import { ISLE_LAYOUTS, type IsleLayoutId } from './data.ts'
 import { isleMap } from './isle.ts'
 import { HOUSE_MAX, ISLE_ZONES, TOOL_IDS, TOOL_MAX, TOOL_MAX_NO_MINE, clearCost, houseCost, houseNeedsCleared, toolCost, zoneNeeds, MAT_KEYS, MAT_LABEL, hasMats, type Cost, type Mats, type ToolId } from './isleEcon.ts'
+import { BOMB_CAP, BOMB_COST } from './mine/data.ts'
 import { mineOn } from './research.ts'
 import { FURNITURE, type FurnId } from './home.ts'
 import { DECOS, type DecoId } from './deco.ts'
@@ -106,6 +107,10 @@ type WorkbenchProps = {
   onMakeDeco: (id: DecoId, price: number) => void
   /** 마을 금고 직접 기부 누계(기념 등불 문턱). 모르면 undefined: 버튼을 막지 않고 서버가 판단한다 */
   donated?: number
+  /** 가진 폭탄 수. 광산을 보수했을 때만 넘긴다(없으면 폭탄 줄을 그리지 않는다) */
+  bombs?: number
+  /** 폭탄 n개 만들기 */
+  onBomb?: (n: number) => void
 }
 const LAMP_NOTE = `마을 금고에 직접 ${LAMP_NEED.toLocaleString('ko-KR')} JWD 이상 기부하면 만들 수 있어요`
 const HOUSE_NAMES = ['텐트', '오두막', '작은 집', '집', '큰 집'] as const
@@ -113,7 +118,7 @@ type BenchTab = 'tools' | 'clear' | 'house' | 'furn' | 'deco'
 const BENCH_TABS: readonly [BenchTab, string][] = [['tools', '도구'], ['clear', '개간'], ['house', '집'], ['furn', '가구'], ['deco', '꾸미기']]
 
 /** 작업대(내 섬 B 설계 §5.5): 도구 올리기·다음 구역 개간. 가진 재료를 맨 위에 */
-export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, onMake, onMakeDeco, donated }: WorkbenchProps) {
+export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, onMake, onMakeDeco, donated, bombs, onBomb }: WorkbenchProps) {
   const [tab, setTab] = useState<BenchTab>('tools')
   const next = isle.cleared + 1
   return (
@@ -141,6 +146,17 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
               </li>
             )
           })}
+          {bombs !== undefined && (
+            <li className="fish-rod" aria-label="폭탄">
+              <div className="fish-rod-info">
+                <strong>{`폭탄 · 가진 것 ${bombs}/${BOMB_CAP}`}</strong>
+                <span className="muted">{`돌 ${BOMB_COST.stone} · 철 ${BOMB_COST.iron}`}</span>
+              </div>
+              {[1, 5].map((n) => (
+                <button key={n} type="button" className="btn btn-primary btn-sm" disabled={busy || !onBomb || bombs + n > BOMB_CAP || isle.mats.stone < BOMB_COST.stone * n || isle.mats.iron < BOMB_COST.iron * n} onClick={() => onBomb?.(n)}>{`${n}개 만들기`}</button>
+              ))}
+            </li>
+          )}
         </ul>
       )}
       {tab === 'clear' && (next > ISLE_ZONES ? (

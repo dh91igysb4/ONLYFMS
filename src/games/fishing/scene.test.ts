@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { SPRITES, drawSprite, drawSpriteData } from './sprites.ts'
 import { decodeOutfit, playerSprites } from './outfit.ts'
-import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, drawWorld, hudLayout, hudSide, mineFloorDecor, mineWallDecor, releaseSceneCache, statuePlateAt, type Box, type Phase, type WorldScene } from './scene.ts'
+import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, blastSprite, drawWorld, hudLayout, hudSide, mineFloorDecor, mineWallDecor, releaseSceneCache, statuePlateAt, type Box, type Phase, type WorldScene } from './scene.ts'
 import type { BarParams } from './minigame.ts'
 import { TILE, castTarget, defineMap, pierEnd, tileAt, type Facing, type Opened, type Vec } from './map.ts'
 import { DEFAULT_AREAS, type AreaId } from './data.ts'
@@ -1775,6 +1775,12 @@ describe('광산 그림', () => {
     return ctx.sprites
   }
   const drawMap = (map: typeof VILLAGE, extra: Partial<WorldScene> = {}) => new Set(drawCalls(map, extra).map((s) => s.name))
+  test('바위 그림 표가 모든 물체 종류를 덮고 새 그림이 모두 있다', () => {
+    expect(Object.keys(ROCK_SPRITE).sort()).toEqual(['crystal', 'gem', 'goldOre', 'hard', 'iron', 'rock', 'weed'])
+    expect(ROCK_SPRITE.hard).toBe('node-hard')
+    expect(ROCK_SPRITE.weed).toBe('node-weed')
+    for (const s of ['node-hard', 'node-weed', 'node-crack', 'mine-hole', 'bomb', 'bomb-blast-0', 'bomb-blast-1']) expect(SPRITES[s], s).toBeDefined()
+  })
   test('바위·고정물·수정 등 그림이 모두 있다', () => {
     for (const s of Object.values(ROCK_SPRITE)) expect(SPRITES[s]).toBeDefined()
     for (const s of ['mine-ladder-down', 'mine-ladder-up', 'mine-lift', 'mine-door-broken', 'mine-door-open', 'deco-crystalLamp', 'deco-memorialLamp']) expect(SPRITES[s], s).toBeDefined()
@@ -1800,6 +1806,41 @@ describe('광산 그림', () => {
     // 나온 사다리 칸에는 바위 그림을 그리지 않는다(틀의 장식 바위 'o'는 그대로 바위 그림)
     expect(at).not.toContain('tile-rock')
     expect(calls.some((c) => c.name === 'tile-rock')).toBe(fv.rows.some((r) => r.includes('o')))
+  })
+  test('깎인 물체(hp < 최대)만 금을 덧그린다', () => {
+    const fv = floorOf(30)
+    const full = fv.objs.find(([, , k]) => k === 'goldOre')!
+    const [tx, ty] = full
+    const hurt: FloorView = { ...fv, objs: fv.objs.map((o) => (o[0] === tx && o[1] === ty ? [tx, ty, 'goldOre', 1] : o)) as FloorView['objs'] }
+    const intact: FloorView = { ...fv, objs: fv.objs.map((o) => (o[0] === tx && o[1] === ty ? [tx, ty, 'goldOre', 4] : o)) as FloorView['objs'] }
+    const crackAt = (v: FloorView) => drawCalls(mineMapOf(v)).filter((c) => c.name === 'node-crack' && c.x === tx * TILE && c.y === ty * TILE).length
+    expect(crackAt(hurt)).toBe(1)
+    expect(crackAt(intact)).toBe(0)
+  })
+  test('구멍 출구는 mine-hole을 출구 칸에 한 번, 이웃 고정물 수와 무관하게(사다리는 mine-ladder-down)', () => {
+    const fv = floorOf(12, 12, true)
+    const hole: FloorView = { ...fv, exit: { ...fv.exit!, kind: 'hole', to: 14 } }
+    const calls = drawCalls(mineMapOf(hole)).filter((c) => c.x === hole.exit!.tx * TILE && c.y === hole.exit!.ty * TILE).map((c) => c.name)
+    expect(calls.filter((n) => n === 'mine-hole')).toHaveLength(1)
+    expect(calls).not.toContain('mine-ladder-down')
+    // 사방이 물체로 막힌 출구(걷는 이웃 없음 = 고정물 0개)도 그린다
+    const [ex, ey] = [hole.exit!.tx, hole.exit!.ty]
+    const ring = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [ex + dx, ey + dy, 'rock', 1] as const)
+    const walled: FloorView = { ...fv, objs: [...fv.objs.filter(([x, y]) => !ring.some(([rx, ry]) => rx === x && ry === y)), ...ring.filter(([x, y]) => fv.rows[y]?.[x] === '_')] as FloorView['objs'] }
+    const wm = mineMapOf(walled)
+    expect(wm.fixtures.some((f) => f.act.kind === 'ladder' && f.act.dir === 'down')).toBe(false)
+    const at = drawCalls(wm).filter((c) => c.x === ex * TILE && c.y === ey * TILE).map((c) => c.name)
+    expect(at.filter((n) => n === 'mine-ladder-down')).toHaveLength(1)
+  })
+  test('놓인 폭탄과 터지는 연출(진행에 따라 프레임이 바뀐다)', () => {
+    const map = mineOf(12)
+    const base = drawCalls(map)
+    expect(base.some((c) => c.name === 'bomb' || c.name.startsWith('bomb-blast'))).toBe(false)
+    expect(drawCalls(map, { bombAt: { tx: 5, ty: 5 } }).filter((c) => c.name === 'bomb')).toHaveLength(1)
+    const frames = [0, 0.4, 0.99].map((t) => drawCalls(map, { blast: { tx: 8, ty: 8, t } }).find((c) => c.name.startsWith('bomb-blast'))?.name)
+    expect(frames).toEqual(['bomb-blast-0', 'bomb-blast-1', 'bomb-blast-2'])
+    expect(blastSprite(5)).toBe('bomb-blast-2')
+    expect(blastSprite(-1)).toBe('bomb-blast-0')
   })
   test('광산 물체는 종류별 그림으로 그려진다(30층: 수정·금광석·보석 포함)', () => {
     const map = mineOf(30)

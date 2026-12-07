@@ -616,3 +616,18 @@ describe('낚시 5부 M3 물고기 그림 19종', () => {
     for (const id of ['white-dragon', 'dragon-king']) expect(new Set(SPRITES[`fish-${id}`].rows.join('').replace(/\./g, '')).size, id).toBeGreaterThanOrEqual(7)
   })
 })
+
+describe('폐광 새 그림', () => {
+  it('모든 칸이 같은 길이이고 쓰는 글자는 팔레트에 있다', () => {
+    for (const n of ['node-hard', 'node-weed', 'node-crack', 'mine-hole', 'bomb', 'bomb-blast-0', 'bomb-blast-1', 'bomb-blast-2']) {
+      const sp = SPRITES[n]
+      expect(sp, n).toBeDefined()
+      expect(sp.rows.every((r) => r.length === sp.w), n).toBe(true)
+      for (const ch of new Set(sp.rows.join(''))) if (ch !== '.') expect(sp.palette[ch], `${n} ${ch}`).toBeDefined()
+    }
+  })
+  it('칸 그림은 16×16, 폭발은 5칸 정사각', () => {
+    for (const n of ['node-hard', 'node-weed', 'node-crack', 'mine-hole', 'bomb']) expect([SPRITES[n].w, SPRITES[n].h]).toEqual([16, 16])
+    for (const n of ['bomb-blast-0', 'bomb-blast-1', 'bomb-blast-2']) expect([SPRITES[n].w, SPRITES[n].h]).toEqual([80, 80])
+  })
+})

@@ -144,7 +144,8 @@ export type Teleporter = { tiles: Rect; front: TileFacing }
 export type FameSlot = { group: 'record'; key: string } | { group: 'site'; index: number }
 /** 자원 칸: 숲 벌목 나무(도끼 → 나무, chop.ts), 폐광 물체(곡괭이 → 돌·철·수정·금광석·보석, 잡초는 없음, mine/data.ts ObjKind) */
 export type NodeKind = 'tree' | 'rock' | 'hard' | 'iron' | 'crystal' | 'goldOre' | 'gem' | 'weed'
-export type MapNode = { id: string; tx: number; ty: number; kind: NodeKind }
+/** hp: 폐광 물체의 남은 내구도(깎인 만큼 금 그림). 없으면 온전 */
+export type MapNode = { id: string; tx: number; ty: number; kind: NodeKind; hp?: number }
 /** 칸 위 물건 그림. id는 상호작용에 돌려줄 값(가구 id) */
 export type MapProp = { tx: number; ty: number; sprite: string; id?: string }
 /** 고정물(자판기·행거·노트북 등) 앞에서 할 수 있는 일 */
@@ -222,6 +223,8 @@ export type MapDef = {
   backdrop: string | null
   /** 자원 칸(폐광 바위·숲 벌목 나무): 그 칸을 보면 { kind: 'node' }. 오늘 캘 수 있는 칸만 */
   nodes: readonly MapNode[]
+  /** 폐광 층에 나온 출구(사다리·구멍) 칸. 그림은 이 칸에 직접 그린다(걷는 이웃 칸이 몇이든) */
+  mineExit?: { tx: number; ty: number; hole: boolean }
   /** 그루터기로 그릴 나무 칸(숲에서 오늘 벤 벌목 나무, chop.ts forestMap만 채운다). 걷기와 무관 */
   stumps?: readonly { tx: number; ty: number }[]
   /** 칸 위에 그리는 물건(집 안 가구). 그 칸은 rows에서 이미 못 걷는 칸이다 */
@@ -347,7 +350,7 @@ export type MapOpts = {
   spots?: MapDef['spots']; exits?: Exit[]; gates?: Gate[]; docks?: Dock[]; indoor?: boolean
   world?: MapDef['world']; teleporter?: Teleporter
   tidal?: boolean; fog?: boolean; snowy?: boolean
-  walls?: WallSpec; fixtures?: Fixture[]; onWorldMap?: boolean; backdrop?: string; buildingSprite?: string; nodes?: MapNode[]; props?: MapProp[]; placeable?: boolean
+  walls?: WallSpec; fixtures?: Fixture[]; onWorldMap?: boolean; backdrop?: string; buildingSprite?: string; nodes?: MapNode[]; props?: MapProp[]; placeable?: boolean; mineExit?: MapDef['mineExit']
 }
 
 const rectInside = (map: MapDef, r: Rect): boolean =>
@@ -402,6 +405,7 @@ export function defineMap(id: AreaId, rows: readonly string[], opts: MapOpts = {
     walls: wallKeys(opts.walls), fixtures: opts.fixtures ?? [], onWorldMap: opts.onWorldMap ?? true, backdrop: opts.backdrop ?? null,
     buildingSprite: opts.buildingSprite ?? 'hall-exterior',
     nodes: opts.nodes ?? [],
+    ...(opts.mineExit ? { mineExit: opts.mineExit } : {}),
     props: opts.props ?? [],
     placeable: opts.placeable ?? false,
   }

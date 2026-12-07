@@ -2,6 +2,7 @@
 // 보수 창: 동굴 갱도 입구에서 처음 한 번 나무로 보수한다. 층 고르기 창: 갱도 입구·엘리베이터에서 1층과 도달한 엘리베이터 층.
 // 보석 팔기: 마을 상점 창 안의 한 구역. 금액은 서버 mineSellGems와 같은 GEMS 가격으로 세어 seen으로 보낸다.
 import { GEMS, GEM_IDS, REPAIR_WOOD, liftFloors, type GemId } from './mine/data.ts'
+import { energyText } from './mine/nav.ts'
 import type { MineState } from './mine/state.ts'
 
 const jwd = (n: number) => `${n.toLocaleString('ko-KR')} JWD`
@@ -30,14 +31,24 @@ export function MineRepairPanel({ wood, hasIsle, busy = false, onRepair }: Repai
   )
 }
 
-type FloorProps = { deepest: number; here: 'door' | number; busy?: boolean; onGo(floor: number | 'door'): void }
+type FloorProps = {
+  deepest: number
+  here: 'door' | number
+  /** 머무는 층이 있으면 그 층(맨 앞에 "n층 이어 하기") */
+  resume?: number | null
+  busy?: boolean
+  onGo(to: number | 'door' | 'resume'): void
+}
 
 /** 층 고르기 창: 1층 + 도달한 엘리베이터 층(지금 층은 뺀다). 엘리베이터 층에서는 광산 입구로 돌아가기도 */
-export function MineFloorPanel({ deepest, here, busy = false, onGo }: FloorProps) {
+export function MineFloorPanel({ deepest, here, resume = null, busy = false, onGo }: FloorProps) {
   const floors = liftFloors(deepest).filter((f) => f !== here)
   return (
     <section className="fish-panel-body fish-mine" aria-label="층 고르기">
       <div className="fish-boat-dests">
+        {resume != null && (
+          <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => onGo('resume')}>{`${resume}층 이어 하기`}</button>
+        )}
         {here !== 'door' && (
           <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onGo('door')}>폐광 입구로</button>
         )}
@@ -72,5 +83,17 @@ export function GemSellSection({ gems, busy = false, onSell }: GemProps) {
       </ul>
       <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => onSell(items, total)}>{`모두 팔기 ${jwd(total)}`}</button>
     </>
+  )
+}
+
+/** 폐광 안 체력 막대(HUD): 글 "체력 87/300"과 채움 */
+export function EnergyBar({ energy, max }: { energy: number; max: number }) {
+  const now = Math.max(0, Math.min(max, energy))
+  const pct = max > 0 ? Math.round((now / max) * 100) : 0
+  return (
+    <div className="fish-energy" role="meter" aria-label="체력" aria-valuemin={0} aria-valuemax={Math.floor(max)} aria-valuenow={Math.floor(now)} aria-valuetext={energyText(now, max)}>
+      <div className="fish-energy-fill" style={{ width: `${pct}%` }} />
+      <span className="fish-energy-text">{energyText(now, max)}</span>
+    </div>
   )
 }

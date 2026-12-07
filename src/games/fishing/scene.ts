@@ -8,7 +8,7 @@ import { STATUE_TILE, VAULT_TILES } from './maps/village.ts'
 import { LIGHTHOUSE_STAGES, PLINTH_TOP } from './lighthouseArt.ts'
 import { HALL2_GALLERY_RIGHT, HALL2_PEDESTALS, HALL2_THEME_FLOOR, HALL2_WINGS } from './maps/hall2.ts'
 import type { FacilityId } from './facility.ts'
-import type { ObjKind } from './mine/data.ts'
+import { OBJ_HP, type ObjKind } from './mine/data.ts'
 import { animalPos, animalSprite, cropSprite, type FarmMachine, type FarmScene } from './farmArt.ts'
 import { THEME_LOOK, themeLook, type Gallery, type ThemeId } from './gallery.ts'
 import { effectiveBarSize, surgePhase, type Bar, type BarParams } from './minigame.ts'
@@ -76,6 +76,10 @@ export type WorldScene = {
   farm?: FarmScene
   /** 동굴(cave) 맵의 갱도 입구 상태: true면 보수해 열린 입구, 아니면 무너진 입구 */
   mineOpen?: boolean
+  /** 폐광: 놓은 폭탄 칸(심지가 타는 중). 없으면 null·생략 */
+  bombAt?: { tx: number; ty: number } | null
+  /** 폐광: 터지는 연출. 가운데 칸과 진행(t 0..1). 없으면 null·생략 */
+  blast?: { tx: number; ty: number; t: number } | null
   /** 마을 금고(마을 맵에서만 그린다): 등대 단계(0~5)와 동상에 세울 기여 1위(이름·프로필 캐릭터 값). 없으면 0단계·빈 받침대 */
   vault?: SceneVault
 }
@@ -89,8 +93,14 @@ export function LIGHTHOUSE_SPRITE(stage: number): string {
   return `lighthouse-${s}`
 }
 
-/** 바위 칸 종류별 그림(폐광 물체). 단단한 바위·잡초는 그림이 생길 때까지(작업 6) 돌바위 그림 */
-export const ROCK_SPRITE: Readonly<Record<ObjKind, string>> = { rock: 'node-stone', hard: 'node-stone', iron: 'node-iron', crystal: 'node-crystal', goldOre: 'node-gold', gem: 'node-gem', weed: 'node-stone' }
+/** 바위 칸 종류별 그림(폐광 물체 전부) */
+export const ROCK_SPRITE: Readonly<Record<ObjKind, string>> = { rock: 'node-stone', hard: 'node-hard', iron: 'node-iron', crystal: 'node-crystal', goldOre: 'node-gold', gem: 'node-gem', weed: 'node-weed' }
+
+/** 폭탄 터지는 연출 그림 이름: t(0..1) 진행에 따라 3프레임 */
+export function blastSprite(t: number): string {
+  const f = Math.min(2, Math.max(0, Math.floor((Number.isFinite(t) ? t : 0) * 3)))
+  return `bomb-blast-${f}`
+}
 
 const FIXTURE_STEP: Readonly<Record<Facing, { dx: number; dy: number }>> = { up: { dx: 0, dy: -1 }, down: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 }, right: { dx: 1, dy: 0 } }
 
@@ -99,6 +109,8 @@ function drawMineFixtures(ctx: CanvasRenderingContext2D, s: WorldScene): void {
   for (const f of s.map.fixtures) {
     const k = f.act.kind
     if (k !== 'ladder' && k !== 'mineLift' && k !== 'mineDoor') continue
+    // 내려가는 사다리·구멍은 고정물이 아니라 맵의 출구 칸(mineExit)에 한 번만 그린다
+    if (f.act.kind === 'ladder' && f.act.dir === 'down') continue
     const { tx, ty, facing } = f.front
     if (k === 'mineDoor') {
       drawSprite(ctx, s.mineOpen ? 'mine-door-open' : 'mine-door-broken', tx * TILE, (ty - 2) * TILE, 1)
@@ -108,15 +120,22 @@ function drawMineFixtures(ctx: CanvasRenderingContext2D, s: WorldScene): void {
     const name = k === 'mineLift' ? 'mine-lift' : f.act.kind === 'ladder' && f.act.dir === 'up' ? 'mine-ladder-up' : 'mine-ladder-down'
     drawSprite(ctx, name, (tx + dx) * TILE, (ty + dy) * TILE, 1)
   }
+  const e = s.map.mineExit
+  if (e) drawSprite(ctx, e.hole ? 'mine-hole' : 'mine-ladder-down', e.tx * TILE, e.ty * TILE, 1)
+}
+
+/** 놓인 폭탄과 터지는 연출(폐광 위, 캐릭터 아래) */
+function drawBombs(ctx: CanvasRenderingContext2D, s: WorldScene): void {
+  if (s.bombAt) drawSprite(ctx, 'bomb', s.bombAt.tx * TILE, s.bombAt.ty * TILE, 1)
+  if (s.blast) {
+    const half = (5 * TILE) / 2
+    drawSprite(ctx, blastSprite(s.blast.t), (s.blast.tx + 0.5) * TILE - half, (s.blast.ty + 0.5) * TILE - half, 1)
+  }
 }
 
 /** 폐광 층에서 내려가는 사다리·구멍 고정물이 바라보는 칸인가(나온 출구 칸) */
 function isMineExitTile(map: MapDef, tx: number, ty: number): boolean {
-  return map.fixtures.some((f) => {
-    if (f.act.kind !== 'ladder' || f.act.dir !== 'down') return false
-    const { dx, dy } = FIXTURE_STEP[f.front.facing]
-    return f.front.tx + dx === tx && f.front.ty + dy === ty
-  })
+  return map.mineExit?.tx === tx && map.mineExit.ty === ty
 }
 
 /** 같은 지역 친구 한 명. pos는 발 중앙(월드 픽셀) */
@@ -689,7 +708,12 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   } else if (kind === 'rock') {
     // 내 섬 자원 바위: 밝은 채석 바위·짙은 철광 바위(일반 바위 그림 대신)
     const node = nodeAt(g.map, tx, ty)
-    if (node) drawSprite(ctx, ROCK_SPRITE[node.kind as ObjKind] ?? 'node-stone', x, y, 1)
+    if (node) {
+      drawSprite(ctx, ROCK_SPRITE[node.kind as ObjKind] ?? 'node-stone', x, y, 1)
+      // 곡괭이로 깎인 물체(남은 내구도 < 최대)는 금을 덧그린다
+      const max = OBJ_HP[node.kind as ObjKind]
+      if (node.hp !== undefined && max !== undefined && node.hp < max) drawSprite(ctx, 'node-crack', x, y, 1)
+    }
     // 폐광의 나온 사다리·구멍 칸(못 걷는 'o' 칸): 바닥만 그리고 사다리는 drawMineFixtures가 덧그린다
     else if (g.map.id === 'mine' && isMineExitTile(g.map, tx, ty)) { /* 바닥만 */ }
     else if (ground === 'water') drawSprite(ctx, 'rock', x + 1, y + 4, 1)
@@ -1700,6 +1724,7 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   if (s.farm) drawFarmGround(ctx, s.farm, tx0, ty0, tx1, ty1)
   drawPlaces(ctx, s, waterFrame(t), tx0, ty0, tx1, ty1)
   drawMineFixtures(ctx, s)
+  drawBombs(ctx, s)
   drawHoles(ctx, s, waterFrame(t), tx0, ty0, tx1, ty1)
 
   // 물 위 요소(물결·찌·줄)는 캐릭터보다 먼저

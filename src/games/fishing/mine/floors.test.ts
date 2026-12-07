@@ -38,8 +38,8 @@ describe('mineMapOf', () => {
       expect(m.indoor).toBe(true)
       expect(m.onWorldMap).toBe(false)
       expect(m.nodes.length).toBe(fv.objs.length)
-      for (const [tx, ty, kind] of fv.objs) {
-        expect(m.nodes).toContainEqual({ id: `${tx},${ty}`, tx, ty, kind })
+      for (const [tx, ty, kind, hp] of fv.objs) {
+        expect(m.nodes).toContainEqual({ id: `${tx},${ty}`, tx, ty, kind, hp })
         expect(isWalkable(m, tx, ty, ALL_AREAS_OPEN)).toBe(false)
       }
       // 물체 없는 바닥은 걷는다
@@ -83,6 +83,7 @@ describe('mineMapOf', () => {
         return isWalkable(m, n.tx, n.ty, ALL_AREAS_OPEN) ? [{ front: { ...n, facing }, act: kind === 'hole' ? { kind: 'ladder', dir: 'down', hole: true } : { kind: 'ladder', dir: 'down' } }] : []
       })
       expect(downs).toEqual(want)
+      expect(m.mineExit).toEqual({ tx, ty, hole: kind === 'hole' })
       for (const d of downs) expect(interactionAt(m, center(d.front), d.front.facing, ALL_AREAS_OPEN)).toEqual(d.act)
     }
   })

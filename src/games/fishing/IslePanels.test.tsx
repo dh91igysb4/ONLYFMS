@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
 import { BoatPanel, DecoPanel, IsleChoosePanel, sameGroundHint, WorkbenchPanel } from './IslePanels.tsx'
 import { newIsle } from './logic.ts'
+import { BOMB_COST } from './mine/data.ts'
 
 const noop = () => {}
 
@@ -81,5 +82,37 @@ describe('같은 바닥 꾸미기 안내', () => {
     expect(screen.getByText('이미 길인 칸이라 돌길은 놓을 수 없어요')).toBeTruthy()
     expect((screen.getByRole('button', { name: '돌길 1개' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: '벤치 1개' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+})
+
+describe('WorkbenchPanel 폭탄 줄', () => {
+  const mats = (stone: number, iron: number) => ({ wood: 0, stone, iron, crystal: 0, goldOre: 0 })
+  const open = (stone: number, iron: number, bombs: number | undefined, onBomb = vi.fn()) => {
+    const isle = { ...newIsle('twin'), mats: mats(stone, iron) }
+    render(<WorkbenchPanel isle={isle} gold={0} busy={false} onCraft={noop} onClear={noop} onBuild={noop} onMake={noop} onMakeDeco={noop} {...(bombs === undefined ? {} : { bombs })} onBomb={onBomb} />)
+    return onBomb
+  }
+  test('광산을 보수하지 않았으면(bombs 없음) 줄이 없다', () => {
+    open(99, 99, undefined)
+    expect(screen.queryByText(/^폭탄/)).not.toBeInTheDocument()
+  })
+  test('가진 수·비용을 보여 주고 5개 만들기가 onBomb(5)', () => {
+    const onBomb = open(10, 5, 3)
+    expect(screen.getByText('폭탄 · 가진 것 3/99')).toBeInTheDocument()
+    expect(screen.getByText(`돌 ${BOMB_COST.stone} · 철 ${BOMB_COST.iron}`)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '5개 만들기' }))
+    expect(onBomb).toHaveBeenCalledWith(5)
+    fireEvent.click(screen.getByRole('button', { name: '1개 만들기' }))
+    expect(onBomb).toHaveBeenLastCalledWith(1)
+  })
+  test('재료가 모자라면 그 버튼이 꺼진다', () => {
+    open(BOMB_COST.stone * 2, BOMB_COST.iron * 2, 0)
+    expect(screen.getByRole('button', { name: '1개 만들기' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '5개 만들기' })).toBeDisabled()
+  })
+  test('99개를 넘게 되면 꺼진다', () => {
+    open(99, 99, 99)
+    expect(screen.getByRole('button', { name: '1개 만들기' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '5개 만들기' })).toBeDisabled()
   })
 })
