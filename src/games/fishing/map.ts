@@ -572,16 +572,19 @@ const CLOCKWISE: readonly Facing[] = ['up', 'right', 'down', 'left']
 
 /**
  * 자동 방향 전환: 앞 칸 대상을 먼저 보고(interactionAt 그대로), 없으면 바라보는 방향에서 시계 방향으로 나머지 세 칸을 본다.
- * 낚시(fish)·얼음 뚫기(drill)는 앞 칸에서만 쳐 준다. 대상이 없으면 facing은 입력 그대로.
+ * 낚시(fish)·얼음 뚫기(drill)·가구 놓을 자리(furnSpot)는 앞 칸에서만 쳐 준다. accept는 옆 칸 후보에만 걸린다(앞 칸은 그대로). 대상이 없으면 facing은 입력 그대로.
  */
-export function interactionNear(map: MapDef, pos: Vec, facing: Facing, opened: Opened, dyn: MapDynamic = STATIC_DYNAMIC): { at: Interaction; facing: Facing } {
+export function interactionNear(
+  map: MapDef, pos: Vec, facing: Facing, opened: Opened, dyn: MapDynamic = STATIC_DYNAMIC,
+  accept: (i: NonNullable<Interaction>) => boolean = () => true,
+): { at: Interaction; facing: Facing } {
   const front = interactionAt(map, pos, facing, opened, dyn)
   if (front) return { at: front, facing }
   const i = CLOCKWISE.indexOf(facing)
   for (let k = 1; k < 4; k++) {
     const f = CLOCKWISE[(i + k) % 4]
     const at = interactionAt(map, pos, f, opened, dyn)
-    if (at && at.kind !== 'fish' && at.kind !== 'drill') return { at, facing: f }
+    if (at && at.kind !== 'fish' && at.kind !== 'drill' && at.kind !== 'furnSpot' && accept(at)) return { at, facing: f }
   }
   return { at: null, facing }
 }

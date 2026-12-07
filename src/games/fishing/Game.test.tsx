@@ -11,9 +11,9 @@ import { BagPanel, conditionLabel, DexPanel, dexOrder } from './Menus.tsx'
 import { discardFee, kstDay, newIsle, price, type Fish, type PendingView, type View } from './logic.ts'
 import { newGallery } from './gallery.ts'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
-import { TILE, exitAt, interactionAt, pierEnd, tileOf, type Facing, type MapDef, type Vec } from './map.ts'
+import { ALL_AREAS_OPEN, TILE, exitAt, interactionAt, interactionNear, pierEnd, tileOf, type Facing, type MapDef, type Vec } from './map.ts'
 import { VILLAGE } from './maps/village.ts'
-import { ISLE_FARM_DOCK, isleArrival, isleMap, isleZoneTiles } from './isle.ts'
+import { ISLE_FARM_DOCK, canDecorate, isleArrival, isleMap, isleZoneTiles } from './isle.ts'
 import { CHOP_TREES, forestMap } from './chop.ts'
 import { kstDayOf } from './stats.ts'
 import { FARM_ARRIVAL, FARM_BEDS, FARM_MAP, FARM_SITES } from './maps/farm.ts'
@@ -1126,6 +1126,19 @@ describe('conditionLabel', () => {
 })
 
 describe('fishing Game: walking and interaction', () => {
+  test('turned away from the vending machine the touch action still reads 상점, and pressing turns to it first', async () => {
+    stubTouch()
+    const away = (['up', 'right', 'down', 'left'] as const).find((f) => interactionAt(VILLAGE, VENDING.pos, f, ALL_AREAS_OPEN) === null)!
+    await mount(makeView(), { ...VENDING, facing: away })
+    await advance(50)
+    expect(actionButton()).toHaveTextContent('상점')
+    pointer('down', actionButton(), 2)
+    pointer('up', actionButton(), 2)
+    expect(screen.getByRole('region', { name: '상점' })).toBeInTheDocument()
+    await advance(50)
+    expect(lastScene().player.facing).not.toBe(away) // 옆·뒤 대상 쪽으로 돌아섰다
+  })
+
   test('at the vending machine the touch action reads 상점; the shop opens on release, not on press', async () => {
     stubTouch()
     await mount(makeView(), VENDING)
@@ -3846,6 +3859,29 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     expect(lastScene().map.nodes.some((n) => n.id === at.tree.id)).toBe(false)
   })
 
+  test('옆 칸 나무: 반대쪽을 보고 있어도 행동 이름표 베기, 누르면 나무 쪽으로 돌아서서 chop', async () => {
+    stubTouch()
+    const near = nearChop()
+    // 앞 칸에 대상이 없는 다른 방향(옆 칸 나무만 닿는다)
+    const opposite = (['up', 'right', 'down', 'left'] as const).find((f) => interactionAt(forestMap([]), near.pos, f, ALL_AREAS_OPEN) === null)!
+    const at = { area: near.area, pos: near.pos, facing: opposite } as At
+    const view = makeView({ areas: ['village', 'forest'], isle: newIsle('crescent') })
+    const want = interactionNear(forestMap([]), at.pos, opposite, ALL_AREAS_OPEN) as { at: { kind: 'node'; id: string }; facing: Facing }
+    expect(want.at.kind).toBe('node')
+    await mount(view, at)
+    await advance(50)
+    expect(actionButton()).toHaveTextContent('베기')
+    expect(lastScene().player.facing).toBe(opposite)
+    route({ chop: () => ok({ ...view, isle: newIsle('crescent') }, { res: 'wood', n: 1 }) })
+    pointer('down', actionButton(), 3)
+    pointer('up', actionButton(), 3)
+    await flush()
+    expect(calls('chop')[0]).toMatchObject({ payload: { type: 'chop', id: want.at.id } })
+    await advance(50)
+    expect(lastScene().player.facing).toBe(want.facing)
+    expect(want.facing).not.toBe(opposite)
+  })
+
   test('섬을 고르기 전에는 벌목 나무 앞에서 안내만, 요청은 없고 반짝이도 없다', async () => {
     await mount(makeView({ areas: ['village', 'forest'] }), nearChop())
     await advance(50)
@@ -4315,6 +4351,30 @@ describe('내 섬 D단계: 바깥 꾸미기 (설계 2026-11-26-my-isle-d §4.5)'
     pointer('up', actionButton(), 4)
     await flush()
     expect(calls('undecorate')[0]).toMatchObject({ payload: { type: 'undecorate', ...spot } })
+  })
+
+  test('꾸미기 모드: 옆 칸에 다른 대상(고정물·문)이 있어도 앞 칸 꾸미기(놓기)가 그대로', async () => {
+    stubTouch()
+    const isle = { ...newIsle('twin'), decoBox: { bench: 1 } }
+    const m = isleMap('twin', 0)
+    const dirs = [['up', 0, -1], ['right', 1, 0], ['down', 0, 1], ['left', -1, 0]] as const
+    let found: At | null = null
+    for (let ty = 0; ty < m.h && !found; ty++) {
+      for (let tx = 0; tx < m.w && !found; tx++) {
+        if (feetBlocked(m, tileCenter(tx, ty).x, tileCenter(tx, ty).y, new Set(DEFAULT_AREAS))) continue
+        for (const [f, dx, dy] of dirs) {
+          if (!canDecorate(isle as never, tx + dx, ty + dy, 'path') && !canDecorate(isle as never, tx + dx, ty + dy, 'flowers')) continue
+          const sideTarget = dirs.some(([g]) => g !== f && ![null, 'fish', 'drill'].includes(interactionAt(m, tileCenter(tx, ty), g, ALL_AREAS_OPEN)?.kind ?? null))
+          if (sideTarget && interactionAt(m, tileCenter(tx, ty), f, ALL_AREAS_OPEN) === null) found = { area: 'isle', pos: tileCenter(tx, ty), facing: f }
+        }
+      }
+    }
+    expect(found).not.toBeNull()
+    await mount(makeView({ isle }), found)
+    await advance(50)
+    fireEvent.click(screen.getByRole('button', { name: '꾸미기' }))
+    await advance(50)
+    expect(actionButton()).toHaveTextContent('놓기')
   })
 
   test('마을에서는 꾸미기 버튼이 없다', async () => {

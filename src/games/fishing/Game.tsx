@@ -48,7 +48,7 @@ import { conditionsAt, nextTideChange, tideAt, type Conditions } from './clock.t
 import { drawWorld, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type ScenePeer } from './scene.ts'
 import { spriteDataUrl } from './sprites.ts'
 import {
-  addHole, castTarget, interactionNear, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileAt, tileOf,
+  addHole, castTarget, interactionAt, interactionNear, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileAt, tileOf,
   type FameSlot, type Facing, type Interaction, type MapDef, type MapDynamic, type Opened, type TileFacing, type Vec,
 } from './map.ts'
 import { mapFor } from './maps/index.ts'
@@ -752,12 +752,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const focusGame = () => rootRef.current?.focus({ preventScroll: true })
   /** 지금 자리의 상호작용. 남의 섬에서는 고정물(텐트 안내 등) 행동이 없다 */
   const hereAt = (areas: Opened, dyn: MapDynamic): Interaction => {
-    const near = interactionFacingFor(rt.map, rt.player, areas, dyn)
-    const at = near.at
-    rt.hereFacing = near.facing
-    if (rt.owner !== null && isFixtureAct(at)) return null
-    // 갱도 입구는 광산 플래그가 켜져야 쓸 수 있다(꺼져 있으면 서버 행동이 모두 feature_off)
-    if (at?.kind === 'mineDoor' && !mineOn()) return null
+    // 앞 칸 먼저(예전과 같다). 옆 칸 대상은 앞 칸이 비고 꾸미기·안내도 없을 때만 본다
+    const frontRaw = interactionAt(rt.map, rt.player.pos, rt.player.facing, areas, dyn)
+    rt.hereFacing = rt.player.facing
+    const usable = (i: NonNullable<Interaction>): boolean =>
+      !(rt.owner !== null && isFixtureAct(i)) && !(i.kind === 'mineDoor' && !mineOn())
+    // 남의 섬에서는 고정물(텐트 안내 등) 행동이 없다. 갱도 입구는 광산 플래그가 켜져야 쓸 수 있다(꺼져 있으면 서버 행동이 모두 feature_off)
+    let at: Interaction = frontRaw && usable(frontRaw) ? frontRaw : null
     // 집 안 빈 칸: 규칙(canPlace)에 맞는 칸만 놓기
     if (at?.kind === 'furnSpot') {
       const sh = ownShapeOf(viewRef.current?.isle)
@@ -781,6 +782,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[rt.player.facing]
       const zone = sh ? isleZoneTiles(sh.layout).get(`${tx + dx},${ty + dy}`) : undefined
       if (sh && zone !== undefined && zone > (sh.cleared ?? 0)) return { kind: 'notice', text: ZONE_TREE_NOTICE }
+    }
+    // 앞 칸에 아무것도 없으면 옆·뒤 칸 대상으로 돌아선다(쓸 수 없는 대상은 건너뛰고 다음 대상을 본다)
+    if (!at && !frontRaw) {
+      const near = interactionNear(rt.map, rt.player.pos, rt.player.facing, areas, dyn, usable)
+      at = near.at
+      rt.hereFacing = near.facing
     }
     return at
   }

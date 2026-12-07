@@ -26,6 +26,7 @@ import {
   nearestDryTile,
   type Facing,
   type Gate,
+  type Interaction,
   type MapDynamic,
   type Opened,
   type Teleporter,
@@ -1040,5 +1041,19 @@ describe('interactionNear (자동 방향 전환)', () => {
     expect(interactionNear(dock, center(1, 1), 'left', ALL_AREAS_OPEN)).toEqual({ at: { kind: 'dock', target: 'island' }, facing: 'up' })
     const gate = m(GRASS, { gates: [{ area: 'island', tiles: { tx: 0, ty: 0, w: 1, h: 1 }, look: 'rubble', front: { tx: 1, ty: 1, facing: 'right' } }] })
     expect(interactionNear(gate, center(1, 1), 'down', new Set())).toEqual({ at: { kind: 'gate', area: 'island' }, facing: 'right' })
+  })
+
+  it('accept가 거절한 옆 칸 후보는 건너뛰고 그 다음 후보를 본다(앞 칸은 accept와 무관)', () => {
+    const map = m(GRASS, { nodes: [node('r', 2, 1), node('d', 1, 2)] })
+    const noR = (i: NonNullable<Interaction>) => !(i.kind === 'node' && i.id === 'r')
+    expect(interactionNear(map, center(1, 1), 'up', ALL_AREAS_OPEN, STATIC_DYNAMIC, noR)).toEqual({ at: { kind: 'node', id: 'd', res: 'rock' }, facing: 'down' })
+    expect(interactionNear(map, center(1, 1), 'right', ALL_AREAS_OPEN, STATIC_DYNAMIC, () => false).at).toEqual({ kind: 'node', id: 'r', res: 'rock' })
+  })
+
+  it('furnSpot(가구 놓을 자리)은 앞 칸에서만: 옆 칸 빈 바닥은 돌아서게 하지 않는다', () => {
+    const house = m(['FFF', 'FFF', 'FFF'], { placeable: true })
+    expect(interactionNear(house, center(1, 1), 'up', ALL_AREAS_OPEN).at).toMatchObject({ kind: 'furnSpot' })
+    const edge = m(['YYY', 'FFY', 'YYY'], { placeable: true })
+    expect(interactionNear(edge, center(1, 1), 'up', ALL_AREAS_OPEN)).toEqual({ at: null, facing: 'up' })
   })
 })
