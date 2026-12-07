@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOMB_COST, MINE_DAILY, type DailyTarget } from './data.ts'
+import { BOMB_COST, BOMB_DAILY, MINE_DAILY, type DailyTarget } from './data.ts'
 import { mulberry32, simAvg, simBomb, type SimDay } from './sim.ts'
 
 // 폐광 하루 수급(탐험 개편 설계 2026-12-08-mine-explore-design.md §4.6). sim.ts의 단순한 사람이 체력 하루치를 다 쓴 평균을
@@ -17,12 +17,26 @@ import { mulberry32, simAvg, simBomb, type SimDay } from './sim.ts'
 //   곡괭이 2: 돌 55.2(0%) 철 31.0(+3%) 수정 21.0(+5%) 보석 5.03(+1%) 값 8,591(+4%)
 //   곡괭이 3: 돌 80.0(0%) 철 38.6(−3%) 수정 60.7(+1%) 금광석 29.2(−3%) 보석 8.90(−1%) 값 19,262(−2%)
 //   곡괭이 4(기록): 돌 87.6 철 44.1 수정 71.3 금광석 34.5 보석 9.99 값 22,598 → 3단계 대비 재료 +14%·보석 값 +17%
-//   폭탄: 1~25층 평균 재료 4.33개 ÷ 값 3개 = 1.44
+//   폭탄: 1~25층 평균 재료 4.33개 ÷ 값 3개 = 1.44(2차에서 빈 바닥 칸 기준으로 1.41)
 // 300일 표본은 시드에 따라 ±14%까지 흔들려서 600일로 잰다.
+//
+// 폭탄을 넣은 하루(2026-12-08, 작업 5 2차, 컨트롤러 결정: 폭탄 하루 상한 BOMB_DAILY, 대상은 빈 바닥 칸).
+// - simBomb의 터지는 칸은 무게중심에 가장 가까운 빈 바닥 칸(물체·출구 없음): 비율 1.44 → 1.41.
+// - 하루 모형(sim.ts 머리 주석): 체력을 다 쓴 뒤 그날 마지막 층에 BOMB_DAILY개를, 매번 범위 안 물체가 가장 많은 빈 바닥 칸에 터뜨린다.
+//   (재료 − 폭탄 값) 합과 보석 값이 MINE_DAILY의 +25% 이하여야 한다.
+// - BOMB_DAILY 5 → 3: 5개면 곡괭이 3단계 순재료가 시드에 따라 +20~31%(1,000일)로 기준을 넘었다. 3개면 +14~19%.
+// 측정(DAYS 600, BOMB_DAILY 3, 목표 대비 순재료 / 보석 값): 아래 '폭탄을 넣은 하루' 시험의 시드로
+//   곡괭이 1: 순재료 41.7/45(−7%) 보석 값 3,178(+6%) / 곡괭이 2: 115.3/105(+10%) 8,297(+1%) / 곡괭이 3: 246.6/210(+17%) 20,600(+4%)
 const DAYS = 600
 const SEED = 20261208
 const KEYS = ['stone', 'iron', 'crystal', 'goldOre', 'gems', 'gemValue'] as const
-const avgOf = (pick: number) => simAvg(pick, DAYS, SEED + pick)
+const memo = new Map<string, SimDay>()
+/** 시드 고정 평균(같은 인자는 한 번만 잰다) */
+const avgOf = (pick: number, bombs = 0): SimDay => {
+  const key = `${pick}:${bombs}`
+  if (!memo.has(key)) memo.set(key, simAvg(pick, DAYS, SEED + pick, bombs))
+  return memo.get(key)!
+}
 const total = (d: SimDay | DailyTarget) => d.stone + d.iron + d.crystal + d.goldOre
 
 describe('폐광 하루 수급 시뮬레이션', () => {
@@ -30,7 +44,6 @@ describe('폐광 하루 수급 시뮬레이션', () => {
     it(`곡괭이 ${pick}단계 평균이 MINE_DAILY의 ±15%`, () => {
       const a = avgOf(pick)
       const want = MINE_DAILY[pick]
-      console.log(`곡괭이 ${pick}`, a)
       for (const k of KEYS) {
         if (want[k] === 0) expect(a[k], k).toBe(0)
         else {
@@ -44,7 +57,6 @@ describe('폐광 하루 수급 시뮬레이션', () => {
   it('곡괭이 4단계 평균을 기록하고, 3단계 대비 이득(재료·보석 값 합)이 30% 이하', () => {
     const a3 = avgOf(3)
     const a4 = avgOf(4)
-    console.log('곡괭이 4', a4)
     expect(total(a4) / total(a3)).toBeLessThanOrEqual(1.3)
     expect(a4.gemValue / a3.gemValue).toBeLessThanOrEqual(1.3)
   })
@@ -58,8 +70,18 @@ describe('폐광 하루 수급 시뮬레이션', () => {
     let items = 0
     for (let i = 0; i < N; i++) items += simBomb(1 + Math.floor(rng() * 25), rng).items
     const ratio = items / N / cost
-    console.log('폭탄 평균 재료', items / N, '비율', ratio)
     expect(ratio).toBeGreaterThanOrEqual(1)
     expect(ratio).toBeLessThanOrEqual(2.5)
   })
+
+  for (const pick of [1, 2, 3] as const) {
+    it(`폭탄을 넣은 하루(곡괭이 ${pick}단계, BOMB_DAILY개): (재료 − 폭탄 값)과 보석 값이 MINE_DAILY의 +25% 이하`, () => {
+      const a = avgOf(pick, BOMB_DAILY)
+      const want = MINE_DAILY[pick]
+      expect(a.bombs).toBeGreaterThan(BOMB_DAILY - 0.1) // 실제로 거의 다 터뜨렸다(안 쓰면 공허하게 통과)
+      const net = total(a) - a.bombs * (BOMB_COST.stone + BOMB_COST.iron)
+      expect(net).toBeLessThanOrEqual(total(want) * 1.25)
+      expect(a.gemValue).toBeLessThanOrEqual(want.gemValue * 1.25)
+    })
+  }
 })

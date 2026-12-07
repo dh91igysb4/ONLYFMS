@@ -156,7 +156,7 @@ export const BOMB_COST: Readonly<{ stone: number; iron: number }> = { stone: 2, 
 export const BOMB_CAP = 99
 export const BOMB_R2 = 4
 /** 하루(KST)에 터뜨릴 수 있는 폭탄 수(조정). 폭탄은 체력을 안 쓰고 재료로 이득이라 하루 공급을 넘지 않게 막는다 */
-export const BOMB_DAILY = 5
+export const BOMB_DAILY = 3
 
 export type DailyTarget = { stone: number; iron: number; crystal: number; goldOre: number; gems: number; gemValue: number }
 /** 체력 하루치로 캘 때의 수급 목표(곡괭이 구간별, 설계 §4.6). 작업 5의 시뮬레이션이 ±15%로 맞춘다 */
