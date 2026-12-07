@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import type { MultiGameProps, MultiResult, TimeAttackBoard, TimeAttackResult } from '../ui.ts'
 import { CAR_IDS, CARS, COURSE_NAMES, COURSE_REV, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
 import { PAINTS, type PaintId } from './render/paint.ts'
-import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse, loadGhostChoice, saveGhostChoice, type GhostChoice } from './prefs.ts'
+import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse, loadGhostChoice, saveGhostChoice, loadSound, saveSound, type GhostChoice, type SoundPrefs } from './prefs.ts'
 import { GHOST_MAX_CHARS, createGhostRecorder, decodeGhost, ghostPose, type Ghost } from './ghost.ts'
 import { resetDriftTune } from './physics/tune.ts'
 import { controlsFrom, touchCode } from './input.ts'
@@ -18,6 +18,7 @@ import { ItemIcon } from './items/icons.tsx'
 import type { Race, RaceSnapshot } from './race.ts'
 import type { Scene3D } from './render/scene.ts'
 import type { Course } from './course/types.ts'
+import type { RaceAudio } from './audio/synth.ts'
 import { minimapOf } from './render/minimap.ts'
 import './racer.css'
 
@@ -145,6 +146,44 @@ function useDrive(onExit: () => void, reset: () => void, start: () => void = () 
   return { keys, airKeys, airborneRef, press, release, padOn, controls }
 }
 
+/**
+ * 레이스 소리(Web Audio 합성). 소리 모듈은 three·Rapier처럼 동적 import()로만 불러 메인 번들에 들어가지 않는다.
+ * 첫 사용자 입력에서 소리를 깨우고(자동 재생 정책), 탭이 숨으면 멈춘다. AudioContext가 없으면 조용히 꺼진다.
+ */
+function useRaceAudio(): { audio: MutableRefObject<RaceAudio | null>; sound: SoundPrefs; setSound(p: SoundPrefs): void } {
+  const audio = useRef<RaceAudio | null>(null)
+  const [sound, setSoundState] = useState<SoundPrefs>(loadSound)
+  const soundRef = useRef(sound)
+  soundRef.current = sound
+  useEffect(() => {
+    let alive = true
+    void import('./audio/synth.ts').then((m) => {
+      if (alive) audio.current = m.createRaceAudio(soundRef.current)
+    }).catch(() => {})
+    const unlock = () => audio.current?.unlock()
+    const vis = () => audio.current?.setHidden(document.visibilityState === 'hidden')
+    window.addEventListener('pointerdown', unlock, true)
+    window.addEventListener('keydown', unlock, true)
+    window.addEventListener('touchend', unlock, true)
+    document.addEventListener('visibilitychange', vis)
+    return () => {
+      alive = false
+      window.removeEventListener('pointerdown', unlock, true)
+      window.removeEventListener('keydown', unlock, true)
+      window.removeEventListener('touchend', unlock, true)
+      document.removeEventListener('visibilitychange', vis)
+      audio.current?.dispose()
+      audio.current = null
+    }
+  }, [])
+  const setSound = useCallback((p: SoundPrefs) => {
+    saveSound(p)
+    setSoundState(p)
+    audio.current?.setPrefs(p)
+  }, [])
+  return { audio, sound, setSound }
+}
+
 function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGameProps, { mode: 'practice' }>) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -212,6 +251,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
   const padStartRef = useRef<() => void>(() => {})
   const { keys, airKeys, airborneRef, press, release, padOn, controls } = useDrive(onExit, reset, () => padStartRef.current())
   useExitFullscreenOnUnmount(rootRef)
+  const { audio, sound, setSound } = useRaceAudio()
   // 드리프트는 모두 같은 기본 손맛(조정 패널은 공개 때 뺐다, 2026-11-29). 옛 저장값은 지운다
   useState(() => {
     resetDriftTune()
@@ -270,14 +310,19 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
         // 연습은 프레임당 250ms까지만 흘린다(숨긴 탭은 멈춤). 메뉴에서는 흘리지 않는다
         const ms = lastT === null || stageRef.current !== 'race' ? 0 : Math.min(250, t - lastT) || 0
         lastT = t
+        let ctl: Controls | null = null
         if (stageRef.current === 'race') {
           // 공중이면 방향키가 차 방향·기울기를 조절한다
           const airborne = !mod.snapshot(r.race).car.grounded
           if (!airborne) airKeys.current.clear()
           airborneRef.current = airborne
-          mod.advance(r.race, ms, controls(airborne, touch))
+          ctl = controls(airborne, touch)
+          mod.advance(r.race, ms, ctl)
         }
         const snap = mod.snapshot(r.race)
+        // 소리: 메뉴에서는 이어지는 소리를 끈다. 도착 뒤에는 밟아도 차가 받지 않으니 엔진도 놓은 소리
+        const done = snap.finishTicks !== null
+        audio.current?.update(ctl ? { snap, throttle: done ? 0 : ctl.throttle, brake: done ? 0 : ctl.brake, top: CARS[car].top } : null)
         const g = stageRef.current === 'race' ? ghostRef.current : null
         if (g && scene) {
           if (!ghostModel) { scene.setOpponentModel(0, RANKED_CAR); ghostModel = true }
@@ -403,6 +448,10 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
                 <CarPicker value={car} onChange={chooseCar} credit />
                 <PaintPicker value={paint} onChange={choosePaint} />
               </section>
+              <section className="dr-menu-sec">
+                <h3>소리</h3>
+                <SoundSettings sound={sound} onChange={setSound} />
+              </section>
               <div className="dr-menu-actions">
                 <button type="button" className="btn btn-primary dr-start" onClick={startRace}>레이스 시작</button>
                 <button type="button" className="btn btn-ghost" onClick={() => setKeysOpen(true)}>조작 설정</button>
@@ -431,13 +480,19 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
             )}
           </>
         )}
-        {racing && !touch && <FullscreenButton target={rootRef} />}
+        {racing && !touch && (
+          <div className="dr-tools">
+            <SoundButton sound={sound} onChange={setSound} />
+            <FullscreenButton target={rootRef} inline />
+          </div>
+        )}
         {racing && <p className="dr-credit">{creditOf(car)}</p>}
       </div>
       {touch && racing && (
         <>
           <div className="dr-corner">
             <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
+            <SoundButton sound={sound} onChange={setSound} />
             <FullscreenButton target={rootRef} inline />
           </div>
           <TouchPad press={press} release={release} onReset={reset} />
@@ -494,6 +549,42 @@ function FullscreenButton({ target, inline = false }: { target: MutableRefObject
     <button type="button" className={inline ? 'btn btn-ghost' : 'btn btn-ghost dr-fs'} onClick={toggle}>
       전체화면
     </button>
+  )
+}
+
+/** 소리 켜기·전체 음량·엔진 음량(연습 메뉴, 레이스 중 소리 버튼 판) */
+function SoundSettings({ sound, onChange }: { sound: SoundPrefs; onChange(p: SoundPrefs): void }) {
+  const slider = (key: 'volume' | 'engine', label: string) => (
+    <label className="dr-sound-row">
+      <span>{label}</span>
+      <input
+        type="range" min={0} max={100} step={1} aria-label={label} disabled={!sound.on}
+        value={Math.round(sound[key] * 100)}
+        onChange={(e) => onChange({ ...sound, [key]: Number(e.currentTarget.value) / 100 })}
+      />
+    </label>
+  )
+  return (
+    <div className="dr-sound" role="group" aria-label="소리">
+      <button type="button" aria-pressed={sound.on} className={`btn btn-ghost btn-sm dr-ghost${sound.on ? ' is-on' : ''}`} onClick={() => onChange({ ...sound, on: !sound.on })}>
+        {sound.on ? '소리 켜짐' : '소리 꺼짐'}
+      </button>
+      {slider('volume', '전체 음량')}
+      {slider('engine', '엔진 소리')}
+    </div>
+  )
+}
+
+/** 레이스 중 소리 버튼: 누르면 소리 설정 판이 열린다 */
+function SoundButton({ sound, onChange }: { sound: SoundPrefs; onChange(p: SoundPrefs): void }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="dr-snd">
+      <button type="button" className="btn btn-ghost" aria-expanded={open} aria-label="소리 설정" onClick={() => setOpen((o) => !o)}>
+        {sound.on ? '소리' : '소리 끔'}
+      </button>
+      {open && <div className="dr-snd-panel"><SoundSettings sound={sound} onChange={onChange} /></div>}
+    </div>
   )
 }
 
@@ -859,6 +950,8 @@ function MatchGame(props: MatchProps) {
     return 0
   })
   const [car, setCarState] = useState<CarId>(() => fixed ?? loadCar())
+  const carRef = useRef(car)
+  carRef.current = car
   // 출발 전에 차를 바꾸면 물리 성능·모델을 바꾸고 다음 hello로 상대가 안다
   const chooseCar = useCallback((id: CarId) => {
     const r = sessionRef.current
@@ -887,6 +980,7 @@ function MatchGame(props: MatchProps) {
   }, [])
   const { airKeys, airborneRef, press, release, padOn, controls } = useDrive(onExit, reset)
   useExitFullscreenOnUnmount(rootRef)
+  const { audio, sound, setSound } = useRaceAudio()
 
   useEffect(() => {
     let alive = true
@@ -937,8 +1031,15 @@ function MatchGame(props: MatchProps) {
         if (!airborne) airKeys.current.clear()
         airborneRef.current = airborne
         // 서버 시각까지 따라잡는다(대국은 프레임 상한 없음, 설계 §6.3)
-        r.mod.stepMatch(r.s, nowRef.current(), controls(airborne, touch))
+        const ctl = controls(airborne, touch)
+        r.mod.stepMatch(r.s, nowRef.current(), ctl)
         const view = r.mod.matchView(r.s)
+        // 소리: 내 차·아이템·상대 엔진(거리·방향). 옛 버전 판은 조용히
+        const finished = view.snap.finishTicks !== null
+        audio.current?.update(view.phase === 'version_mismatch' ? null : {
+          snap: view.snap, throttle: finished ? 0 : ctl.throttle, brake: finished ? 0 : ctl.brake, top: CARS[fixed ?? carRef.current].top,
+          items: view.items, opps: view.opponents,
+        })
         for (let i = 0; i < OPP_SLOTS; i++) {
           const o = view.opponents[i]
           if (!o) { scene?.setOpponent(i, null, view.alpha); continue }
@@ -1049,13 +1150,19 @@ function MatchGame(props: MatchProps) {
             </>
           )
         )}
-        {phase === 'ready' && !full && <FullscreenButton target={rootRef} />}
+        {phase === 'ready' && !full && (
+          <div className="dr-tools">
+            <SoundButton sound={sound} onChange={setSound} />
+            <FullscreenButton target={rootRef} inline />
+          </div>
+        )}
         <p className="dr-credit">{creditOf(car)}</p>
       </div>
       {full && phase === 'ready' && (
         <>
           <div className="dr-corner">
             <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
+            <SoundButton sound={sound} onChange={setSound} />
             <FullscreenButton target={rootRef} inline />
           </div>
           <TouchPad press={press} release={release} onReset={reset} item={mode === 'item'} />
