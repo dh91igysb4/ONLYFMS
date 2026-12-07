@@ -221,7 +221,7 @@ function stubStage({ width, height = 0, top = 0, innerH }: { width: number; heig
 
 const flush = () => act(async () => { await Promise.resolve() })
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
-const canvas = () => screen.getByLabelText('낚시터')
+const canvas = () => screen.getByLabelText('펨타듀 밸리')
 /** 행동(데스크톱 스페이스): 물가면 충전·던지기, 상점 문 앞이면 상점, 낚시 중이면 챔·감기 */
 const press = () => fireEvent.keyDown(window, { key: ' ', code: 'Space' })
 const release = () => fireEvent.keyUp(window, { key: ' ', code: 'Space' })
@@ -863,7 +863,7 @@ describe('fishing Game', () => {
     document.documentElement.style.overflow = ''
   })
 
-  test('Escape with a menu open keeps fullscreen; menus open inside the overlay', async () => {
+  test('Escape with a menu open closes the menu but keeps fullscreen; menus open inside the overlay', async () => {
     const { container } = await mount(makeView(), VENDING)
     const root = container.querySelector('.fish') as HTMLElement
     fireEvent.click(screen.getByRole('button', { name: '전체화면' }))
@@ -872,9 +872,11 @@ describe('fishing Game', () => {
     const shop = screen.getByRole('region', { name: '상점' })
     expect(root.contains(shop)).toBe(true)
     await advance(300)
+    // 첫 Esc는 창만 닫는다(전체화면은 그대로), 다음 Esc가 전체화면을 나간다
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(root).toHaveClass('fish-full')
-    fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+    expect(screen.queryByRole('region', { name: '상점' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '닫기' })).not.toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(root).not.toHaveClass('fish-full')
   })
@@ -1288,7 +1290,10 @@ describe('fishing Game: walking and interaction', () => {
   test('the bottom row has bag, dex, challenges, map, talk, emote and fullscreen but no shop; the bag says where to sell', async () => {
     const { container } = await mount()
     const menu = container.querySelector('.fish-bottom .fish-menu') as HTMLElement
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent)).toEqual(['가방', '도감', '과제', '지도', '말', '이모트', '전체화면'])
+    // 주 메뉴(가방·지도·과제·도감, 단축키 글자는 이름에서 빠진다) + 보조(말·이모트·전체화면)
+    expect(within(within(menu).getByRole('group', { name: '메뉴' })).getAllByRole('button').map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['E', 'M', 'G', 'Q'])
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent?.replace(/^[A-Z]/, ''))).toEqual(['가방', '지도', '과제', '도감', '말', '이모트', '전체화면'])
+    for (const name of ['가방', '지도', '과제', '도감']) expect(within(menu).getByRole('button', { name })).toBeInTheDocument()
     // 아래 줄 앞쪽은 도구 칸 넷. 물고기 칸 수는 가방 창의 물고기 탭에 있다
     const tools = within(container.querySelector('.fish-bottom') as HTMLElement).getByRole('group', { name: '도구' })
     expect(within(tools).getAllByRole('button')).toHaveLength(4)
@@ -2000,9 +2005,11 @@ describe('fishing Game: 지역 전환', () => {
 
   test('지역에 들어가면 지역 이름 알림이 1.5초 보인다', async () => {
     await walkToRiver()
-    expect(screen.getByText('마을 강')).toBeInTheDocument()
+    expect(screen.getByText('마을 강', { selector: '.fish-info' })).toBeInTheDocument()
     await advance(1600)
-    expect(screen.queryByText('마을 강')).not.toBeInTheDocument()
+    expect(screen.queryByText('마을 강', { selector: '.fish-info' })).not.toBeInTheDocument()
+    // 위 상태 줄의 지금 있는 곳은 알림이 사라져도 남는다
+    expect(screen.getByText('마을 강', { selector: '.fish-place' })).toBeInTheDocument()
   })
 
   test('저장된 {area:river}에서 시작하면 강 맵으로 시작한다', async () => {
@@ -2300,7 +2307,7 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     key('ArrowUp', false)
     await advance(400)
     expect(lastScene().map.id).toBe('cave')
-    expect(screen.getByText('동굴')).toBeInTheDocument()
+    expect(screen.getByText('동굴', { selector: '.fish-info' })).toBeInTheDocument()
   })
 
   test('마을 서쪽 끝 통나무 더미 → 갯벌 장화 · 30,000 G; 열면 알림, 왼쪽으로 걸어 나가면 갯벌 맵', async () => {
@@ -2438,7 +2445,7 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     expect(lastScene().player.pos).toEqual(tileCenter(entry.tx, entry.ty))
     expect(lastScene().player.facing).toBe(entry.facing)
     expect(savedPos()).toEqual({ area: 'island', pos: tileCenter(entry.tx, entry.ty), facing: entry.facing })
-    expect(screen.getByText('섬')).toBeInTheDocument()
+    expect(screen.getByText('섬', { selector: '.fish-info' })).toBeInTheDocument()
     unmount()
 
     await mount(view, AT_ISLAND_DOCK)
@@ -3681,7 +3688,7 @@ describe('내 섬 A단계 (내 섬 설계 §5)', () => {
     const arr = isleArrival('twin')
     expect(lastScene().map).toBe(isleMap('twin'))
     expect(lastScene().player.pos).toEqual(tileCenter(arr.tx, arr.ty))
-    expect(screen.getByText('mj의 섬')).toBeInTheDocument()
+    expect(screen.getByText('mj의 섬', { selector: '.fish-info' })).toBeInTheDocument()
     expect(roomGate.joins.at(-1)!.area).toBe('isle-000000000000000000000000000000bb')
     expect(localStorage.getItem(POS_KEY)).toBe(before)
     // 큰 지도: 섬에서는 내 자리를 마을 선착장 앞으로
@@ -3719,7 +3726,7 @@ describe('내 섬 A단계 (내 섬 설계 §5)', () => {
     const arr = isleArrival('crescent')
     expect(lastScene().map).toBe(isleMap('crescent'))
     expect(JSON.parse(localStorage.getItem(POS_KEY)!)).toEqual({ area: 'isle', pos: tileCenter(arr.tx, arr.ty), facing: arr.facing })
-    expect(screen.getByText('내 섬')).toBeInTheDocument()
+    expect(screen.getByText('내 섬', { selector: '.fish-info' })).toBeInTheDocument()
     await advance(50)
     expect(roomGate.joins.at(-1)!.area).toBe('isle-u1')
   })

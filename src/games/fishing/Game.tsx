@@ -198,6 +198,10 @@ const HOTKEYS: Record<string, 'map' | 'bag' | 'dex' | 'challenges' | 'chat' | 'e
   KeyM: 'map', KeyE: 'bag', KeyQ: 'dex', KeyG: 'challenges', KeyT: 'chat', KeyY: 'emote',
 }
 const HOTKEY_LABEL = { map: 'M', bag: 'E', dex: 'Q', challenges: 'G', chat: 'T', emote: 'Y' } as const
+/** 아래 주 메뉴 순서: 자주 여는 것부터(가방·지도), 과제, 도감 */
+const MAIN_MENUS = ['bag', 'map', 'challenges', 'dex'] as const
+/** 할 일이 없을 때 행동 단추 이름: 든 도구의 일 */
+const IDLE_ACTION: Record<HeldTool, '낚시' | '베기' | '캐기' | '파기'> = { rod: '낚시', axe: '베기', pick: '캐기', shovel: '파기' }
 /** 메뉴 창(.fish-panel) 좌우 안쪽 여백(css px). 큰 지도 배율 계산용 */
 const PANEL_PAD = 12
 type Outcome =
@@ -1929,8 +1933,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (menuRef.current !== 'map' && (!viewRef.current || rt.trans)) return
     toggleMenu('map')
   }
-  const closeMap = () => {
-    if (menuRef.current === 'map') closeMenu()
+  /** 열린 창 닫기(Esc). 어느 창이든 같은 길로 닫는다 */
+  const closePanel = () => {
+    if (menuRef.current) closeMenu()
   }
   /** 단축키: 가방·도감·과제는 열고 닫기, 말은 열고 입력칸에 초점, 이모트는 열고 닫기 */
   const hotkey = (k: 'bag' | 'dex' | 'challenges' | 'chat' | 'emote') => {
@@ -1941,8 +1946,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     } else if (k === 'emote') setEmoteOpen((o) => !o)
     else toggleMenu(k)
   }
-  const handlers = useRef({ press, release, frame, toggleMap, closeMap, hotkey, pickTool })
-  handlers.current = { press, release, frame, toggleMap, closeMap, hotkey, pickTool }
+  const handlers = useRef({ press, release, frame, toggleMap, closePanel, hotkey, pickTool })
+  handlers.current = { press, release, frame, toggleMap, closePanel, hotkey, pickTool }
 
   // ------------------------------------------------------------ 효과
   useEffect(() => {
@@ -2150,13 +2155,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }, [rt])
 
   // M 키 = 큰 지도 열고 닫기(e.code라 한글 입력 상태에서도). 입력칸·낚시 중·다른 창이 열려 있으면 무시한다.
-  // Esc = 열린 지도 닫기. 캡처 단계에서 받아 멈추므로 전체화면 나가기 등 다른 Esc 처리로 새지 않는다.
+  // Esc = 열린 창(지도·가방·상점 등 모든 창) 닫기. 캡처 단계에서 받아 멈추므로 전체화면 나가기 등 다른 Esc 처리로 새지 않는다.
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || menuRef.current !== 'map') return
+      if (e.key !== 'Escape' || !menuRef.current) return
       e.preventDefault()
       e.stopImmediatePropagation()
-      handlers.current.closeMap()
+      handlers.current.closePanel()
     }
     window.addEventListener('keydown', esc, true)
     return () => window.removeEventListener('keydown', esc, true)
@@ -2573,7 +2578,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       : atShop ? { label: '상점', enabled: true }
         : placeAction ? { label: placeAction, enabled: true }
           : here?.kind === 'fish' ? { label: '낚시', enabled: true }
-            : { label: '낚시', enabled: false }
+            : { label: IDLE_ACTION[held], enabled: false }
   // 대기 중 안내 줄은 앞에 할 수 있는 일이 있을 때만(데스크톱). 걷기 안내는 띄우지 않는다
   const idleHint = touch || !action.enabled ? undefined : `스페이스로 ${action.label}`
   const hint = menu || (fullscreen && notices) ? null : phase === 'idle' ? idleHint : HINTS[phase]
@@ -2583,10 +2588,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구', vault: '마을 금고',
   }
   const panelTitle = menu ? PANEL_TITLES[menu] : ''
+  const placeNow = placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'farm' ? rt.owner ?? userId : null, rt.floor)
+  const placeLabel = placeName(placeNow, { selfId: userId, players: islePlayers }) ?? areaNameOf(rt.map.id as AreaId)
 
   return (
     <section className={fullscreen ? 'fish fish-full' : 'fish'} ref={rootRef} tabIndex={-1}>
       <div className="fish-top">
+        <strong className="fish-place" aria-label={`지금 있는 곳 ${placeLabel}`}>{placeLabel}</strong>
         <strong className="fish-gold">{gold(view.gold)}</strong>
       </div>
 
@@ -2595,7 +2603,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           <canvas
             ref={canvasRef}
             className="fish-canvas"
-            aria-label="낚시터"
+            aria-label="펨타듀 밸리"
             width={fit.w}
             height={fit.h}
             style={{ width: fit.w * fit.scale, height: fit.h * fit.scale }}
@@ -2666,13 +2674,15 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           {menu && (
             <div
               className="fish-panel"
+              role="dialog"
+              aria-labelledby="fish-panel-title"
               onPointerDownCapture={guardPanel}
               onPointerUpCapture={guardPanel}
               onClickCapture={guardPanel}
             >
               <div className="fish-panel-head">
-                <h3 className="fish-panel-title">{panelTitle}</h3>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={closeMenu}>
+                <h3 className="fish-panel-title" id="fish-panel-title">{panelTitle}</h3>
+                <button type="button" className="btn btn-ghost btn-sm" title={touch ? undefined : '단축키 Esc'} aria-keyshortcuts="Escape" onClick={closeMenu}>
                   닫기
                 </button>
               </div>
@@ -2833,7 +2843,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   onLayers={setMapLayers}
                   online={onlinePeers}
                   names={{ selfId: userId, players: islePlayers }}
-                  place={placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'farm' ? rt.owner ?? userId : null, rt.floor)}
+                  place={placeNow}
                 />
               )}
               {menu === 'teleport' && (
@@ -2898,68 +2908,73 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           />
         </div>
         <div className="fish-menu">
-          {(['bag', 'dex', 'challenges', 'map'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              className={`btn btn-sm ${menu === m ? 'btn-primary' : 'btn-ghost'}`}
-              aria-pressed={menu === m}
-              disabled={menuLocked}
-              title={`단축키 ${HOTKEY_LABEL[m]}`}
-              aria-keyshortcuts={HOTKEY_LABEL[m]}
-              onClick={() => (m === 'map' ? toggleMap() : toggleMenu(m))}
-            >
-              {MENU_LABELS[m]}
-            </button>
-          ))}
-          <button
-            type="button"
-            className={`btn btn-sm ${chatOpen ? 'btn-primary' : 'btn-ghost'}`}
-            aria-pressed={chatOpen}
-            aria-expanded={chatOpen}
-            title="단축키 T"
-            aria-keyshortcuts="T"
-            onClick={() => {
-              setChatOpen((o) => !o)
-              setChatHint(null)
-            }}
-          >
-            말
-          </button>
-          {onOwnIsle && (
+          <div className="fish-menu-main" role="group" aria-label="메뉴">
+            {MAIN_MENUS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`btn btn-sm ${menu === m ? 'btn-primary' : 'btn-ghost'}`}
+                aria-pressed={menu === m}
+                disabled={menuLocked}
+                title={`단축키 ${HOTKEY_LABEL[m]}`}
+                aria-keyshortcuts={HOTKEY_LABEL[m]}
+                onClick={() => (m === 'map' ? toggleMap() : toggleMenu(m))}
+              >
+                <span className="fish-menu-key" aria-hidden="true">{HOTKEY_LABEL[m]}</span>
+                {MENU_LABELS[m]}
+              </button>
+            ))}
+          </div>
+          <div className="fish-menu-sub" role="group" aria-label="소통·화면">
             <button
               type="button"
-              className={`btn btn-sm ${decoMode ? 'btn-primary' : 'btn-ghost'}`}
-              aria-pressed={decoMode}
+              className={`btn btn-sm ${chatOpen ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={chatOpen}
+              aria-expanded={chatOpen}
+              title="단축키 T"
+              aria-keyshortcuts="T"
               onClick={() => {
-                decoModeRef.current = !decoModeRef.current
-                setDecoMode(decoModeRef.current)
-                focusGame()
+                setChatOpen((o) => !o)
+                setChatHint(null)
               }}
             >
-              꾸미기
+              말
             </button>
-          )}
-          <button
-            type="button"
-            className={`btn btn-sm ${emoteOpen ? 'btn-primary' : 'btn-ghost'}`}
-            aria-pressed={emoteOpen}
-            aria-expanded={emoteOpen}
-            title="단축키 Y"
-            aria-keyshortcuts="Y"
-            onClick={() => setEmoteOpen((o) => !o)}
-          >
-            이모트
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${fullscreen ? 'btn-primary' : 'btn-ghost'}`}
-            aria-pressed={fullscreen}
-            disabled={phase === 'fighting'}
-            onClick={toggleFullscreen}
-          >
-            {fullscreen ? '나가기' : '전체화면'}
-          </button>
+            {onOwnIsle && (
+              <button
+                type="button"
+                className={`btn btn-sm ${decoMode ? 'btn-primary' : 'btn-ghost'}`}
+                aria-pressed={decoMode}
+                onClick={() => {
+                  decoModeRef.current = !decoModeRef.current
+                  setDecoMode(decoModeRef.current)
+                  focusGame()
+                }}
+              >
+                꾸미기
+              </button>
+            )}
+            <button
+              type="button"
+              className={`btn btn-sm ${emoteOpen ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={emoteOpen}
+              aria-expanded={emoteOpen}
+              title="단축키 Y"
+              aria-keyshortcuts="Y"
+              onClick={() => setEmoteOpen((o) => !o)}
+            >
+              이모트
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${fullscreen ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={fullscreen}
+              disabled={phase === 'fighting'}
+              onClick={toggleFullscreen}
+            >
+              {fullscreen ? '나가기' : '전체화면'}
+            </button>
+          </div>
         </div>
       </div>
     </section>

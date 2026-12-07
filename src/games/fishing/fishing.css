@@ -1,6 +1,7 @@
-/* 낚시 화면. 캔버스 밖(메뉴) 색은 theme.css 토큰만 쓴다. 캔버스 안은 scene.ts의 자체 팔레트이고,
-   캔버스 위에 겹치는 게임 안 글상자(안내 줄·알림·잡은 결과·이름표·말풍선·터치 행동 버튼)는 아래 --px-* 팔레트(어두운 나무 상자·밝은 글자·검은 글자 테두리)와
-   픽셀 글꼴 갈무리(fonts/, SIL OFL 1.1)를 쓴다(CLAUDE.md 색 예외). */
+/* 펨타듀 밸리 화면. 캔버스 안은 scene.ts의 자체 팔레트이고,
+   캔버스 위에 겹치는 게임 안 글상자(안내 줄·알림·잡은 결과·이름표·말풍선·터치 행동 버튼)와 게임 창(.fish-panel)·위 상태 줄·아래 메뉴 줄은
+   아래 --px-* 팔레트(어두운 나무 상자·밝은 글자·검은 글자 테두리)와 픽셀 글꼴 갈무리(fonts/, SIL OFL 1.1)를 쓴다(CLAUDE.md 색 예외).
+   창·메뉴 줄 안에서는 theme.css 토큰 이름을 --px-* 값으로 다시 묶어(맨 아래 "밸리 UI") 안쪽 화면이 토큰만 써도 나무 상자 색이 된다. */
 @font-face { font-family: 'Galmuri14'; src: url('./fonts/Galmuri14.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'Galmuri11'; src: url('./fonts/Galmuri11.woff2') format('woff2'); font-display: swap; }
 .fish {
@@ -8,6 +9,8 @@
   /* 어두운 나무 상자 + 밝은 글자 + 검은 글자 테두리(사용자 결정 2026-11-28) */
   --px-paper: #4a2e1a; --px-paper-hi: #6e4a2c; --px-paper-lo: #2e1c10; --px-ink: #fff3d0; --px-wood: #1a0f08; --px-wood-mid: #7a4b28;
   --px-gold: #ffd36a; --px-red: #ff9a7a; --px-green: #a8e07a; --px-outline: #1a0f08;
+  /* 밸리 UI: 흐린 글자·나무 단추 위·아래 빛, 희귀 등급 파랑 */
+  --px-muted: #dcc49c; --px-btn-hi: #9a6638; --px-btn-lo: #5a3519; --px-blue: #9cc8f0;
   /* 1px 겹쳐 찍어 굵히고(갈무리14에는 굵은 글꼴이 없다) 둘레 8방향에 검은 테두리 */
   --px-text: 1px 0 0 currentColor, -1px 0 0 var(--px-outline), 2px 0 0 var(--px-outline), 0 -1px 0 var(--px-outline), 1px -1px 0 var(--px-outline),
     0 1px 0 var(--px-outline), 1px 1px 0 var(--px-outline), -1px -1px 0 var(--px-outline), 2px 1px 0 var(--px-outline), -1px 1px 0 var(--px-outline), 2px -1px 0 var(--px-outline);
@@ -614,3 +617,163 @@
 /* 마을 금고 창(등대 앞) */
 .fish-vault p { margin: 0; }
 .fish-vault .input { width: 9em; min-width: 0; flex: 0 1 auto; }
+
+/* ==== 밸리 UI(2026-12-08): 창·위 상태 줄·아래 메뉴 줄을 캔버스 글상자와 같은 나무 상자로 ====
+   안쪽 화면(상점·농장·폐광 창 등)은 토큰만 쓰므로, 여기서 토큰 이름을 --px-* 값으로 다시 묶는다. */
+.fish-panel,
+.fish-top,
+.fish-bottom {
+  --bg: var(--px-paper-lo);
+  --panel: var(--px-paper-lo);
+  --ink: var(--px-ink);
+  --muted: var(--px-muted);
+  --edge: var(--px-wood-mid);
+  --line: var(--px-wood-mid);
+  --fm-line: var(--px-wood-mid);
+  --fm-me: var(--px-paper-hi);
+  --accent-strong: var(--px-gold);
+  --accent-edge: var(--px-gold);
+  --lime: var(--px-gold);
+  --on-accent: var(--px-wood);
+  --win-text: var(--px-green);
+  --lose-text: var(--px-red);
+  --warn-text: var(--px-red);
+  --live-bg: var(--px-green);
+  --on-live: var(--px-wood);
+  --sky: var(--px-blue);
+  color: var(--px-ink);
+}
+
+/* 창: 캔버스를 덮는 두꺼운 나무 틀(검은 테두리 + 위 밝은 빛·아래 그림자), 머리글은 늘 위에 붙어 닫기를 놓치지 않는다 */
+.fish-panel {
+  background: var(--px-paper);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 3px var(--px-wood), inset 0 5px 0 3px var(--px-paper-hi), inset 0 -5px 0 3px var(--px-paper-lo);
+  padding-top: 0;
+  outline: none;
+}
+.fish-panel-head {
+  position: sticky; top: 0; z-index: 2;
+  margin: 0 -12px; padding: 12px 12px 8px;
+  background: var(--px-paper);
+  border-bottom: 2px solid var(--px-wood);
+  box-shadow: 0 1px 0 var(--px-paper-hi);
+}
+.fish-panel-title { display: flex; align-items: center; gap: 8px; font-family: var(--px-font); font-weight: 400; font-size: 20px; line-height: 22px; letter-spacing: 1px; text-shadow: var(--px-text); color: var(--px-gold); }
+.fish-panel-title::before { content: ''; width: 8px; height: 8px; background: var(--px-gold); box-shadow: 0 0 0 2px var(--px-wood); flex: none; }
+.fish-panel-sub { font-family: var(--px-font-small); font-weight: 400; letter-spacing: 0.5px; color: var(--px-gold); }
+.fish-panel h3, .fish-panel h4 { font-weight: 600; }
+
+/* 단추: 나무 판(계단 모서리). 주 단추는 금빛 판, 나머지는 밝은 나무 판 */
+.fish-panel .btn,
+.fish-bottom .btn,
+.fish-top .btn {
+  border-radius: 0;
+  clip-path: var(--px-notch-2);
+  font-family: var(--px-font-small);
+  font-weight: 400;
+  letter-spacing: 0.5px;
+}
+.fish-panel .btn-ghost,
+.fish-bottom .btn-ghost {
+  background: var(--px-wood-mid);
+  color: var(--px-ink);
+  border: 2px solid var(--px-wood);
+  box-shadow: inset 0 2px 0 var(--px-btn-hi), inset 0 -2px 0 var(--px-btn-lo);
+}
+.fish-panel .btn-primary,
+.fish-bottom .btn-primary {
+  border: 2px solid var(--px-wood);
+  box-shadow: inset 0 2px 0 #fff0b8, inset 0 -2px 0 #c99a3a;
+}
+.fish-panel .btn:not(:disabled):active,
+.fish-bottom .btn:not(:disabled):active { transform: translateY(1px); }
+.fish-panel .btn:focus-visible,
+.fish-bottom .btn:focus-visible,
+.fish-tool:focus-visible,
+.fish-dex-tab:focus-visible { outline: 2px solid var(--px-gold); outline-offset: 1px; }
+.fish-panel .btn:disabled,
+.fish-bottom .btn:disabled { opacity: 0.45; }
+
+/* 탭: 나무 책갈피. 고른 탭은 금빛 */
+.fish-panel .fish-dex-tab,
+.fish-panel .fish-map-chip {
+  border-radius: 0;
+  clip-path: var(--px-notch-2);
+  background: var(--px-paper-lo);
+  box-shadow: inset 0 0 0 2px var(--px-wood);
+  color: var(--px-ink);
+  font-family: var(--px-font-small);
+}
+.fish-panel .fish-dex-tab-on,
+.fish-panel .fish-map-chip-on { background: var(--px-gold); color: var(--px-wood); box-shadow: inset 0 0 0 2px var(--px-wood); }
+
+/* 창 안 목록 칸·카드: 짙은 홈 */
+.fish-panel .card { border-radius: 0; background: var(--px-paper-lo); box-shadow: inset 0 0 0 2px var(--px-wood); }
+.fish-panel .input,
+.fish-panel select { border-radius: 0; border: 2px solid var(--px-wood); background: var(--px-paper-lo); color: var(--px-ink); }
+.fish-panel .notice { border-radius: 0; background: var(--px-paper-lo); box-shadow: inset 0 0 0 2px var(--px-wood); color: var(--px-red); }
+.fish-panel::-webkit-scrollbar { width: 10px; }
+.fish-panel::-webkit-scrollbar-thumb { background: var(--px-wood-mid); border: 2px solid var(--px-paper); }
+.fish-panel { scrollbar-color: var(--px-wood-mid) var(--px-paper); }
+
+/* 위 상태 줄: 지금 있는 곳(왼쪽) + JWD(오른쪽) 나무 명패 */
+.fish-top { justify-content: space-between; gap: 8px; }
+.fish-place,
+.fish-gold {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 4px 12px;
+  border: 3px solid var(--px-wood);
+  clip-path: var(--px-notch);
+  background: var(--px-paper);
+  box-shadow: inset 0 2px 0 var(--px-paper-hi), inset 0 -2px 0 var(--px-paper-lo);
+  font-family: var(--px-font);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 22px;
+  letter-spacing: 1px;
+  text-shadow: var(--px-text);
+}
+.fish-place { color: var(--px-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fish-gold { color: var(--px-gold); }
+
+/* 아래 메뉴 줄: 나무 선반 위에 도구 칸 · 주 메뉴(가방·지도·과제·도감) · 보조(말·이모트·꾸미기·전체화면) */
+.fish-bottom {
+  padding: 6px;
+  border: 3px solid var(--px-wood);
+  clip-path: var(--px-notch);
+  background: var(--px-paper);
+  box-shadow: inset 0 2px 0 var(--px-paper-hi), inset 0 -2px 0 var(--px-paper-lo);
+}
+.fish-bottom > .fish-chat,
+.fish-bottom > .fish-emotes { flex-basis: 100%; }
+.fish-menu { align-items: center; }
+.fish-menu-main,
+.fish-menu-sub { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.fish-menu-sub { padding-left: 6px; border-left: 2px solid var(--px-wood); box-shadow: -1px 0 0 var(--px-paper-hi); }
+.fish-menu-main .btn { position: relative; min-width: 60px; padding: 0 10px 0 18px; }
+.fish-menu-key { position: absolute; top: 3px; left: 5px; font-size: 9px; line-height: 1; color: var(--px-muted); text-shadow: none; }
+.fish-menu .btn-primary .fish-menu-key { color: var(--px-wood); }
+.fish-hands .fish-floor { color: var(--px-gold); font-family: var(--px-font-small); font-weight: 400; text-shadow: var(--px-text); }
+
+/* 도구 칸: 나무 칸, 든 도구는 금빛 테두리 */
+.fish-tool {
+  border: 2px solid var(--px-wood);
+  border-radius: 0;
+  clip-path: var(--px-notch-2);
+  background: var(--px-paper-lo);
+  color: var(--px-ink);
+}
+.fish-tool.on { border-color: var(--px-gold); box-shadow: inset 0 0 0 1px var(--px-gold); background: var(--px-paper-hi); }
+.fish-tool-name { font-family: var(--px-font-small); }
+
+/* 터치 기기에서는 단축키 글자를 숨긴다 */
+@media (pointer: coarse) {
+  .fish-menu-key, .fish-tool-key { display: none; }
+  .fish-menu-main .btn { padding: 0 8px; }
+}
+@media (max-width: 600px) {
+  .fish-bottom { padding: 4px; }
+  .fish-menu-main, .fish-menu-sub { display: contents; }
+  .fish-menu-main .btn { min-width: 0; }
+}
