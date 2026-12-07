@@ -98,3 +98,37 @@
 .nr-result-reason { margin: 0; font-size: 16px; color: var(--muted); }
 
 .nr-error { margin: 0; color: var(--lose-text); font-size: 14px; }
+
+/* 전체화면: 화면을 덮는 고정 덮개. 보이는 범위가 달라지지 않게 9:14 비율은 그대로 두고 남는 곳은 배경으로 채운다. */
+.nr-full {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--bg);
+}
+.nr-full .nr-stage {
+  width: min(100%, calc(100vh * 9 / 14));
+  width: min(100%, calc(100dvh * 9 / 14));
+  border-radius: 0;
+}
+.nr-full .nr-error { text-align: center; }
+
+/* 오른쪽 아래: 왼쪽 위는 일시정지, 오른쪽 위는 캔버스의 보석 수. */
+.nr-fs {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
