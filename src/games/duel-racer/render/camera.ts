@@ -55,3 +55,30 @@ function normXZ(x: number, z: number): { x: number; z: number } {
   const l = Math.hypot(x, z)
   return l < 1e-6 ? { x: 0, z: 1 } : { x: x / l, z: z / l }
 }
+
+// ---- 부딪힘 흔들림(2026-12-08): 상대 차와 부딪히면 카메라만 잠깐 흔든다(차·물리는 그대로).
+// 흔들림 = 트라우마², 트라우마는 초당 SHAKE_DECAY씩 준다. 매 프레임 난수가 아니라 서로 다른 빠르기의 사인 합이라 부드럽다.
+export const SHAKE_DECAY = 2
+/** 트라우마 1일 때 카메라 옆·위 흔들림(m)과 기울기(rad) */
+export const SHAKE_MAX = { x: 0.16, y: 0.1, roll: 0.03 }
+/** 이 속도 변화(m/s)면 트라우마 SHAKE_HARD_TRAUMA(중간 세기). 더 약하면 비례해 작다 */
+export const SHAKE_HARD_DV = 8
+export const SHAKE_HARD_TRAUMA = 0.5
+
+/** 부딪힌 세기(m/s) → 더할 트라우마(0..SHAKE_HARD_TRAUMA) */
+export function bumpTrauma(dv: number): number {
+  return Math.max(0, Math.min(1, dv / SHAKE_HARD_DV)) * SHAKE_HARD_TRAUMA
+}
+
+/** 트라우마를 dt초만큼 줄인다 */
+export function decayTrauma(trauma: number, dt: number): number {
+  return Math.max(0, trauma - SHAKE_DECAY * dt)
+}
+
+/** 지금 트라우마와 시각(초)의 카메라 흔들림(카메라 기준 옆·위, 기울기). 트라우마 0이면 모두 0 */
+export function shakeOffset(trauma: number, time: number): { x: number; y: number; roll: number } {
+  if (trauma <= 0) return { x: 0, y: 0, roll: 0 }
+  const k = trauma * trauma
+  const u = time * 30
+  return { x: SHAKE_MAX.x * k * Math.sin(u * 1.7), y: SHAKE_MAX.y * k * Math.sin(u * 2.3 + 1), roll: SHAKE_MAX.roll * k * Math.sin(u * 1.1 + 2) }
+}

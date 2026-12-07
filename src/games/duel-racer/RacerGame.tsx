@@ -988,6 +988,8 @@ function MatchGame(props: MatchProps) {
     let scene: Scene3D | null = null
     let lastHud = -Infinity
     const lastOppCar: (string | null)[] = []
+    let lastBump = 0
+    const reduceMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     let cleanupResize = () => {}
     ;(async () => {
       try {
@@ -1040,6 +1042,11 @@ function MatchGame(props: MatchProps) {
           snap: view.snap, throttle: finished ? 0 : ctl.throttle, brake: finished ? 0 : ctl.brake, top: CARS[fixed ?? carRef.current].top,
           items: view.items, opps: view.opponents,
         })
+        // 상대 차와 새로 부딪혔으면 카메라를 잠깐 흔든다(움직임 줄이기 설정이면 흔들지 않는다)
+        if (view.bump.n !== lastBump) {
+          lastBump = view.bump.n
+          if (!reduceMotion) scene?.bump(view.bump.dv)
+        }
         for (let i = 0; i < OPP_SLOTS; i++) {
           const o = view.opponents[i]
           if (!o) { scene?.setOpponent(i, null, view.alpha); continue }
