@@ -1783,7 +1783,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const res = await act<{ floor: number }>({ type: 'mineEnter', floor: to })
       const h = res.view.mine?.here
       if (!alive.current || !h || rt.trans) return
-      if (menuRef.current === 'mineFloor') closeMenu()
+      // 창을 닫았으면 옮기지 않는다(그사이 걸어 나갔을 수 있다). 입구 밖에서는 새 층이 "이어 하기"로 남는다.
+      // 폐광 안(엘리베이터)에서는 머물던 층이 서버에서 사라졌으니 syncMine이 새 층으로 맞춘다
+      if (menuRef.current !== 'mineFloor') {
+        syncMine(res.view)
+        return
+      }
+      closeMenu()
       goFloor(h)
     } catch (e) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })

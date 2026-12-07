@@ -169,6 +169,30 @@ describe('입장·나가기', () => {
     expect(screen.getByText('폐광 1층', { selector: '.fish-floor' })).toBeInTheDocument()
   })
 
+  test('층을 고른 뒤 응답 전에 창을 닫고 걸어 나가면 응답이 와도 옮기지 않는다(입구 창은 이어 하기로 남는다)', async () => {
+    await mount(makeView())
+    tap()
+    await advance(320)
+    let resolve: (r: Res) => void = () => {}
+    route({ mineEnter: () => new Promise<Res>((r) => { resolve = r }) })
+    fireEvent.click(screen.getByRole('button', { name: '1층' }))
+    await flush()
+    expect(calls('mineEnter')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+    await flush()
+    key('ArrowLeft', true)
+    await advance(400)
+    key('ArrowLeft', false)
+    await advance(20)
+    const walked = tileOf(lastScene().player.pos)
+    expect(walked).not.toEqual({ tx: MINE_DOOR_FRONT.tx, ty: MINE_DOOR_FRONT.ty })
+    resolve({ view: makeView({ here: fv() }), result: { floor: 1 }, server_now: Date.now() })
+    await flush()
+    await advance(400)
+    expect(lastScene().map.id).toBe('cave')
+    expect(tileOf(lastScene().player.pos)).toEqual(walked)
+  })
+
   test('체력 막대는 폐광 맵에서만 보인다', async () => {
     const view = makeView()
     await mount(view)
