@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { quatYPR } from '../physics/world.ts'
-import { CAM_BACK, CAM_UP, FOV_FAST, FOV_SLOW, chaseCamera, type CamPose } from './camera.ts'
+import {
+  CAM_BACK, CAM_UP, FOV_FAST, FOV_SLOW, SHAKE_DECAY, SHAKE_HARD_DV, SHAKE_HARD_TRAUMA, SHAKE_MAX, bumpTrauma, chaseCamera, decayTrauma, shakeOffset, type CamPose,
+} from './camera.ts'
 
 const car = (yaw: number, roll = 0, speed = 0) => ({
   pos: { x: 10, y: 1, z: 20 },
@@ -60,4 +62,18 @@ test('while drifting (nose turned in), the camera follows the travel direction, 
   // 카메라가 차 뒤(진행 반대쪽)에서 옆으로 크게 돌지 않는다: 머리를 따라가면 x ≈ +CAM_BACK·sin(0.35) ≈ 1.5
   // 진행 방향을 driftTune.camFollow(기본 0.6)만큼 따르므로 머리만 따라갈 때의 절반 아래
   expect(Math.abs(p!.pos.x)).toBeLessThan(CAM_BACK * Math.sin(0.35) * 0.5)
+})
+
+test('bump shake: trauma scales with hit strength, decays to exactly 0 within 1/SHAKE_DECAY s, and rest offset is 0', () => {
+  expect(bumpTrauma(0)).toBe(0)
+  expect(bumpTrauma(SHAKE_HARD_DV / 2)).toBeCloseTo(SHAKE_HARD_TRAUMA / 2)
+  expect(bumpTrauma(100)).toBe(SHAKE_HARD_TRAUMA)
+  let t = 1
+  for (let i = 0; i <= Math.ceil(60 / SHAKE_DECAY); i++) t = decayTrauma(t, 1 / 60) // 부동소수 오차로 한 프레임 여유
+  expect(t).toBe(0)
+  expect(shakeOffset(0, 1.234)).toEqual({ x: 0, y: 0, roll: 0 })
+  // 한 번 세게 부딪혀도 흔들림은 작다(트라우마²)
+  const o = shakeOffset(SHAKE_HARD_TRAUMA, 0.37)
+  expect(Math.abs(o.x)).toBeLessThanOrEqual(SHAKE_MAX.x * 0.25 + 1e-9)
+  expect(Math.abs(o.roll)).toBeLessThanOrEqual(SHAKE_MAX.roll * 0.25 + 1e-9)
 })

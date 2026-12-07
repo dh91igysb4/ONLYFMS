@@ -143,6 +143,8 @@ export type MatchSession = {
   events: { data: ArrayBuffer; left: number; next: number }[]
   /** 직전 틱에 복귀해 묶여 있었는지(복귀 순간을 찾는다) */
   wasHeld: boolean
+  /** 상대 차와 새로 부딪힌 횟수와 마지막 세기(m/s, 화면 흔들림용) */
+  bump: { n: number; dv: number }
   /** 로봇고양이 레일: 코스 거리, 올라탈 때 어긋남, 올라탄 틱 */
   rail: { d: number; off: Vec3; at: number } | null
   /** 슬립스트림 게이지 0..1, 마지막으로 터진 틱 */
@@ -185,7 +187,7 @@ export function createMatch(R: Rapier, opts: MatchOpts): MatchSession {
   }
   const s: MatchSession = {
     race, peers, opts, version: opts.version ?? logic.version, unsub: () => {}, lastLateHello: -Infinity,
-    myFinish: undefined, doneAt: null, reported: false, mismatch: false, stale: false, lastSlot: -1, lastUrgent: -Infinity, alpha: 0,
+    myFinish: undefined, doneAt: null, reported: false, mismatch: false, stale: false, lastSlot: -1, lastUrgent: -Infinity, alpha: 0, bump: { n: 0, dv: 0 },
     items: opts.mode === 'item' ? createItems({ seed: opts.seed ?? 0, seat: opts.mySeat, course: race.course }) : null,
     events: [], wasHeld: false, rail: null, slip: 0, slipAt: -Infinity, warn: null, now: 0, lastPing: -Infinity, pings: new Map(),
   }
@@ -312,7 +314,10 @@ export function stepMatch(s: MatchSession, serverNow: number, controls: Controls
       const c = s.items ? stepItemTick(s, controls, origin) : controls
       advance(race, TICK_MS, c)
       if (s.items) rideRail(s)
-      for (const p of s.peers.values()) resolveContact(p.opp, race.car, race.elapsed)
+      for (const p of s.peers.values()) {
+        resolveContact(p.opp, race.car, race.elapsed)
+        if (p.opp.impact > 0) s.bump = { n: s.bump.n + 1, dv: p.opp.impact }
+      }
       if (race.finishTicks !== null) finishRace(s, race.finishTicks, origin + race.elapsed * TICK_MS)
     }
     if (race.elapsed >= LIMIT_TICKS && race.finishTicks === null) finishRace(s, null, serverNow)
@@ -530,6 +535,8 @@ export type MatchView = {
   draft: number
   /** 아이템전 그림(스피드전이면 null) */
   items: ItemsView | null
+  /** 상대 차와 새로 부딪힌 횟수(바뀌면 화면이 흔든다)와 마지막 세기(m/s) */
+  bump: { n: number; dv: number }
 }
 
 /** 아이템전 화면: 칸, 룰렛, 기어, 내 상태, 상자·물체 자리 */
@@ -591,7 +598,7 @@ export function matchView(s: MatchSession): MatchView {
   else phase = 'racing'
   const opponents = [...s.peers.values()].map((p) => ({ seat: p.seat, view: p.view, progress: progressOf(s, p), car: p.car, paint: p.paint, finish: p.finish }))
   const heard = [...s.peers.values()].some((p) => p.heard)
-  return { phase, stale: s.stale, snap, opponents, rank: rankOf(s, snap, opponents), field: s.opts.seats, heard, myFinish: s.myFinish, alpha: s.alpha, draft: s.race.car.draft, items: itemsView(s) }
+  return { phase, stale: s.stale, snap, opponents, rank: rankOf(s, snap, opponents), field: s.opts.seats, heard, myFinish: s.myFinish, alpha: s.alpha, draft: s.race.car.draft, items: itemsView(s), bump: s.bump }
 }
 
 function progressOf(s: MatchSession, p: Peer): number | null {

@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from 'vitest'
-import { CAR_HALF, GHOST_EXTRAP_MAX_MS, GHOST_LEAD_MAX_MS, GHOST_MARGIN, HIT_MAX_DV, TICK_HZ } from '../constants.ts'
+import { CAR_HALF, GHOST_EXTRAP_MAX_MS, GHOST_LEAD_MAX_MS, GHOST_MARGIN, HIT_MAX_DV, HIT_MAX_YAW, TICK_HZ } from '../constants.ts'
 import { flatCourse } from '../course/testCourses.ts'
 import type { StatePacket } from '../net/codec.ts'
 import { advance, COUNTDOWN_TICKS, createRace, type Race } from '../race.ts'
@@ -180,4 +180,67 @@ test('no launches: a ghost well above me (in the air) does not push me', () => {
   const me = carState(race.car)
   receiveState(opp, pkt(50, { x: me.pos.x, y: me.pos.y + 1.4, z: me.pos.z - 3 }, { x: 0, y: 0, z: 30 }), 50)
   expect(stepWith(race, opp, 50)).toBe('none')
+})
+
+test('natural (2026-12-08): a side hit from a ghost half a car ahead pushes me straight sideways, not backwards', () => {
+  const { race, opp } = setup()
+  const me = carState(race.car)
+  // 옆 차가 반 대 앞에서 옆으로 들이받는다. 중심끼리 방향이면 뒤로도 밀렸다
+  receiveState(opp, pkt(50, { x: me.pos.x - 2.2, y: me.pos.y, z: me.pos.z + 2.5 }, { x: 8, y: 0, z: 0 }), 50)
+  expect(stepWith(race, opp, 50)).toBe('hit')
+  const v = carState(race.car).vel
+  expect(v.x).toBeGreaterThan(3)
+  expect(Math.abs(v.z)).toBeLessThan(0.5)
+})
+
+test('natural: a faster car scraping past my side drags me forward a little (friction), much less than half the speed gap', () => {
+  const { race, opp } = setup()
+  const me = carState(race.car)
+  receiveState(opp, pkt(50, { x: me.pos.x - 2.3, y: me.pos.y, z: me.pos.z }, { x: 3, y: 0, z: 20 }), 50)
+  expect(stepWith(race, opp, 50)).toBe('hit')
+  const v = carState(race.car).vel
+  expect(v.x).toBeGreaterThan(1)
+  expect(v.z).toBeGreaterThan(0.3)
+  expect(v.z).toBeLessThan(3)
+})
+
+test('natural: a rear-corner hit turns me slightly (capped), a square rear hit does not', () => {
+  const run = (dx: number) => {
+    const { race, opp } = setup()
+    const me = carState(race.car)
+    receiveState(opp, pkt(50, { x: me.pos.x + dx, y: me.pos.y, z: me.pos.z - 4.4 }, { x: 0, y: 0, z: 10 }), 50)
+    expect(stepWith(race, opp, 50)).toBe('hit')
+    return carState(race.car).angVel.y
+  }
+  expect(Math.abs(run(0))).toBeLessThan(0.1)
+  // 오른쪽(+x) 뒤 귀퉁이를 앞으로 밀면 머리가 반대쪽(-x)으로 돈다(+y 오른손 회전의 음수)
+  const corner = run(1.4)
+  expect(corner).toBeLessThan(-0.2)
+  expect(Math.abs(corner)).toBeLessThanOrEqual(HIT_MAX_YAW + 0.1)
+})
+
+test('natural: a ghost pushing me from behind carries me along smoothly, no 0.3s bump-bump', () => {
+  const { race, opp } = setup()
+  const speeds: number[] = []
+  for (let k = 0; k < 30; k++) {
+    const p = carState(race.car).pos
+    // 상대는 5m/s로 계속 밀고 있다(내 바로 뒤에 붙어서)
+    receiveState(opp, pkt(50 + k, { x: p.x, y: p.y, z: p.z - 4.6 }, { x: 0, y: 0, z: 5 }), 50 + k)
+    stepWith(race, opp, 50 + k)
+    speeds.push(carState(race.car).vel.z)
+  }
+  // 0.5초 뒤에는 미는 차 속도에 가깝고, 그 사이 갑자기 느려지는 틱이 없다
+  expect(speeds[speeds.length - 1]).toBeGreaterThan(4.3)
+  expect(speeds[speeds.length - 1]).toBeLessThan(5.5)
+  for (let k = 1; k < speeds.length; k++) expect(speeds[k]).toBeGreaterThan(speeds[k - 1] - 0.3)
+})
+
+test('impact: a fresh hit reports how hard it was (for camera shake), touching afterwards reports 0', () => {
+  const { race, opp } = setup()
+  const me = carState(race.car)
+  receiveState(opp, pkt(50, { x: me.pos.x, y: me.pos.y, z: me.pos.z - 4.2 }, { x: 0, y: 0, z: 10 }), 50)
+  stepWith(race, opp, 50)
+  expect(opp.impact).toBeGreaterThan(5)
+  stepWith(race, opp, 51)
+  expect(opp.impact).toBe(0)
 })

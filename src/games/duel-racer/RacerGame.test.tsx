@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { Controls } from './physics/controls.ts'
 
@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   raceSpecs: [] as unknown[],
   matchCars: [] as string[],
   opps: [] as { i: number; o: { pose: { pos: { x: number } }; fresh: boolean } | null }[],
+  bumps: [] as number[],
 }))
 const baseSnap = (): Snap => ({
   tick: -180, countdown: 3, progress: 0, finishTicks: null,
@@ -46,7 +47,7 @@ vi.mock('./render/scene.ts', () => ({
   createScene: () => {
     if (h.sceneFail) throw new Error('webgl')
     return {
-      draw: () => {}, setOpponent: (i: number, o: never) => { h.opps.push({ i, o }) }, resize: () => {}, dispose: () => {}, setItems: () => {}, setSpin: () => {},
+      draw: () => {}, bump: (dv: number) => { h.bumps.push(dv) }, setOpponent: (i: number, o: never) => { h.opps.push({ i, o }) }, resize: () => {}, dispose: () => {}, setItems: () => {}, setSpin: () => {},
       labelAt: (i: number) => (i === 0 ? { x: 0.25, y: 0.4, dist: 30 } : null),
       setCarModel: (c: string, paint?: string) => { h.carModels.push(c); h.paints.push(paint ?? 'stock') },
       setOpponentModel: (_i: number, c: string, paint?: string) => { h.oppModels.push(c); h.oppPaints.push(paint ?? 'stock') },
@@ -68,7 +69,7 @@ import type { MultiLink, MultiResult } from '../ui.ts'
 
 function matchViewOf(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    phase: 'waiting', stale: false, snap: baseSnap(), opponents: [], rank: null, field: 2, heard: false, myFinish: undefined, draft: 0,
+    phase: 'waiting', stale: false, snap: baseSnap(), opponents: [], rank: null, field: 2, heard: false, myFinish: undefined, draft: 0, bump: { n: 0, dv: 0 },
     alpha: 0, ...over,
   }
 }
@@ -89,6 +90,7 @@ async function loaded() {
 const onExit = vi.fn()
 beforeEach(() => {
   h.snap = baseSnap()
+  h.bumps = []
   h.advanced = []
   h.resets = 0
   h.races = 0
@@ -487,6 +489,16 @@ describe('match mode', () => {
     expect(tags[0].style.display).toBe('')
     expect(tags[0].style.left).toBe('25%')
     expect(tags[1].style.display).toBe('none')
+    r.unmount()
+  })
+
+  test('a new bump with another car shakes the camera once (2026-12-08)', async () => {
+    h.view = matchViewOf({ phase: 'racing', heard: true, bump: { n: 1, dv: 6 }, snap: { ...baseSnap(), countdown: null, tick: 600 } })
+    const r = mountMatch()
+    await loaded()
+    await waitFor(() => expect(h.bumps).toEqual([6]))
+    await new Promise((res) => setTimeout(res, 50))
+    expect(h.bumps).toEqual([6])
     r.unmount()
   })
 

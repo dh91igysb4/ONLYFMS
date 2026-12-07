@@ -894,6 +894,8 @@ function MatchGame(props: MatchProps) {
     let scene: Scene3D | null = null
     let lastHud = -Infinity
     const lastOppCar: (string | null)[] = []
+    let lastBump = 0
+    const reduceMotion = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     let cleanupResize = () => {}
     ;(async () => {
       try {
@@ -939,6 +941,11 @@ function MatchGame(props: MatchProps) {
         // 서버 시각까지 따라잡는다(대국은 프레임 상한 없음, 설계 §6.3)
         r.mod.stepMatch(r.s, nowRef.current(), controls(airborne, touch))
         const view = r.mod.matchView(r.s)
+        // 상대 차와 새로 부딪혔으면 카메라를 잠깐 흔든다(움직임 줄이기 설정이면 흔들지 않는다)
+        if (view.bump.n !== lastBump) {
+          lastBump = view.bump.n
+          if (!reduceMotion) scene?.bump(view.bump.dv)
+        }
         for (let i = 0; i < OPP_SLOTS; i++) {
           const o = view.opponents[i]
           if (!o) { scene?.setOpponent(i, null, view.alpha); continue }
