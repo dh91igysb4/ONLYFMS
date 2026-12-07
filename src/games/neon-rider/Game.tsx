@@ -1,6 +1,6 @@
 // 네온 라이더 화면. 플랫폼 상태(publicState.sim)로 로컬 시뮬을 시작해 매 프레임 같은 step으로 진행하고,
 // 입력(누름 1비트)은 30틱씩 묶어 onAction으로 보낸다 (설계 §4.2, §7). 점수·"+N"·보석·팝업은 캔버스 안에서 그려진다.
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { GameProps } from '../ui.ts'
 import { DEATH_RENDER_MS, MAX_CATCHUP, SEND_TICKS, TICK_HZ } from './constants.ts'
 import { getCourse } from './course.ts'
@@ -21,6 +21,7 @@ type Engine = {
   releaseAll(): void
   setPaused(paused: boolean): void
   giveUp(): void
+  measure(): void
 }
 
 function sameSim(a: SimState, b: SimState): boolean {
@@ -57,6 +58,15 @@ function Result({ score, reason }: { score: number; reason: SimState['dead'] }) 
   )
 }
 
+/** 전체화면 요청·해제는 실패해도(거절·미지원) 조용히 넘긴다. */
+function ignoreRejection(fn: () => Promise<void> | void): void {
+  try {
+    void Promise.resolve(fn()).catch(() => {})
+  } catch {
+    /* 지원하지 않는 브라우저 */
+  }
+}
+
 function isTypingTarget(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false
   return t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable
@@ -65,6 +75,7 @@ function isTypingTarget(t: EventTarget | null): boolean {
 export function Game({ publicState, finished, score: finalScore, error, onAction }: GameProps) {
   const ps = publicState as State
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const rootRef = useRef<HTMLElement>(null)
   const engine = useRef<Engine | null>(null)
   const latest = useRef({ ps, finished, onAction })
   latest.current = { ps, finished, onAction }
@@ -74,6 +85,9 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
   const [started, setStarted] = useState(false)
   const [paused, setPausedUi] = useState(false)
   const [dead, setDead] = useState(ps.sim.dead !== null)
+  const [fullscreen, setFullscreen] = useState(false)
+  const wantFullscreen = useRef(false)
+  const fullscreenPending = useRef(false)
 
   useEffect(() => {
     let cancelled = false
@@ -240,6 +254,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
         flush()
         latest.current.onAction({ type: 'give_up' })
       },
+      measure,
     }
 
     measure() // 첫 render 전에 크기를 맞춘다
@@ -274,6 +289,71 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
     }
   }, [ps.sim])
 
+  // 전체화면이 바뀌면 상자 크기가 바뀐다(창 resize가 오지 않는 덮개도 있다). 캔버스를 다시 잰다.
+  useLayoutEffect(() => {
+    engine.current?.measure()
+  }, [fullscreen])
+
+  // 전체화면: 게임 전체가 화면을 덮는 고정 덮개가 된다(요소 전체화면이 없어도 동작).
+  // 있는 동안 페이지 스크롤을 막고, Esc나 브라우저 전체화면 종료로 나간다.
+  // 나가거나 화면을 떠나면 스크롤을 되돌리고 브라우저 전체화면도 끝낸다.
+  // 요소 전체화면 요청이 끝나기 전에 알림이 와도(전체화면 요소 없음) 덮개는 그대로 둔다.
+  useEffect(() => {
+    if (!fullscreen) return
+    const root = rootRef.current
+    const html = document.documentElement
+    const prevOverflow = html.style.overflow
+    html.style.overflow = 'hidden'
+    const leave = () => {
+      wantFullscreen.current = false
+      setFullscreen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') leave()
+    }
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement && !fullscreenPending.current) leave()
+    }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+    return () => {
+      wantFullscreen.current = false
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('fullscreenchange', onFullscreenChange)
+      html.style.overflow = prevOverflow
+      if (root && document.fullscreenElement === root && typeof document.exitFullscreen === 'function') {
+        ignoreRejection(() => document.exitFullscreen())
+      }
+    }
+  }, [fullscreen])
+
+  function toggleFullscreen() {
+    const root = rootRef.current
+    if (fullscreen) {
+      wantFullscreen.current = false
+      setFullscreen(false)
+      return
+    }
+    wantFullscreen.current = true
+    setFullscreen(true)
+    // 데스크톱·안드로이드에서는 브라우저 화면 요소까지 숨긴다. 거절돼도 덮개는 그대로 쓴다.
+    // 요청이 끝나기 전에 나갔으면(또는 화면을 떠났으면) 끝난 뒤 브라우저 전체화면도 끝낸다.
+    if (root && typeof root.requestFullscreen === 'function') {
+      fullscreenPending.current = true
+      const settle = () => {
+        fullscreenPending.current = false
+      }
+      ignoreRejection(() =>
+        Promise.resolve(root.requestFullscreen()).then(() => {
+          settle()
+          if (!wantFullscreen.current && document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+            ignoreRejection(() => document.exitFullscreen())
+          }
+        }, settle),
+      )
+    }
+  }
+
   function onDown(e: ReactPointerEvent<HTMLCanvasElement>) {
     if (engine.current?.pointerDown(e.pointerId)) e.currentTarget.setPointerCapture?.(e.pointerId)
   }
@@ -289,7 +369,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
 
   const active = started && !dead && !finished
   return (
-    <section className="nr">
+    <section ref={rootRef} className={fullscreen ? 'nr nr-full' : 'nr'}>
       <div className="nr-stage">
         <canvas
           ref={canvasRef}
@@ -314,6 +394,16 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
             <span aria-hidden="true">{paused ? '▶' : 'Ⅱ'}</span>
           </button>
         )}
+        <button
+          type="button"
+          className="nr-fs"
+          aria-label={fullscreen ? '전체화면 끄기' : '전체화면'}
+          aria-pressed={fullscreen}
+          onMouseDown={keepFocus}
+          onClick={toggleFullscreen}
+        >
+          <span aria-hidden="true">{fullscreen ? '✕' : '⛶'}</span>
+        </button>
         {!started && !dead && !finished && <p className="nr-hint">눌러서 시작</p>}
         {active && paused && (
           <>

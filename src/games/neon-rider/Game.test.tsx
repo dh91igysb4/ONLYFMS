@@ -495,3 +495,112 @@ describe('neon-rider Game', () => {
     expect(screen.getByText('게임 끝')).toBeInTheDocument()
   })
 })
+
+describe('neon-rider fullscreen', () => {
+  const section = () => canvas().closest('section')!
+  const fsButton = () => screen.getByRole('button', { name: /전체화면/ })
+  let fsEl: Element | null = null
+  beforeEach(() => {
+    fsEl = null
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fsEl })
+  })
+  afterEach(() => {
+    delete (document as unknown as { fullscreenElement?: unknown }).fullscreenElement
+    delete (HTMLElement.prototype as unknown as { requestFullscreen?: unknown }).requestFullscreen
+    delete (document as unknown as { exitFullscreen?: unknown }).exitFullscreen
+    document.documentElement.style.overflow = ''
+  })
+
+  test('button enters and leaves the overlay and locks page scroll', () => {
+    mount(props())
+    expect(fsButton()).toHaveAccessibleName('전체화면')
+    expect(section()).not.toHaveClass('nr-full')
+    fireEvent.click(fsButton())
+    expect(section()).toHaveClass('nr-full')
+    expect(document.documentElement.style.overflow).toBe('hidden')
+    expect(fsButton()).toHaveAccessibleName('전체화면 끄기')
+    fireEvent.click(fsButton())
+    expect(section()).not.toHaveClass('nr-full')
+    expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  test('remeasures the canvas when the size changes', () => {
+    mount(props())
+    const r = renderer()
+    const before = r.resize.mock.calls.length
+    rect = { width: 500, height: 778 }
+    fireEvent.click(fsButton())
+    expect(r.resize.mock.calls.length).toBeGreaterThan(before)
+    expect(r.resize.mock.calls.at(-1)!.slice(0, 2)).toEqual([500, 778])
+  })
+
+  test('Escape leaves fullscreen', () => {
+    mount(props())
+    fireEvent.click(fsButton())
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(section()).not.toHaveClass('nr-full')
+  })
+
+  test('uses element fullscreen when available and leaves on fullscreenchange', async () => {
+    const req = vi.fn(function (this: Element) {
+      fsEl = this
+      return Promise.resolve()
+    })
+    ;(HTMLElement.prototype as unknown as { requestFullscreen: unknown }).requestFullscreen = req
+    const exit = vi.fn(() => {
+      fsEl = null
+      return Promise.resolve()
+    })
+    ;(document as unknown as { exitFullscreen: unknown }).exitFullscreen = exit
+    mount(props())
+    fireEvent.click(fsButton())
+    await act(async () => {})
+    expect(req).toHaveBeenCalledTimes(1)
+    expect(fsEl).toBe(section())
+    // 브라우저가 전체화면을 끝냄(Esc 등)
+    fsEl = null
+    act(() => { document.dispatchEvent(new Event('fullscreenchange')) })
+    expect(section()).not.toHaveClass('nr-full')
+    expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  test('falls back to the overlay when element fullscreen is rejected', async () => {
+    ;(HTMLElement.prototype as unknown as { requestFullscreen: unknown }).requestFullscreen = vi.fn(() => Promise.reject(new Error('no')))
+    mount(props())
+    fireEvent.click(fsButton())
+    // 요청이 끝나기 전 알림(전체화면 요소 없음)은 덮개를 끄지 않는다
+    act(() => { document.dispatchEvent(new Event('fullscreenchange')) })
+    expect(section()).toHaveClass('nr-full')
+    await act(async () => {})
+    expect(section()).toHaveClass('nr-full')
+    expect(document.documentElement.style.overflow).toBe('hidden')
+  })
+
+  test('unmount restores page scroll and exits browser fullscreen', async () => {
+    ;(HTMLElement.prototype as unknown as { requestFullscreen: unknown }).requestFullscreen = vi.fn(function (this: Element) {
+      fsEl = this
+      return Promise.resolve()
+    })
+    const exit = vi.fn(() => {
+      fsEl = null
+      return Promise.resolve()
+    })
+    ;(document as unknown as { exitFullscreen: unknown }).exitFullscreen = exit
+    const { unmount } = mount(props())
+    fireEvent.click(fsButton())
+    await act(async () => {})
+    unmount()
+    expect(document.documentElement.style.overflow).toBe('')
+    expect(exit).toHaveBeenCalled()
+  })
+
+  test('pressing the button does not start the run', () => {
+    const onAction = vi.fn()
+    mount(props({ onAction }))
+    fireEvent.pointerDown(fsButton(), { pointerId: 1 })
+    fireEvent.click(fsButton())
+    frames(SEND_TICKS * 2)
+    expect(onAction).not.toHaveBeenCalled()
+    expect(screen.getByText('눌러서 시작')).toBeInTheDocument()
+  })
+})
