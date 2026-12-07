@@ -48,8 +48,8 @@ import { conditionsAt, nextTideChange, tideAt, type Conditions } from './clock.t
 import { drawWorld, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type ScenePeer } from './scene.ts'
 import { spriteDataUrl } from './sprites.ts'
 import {
-  addHole, castTarget, interactionAt, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileAt, tileOf,
-  type FameSlot, type Interaction, type MapDef, type MapDynamic, type Opened, type TileFacing, type Vec,
+  addHole, castTarget, interactionNear, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileAt, tileOf,
+  type FameSlot, type Facing, type Interaction, type MapDef, type MapDynamic, type Opened, type TileFacing, type Vec,
 } from './map.ts'
 import { mapFor } from './maps/index.ts'
 import { mapHere } from './mapHere.ts'
@@ -260,6 +260,8 @@ type Runtime = {
   keys: Keys
   /** 지금 서 있는 자리의 상호작용 (화면 상태와 비교해 바뀔 때만 다시 그린다) */
   hereKey: string
+  /** 마지막 hereAt이 본 상호작용 쪽 방향(옆 칸 대상이면 지금 방향과 다르다). 행동을 실행하는 순간 이쪽으로 돌아선다 */
+  hereFacing: Facing
   castSpot: string
   /** 던진 찌의 월드 위치 */
   bobber: Vec | null
@@ -478,9 +480,12 @@ const COARSE_QUERY = '(any-pointer: coarse)'
 const coarseQuery = (): MediaQueryList | null =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(COARSE_QUERY) : null
 
-/** 서 있는 자리에서 할 수 있는 일(앞 타일·고정물로 정한다, interactionAt) */
+/** 서 있는 자리에서 할 수 있는 일과 그때 보게 될 방향(앞 칸 먼저, 없으면 시계 방향 옆 칸, interactionNear) */
+function interactionFacingFor(map: MapDef, p: Pick<Player, 'pos' | 'facing'>, opened: Opened, dyn: MapDynamic = STATIC_DYNAMIC): { at: Interaction; facing: Facing } {
+  return interactionNear(map, p.pos, p.facing, opened, dyn)
+}
 function interactionFor(map: MapDef, p: Pick<Player, 'pos' | 'facing'>, opened: Opened, dyn: MapDynamic = STATIC_DYNAMIC): Interaction {
-  return interactionAt(map, p.pos, p.facing, opened, dyn)
+  return interactionFacingFor(map, p, opened, dyn).at
 }
 /** 고정물 행동(가게·안내판 등). 남의 섬에서는 고정물 행동을 하지 않는다 */
 const isFixtureAct = (i: Interaction): boolean =>
@@ -680,7 +685,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const player: Player = { pos: { ...VILLAGE.spawn.pos }, facing: VILLAGE.spawn.facing, moving: false, walkMs: 0 }
     return {
       phase: 'idle', busy: false, held: new Set(), chargeKey: null, openPress: null, chargeStart: 0, gauge: 0, castPower: 0,
-      player, stick: STOP, keys: { ...NO_KEYS }, hereKey: interactionKey(interactionFor(map, player, openedOf(null))), castSpot: 'shore', bobber: null,
+      player, stick: STOP, keys: { ...NO_KEYS }, hereKey: interactionKey(interactionFor(map, player, openedOf(null))), hereFacing: player.facing, castSpot: 'shore', bobber: null,
       offset: 0, hookServerNow: 0, bar: null, params: null, settling: false, caughtSpecies: null, lastFrame: 0, map, trans: null, fade: 0,
       holes: [], holeSet: new Set(), drill: null, tideWarnKey: null, mythicAt: null, owner: null, isleView: null, floor: 1,
       tool: 'rod', swingAt: null,
@@ -747,7 +752,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const focusGame = () => rootRef.current?.focus({ preventScroll: true })
   /** 지금 자리의 상호작용. 남의 섬에서는 고정물(텐트 안내 등) 행동이 없다 */
   const hereAt = (areas: Opened, dyn: MapDynamic): Interaction => {
-    const at = interactionFor(rt.map, rt.player, areas, dyn)
+    const near = interactionFacingFor(rt.map, rt.player, areas, dyn)
+    const at = near.at
+    rt.hereFacing = near.facing
     if (rt.owner !== null && isFixtureAct(at)) return null
     // 갱도 입구는 광산 플래그가 켜져야 쓸 수 있다(꺼져 있으면 서버 행동이 모두 feature_off)
     if (at?.kind === 'mineDoor' && !mineOn()) return null
@@ -1059,6 +1066,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (rt.phase !== 'idle' || rt.busy || rt.trans || rt.drill || menuRef.current) return
       const at = hereAt(opened, dynNow())
       if (!at || interactionKey(at) !== pressedAt) return
+      // 옆 칸 대상이면 그쪽으로 돌아선 뒤 행동한다(휘두르기·내려놓기 방향이 맞게)
+      if (rt.hereFacing !== rt.player.facing) rt.player = { ...rt.player, facing: rt.hereFacing }
       holdFor(at)
       if (at.kind === 'drill') {
         startDrill()

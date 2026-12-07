@@ -10,6 +10,7 @@ import {
   defineMap,
   exitAt,
   interactionAt,
+  interactionNear,
   isWalkable,
   openExitAt,
   pierEnd,
@@ -971,5 +972,73 @@ describe('standTile', () => {
     expect(t).toEqual({ x: pos.x, y: pos.y + 1.5 * TILE })
     // 물 칸 (2,2) 바로 위가 서 있는 칸이라 막힘 없이 물: 앞 칸이 물이 아니면 그 앞 칸 가운데를 돌려줬을 것
     expect(Math.floor(t.y / TILE)).toBe(3)
+  })
+})
+
+describe('interactionNear (자동 방향 전환)', () => {
+  const m = (rows: string[], opts: Parameters<typeof defineMap>[2] = {}) => defineMap('village', rows, { spots: { water: 'shore', hole: 'ice' }, ...opts })
+  const node = (id: string, tx: number, ty: number) => ({ id, tx, ty, kind: 'rock' as const })
+  const GRASS = [',,,', ',,,', ',,,']
+
+  it('앞 칸 대상이 있으면 interactionAt과 같고 방향도 그대로', () => {
+    const map = m(GRASS, { nodes: [node('f', 1, 0), node('r', 2, 1)] })
+    const r = interactionNear(map, center(1, 1), 'up', ALL_AREAS_OPEN)
+    expect(r.at).toEqual(interactionAt(map, center(1, 1), 'up', ALL_AREAS_OPEN))
+    expect(r).toEqual({ at: { kind: 'node', id: 'f', res: 'rock' }, facing: 'up' })
+  })
+
+  it('앞이 비고 오른쪽에 자원 칸이 있으면 그 node와 right', () => {
+    const map = m(GRASS, { nodes: [node('r', 2, 1)] })
+    expect(interactionNear(map, center(1, 1), 'up', ALL_AREAS_OPEN)).toEqual({ at: { kind: 'node', id: 'r', res: 'rock' }, facing: 'right' })
+  })
+
+  it('대상이 없으면 at은 null이고 방향은 입력 그대로', () => {
+    expect(interactionNear(m(GRASS), center(1, 1), 'left', ALL_AREAS_OPEN)).toEqual({ at: null, facing: 'left' })
+  })
+
+  it('여러 옆 칸에 대상이 있으면 바라보는 방향에서 시계 방향 첫 번째', () => {
+    const map = m(GRASS, { nodes: [node('u', 1, 0), node('r', 2, 1), node('d', 1, 2), node('l', 0, 1)] })
+    const at = (f: Facing) => {
+      const r = interactionNear(map, center(1, 1), f, ALL_AREAS_OPEN)
+      return r.at?.kind === 'node' ? [r.at.id, r.facing] : null
+    }
+    // 앞 칸에도 대상이 있으니 앞이 먼저
+    expect(at('up')).toEqual(['u', 'up'])
+    const noUp = m(GRASS, { nodes: [node('r', 2, 1), node('d', 1, 2), node('l', 0, 1)] })
+    expect(interactionNear(noUp, center(1, 1), 'up', ALL_AREAS_OPEN).facing).toBe('right') // up → right
+    const noRight = m(GRASS, { nodes: [node('d', 1, 2), node('l', 0, 1), node('u', 1, 0)] })
+    expect(interactionNear(noRight, center(1, 1), 'right', ALL_AREAS_OPEN).facing).toBe('down') // right → down
+    expect(interactionNear(noRight, center(1, 1), 'down', ALL_AREAS_OPEN).facing).toBe('down')
+    const leftUp = m(GRASS, { nodes: [node('l', 0, 1), node('u', 1, 0)] })
+    expect(interactionNear(leftUp, center(1, 1), 'down', ALL_AREAS_OPEN).facing).toBe('left') // down → left
+    expect(interactionNear(leftUp, center(1, 1), 'left', ALL_AREAS_OPEN).facing).toBe('left')
+    const upOnly = m(GRASS, { nodes: [node('u', 1, 0)] })
+    expect(interactionNear(upOnly, center(1, 1), 'left', ALL_AREAS_OPEN).facing).toBe('up') // left → up
+  })
+
+  it('옆 칸이 물이어도 fish는 돌려주지 않는다(앞 칸 물일 때만)', () => {
+    const map = m([',,,', ',,~', ',,,'])
+    expect(interactionNear(map, center(1, 1), 'right', ALL_AREAS_OPEN).at).toMatchObject({ kind: 'fish' })
+    expect(interactionNear(map, center(1, 1), 'up', ALL_AREAS_OPEN)).toEqual({ at: null, facing: 'up' })
+  })
+
+  it('옆 칸 얼음은 drill이 아니다', () => {
+    const map = m([',,,', ',,i', ',,,'])
+    expect(interactionNear(map, center(1, 1), 'right', ALL_AREAS_OPEN).at).toEqual({ kind: 'drill' })
+    expect(interactionNear(map, center(1, 1), 'up', ALL_AREAS_OPEN)).toEqual({ at: null, facing: 'up' })
+  })
+
+  it('앞 칸이 물(fish)이고 옆에 node가 있으면 fish(앞이 이긴다)', () => {
+    const map = m([',,,', ',,~', ',,,'], { nodes: [node('u', 1, 0)] })
+    expect(interactionNear(map, center(1, 1), 'right', ALL_AREAS_OPEN)).toEqual({ at: { kind: 'fish', spot: 'shore' }, facing: 'right' })
+  })
+
+  it('고정물·선착장·잠긴 문은 그 front 칸에서 다른 방향을 보고 있어도 찾는다', () => {
+    const fixture = m(GRASS, { fixtures: [{ front: { tx: 1, ty: 1, facing: 'left' }, act: { kind: 'shop' } }] })
+    expect(interactionNear(fixture, center(1, 1), 'down', ALL_AREAS_OPEN)).toEqual({ at: { kind: 'shop' }, facing: 'left' })
+    const dock = m(GRASS, { docks: [{ front: { tx: 1, ty: 1, facing: 'up' }, target: 'island', entry: { tx: 0, ty: 0, facing: 'down' }, boat: { tx: 0, ty: 0 } }] })
+    expect(interactionNear(dock, center(1, 1), 'left', ALL_AREAS_OPEN)).toEqual({ at: { kind: 'dock', target: 'island' }, facing: 'up' })
+    const gate = m(GRASS, { gates: [{ area: 'island', tiles: { tx: 0, ty: 0, w: 1, h: 1 }, look: 'rubble', front: { tx: 1, ty: 1, facing: 'right' } }] })
+    expect(interactionNear(gate, center(1, 1), 'down', new Set())).toEqual({ at: { kind: 'gate', area: 'island' }, facing: 'right' })
   })
 })

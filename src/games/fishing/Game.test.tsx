@@ -2741,7 +2741,7 @@ describe('도전과제·순간이동기', () => {
     expect(within(panel).queryByRole('button', { name: /이동/ })).not.toBeInTheDocument()
   })
 
-  test('켜진 마을 이동기: 안내 순간이동, 강과 요금, 이동 → teleport; 창 닫힘, 페이드 뒤 강 이동기 앞에 서고 위치 저장, 바로 다시 행동해도 창이 안 열린다', async () => {
+  test('켜진 마을 이동기: 안내 순간이동, 강과 요금, 이동 → teleport; 창 닫힘, 페이드 뒤 강 이동기 앞에 서고 위치 저장, 도착만으로는 창이 열리지 않고 행동을 누르면 이동기 쪽으로 돌아서 연다', async () => {
     const fee = teleportFee('village', 'river')
     const view = makeView({ gold: 500, areas: BASE, challenges: { 'pier-perfect': DONE, 'river-rain': DONE } })
     await mount(view, AT_VILLAGE_TP)
@@ -2774,8 +2774,10 @@ describe('도전과제·순간이동기', () => {
     expect(lastScene().player.facing).toBe(front.facing)
     expect(savedPos()).toEqual({ area: 'river', pos: tileCenter(front.tx, front.ty), facing: front.facing })
     expect(screen.getByText(`${(500 - fee).toLocaleString('ko-KR')} JWD`)).toBeInTheDocument()
+    // 도착 방향은 이동기를 등지지만(도착만으로는 열리지 않는다), 행동을 누르면 자동 방향 전환으로 이동기 쪽으로 돌아서 연다
     await interact()
-    expect(screen.queryByRole('region', { name: '순간이동기' })).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '순간이동기' })).toBeInTheDocument()
+    expect(lastScene().player.facing).not.toBe(front.facing)
   })
 
   test('골드가 요금보다 1 모자라면 이동 비활성·문구; 서버 busy면 창 유지·문구', async () => {
