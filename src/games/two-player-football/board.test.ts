@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { boardSize, fieldToScreen, orientFor, pickDisc, pullToShot, replayFrames, scaleFor, screenToField, type Orient } from './board.ts'
+import { aimGuide, boardSize, fieldToScreen, orientFor, pickDisc, pullToShot, replayFrames, scaleFor, screenToField, type Orient } from './board.ts'
 import { placeFormation } from './formations.ts'
 import { DISC_R, FIELD, PULL_MAX, round2, simulate, type Vec, type World } from './physics.ts'
 
@@ -87,6 +87,27 @@ describe('input', () => {
     const t = pullToShot([100, 100], [100, 400], 2) as { dx: number; dy: number }
     expect(t).toEqual({ dx: 0, dy: PULL_MAX })
     expect(pullToShot([100, 100], [104, 100], 2)).toBeNull()
+  })
+
+  test('pull_max_by_team', () => {
+    expect(pullToShot([0, 0], [500, 0], 1, 145)).toEqual({ dx: 145, dy: 0 })
+    expect(pullToShot([0, 0], [500, 0], 1, 175)).toEqual({ dx: 175, dy: 0 })
+  })
+
+  test('aim_guide_stops_at_first_contact', () => {
+    const w: World = { discs: world().discs.map(() => [900, 600] as Vec), ball: [500, 320] }
+    w.discs[0] = [200, 320]
+    w.discs[1] = [800, 50]
+    // 공 쪽으로: 원끼리 닿는 거리(26+17.16)에서 멈춘다
+    const g = aimGuide(w, 0, [1, 0], 400)
+    expect(g.hit).toBe('ball')
+    expect(g.end[0]).toBeCloseTo(500 - DISC_R - DISC_R * 0.66, 6)
+    // 짧으면 끝까지
+    expect(aimGuide(w, 0, [1, 0], 100)).toEqual({ end: [300, 320], hit: null })
+    // 벽
+    const up = aimGuide(w, 0, [0, -1], 400)
+    expect(up.hit).toBe('wall')
+    expect(up.end[1]).toBeCloseTo(DISC_R, 6)
   })
 
   test('replay_ends_at_simulate_end', () => {

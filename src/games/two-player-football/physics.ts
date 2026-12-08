@@ -12,12 +12,14 @@ export const DISC_M = 1
 /** 공 반지름 = 원판의 0.66배 (2026-12-08 사용자 결정) */
 export const BALL_R = DISC_R * 0.66
 export const BALL_M = 0.4
-/** 당긴 벡터 최대 길이(u) */
+/** 기준(파워 3단계) 당긴 벡터 최대 길이(u). 팀별 값은 teams.ts PULL_BY_LEVEL */
 export const PULL_MAX = 160
-/** 모든 물체의 최고 속력(u/s). 한 걸음 이동(VMAX·DT ≈ 11.7u)이 공 반지름보다 작아 터널링이 없다 */
-export const VMAX = 1400
-/** 당긴 길이 → 속력 */
-export const K = VMAX / PULL_MAX
+/** 가장 센 팀(파워 5단계)의 최대 당김(u). teams.ts PULL_BY_LEVEL의 마지막 값과 같다(시험) */
+export const PULL_MAX_ALL = 175
+/** 당긴 길이 → 속력 (v2와 같은 1400/160) */
+export const K = 1400 / PULL_MAX
+/** 모든 물체의 최고 속력(u/s) = 가장 센 슛. 한 걸음 이동(VMAX·DT ≈ 12.8u)이 공 반지름(17.16u)보다 작아 터널링이 없다 */
+export const VMAX = PULL_MAX_ALL * K
 export const DT = 1 / 120
 export const MAX_STEPS = 2400
 /** 모든 속력이 이 값 아래면 멈춘다(u/s) */

@@ -136,7 +136,7 @@ function LocalGame({ game, rng }: { game: string; rng?: () => number }) {
 
   function act(action: unknown) {
     const before = logic.turnNo(state)
-    const r = logic.apply(state, seat, action, random.current)
+    const r = logic.apply(state, seat, action, random.current, Date.now())
     if ('error' in r) {
       setError(duelActionMessage(r.error))
       return

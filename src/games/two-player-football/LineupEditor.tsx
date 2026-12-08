@@ -3,6 +3,8 @@
 import { useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { FORMATIONS, legalSpot, validLineup } from './formations.ts'
 import { DISC_R, FIELD, type Vec } from './physics.ts'
+import { TEAMS, teamById, type Level } from './teams.ts'
+import { Flag } from './Flag.tsx'
 
 const TOP = 20 // 가운데 줄 위 여백
 const GOAL_LINE = TOP + FIELD.w / 2 // 골라인 화면 y
@@ -41,19 +43,56 @@ export function badSpots(spots: Vec[]): Set<number> {
 
 const copy = (s: Vec[]): Vec[] => s.map(([x, y]) => [x, y] as Vec)
 
-export function LineupEditor({ seatName, mirror, busy, onPick }: {
+const dots = (n: Level) => '●'.repeat(n) + '○'.repeat(5 - n)
+
+/** 팀 고르기(처음 배치 때만). 국기 그림은 Flag.tsx */
+function TeamPicker({ team, onTeam }: { team: string | null; onTeam(id: string): void }) {
+  return (
+    <div className="tpf-teams" role="radiogroup" aria-label="팀">
+      {TEAMS.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="radio"
+          aria-checked={team === t.id}
+          aria-label={t.name}
+          className={`tpf-team${team === t.id ? ' tpf-chosen' : ''}`}
+          onClick={() => onTeam(t.id)}
+        >
+          <Flag id={t.id} className="tpf-flag" />
+          <span className="tpf-team-name">{t.name}</span>
+          <span className="tpf-stats muted">
+            <span>에임 {dots(t.aim)}</span>
+            <span>파워 {dots(t.power)}</span>
+            <span>시간 {dots(t.time)}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function LineupEditor({ seatName, mirror, busy, onPick, initial, teamPick = false }: {
   seatName: string
   mirror: boolean
   busy: boolean
-  onPick(spots: Vec[]): void
+  /** teamPick이면 고른 팀도 함께 넘긴다 */
+  onPick(spots: Vec[], team: string | null): void
+  /** 시작 배치(득점 뒤 다시 배치는 지금 진형). 없으면 첫 미리 정한 진형 */
+  initial?: Vec[]
+  /** 처음 배치: 팀도 고른다 */
+  teamPick?: boolean
 }) {
-  const [spots, setSpots] = useState<Vec[]>(() => copy(FORMATIONS[0].spots))
-  const [preset, setPreset] = useState<string | null>(FORMATIONS[0].id)
+  const [spots, setSpots] = useState<Vec[]>(() => copy(initial ?? FORMATIONS[0].spots))
+  const [preset, setPreset] = useState<string | null>(initial ? null : FORMATIONS[0].id)
+  const [team, setTeam] = useState<string | null>(null)
+  const kit = teamById(team)?.home ?? null
   const [drag, setDrag] = useState<number | null>(null)
   const svgRef = useRef<SVGSVGElement | null>(null)
   const clipId = `tpf-clip-${useId().replace(/:/g, '')}`
   const bad = badSpots(spots)
   const ok = validLineup(spots)
+  const ready = ok && (!teamPick || team !== null)
 
   const pointerToField = (e: ReactPointerEvent): Vec | null => {
     const r = svgRef.current?.getBoundingClientRect()
@@ -75,7 +114,8 @@ export function LineupEditor({ seatName, mirror, busy, onPick }: {
 
   return (
     <div className="stack tpf-pick">
-      <p className="tpf-pick-title">{seatName}의 진형을 배치해 주세요</p>
+      <p className="tpf-pick-title">{teamPick ? `${seatName}의 팀과 진형을 정해 주세요` : `${seatName}의 진형을 다시 배치해 주세요`}</p>
+      {teamPick && <TeamPicker team={team} onTeam={setTeam} />}
       <p className="muted tpf-pick-help">원판을 끌어 옮겨요. 아래 버튼은 시작 배치예요.</p>
       <div className="tpf-presets">
         {FORMATIONS.map((f) => (
@@ -126,14 +166,15 @@ export function LineupEditor({ seatName, mirror, busy, onPick }: {
                 setDrag(i)
               }}
             >
-              <circle cx={x} cy={y} r={DISC_R} />
-              <text x={x} y={y + 1} textAnchor="middle" dominantBaseline="middle">{i + 1}</text>
+              <circle cx={x} cy={y} r={DISC_R} style={kit && !bad.has(i) ? { fill: kit.main, stroke: kit.trim } : undefined} />
+              <text x={x} y={y + 1} textAnchor="middle" dominantBaseline="middle" style={kit && !bad.has(i) ? { fill: kit.number } : undefined}>{i + 1}</text>
             </g>
           )
         })}
       </svg>
       {!ok && <p className="error tpf-pick-help">빨간 원판은 놓을 수 없는 자리예요(벽·골대·가운데 원·다른 원판과 겹침).</p>}
-      <button type="button" className="btn btn-primary" disabled={!ok || busy} onClick={() => onPick(copy(spots))}>
+      {teamPick && team === null && <p className="muted tpf-pick-help">팀을 골라 주세요.</p>}
+      <button type="button" className="btn btn-primary" disabled={!ready || busy} onClick={() => onPick(copy(spots), teamPick ? team : null)}>
         이 배치로
       </button>
     </div>
