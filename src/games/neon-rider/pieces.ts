@@ -620,7 +620,8 @@ const pacman: Template = {
 // 일찍(−10°) 끝내 차가 거의 곧게 솟게 했다(그림대로면 차가 ②에서 왼쪽 위로 날아 ③에 거꾸로 닿는다). ③은 아래 끝이 ②의 끝보다 오른쪽에 오고
 // ②의 오른쪽 벽을 타는 차와 1 m 넘게 떨어지도록 중심을 다시 잡았다(그림에서는 ③의 아래 끝이 ②의 벽에서 약 1.5 m 안쪽).
 // 호는 모두 차가 지나가는 방향으로 그린다(구동 방향이 선분 방향이다).
-const CURVE_A = { cx: 6275, cy: 2200, r: 4500, a0: 108, a1: 48 } // 시계 방향
+// ①의 중심은 그림(2.2 m)보다 0.15 m 높다: 지붕이 높은 SUV가 오르막 끝에서 ① 밑에 지붕이 닿아 죽어서 올렸다(2026-12-09, 바탕 차 6종 모두 통과).
+const CURVE_A = { cx: 6275, cy: 2350, r: 4500, a0: 108, a1: 48 } // 시계 방향
 const CURVE_B = { cx: 10500, cy: 6250, r: 3075, a0: 250, a1: 350 } // 반시계
 const CURVE_C = { cx: 14150, cy: 9271, r: 3200, a0: 240, a1: 117 } // 시계
 const CURVE_LAND = { x: 14575, y: 2825 }
@@ -803,11 +804,11 @@ const hook: Template = {
 // [위키 13쪽(34점)] 원형 배럴: "가운데가 뚫려있는 원형 배럴. 별로 어렵지 않다. 저 장애물이 나온다면 사진처럼 그냥 밑으로 빠지는 것도 방법".
 // 그림처럼 둥근 마루에서 길이 가파르게 깊은 골(약 6 m)로 떨어졌다가 반대편으로 올라온다. 골 위, V_MAX로 마루를 떠난 궤적에
 // 가운데가 빈 고리(바깥 반지름 2.4 m, 두께 0.4 m의 호 2개)가 시계 방향으로 천천히(약 11초에 한 바퀴) 돈다. 위키 그림의 호는 70°쯤이지만
-// V_MAX 도착 때 절반 넘는 위상에서 지나가도록 50°로 줄였다(12위상 중 7). 고리 틈이 맞을 때 가운데로 날아 지나가거나,
+// V_MAX 도착 때 절반 넘는 위상에서 지나가도록 40°로 줄였다(2026-12-09 50° → 40°, 12위상 중 11). 고리 틈이 맞을 때 가운데로 날아 지나가거나,
 // 떼고 천천히 마루를 넘어 골을 타고 고리 밑으로 빠져나간다. 건너편은 볼록 마루 뒤 35° 내리막이라 V_MAX로 날아온 차가 내리막에 내린다.
 const RING_OUT = 2400
 const RING_IN = 2000
-const RING_W = deg(50)
+const RING_W = deg(40)
 const ringbarrel: Template = {
   id: 'ringbarrel',
   tier: 3,
@@ -827,7 +828,7 @@ const ringbarrel: Template = {
 
 // [위키 9쪽(38점)] 길쭉한 창: 물결 길(마루–골 1.3 m, 마루 간격 13.5 m) 밑에서 빨간 창 셋(골·마루·골, 6.7 m 간격)이
 // "플레이어의 접근에 상관없이 일정한 시간을 두고 땅 위로 튀어오른다". 창은 길 아래 5 m에서 길 위 2.5 m까지 솟는다(폭 0.2 m).
-// 주기 2초(숨음 1초 → 솟음 0.2초 → 서 있음 0.4초 → 내려감 0.4초). 창 사이의 위상 차는 V_MAX로 창 사이를 달리는 시간(약 34틱)이라,
+// 주기 2초(숨음 1.2초 → 솟음 0.2초 → 서 있음 0.2초 → 내려감 0.4초, 2026-12-09 서 있는 시간을 줄여 V_MAX 12위상 중 11). 창 사이의 위상 차는 V_MAX로 창 사이를 달리는 시간(약 34틱)이라,
 // V_MAX로 달리면 세 창을 같은 위상에서 만난다.
 const SPEAR_R = mm(9000)
 const SPEAR_A = deg(22)
@@ -836,7 +837,7 @@ const SPEAR_DIP = 655 // 호 하나의 높이(mm): 9 m · (1 − cos 22°)
 const SPEAR_LAG = 34 // 틱
 const spear = (dy: number, lag: number): Prim =>
   hazard(SPEAR_HALF, dy, { s: 'bar', x0: 0, y0: mm(-5000), x1: 0, y1: mm(-1500), r: mm(100) },
-    { k: 'pop', period: 120, phase: -lag, hide: 60, rise: 12, up: 24, fall: 24, height: mm(4000) }, 'spear')
+    { k: 'pop', period: 120, phase: -lag, hide: 72, rise: 12, up: 12, fall: 24, height: mm(4000) }, 'spear')
 const spears: Template = {
   id: 'spears',
   tier: 3,
@@ -928,14 +929,14 @@ const spiral: Template = {
 // [위키 12쪽(91점), 36쪽 '여담'] 환풍기: 평지 길이 빨간 환풍기 위를 지난다. 위키 그림의 환풍기는 마주 보는 날 2개(각 약 75°)와
 // 가운데 둥근 축이고, 중심이 길 아래(반지름의 약 절반)에 있어 위쪽 날이 길 위로 솟는다. 위키: "환풍기가 배럴형 끝판왕. 일단 살아남을
 // 확률이 적다", "환풍기가 연속으로 두 개가 이어지는 코스가 있는데, 하나를 넘어가고 속도가 줄어들어야 안정적으로 넘어갈 수 있다".
-// 그래서 환풍기 둘을 12 m 간격으로 둔다. 날(반지름 3.5 m, 각 65°)은 시계 방향(길 위에서 차와 같은 방향)으로 돈다.
-// 중심을 길 2.5 m 아래에 두어 날이 길 위로 1 m 솟는다(그림은 약 2 m). 그림대로면 어떤 위상에서도 거의 지나갈 수 없어 낮췄다.
-// 그래도 V_MAX 도착 때 지나가는 위상은 12개 중 5개로 절반에 못 미친다(가장 어려운 tier 4, 위키도 "살아남을 확률이 적다").
+// 그래서 환풍기 둘을 12 m 간격으로 둔다. 날(반지름 3.5 m, 각 60°)은 시계 방향(길 위에서 차와 같은 방향)으로 돈다.
+// 중심을 길 3 m 아래에 두어 날이 길 위로 0.5 m 솟는다(그림은 약 2 m). 그림대로면 어떤 위상에서도 거의 지나갈 수 없어 낮췄다.
+// 2026-12-09 깊이 2.5 → 3 m, 날 65° → 60°로 바꿔 지나가는 위상이 12개 중 6 → 9개가 됐다(여전히 tier 4).
 // V_MAX로 달리면 두 환풍기 사이(12 m, 약 66틱)에 날이 반 바퀴쯤 돌아 둘째 환풍기를 거의 같은 위상에서 만난다.
 const FAN_R = 3500
-const FAN_DEPTH = 2500 // 길에서 환풍기 중심까지
+const FAN_DEPTH = 3000 // 길에서 환풍기 중심까지
 const FAN_GAP = 12000
-const fan = (): Prim => blades(0, -FAN_DEPTH, 0, FAN_R, 2, deg(65), 0, -32, 'blades')
+const fan = (): Prim => blades(0, -FAN_DEPTH, 0, FAN_R, 2, deg(60), 0, -32, 'blades')
 const fans: Template = {
   id: 'fans',
   tier: 4,
@@ -1251,6 +1252,269 @@ const zigzag: Template = {
   ],
 }
 
+// ---- 게임플레이 영상(Rider Ketchapp Gameplay, 12분)에서 더한 지형 (2026-12-09) ----
+// 영상 시각은 [V m:ss]로 적는다. 같은 영상의 다른 장면 중 이미 있는 템플릿과 같은 것은 더하지 않았다.
+
+// 가시 띠 한 줄: 펜 기준 x0~x1(mm) 길 위에 얹는 빨간 가시 막대(가시 구덩이와 같은 모양).
+const spikeBand = (x0: number, x1: number, dy = 0): Prim =>
+  hazard(0, dy, { s: 'bar', x0: mm(x0), y0: mm(PIT_SPIKE_R), x1: mm(x1), y1: mm(PIT_SPIKE_R), r: mm(PIT_SPIKE_R) }, STILL, 'spikes')
+
+// [V 2:05·2:51·8:48] 뾰족 물결: 오목한 호(반지름 5 m, −40° → 40°)가 뾰족한 마루로 이어지는 물결 5개. 마루마다 40°로 튀어 오른다.
+// 그냥 누르고 달려도 지나가는 쉬운 구간(점수 0~5에 나온다).
+const SC_R = mm(5000)
+const SC_A = deg(40)
+const scallops: Template = {
+  id: 'scallops',
+  tier: 1,
+  prims: [
+    line(5000, 0),
+    { t: 'arc', r: SC_R, a0: -Q - SC_A, a1: -Q + SC_A },
+    gem(-3200, 1400),
+    { t: 'arc', r: SC_R, a0: -Q - SC_A, a1: -Q + SC_A },
+    { t: 'arc', r: SC_R, a0: -Q - SC_A, a1: -Q + SC_A },
+    gem(-3200, 1400),
+    { t: 'arc', r: SC_R, a0: -Q - SC_A, a1: -Q + SC_A },
+    { t: 'arc', r: SC_R, a0: -Q - SC_A, a1: -Q + SC_A },
+    line(6000, 0),
+  ],
+}
+
+// [V 3:33·9:59] 아치 줄: 평지 위에 둥근 아치(반지름 1.6 m, 60° → −60°, 높이 0.8 m) 넷이 1 m 간격으로 놓인다.
+// 아치 사이에 떨어지면 다음 아치의 60° 다리를 다시 올라야 한다. 빠르면 아치에서 아치로 튀어 넘는다.
+const ARCH_R = mm(1600)
+const arch = (): Prim[] => [{ t: 'arc', r: ARCH_R, a0: deg(150), a1: deg(30) }, line(1000, 0)]
+const arches: Template = {
+  id: 'arches',
+  tier: 2,
+  prims: [line(5000, 0), ...arch(), gem(-2400, 1400), ...arch(), ...arch(), gem(-2400, 1400), ...arch(), line(6000, 0)],
+}
+
+// [V 8:12–8:15] 사다리 경사로: 35° 직선 경사로 셋이 공중에서 끊기고, 다음 경사로가 0.6 m 낮은 자리에서 다시 시작한다(전체로는 오른다).
+// 경사로 끝에서 같은 기울기로 날아 다음 경사로에 내린다. 마지막 경사로에서 날아 3.5 m 아래 평지에 내린다.
+const RS_LEN = 4500
+const rampStep = (): Prim[] => [line(RS_LEN, tanDeg(35, RS_LEN)), gap(2500, -600)]
+const rampsteps: Template = {
+  id: 'rampsteps',
+  tier: 2,
+  prims: [
+    line(5000, 0),
+    bend(mm(5000), 0, deg(35)),
+    ...rampStep(),
+    ...rampStep(),
+    gem(2000, 2200),
+    line(RS_LEN, tanDeg(35, RS_LEN)),
+    gap(9000, -9000),
+    line(12000, 0),
+  ],
+}
+
+// [V 0:57·1:05·5:08·7:32] 떠 있는 삼각형: 길 위에 선 큰 △(밑변 6 m, 높이 3 m)를 오르면 그 앞 공중에 △ 둘이 떠 있다.
+// 떠 있는 △의 윗변(빗변)에 내려 타고 넘을 수도 있고, 지붕으로 옆변에 부딪히면 터진다. 밑은 평지가 이어진다.
+// △는 왼쪽 아래 → 꼭대기 → 오른쪽 아래 → (밑변을 거꾸로) 왼쪽 아래로 긋는다(떠 있는 ▽ 발판과 같은 방법).
+const tri = (w: number, h: number): Prim[] => [line(w / 2, h), line(w / 2, -h), line(-w, 0)]
+const triangles: Template = {
+  id: 'triangles',
+  tier: 2,
+  prims: [
+    line(5000, 0),
+    line(3000, 3000),
+    line(3000, -3000),
+    line(4000, 0),
+    gap(1, 2600),
+    ...tri(5000, 2600),
+    gap(5001, -2600),
+    line(3000, 0),
+    gap(1, 4200),
+    ...tri(4000, 2200),
+    gap(4001, -4200),
+    line(12000, 0),
+  ],
+}
+
+// [V 3:48·9:24·9:36] 그릇 징검다리: 킥커에서 날면 가시 띠 위에 떠 있는 얕은 그릇(반지름 5 m, ±30°) 넷이 1.5 m 틈마다 1 m씩 낮아지며 이어진다.
+// 그릇에 내려 오른쪽 테두리에서 다음 그릇으로 던져지고, 빠지면 가시에 닿는다. 영상의 그릇은 더 깊지만(약 ±50°) 그러면 테두리 모서리에 걸려
+// 떠 있는 호 징검다리(arcs)와 같은 모양으로 맞추고, 틈이 같은 진입 속도 어디서든 다음 그릇에 걸리게 했다.
+const BH_R = mm(5000)
+const BH_A = deg(30)
+const BH_GAP = 1500
+const BH_DROP = 1000
+const cupArc = (): Prim => bend(BH_R, -BH_A, BH_A)
+const bowlhop: Template = {
+  id: 'bowlhop',
+  tier: 3,
+  prims: [
+    line(6000, 0),
+    bend(mm(5000), 0, BH_A),
+    spikeBand(1000, 25000, -6000), // 킥커 끝 6 m 아래, 바닥 길 없이 떠 있는 가시 띠. 빠지면 가시에 닿는다
+    gap(BH_GAP, -BH_DROP),
+    cupArc(),
+    gem(-2500, 600),
+    gap(BH_GAP, -BH_DROP),
+    cupArc(),
+    gap(BH_GAP, -BH_DROP),
+    cupArc(),
+    gem(-2500, 600),
+    gap(BH_GAP, -BH_DROP),
+    cupArc(),
+    gap(BH_GAP, -BH_DROP),
+    line(10000, 0),
+  ],
+}
+
+// [V 4:09·5:19] 구덩이 바퀴: 평지 사이에 큰 둥근 턱(8 m)으로 들어가는 구덩이(반지름 4 m, ±30°, 깊이 약 1.6 m)가 있고, 구덩이 원 중심(길 2.4 m 위)에서 빨간 나비넥타이 바퀴(반지름 2.8 m, 날 둘 각 55°, 영상은 약 70°)가 돈다.
+// 날을 영상보다 좁힌 것은 V_MAX로 들어온 차가 12위상 중 9에서 지나가게 하려고다(70°면 절반 아래).
+// 구덩이 바닥을 타는 차의 지붕(중심에서 약 3.2 m)은 날 끝에 닿지 않지만, 구덩이로 뛰어들거나 반대편 테두리에서 너무 일찍 뜨면 날에 맞는다.
+// 영상처럼 구덩이 둘을 잇는다(4:09). 바퀴는 반시계로 천천히 돈다.
+const PB_R = mm(4000)
+const PB_A = deg(30)
+const pit = (a0: number): Prim[] => [
+  bend(mm(8000), 0, -PB_A), // 큰 둥근 턱(8 m): V_MAX로 와도 테두리에서 뜨지 않는다(v²/r < G)
+  { t: 'arc', r: PB_R, a0: -Q - PB_A, a1: -Q },
+  blades(0, 4000, 0, 2800, 2, deg(55), a0, 9, 'blades'),
+  gem(0, 300),
+  { t: 'arc', r: PB_R, a0: -Q, a1: -Q + PB_A },
+  bend(mm(8000), PB_A, 0),
+  line(3000, 0),
+]
+const pitbarrel: Template = {
+  id: 'pitbarrel',
+  tier: 3,
+  prims: [line(5000, 0), ...pit(0), ...pit(Q), line(4000, 0)],
+}
+
+// [V 1:30–1:38] 삼각 열 + 환풍기: 위·아래 삼각 열(spikes와 같은 △▽, 높이 3 m) 둘째 △ 뒤 ▽ 위 6.5 m에 빨간 환풍기(반지름 3 m, 날 둘 각 45°)가 돈다.
+// △ 꼭대기에서 뜬 차의 궤적이 환풍기 아래쪽 날 자리를 지나, 날이 비켜 있을 때만 산다. 날 끝은 ▽ 윗변(길) 위 3.5 m(△ 꼭대기 0.5 m 위)까지 내려온다.
+const trifan: Template = {
+  id: 'trifan',
+  tier: 3,
+  prims: [
+    line(5000, 0),
+    ...triUp(),
+    ...triDown(),
+    ...triUp(),
+    blades(TRI_W, 6500, 0, 3000, 2, deg(45), 0, -12, 'blades'), // 둘째 △ 뒤 ▽ 윗변 가운데 위 6.5 m
+    ...triDown(),
+    ...triUp(),
+    line(8000, 0),
+  ],
+}
+
+// [V 3:43·9:49] 경사로 끝 큰 톱니: 45° 직선 경사로(4 m)가 공중에서 끊기고, 바로 앞 아래에 큰 빨간 톱니(반지름 2 m)가 있다.
+// 경사로를 다 오른 빠른 차는 톱니 위로 날아 40° 내리막에 내린다. 느리게 오르면 낮게 떠 톱니에 걸린다. 높이 뜬 차를 위한 작은 톱니가 위에 하나 더 있다.
+const bigsaw: Template = {
+  id: 'bigsaw',
+  tier: 3,
+  prims: [
+    line(5000, 0),
+    bend(mm(4000), 0, deg(45)),
+    line(4000, 4000),
+    saw(3600, -2600, 2000),
+    saw(6500, 5200, 1200),
+    gap(8000, -1000),
+    line(6000, -tanDeg(40, 6000)),
+    bend(mm(6000), -deg(40), 0),
+    line(6000, 0),
+  ],
+}
+
+// [V 7:36–7:40] 빨간 호가 도는 물결: 뾰족 물결(scallops와 같은 호) 셋의 골마다, 골 바닥 5.8 m 위에 빨간 고리 조각 둘(반지름 2.0~2.4 m, 각 80°)이 돈다.
+// 고리 아래 끝은 골 바닥 3.4 m 위라 골을 달리는 차에는 닿지 않고, 마루에서 튀어 높이 뜨면 고리 조각이 지나갈 때 걸린다.
+const redArcPit = (a0: number): Prim[] => [
+  { t: 'arc', r: SC_R, a0: -Q - SC_A, a1: -Q },
+  blades(0, 5800, 2000, 2400, 2, deg(80), a0, 14, 'ring'),
+  { t: 'arc', r: SC_R, a0: -Q, a1: -Q + SC_A },
+]
+const redarcs: Template = {
+  id: 'redarcs',
+  tier: 3,
+  prims: [line(5000, 0), ...redArcPit(0), ...redArcPit(Q), ...redArcPit(Q / 2), line(6000, 0)],
+}
+
+// [V 4:01·7:54·9:17] 막대 도미노: 키가 점점 낮아졌다 다시 높아지는 흰 막대 다섯(너비 0.3 m, 2.0 → 1.2 → 2.0 m)이 4 m 간격으로 선다.
+// 영상은 여섯 개·3.5 m 간격이지만 그대로면 버기가 막대 사이에 끼어 멈춰 다섯·4 m로 늘렸다(바탕 차 6종 모두 통과).
+// 차가 밀면 앞 막대에 기대며 쓰러진다(넘어지는 블록 규칙, 설계 §7). 블록 수 규칙(사이 ≥ 너비, ≤ 20)을 지킨다.
+const DOM_H = [2000, 1600, 1200, 1600, 2000]
+const DOM_STEP = 4000
+const dominoes: Template = {
+  id: 'dominoes',
+  tier: 3,
+  prims: [
+    line(6000, 0),
+    gap(1, 0),
+    ...DOM_H.map((h, i) => block(3000 + i * DOM_STEP, POLE_W, h)),
+    line(3000 + DOM_H.length * DOM_STEP + 2500, 0),
+    gap(1, 0),
+    line(6000, 0),
+  ],
+}
+
+// [V 3:02·8:41] 별 모양 + 회전 막대: 길 위의 △(밑변 5 m, 높이 2 m)와 길 아래 ▽가 겹친 별 모양을 지나는데,
+// △ 꼭대기 위 4 m를 축으로 빨간 레이저 막대(축에서 양쪽 3.0 m)가 천천히 돈다(3.4 m면 V_MAX 통과 위상이 절반 아래라 줄였다). 막대가 세로로 설 때 지나가면 맞는다.
+const hexagram: Template = {
+  id: 'hexagram',
+  tier: 3,
+  prims: [
+    line(6500, 0),
+    gem(0, 600),
+    line(2500, 2000),
+    hazard(0, 4000, { s: 'bar', x0: 0, y0: 0, x1: mm(3000), y1: 0, r: mm(80) }, { k: 'rotate', a0: 0, w: 10 }, 'laser'),
+    hazard(0, 4000, { s: 'bar', x0: 0, y0: 0, x1: mm(-3000), y1: 0, r: mm(80) }, { k: 'rotate', a0: 0, w: 10 }, 'laser'),
+    line(2500, -2000),
+    // ▽(아래 장식): 오른쪽 → 아래 꼭짓점 → 왼쪽으로 거꾸로 긋고 길로 돌아온다
+    gap(1, 0),
+    line(-2500, -2000),
+    line(-2500, 2000),
+    gap(5000, 0),
+    gem(0, 600),
+    line(8000, 0),
+  ],
+}
+
+// [V 4:20–4:27] 기우는 판: 킥커에서 날면 가시 띠 위에 노란 판(5 m) 셋이 계단처럼 낮아지며 떠 있다. 판은 밟히면 곧(6틱) 왼쪽 끝을 축으로
+// 시계 방향 15° 기울어 내리막이 되고, 차는 판 끝에서 다음 판으로 날아간다. 영상의 판은 제각각 기울어 있었다(움직임은 화면만으로는 확실하지 않다).
+// 느리면 기운 판에서 미끄러져 가시에 떨어진다.
+const PL_L = 5000
+const PL_TILT = deg(15)
+const plank = (x: number, y: number): Prim =>
+  mover(x, y, [segOf(P(0, 0), P(mm(PL_L), 0))], P(0, 0), turnKeys([0, 0], [20, -PL_TILT]), { k: 'touch', delay: 6 })
+const planks: Template = {
+  id: 'planks',
+  tier: 4,
+  prims: [
+    line(5000, 0),
+    bend(mm(5000), 0, deg(20)),
+    spikeBand(500, 22000, -3800),
+    plank(1500, -400),
+    plank(8500, -1100),
+    plank(15500, -1800),
+    gap(21500, -3100),
+    line(10000, 0),
+  ],
+}
+
+// [V 9:42–9:46] 도는 네모: 경사로에서 날면 가시 띠 위에 초록 네모(한 변 2.4 m) 셋이 4.2 m 간격으로 각자 가운데를 축으로 아주 천천히
+// (w = ±2, 약 34초에 한 바퀴) 돌며 떠 있다. 영상보다 느리게 돌려 윗변이 거의 평평할 때 내리게 했다(V_MAX 12위상 중 8).
+// 네모의 윗변에 내려 다음 네모로 건너간다. 영상 8:22의 도는 초록 삼각형 무더기도 같은 방법이라 이 템플릿으로 갈음한다.
+const SQ = mm(1200)
+const square = (x: number, y: number, a0: number, w: number): Prim =>
+  mover(x, y, [segOf(P(-SQ, SQ), P(SQ, SQ)), segOf(P(SQ, SQ), P(SQ, -SQ)), segOf(P(SQ, -SQ), P(-SQ, -SQ)), segOf(P(-SQ, -SQ), P(-SQ, SQ))], P(0, 0), { k: 'rotate', a0, w }, { k: 'time' }, 'green')
+const squares: Template = {
+  id: 'squares',
+  tier: 4,
+  prims: [
+    line(5000, 0),
+    line(3000, 3000),
+    { t: 'gap', dx: mm(1), dy: -mm(3000) },
+    spikeBand(PIT_SPIKE_IN, 18000 - PIT_SPIKE_IN),
+    square(7000, 1900, 0, -2),
+    square(11200, 1600, deg(30), 2),
+    square(15400, 1300, deg(60), -2),
+    line(18000, 0),
+    gap(1, 0),
+    line(6000, 0),
+  ],
+}
+
 export const TEMPLATES: readonly Template[] = [
   // tier 1
   hill, waves, bowl, boostflat, spikes, valley, cliff, ledge, bigdrop, rampflat, ramp, smile, yellowflat,
@@ -1261,4 +1525,6 @@ export const TEMPLATES: readonly Template[] = [
   loop, humps, sinuous, vplat, curl, hook, ringbarrel, spears, spikefloor, greenring,
   // tier 4
   arcs, loop2, spiral, fans, omega, blocks,
+  // 게임플레이 영상에서 더한 것(2026-12-09)
+  scallops, arches, rampsteps, triangles, bowlhop, pitbarrel, trifan, bigsaw, redarcs, dominoes, hexagram, planks, squares,
 ].map((t) => ({ ...t, trimFlats: true }))
