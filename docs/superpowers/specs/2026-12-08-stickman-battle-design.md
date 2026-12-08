@@ -1,6 +1,6 @@
-# 막대 난투(임시 이름) 대전 게임 설계
+# 스틱맨 배틀 대전 게임 설계
 
-2026-12-08. 상태: 초안(사용자 검토 전). 2026-12-08 사용자 요청: 메커닉은 원작과 최대한 같게(원작에 없던 물 차오름 뺌, 팀 1~5명, PC 조준을 원작 키 방식으로). 이름·맵·그림·음악은 원작을 쓰지 않는다. 게임 id는 `stick-brawl`로 정한다(폴더·마이그레이션·대국 행에 들어가므로 이름과 무관하게 고정). 화면 이름 "막대 난투"는 임시.
+2026-12-08. 상태: 초안(사용자 검토 전). 2026-12-08 사용자 요청: 메커닉은 원작과 최대한 같게(원작에 없던 물 차오름 뺌, 팀 1~5명, PC 조준을 원작 키 방식으로). 이름·맵·그림·음악은 원작을 쓰지 않는다. 게임 id는 `stickman-battle`. 이름은 Stickman Battle(2026-12-08 사용자 결정)이고, 화면 문구는 한국어 규칙에 따라 "스틱맨 배틀"로 적는다.
 
 ## 1. 의도
 
@@ -63,7 +63,7 @@
 
 ## 5. 물리(결정성)
 
-`src/games/stick-brawl/physics.ts`, 순수 함수, 외부 의존 없음(Deno 번들). 규칙은 튕겨 축구 §5와 같다.
+`src/games/stickman-battle/physics.ts`, 순수 함수, 외부 의존 없음(Deno 번들). 규칙은 튕겨 축구 §5와 같다.
 - 고정 간격 1/60초. 걷기·점프·수류탄·밀림을 같은 걸음 함수로 돌린다.
 - 사칙연산과 `Math.sqrt`만 쓴다(`sin`·`cos`·`atan2`·`pow` 금지). 처리 순서 고정(좌석 0 → 1, 팀 안 번호 순).
 - 터널링 방지: 모든 속력을 `VMAX`(900u/s)로 잘라 한 걸음 최대 15u, 지형의 가장 얇은 발판은 16u 이상(맵 시험이 지킨다). 소총은 광선 대 다각형 교차로 따로 계산.
@@ -96,12 +96,8 @@
 
 ## 9. 구현·등록
 
-- `src/games/stick-brawl/`: `manifest.ts`(`category: 'duel'`, modes 모두 false, `options: [team, map]`(team 1~5), `duel: { turnSeconds: {choices:[30,45,60], default:45}, sameScreen: true }`, `hidden: true`), `physics.ts`, `maps.ts`, `logic.ts`, `logic.test.ts`, `physics.test.ts`, `maps.test.ts`, `Game.tsx`, `Game.test.tsx`, CSS.
+- `src/games/stickman-battle/`: `manifest.ts`(`category: 'duel'`, modes 모두 false, `options: [team, map]`(team 1~5), `duel: { turnSeconds: {choices:[30,45,60], default:45}, sameScreen: true }`, `hidden: true`), `physics.ts`, `maps.ts`, `logic.ts`, `logic.test.ts`, `physics.test.ts`, `maps.test.ts`, `Game.tsx`, `Game.test.tsx`, CSS.
 - 등록: `src/games/index.ts` `duels`, `src/games/ui.ts` `getDuelComponent`.
-- 마이그레이션(`npx supabase@2 migration new stick_brawl`): `game_modes` (false,false,false) + `hidden_games`. 공개는 관리자 확인 뒤 새 마이그레이션.
+- 마이그레이션(`npx supabase@2 migration new stickman_battle`): `game_modes` (false,false,false) + `hidden_games`. 공개는 관리자 확인 뒤 새 마이그레이션.
 - 시험: 결정성 고정 스냅숏(정해진 행동 열 → 정확한 좌표·체력), 터널링 없음(VMAX·가장 얇은 발판), 항상 1,800걸음 안에 끝남, 걷기 예산·600걸음 상한, 물에 빠짐·낙하 피해·자기 팀 피해, 수류탄 3초 폭발, 소총 첫 충돌, 발차기 거리, 돌아가며 차례(죽은 막대 인간 건너뛰기), 80턴 상한·동시 전멸 무승부, 잘못된 행동 거절(벡터 범위·무기 이름·`walk` 형식), 맵 대칭·처음 자리가 땅 위, `registry.test.ts`.
 - 배포(사용자 맥): 마이그레이션 push → `duel` 함수 재배포(`npx supabase@2 functions deploy duel --no-verify-jwt`) → Vercel. 물리 수치를 바꾸면 `logic.version`을 올린다.
-
-## 10. 아직 사용자가 정할 것
-
-- 게임 이름.
