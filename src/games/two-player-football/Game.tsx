@@ -7,6 +7,7 @@ import { LineupEditor } from './LineupEditor.tsx'
 import type { Seat, View } from './logic.ts'
 import { DT, simulate, type Frame, type Vec } from './physics.ts'
 import { aimLenOf, kitsFor, pullMaxOf, teamById } from './teams.ts'
+import { Flag } from './Flag.tsx'
 import './tpf.css'
 
 /** 골이 들어간 뒤 공이 그물에 있는 장면과 득점 문구를 보여 주고 킥오프 배치로 넘어가기까지(2026-12-08 사용자: 1초쯤) */
@@ -263,9 +264,9 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     <div className="tpf">
       {header && <div className="stack tpf-head">{header}</div>}
       <div className="tpf-score">
-        <span className="tpf-name">{names[0]} <span className="muted tpf-color">{colorName(0)}</span></span>
+        <span className="tpf-name">{names[0]} {teams[0] && <Flag id={teams[0].id} className="tpf-head-flag" />}<span className="muted tpf-color">{colorName(0)}</span></span>
         <strong>{v.score[0]} : {v.score[1]}</strong>
-        <span className="tpf-name"><span className="muted tpf-color">{colorName(1)}</span> {names[1]}</span>
+        <span className="tpf-name"><span className="muted tpf-color">{colorName(1)}</span>{teams[1] && <Flag id={teams[1].id} className="tpf-head-flag" />} {names[1]}</span>
       </div>
       <p className={`muted tpf-target tpf-clock${v.golden ? ' tpf-golden' : ''}`}>{target}</p>
 

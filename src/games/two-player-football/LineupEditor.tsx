@@ -4,6 +4,7 @@ import { useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 
 import { FORMATIONS, legalSpot, validLineup } from './formations.ts'
 import { DISC_R, FIELD, type Vec } from './physics.ts'
 import { TEAMS, teamById, type Level } from './teams.ts'
+import { Flag } from './Flag.tsx'
 
 const TOP = 20 // 가운데 줄 위 여백
 const GOAL_LINE = TOP + FIELD.w / 2 // 골라인 화면 y
@@ -44,7 +45,7 @@ const copy = (s: Vec[]): Vec[] => s.map(([x, y]) => [x, y] as Vec)
 
 const dots = (n: Level) => '●'.repeat(n) + '○'.repeat(5 - n)
 
-/** 팀 고르기(처음 배치 때만). 팀 색 견본은 CLAUDE.md 색 예외(Two player football 팀 색) */
+/** 팀 고르기(처음 배치 때만). 국기는 CLAUDE.md 색 예외(Two player football 국기) */
 function TeamPicker({ team, onTeam }: { team: string | null; onTeam(id: string): void }) {
   return (
     <div className="tpf-teams" role="radiogroup" aria-label="팀">
@@ -58,7 +59,7 @@ function TeamPicker({ team, onTeam }: { team: string | null; onTeam(id: string):
           className={`tpf-team${team === t.id ? ' tpf-chosen' : ''}`}
           onClick={() => onTeam(t.id)}
         >
-          <span className="tpf-swatch" style={{ background: t.home.main, borderColor: t.home.trim }} aria-hidden="true" />
+          <Flag id={t.id} className="tpf-flag" />
           <span className="tpf-team-name">{t.name}</span>
           <span className="tpf-stats muted">
             <span>에임 {dots(t.aim)}</span>
