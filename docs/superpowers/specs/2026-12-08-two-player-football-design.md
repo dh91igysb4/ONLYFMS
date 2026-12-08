@@ -68,7 +68,7 @@
 ## 6. 상태·화면 값
 
 - 상태: `{ v: 버전, goals: n, phase: 'pick'|'play', formation: [id|null, id|null], kickoff: 0|1, world: { discs: [x,y]×10(좌석0 0~4, 좌석1 5~9), ball: [x,y] } | null(고르기 단계엔 null), score: [n,n], shots: n(합계), turn: 0|1, moves: n, last: Last | null }`.
-- `last`: 직전 행동 `{ seat, piece, dx, dy, from: {pos, ball}, goal: 0|1|null }` 또는 쉬기. 상대 화면은 `from`에서 같은 시뮬레이션을 돌려 애니메이션하고, 끝나면 `world`로 맞춘다(같아야 정상, 다르면 조용히 서버 값으로 맞춘다).
+- `last`: 직전 행동 `{ seat, piece, dx, dy, from: world, conceded: 0|1|null }` 또는 쉬기. 상대 화면은 `from`에서 같은 시뮬레이션을 돌려 애니메이션하고, 끝나면 `world`로 맞춘다(같아야 정상, 다르면 조용히 서버 값으로 맞춘다).
 - `view`는 상태 그대로(관전자 포함)이되, `phase: 'pick'` 동안만 보는 사람이 아닌 좌석의 `formation`을 가린다(관전자에게는 둘 다 가림).
 
 ## 7. 화면
