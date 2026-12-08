@@ -1,6 +1,7 @@
 // Two player football 캔버스 그리기. 캔버스 내부 색은 CLAUDE.md 색 예외(Two player football 캔버스 내부 색).
 import { fieldToScreen, type Orient } from './board.ts'
 import { BALL_R, DISC_R, FIELD, PULL_MAX, type Frame, type Vec } from './physics.ts'
+import type { Kit } from './teams.ts'
 
 const GRASS_A = '#2f8f47'
 const GRASS_B = '#2a843f'
@@ -25,6 +26,9 @@ const SELECT = 'rgba(255,224,102,0.95)'
 const SELECT_GLOW = 'rgba(255,224,102,0.28)'
 const POWER_RING = 'rgba(255,255,255,0.18)'
 const BAND = 'rgba(255,255,255,0.55)'
+const GUIDE = 'rgba(255,255,255,0.85)'
+const GHOST_FILL = 'rgba(255,255,255,0.18)'
+const GHOST_EDGE = 'rgba(255,255,255,0.75)'
 const BALL_LIGHT = '#ffffff'
 const BALL_MID = '#ececec'
 const BALL_DARK = '#9c9c9c'
@@ -35,8 +39,12 @@ const BALL_EDGE = '#3a3a3a'
 const NUMBERS = ['1', '2', '3', '4', '5']
 
 export type DrawOpts = {
-  /** 조준 중: 원판 자리와 지금 당긴 슛(없으면 너무 짧게 당김) */
-  aim: { from: Vec; shot: { dx: number; dy: number } | null } | null
+  /** 조준 중: 원판 자리, 지금 당긴 슛(없으면 너무 짧게 당김), 조준선(board.ts aimGuide) */
+  aim: { from: Vec; shot: { dx: number; dy: number } | null; guide?: { end: Vec; hit: string | null } | null } | null
+  /** 좌석별 유니폼(없으면 기본 빨강·파랑) */
+  kits?: [Kit | null, Kit | null]
+  /** 내 팀 최대 당김(힘 호 비율) */
+  pullMax?: number
   /** 테두리를 강조할 원판 index(0~9) */
   selectable: number[] | null
 }
@@ -49,9 +57,12 @@ export function powerColor(t: number): string {
   return `rgb(${r},${g},70)`
 }
 
-/** 화면에 그릴 조준 화살표 길이(u). 최대 힘에서 PULL_MAX × 1.25로 끝이 있다 */
-export function aimLength(shot: { dx: number; dy: number }): number {
-  return Math.min(PULL_MAX, Math.sqrt(shot.dx * shot.dx + shot.dy * shot.dy)) * 1.25
+/** 두 #rrggbb 색을 t(0~1)만큼 섞는다 */
+export function mix(a: string, b: string, t: number): string {
+  const pa = parseInt(a.slice(1), 16)
+  const pb = parseInt(b.slice(1), 16)
+  const ch = (sh: number) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t)
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`
 }
 
 /** 잔디 얼룩 자리(고정 난수, 경기장 좌표) */
@@ -219,13 +230,14 @@ export function drawScene(ctx: CanvasRenderingContext2D, frame: Frame, o: Orient
     }
   }
 
-  // 조준: 힘 원, 뒤로 당긴 고무줄, 앞으로 나갈 방향 화살표(길이는 끝이 있다)
+  // 조준: 힘 호, 뒤로 당긴 고무줄, 나갈 방향 조준선(길이는 팀 에임, 처음 닿는 곳에서 멈춤)
   if (opts.aim) {
-    const { from, shot } = opts.aim
-    circle(from, PULL_MAX * 0.5 + DISC_R, null, POWER_RING, 2)
+    const { from, shot, guide } = opts.aim
+    const pullMax = opts.pullMax ?? PULL_MAX
+    circle(from, DISC_R + 9, null, POWER_RING, 5)
     if (shot) {
       const len = Math.sqrt(shot.dx * shot.dx + shot.dy * shot.dy)
-      const t = len / PULL_MAX
+      const t = Math.min(1, len / pullMax)
       const ux = shot.dx / len
       const uy = shot.dy / len
       const col = powerColor(t)
@@ -235,14 +247,22 @@ export function drawScene(ctx: CanvasRenderingContext2D, frame: Frame, o: Orient
       poly([from, back], null, BAND, 3, false)
       ctx.setLineDash([])
       circle(back, 6, BAND, null)
-      // 화살표: 나갈 쪽
-      const L = aimLength(shot)
-      const s0: Vec = [from[0] - ux * (DISC_R + 4), from[1] - uy * (DISC_R + 4)]
-      const tip: Vec = [from[0] - ux * (DISC_R + 4 + L), from[1] - uy * (DISC_R + 4 + L)]
-      const head = 18
-      const hb: Vec = [tip[0] + ux * head, tip[1] + uy * head]
-      poly([s0, hb], null, col, 7, false)
-      poly([tip, [hb[0] - uy * head * 0.7, hb[1] + ux * head * 0.7], [hb[0] + uy * head * 0.7, hb[1] - ux * head * 0.7]], col, null)
+      // 조준선
+      if (guide) {
+        const s0: Vec = [from[0] - ux * (DISC_R + 2), from[1] - uy * (DISC_R + 2)]
+        const d = Math.hypot(guide.end[0] - from[0], guide.end[1] - from[1])
+        if (d > DISC_R + 2) {
+          ctx.setLineDash([10 * S, 7 * S])
+          poly([s0, guide.end], null, GUIDE, 3, false)
+          ctx.setLineDash([])
+        }
+        if (guide.hit) circle(guide.end, DISC_R, GHOST_FILL, GHOST_EDGE, 2)
+        else {
+          const head = 14
+          const hb: Vec = [guide.end[0] + ux * head, guide.end[1] + uy * head]
+          poly([guide.end, [hb[0] - uy * head * 0.6, hb[1] + ux * head * 0.6], [hb[0] + uy * head * 0.6, hb[1] - ux * head * 0.6]], GUIDE, null)
+        }
+      }
       // 힘 막대: 원판 둘레 호
       const [x, y] = P(from)
       ctx.beginPath()
@@ -253,10 +273,16 @@ export function drawScene(ctx: CanvasRenderingContext2D, frame: Frame, o: Orient
     }
   }
 
-  // 원판: 그림자 + 입체(빛 왼쪽 위) + 테 + 등번호
+  // 원판: 그림자 + 입체(빛 왼쪽 위) + 유니폼 무늬 + 테 + 등번호
   frame.discs.forEach((p) => shadow(p, DISC_R))
   frame.discs.forEach((p, i) => {
     const seat = i < 5 ? 0 : 1
+    const kit = opts.kits?.[seat] ?? null
+    const main = kit?.main ?? SEAT_FILL[seat]
+    const light = kit ? mix(kit.main, '#ffffff', 0.35) : SEAT_LIGHT[seat]
+    const dark = kit ? mix(kit.main, '#000000', 0.5) : SEAT_DARK[seat]
+    const rim = kit?.trim ?? SEAT_RIM[seat]
+    const num = kit?.number ?? NUMBER
     const [x, y] = P(p)
     const r = DISC_R * S
     if (opts.selectable?.includes(i)) {
@@ -264,11 +290,32 @@ export function drawScene(ctx: CanvasRenderingContext2D, frame: Frame, o: Orient
       circle(p, DISC_R + 5, null, SELECT, 3)
     }
     const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r)
-    g.addColorStop(0, SEAT_LIGHT[seat])
-    g.addColorStop(0.6, SEAT_FILL[seat])
-    g.addColorStop(1, SEAT_DARK[seat])
-    circle(p, DISC_R, g, SEAT_DARK[seat], 2.5)
-    circle(p, DISC_R * 0.72, null, SEAT_RIM[seat], 2)
+    g.addColorStop(0, light)
+    g.addColorStop(0.6, main)
+    g.addColorStop(1, dark)
+    circle(p, DISC_R, g, null)
+    if (kit && kit.pattern !== 'solid') {
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(x, y, r * 0.95, 0, Math.PI * 2)
+      ctx.clip()
+      ctx.globalAlpha = 0.85
+      ctx.fillStyle = kit.trim
+      if (kit.pattern === 'stripes') {
+        for (let k = -2; k <= 2; k += 2) ctx.fillRect(x + (k - 0.5) * r * 0.36, y - r, r * 0.36, 2 * r)
+      } else {
+        const c = r * 0.5
+        for (let gx = -2; gx < 2; gx++) for (let gy = -2; gy < 2; gy++) if ((gx + gy) % 2 === 0) ctx.fillRect(x + gx * c, y + gy * c, c, c)
+      }
+      ctx.restore()
+      // 무늬 위 음영을 다시 얹는다
+      const g2 = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.3, x, y, r)
+      g2.addColorStop(0, 'rgba(255,255,255,0)')
+      g2.addColorStop(1, 'rgba(0,0,0,0.35)')
+      circle(p, DISC_R, g2, null)
+    }
+    circle(p, DISC_R, null, dark, 2.5)
+    circle(p, DISC_R * 0.72, null, rim, 2.5)
     // 윗면 반사
     ctx.beginPath()
     ctx.ellipse(x - r * 0.3, y - r * 0.42, r * 0.42, r * 0.2, -0.5, 0, Math.PI * 2)
@@ -279,7 +326,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, frame: Frame, o: Orient
     ctx.textBaseline = 'middle'
     ctx.fillStyle = NUMBER_SHADOW
     ctx.fillText(NUMBERS[i % 5], x + 1.2 * S, y + 2.2 * S)
-    ctx.fillStyle = NUMBER
+    ctx.fillStyle = num
     ctx.fillText(NUMBERS[i % 5], x, y + 1 * S)
   })
 

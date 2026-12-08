@@ -1,6 +1,6 @@
 // Two player football 화면 좌표·조작·재생 도우미 (설계 §7). 화면 전용이지만 DOM에 기대지 않는 순수 함수.
 import type { Last } from './logic.ts'
-import { DISC_R, FIELD, PULL_MAX, simulate, type Frame, type Vec } from './physics.ts'
+import { BALL_R, DISC_R, FIELD, PULL_MAX, simulate, type Frame, type Vec, type World } from './physics.ts'
 
 /** rotate: 세로 화면이라 경기장을 90° 돌린다. flip: 180° 돌려 내 골문이 아래(가로면 왼쪽)에 오게 한다 */
 export type Orient = { rotate: boolean; flip: boolean }
@@ -70,18 +70,18 @@ export function pickDisc(p: Vec, discs: Vec[], seat: 0 | 1): number | null {
 
 /** 원판에서 손가락까지의 당긴 벡터를 PULL_MAX로 자르고 정수로. 너무 짧으면 취소(null) */
 /** 누른 자리 start에서 pointer까지 움직인 만큼(× gain) 당긴다. 원판 중심이 아니라 누른 자리 기준이라 원판 어디를 잡아도 같다 */
-export function pullToShot(start: Vec, pointer: Vec, gain = 1): { dx: number; dy: number } | null {
+export function pullToShot(start: Vec, pointer: Vec, gain = 1, max = PULL_MAX): { dx: number; dy: number } | null {
   let vx = (pointer[0] - start[0]) * gain
   let vy = (pointer[1] - start[1]) * gain
   const len = Math.sqrt(vx * vx + vy * vy)
   if (len < MIN_PULL) return null
-  if (len > PULL_MAX) {
-    vx = (vx * PULL_MAX) / len
-    vy = (vy * PULL_MAX) / len
+  if (len > max) {
+    vx = (vx * max) / len
+    vy = (vy * max) / len
   }
   let dx = Math.round(vx)
   let dy = Math.round(vy)
-  while (dx * dx + dy * dy > PULL_MAX * PULL_MAX) {
+  while (dx * dx + dy * dy > max * max) {
     if (Math.abs(dx) >= Math.abs(dy)) dx -= Math.sign(dx)
     else dy -= Math.sign(dy)
   }
@@ -93,4 +93,40 @@ export function replayFrames(last: Extract<Last, { kind: 'shot' }>): Frame[] {
   const frames: Frame[] = []
   simulate(last.from, { index: last.seat * 5 + last.piece, dx: last.dx, dy: last.dy }, (f) => frames.push(f))
   return frames
+}
+
+/**
+ * 조준선(에임 능력치, 화면 전용): 원판 index를 dir(단위 벡터) 쪽으로 len만큼 보낸 직선에서 처음 닿는 것.
+ * 다른 원판·공은 원끼리 닿는 거리, 벽은 경기장 직사각형(원판 반지름 안쪽)으로 본다. 닿는 게 없으면 len 끝.
+ */
+export function aimGuide(world: World, index: number, dir: Vec, len: number): { end: Vec; hit: 'disc' | 'ball' | 'wall' | null } {
+  const [ox, oy] = world.discs[index]
+  const [ux, uy] = dir
+  let best = len
+  let hit: 'disc' | 'ball' | 'wall' | null = null
+  const ray = (cx: number, cy: number, r: number): number | null => {
+    // |o + t·u − c| = r 의 가장 작은 양의 t
+    const fx = ox - cx
+    const fy = oy - cy
+    const b = fx * ux + fy * uy
+    const c = fx * fx + fy * fy - r * r
+    const d = b * b - c
+    if (d < 0) return null
+    const t = -b - Math.sqrt(d)
+    return t > 0 ? t : null
+  }
+  world.discs.forEach(([x, y], i) => {
+    if (i === index) return
+    const t = ray(x, y, 2 * DISC_R)
+    if (t !== null && t < best) { best = t; hit = 'disc' }
+  })
+  const tb = ray(world.ball[0], world.ball[1], DISC_R + BALL_R)
+  if (tb !== null && tb < best) { best = tb; hit = 'ball' }
+  const walls: number[] = []
+  if (ux > 0) walls.push((FIELD.w - DISC_R - ox) / ux)
+  if (ux < 0) walls.push((DISC_R - ox) / ux)
+  if (uy > 0) walls.push((FIELD.h - DISC_R - oy) / uy)
+  if (uy < 0) walls.push((DISC_R - oy) / uy)
+  for (const t of walls) if (t >= 0 && t < best) { best = t; hit = 'wall' }
+  return { end: [ox + ux * best, oy + uy * best], hit }
 }

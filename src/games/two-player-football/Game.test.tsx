@@ -17,8 +17,8 @@ function must(r: { state: State } | { error: string }): State {
 }
 function playing(): State {
   let s = logic.init(rng0, { goals: '3' })
-  s = must(logic.apply(s, 0, { formation: F('2-1-1') }, rng0))
-  return must(logic.apply(s, 1, { formation: F('2-1-1') }, rng0))
+  s = must(logic.apply(s, 0, { formation: F('2-1-1'), team: 'ger' }, rng0))
+  return must(logic.apply(s, 1, { formation: F('2-1-1'), team: 'ger' }, rng0))
 }
 
 function props(view: View, over: Partial<DuelGameProps> = {}): DuelGameProps {
@@ -74,8 +74,11 @@ describe('two-player-football Game', () => {
     const p = props(logic.view(logic.init(rng0, {}), 0))
     render(<Game {...p} />)
     fireEvent.click(screen.getByRole('button', { name: '수비' }))
+    // 팀을 고르기 전에는 확인할 수 없다
+    expect((screen.getByRole('button', { name: '이 배치로' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('radio', { name: '대한민국' }))
     fireEvent.click(screen.getByRole('button', { name: '이 배치로' }))
-    expect(p.onAction).toHaveBeenCalledWith({ formation: F('2-2') })
+    expect(p.onAction).toHaveBeenCalledWith({ formation: F('2-2'), team: 'kor' })
   })
 
   test('drag_disc_moves_lineup', () => {
@@ -91,14 +94,15 @@ describe('two-player-football Game', () => {
     fireEvent.pointerDown(screen.getByRole('button', { name: '5번 원판' }), { clientX: 0, clientY: 0, pointerId: 1 })
     fireEvent.pointerMove(svg, { clientX: tx, clientY: ty, pointerId: 1 })
     fireEvent.pointerUp(svg, { clientX: tx, clientY: ty, pointerId: 1 })
+    fireEvent.click(screen.getByRole('radio', { name: '브라질' }))
     fireEvent.click(screen.getByRole('button', { name: '이 배치로' }))
     const want = F('2-1-1').map((q, i) => (i === 4 ? [400, 520] : q))
-    expect(p.onAction).toHaveBeenCalledWith({ formation: want })
+    expect(p.onAction).toHaveBeenCalledWith({ formation: want, team: 'bra' })
   })
 
   test('overlap_disables_confirm', () => {
     const p = props(logic.view(logic.init(rng0, {}), 1), { mySeat: 1, toMove: 0 })
-    const s = must(logic.apply(logic.init(rng0, {}), 0, { formation: F('2-2') }, rng0))
+    const s = must(logic.apply(logic.init(rng0, {}), 0, { formation: F('2-2'), team: 'ger' }, rng0))
     render(<Game {...props(logic.view(s, 1), { mySeat: 1, toMove: 1, onAction: p.onAction })} />)
     const svg = screen.getByRole('group', { name: '배치판' })
     const vb = svg.getAttribute('viewBox')!.split(' ').map(Number)
@@ -115,9 +119,9 @@ describe('two-player-football Game', () => {
   })
 
   test('waiting_for_opponent_pick', () => {
-    const s = must(logic.apply(logic.init(rng0, {}), 0, { formation: F('2-2') }, rng0))
+    const s = must(logic.apply(logic.init(rng0, {}), 0, { formation: F('2-2'), team: 'ger' }, rng0))
     render(<Game {...props(logic.view(s, 0), { toMove: 1 })} />)
-    expect(screen.getByText('상대가 진형을 고르는 중이에요')).toBeTruthy()
+    expect(screen.getByText('상대가 팀과 진형을 고르는 중이에요')).toBeTruthy()
     expect(screen.queryByRole('button', { name: '이 배치로' })).toBeNull()
   })
 
@@ -234,7 +238,7 @@ describe('two-player-football Game', () => {
     }
   })
 
-  test('goal_banner_names_scorer_then_kickoff', () => {
+  test('goal_banner_names_scorer_then_replace', () => {
     vi.useFakeTimers()
     try {
       const s0 = must(logic.apply(playing(), 0, { pass: true }, rng0))
@@ -247,18 +251,19 @@ describe('two-player-football Game', () => {
       const { rerender } = render(<Game {...p} />)
       const after = must(logic.apply(before, 1, { piece: 4, dx: 120, dy: 0 }, rng0))
       expect(after.score).toEqual([0, 1])
-      rerender(<Game {...p} view={logic.view(after, 0)} toMove={0} />)
+      rerender(<Game {...p} view={logic.view(after, 0)} toMove={1} />)
       act(() => { vi.advanceTimersByTime(25_000) })
       act(() => { vi.advanceTimersByTime(100) })
       expect(screen.getByRole('status').textContent).toContain('나나 득점!')
       // 득점 문구가 떠 있는 동안은 쏠 수 없다
-      const gk = after.world!.discs[0]
+      const gk = after.last!.kind === 'shot' ? (after.last as { from: { discs: Vec[] } }).from.discs[0] : [0, 0] as Vec
       drag(gk, [gk[0] - 40, gk[1]])
       expect(p.onAction).not.toHaveBeenCalled()
       act(() => { vi.advanceTimersByTime(GOAL_HOLD_MS + 50) })
       expect(screen.queryByRole('status')).toBeNull()
-      drag(gk, [gk[0] - 40, gk[1]])
-      expect(p.onAction).toHaveBeenCalledTimes(1)
+      // 득점한 상대가 먼저 다시 배치한다
+      expect(screen.getByText('상대가 진형을 다시 배치하는 중이에요')).toBeTruthy()
+      expect(screen.queryByLabelText('경기장')).toBeNull()
     } finally {
       vi.useRealTimers()
     }
@@ -296,6 +301,34 @@ describe('two-player-football Game', () => {
     rerender(<Game {...p} busy={false} error="잘못된 행동이에요" />)
     drag(gk, [gk[0] - 100, gk[1]])
     expect(p.onAction).toHaveBeenCalledTimes(2)
+  })
+
+  test('place_phase_editor_starts_from_my_lineup', () => {
+    const s0 = must(logic.apply(playing(), 0, { pass: true }, rng0))
+    const w = JSON.parse(JSON.stringify(s0.world))
+    w.ball = [60, 320]
+    w.discs[0] = [60, 120]
+    w.discs[9] = [120, 320]
+    const after = must(logic.apply({ ...s0, world: w }, 1, { piece: 4, dx: 120, dy: 0 }, rng0))
+    // 득점한 좌석 1 화면: 팀 고르기 없이 지금 진형에서 시작
+    const p = props(logic.view(after, 1), { mySeat: 1, toMove: 1 })
+    render(<Game {...p} />)
+    expect(screen.queryByRole('radiogroup', { name: '팀' })).toBeNull()
+    expect(screen.getByText(/진형을 다시 배치해 주세요/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '이 배치로' }))
+    expect(p.onAction).toHaveBeenCalledWith({ formation: F('2-1-1') })
+  })
+
+  test('time_mode_shows_clock_and_golden', () => {
+    let s = logic.init(rng0, { goals: 't3' })
+    s = must(logic.apply(s, 0, { formation: F('2-1-1'), team: 'kor' }, rng0, Date.now()))
+    s = must(logic.apply(s, 1, { formation: F('2-1-1'), team: 'jpn' }, rng0, Date.now()))
+    const { unmount } = render(<Game {...props(logic.view(s, 0))} />)
+    expect(screen.getByText(/남은 시간 [23]:\d\d/)).toBeTruthy()
+    expect(screen.getByText('대한민국')).toBeTruthy()
+    unmount()
+    render(<Game {...props(logic.view({ ...s, golden: true }, 0))} />)
+    expect(screen.getByText('골든골! 다음 골이 이겨요')).toBeTruthy()
   })
 
   test('ui_registered', () => {

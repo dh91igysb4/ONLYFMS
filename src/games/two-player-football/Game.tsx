@@ -1,11 +1,12 @@
 // Two player football 화면 (설계 §7). 판정은 서버 logic이 하고, 화면은 같은 물리로 다시 돌려 보여 준다.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { DuelGameProps } from '../ui.ts'
-import { boardSize, orientFor, pickDisc, PULL_GAIN, pullToShot, replayFrames, scaleFor, screenToField, type Orient } from './board.ts'
+import { aimGuide, boardSize, orientFor, pickDisc, PULL_GAIN, pullToShot, replayFrames, scaleFor, screenToField, type Orient } from './board.ts'
 import { drawScene } from './draw.ts'
 import { LineupEditor } from './LineupEditor.tsx'
 import type { Seat, View } from './logic.ts'
 import { DT, simulate, type Frame, type Vec } from './physics.ts'
+import { aimLenOf, kitsFor, pullMaxOf, teamById } from './teams.ts'
 import './tpf.css'
 
 /** 골이 들어간 뒤 공이 그물에 있는 장면과 득점 문구를 보여 주고 킥오프 배치로 넘어가기까지(2026-12-08 사용자: 1초쯤) */
@@ -124,12 +125,38 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     return () => clearTimeout(t)
   }, [goal])
 
-  let frame: Frame | null = v.world
+  // 쉬는 장면: 경기장이 없으면(득점 뒤 배치 단계) 마지막 슛이 끝난 자리
+  const restFrame = useMemo((): Frame | null => {
+    if (v.world) return v.world
+    if (v.last?.kind !== 'shot') return null
+    const f = replayFrames(v.last)
+    return f[f.length - 1] ?? null
+  }, [v.world, v.last])
+  let frame: Frame | null = restFrame
   if (anim) {
     const i = Math.min(anim.frames.length - 1, Math.floor((Date.now() - anim.t0) / (DT * 1000)))
     frame = anim.frames[i]
   } else if (goal) frame = goal.frame
   else if (hold) frame = hold
+
+  const teamOf = (seat: Seat) => {
+    const t = v.team?.[seat]
+    return t && t !== 'hidden' ? teamById(t) : null
+  }
+  const teams = [teamOf(0), teamOf(1)] as const
+  const kits = kitsFor(teams[0], teams[1])
+  const myTeam = mySeat === null ? null : teams[mySeat]
+  const myPull = pullMaxOf(myTeam)
+  const myAim = aimLenOf(myTeam)
+
+  // 시간제 시계: 1초마다 다시 그린다
+  const clockOn = v.timeMs !== null && v.clockStart !== null && !finished && !v.golden
+  const [, setNowTick] = useState(0)
+  useEffect(() => {
+    if (!clockOn) return
+    const t = setInterval(() => setNowTick((n) => n + 1), 1000)
+    return () => clearInterval(t)
+  }, [clockOn])
 
   const canShoot =
     v.phase === 'play' && mySeat !== null && toMove === mySeat && !busy && !finished && !anim && !goal && !pending.current && !hold
@@ -146,7 +173,14 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     const ctx = c.getContext?.('2d')
     if (!ctx) return
     const selectable = canShoot && mySeat !== null ? [0, 1, 2, 3, 4].map((i) => mySeat * 5 + i) : null
-    drawScene(ctx, frame, o, scale * dpr, { aim: aim ? { from: aim.disc, shot: pullToShot(aim.start, aim.to, PULL_GAIN) } : null, selectable })
+    let aimOpt = null
+    if (aim && mySeat !== null) {
+      const shot = pullToShot(aim.start, aim.to, PULL_GAIN, myPull)
+      const len = shot ? Math.sqrt(shot.dx * shot.dx + shot.dy * shot.dy) : 0
+      const guide = shot && v.world ? aimGuide(v.world, mySeat * 5 + aim.piece, [-shot.dx / len, -shot.dy / len], myAim) : null
+      aimOpt = { from: aim.disc, shot, guide }
+    }
+    drawScene(ctx, frame, o, scale * dpr, { aim: aimOpt, selectable, kits, pullMax: myPull })
   })
 
   const toField = (e: { clientX: number; clientY: number }): Vec | null => {
@@ -178,7 +212,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     const a = { ...aim, to: toField(e) ?? aim.to }
     setAim(null)
     if (!canShoot || !v.world || mySeat === null) return
-    const shot = pullToShot(a.start, a.to, PULL_GAIN)
+    const shot = pullToShot(a.start, a.to, PULL_GAIN, myPull)
     if (!shot) return
     // 서버 응답을 기다리지 않고 바로 재생한다(같은 물리라 결과가 같다)
     const frames: Frame[] = []
@@ -209,23 +243,47 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
   }, [aiming])
 
   const last = v.last
-  const pickTurn = v.phase === 'pick' && mySeat !== null && toMove === mySeat && !finished
+  const pickTurn = (v.phase === 'pick' || v.phase === 'place') && mySeat !== null && toMove === mySeat && !finished
+  // 득점 장면(재생·골 문구)이 끝날 때까지는 경기장을 보여 준다
+  const showBoard = v.phase === 'play' || anim !== null || goal !== null || hold !== null || (finished && restFrame !== null)
+  const myLineup = mySeat === null ? null : v.formation[mySeat]
+  const colorName = (seat: Seat) => teams[seat]?.name ?? (seat === 0 ? '빨강' : '파랑')
+
+  let target: string
+  if (v.timeMs === null) target = `${v.goals}골 먼저`
+  else if (v.golden) target = '골든골! 다음 골이 이겨요'
+  else if (v.clockStart === null) target = `${Math.round(v.timeMs / 60000)}분 경기`
+  else {
+    const left = Math.max(0, v.clockStart + v.timeMs - Date.now())
+    const sec = Math.ceil(left / 1000)
+    target = `남은 시간 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
+  }
 
   return (
     <div className="tpf">
       {header && <div className="stack tpf-head">{header}</div>}
       <div className="tpf-score">
-        <span className="tpf-name">{names[0]} <span className="muted tpf-color">빨강</span></span>
+        <span className="tpf-name">{names[0]} <span className="muted tpf-color">{colorName(0)}</span></span>
         <strong>{v.score[0]} : {v.score[1]}</strong>
-        <span className="tpf-name"><span className="muted tpf-color">파랑</span> {names[1]}</span>
+        <span className="tpf-name"><span className="muted tpf-color">{colorName(1)}</span> {names[1]}</span>
       </div>
-      <p className="muted tpf-target">{v.goals}골 먼저</p>
+      <p className={`muted tpf-target tpf-clock${v.golden ? ' tpf-golden' : ''}`}>{target}</p>
 
-      {v.phase === 'pick' ? (
+      {!showBoard ? (
         pickTurn ? (
-          <LineupEditor key={mySeat} seatName={names[mySeat as Seat]} mirror={mySeat === 1} busy={busy} onPick={(spots) => onAction({ formation: spots })} />
+          <LineupEditor
+            key={`${mySeat}-${v.moves}`}
+            seatName={names[mySeat as Seat]}
+            mirror={mySeat === 1}
+            busy={busy}
+            teamPick={v.phase === 'pick'}
+            initial={v.phase === 'place' && Array.isArray(myLineup) ? myLineup : undefined}
+            onPick={(spots, team) => onAction(team ? { formation: spots, team } : { formation: spots })}
+          />
         ) : (
-          <p className="tpf-wait">{finished ? '진형을 고르기 전에 끝났어요' : '상대가 진형을 고르는 중이에요'}</p>
+          <p className="tpf-wait">
+            {finished ? '경기가 끝났어요' : v.phase === 'pick' ? '상대가 팀과 진형을 고르는 중이에요' : '상대가 진형을 다시 배치하는 중이에요'}
+          </p>
         )
       ) : (
         <div className="tpf-box" ref={boxRef}>
@@ -246,7 +304,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
           </div>
         </div>
       )}
-      {v.phase === 'pick' && <div ref={boxRef} />}
+      {!showBoard && <div ref={boxRef} />}
 
       {last?.kind === 'pass' && <p className="muted tpf-last">{names[last.seat]}: 시간 초과로 넘김</p>}
       {error && <p className="error">{error}</p>}
