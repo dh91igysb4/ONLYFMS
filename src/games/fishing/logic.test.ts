@@ -423,7 +423,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(45)
+    expect(logic.version).toBe(46)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -2278,7 +2278,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(45)
+    expect(logic.version).toBe(46)
   })
 })
 
@@ -2813,7 +2813,7 @@ describe('광산 철광석 1개 (v38)', () => {
   it('v37 세이브는 그대로 옮겨진다', () => {
     const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
     expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
-    expect(logic.version).toBe(45)
+    expect(logic.version).toBe(46)
   })
 })
 
@@ -2821,7 +2821,7 @@ describe('판매 감쇠 첫 구간 200마리 (v43)', () => {
   it('v42 세이브는 그대로 옮겨진다(세이브 형식 변화 없음)', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 42)).toEqual(raw)
-    expect(logic.version).toBe(45)
+    expect(logic.version).toBe(46)
   })
 })
 
@@ -2829,7 +2829,7 @@ describe('마을 금고 후원 (v39)', () => {
   it('v38 세이브는 그대로 옮겨진다', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 38)).toEqual(raw)
-    expect(logic.version).toBe(45)
+    expect(logic.version).toBe(46)
   })
 })
 
@@ -2879,5 +2879,23 @@ describe('여러 칸 가구·꾸미기 (v45)', () => {
     expect(spot.tx - f.tx).toBeLessThanOrEqual(1)
     expect(spot.ty - f.ty).toBeGreaterThanOrEqual(0)
     expect(spot.ty - f.ty).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('큰 집 칸 (v46)', () => {
+  const isle = (over: Record<string, unknown> = {}) => ({ ...ISLE0, ...over }) as NonNullable<State['isle']>
+  it('집 칸은 5×3이고 문은 아래 줄 가운데, 작업대는 그 오른쪽 옆이다', () => {
+    for (const layout of ['crescent', 'twin'] as const) {
+      const b = isleMap(layout, 0, 1).building!
+      expect([b.w, b.h, b.doorTx - b.tx]).toEqual([5, 3, 2])
+    }
+  })
+  it('migrate v45 → 46: 새로 집 칸이 된 자리의 꾸미기는 보관함으로, 다른 꾸미기는 그대로', () => {
+    // 초승달 섬: 옛 집 칸(20~22, 19~20) 왼쪽 위 (19, 18)은 v46 집 칸
+    const old = isle({ deco: [{ id: 'lamp', tx: 19, ty: 18 }, { id: 'lamp', tx: 26, ty: 22 }] })
+    expect(canDecorate({ layout: 'crescent' }, 19, 18, 'lamp')).toBe(false)
+    const m = logic.migrate({ ...logic.init(), isle: old }, 45).isle!
+    expect(m.deco).toEqual([{ id: 'lamp', tx: 26, ty: 22 }])
+    expect(m.decoBox).toEqual({ lamp: 1 })
   })
 })

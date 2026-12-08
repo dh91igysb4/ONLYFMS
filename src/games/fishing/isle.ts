@@ -36,7 +36,11 @@ const NODE_SPOTS: Readonly<Record<IsleLayoutId, readonly (readonly [number, numb
 /** 이 칸 수 이하의 나무·바위 덩어리는 개간하지 않는다(장식·처음 자원 칸) */
 const SMALL_CLUSTER = 6
 const ARRIVAL = { tx: 24, ty: 30 }
-const WALK_CHARS = new Set(['.', ',', '=', 'f', 'K', 'D'])
+/**
+ * 구역 나누기에서 걸을 수 있는 땅으로 치는 글자. 건물(B·D)·작업대(j)도 땅으로 친다: v46에 집 칸을 3×2에서 5×3으로 넓혔는데
+ * 구역(세이브의 cleared가 가리키는 칸)은 그 전과 같아야 하기 때문이다(넓어진 칸은 옛 풀밭이었다)
+ */
+const WALK_CHARS = new Set(['.', ',', '=', 'f', 'K', 'D', 'B', 'j'])
 const BLOCK_CHARS = new Set(['T', 'o'])
 const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 const key = (x: number, y: number) => `${x},${y}`

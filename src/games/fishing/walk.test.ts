@@ -318,12 +318,14 @@ describe('건물은 그림 픽셀로 막는다', () => {
   const bx = b.tx * TILE
   const by = b.ty * TILE
 
-  it('텐트 위쪽 왼쪽 칸의 빈 곳(삼각형 바깥)에 설 수 있다', () => {
-    expect(feetBlocked(isle, bx + 6, by + 4, ALL_AREAS_OPEN)).toBe(false)
+  it('텐트 삼각형 바깥 빈 곳에는 설 수 있고, 5×3칸 집터의 보이지 않는 둘레에는 못 선다', () => {
+    expect(feetBlocked(isle, bx + 26, by + 16, ALL_AREAS_OPEN)).toBe(false)
+    expect(feetBlocked(isle, bx + 6, by + 4, ALL_AREAS_OPEN)).toBe(true)
+    expect(feetBlocked(isle, bx + 8, by + 2 * TILE + 8, ALL_AREAS_OPEN)).toBe(true)
   })
   it('텐트 천에는 설 수 없다', () => {
-    expect(feetBlocked(isle, bx + TILE + 8, by + 8, ALL_AREAS_OPEN)).toBe(true)
-    expect(feetBlocked(isle, bx + 8, by + TILE + 8, ALL_AREAS_OPEN)).toBe(true)
+    expect(feetBlocked(isle, bx + 30, by + 40, ALL_AREAS_OPEN)).toBe(true)
+    expect(feetBlocked(isle, bx + 44, by + 30, ALL_AREAS_OPEN)).toBe(true)
   })
   it('pointBlocked는 텐트 그림의 불투명 픽셀과 같다', () => {
     const art = SPRITES[isle.buildingSprite]
