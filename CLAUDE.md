@@ -6,6 +6,7 @@
 - 계획: `docs/superpowers/plans/` (구현 계획)
 
 ## 폴더 규칙
+- `.claude/skills/` 게임 개발 스킬(외부 Apache 2.0 묶음에서 웹 엔진 6개·공통 15개, 출처·갱신은 `.claude/skills/README.md`). 저장소 규칙과 다르면 저장소 규칙이 먼저다
 - `src/app/` 라우팅·레이아웃·공통 스타일 토큰(`theme.css`)
 - `src/lib/supabase.ts` supabase 클라이언트
 - `src/platform/{auth,games,contests,duel,leaderboard,profile,admin,chat}/` 플랫폼 화면. 게임별 코드는 두지 않는다.
