@@ -34,8 +34,8 @@ select public._gold_move(:'p', 100000, 'admin', 'shop-seed-p');
 -- ---------------------------------------------------------------- 마이그레이션의 품목 행 (설계 §5 차 표)
 select results_eq(
   $$select item_id, price from public.shop_items where game_id = 'neon-rider' order by price, item_id$$,
-  $$values ('coupe'::text, 0::bigint), ('pickup', 5000), ('decall', 8000), ('hawk', 8000), ('buggy', 15000), ('robin', 20000), ('sports', 30000),
-    ('batt', 40000), ('bullet', 40000), ('rocket', 40000), ('spoily', 40000), ('f1', 60000), ('spitfire', 80000), ('skate', 100000)$$,
+  $$values ('coupe'::text, 0::bigint), ('pickup', 5000), ('blitz', 8000), ('decall', 8000), ('hawk', 8000), ('buggy', 15000), ('spitfire', 20000), ('sports', 30000),
+    ('batt', 40000), ('bullet', 40000), ('drift', 40000), ('f1', 60000), ('shell', 80000), ('skate', 100000)$$,
   '네온 라이더 품목 14개와 가격');
 select throws_ok($$insert into public.shop_items (game_id, item_id, price) values ('neon-rider', 'neg', -1)$$,
   '23514', null, '가격은 0 이상');

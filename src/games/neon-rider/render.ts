@@ -5,6 +5,7 @@
 import { wakeBlock } from './blocks.ts'
 import type { BlockState } from './blocks.ts'
 import { CAR_LEN, MM, PERFECT_MULT, SUBSTEPS, VIEW_CARS, WHEELBASE, WHEEL_R } from './constants.ts'
+import { CAR_SHAPES } from './carArt.ts'
 import { carById } from './cars.ts'
 import type { Box } from './collide.ts'
 import type { Course } from './course.ts'
@@ -39,10 +40,7 @@ const TRACK_GLOW = 'rgba(255, 60, 190, 0.3)'
 const TRACK_CORE = '#ffd6f2'
 const TRACK_MID = '#ff4fc3'
 const YELLOW = '#ffe14a'
-const CAR_BODY = '#ffd93a'
-const CAR_DARK = '#3b1d5c'
 const WHITE = '#ffffff'
-const TIRE = '#14121c'
 // 위험물(빨강), 움직이는 길(노랑·초록 고리), 블록(흰 윤곽): 캔버스 내부 색 예외.
 const HAZ_RED = '#ff3355'
 const HAZ_GLOW = 'rgba(255, 51, 85, 0.3)'
@@ -72,95 +70,6 @@ const RING_MS = 380 // 퍼펙트 착지 고리가 퍼지는 시간
 const CRASH_TRAUMA = 0.75
 const FLASH_MS = 160 // 충돌 번쩍임(한 판에 한 번)
 const FLASH_ALPHA = 0.35
-
-// 차 옆모습(mm). a: 뒷바퀴 중심에서 앞바퀴 쪽, b: 축선에서 위. 실제 차 비율(쿠페 지붕 꼭대기 580 mm).
-// 판정은 두 바퀴(반지름 180)·지붕 원(축 가운데 위 headOffset, 반지름 headR)·차대 캡슐(축선을 bodyDY 올린 선분, 반지름 bodyR)이고 차마다 cars.ts 값이다.
-// 그림의 모든 가장자리는 그 차의 이 합집합에서 40 mm 안에 둔다(render.test가 차마다 변마다 표본을 잡아 확인한다).
-// 쿠페의 꼬리~앞끝은 녹화의 2000 mm(CAR_LEN, 화면 축척 단위)보다 짧은 약 1815 mm다.
-export type CarArt = readonly (readonly [number, number])[]
-export const CAR_ART: Record<string, CarArt> = {
-  // 2026-12-08 바탕 5대(id·판정·가격 그대로)는 새 그림으로 바꿨다. 쿠페 자리 = 머슬: 각진 상자 몸통, 곧은 지붕
-  coupe: [[-185, 40], [-185, 290], [-130, 350], [400, 380], [470, 470], [540, 560], [880, 565], [1000, 450], [1060, 385], [1500, 360], [1585, 300], [1595, 90], [1480, 20]],
-  // 픽업 자리 = SUV: 상자 몸통, 높은 실내(700), 뒤 짐칸 덮개
-  pickup: [[-180, 40], [-170, 350], [-70, 420], [420, 432], [370, 490], [350, 580], [390, 685], [550, 700], [860, 700], [970, 590], [1010, 432], [1480, 415], [1595, 270], [1590, 60], [1450, 25]],
-  // 버기 자리 = 셸: 둥근 껍데기 몸통과 가운데 돔
-  buggy: [[-150, 40], [-175, 150], [-130, 250], [-40, 310], [200, 328], [390, 335], [400, 450], [520, 515], [700, 525], [880, 515], [1005, 445], [1025, 340], [1150, 318], [1350, 312], [1520, 250], [1570, 150], [1500, 30]],
-  // 스포츠카 자리 = 블리츠: 날카로운 쐐기
-  sports: [[-140, 40], [-160, 180], [-120, 280], [0, 300], [430, 305], [560, 420], [680, 478], [820, 470], [1040, 330], [1460, 250], [1560, 150], [1550, 90], [1500, 20]],
-  // F1 자리 = 드리프트: 낮은 경주차, 꼬리 지느러미, 헬멧 조종석
-  f1: [[-110, 20], [-150, 100], [-60, 225], [20, 200], [520, 205], [615, 232], [620, 265], [660, 355], [760, 355], [775, 280], [785, 250], [788, 236], [830, 215], [1300, 170], [1530, 110], [1550, 40], [1420, 0]],
-  // 스케이트보드: 얇은 판과 위로 휜 양 끝
-  skate: [[-120, 70], [-110, 160], [1420, 160], [1520, 100], [1490, 40], [1400, 80], [0, 80], [-80, 40]],
-  // 2026-12-08 추가 8대(바탕 차 판정 안에서 그린 자체 그림)
-  // 로켓(스포츠형): 꼬리 지느러미, 거품 조종석, 뾰족한 코
-  rocket: [[-140, 40], [-165, 150], [-120, 250], [-60, 330], [40, 300], [430, 305], [520, 400], [640, 468], [790, 468], [900, 400], [1000, 310], [1400, 250], [1585, 135], [1500, 30]],
-  // 스핏파이어(F1형): 제트 바이크. 꼬리 날개, 낮은 몸통, 앞으로 뻗은 코
-  spitfire: [[-110, 10], [-150, 90], [-70, 215], [30, 190], [550, 200], [615, 232], [640, 300], [700, 360], [780, 330], [785, 260], [790, 234], [830, 215], [1100, 165], [1560, 80], [1560, 40], [1300, -10], [200, -10]],
-  // 스포일리(스포츠형): 둥근 스포츠카 + 꼬리 위 스포일러 날개
-  spoily: [[-140, 40], [-158, 180], [-110, 265], [-90, 315], [130, 325], [130, 300], [430, 305], [520, 395], [640, 470], [800, 470], [930, 390], [1050, 315], [1450, 250], [1555, 150], [1500, 25]],
-  // 배트(스포츠형): 꼬리에 박쥐 날개 두 갈래, 길고 낮은 코
-  batt: [[-140, 40], [-162, 160], [-90, 315], [-15, 265], [90, 320], [180, 300], [460, 305], [560, 410], [680, 465], [820, 440], [900, 370], [1050, 305], [1460, 230], [1580, 140], [1540, 90], [1500, 25]],
-  // 호크(쿠페형): 꼬리 오리 날개, 길게 누운 앞유리
-  hawk: [[-180, 40], [-195, 190], [-170, 300], [-60, 365], [-30, 395], [40, 370], [380, 385], [500, 470], [620, 560], [840, 560], [980, 450], [1080, 390], [1450, 345], [1585, 250], [1595, 120], [1470, 20]],
-  // 로빈(버기형): 지붕 없는 컨버터블, 꼬리 지느러미, 앞유리만 선다
-  robin: [[-150, 30], [-180, 150], [-100, 310], [40, 270], [400, 300], [470, 345], [540, 345], [600, 300], [820, 300], [900, 470], [935, 470], [960, 330], [1100, 310], [1450, 290], [1560, 190], [1520, 30]],
-  // 데칼(쿠페형): 매끈한 머슬카, 옆면 불꽃 데칼
-  decall: [[-185, 40], [-185, 280], [-120, 355], [420, 380], [520, 480], [620, 555], [860, 555], [990, 455], [1070, 385], [1500, 350], [1590, 260], [1595, 100], [1470, 20]],
-  // 불릿(스포츠형): 물방울 어뢰 몸통
-  bullet: [[-140, 60], [-150, 170], [-100, 260], [0, 300], [300, 305], [520, 400], [700, 450], [880, 420], [1000, 345], [1100, 320], [1400, 270], [1540, 190], [1560, 120], [1500, 30]],
-}
-// 롤케이지 막대(차 id → 꺾은선 목록). 굵은 선으로 그려 사이가 비어 보인다. 판정 합집합에서 40 mm 안. 지금은 쓰는 차가 없다(옛 버기).
-export const CAR_BARS: Record<string, readonly CarArt[]> = {}
-// 차마다 네온 색(캔버스 내부 색 예외). 평평한 단색 + 같은 색 빛 번짐 두 겹 + 흰 데칼 + 흰 바퀴.
-export const CAR_COLOR: Record<string, string> = {
-  coupe: '#f2cf4a',
-  pickup: '#b8bcc8',
-  buggy: '#ff4fd8',
-  sports: '#ff2b8a',
-  f1: '#1fd65c',
-  skate: '#00e5ff',
-  rocket: '#8f4bff',
-  spitfire: '#c04dff',
-  spoily: '#ff3fa8',
-  batt: '#ff2a3d',
-  hawk: '#e0a526',
-  robin: '#ff8fd0',
-  decall: '#b02bd6',
-  bullet: '#7d3cff',
-}
-// 흰 데칼(차 id → 다각형, 차 그림 안). 번개·사선 한 줄.
-export const CAR_DECAL: Record<string, CarArt> = {
-  coupe: [[-100, 250], [1500, 275], [1500, 300], [-100, 275]],
-  pickup: [[-100, 230], [1500, 250], [1500, 275], [-100, 255]],
-  buggy: [[100, 160], [1450, 180], [1450, 200], [100, 185]],
-  sports: [[100, 200], [900, 230], [1350, 215], [900, 250], [100, 225]],
-  f1: [[100, 110], [1350, 100], [1350, 125], [100, 135]],
-  skate: [[0, 112], [1400, 112], [1400, 128], [0, 128]],
-  rocket: [[200, 165], [900, 165], [900, 135], [1150, 185], [900, 235], [900, 205], [200, 205]],
-  spitfire: [[100, 110], [1200, 90], [1200, 115], [100, 140]],
-  spoily: [[200, 200], [1350, 215], [1350, 240], [200, 225]],
-  batt: [[300, 190], [1300, 200], [1300, 215], [300, 210]],
-  hawk: [[0, 230], [1450, 260], [1450, 285], [0, 255]],
-  robin: [[100, 160], [1400, 175], [1400, 195], [100, 180]],
-  decall: [[1350, 180], [1050, 300], [1150, 250], [850, 300], [1000, 230], [700, 260], [900, 190], [650, 180], [950, 150], [800, 110], [1150, 140], [1250, 110]],
-  bullet: [[100, 150], [700, 230], [580, 250], [1250, 220], [350, 190], [480, 180]],
-}
-// 유리창(차 id → 다각형). 없으면 안 그린다.
-export const CAR_WINDOW: Record<string, CarArt> = {
-  coupe: [[500, 480], [560, 545], [870, 548], [975, 450]],
-  pickup: [[430, 450], [400, 560], [420, 660], [570, 675], [840, 675], [960, 560], [990, 450]],
-  sports: [[580, 420], [690, 465], [810, 460], [930, 390]],
-  f1: [[650, 280], [670, 340], [750, 340], [765, 285]],
-  rocket: [[540, 405], [650, 455], [780, 455], [880, 405]],
-  spitfire: [[660, 230], [690, 320], [760, 310], [790, 230]],
-  spoily: [[540, 400], [650, 455], [790, 455], [900, 395]],
-  batt: [[580, 405], [690, 450], [810, 430], [870, 375]],
-  hawk: [[520, 480], [640, 540], [830, 540], [950, 460], [1000, 430]],
-  robin: [[845, 315], [905, 455], [925, 455], [945, 325]],
-  decall: [[540, 485], [630, 540], [850, 540], [960, 460]],
-  bullet: [[600, 400], [700, 435], [850, 410], [940, 370]],
-  buggy: [[480, 430], [560, 490], [840, 490], [930, 430]],
-}
 
 const PRAISE: readonly (readonly string[])[] = [
   ['nice!', 'clean!'],
@@ -330,95 +239,57 @@ export type Renderer = {
 }
 
 function carColor(carId: string): string {
-  return CAR_COLOR[carById(carId).id] ?? CAR_BODY
+  return CAR_SHAPES[carById(carId).id].color
 }
 
 /** 차 하나를 그린다(게임 화면·상점 미리보기 공용). R·F는 뒷·앞바퀴 중심 화면 좌표, len은 둘 사이 px, wr은 바퀴 반지름 px. */
+// 그림은 carArt.ts(원본 그림에서 딴 색 면)를 아래부터 칠하고, 바퀴는 흰 원(+ 안쪽 색)에 흰 빛 번짐을 두른다. 차체에는 빛 번짐이 없다.
 export function paintCar(c: CanvasRenderingContext2D, carId: string, R: { x: number; y: number }, F: { x: number; y: number }, len: number, wr: number): void {
-  const id = carById(carId).id
+  const shape = CAR_SHAPES[carById(carId).id]
   const ux = (F.x - R.x) / (len || 1)
   const uy = (F.y - R.y) / (len || 1)
   const k = (len / WHEELBASE) * MM // px / mm (바퀴 사이 실제 거리에 맞춘다)
-  const poly = (pts: CarArt) => {
-    c.beginPath()
-    pts.forEach(([a, b], i) => {
-      const x = R.x + (ux * a + uy * b) * k
-      const y = R.y + (uy * a - ux * b) * k
-      if (i === 0) c.moveTo(x, y)
-      else c.lineTo(x, y)
-    })
-    c.closePath()
-  }
-  const col = CAR_COLOR[id] ?? CAR_BODY
-  const path = (pts: CarArt) => {
-    c.beginPath()
-    pts.forEach(([a, b], i) => {
-      const x = R.x + (ux * a + uy * b) * k
-      const y = R.y + (uy * a - ux * b) * k
-      if (i === 0) c.moveTo(x, y)
-      else c.lineTo(x, y)
-    })
-  }
-  const bars = CAR_BARS[id] ?? []
-  const barW = Math.max(1.5, 50 * k)
-  c.lineJoin = 'round'
-  c.lineCap = 'round'
-  // 빛 번짐: 같은 색 반투명 테두리 두 겹(블러 없이)
-  for (const [alpha, mm] of [[0.13, 110], [0.3, 45]] as const) {
-    c.globalAlpha = alpha
-    c.strokeStyle = col
-    c.lineWidth = Math.max(1, mm * k)
-    poly(CAR_ART[id])
-    c.stroke()
-    for (const bar of bars) {
-      path(bar)
-      c.lineWidth = barW + Math.max(1, mm * k)
-      c.stroke()
-    }
-  }
-  c.globalAlpha = 1
-  poly(CAR_ART[id])
-  c.fillStyle = col
-  c.fill()
-  for (const bar of bars) {
-    path(bar)
-    c.strokeStyle = col
-    c.lineWidth = barW
-    c.stroke()
-  }
-  if (CAR_WINDOW[id]) {
-    poly(CAR_WINDOW[id])
-    c.fillStyle = CAR_DARK
-    c.fill()
-  }
-  if (CAR_DECAL[id]) {
-    poly(CAR_DECAL[id])
-    c.fillStyle = WHITE
-    c.fill()
-  }
-  // 바퀴: 검은 타이어 + 흰 휠 + 차 색 허브, 바깥에만 차 색 반투명 빛 띠
-  for (const p of [R, F]) {
-    for (const [alpha, f] of [[0.12, 1.3], [0.22, 1.13]] as const) {
-      c.globalAlpha = alpha
+  const wheels = () => {
+    for (const p of [R, F]) {
+      for (const [alpha, f] of [[0.1, 1.36], [0.22, 1.16]] as const) {
+        c.globalAlpha = alpha
+        c.beginPath()
+        c.arc(p.x, p.y, Math.max(2, wr * f), 0, TAU)
+        c.fillStyle = WHITE
+        c.fill()
+      }
+      c.globalAlpha = 1
       c.beginPath()
-      c.arc(p.x, p.y, Math.max(2, wr * f), 0, TAU)
-      c.fillStyle = col
+      c.arc(p.x, p.y, Math.max(1.5, wr), 0, TAU)
+      c.fillStyle = WHITE
       c.fill()
+      if (shape.hub) {
+        c.beginPath()
+        c.arc(p.x, p.y, Math.max(1, wr * 0.72), 0, TAU)
+        c.fillStyle = shape.hub
+        c.fill()
+      }
     }
-    c.globalAlpha = 1
-    c.beginPath()
-    c.arc(p.x, p.y, Math.max(1.5, wr), 0, TAU)
-    c.fillStyle = TIRE
-    c.fill()
-    c.beginPath()
-    c.arc(p.x, p.y, Math.max(1, wr * 0.62), 0, TAU)
-    c.fillStyle = WHITE
-    c.fill()
-    c.beginPath()
-    c.arc(p.x, p.y, Math.max(0.8, wr * 0.26), 0, TAU)
-    c.fillStyle = col
-    c.fill()
   }
+  if (shape.behind) wheels()
+  for (const layer of shape.layers) {
+    c.fillStyle = layer.c
+    for (const rings of layer.s) {
+      c.beginPath()
+      for (const ring of rings) {
+        for (let i = 0; i < ring.length; i++) {
+          const [a, b] = ring[i]
+          const x = R.x + (ux * a + uy * b) * k
+          const y = R.y + (uy * a - ux * b) * k
+          if (i === 0) c.moveTo(x, y)
+          else c.lineTo(x, y)
+        }
+        c.closePath()
+      }
+      c.fill('evenodd')
+    }
+  }
+  if (!shape.behind) wheels()
 }
 
 function prefersReducedMotion(): boolean {

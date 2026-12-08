@@ -3,11 +3,12 @@ import { useEffect, useRef } from 'react'
 import { WHEELBASE, WHEEL_R } from './constants.ts'
 import { paintCar } from './render.ts'
 
-// 차 좌표(mm): 꼬리 -280 ~ 앞끝 1680(바퀴 220 mm와 빛 번짐), 바닥 -260(바퀴 바닥) ~ 위 740(가장 높은 지붕 705).
-const A0 = -280
-const A1 = 1680
-const B0 = -260
-const B1 = 740
+// 차 좌표(mm): 그림(carArt.ts)의 꼬리 -670 ~ 앞끝 1885, 바닥 -300(바퀴 바닥 220 + 빛 번짐) ~ 위 720에 여유를 둔다(render.test가 그림이 이 안에 드는지 본다).
+export const PREVIEW_BOX = { a0: -760, a1: 1980, b0: -310, b1: 780 }
+const A0 = PREVIEW_BOX.a0
+const A1 = PREVIEW_BOX.a1
+const B0 = PREVIEW_BOX.b0
+const B1 = PREVIEW_BOX.b1
 
 /** size는 캔버스 가로 px(세로는 그림 비율에 맞춘다). */
 export function CarPreview({ itemId, size }: { itemId: string; size: number }) {

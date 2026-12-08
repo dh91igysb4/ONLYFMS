@@ -2,7 +2,7 @@
 // 차는 차체 판정 모양만 다르다: 바퀴 반지름·축거·질량·가속·회전은 모든 차가 같다.
 // 지붕 = 두 바퀴 중점에서 차의 윗방향 headOffset 높이, 앞뒤 ±headHalf 선분에 반지름 headR을 두른 캡슐(지붕 높이 = 축선 위 headOffset + headR).
 // 차대 = 두 바퀴 중심 선분을 차의 윗방향으로 bodyDY 올린 선분, 반지름 bodyR인 캡슐.
-// 값은 그림에 맞춰 ±30 mm 안에서만 고치고, 지붕 높이 순서(pickup > coupe > buggy > sports > f1 > skate)와 가격은 그대로 둔다.
+// 지붕 높이 순서(pickup > coupe > buggy > sports > f1 > skate)와 옛 6대 가격은 그대로 둔다.
 // 낮은 차 지붕은 쿠페보다 지붕 바닥(headOffset - headR)이 낮으면 쿠페가 지나는 마루에 걸린다(cars.test.ts 쿠페 기준 비교). 그래서 지붕 높이(headOffset + headR)는 두고 중심을 올려 반지름을 줄였다.
 import { BODY_DY, BODY_R, HEAD_HALF, HEAD_OFFSET, HEAD_R, MM } from './constants.ts'
 
@@ -23,23 +23,24 @@ const BASES: Record<string, Pick<CarDef, 'headOffset' | 'headR' | 'headHalf' | '
 export const CARS: readonly CarDef[] = [
   // v8(2026-11-28): 바퀴 220 mm. 지붕 판정은 A~C 필러를 덮는 캡슐(축 방향 ±headHalf)이고, 그 아래(차 바닥)는 지형에 닿아도 죽지 않는다.
   // 지붕 캡슐 아래 끝은 바퀴를 길에 붙인 어떤 자세에서도 쿠페가 안 닿는 지형에 안 닿게 잡는다(cars.test 쿠페 기준 비교). 스케이트보드는 지붕이 없어 보드 위 빈 자리(서 있는 사람 높이)에 둔다.
+  // 2026-12-08: 그림은 carArt.ts(직접 그린 원본에서 딴 것)로 바꿨다. 아래 6대는 id·판정·가격을 그대로 두고 이름·그림만 바꿨다(산 품목은 그대로 남는다).
+  // 그림은 판정보다 크다(날개·지느러미·앞뒤 범퍼는 판정 밖 장식). 지붕 판정 꼭대기만 그림 지붕보다 높지 않게 짝지었다(render.test).
   { id: 'coupe', label: '머슬', price: 0, ...BASES.coupe }, // 지붕 580 mm
   { id: 'pickup', label: 'SUV', price: 5000, ...BASES.pickup }, // 지붕 700 mm
-  { id: 'buggy', label: '셸', price: 15000, ...BASES.buggy }, // 지붕 520 mm
-  { id: 'sports', label: '블리츠', price: 30000, ...BASES.sports }, // 지붕 480 mm
-  { id: 'f1', label: '드리프트', price: 60000, ...BASES.f1 }, // 지붕 365 mm
+  { id: 'buggy', label: '로빈', price: 15000, ...BASES.buggy }, // 지붕 520 mm
+  { id: 'sports', label: '스포일리', price: 30000, ...BASES.sports }, // 지붕 480 mm
+  { id: 'f1', label: '로켓', price: 60000, ...BASES.f1 }, // 지붕 365 mm
   { id: 'skate', label: '스케이트보드', price: 100000, headOffset: 340 * MM, headR: 40 * MM, headHalf: 0, bodyDY: 40 * MM, bodyR: 120 * MM }, // 판정 380 mm
-  // 2026-12-08 위 다섯 대는 id·판정·가격을 그대로 두고 이름·그림만 바꿨다(쿠페→머슬, 픽업→SUV, 버기→셸, 스포츠카→블리츠, F1→드리프트). 산 품목은 그대로 남는다.
-  // 아래 8대는 그림만 다른 차. 판정 치수는 바탕 차(BASES)를 그대로 쓴다: 같은 바탕의 차는 시뮬 결과가 같고, 그림은 그 판정에서 40 mm 안(render.test).
+  // 아래 8대는 새 품목. 판정 치수는 바탕 차(BASES)를 그대로 쓴다: 같은 바탕의 차는 시뮬 결과가 같다.
   // 가격은 바탕 차 등급을 따른 첫 안(쿠페형 8,000·버기형 20,000·스포츠형 40,000·F1형 80,000).
-  { id: 'rocket', label: '로켓', price: 40000, ...BASES.sports },
-  { id: 'spitfire', label: '스핏파이어', price: 80000, ...BASES.f1 },
-  { id: 'spoily', label: '스포일리', price: 40000, ...BASES.sports },
+  { id: 'spitfire', label: '스핏파이어', price: 20000, ...BASES.buggy },
   { id: 'batt', label: '배트', price: 40000, ...BASES.sports },
+  { id: 'shell', label: '셸', price: 80000, ...BASES.f1 },
   { id: 'hawk', label: '호크', price: 8000, ...BASES.coupe },
-  { id: 'robin', label: '로빈', price: 20000, ...BASES.buggy },
   { id: 'decall', label: '데칼', price: 8000, ...BASES.coupe },
+  { id: 'blitz', label: '블리츠', price: 8000, ...BASES.coupe },
   { id: 'bullet', label: '불릿', price: 40000, ...BASES.sports },
+  { id: 'drift', label: '드리프트', price: 40000, ...BASES.sports },
 ]
 
 /** id의 차. 모르는 id·undefined는 기본 차(쿠페). */

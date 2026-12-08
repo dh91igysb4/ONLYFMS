@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { BODY_DY, BODY_R, CAR_LEN, HEAD_OFFSET, HEAD_R, MM, REST_LEN, START_LEN, VIEW_CARS, WHEELBASE, WHEEL_R } from './constants.ts'
+import { CAR_SHAPES } from './carArt.ts'
+import { PREVIEW_BOX } from './CarPreview.tsx'
 import { CARS } from './cars.ts'
 import { chassisOf } from './collide.ts'
 import { courseFromTemplates, courseOf } from './course.ts'
@@ -9,7 +11,7 @@ import { TEMPLATES, buildTemplate, type Template } from './pieces.ts'
 import { shapeAt, type HazardShape } from './hazards.ts'
 import { initSim, initSimAt, step } from './sim.ts'
 import type { SimState } from './sim.ts'
-import { CAR_ART, CAR_BARS, CAR_COLOR, CAR_DECAL, CAR_WINDOW, cameraFor, createRenderer, praiseFor, sawOutline, spearOutline, spikeOutline, toScreen, visibleSegRange } from './render.ts'
+import { cameraFor, createRenderer, praiseFor, sawOutline, spearOutline, spikeOutline, toScreen, visibleSegRange } from './render.ts'
 import type { Camera } from './render.ts'
 
 const course = courseOf(['hill', 'ramp'])
@@ -23,73 +25,59 @@ function moved(s: SimState, dx: number, dy = 0): SimState {
   return { ...s, rear: w(s.rear), front: w(s.front) }
 }
 
-// 차 좌표(mm)의 점에서 판정 도형 합집합까지의 거리(안이면 음수).
-const carDist = (car: { headOffset: number; headR: number; headHalf: number; bodyDY: number; bodyR: number }, a: number, b: number): number => {
-  const wb = WHEELBASE / MM
-  const cx = Math.min(Math.max(a, 0), wb)
-  const hx = Math.min(Math.max(a, wb / 2 - car.headHalf / MM), wb / 2 + car.headHalf / MM)
-  return Math.min(
-    Math.hypot(a - cx, b - car.bodyDY / MM) - car.bodyR / MM,
-    Math.hypot(a - hx, b - car.headOffset / MM) - car.headR / MM,
-    Math.hypot(a, b) - WHEEL_R / MM,
-    Math.hypot(a - wb, b) - WHEEL_R / MM,
-  )
+// 그림 실루엣(첫 면의 바깥 고리들)이 a에서 닿는 가장 높은 b(mm). 없으면 -Infinity.
+const topAt = (id: string, a: number): number => {
+  let top = -Infinity
+  for (const rings of CAR_SHAPES[id].layers[0].s) {
+    const ring = rings[0]
+    for (let i = 0; i < ring.length; i++) {
+      const [x0, y0] = ring[i]
+      const [x1, y1] = ring[(i + 1) % ring.length]
+      if (x0 === x1 ? a !== x0 : a < Math.min(x0, x1) || a > Math.max(x0, x1)) continue
+      top = Math.max(top, x0 === x1 ? Math.max(y0, y1) : y0 + ((y1 - y0) * (a - x0)) / (x1 - x0))
+    }
+  }
+  return top
 }
 
-describe('차 그림', () => {
-  it('CAR_ART의 키 집합은 CARS의 id 집합과 같다', () => {
-    expect(Object.keys(CAR_ART).sort()).toEqual(CARS.map((c) => c.id).sort())
+describe('차 그림 (carArt.ts, 생성 파일)', () => {
+  it('CAR_SHAPES의 키 집합은 CARS의 id 집합과 같다', () => {
+    expect(Object.keys(CAR_SHAPES).sort()).toEqual(CARS.map((c) => c.id).sort())
   })
 
-  it.each(CARS.map((c) => [c.id, c] as const))('%s: 그림의 가장자리(꼭짓점 사이 표본 포함) 모든 점이 판정 도형(두 바퀴·지붕 캡슐·올린 차대 캡슐)에서 40 mm 안에 있다', (id, car) => {
-    // 차 좌표(mm): 뒷바퀴 (0, 0), 앞바퀴 (WHEELBASE, 0), 지붕 캡슐 = 선분 (WHEELBASE/2 ± headHalf, headOffset), 반지름 headR, 차대 캡슐 = 선분 (0, bodyDY)–(WHEELBASE, bodyDY), 반지름 bodyR.
-    const art = CAR_ART[id]
-    const outside = (a: number, b: number): number => carDist(car, a, b)
-    for (let i = 0; i < art.length; i++) {
-      const [x0, y0] = art[i]
-      const [x1, y1] = art[(i + 1) % art.length]
-      for (let k = 0; k <= 50; k++) {
-        const a = x0 + ((x1 - x0) * k) / 50
-        const b = y0 + ((y1 - y0) * k) / 50
-        expect(outside(a, b), `변 ${i} (${a.toFixed(0)}, ${b.toFixed(0)})`).toBeLessThanOrEqual(40)
-      }
+  it.each(CARS.map((c) => [c.id] as const))('%s: 색은 #rrggbb, 면마다 꼭짓점 3개 이상인 고리가 있다', (id) => {
+    const shape = CAR_SHAPES[id]
+    expect(shape.color).toMatch(/^#[0-9a-f]{6}$/)
+    if (shape.hub) expect(shape.hub).toMatch(/^#[0-9a-f]{6}$/)
+    expect(shape.layers.length).toBeGreaterThan(0)
+    expect(shape.layers[0].c).toBe(shape.color)
+    for (const layer of shape.layers) {
+      expect(layer.c).toMatch(/^#[0-9a-f]{6}$/)
+      expect(layer.s.length).toBeGreaterThan(0)
+      for (const rings of layer.s) for (const ring of rings) expect(ring.length).toBeGreaterThanOrEqual(3)
     }
   })
 
-  it.each(CARS.map((c) => [c.id, c] as const))('%s: 롤케이지 막대도 판정 도형 40 mm 안에 있다', (id, car) => {
-    for (const bar of CAR_BARS[id] ?? []) {
-      for (let i = 0; i + 1 < bar.length; i++) {
-        for (let k = 0; k <= 50; k++) {
-          const a = bar[i][0] + ((bar[i + 1][0] - bar[i][0]) * k) / 50
-          const b = bar[i][1] + ((bar[i + 1][1] - bar[i][1]) * k) / 50
-          const d = carDist(car, a, b)
-          expect(d, `(${a.toFixed(0)}, ${b.toFixed(0)})`).toBeLessThanOrEqual(40)
-        }
-      }
-    }
+  // 그림은 판정보다 커도 된다(날개·범퍼는 장식). 거꾸로 지붕 판정이 그림보다 높으면 안 닿아 보이는데 죽으므로 막는다.
+  // 스케이트보드는 지붕이 없어 판정이 보드 위 빈 자리(서 있는 사람 높이)에 있다(cars.ts).
+  it.each(CARS.filter((c) => c.id !== 'skate').map((c) => [c.id, c] as const))('%s: 지붕 판정 꼭대기는 그 둘레 그림 지붕보다 40 mm 넘게 높지 않다', (id, car) => {
+    const mid = WHEELBASE / MM / 2
+    const span = (car.headHalf + car.headR) / MM
+    let top = -Infinity
+    for (let a = mid - span; a <= mid + span; a += 20) top = Math.max(top, topAt(id, a))
+    expect((car.headOffset + car.headR) / MM - top).toBeLessThanOrEqual(40)
   })
 
-  it('CAR_COLOR·CAR_DECAL의 키 집합은 CARS의 id 집합과 같다', () => {
-    expect(Object.keys(CAR_COLOR).sort()).toEqual(CARS.map((c) => c.id).sort())
-    expect(Object.keys(CAR_DECAL).sort()).toEqual(CARS.map((c) => c.id).sort())
-  })
-
-  it.each([...Object.entries(CAR_WINDOW).map(([id, p]) => [`창 ${id}`, id, p] as const), ...Object.entries(CAR_DECAL).map(([id, p]) => [`데칼 ${id}`, id, p] as const)])('%s: 다각형은 차 그림 안에 있다', (_name, id, win) => {
-    const art = CAR_ART[id]
-    const inside = (x: number, y: number): boolean => {
-      let o = false
-      for (let i = 0, j = art.length - 1; i < art.length; j = i++) {
-        const [xi, yi] = art[i]
-        const [xj, yj] = art[j]
-        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) o = !o
-      }
-      return o
-    }
-    for (let i = 0; i < win.length; i++) {
-      const [x0, y0] = win[i]
-      const [x1, y1] = win[(i + 1) % win.length]
-      for (let k = 0; k <= 20; k++) expect(inside(x0 + ((x1 - x0) * k) / 20, y0 + ((y1 - y0) * k) / 20), `창 ${id} 변 ${i}`).toBe(true)
-    }
+  it.each(CARS.map((c) => [c.id] as const))('%s: 그림이 상점 미리보기 상자 안에 든다', (id) => {
+    for (const layer of CAR_SHAPES[id].layers)
+      for (const rings of layer.s)
+        for (const ring of rings)
+          for (const [a, b] of ring) {
+            expect(a).toBeGreaterThanOrEqual(PREVIEW_BOX.a0)
+            expect(a).toBeLessThanOrEqual(PREVIEW_BOX.a1)
+            expect(b).toBeGreaterThanOrEqual(PREVIEW_BOX.b0)
+            expect(b).toBeLessThanOrEqual(PREVIEW_BOX.b1)
+          }
   })
 
   it.each(CARS.map((c) => [c.id, c] as const))('%s: 판정 캡슐의 아래 끝은 축선 아래 바퀴 바닥보다 위다(바퀴 사이 길 아래로 처지지 않는다)', (_id, car) => {
