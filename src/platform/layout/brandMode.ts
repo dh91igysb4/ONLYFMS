@@ -7,7 +7,7 @@
 export type BrandMode = 'all' | 'jaewon' | 'hidden'
 export const BRAND_MODES: BrandMode[] = ['all', 'jaewon', 'hidden']
 export const BRAND_MODE_LABEL: Record<BrandMode, string> = { all: '기본', jaewon: '조재원', hidden: '숨김' }
-export const HIDDEN_TEXT = '온펨'
+export const HIDDEN_TEXT = 'fmgames'
 
 const KEY = 'onlyfms.brandMode'
 const listeners = new Set<() => void>()

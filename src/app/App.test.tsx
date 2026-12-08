@@ -36,7 +36,7 @@ test('account brand_mode drives the header on every device', async () => {
   setBrandMode('all')
   setAuth({ id: 'u1', handle: 'kane', status: 'approved', is_admin: false, brand_mode: 'hidden' })
   render(<App />)
-  expect(await screen.findByRole('heading', { level: 1, name: '온펨' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1, name: 'fmgames' })).toBeInTheDocument()
   expect(getBrandMode()).toBe('hidden')
   setBrandMode('all')
 })
