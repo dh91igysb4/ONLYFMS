@@ -20,7 +20,7 @@
 // - 광산(광산 설계 2026-12-04-mine-design.md §7, 옵션 mine 기본 true): 동굴(cave)을 해금했고 섬 나무 ≥ REPAIR_WOOD면 갱도 보수
 //   (나무 차감, 투자액 REPAIR_WOOD × MAT_VALUE.wood). 방문은 숲 벌목 다음·시설 짓기 전, KST 하루 한 번. 폐광 탐험 개편
 //   (2026-12-08-mine-explore-design.md §4.6) 뒤로는 층을 돌지 않고 체력 하루치의 평균 수급 dailyFor(곡괭이 단계)(mine/data.ts MINE_DAILY,
-//   mine/supply.test.ts가 시뮬레이션으로 ±15%를 지킨다)를 그대로 더한다: 재료(돌·철·수정·금광석)는 MAT_CAP까지, 보석 값은 바로 팔아
+//   mine/supply.gate.test.ts가 시뮬레이션으로 ±15%를 지킨다)를 그대로 더한다: 재료(돌·철·수정·금광석)는 MAT_CAP까지, 보석 값은 바로 팔아
 //   applyAllowance 'world'. 시간은 예전과 같은 10분(낚시 시간에서 뺀다). 깊이(mineDeepest, 기록용)는 곡괭이로 갈 수 있는 맨 아래 층(reachOf).
 //   섬 계획에 곡괭이 3단계는 더하지 않는다(2단계까지).
 // - ironBlocked: 방문 끝에 시설(돈·나무·돌·앞 시설·수확 일수는 되는데 철만 모자람)이나 섬 계획 다음 단계(도구·돈·나무·돌은

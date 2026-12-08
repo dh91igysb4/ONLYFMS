@@ -1,5 +1,5 @@
 // 폐광 하루 수급 시뮬레이션(탐험 개편 설계 docs/superpowers/specs/2026-12-08-mine-explore-design.md §4.6). 순수 모듈.
-// 시험(supply.test.ts)만 쓴다. 서버·화면은 import하지 않는다. 층·내용물·출구는 실제 genFloor·rollYield·rollExit로 만들고
+// 시험(supply.gate.test.ts)만 쓴다. 서버·화면은 import하지 않는다. 층·내용물·출구는 실제 genFloor·rollYield·rollExit로 만들고
 // 곡괭이질은 actions.ts hit과 같은 규칙(한 번에 내구도 −곡괭이 단계, 체력 1, 잡초는 깨지 않는다)으로 센다.
 //
 // 흉내 내는 사람(고정 규칙):

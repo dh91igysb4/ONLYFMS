@@ -438,7 +438,6 @@ const FISHING_MESSAGES: Record<string, string> = {
   need_vault_gift: '마을 금고에 더 기부해야 해요',
   not_enough_wood: '나무가 모자라요',
   need_pick: '곡괭이 단계가 모자라요',
-  gems_full: '보석은 종류마다 999개까지 가질 수 있어요',
   not_enough_gems: '보석이 모자라요',
   bad_floor: RETRY,
   bad_rock: RETRY,

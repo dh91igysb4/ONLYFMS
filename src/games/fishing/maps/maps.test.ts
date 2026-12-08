@@ -6,6 +6,7 @@ import {
   TILE_CHARS,
   exitAt,
   interactionAt,
+  interactionNear,
   isWalkable,
   pierEnd,
   doorSpot,
@@ -792,6 +793,19 @@ describe('동굴 갱도 입구', () => {
     expect(isWalkable(CAVE, door.front.tx, door.front.ty, ALL_AREAS_OPEN)).toBe(true)
     expect(interactionAt(CAVE, center(door.front.tx, door.front.ty), door.front.facing, ALL_AREAS_OPEN)).toMatchObject({ kind: 'mineDoor' })
     for (const [dx, dy] of [[0, -1], [1, -1], [0, -2], [1, -2]]) expect(isWalkable(CAVE, door.front.tx + dx, door.front.ty + dy, ALL_AREAS_OPEN)).toBe(false)
+
+  })
+  it('입구 앞 칸에서 다른 쪽을 보고 있어도 문 쪽으로 돌아선다(interactionNear, 앞 칸이 물이면 낚시가 먼저)', () => {
+    const door = CAVE.fixtures.find((f) => f.act.kind === 'mineDoor')!
+    const here = center(door.front.tx, door.front.ty)
+    let turned = 0
+    for (const f of ['up', 'right', 'down', 'left'] as const) {
+      const ahead = interactionAt(CAVE, here, f, ALL_AREAS_OPEN)
+      if (ahead) { expect(interactionNear(CAVE, here, f, ALL_AREAS_OPEN)).toEqual({ at: ahead, facing: f }); continue }
+      turned++
+      expect(interactionNear(CAVE, center(door.front.tx, door.front.ty), f, ALL_AREAS_OPEN)).toEqual({ at: { kind: 'mineDoor' }, facing: door.front.facing })
+    }
+    expect(turned).toBeGreaterThan(0)
   })
   it('mapFor mine: 서버가 만든 층이 있을 때만 그 층 맵', () => {
     let s = 7
