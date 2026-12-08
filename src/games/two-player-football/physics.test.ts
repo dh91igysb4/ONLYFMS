@@ -1,3 +1,4 @@
+import { PULL_BY_LEVEL } from './teams.ts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
@@ -8,6 +9,7 @@ import {
   MAX_STEPS,
   REST,
   VMAX,
+  PULL_MAX_ALL,
   round2,
   simulate,
   type Frame,
@@ -177,9 +179,14 @@ describe('simulate', () => {
       for (let i = 0; i < 10; i++) discs[i] = [40 + i * 60, 30]
       discs[3] = disc
       const world: World = { discs, ball }
-      const { frames } = framesOf(world, { index: 3, dx: Math.round(-c * 160), dy: Math.round(-s * 160) })
+      const { frames } = framesOf(world, { index: 3, dx: Math.round(-c * PULL_MAX_ALL), dy: Math.round(-s * PULL_MAX_ALL) })
       for (const f of frames) expect(inBounds(f.ball), `deg ${deg} ball ${f.ball}`).toBe(true)
     }
+  })
+
+  test('strongest_step_smaller_than_ball', () => {
+    expect(VMAX * DT).toBeLessThan(BALL_R)
+    expect(PULL_MAX_ALL).toBe(PULL_BY_LEVEL[PULL_BY_LEVEL.length - 1])
   })
 
   test('always_terminates', () => {
