@@ -93,6 +93,30 @@ function CreateForm({ visible }: { visible: Manifest[] }) {
   )
 }
 
+/** 같은 화면: 대국 만들기처럼 게임을 고르고 시작한다(설정은 시작 화면에서 고른다) */
+function LocalStart({ games }: { games: Manifest[] }) {
+  const navigate = useNavigate()
+  const [gameId, setGameId] = useState(games[0]?.id ?? '')
+  if (games.length === 0) return null
+  const id = games.some((m) => m.id === gameId) ? gameId : games[0].id
+  return (
+    <form className="fm-panel" aria-label="같은 화면" noValidate
+      onSubmit={(e) => { e.preventDefault(); navigate(`/duel/local/${id}`) }}>
+      <h3 className="fm-panel-head">같은 화면</h3>
+      <div className="fm-form">
+        <p className="fm-empty">한 기기를 번갈아 쓰는 대결이에요. 기록과 레이팅은 남지 않아요</p>
+        <label className="fm-form-row">
+          <span>게임</span>
+          <select className="input" value={id} onChange={(e) => setGameId(e.target.value)}>
+            {games.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+        </label>
+        <button type="submit" className="btn btn-primary">시작</button>
+      </div>
+    </form>
+  )
+}
+
 /** 고르기 줄: 왼쪽 이름 + 여러 칸 스위치(속은 라디오) */
 function Seg({ legend, name, value, choices, onPick }: {
   legend: string
@@ -239,18 +263,9 @@ export function DuelHomePage() {
             </section>
           )}
 
-          {visible.some((m) => m.duel?.sameScreen) && (
-            <section className="fm-panel" aria-label="같은 화면">
-              <h3 className="fm-panel-head">같은 화면으로 둘이서</h3>
-              <p className="fm-empty">한 기기를 번갈아 쓰는 대결이에요. 기록과 레이팅은 남지 않아요</p>
-              {visible.filter((m) => m.duel?.sameScreen).map((m) => (
-                <Link key={m.id} className="fm-row" to={`/duel/local/${m.id}`}>
-                  <span className="fm-row-main"><span className="fm-row-title">{m.name} 시작</span></span>
-                  <span className="fm-row-go" aria-hidden="true">›</span>
-                </Link>
-              ))}
-            </section>
-          )}
+          {/* 관리자 프로필이 늦게 오면 보이는 게임이 바뀌므로 기본값을 다시 잡는다 */}
+          <LocalStart key={visible.filter((m) => m.duel?.sameScreen).map((m) => m.id).join()}
+            games={visible.filter((m) => m.duel?.sameScreen)} />
         </div>
         <div className="stack">
           {error && <p className="form-error" role="alert">{error}</p>}
