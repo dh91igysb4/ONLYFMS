@@ -139,7 +139,7 @@ function init(rng: () => number, options: Record<string, string>): SState {
 }
 
 export const logic: DuelLogic<SState, TurnAction, SState> = {
-  version: 3,
+  version: 4,
   init,
   toMove: (state) => state.turn,
   apply: (state, seat, action) => apply(state, seat, action),

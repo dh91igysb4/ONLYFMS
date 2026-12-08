@@ -5,7 +5,7 @@ export const manifest: Manifest = {
   id: 'stickman-battle',
   name: '스틱맨 배틀',
   description: '막대 인간 팀이 번갈아 한 명씩 걷고 수류탄·총·발차기로 상대 팀을 쓰러뜨린다',
-  hidden: true,
+  hidden: false,
   category: 'duel',
   modes: { daily: false, contest: false, free: false },
   puzzleSource: 'generate',
