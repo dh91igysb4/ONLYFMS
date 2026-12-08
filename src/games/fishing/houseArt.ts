@@ -553,14 +553,13 @@ const DECO_BENCH = deco(paint(16, 16)
   .fill(1, 2, 1, 13, 'i').fill(14, 2, 1, 13, 'i').fill(1, 8, 1, 1, 'k').fill(14, 8, 1, 1, 'k').dots([[1, 9], [14, 9]], 'j')
   .fill(2, 13, 2, 2, 'I').fill(12, 13, 2, 2, 'I').fill(1, 15, 14, 1, 'h').dots([[1, 15], [14, 15], [3, 15], [12, 15]], 'k'))
 
-/** 가로등: 지붕 꼭지 → 유리 등롱(안 불빛, 가운데 창살) → 가는 쇠 기둥 → 받침 */
+/** 가로등: 작은 지붕 → 유리 등롱(안 불빛) → 긴 쇠 기둥(가운데 고리 장식) → 받침 */
 function streetLamp(b: Brush, glass: string, glow: string, rim: string, cap: string): Brush {
-  b.fill(7, 0, 2, 1, cap).fill(6, 1, 4, 1, cap).fill(5, 2, 6, 1, cap).dots([[7, 1]], 'h').fill(7, -1, 2, 1, 'k')
-  b.dots([[6, 0], [9, 0], [5, 1], [10, 1], [4, 2], [11, 2]], 'k').fill(4, 3, 8, 1, 'k')
-  b.fill(5, 4, 6, 4, glass).fill(6, 4, 2, 2, glow).fill(5, 7, 6, 1, rim).fill(7, 4, 1, 4, 'k').fill(8, 4, 1, 4, glass).dots([[9, 5]], glow)
-  b.fill(4, 4, 1, 4, 'k').fill(11, 4, 1, 4, 'k').fill(5, 8, 6, 1, 'k').fill(6, 9, 4, 1, 'i').dots([[5, 9], [10, 9]], 'k')
-  b.fill(7, 10, 2, 4, 'i').fill(8, 10, 1, 4, 'I').dots([[6, 10], [6, 11], [6, 12], [9, 10], [9, 11], [9, 12]], 'k')
-  b.fill(6, 13, 4, 1, 'j').fill(6, 14, 4, 1, 'i').box(5, 12, 6, 4, 'k').fill(6, 15, 4, 1, 'h').dots([[5, 12], [10, 12]], '.').dots([[6, 12], [9, 12]], 'k')
+  b.fill(7, 0, 2, 1, 'k').fill(6, 1, 4, 1, cap).fill(5, 2, 6, 1, cap).dots([[6, 1]], 'h').dots([[5, 1], [10, 1], [4, 2], [11, 2]], 'k').fill(5, 3, 6, 1, 'k')
+  b.fill(6, 4, 4, 3, glass).fill(7, 4, 2, 2, glow).fill(6, 6, 4, 1, rim).fill(5, 4, 1, 3, 'k').fill(10, 4, 1, 3, 'k').fill(5, 7, 6, 1, 'k')
+  b.fill(7, 8, 2, 6, 'I').fill(7, 8, 1, 6, 'j')
+  b.fill(6, 10, 4, 1, 'j').fill(6, 11, 4, 1, 'I').dots([[5, 10], [10, 10], [5, 11], [10, 11]], 'k')
+  b.fill(6, 14, 4, 1, 'i').fill(5, 15, 6, 1, 'k').dots([[5, 14], [10, 14]], 'k').dots([[6, 14]], 'j')
   return b
 }
 const DECO_LAMP = deco(streetLamp(paint(16, 16), 'o', 'C', 'O', 'i'))
