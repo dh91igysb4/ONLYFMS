@@ -4,7 +4,7 @@ import { teleportFee, teleporterWorld } from './teleport.ts'
 import { DEFAULT_OUTFIT, isShopItem, newlyEarned, ownsWear, unlockMet, WEAR, wearKey } from './wardrobe.ts'
 import { SEASON_ANCHOR_MS, conditionsAt, type Conditions, type Season, type Weather } from './clock.ts'
 import { AREAS, FISHING_AREAS, FRIDGE_SIZE, TP_BASE, TP_PER_10, BAGS, bagSize, BUFF_FX, CHALLENGES, DEFAULT_AREAS, HOOK_GRACE_MS, HOOK_WINDOW_MS, LEGEND_CHANCE, MIN_FIGHT_MS, MYTHIC_CHANCE, PIER_POWER_BONUS, ISLE_LAYOUTS, RODS, SPECIES, speciesAvailable, TACKLE_FX, TACKLES, UNLOCKS, type AreaId, type Species, type TackleId } from './data.ts'
-import { canDecorate, isleArrival, isleMap, isleZoneTiles } from './isle.ts'
+import { HOUSE_MOVE_COST, canDecorate, canMoveTo, isleArrival, isleDoorFront, isleMap, isleZoneTiles } from './isle.ts'
 import { ALL_AREAS_OPEN, isWalkable, reachableTiles, tileAt } from './map.ts'
 import { migrateStats, newStats } from './stats.ts'
 import { newDaily } from './daily.ts'
@@ -423,7 +423,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(46)
+    expect(logic.version).toBe(47)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -2278,7 +2278,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(46)
+    expect(logic.version).toBe(47)
   })
 })
 
@@ -2813,7 +2813,7 @@ describe('광산 철광석 1개 (v38)', () => {
   it('v37 세이브는 그대로 옮겨진다', () => {
     const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
     expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
-    expect(logic.version).toBe(46)
+    expect(logic.version).toBe(47)
   })
 })
 
@@ -2821,7 +2821,7 @@ describe('판매 감쇠 첫 구간 200마리 (v43)', () => {
   it('v42 세이브는 그대로 옮겨진다(세이브 형식 변화 없음)', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 42)).toEqual(raw)
-    expect(logic.version).toBe(46)
+    expect(logic.version).toBe(47)
   })
 })
 
@@ -2829,7 +2829,7 @@ describe('마을 금고 후원 (v39)', () => {
   it('v38 세이브는 그대로 옮겨진다', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 38)).toEqual(raw)
-    expect(logic.version).toBe(46)
+    expect(logic.version).toBe(47)
   })
 })
 
@@ -2897,5 +2897,84 @@ describe('큰 집 칸 (v46)', () => {
     const m = logic.migrate({ ...logic.init(), isle: old }, 45).isle!
     expect(m.deco).toEqual([{ id: 'lamp', tx: 26, ty: 22 }])
     expect(m.decoBox).toEqual({ lamp: 1 })
+  })
+})
+
+describe('집·작업대 옮기기, 잔디밭·돌길 (v47)', () => {
+  const isle = (over: Record<string, unknown> = {}) => ({ ...ISLE0, ...over }) as NonNullable<State['isle']>
+  // 초승달 섬: 처음 집 (19,18)~(23,20), 작업대 (24,20). 도착 칸 (24,30) 위쪽 풀밭으로 옮긴다
+  const to = { tx: 13, ty: 24 }
+  it('moveHouse: 5,000 JWD를 쓰고 집 칸·문·집 안에서 나오는 칸이 옮겨진다', () => {
+    const s0 = fresh({ isle: isle({ house: 1 }) })
+    expect(canMoveTo({ layout: 'crescent', house: 1 }, { house: to })).toBe(true)
+    expect(err(play(s0, { type: 'moveHouse', ...to, price: HOUSE_MOVE_COST }, ctx(T0, 4999)))).toBe('not_enough_gold')
+    expect(err(play(s0, { type: 'moveHouse', ...to, price: 1 }, ctx(T0, 9999)))).toBe('price_changed')
+    const r = ok(play(s0, { type: 'moveHouse', ...to, price: HOUSE_MOVE_COST }, ctx(T0, 9999)))
+    expect(r.gold).toBe(-HOUSE_MOVE_COST)
+    expect(r.state.isle!.housePos).toEqual(to)
+    const sh = { layout: 'crescent' as const, house: 1, housePos: to }
+    const m = isleMap('crescent', 0, 1, [], false, { house: to })
+    expect(m.building).toEqual({ tx: 13, ty: 24, w: 5, h: 3, doorTx: 15 })
+    expect(isleDoorFront(sh)).toEqual({ tx: 15, ty: 27, facing: 'down' })
+    // 옛 집 자리는 풀밭이 되어 꾸미기를 놓을 수 있다
+    expect(isWalkable(m, 21, 19, ALL_AREAS_OPEN)).toBe(true)
+    expect(canDecorate(sh, 21, 19, 'lamp')).toBe(true)
+    // 새 집 칸·문 앞에는 못 놓는다
+    expect(canDecorate(sh, 14, 25, 'lamp')).toBe(false)
+    expect(canDecorate(sh, 15, 27, 'lamp')).toBe(false)
+    expect(logic.publicView!(r.state)).toMatchObject({ isle: { housePos: to } })
+  })
+  it('moveHouse: 물·나무·꾸미기·작업대·도착 칸을 덮는 자리와 지금 자리는 안 된다', () => {
+    const sh = { layout: 'crescent' as const }
+    expect(canMoveTo(sh, { house: { tx: 19, ty: 18 } })).toBe(false) // 지금 자리
+    expect(canMoveTo(sh, { house: { tx: 0, ty: 0 } })).toBe(false) // 물
+    expect(canMoveTo(sh, { house: { tx: 20, ty: 18 } })).toBe(false) // 한 칸 옆: 작업대(24,20)를 덮는다
+    expect(canMoveTo(sh, { house: { tx: 22, ty: 28 } })).toBe(false) // 도착 칸 (24,30)을 덮는다
+    expect(canMoveTo({ ...sh, deco: [{ id: 'lamp', tx: 14, ty: 25 }] }, { house: to })).toBe(false)
+    expect(err(play(fresh({ isle: isle() }), { type: 'moveHouse', tx: 0, ty: 0, price: HOUSE_MOVE_COST }, ctx(T0, 9999)))).toBe('bad_spot')
+  })
+  it('moveBench: 공짜로 작업대 칸과 앞 칸이 옮겨진다', () => {
+    const at = { tx: 14, ty: 25 }
+    const r = ok(play(fresh({ isle: isle() }), { type: 'moveBench', ...at }, ctx()))
+    expect(r.gold ?? 0).toBe(0)
+    expect(r.state.isle!.benchPos).toEqual(at)
+    const m = isleMap('crescent', 0, 0, [], false, { bench: at })
+    expect(tileAt(m, 14, 25)).toBe('bench')
+    expect(tileAt(m, 24, 20)).toBe('grass')
+    expect(m.fixtures.find((f) => f.act.kind === 'workbench')!.front).toEqual({ tx: 14, ty: 26, facing: 'up' })
+    expect(err(play(r.state, { type: 'moveBench', tx: 20, ty: 19 }, ctx()))).toBe('bad_spot') // 집 칸
+  })
+  it('구역 나누기는 집을 옮겨도 그대로다(cleared가 가리키는 칸)', () => {
+    const a = isleMap('crescent', 3)
+    const b = isleMap('crescent', 3, 0, [], false, { house: to })
+    for (const [k] of isleZoneTiles('crescent')) {
+      const [x, y] = k.split(',').map(Number)
+      expect(tileAt(b, x, y)).toBe(tileAt(a, x, y))
+    }
+  })
+  it('잔디밭은 풀밭 아닌 땅에만, 돌길은 길 위에도 놓이고 둘 다 걸을 수 있다', () => {
+    const sh = { layout: 'crescent' as const }
+    expect(canDecorate(sh, 21, 22, 'path')).toBe(false) // 원래 길
+    expect(canDecorate(sh, 21, 22, 'stonePath')).toBe(true)
+    expect(canDecorate(sh, 21, 22, 'lawn')).toBe(true)
+    expect(canDecorate(sh, 14, 25, 'lawn')).toBe(false) // 풀밭
+    const m = isleMap('crescent', 0, 0, [{ id: 'stonePath', tx: 14, ty: 25 }, { id: 'lawn', tx: 21, ty: 22 }])
+    expect(tileAt(m, 14, 25)).toBe('path')
+    expect(m.props.find((p) => p.tx === 14 && p.ty === 25)?.sprite).toBe('deco-stonePath')
+    expect(tileAt(m, 21, 22)).toBe('grass')
+    expect(isWalkable(m, 14, 25, ALL_AREAS_OPEN)).toBe(true)
+  })
+  it('migrate: 옮긴 자리는 그대로 두고, 놓을 수 없는 자리면 처음 자리로. 옮긴 집 칸의 꾸미기는 보관함으로', () => {
+    const keep = logic.migrate({ ...logic.init(), isle: isle({ housePos: to, benchPos: { tx: 20, ty: 26 } }) }, 47).isle!
+    expect(keep.housePos).toEqual(to)
+    expect(keep.benchPos).toEqual({ tx: 20, ty: 26 })
+    const bad = logic.migrate({ ...logic.init(), isle: isle({ housePos: { tx: 0, ty: 0 }, benchPos: { tx: 'x', ty: 1 } }) }, 47).isle!
+    expect(bad.housePos).toBeUndefined()
+    expect(bad.benchPos).toBeUndefined()
+    const d = logic.migrate({ ...logic.init(), isle: isle({ housePos: to, deco: [{ id: 'lamp', tx: 14, ty: 25 }] }) }, 47).isle!
+    expect(d.deco).toEqual([])
+    expect(d.decoBox).toEqual({ lamp: 1 })
+    // v46 세이브(자리 값 없음)는 처음 자리
+    expect(logic.migrate({ ...logic.init(), isle: isle() }, 46).isle!.housePos).toBeUndefined()
   })
 })

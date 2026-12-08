@@ -2,13 +2,16 @@
 import type { Cost } from './isleEcon.ts'
 import { ONE, spanCovers, type Span } from './span.ts'
 
-export type DecoId = 'path' | 'flowers' | 'fence' | 'bench' | 'lamp' | 'mailbox' | 'pot' | 'flag' | 'statue' | 'fountain' | 'crystalLamp' | 'memorialLamp'
+export type DecoId = 'path' | 'stonePath' | 'lawn' | 'flowers' | 'fence' | 'bench' | 'lamp' | 'mailbox' | 'pot' | 'flag' | 'statue' | 'fountain' | 'crystalLamp' | 'memorialLamp'
 export type Deco = { id: DecoId; name: string; cost: Cost }
 /** 섬에 놓을 수 있는 꾸미기 수(최고 단계) */
 export const DECO_MAX = 150
 
 export const DECOS: readonly Deco[] = [
-  { id: 'path', name: '돌길', cost: { wood: 0, stone: 2, iron: 0, gold: 100 } },
+  // 흙길(id path)은 v46까지 이름이 돌길이었다. 회색 돌길은 stonePath(v47)
+  { id: 'path', name: '흙길', cost: { wood: 0, stone: 0, iron: 0, gold: 100 } },
+  { id: 'stonePath', name: '돌길', cost: { wood: 0, stone: 2, iron: 0, gold: 150 } },
+  { id: 'lawn', name: '잔디밭', cost: { wood: 0, stone: 0, iron: 0, gold: 100 } },
   { id: 'flowers', name: '꽃밭', cost: { wood: 0, stone: 0, iron: 0, gold: 200 } },
   { id: 'fence', name: '울타리', cost: { wood: 2, stone: 0, iron: 0, gold: 150 } },
   { id: 'bench', name: '벤치', cost: { wood: 6, stone: 0, iron: 1, gold: 2000 } },
@@ -23,7 +26,7 @@ export const DECOS: readonly Deco[] = [
 ]
 export const isDecoId = (v: unknown): v is DecoId => typeof v === 'string' && DECOS.some((d) => d.id === v)
 /** 밟고 지나가는 꾸미기(땅 그림만 바뀐다) */
-export const decoWalkable = (id: DecoId): boolean => id === 'path' || id === 'flowers'
+export const decoWalkable = (id: DecoId): boolean => id === 'path' || id === 'flowers' || id === 'stonePath' || id === 'lawn'
 
 export type DecoPlaced = { id: DecoId; tx: number; ty: number }
 

@@ -657,7 +657,12 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     }
     return
   }
-  if (kind === 'path') drawSprite(ctx, 'tile-path', x, y, 1)
+  if (kind === 'path') {
+    drawSprite(ctx, 'tile-path', x, y, 1)
+    // 길 위에 덧그리는 걷는 꾸미기(내 섬 돌길)
+    const prop = propAt(g.map, tx, ty)
+    if (prop && !standsUp(prop)) drawSprite(ctx, prop.sprite, x, y, 1)
+  }
   else if (kind === 'flower') drawSprite(ctx, 'tile-flower', x, y, 1)
   else if (kind === 'cliff') drawSprite(ctx, 'tile-cliff', x, y, 1)
   else if (kind === 'cave-wall') {

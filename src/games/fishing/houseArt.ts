@@ -37,40 +37,6 @@ const BASE: Record<string, string> = {
 
 type Pal = Record<string, string>
 
-/**
- * 박공지붕: 꼭대기 (cx, top)에서 rh줄 내려오며 양쪽으로 1칸씩 넓어진다. 왼쪽 면은 r, 오른쪽 면은 R,
- * 3줄마다 엇갈린 줄눈 q, 바깥 테 k, 맨 아래 줄은 처마 판 t. 마지막 줄 반폭 = w0/2 + rh - 1
- */
-function gable(b: Brush, cx: number, top: number, rh: number, w0: number, rowStep = 3): void {
-  for (let j = 0; j < rh; j++) {
-    const half = Math.floor(w0 / 2) + j
-    const y = top + j
-    b.fill(cx - half, y, half, 1, 'r').fill(cx, y, half, 1, 'R')
-    if (j > 0 && j % rowStep === 0 && j < rh - 1) {
-      b.fill(cx - half, y, half * 2, 1, 'q')
-      const off = (j / rowStep) % 2 === 0 ? 0 : 2
-      for (let x = cx - half + off; x < cx + half; x += 4) b.dots([[x, y + 1]], 'q')
-    }
-    b.dots([[cx - half - 1, y], [cx + half, y]], 'k')
-  }
-  const half = Math.floor(w0 / 2) + rh - 1
-  b.fill(cx - half - 1, top + rh - 1, half * 2 + 2, 1, 't').dots([[cx - half - 1, top + rh - 1], [cx + half, top + rh - 1]], 'k')
-  b.fill(cx - half, top + rh, half * 2, 1, 'k')
-}
-
-/** 박공지붕(꼭대기 cx, top, 첫 줄 폭 w0)에서 열 i의 지붕 윗줄 */
-const roofRow = (cx: number, top: number, w0: number) => (i: number) => top + Math.max(0, (i >= cx ? i - cx + 1 : cx - i) - Math.floor(w0 / 2))
-
-/** 지붕 면 위의 굴뚝: 지붕을 칠한 뒤 그린다. 열마다 지붕 윗줄까지 내려와 밑이 경사에 묻힌다 */
-function chimney(b: Brush, x: number, w: number, top: number, line: (i: number) => number): void {
-  for (let i = x - 1; i <= x + w; i++) {
-    const end = line(i)
-    const edge = i === x - 1 || i === x + w
-    for (let y = top; y <= end; y++) b.dots([[i, y]], edge ? 'k' : (y - top) % 3 === 2 ? 'C' : 'c')
-  }
-  b.fill(x - 1, top - 2, w + 2, 2, 'k').fill(x, top - 1, w, 1, 'S')
-}
-
 /** 창: 바깥 테 k, 창틀 f, 유리 b와 빛 B, 십자 창살, 아래 창턱 */
 function window(b: Brush, x: number, y: number, w: number, h: number, opts: { shutters?: string; box?: boolean; cross?: boolean } = {}): void {
   b.fill(x, y, w, h, 'f').box(x, y, w, h, 'k')
@@ -119,192 +85,245 @@ function finish(rows: string[]): string[] {
   })
 }
 
-// ── 크기: 캐릭터는 16×24픽셀이다. 문은 18×28(사람보다 조금 크게), 벽은 문보다 8줄 이상 높게, 집은 80픽셀(5칸) 폭이다. ──
+// ── 크기: 캐릭터는 16×24픽셀이다. 문은 18×28(사람보다 조금 크게), 벽은 문보다 8줄 이상 높게, 집 그림은 80픽셀(5칸) 폭이다.
+// 벽은 7~72열(66폭)이고 처마는 1~78열까지 6픽셀씩 벽 밖으로 나온다. 지붕 경사는 45°보다 완만하다(가로 3 : 세로 2). ──
 const DOOR_X = 31
 const DOOR_W = 18
 const DOOR_H = 28
+const WALL_X = 7
+const WALL_W = 66
+const SLOPE = 1.5
 
-// ── 1단계 오두막: 통나무 벽, 볏짚 박공, 창 하나와 띠쇠 판자 문, 문 옆 등불·장작더미 ──
-const HUT_PAL: Pal = { ...BASE, r: '#c9a25a', R: '#a9843f', q: '#8f6d33', t: '#7a5a2e', w: '#a8743f', W: '#7f5428', l: '#c48c52', n: '#d9b27a' }
-function hut(): Art {
-  const H = 76
-  const bottom = H - 1
-  const wy = 39 // 벽 윗줄(지붕 처마 아래)
-  const b = paint(W, H)
-  ground(b, 6, 73, bottom)
-  // 통나무 벽: 4줄마다 통나무 하나(밝은 윗면 l, 몸통 w, 아래 그늘 W)
-  b.fill(6, wy, 68, bottom - wy, 'w')
-  for (let y = wy; y < bottom - 1; y += 4) b.fill(6, y, 68, 1, 'l').fill(6, y + 3, 68, 1, 'W')
-  // 모서리 통나무 끝(나이테)
-  for (let y = wy + 1; y < bottom - 2; y += 4) {
-    for (const x of [3, 73]) b.fill(x, y, 4, 4, 'n').box(x, y, 4, 4, 'k').dots([[x + 1, y + 1], [x + 2, y + 2]], 'W')
+/**
+ * 지붕 면(용마루가 가로로 누운 지붕을 앞에서 본 모습): 용마루 (r0~r1열, top줄)에서 처마 (e0~e1열)까지 rh줄의 사다리꼴.
+ * 기와 줄 q(step줄마다, 엇갈린 이음), 용마루 마감 t, 처마 판 t와 아래 테 k. hip이면 양옆 경사면(모임지붕)을 왼쪽 밝게·오른쪽 어둡게 칠한다
+ */
+function roofFace(b: Brush, top: number, rh: number, r0: number, r1: number, e0: number, e1: number, opts: { step?: number; hip?: boolean } = {}): void {
+  const step = opts.step ?? 3
+  for (let j = 0; j < rh; j++) {
+    const f = j / (rh - 1)
+    const x0 = Math.round(r0 + (e0 - r0) * f)
+    const x1 = Math.round(r1 + (e1 - r1) * f)
+    const y = top + j
+    b.fill(x0, y, x1 - x0 + 1, 1, 'r')
+    if (opts.hip) b.fill(r1 + 1, y, Math.max(0, x1 - r1), 1, 'R')
+    else if (j >= rh - 4) b.fill(x0, y, x1 - x0 + 1, 1, 'R')
+    if (j > 0 && j % step === 0 && j < rh - 1) {
+      b.fill(x0, y, x1 - x0 + 1, 1, 'q')
+      const off = (j / step) % 2 === 0 ? 1 : 3
+      for (let x = x0 + off; x < x1; x += 5) b.dots([[x, y + 1]], 'q')
+    }
+    if (opts.hip && j > 0) b.dots([[r0 - 1 - Math.round((r0 - x0) * 0.5), y]], 'q').dots([[r1 + 1, y]], 'q')
+    b.dots([[x0 - 1, y], [x1 + 1, y]], 'k')
   }
-  b.fill(6, bottom - 1, 68, 1, 'k')
-  // 처마 밑 그늘
-  b.fill(7, wy, 66, 3, 'e')
-  window(b, 12, 48, 12, 11)
+  b.fill(r0, top - 1, r1 - r0 + 1, 1, 'k').fill(r0, top, r1 - r0 + 1, 1, 't')
+  const ey = top + rh - 1
+  b.fill(e0, ey, e1 - e0 + 1, 1, 't').dots([[e0 - 1, ey], [e1 + 1, ey]], 'k')
+  b.fill(e0, ey + 1, e1 - e0 + 1, 1, 'k')
+}
+
+/**
+ * 박공 면(지붕 끝을 앞에서 본 삼각형): 꼭대기 (cx, top)에서 SLOPE로 벌어져 처마 반폭 halfEave까지. 바깥 band칸은 지붕 띠(왼쪽 r·오른쪽 R),
+ * 그 안쪽은 벽(wall(y)가 주는 색)이라 지붕이 벽 밖으로 band칸 나온다. 띠 안쪽 첫 줄은 그늘 e(단계별 팔레트의 불투명한 벽 그늘 색). 마지막 줄(처마 줄) 번호를 돌려준다
+ */
+function gableEnd(b: Brush, cx: number, top: number, halfEave: number, band: number, wall: (y: number) => string): number {
+  const n = Math.ceil(halfEave / SLOPE)
+  for (let j = 0; j < n; j++) {
+    const half = Math.min(halfEave, Math.floor((j + 1) * SLOPE))
+    const y = top + j
+    b.fill(cx - half, y, half, 1, 'r').fill(cx, y, half, 1, 'R')
+    const inner = half - band
+    if (inner > 0) {
+      b.fill(cx - inner, y, inner * 2, 1, wall(y))
+      const prev = Math.max(0, Math.min(halfEave, Math.floor(j * SLOPE)) - band)
+      // 띠 바로 아래 벽은 그늘
+      b.fill(cx - inner, y, Math.max(1, inner - prev), 1, 'e').fill(cx + prev, y, Math.max(1, inner - prev), 1, 'e')
+      b.dots([[cx - inner - 1, y], [cx + inner, y]], 'q')
+    }
+    b.dots([[cx - half - 1, y], [cx + half, y]], 'k')
+  }
+  const ey = top + n - 1
+  // 처마 끝: 벽 밖으로 나온 띠의 밑면
+  b.fill(cx - halfEave - 1, ey + 1, band + 2, 1, 'k').fill(cx + halfEave - band - 1, ey + 1, band + 2, 1, 'k')
+  b.fill(cx - 1, top - 1, 2, 1, 'k')
+  return ey
+}
+
+/** 지붕 뒤에서 솟은 굴뚝(지붕보다 먼저 그려 밑동이 지붕에 가린다): 벽돌 몸통, 돌 갓 */
+function stack(b: Brush, x: number, w: number, top: number, bottom: number): void {
+  b.fill(x, top + 2, w, bottom - top - 1, 'c')
+  for (let y = top + 4; y <= bottom; y += 3) b.fill(x, y, w, 1, 'C')
+  b.fill(x + w - 1, top + 2, 1, bottom - top - 1, 'C')
+  b.box(x - 1, top + 1, w + 2, bottom - top + 1, 'k')
+  b.fill(x - 1, top, w + 2, 2, 'S').box(x - 2, top - 1, w + 4, 3, 'k').fill(x - 1, top, w + 2, 1, 's')
+}
+
+/** 지붕창: 작은 벽과 창, 완만한 박공 */
+function dormer(b: Brush, x: number, y: number, w: number, h: number): void {
+  b.fill(x, y, w, h, 'w').box(x, y, w, h, 'k')
+  b.fill(x + 2, y + 2, w - 4, h - 4, 'b').dots([[x + 2, y + 2], [x + 3, y + 2]], 'B').fill(x + Math.floor(w / 2) - 1, y + 2, 1, h - 4, 'f').box(x + 1, y + 1, w - 2, h - 2, 'f')
+  const cx = x + w / 2
+  const rows = Math.ceil((w / 2 + 2) / 2)
+  for (let j = 0; j < rows; j++) {
+    const half = Math.min(w / 2 + 2, (j + 1) * 2)
+    b.fill(cx - half, y - rows + j, half, 1, 'r').fill(cx, y - rows + j, half, 1, 'R').dots([[cx - half - 1, y - rows + j], [cx + half, y - rows + j]], 'k')
+  }
+  b.fill(cx - w / 2 - 3, y, w + 6, 1, 'k')
+}
+
+// ── 1단계 오두막: 통나무 벽, 앞을 본 초가 박공(두꺼운 볏짚 띠가 벽 밖으로), 다락 환기창, 창 하나와 띠쇠 판자 문, 문 옆 등불·장작더미 ──
+const HUT_PAL: Pal = { ...BASE, r: '#d2ad63', R: '#b08a43', q: '#8f6d33', t: '#7a5a2e', w: '#a8743f', W: '#7f5428', l: '#c48c52', n: '#d9b27a', e: '#6e4722' }
+function hut(): Art {
+  const top = 2
+  const log = (y: number) => (y % 4 === 0 ? 'l' : y % 4 === 3 ? 'W' : 'w')
+  const wy = top + Math.ceil(39 / SLOPE) // 벽 사각형 윗줄 = 처마 다음 줄
+  const wx = 10 // 볏짚 띠가 두꺼워(9칸) 벽은 10~69열
+  const ww = 60
+  const bottom = wy + 38
+  const b = paint(W, bottom + 1)
+  ground(b, wx, wx + ww - 1, bottom)
+  for (let y = wy; y < bottom - 1; y++) b.fill(wx, y, ww, 1, log(y))
+  b.fill(wx, bottom - 1, ww, 1, 'k').fill(wx, wy, ww, 2, 'e')
+  gableEnd(b, 40, top, 39, 9, log)
+  // 볏짚 결(띠 위의 짧은 줄)과 꼭대기 묶은 짚
+  for (let j = 2; j < 25; j += 2) {
+    const half = Math.min(39, Math.floor((j + 1) * SLOPE))
+    b.dots([[40 - half + 2, top + j], [40 - half + 5, top + j + 1], [40 + half - 3, top + j], [40 + half - 6, top + j + 1]], 'q')
+  }
+  b.fill(38, 0, 4, 3, 't').box(37, 0, 6, 3, 'k').fill(38, 1, 4, 1, 'r')
+  // 모서리 통나무 끝(나이테)
+  for (let y = wy + 1; y < bottom - 3; y += 4) {
+    for (const x of [wx - 3, wx + ww - 1]) b.fill(x, y, 4, 4, 'n').box(x, y, 4, 4, 'k').dots([[x + 1, y + 1], [x + 2, y + 2]], 'W')
+  }
+  // 다락 환기창(박공 벽 가운데)
+  b.fill(37, 15, 6, 6, 'D').box(36, 14, 8, 8, 'k').fill(37, 17, 6, 1, 'k').fill(37, 19, 6, 1, 'k')
+  window(b, 15, wy + 10, 11, 11)
   door(b, DOOR_X, bottom - 1 - DOOR_H, DOOR_W, DOOR_H)
-  // 문 띠쇠 둘
   for (const y of [bottom - 24, bottom - 9]) b.fill(DOOR_X + 1, y, DOOR_W - 2, 1, 'k')
   // 문 옆 등불(벽에 건 쇠막대 + 등롱)
-  b.fill(52, 50, 4, 1, 'k').fill(54, 51, 1, 2, 'k').fill(53, 53, 3, 4, 'y').box(52, 53, 5, 5, 'k')
+  b.fill(51, wy + 9, 4, 1, 'k').fill(53, wy + 10, 1, 2, 'k').fill(52, wy + 12, 3, 4, 'y').box(51, wy + 12, 5, 5, 'k')
   // 오른쪽 장작더미: 통나무 끝 원 세 줄
-  b.fill(57, 61, 14, 13, 'W').box(57, 61, 14, 13, 'k')
+  b.fill(55, bottom - 14, 13, 13, 'W').box(55, bottom - 14, 13, 13, 'k')
   for (let row = 0; row < 3; row++) for (let i = 0; i < 3; i++) {
-    const cx = 59.5 + i * 4 + (row % 2) * 2
-    const cy = 63.5 + row * 4
-    if (cx < 70) b.disc(cx, cy, 1.6, 'n').dots([[Math.floor(cx), Math.floor(cy)]], 'W')
+    const cx = 57.5 + i * 4 + (row % 2) * 2
+    if (cx < 67) b.disc(cx, bottom - 11.5 + row * 4, 1.6, 'n').dots([[Math.floor(cx), Math.floor(bottom - 11.5 + row * 4)]], 'W')
   }
-  // 볏짚 박공(처마가 벽보다 3칸 나온다) + 꼭대기 묶은 짚
-  gable(b, 40, 2, 37, 2, 4)
-  for (let j = 6; j < 36; j += 4) for (let x = 40 - j + 2; x < 40 + j - 1; x += 5) b.dots([[x + (j % 8 ? 2 : 0), 2 + j + 2]], 't')
-  b.fill(38, 0, 4, 2, 't').box(38, 0, 4, 2, 'k')
   return art({ ...HUT_PAL, x: '#00000000' }, finish(b.done()))
 }
 
-// ── 2단계 시골집: 돌 기단, 반목조 회벽(가새), 붉은 기와 박공, 벽돌 굴뚝, 덧창·꽃상자 창 둘, 아치 문과 문 위 등 ──
-const COTTAGE_PAL: Pal = { ...BASE, r: '#c4543f', R: '#a03f31', q: '#7e2f25', t: '#5a3b24', w: '#efe3c8', W: '#d8c8a6', m: '#6b4a2b', h: '#4f7a5a' }
+// ── 2단계 시골집: 돌 기단, 반목조 회벽, 가로로 누운 붉은 기와지붕(처마가 벽 밖으로), 지붕창, 벽돌 굴뚝, 덧창·꽃상자 창 둘, 아치 문과 문 위 등 ──
+const COTTAGE_PAL: Pal = { ...BASE, r: '#c85a44', R: '#a84434', q: '#7e2f25', t: '#5a3b24', w: '#efe3c8', W: '#d8c8a6', m: '#6b4a2b', h: '#4f7a5a', e: '#c4b38d' }
 function cottage(): Art {
-  const H = 84
-  const bottom = H - 1
-  const wy = 43
-  const roofTop = 4
-  const b = paint(W, H)
-  ground(b, 4, 75, bottom)
-  b.fill(4, wy, 72, bottom - wy, 'w')
-  // 반목조: 기둥·보·가새(m)
-  const beam = wy + 13
-  for (const x of [4, 25, 53, 74]) b.fill(x, wy, 2, bottom - 8 - wy, 'm')
-  b.fill(4, beam, 72, 2, 'm')
-  for (let i = 0; i < 12; i++) b.dots([[6 + i, beam - 1 - i], [7 + i, beam - 1 - i], [73 - i, beam - 1 - i], [72 - i, beam - 1 - i]], 'm')
+  const top = 7
+  const rh = 24
+  const wy = top + rh + 1
+  const bottom = wy + 40
+  const b = paint(W, bottom + 1)
+  const x1 = WALL_X + WALL_W - 1
+  ground(b, WALL_X, x1, bottom)
+  b.fill(WALL_X, wy, WALL_W, bottom - wy, 'w')
+  // 반목조: 기둥·보(m)와 모서리 가새
+  const beam = wy + 12
+  for (const x of [WALL_X, 27, 51, x1 - 1]) b.fill(x, wy, 2, bottom - 8 - wy, 'm')
+  b.fill(WALL_X, beam, WALL_W, 2, 'm')
+  for (let i = 0; i < 9; i++) b.dots([[WALL_X + 2 + i, beam - 1 - i], [WALL_X + 3 + i, beam - 1 - i], [x1 - 2 - i, beam - 1 - i], [x1 - 3 - i, beam - 1 - i]], 'm')
   // 돌 기단(아래 7줄)
-  b.fill(4, bottom - 7, 72, 6, 's')
-  for (let x = 4; x < 76; x += 7) b.fill(x, bottom - 7, 1, 3, 'S').fill(x + 3, bottom - 4, 1, 3, 'S')
-  b.fill(4, bottom - 4, 72, 1, 'S')
-  b.fill(4, bottom - 1, 72, 1, 'k').fill(4, bottom - 8, 72, 1, 'k')
-  b.box(3, wy, 74, bottom - wy, 'k')
-  b.fill(4, wy, 72, 3, 'e')
-  window(b, 11, beam + 4, 11, 11, { shutters: 'h', box: true })
-  window(b, 58, beam + 4, 11, 11, { shutters: 'h', box: true })
+  b.fill(WALL_X, bottom - 7, WALL_W, 6, 's')
+  for (let x = WALL_X; x < x1; x += 7) b.fill(x, bottom - 7, 1, 3, 'S').fill(x + 3, bottom - 4, 1, 3, 'S')
+  b.fill(WALL_X, bottom - 4, WALL_W, 1, 'S')
+  b.fill(WALL_X, bottom - 1, WALL_W, 1, 'k').fill(WALL_X, bottom - 8, WALL_W, 1, 'k')
+  b.box(WALL_X - 1, wy, WALL_W + 2, bottom - wy, 'k')
+  b.fill(WALL_X, wy, WALL_W, 3, 'e')
+  window(b, 13, beam + 5, 10, 11, { shutters: 'h', box: true })
+  window(b, 57, beam + 5, 10, 11, { shutters: 'h', box: true })
   door(b, DOOR_X, bottom - 1 - DOOR_H, DOOR_W, DOOR_H, { arch: true })
-  // 문 위 작은 등
   b.box(37, bottom - DOOR_H - 7, 6, 5, 'k').fill(38, bottom - DOOR_H - 6, 4, 3, 'y')
-  // 문 앞 돌계단
-  b.fill(DOOR_X - 2, bottom - 2, DOOR_W + 4, 1, 's').box(DOOR_X - 3, bottom - 3, DOOR_W + 6, 3, 'k').fill(DOOR_X - 2, bottom - 2, DOOR_W + 4, 1, 's')
-  gable(b, 40, roofTop, 39, 2, 3)
-  chimney(b, 55, 6, 7, roofRow(40, roofTop, 2))
+  b.box(DOOR_X - 3, bottom - 3, DOOR_W + 6, 3, 'k').fill(DOOR_X - 2, bottom - 2, DOOR_W + 4, 1, 's')
+  stack(b, 56, 6, 1, top + 6)
+  roofFace(b, top, rh, 9, 70, 1, 78)
+  dormer(b, 35, top + 10, 10, 10)
   return art({ ...COTTAGE_PAL, x: '#00000000' }, finish(b.done()))
 }
 
-// ── 3단계 박공집: 판자벽, 파란 지붕(완만) + 앞 박공(둥근 다락창), 현관 지붕과 기둥, 돌계단, 덧창 창 둘, 굴뚝 ──
-const HOUSE_PAL: Pal = { ...BASE, r: '#4f7fb0', R: '#3c6592', q: '#2c4c70', t: '#f4efe4', w: '#f2ead8', W: '#d9cdb2', h: '#3c6592', P: '#e9e2d2' }
+// ── 3단계 박공집: 판자벽, 가로로 누운 파란 지붕 + 가운데 앞 박공(둥근 다락창), 현관 지붕과 기둥, 돌계단, 덧창 창 둘, 굴뚝 ──
+const HOUSE_PAL: Pal = { ...BASE, r: '#5585b6', R: '#3f6a98', q: '#2c4c70', t: '#f4efe4', w: '#f2ead8', W: '#d9cdb2', h: '#3c6592', P: '#e9e2d2', e: '#c2b69b' }
 function house(): Art {
-  const roofTop = 6
-  const rh = 32
-  const w0 = 16
-  const wy = roofTop + rh
+  const top = 6
+  const rh = 23
+  const wy = top + rh + 1
   const bottom = wy + 42
-  const H = bottom + 1
-  const b = paint(W, H)
-  ground(b, 2, 77, bottom)
-  // 판자벽: 3줄마다 그늘 줄
-  b.fill(2, wy, 76, bottom - wy, 'w')
-  for (let y = wy + 2; y < bottom - 3; y += 3) b.fill(2, y, 76, 1, 'W')
+  const b = paint(W, bottom + 1)
+  const x1 = WALL_X + WALL_W - 1
+  const board = (y: number) => ((y - wy + 300) % 3 === 2 ? 'W' : 'w')
+  ground(b, WALL_X, x1, bottom)
+  for (let y = wy; y < bottom - 4; y++) b.fill(WALL_X, y, WALL_W, 1, board(y))
   // 돌 기단
-  b.fill(2, bottom - 4, 76, 3, 's').fill(2, bottom - 2, 76, 1, 'S').fill(2, bottom - 1, 76, 1, 'k')
-  for (let x = 4; x < 78; x += 6) b.dots([[x, bottom - 4], [x + 3, bottom - 3]], 'S')
-  b.box(1, wy, 78, bottom - wy, 'k')
-  b.fill(2, wy, 76, 3, 'e')
-  window(b, 9, wy + 9, 12, 14, { shutters: 'h' })
-  window(b, 59, wy + 9, 12, 14, { shutters: 'h' })
+  b.fill(WALL_X, bottom - 4, WALL_W, 3, 's').fill(WALL_X, bottom - 2, WALL_W, 1, 'S').fill(WALL_X, bottom - 1, WALL_W, 1, 'k')
+  for (let x = WALL_X + 2; x < x1; x += 6) b.dots([[x, bottom - 4], [x + 3, bottom - 3]], 'S')
+  b.box(WALL_X - 1, wy, WALL_W + 2, bottom - wy, 'k')
+  b.fill(WALL_X, wy, WALL_W, 3, 'e')
+  window(b, 12, wy + 10, 10, 14, { shutters: 'h' })
+  window(b, 58, wy + 10, 10, 14, { shutters: 'h' })
   // 현관: 유리창 문, 작은 지붕, 기둥 둘, 돌계단
   door(b, DOOR_X, bottom - 1 - DOOR_H, DOOR_W, DOOR_H, { window: true })
   const porch = bottom - DOOR_H - 7
-  b.fill(25, porch + 3, 3, bottom - 4 - porch - 3, 'P').box(25, porch + 3, 3, bottom - 4 - porch - 3, 'k')
-  b.fill(52, porch + 3, 3, bottom - 4 - porch - 3, 'P').box(52, porch + 3, 3, bottom - 4 - porch - 3, 'k')
-  b.fill(22, porch, 36, 3, 'R').box(22, porch - 1, 36, 4, 'k').fill(23, porch, 34, 1, 'r')
+  for (const x of [25, 52]) b.fill(x, porch + 3, 3, bottom - 4 - porch - 3, 'P').box(x, porch + 3, 3, bottom - 4 - porch - 3, 'k')
+  b.fill(22, porch, 36, 3, 'R').box(21, porch - 1, 38, 4, 'k').fill(22, porch, 36, 1, 'r')
   b.fill(23, porch + 3, 34, 1, 'e')
   b.fill(23, bottom - 4, 34, 3, 's').box(23, bottom - 4, 34, 4, 'k').fill(24, bottom - 2, 32, 1, 'S')
-  // 큰 지붕
-  gable(b, 40, roofTop, rh, w0, 3)
-  chimney(b, 13, 6, 2, roofRow(40, roofTop, w0))
-  // 앞 박공: 큰 지붕 앞에 솟은 삼각(판자 박공면 + 둥근 다락창)
-  const gt = wy - 15
-  for (let j = 0; j < 15; j++) {
-    const half = 1 + j
-    b.fill(40 - half, gt + j, half * 2, 1, 'w').dots([[40 - half - 1, gt + j], [40 + half, gt + j]], 'k')
-    b.dots([[40 - half - 2, gt + j - 1], [40 + half + 1, gt + j - 1]], 't')
-  }
-  b.fill(23, wy, 34, 1, 'k')
-  b.disc(39.5, gt + 9.5, 4, 'k').disc(39.5, gt + 9.5, 3, 'b').fill(39, gt + 7, 1, 6, 'f').fill(37, gt + 9, 6, 1, 'f').dots([[38, gt + 8]], 'B')
+  stack(b, 15, 6, 0, top + 6)
+  roofFace(b, top, rh, 10, 69, 1, 78)
+  // 앞 박공: 지붕 앞으로 솟은 삼각 벽(판자 + 둥근 다락창)과 그 위 지붕 띠
+  const gt = wy + 2 - Math.ceil(24 / SLOPE)
+  const ey = gableEnd(b, 40, gt, 24, 3, board)
+  b.fill(19, ey + 1, 42, 1, 'k')
+  b.disc(39.5, gt + 10.5, 4, 'k').disc(39.5, gt + 10.5, 3, 'b').fill(39, gt + 8, 1, 6, 'f').fill(37, gt + 10, 6, 1, 'f').dots([[38, gt + 9]], 'B')
   return art({ ...HOUSE_PAL, x: '#00000000' }, finish(b.done()))
 }
 
-// ── 4단계 저택: 2층, 회색 모임지붕(용마루 평평), 지붕창 둘, 굴뚝 둘, 2층 창 셋, 층 사이 돌림띠, 모서리 돌, 기둥·삼각 현관, 쌍문, 넓은 계단 ──
-const MANOR_PAL: Pal = { ...BASE, r: '#5d5f72', R: '#4a4c5d', q: '#3a3b48', t: '#e9e2d2', w: '#f1ebe0', W: '#d8cfbf', P: '#e3dccd', h: '#2f4f43' }
+// ── 4단계 저택: 2층, 회색 모임지붕(완만, 처마가 벽 밖으로), 지붕창 둘, 굴뚝 둘, 2층 창 셋, 층 사이 돌림띠, 모서리 돌, 기둥·삼각 현관, 쌍문, 넓은 계단 ──
+const MANOR_PAL: Pal = { ...BASE, r: '#666879', R: '#4f5162', q: '#3a3b48', t: '#e9e2d2', w: '#f1ebe0', W: '#d8cfbf', P: '#e3dccd', h: '#2f4f43', e: '#c3baa9' }
 function manor(): Art {
-  const top = 8
-  const rh = 22
-  const wy = top + rh
+  const top = 9
+  const rh = 20
+  const wy = top + rh + 1
   const bottom = wy + 70
-  const H = bottom + 1
   const floor2 = wy + 32 // 층 사이 돌림띠
-  const b = paint(W, H)
-  ground(b, 2, 77, bottom)
-  b.fill(2, wy, 76, bottom - wy, 'w')
-  b.fill(2, floor2, 76, 3, 't').fill(2, floor2 + 3, 76, 1, 'W').fill(2, floor2 - 1, 76, 1, 'k')
+  const b = paint(W, bottom + 1)
+  const x1 = WALL_X + WALL_W - 1
+  ground(b, WALL_X, x1, bottom)
+  b.fill(WALL_X, wy, WALL_W, bottom - wy, 'w')
+  b.fill(WALL_X, floor2, WALL_W, 3, 't').fill(WALL_X, floor2 + 3, WALL_W, 1, 'W').fill(WALL_X, floor2 - 1, WALL_W, 1, 'k')
   // 모서리 돌(엇갈린 블록)
   for (let y = wy + 3, n = 0; y < bottom - 6; y += 5, n++) {
-    const wide = n % 2 === 0
-    b.fill(2, y, wide ? 6 : 4, 3, 'P').fill(wide ? 72 : 74, y, wide ? 6 : 4, 3, 'P')
-    b.fill(2, y + 3, wide ? 6 : 4, 1, 'W').fill(wide ? 72 : 74, y + 3, wide ? 6 : 4, 1, 'W')
+    const w = n % 2 === 0 ? 3 : 2
+    b.fill(WALL_X, y, w, 3, 'P').fill(x1 - w + 1, y, w, 3, 'P').fill(WALL_X, y + 3, w, 1, 'W').fill(x1 - w + 1, y + 3, w, 1, 'W')
   }
   // 돌 기단
-  b.fill(2, bottom - 4, 76, 3, 's').fill(2, bottom - 2, 76, 1, 'S').fill(2, bottom - 1, 76, 1, 'k')
-  b.box(1, wy, 78, bottom - wy, 'k')
-  b.fill(2, wy, 76, 3, 'e')
+  b.fill(WALL_X, bottom - 4, WALL_W, 3, 's').fill(WALL_X, bottom - 2, WALL_W, 1, 'S').fill(WALL_X, bottom - 1, WALL_W, 1, 'k')
+  b.box(WALL_X - 1, wy, WALL_W + 2, bottom - wy, 'k')
+  b.fill(WALL_X, wy, WALL_W, 3, 'e')
   // 2층 창 셋, 1층 창 둘
-  for (const x of [12, 34, 56]) window(b, x, wy + 8, 12, 16, { shutters: 'h' })
-  for (const x of [11, 57]) window(b, x, floor2 + 10, 12, 16, { shutters: 'h', box: true })
+  for (const x of [13, 35, 57]) window(b, x, wy + 8, 10, 16, { shutters: 'h' })
+  for (const x of [13, 57]) window(b, x, floor2 + 10, 10, 16, { shutters: 'h', box: true })
   // 현관: 쌍문(20×30)과 위 채광창, 기둥 둘, 삼각 박공, 넓은 계단
   const dy = bottom - 4 - 30
   b.fill(30, dy, 20, 30, 'd').box(30, dy, 20, 31, 'k').fill(40, dy + 1, 1, 29, 'k')
   for (const x of [32, 36, 43, 47]) b.fill(x, dy + 3, 2, 24, 'D')
   b.dots([[38, dy + 16], [42, dy + 16]], 'y')
   b.fill(30, dy - 5, 20, 5, 'b').box(30, dy - 5, 20, 5, 'k').fill(40, dy - 5, 1, 5, 'k').dots([[31, dy - 4], [32, dy - 4]], 'B')
-  const ped = dy - 16
-  for (let j = 0; j < 9; j++) b.fill(40 - 3 - j * 2, ped + j, 6 + j * 4, 1, 't').dots([[40 - 4 - j * 2, ped + j], [40 + 3 + j * 2, ped + j]], 'k')
-  b.fill(20, ped + 9, 40, 2, 't').box(20, ped + 9, 40, 3, 'k')
-  for (const x of [23, 54]) b.fill(x, ped + 12, 3, bottom - 4 - ped - 12, 'P').box(x, ped + 12, 3, bottom - 4 - ped - 12, 'k').fill(x - 1, ped + 12, 5, 1, 'k')
-  b.fill(20, bottom - 4, 40, 1, 's').fill(18, bottom - 3, 44, 1, 's').fill(16, bottom - 2, 48, 1, 's')
-  b.box(20, bottom - 5, 40, 2, 'k').dots([[17, bottom - 3], [18, bottom - 3], [61, bottom - 3], [62, bottom - 3], [15, bottom - 2], [64, bottom - 2]], 'k')
-  // 모임지붕: 용마루(평평, 22~57열) → 처마(0~79열), 경사 두 면 + 앞면
-  for (let j = 0; j < rh; j++) {
-    const d = Math.floor(j * 22 / (rh - 1))
-    const x0 = 22 - d
-    const x1 = 57 + d
-    b.fill(x0, top + j, x1 - x0 + 1, 1, 'r').fill(x1 - d, top + j, d + 1, 1, 'R')
-    if (j > 0 && j % 3 === 0 && j < rh - 1) {
-      b.fill(x0, top + j, x1 - x0 + 1, 1, 'q')
-      for (let x = x0 + (j % 2 === 0 ? 1 : 3); x < x1; x += 4) b.dots([[x, top + j + 1]], 'q')
-    }
-    b.dots([[x0 - 1, top + j], [x1 + 1, top + j]], 'k')
-  }
-  b.fill(22, top - 1, 36, 1, 'k')
-  b.fill(0, top + rh - 1, 80, 1, 't').dots([[0, top + rh - 1], [79, top + rh - 1]], 'k')
-  b.fill(0, top + rh, 80, 1, 'k')
-  // 지붕창 둘
-  for (const x of [20, 50]) {
-    b.fill(x, 16, 10, 11, 'w').box(x, 16, 10, 11, 'k')
-    b.fill(x + 2, 18, 6, 7, 'b').dots([[x + 2, 18], [x + 3, 18]], 'B').fill(x + 4, 18, 1, 7, 'f').fill(x + 2, 21, 6, 1, 'f')
-    for (let j = 0; j < 6; j++) b.fill(x + 4 - j, 10 + j, 2 + j * 2, 1, 'R').dots([[x + 3 - j, 10 + j], [x + 6 + j, 10 + j]], 'k')
-    b.fill(x - 2, 16, 14, 1, 'k')
-  }
-  // 굴뚝 둘(용마루 위로 솟는다)
-  for (const x of [14, 61]) {
-    b.fill(x, 1, 5, top + 4, 'c').fill(x, 4, 5, 1, 'C').fill(x, 8, 5, 1, 'C')
-    b.box(x - 1, 2, 7, top + 4, 'k').fill(x - 1, 0, 7, 2, 'k').fill(x, 1, 5, 1, 'S')
-  }
+  const ped = dy - 15
+  for (let j = 0; j < 8; j++) b.fill(40 - 3 - j * 2, ped + j, 6 + j * 4, 1, 't').dots([[40 - 4 - j * 2, ped + j], [40 + 3 + j * 2, ped + j]], 'k')
+  b.fill(23, ped + 8, 34, 2, 't').box(22, ped + 8, 36, 3, 'k')
+  for (const x of [26, 51]) b.fill(x, ped + 11, 3, bottom - 4 - ped - 11, 'P').box(x, ped + 11, 3, bottom - 4 - ped - 11, 'k').fill(x - 1, ped + 11, 5, 1, 'k')
+  b.fill(24, bottom - 4, 32, 1, 's').fill(22, bottom - 3, 36, 1, 's').fill(20, bottom - 2, 40, 1, 's')
+  b.box(24, bottom - 5, 32, 2, 'k').dots([[21, bottom - 3], [22, bottom - 3], [57, bottom - 3], [58, bottom - 3], [19, bottom - 2], [60, bottom - 2]], 'k')
+  // 굴뚝 둘(지붕 뒤에서 솟는다), 모임지붕, 지붕창 둘
+  stack(b, 16, 5, 1, top + 10)
+  stack(b, 59, 5, 1, top + 10)
+  roofFace(b, top, rh, 25, 54, 1, 78, { hip: true })
+  dormer(b, 24, top + 8, 10, 9)
+  dormer(b, 46, top + 8, 10, 9)
   return art({ ...MANOR_PAL, x: '#00000000' }, finish(b.done()))
 }
 
@@ -650,6 +669,16 @@ const DECO_MEMORIAL_LAMP = deco(streetLamp(paint(16, 16), 'o', 'C', 'O', 'r'))
 /** 수정 등: 보라 지붕과 하늘빛 수정 등롱 */
 const DECO_CRYSTAL_LAMP = deco(streetLamp(paint(16, 16), 'p', 'P', 'v', 'v'))
 
+/** 돌길(걷는 꾸미기, 흙길 칸 위에 덧그린다): 회색 판석을 엇갈려 깐 16×16. 틈은 어두운 줄눈 */
+const DECO_STONE_PATH = ((): Art => {
+  const b = paint(16, 16).fill(0, 0, 16, 16, 'j')
+  const stones: [number, number, number, number][] = [[0, 0, 6, 4], [7, 0, 5, 3], [13, 0, 3, 5], [0, 5, 4, 5], [5, 4, 7, 5], [13, 6, 3, 4], [0, 11, 7, 5], [8, 10, 4, 6], [13, 11, 3, 5]]
+  stones.forEach(([x, y, w, h], i) => {
+    b.fill(x, y, w, h, i % 3 === 1 ? 'S' : 's').fill(x, y, w, 1, 'h').fill(x, y + h - 1, w, 1, i % 3 === 1 ? 'J' : 'S')
+  })
+  return art({ s: '#a9adb1', S: '#8f9499', h: '#c3c7ca', j: '#6a6f75', J: '#7d8287' }, b.done())
+})()
+
 /** 집 외관(isle.ts HOUSE_SPRITES의 1~4단계)·집 안 타일·가구 10종·바깥 꾸미기 10종 */
 export const HOUSE_ART: Record<string, Art> = {
   hut: hut(),
@@ -666,6 +695,7 @@ export const HOUSE_ART: Record<string, Art> = {
   'furn-wardrobe': tallen(FURN_WARDROBE, 6, 11, 2),
   'furn-clock': tallen(FURN_CLOCK, 9, 11, 4),
   'furn-chest': FURN_CHEST,
+  'deco-stonePath': DECO_STONE_PATH,
   'deco-fence': DECO_FENCE,
   'deco-bench': DECO_BENCH,
   'deco-lamp': tallen(DECO_LAMP, 9, 10, 14),

@@ -8,9 +8,11 @@ import { SPRITES } from './sprites.ts'
 const center = (tx: number, ty: number) => ({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 })
 
 describe('꾸미기 목록 (설계 2026-11-26-my-isle-d §4.2)', () => {
-  it('12종, 길·꽃밭만 지나간다, 막는 것은 스프라이트가 있다, 상한 150', () => {
-    expect(DECOS.map((d) => d.id)).toEqual(['path', 'flowers', 'fence', 'bench', 'lamp', 'mailbox', 'pot', 'flag', 'statue', 'fountain', 'crystalLamp', 'memorialLamp'])
-    expect(DECOS.filter((d) => decoWalkable(d.id)).map((d) => d.id)).toEqual(['path', 'flowers'])
+  it('14종, 흙길·돌길·잔디밭·꽃밭만 지나간다(v47: 옛 돌길 path는 이름이 흙길), 막는 것은 스프라이트가 있다, 상한 150', () => {
+    expect(DECOS.map((d) => d.id)).toEqual(['path', 'stonePath', 'lawn', 'flowers', 'fence', 'bench', 'lamp', 'mailbox', 'pot', 'flag', 'statue', 'fountain', 'crystalLamp', 'memorialLamp'])
+    expect(DECOS.filter((d) => decoWalkable(d.id)).map((d) => d.id)).toEqual(['path', 'stonePath', 'lawn', 'flowers'])
+    expect(DECOS.find((d) => d.id === 'path')!.name).toBe('흙길')
+    expect(SPRITES['deco-stonePath']).toBeTruthy()
     for (const d of DECOS) if (!decoWalkable(d.id)) expect(SPRITES[`deco-${d.id}`], d.id).toBeTruthy()
     expect(DECO_MAX).toBe(150)
   })

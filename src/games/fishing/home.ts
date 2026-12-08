@@ -91,11 +91,11 @@ export function canPlace(level: number, placed: readonly Placed[], tx: number, t
 }
 
 const MAPS = new Map<string, MapDef>()
-/** 집 안 맵(섬 모양은 나가는 문 앞 칸에만 쓴다). 0단계면 null. 같은 값이면 같은 객체 */
-export function homeMap(layout: IsleLayoutId, level: number, placed: readonly Placed[] = []): MapDef | null {
+/** 집 안 맵(섬 모양은 나가는 문 앞 칸에만 쓴다, 집을 옮겼으면 doorFront로 넘긴다). 0단계면 null. 같은 값이면 같은 객체 */
+export function homeMap(layout: IsleLayoutId, level: number, placed: readonly Placed[] = [], doorFront: TileFacing = DOOR_FRONT[layout]): MapDef | null {
   if (level < 1 || level > HOME_ROOMS.length) return null
   const ok = placed.filter((p) => spanTiles(p.tx, p.ty, furnSpan(p.id)).every((t) => inFloor(level, t.tx, t.ty)))
-  const k = `${layout}:${level}:${ok.map((p) => `${p.id}@${p.tx},${p.ty}`).join(';')}`
+  const k = `${layout}:${level}:${doorFront.tx},${doorFront.ty}:${ok.map((p) => `${p.id}@${p.tx},${p.ty}`).join(';')}`
   const hit = MAPS.get(k)
   if (hit) return hit
   const r = room(level)
@@ -113,7 +113,7 @@ export function homeMap(layout: IsleLayoutId, level: number, placed: readonly Pl
     indoor: true,
     onWorldMap: false,
     placeable: true,
-    exits: [{ at: { tx: r.door.tx, ty: r.door.ty, w: 1, h: 1 }, target: 'isle', entry: DOOR_FRONT[layout] }],
+    exits: [{ at: { tx: r.door.tx, ty: r.door.ty, w: 1, h: 1 }, target: 'isle', entry: doorFront }],
     props: ok.map((p) => ({ tx: p.tx, ty: p.ty, sprite: `furn-${p.id}`, id: p.id, ...(FURN_SPAN[p.id] ? { span: FURN_SPAN[p.id] } : {}) })),
   })
   if (MAPS.size > 64) MAPS.clear()
