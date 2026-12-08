@@ -17,5 +17,5 @@ export const manifest: Manifest = {
   freeBestOnly: true,
   scoreMax: 9999,
   scoreDecimals: 0,
-  gold: { perPoint: 3.4397, playCap: 290, minPlaySec: 3 },
+  gold: { perPoint: 1.7199, playCap: 150, minPlaySec: 3 },
 }

@@ -110,6 +110,8 @@ export const FREE_AVG_PLAY_MAX = 600
  */
 export const FREE_QUIZ_PAY_SCALE = 0.5
 export const FREE_WYA_PAY_SCALE = 0.35
+/** 네온 라이더 시간당 지급 목표 배율(2026-12-09 사용자 결정: 기존의 0.5배). neon-rider/gold.test.ts가 검사한다 */
+export const FREE_RIDER_PAY_SCALE = 0.5
 
 /**
  * 자유 플레이 최소 간격(초). 모든 골드 게임이 같은 값을 쓴다(registry.test.ts·gold.test.ts가 검사).

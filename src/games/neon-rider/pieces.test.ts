@@ -210,6 +210,8 @@ describe('TEMPLATES', () => {
     spikes: 12, valley: 2, rampflat: 2, roofs: 3, stairs: 7, vplat: 2, curl: 5, spiral: 5,
     spikepit: 4, barrel: 1, pacman: 1, curve: 1, sawfield: 1, onetime: 4, onetime2: 8, greenring: 1,
     zigzag: 11, // 지그재그: 디딤판 ↔ 턱 꺾임(턱 6개의 아래·위, 마지막 턱 위는 공중)
+    // 게임플레이 영상에서 더한 것(2026-12-09): 뾰족 물결·아치의 호 사이 첨점, 삼각형·육망성의 직선 꼭짓점, 도는 네모 경사로 끝
+    scallops: 6, arches: 8, triangles: 7, trifan: 9, redarcs: 4, hexagram: 3, squares: 1,
   }
   for (const t of TEMPLATES) {
     it(`${t.id}: 이음 꺾임 < 15°, 일부러 만든 모서리 ${SHARP[t.id] ?? 0}개`, () => {
@@ -223,32 +225,36 @@ describe('TEMPLATES', () => {
       expect(sharp).toBe(SHARP[t.id] ?? 0)
     })
   }
-  it('템플릿 49종(영상 장애물 목록의 정적 지형 + 위험물·굽은 길·스마일 + 움직이는 길·블록, 설계 §9), 티어별 목록', () => {
+  it('템플릿 62종(영상 장애물 목록의 정적 지형 + 위험물·굽은 길·스마일 + 움직이는 길·블록, 설계 §9), 티어별 목록', () => {
     expect(TEMPLATES.map((t) => t.id).sort()).toEqual(
       [
-        'arcs', 'barrel', 'bigdrop', 'blocks', 'boostflat', 'boostjump', 'boostkick', 'bowl', 'bowldrop', 'cliff', 'crestgap', 'cup',
-        'curl', 'curve', 'fans', 'greenring', 'hill', 'hook', 'humps', 'ledge', 'loop', 'loop2', 'monkeytail', 'omega',
-        'onetime', 'onetime2', 'pacman', 'quarter', 'ramp', 'rampflat', 'ringbarrel', 'roofs', 'sawfield', 'sawswing',
-        'sinuous', 'smile', 'spears', 'spikefloor', 'spikepit', 'spikes', 'spiral', 'stairs', 'stepup', 'switchroad',
-        'valley', 'vplat', 'waves', 'yellowflat', 'zigzag',
+        'arches', 'arcs', 'barrel', 'bigdrop', 'bigsaw', 'blocks', 'boostflat', 'boostjump', 'boostkick', 'bowl', 'bowldrop', 'bowlhop', 'cliff', 'crestgap', 'cup',
+        'curl', 'curve', 'dominoes', 'fans', 'greenring', 'hexagram', 'hill', 'hook', 'humps', 'ledge', 'loop', 'loop2', 'monkeytail', 'omega',
+        'onetime', 'onetime2', 'pacman', 'pitbarrel', 'planks', 'quarter', 'ramp', 'rampflat', 'rampsteps', 'redarcs', 'ringbarrel', 'roofs', 'sawfield', 'sawswing',
+        'scallops', 'sinuous', 'smile', 'spears', 'spikefloor', 'spikepit', 'spikes', 'spiral', 'squares', 'stairs', 'stepup', 'switchroad',
+        'triangles', 'trifan', 'valley', 'vplat', 'waves', 'yellowflat', 'zigzag',
       ],
     )
     const byTier = (k: number): string[] => TEMPLATES.filter((t) => t.tier === k).map((t) => t.id).sort()
     // 설계 §9 표의 tier: 톱니 밭·왕복 톱니·팩맨·배럴형 바퀴·굽은 길·스위치 도로·일회성 도로 2개·원숭이 꼬리 2, 원형 배럴·창·가시 띠(spikefloor 2 → 3)·초록 회전 고리 3,
     // 환풍기·오메가 점프·넘어지는 블록 4, 스마일·노란 평지 1. 톱니·연결 조각을 더한 기존 템플릿은 tier 그대로
-    expect(byTier(1)).toEqual(['bigdrop', 'boostflat', 'bowl', 'cliff', 'hill', 'ledge', 'ramp', 'rampflat', 'smile', 'spikes', 'valley', 'waves', 'yellowflat'])
+    expect(byTier(1)).toEqual(['bigdrop', 'boostflat', 'bowl', 'cliff', 'hill', 'ledge', 'ramp', 'rampflat', 'scallops', 'smile', 'spikes', 'valley', 'waves', 'yellowflat'])
     expect(byTier(2)).toEqual([
-      'barrel', 'boostjump', 'boostkick', 'bowldrop', 'crestgap', 'cup', 'curve', 'monkeytail', 'onetime', 'onetime2', 'pacman', 'quarter', 'roofs', 'sawfield', 'sawswing',
-      'spikepit', 'stairs', 'stepup', 'switchroad', 'zigzag',
+      'arches', 'barrel', 'boostjump', 'boostkick', 'bowldrop', 'crestgap', 'cup', 'curve', 'monkeytail', 'onetime', 'onetime2', 'pacman', 'quarter', 'rampsteps', 'roofs', 'sawfield', 'sawswing',
+      'spikepit', 'stairs', 'stepup', 'switchroad', 'triangles', 'zigzag',
     ])
-    expect(byTier(3)).toEqual(['curl', 'greenring', 'hook', 'humps', 'loop', 'ringbarrel', 'sinuous', 'spears', 'spikefloor', 'vplat'])
-    expect(byTier(4)).toEqual(['arcs', 'blocks', 'fans', 'loop2', 'omega', 'spiral'])
+    expect(byTier(3)).toEqual([
+      'bigsaw', 'bowlhop', 'curl', 'dominoes', 'greenring', 'hexagram', 'hook', 'humps', 'loop', 'pitbarrel', 'redarcs', 'ringbarrel', 'sinuous', 'spears', 'spikefloor', 'trifan', 'vplat',
+    ])
+    expect(byTier(4)).toEqual(['arcs', 'blocks', 'fans', 'loop2', 'omega', 'planks', 'spiral', 'squares'])
   })
   it('위험물 수: 녹화·위키에 나온 자리(톱니 밭 9개 이상, 왕복 톱니 1, 바퀴·원반 둘씩, 창 3, 환풍기 2, 루프 안 호, 기존 템플릿의 톱니, 가시 띠·바닥, 스위치 도로의 호·레이저)', () => {
     const want: Record<string, number> = {
       waves: 2, boostjump: 2, crestgap: 2, loop: 1, spikepit: 1,
       sawfield: 9, sawswing: 1, barrel: 2, pacman: 2, ringbarrel: 1, spears: 3, fans: 2,
       spikefloor: 1, onetime: 1, onetime2: 2, switchroad: 2,
+      // 게임플레이 영상에서 더한 것(2026-12-09): 가시 띠, 구덩이 바퀴, 환풍기, 큰 톱니, 빨간 호, 레이저 막대
+      bowlhop: 1, pitbarrel: 2, trifan: 1, bigsaw: 2, redarcs: 3, hexagram: 2, planks: 1, squares: 1,
     }
     for (const t of TEMPLATES) expect(buildTemplate(t).hazards.length, t.id).toBe(want[t.id] ?? 0)
     const saws = buildTemplate(TEMPLATES.find((t) => t.id === 'sawfield')!).hazards
@@ -268,7 +274,9 @@ describe('TEMPLATES', () => {
     all('spikefloor', 'time:rotate:yellow', 2)
     all('omega', 'time:rotate:yellow', 1)
     all('greenring', 'time:rotate:green', 2)
-    const want: Record<string, number> = { onetime: 14, onetime2: 17, switchroad: 1, yellowflat: 1, monkeytail: 1, loop2: 1, spikefloor: 2, omega: 1, greenring: 2 }
+    all('planks', 'touch:keys:yellow', 3)
+    all('squares', 'time:rotate:green', 3)
+    const want: Record<string, number> = { onetime: 14, onetime2: 17, switchroad: 1, yellowflat: 1, monkeytail: 1, loop2: 1, spikefloor: 2, omega: 1, greenring: 2, planks: 3, squares: 3 }
     for (const t of TEMPLATES) expect(buildTemplate(t).movers.length, t.id).toBe(want[t.id] ?? 0)
   })
   it('빠른 날(설계 §5.2): 도는 위험물·길의 끝이 이동 단계 하나에 바퀴 반지름보다 덜 움직인다', () => {
@@ -308,7 +316,9 @@ describe('TEMPLATES', () => {
     // 조건 자체: 끝 속도가 바퀴 반지름을 넘는 날은 걸린다
     expect(fast(Math.ceil((WHEEL_R * TURN * SUBSTEPS * 7) / (44 * 3000 * MM)), 3000 * MM)).toBe(true)
   })
-  it('가시 막대(spikes)는 모두 바닥 길 위에 얹혀 있고, 양 끝이 그 바닥 안쪽이며, 바닥 말고는 어느 선분과도 닿지 않는다', () => {
+  // 구덩이 위를 건너는 템플릿(bowlhop·planks, 2026-12-09)은 가시 띠가 길 없이 구덩이 아래에 떠 있다(그 아래로는 떨어져 죽는다).
+  const FLOATING_SPIKES = new Set(['bowlhop', 'planks'])
+  it('가시 막대(spikes)는 모두 바닥 길 위에 얹혀 있고(구덩이 아래 띠는 떠 있고), 양 끝이 그 바닥 안쪽이며, 바닥 말고는 어느 선분과도 닿지 않는다', () => {
     let n = 0
     for (const t of TEMPLATES) {
       const b = buildTemplate(t)
@@ -319,10 +329,12 @@ describe('TEMPLATES', () => {
         expect(h.motion.k, t.id).toBe('none')
         expect(bar.y0, t.id).toBe(bar.y1)
         const floor = b.segs.filter((s) => s.y0 === s.y1 && s.y0 === bar.y0 - bar.r && Math.min(s.x0, s.x1) < bar.x0 && Math.max(s.x0, s.x1) > bar.x1)
-        expect(floor.length, t.id).toBe(1)
+        expect(floor.length, t.id).toBe(FLOATING_SPIKES.has(t.id) ? 0 : 1)
         const f = floor[0]
-        expect(Math.min(bar.x0, bar.x1) - bar.r, t.id).toBeGreaterThan(Math.min(f.x0, f.x1))
-        expect(Math.max(bar.x0, bar.x1) + bar.r, t.id).toBeLessThan(Math.max(f.x0, f.x1))
+        if (f) {
+          expect(Math.min(bar.x0, bar.x1) - bar.r, t.id).toBeGreaterThan(Math.min(f.x0, f.x1))
+          expect(Math.max(bar.x0, bar.x1) + bar.r, t.id).toBeLessThan(Math.max(f.x0, f.x1))
+        }
         const cap: Seg = { x0: bar.x0, y0: bar.y0, x1: bar.x1, y1: bar.y1, boost: false }
         for (const s of b.segs) {
           if (s === f) continue
@@ -331,7 +343,7 @@ describe('TEMPLATES', () => {
         n++
       }
     }
-    expect(n).toBe(5) // spikepit, spikefloor, onetime, onetime2 × 2
+    expect(n).toBe(8) // spikepit, spikefloor, onetime, onetime2 × 2, bowlhop, planks, squares
   })
   it('spikefloor: 길 위에 긴 가시 띠(18 m, 녹화 약 24 m를 통과 가능하게 줄임, 판정 기록 하한 16 m), 그 위에 도는 노란 초승달 디딤돌이 띠와 닿지 않게 떠 있다', () => {
     const b = buildTemplate(TEMPLATES.find((t) => t.id === 'spikefloor')!)
@@ -456,7 +468,8 @@ describe('TEMPLATES', () => {
     for (let i = 1; i < boosted.length; i++) expect(boosted[i].x0 === boosted[i - 1].x1 && boosted[i].y0 === boosted[i - 1].y1).toBe(true)
   })
   it('보석 수: 녹화에서 보석이 있던 곳(그릇 5, 컵 4, 루프 6, 역삼각 윗변 4, 급경사 궤적 5, 낭떠러지 아래 줄 4)', () => {
-    const want: Record<string, number> = { bowl: 5, bowldrop: 5, cup: 4, loop: 6, vplat: 4, bigdrop: 5, ledge: 4, boostjump: 4, waves: 3, valley: 2, curl: 5, spiral: 5, hook: 5, boostkick: 3, zigzag: 2 }
+    const want: Record<string, number> = { bowl: 5, bowldrop: 5, cup: 4, loop: 6, vplat: 4, bigdrop: 5, ledge: 4, boostjump: 4, waves: 3, valley: 2, curl: 5, spiral: 5, hook: 5, boostkick: 3, zigzag: 2,
+      scallops: 2, arches: 2, rampsteps: 1, bowlhop: 2, pitbarrel: 2, hexagram: 2 }
     for (const t of TEMPLATES) expect(buildTemplate(t).gems.length, t.id).toBe(want[t.id] ?? 0)
   })
   it('ramp·boostjump·quarter·spikefloor: 점프대 턱(틈 앞 선분 끝)보다 끝 평지가 낮다', () => {
