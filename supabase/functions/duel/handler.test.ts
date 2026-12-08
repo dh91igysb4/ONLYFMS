@@ -132,6 +132,22 @@ const rtLogic: DuelLogic<RtState, unknown, RtState> = {
   },
   view: (s) => s,
 }
+// 좌석별 차례 시간(turnSecondsFor): 좌석 0은 base의 절반, 좌석 1은 base×5(핸들러가 base×3으로 자른다)
+extra.set('coin-turn', {
+  manifest: coinManifest('coin-turn', false),
+  logic: { ...base, turnSecondsFor: (_s: CoinState, seat: Seat, b: number) => (seat === 0 ? b / 2 : b * 5) },
+})
+// apply가 받은 처리 시각(now)을 상태에 남기는 게임
+type NowState = CoinState & { at: (number | undefined)[] }
+const nowLogic: DuelLogic<NowState, CoinAction, NowState> = {
+  ...(base as unknown as DuelLogic<NowState, CoinAction, NowState>),
+  init: () => ({ seat: 0 as Seat, picks: [null, null], at: [] }),
+  apply(s, seat, a, rng, now) {
+    const r = base.apply(s, seat, a, rng)
+    return 'error' in r ? r : { state: { ...r.state, at: [...s.at, now] } }
+  },
+}
+extra.set('coin-now', { manifest: coinManifest('coin-now', false), logic: nowLogic })
 const RT_SECONDS = 245
 extra.set('rt', {
   manifest: { ...coinManifest('rt', false), duel: { turnSeconds: { choices: [RT_SECONDS], default: RT_SECONDS }, sameScreen: false, realtime: { raceSeconds: 180, startDelaySec: 5 } } },
@@ -723,6 +739,34 @@ async function yachtBothMoved() {
   }
   return { ...s, v, now, deadline: now + 60 * SEC }
 }
+
+t('turn_seconds_for_sets_per_seat_deadline', async () => {
+  const s = await started({ game: 'coin-turn', turn: 60 })
+  // 시작: 좌석 0 차례 → 30초
+  assert.equal(s.view.turn_deadline, new Date(T0 + SEC + 30 * SEC).toISOString())
+  const m1 = await move(s.first, s.id, 0, { type: 'pick', n: 3 }, T0 + 5 * SEC)
+  assert.equal(m1.status, 200, JSON.stringify(m1.body))
+  // 좌석 1 차례 → 60×5를 60×3으로 자른 180초
+  assert.equal((m1.body as unknown as View).turn_deadline, new Date(T0 + 5 * SEC + 180 * SEC).toISOString())
+})
+
+t('turn_seconds_for_used_after_timeout', async () => {
+  const s = await started({ game: 'coin-turn', turn: 60 })
+  const deadline = T0 + SEC + 30 * SEC
+  const r = await call(s.second, { action: 'tick', match_id: s.id }, deadline + SEC)
+  assert.equal(r.status, 200, JSON.stringify(r.body))
+  // 시간 초과 기본 수 뒤 새 마감 = 이전 마감 + 좌석 1의 시간(180초)
+  assert.equal((r.body as unknown as View).turn_deadline, new Date(deadline + 180 * SEC).toISOString())
+})
+
+t('apply_receives_server_now', async () => {
+  const s = await started({ game: 'coin-now' })
+  await move(s.first, s.id, 0, { type: 'pick', n: 3 }, T0 + 5 * SEC)
+  const deadline = T0 + 5 * SEC + 60 * SEC
+  await call(s.first, { action: 'tick', match_id: s.id }, deadline + 2 * SEC)
+  const m = await row(s.id)
+  assert.deepEqual(m.state.at, [T0 + 5 * SEC, deadline + 2 * SEC])
+})
 
 t('timeout_once_auto_moves_then_twice_forfeits', async () => {
   const s = await yachtBothMoved()

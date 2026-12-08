@@ -430,7 +430,7 @@ type TurnOutcome =
  * 마감이 지난 한 턴의 기본 수를 순수하게 계산한다(DB 쓰기 없음). 로직이 던지거나, 기본 수가 거절되거나,
  * 8번 안에 턴을 넘기지 못하면 broken.
  */
-async function timeoutTurn(deps: DuelDeps, m: MatchRow, logic: Logic): Promise<TurnOutcome> {
+async function timeoutTurn(deps: DuelDeps, m: MatchRow, logic: Logic, now: number): Promise<TurnOutcome> {
   try {
     const seat = logic.toMove(m.state) as Seat
     if (seat !== 0 && seat !== 1) return { kind: 'broken', reason: `toMove returned ${String(seat)}` }
@@ -439,7 +439,7 @@ async function timeoutTurn(deps: DuelDeps, m: MatchRow, logic: Logic): Promise<T
     const moves: unknown[] = []
     for (let i = 0; i < MAX_AUTO_PER_TURN; i++) {
       const action = logic.timeoutAction(state)
-      const r = logic.apply(state, seat, action, await rngFor(deps.secret, m.id, m.action_no + i))
+      const r = logic.apply(state, seat, action, await rngFor(deps.secret, m.id, m.action_no + i), now)
       if ('error' in r) return { kind: 'broken', reason: `timeout action rejected: ${r.error}` }
       moves.push(action)
       state = r.state
@@ -460,7 +460,7 @@ async function timeoutTurn(deps: DuelDeps, m: MatchRow, logic: Logic): Promise<T
  */
 async function runTimeouts(tx: Tx, deps: DuelDeps, m: MatchRow, logic: Logic, now: number): Promise<void> {
   while (m.status === 'active' && m.turn_deadline && m.turn_deadline.getTime() <= now) {
-    const t = await timeoutTurn(deps, m, logic)
+    const t = await timeoutTurn(deps, m, logic, now)
     if (t.kind === 'broken') {
       console.error('duel: timeout processing broken, voiding match', m.id, t.reason)
       voidMatch(m, now)
@@ -488,8 +488,23 @@ async function runTimeouts(tx: Tx, deps: DuelDeps, m: MatchRow, logic: Logic, no
     } else if (t.over) {
       finish(m, t.over.winner, 'normal', now, t.over.scores)
     } else {
-      m.turn_deadline = new Date(m.turn_deadline.getTime() + m.turn_seconds * 1000)
+      m.turn_deadline = new Date(m.turn_deadline.getTime() + turnMs(m, logic, m.state))
     }
+  }
+}
+
+/** 지금 차례의 시간(ms). 로직의 `turnSecondsFor`가 있으면 좌석별 시간(1초~base×3), 없으면 대국 차례 시간 */
+function turnMs(m: MatchRow, logic: Logic, state: unknown): number {
+  const base = m.turn_seconds
+  if (!logic.turnSecondsFor) return base * 1000
+  try {
+    const seat = logic.toMove(state) as Seat
+    const s = Math.round(logic.turnSecondsFor(state, seat, base))
+    if (!Number.isFinite(s)) return base * 1000
+    return Math.min(base * 3, Math.max(1, s)) * 1000
+  } catch (e) {
+    console.error('duel: turnSecondsFor threw', m.id, e)
+    return base * 1000
   }
 }
 
@@ -683,7 +698,7 @@ async function join(
   m.status = 'active'
   m.action_no = 0
   m.turn_no = logic.turnNo(m.state)
-  m.turn_deadline = new Date(now + m.turn_seconds * 1000)
+  m.turn_deadline = new Date(now + (isRealtime(game) ? m.turn_seconds * 1000 : turnMs(m, logic, m.state)))
   m.started_at = new Date(now)
   await save(tx, m)
   return { out: out(200, await buildView(tx, m, me, logic, now)), signal: signalOf(m) }
@@ -757,7 +772,7 @@ async function move(
 
   let res: { state: unknown } | { error: string }
   try {
-    res = logic.apply(m.state, seat, payload, await rngFor(deps.secret, m.id, m.action_no))
+    res = logic.apply(m.state, seat, payload, await rngFor(deps.secret, m.id, m.action_no), now)
   } catch (e) {
     console.error('duel: logic.apply threw', m.id, e)
     return { out: bad('잘못된 행동이에요') }
@@ -775,7 +790,7 @@ async function move(
   if (m.turn_no !== prevTurn) {
     m.timeouts = [...m.timeouts]
     m.timeouts[seat] = 0
-    m.turn_deadline = new Date(now + m.turn_seconds * 1000)
+    m.turn_deadline = new Date(now + turnMs(m, logic, m.state))
   }
   const result = logic.result(m.state)
   if (result.over) finish(m, result.winner, 'normal', now, result.scores)

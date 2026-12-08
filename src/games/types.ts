@@ -18,6 +18,7 @@ export interface GameLogic<Puzzle, Action, State, PublicState> {
   /**
    * 행동 하나를 적용한다. 잘못된 행동이면 error를 돌려주고 상태는 바뀌지 않는다.
    * error가 영문 소문자 코드(`^[a-z0-9_]+$`)가 아니면 화면에 그대로 보인다(한국어 문장으로 쓴다). 코드면 일반 문구가 뜬다.
+   * now: 처리 시각(ms). `duel` 함수는 서버 시각, 한 화면 대전은 `Date.now()`를 넘긴다(시간제 경기 등). 쓰지 않는 게임은 무시한다.
    */
   apply(
     puzzle: Puzzle,
@@ -150,14 +151,20 @@ export interface DuelLogic<State, Action, View> {
   /**
    * 행동 하나를 적용한다. 잘못된 행동이면 error를 돌려주고 상태는 바뀌지 않는다.
    * error가 영문 소문자 코드(`^[a-z0-9_]+$`)가 아니면 화면에 그대로 보인다(한국어 문장으로 쓴다). 코드면 일반 문구가 뜬다.
+   * now: 처리 시각(ms). `duel` 함수는 서버 시각, 한 화면 대전은 `Date.now()`를 넘긴다(시간제 경기 등). 쓰지 않는 게임은 무시한다.
    */
-  apply(state: State, seat: Seat, action: Action, rng: () => number): { state: State } | { error: string }
+  apply(state: State, seat: Seat, action: Action, rng: () => number, now?: number): { state: State } | { error: string }
   /**
    * 시간 초과 시 서버가 대신 적용할 "다음 행동" 하나. 아직 보이지 않는 난수(주사위)에 의존하지 않는다.
    * 서버는 이를 apply하고 turnNo가 바뀌거나 게임이 끝날 때까지 다시 부른다(턴당 최대 8번).
    * 행동마다 새 rng를 쓴다.
    */
   timeoutAction(state: State): Action
+  /**
+   * 선택: 좌석별 차례 시간(초). 있으면 `duel` 함수가 다음 차례 마감을 대국 차례 시간(base) 대신 이 값으로 잡는다
+   * (1초 이상, base의 3배 이하로 자른다). 없으면 base. 실시간 대전은 쓰지 않는다.
+   */
+  turnSecondsFor?(state: State, seat: Seat, base: number): number
   /** 진행도(채운 칸 수 등). 턴이 끝났는지와 연속 시간 초과를 판단하는 데 쓴다 (설계 §3.2) */
   turnNo(state: State): number
   result(state: State): DuelResult
