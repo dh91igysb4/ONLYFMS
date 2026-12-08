@@ -8,6 +8,8 @@ export const GRAVITY = 900
 export const VMAX = 900
 export const WALK_SPEED = 120
 export const JUMP_SPEED = 360
+/** 점프 키를 일찍 떼면 올라가는 동안 중력에 곱하는 값. 짧게 누르면 약 24u, 끝까지 누르면 72u */
+export const JUMP_RELEASE_G = 3
 /** 한 턴 걷기 수평 이동 예산(u). 원작의 "이동 거리" 막대 */
 export const WALK_BUDGET = 220
 /** 한 턴 걷기 입력 걸음 수 상한(10초) */
@@ -28,8 +30,16 @@ export const GRENADE_RADIUS = 80
 const GRENADE_DMG_MAX = 50
 const GRENADE_DMG_MIN = 10
 export const RIFLE_DMG = 35
+/** 총알이 머리(발에서 HEAD_Y 위보다 높은 곳)에 맞으면 한 방 */
+export const RIFLE_HEAD_DMG = 100
+export const HEAD_Y = 32
 export const KICK_DMG = 15
 export const KICK_REACH = 28
+/** 발차기 밀기: 세기(1~100)에 비례 */
+export const KICK_PUSH_X = 5.5
+export const KICK_PUSH_Y = 4
+/** 옛 행동(v2, 발차기 세기 없음)을 다시 볼 때 쓰는 세기 */
+export const KICK_POWER_LEGACY = 80
 const FALL_SAFE = 600
 
 export const KEY_L = 1
@@ -53,7 +63,7 @@ export type TurnAction = {
   weapon: Weapon
   /** 조준 정수 벡터(화면 좌표, y 아래로). 수류탄·총·발차기에 필요, 발차기는 dx 부호만 본다 */
   aim?: [number, number]
-  /** 수류탄 힘 1~100 */
+  /** 수류탄·발차기 힘 1~100 */
   power?: number
   /** 내 막대 인간 이름(팀 인원만큼). 보내면 그 뒤로 이 이름으로 보인다 */
   names?: string[]
@@ -61,7 +71,7 @@ export type TurnAction = {
 
 export type SimEvent =
   | { t: 'boom'; x: number; y: number }
-  | { t: 'shot'; x0: number; y0: number; x1: number; y1: number }
+  | { t: 'shot'; x0: number; y0: number; x1: number; y1: number; head: boolean }
   | { t: 'kick'; seat: number; i: number }
   | { t: 'hit'; seat: number; i: number; dmg: number }
   | { t: 'splash'; x: number; y: number }
@@ -145,6 +155,8 @@ export class TurnSim {
   /** 걸음마다 새로 생긴 사건(화면 효과용). 읽은 쪽이 비운다 */
   events: SimEvent[] = []
   private settleWait = 0
+  /** 이번 점프에서 점프 키를 아직 누르고 있는가(떼면 낮은 점프) */
+  private jumpHeld = false
 
   constructor(map: MapDef, units: Unit[][], seat: number, idx: number) {
     this.map = map
@@ -194,24 +206,34 @@ export class TurnSim {
       const dir = (bits & KEY_R ? 1 : 0) - (bits & KEY_L ? 1 : 0)
       a.vx = this.canMove(bits) ? dir * WALK_SPEED : 0
       if (dir !== 0) a.u.f = dir > 0 ? 1 : -1
-      if (bits & KEY_J) a.vy = -JUMP_SPEED
+      if (bits & KEY_J) {
+        a.vy = -JUMP_SPEED
+        this.jumpHeld = true
+      }
     } else if (this.canMove(bits)) {
       // 공중에서도 누른 쪽으로 움직인다(벽에 막혔다가 넘어설 수 있게)
       const dir = bits & KEY_R ? 1 : -1
       a.vx = dir * WALK_SPEED
       a.u.f = dir
     }
-    a.vy = clampV(a.vy + GRAVITY * DT)
+    if (!(bits & KEY_J)) this.jumpHeld = false
+    // 점프 키를 일찍 떼면 올라가는 동안 더 세게 떨어뜨려 낮게 뛴다
+    const g = a.vy < 0 && !this.jumpHeld ? GRAVITY * JUMP_RELEASE_G : GRAVITY
+    a.vy = clampV(a.vy + g * DT)
     let dx = a.vx * DT
-    // 출발 x에서 WALK_BUDGET보다 멀어지지 않게 자른다(공중 이동도 같다)
-    const lo = this.startX - WALK_BUDGET
-    const hi = this.startX + WALK_BUDGET
-    if (a.u.x + dx > hi) dx = Math.max(0, hi - a.u.x)
-    if (a.u.x + dx < lo) dx = Math.min(0, lo - a.u.x)
+    // 땅에서는 출발 x에서 WALK_BUDGET보다 멀어지지 않게 자른다.
+    // 공중에서는 자르지 않고 그때 속도로 날아가다가 땅에 닿으면 멈춘다
+    if (onGround) {
+      const lo = this.startX - WALK_BUDGET
+      const hi = this.startX + WALK_BUDGET
+      // 바깥쪽으로 가는 걸음만 자른다(한도 밖에 착지했어도 출발 쪽으로는 걸어 돌아온다)
+      if (dx > 0 && a.u.x + dx > hi) dx = Math.max(0, hi - a.u.x)
+      if (dx < 0 && a.u.x + dx < lo) dx = Math.min(0, lo - a.u.x)
+      if (dx === 0) a.vx = 0
+    }
     const box: Box = { x: a.u.x, y: a.u.y, hw: UNIT_HW, h: UNIT_H }
     if (moveX(map, box, dx)) a.vx = 0
     this.budget = Math.max(0, WALK_BUDGET - Math.abs(box.x - this.startX))
-    if (dx === 0) a.vx = 0
     const vyBefore = a.vy
     const hy = moveY(map, box, a.vy * DT)
     a.u.x = box.x
@@ -219,6 +241,8 @@ export class TurnSim {
     if (hy === 1) {
       a.vy = 0
       this.fallDamage(a, vyBefore)
+      // 예산을 다 쓰고 착지하면 멈춘다
+      if (!onGround && this.budget <= 0) a.vx = 0
     } else if (hy === -1) a.vy = 0
     if (onGround && hy === 1 && !(bits & (KEY_L | KEY_R))) a.vx = 0
     this.water(a)
@@ -264,7 +288,7 @@ export class TurnSim {
     } else if (action.weapon === 'rifle') {
       this.rifle(a, nx, ny)
     } else if (action.weapon === 'kick') {
-      this.kick(a, aim[0] > 0 ? 1 : -1)
+      this.kick(a, aim[0] > 0 ? 1 : -1, action.power ?? KICK_POWER_LEGACY)
     }
   }
 
@@ -286,14 +310,14 @@ export class TurnSim {
         target = b
       }
     }
-    this.events.push({ t: 'shot', x0, y0, x1: x0 + nx * best, y1: y0 + ny * best })
-    if (target) {
-      this.damage(target, RIFLE_DMG)
-      this.push(target, nx * 160, ny * 160 - 60)
-    }
+    const y1 = y0 + ny * best
+    // 총은 밀지 않는다. 맞은 높이가 머리면 헤드샷
+    const head = target !== null && y1 <= target.u.y - HEAD_Y
+    this.events.push({ t: 'shot', x0, y0, x1: x0 + nx * best, y1, head })
+    if (target) this.damage(target, head ? RIFLE_HEAD_DMG : RIFLE_DMG)
   }
 
-  private kick(a: Body, dir: 1 | -1): void {
+  private kick(a: Body, dir: 1 | -1, power: number): void {
     a.u.f = dir
     let best = Infinity
     let target: Body | null = null
@@ -310,7 +334,7 @@ export class TurnSim {
     this.events.push({ t: 'kick', seat: a.seat, i: a.i })
     if (target) {
       this.damage(target, KICK_DMG)
-      this.push(target, dir * 450, -320)
+      this.push(target, dir * KICK_PUSH_X * power, -KICK_PUSH_Y * power)
     }
   }
 
@@ -366,9 +390,9 @@ export class TurnSim {
         ux = dx / d
         uy = dy / d
       }
-      const imp = 150 + 450 * (1 - k)
+      const imp = 80 + 240 * (1 - k)
       this.damage(b, dmg)
-      this.push(b, ux * imp, uy * imp - 150)
+      this.push(b, ux * imp, uy * imp - 90)
     }
   }
 

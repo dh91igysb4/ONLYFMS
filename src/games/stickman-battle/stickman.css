@@ -2,7 +2,8 @@
 .stickman { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .stickman-stage { position: relative; width: 100%; border-radius: 10px; overflow: hidden; background: var(--panel); }
 .stickman-canvas { display: block; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
-.stickman-whole { position: absolute; right: 6px; bottom: 6px; padding: 4px 10px; font-size: 12px; }
+.stickman-tools { position: absolute; right: 6px; bottom: 6px; display: flex; gap: 6px; }
+.stickman-tools .btn { padding: 4px 10px; font-size: 12px; background: var(--card); }
 .stickman-controls { display: flex; flex-direction: column; gap: 8px; }
 .stickman-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .stickman-row .btn { flex: 1 1 0; min-width: 56px; min-height: 44px; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -17,3 +18,15 @@
   .stickman-row .btn { min-width: 0; padding-left: 4px; padding-right: 4px; font-size: 14px; }
 }
 .stickman-names { display: flex; flex-direction: column; gap: 6px; }
+
+/* 전체화면: 화면 전체를 덮는다(Fullscreen API가 없는 기기도 같은 모양) */
+.stickman-full {
+  position: fixed; inset: 0; z-index: 1000; background: var(--bg);
+  padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  gap: 6px; overflow: hidden;
+}
+.stickman-full .stickman-stage { flex: 1 1 auto; min-height: 0; }
+.stickman-full .stickman-canvas { position: absolute; inset: 0; height: 100% !important; }
+.stickman-full .stickman-footer { display: none; }
+.stickman-full .stickman-header { flex: 0 0 auto; }
+.stickman-full .stickman-controls { flex: 0 0 auto; max-height: 45%; overflow-y: auto; }

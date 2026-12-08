@@ -80,7 +80,8 @@ describe('apply', () => {
       { walk: [], weapon: 'rifle' },
       { walk: [], weapon: 'rifle', aim: [0, 0] },
       { walk: [], weapon: 'rifle', aim: [1.5, 0] },
-      { walk: [], weapon: 'kick', aim: [0, 1] },
+      { walk: [], weapon: 'kick', aim: [0, 1], power: 50 },
+      { walk: [], weapon: 'kick', aim: [1, 0] },
       { walk: [], weapon: 'grenade', aim: [1, -1] },
       { walk: [], weapon: 'grenade', aim: [1, -1], power: 101 },
     ]

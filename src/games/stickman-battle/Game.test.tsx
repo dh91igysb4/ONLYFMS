@@ -66,6 +66,36 @@ describe('stickman Game', () => {
     expect(JSON.parse(localStorage.getItem('stickman-battle-names') ?? '[]')[0]).toBe('번개')
   })
 
+  test('발차기는 차기를 누르고 있다 놓으면 세기가 실려 간다', () => {
+    let t = 1000
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => t)
+    try {
+      const p = props(base())
+      render(<Game {...p} />)
+      fireEvent.click(screen.getByRole('button', { name: '이동 끝' }))
+      fireEvent.click(screen.getByRole('button', { name: /발차기/ }))
+      const btn = screen.getByRole('button', { name: '차기' })
+      fireEvent.pointerDown(btn)
+      t += 700
+      fireEvent.pointerUp(btn)
+      const action = (p.onAction as ReturnType<typeof vi.fn>).mock.calls[0][0]
+      expect(action.weapon).toBe('kick')
+      expect(action.power).toBeGreaterThanOrEqual(40)
+      expect(action.power).toBeLessThanOrEqual(60)
+      expect(logic.apply(p.view as SState, 0, action, () => 0)).toHaveProperty('state')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  test('전체화면을 켜고 끈다', () => {
+    render(<Game {...props(base())} />)
+    fireEvent.click(screen.getByRole('button', { name: '전체화면' }))
+    expect(document.querySelector('.stickman-full')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '전체화면 끝' }))
+    expect(document.querySelector('.stickman-full')).toBeNull()
+  })
+
   test('aimVector는 정수이고 방향을 따른다', () => {
     expect(aimVector(1, 0)).toEqual([1000, -0])
     expect(aimVector(-1, 0)[0]).toBe(-1000)

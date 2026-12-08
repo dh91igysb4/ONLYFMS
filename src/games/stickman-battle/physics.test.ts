@@ -51,10 +51,49 @@ describe('walk', () => {
     const m: MapDef = { ...flat, rects: [...flat.rects, { x: 120, y: 645, w: 60, h: 55 }] }
     const sim = new TurnSim(m, [[u(100)], [u(1500)]], 0, 0)
     for (let k = 0; k < 10; k++) sim.stepWalk(KEY_R)
-    sim.stepWalk(KEY_R | KEY_J)
-    for (let k = 0; k < 40; k++) sim.stepWalk(KEY_R)
+    for (let k = 0; k < 24; k++) sim.stepWalk(KEY_R | KEY_J)
+    for (let k = 0; k < 17; k++) sim.stepWalk(KEY_R)
     sim.finishWalk()
     expect(sim.units[0][0].y).toBe(645)
+  })
+
+  test('점프 키를 누른 시간만큼 높이 뛴다', () => {
+    const top = (hold: number) => {
+      const sim = new TurnSim(flat, [[u(400)], [u(1500)]], 0, 0)
+      let min = 700
+      for (let k = 0; k < 60; k++) {
+        sim.stepWalk(k < hold ? KEY_J : 0)
+        min = Math.min(min, sim.units[0][0].y)
+      }
+      return 700 - min
+    }
+    const low = top(1)
+    const mid = top(10)
+    const high = top(30)
+    expect(low).toBeGreaterThan(20)
+    expect(low).toBeLessThan(30)
+    expect(mid).toBeGreaterThan(low + 10)
+    expect(high).toBeGreaterThan(mid + 10)
+    expect(high).toBeGreaterThan(66)
+    expect(high).toBeLessThan(74)
+  })
+
+  test('공중에서 이동 한도에 닿아도 그 속도로 날아가다가 착지하면 멈춘다', () => {
+    const sim = new TurnSim(flat, [[u(400)], [u(1500)]], 0, 0)
+    // 한도 20u 앞에서 높이 뛴다
+    while (sim.units[0][0].x < 400 + WALK_BUDGET - 20) sim.stepWalk(KEY_R)
+    for (let k = 0; k < 24; k++) sim.stepWalk(KEY_R | KEY_J)
+    expect(sim.units[0][0].x).toBeGreaterThan(400 + WALK_BUDGET)
+    expect(sim.actor.vx).toBe(120)
+    for (let k = 0; k < 40; k++) sim.stepWalk(KEY_R)
+    const landed = sim.units[0][0].x
+    expect(sim.units[0][0].y).toBe(700)
+    expect(sim.actor.vx).toBe(0)
+    expect(sim.budget).toBe(0)
+    // 착지한 뒤로는 바깥쪽으로 못 가고 출발 쪽으로만 간다
+    expect(sim.stepWalk(KEY_R)).toBe(false)
+    sim.stepWalk(KEY_L)
+    expect(sim.units[0][0].x).toBeLessThan(landed)
   })
 
   test('쉬는 걸음은 아무것도 바꾸지 않는다', () => {
@@ -66,8 +105,8 @@ describe('walk', () => {
   test('점프해서 낮은 단을 오른다', () => {
     const m: MapDef = { ...flat, rects: [...flat.rects, { x: 140, y: 650, w: 200, h: 50 }] }
     const sim = new TurnSim(m, [[u(100)], [u(1500)]], 0, 0)
-    sim.stepWalk(KEY_R | KEY_J)
-    for (let k = 0; k < 60; k++) sim.stepWalk(KEY_R)
+    for (let k = 0; k < 24; k++) sim.stepWalk(KEY_R | KEY_J)
+    for (let k = 0; k < 37; k++) sim.stepWalk(KEY_R)
     sim.finishWalk()
     expect(sim.units[0][0].y).toBe(650)
   })
@@ -81,10 +120,25 @@ describe('walk', () => {
 })
 
 describe('weapons', () => {
-  test('총은 처음 닿는 막대 인간에게 35', () => {
+  test('총은 처음 닿는 막대 인간에게 35, 밀지 않는다', () => {
     const sim = replay(flat, [[u(100)], [u(400), u(600)]], 0, 0, { walk: [], weapon: 'rifle', aim: [1, 0] })
     expect(sim.units[1][0].hp).toBe(65)
+    expect(sim.units[1][0].x).toBe(400)
+    expect(sim.units[1][0].y).toBe(700)
     expect(sim.units[1][1].hp).toBe(100)
+  })
+
+  test('머리에 맞으면 헤드샷 한 방', () => {
+    // 손 높이(발 위 30)에서 쏘아 300u 앞 상대의 머리(발 위 32~44)를 맞힌다
+    const sim = new TurnSim(flat, [[u(100)], [u(400)]], 0, 0)
+    sim.fire({ walk: [], weapon: 'rifle', aim: [1000, -27] })
+    const shot = sim.events.find((e) => e.t === 'shot')
+    expect(shot && shot.t === 'shot' && shot.head).toBe(true)
+    while (sim.phase === 'settle') sim.stepSettle()
+    expect(sim.units[1][0].hp).toBe(0)
+    // 몸통은 35
+    const body = replay(flat, [[u(100)], [u(400)]], 0, 0, { walk: [], weapon: 'rifle', aim: [1000, 20] })
+    expect(body.units[1][0].hp).toBe(65)
   })
 
   test('총알은 벽에 막힌다', () => {
@@ -94,18 +148,35 @@ describe('weapons', () => {
   })
 
   test('발차기는 가까운 사람만 밀어낸다', () => {
-    const near = replay(flat, [[u(100)], [u(125)]], 0, 0, { walk: [], weapon: 'kick', aim: [1, 0] })
+    const near = replay(flat, [[u(100)], [u(125)]], 0, 0, { walk: [], weapon: 'kick', aim: [1, 0], power: 80 })
     expect(near.units[1][0].hp).toBe(85)
     expect(near.units[1][0].x).toBeGreaterThan(160)
-    const far = replay(flat, [[u(100)], [u(200)]], 0, 0, { walk: [], weapon: 'kick', aim: [1, 0] })
+    const far = replay(flat, [[u(100)], [u(200)]], 0, 0, { walk: [], weapon: 'kick', aim: [1, 0], power: 80 })
     expect(far.units[1][0].hp).toBe(100)
-    const back = replay(flat, [[u(100)], [u(80)]], 0, 0, { walk: [], weapon: 'kick', aim: [1, 0] })
+    const back = replay(flat, [[u(100)], [u(80)]], 0, 0, { walk: [], weapon: 'kick', aim: [1, 0], power: 80 })
     expect(back.units[1][0].hp).toBe(100)
+  })
+
+  test('발차기 세기에 비례해 밀린다', () => {
+    const dist = (power: number) => {
+      const m: MapDef = { ...flat, rects: [{ x: 0, y: 700, w: 1600, h: 200 }] }
+      const sim = new TurnSim(m, [[u(400)], [u(425)]], 0, 0)
+      sim.fire({ walk: [], weapon: 'kick', aim: [1, 0], power })
+      const b = sim.bodies.find((x) => x.seat === 1) as { vx: number; vy: number }
+      const v = [b.vx, b.vy]
+      while (sim.phase === 'settle') sim.stepSettle()
+      return { v, x: sim.units[1][0].x - 425 }
+    }
+    const weak = dist(20)
+    const strong = dist(80)
+    expect(strong.v[0]).toBeCloseTo(weak.v[0] * 4, 6)
+    expect(strong.v[1]).toBeCloseTo(weak.v[1] * 4, 6)
+    expect(strong.x).toBeGreaterThan(weak.x * 3)
   })
 
   test('발차기로 물가에서 떨어뜨리면 죽는다', () => {
     const m: MapDef = { ...flat, rects: [{ x: 0, y: 700, w: 140, h: 200 }] }
-    const sim = replay(m, [[u(100)], [u(125)]], 0, 0, { walk: [], weapon: 'kick', aim: [1, 0] })
+    const sim = replay(m, [[u(100)], [u(125)]], 0, 0, { walk: [], weapon: 'kick', aim: [1, 0], power: 80 })
     expect(sim.units[1][0].hp).toBe(0)
   })
 

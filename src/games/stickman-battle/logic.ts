@@ -82,7 +82,7 @@ export function checkAction(a: unknown): string | null {
   if (!Array.isArray(aim) || aim.length !== 2 || !isInt(aim[0]) || !isInt(aim[1])) return 'invalid_aim'
   if (Math.abs(aim[0]) > 1000 || Math.abs(aim[1]) > 1000 || (aim[0] === 0 && aim[1] === 0)) return 'invalid_aim'
   if (w === 'kick' && aim[0] === 0) return 'invalid_aim'
-  if (w === 'grenade' && (!isInt(o.power) || o.power < 1 || o.power > 100)) return 'invalid_power'
+  if ((w === 'grenade' || w === 'kick') && (!isInt(o.power) || o.power < 1 || o.power > 100)) return 'invalid_power'
   return null
 }
 
@@ -90,7 +90,7 @@ export function checkAction(a: unknown): string | null {
 function clean(a: TurnAction): TurnAction {
   const out: TurnAction = { walk: a.walk.map(([b, n]) => [b, n] as [number, number]), weapon: a.weapon }
   if (a.weapon !== 'stay') out.aim = [a.aim![0], a.aim![1]]
-  if (a.weapon === 'grenade') out.power = a.power
+  if (a.weapon === 'grenade' || a.weapon === 'kick') out.power = a.power
   if (a.names !== undefined) out.names = [...a.names]
   return out
 }
@@ -139,7 +139,7 @@ function init(rng: () => number, options: Record<string, string>): SState {
 }
 
 export const logic: DuelLogic<SState, TurnAction, SState> = {
-  version: 2,
+  version: 3,
   init,
   toMove: (state) => state.turn,
   apply: (state, seat, action) => apply(state, seat, action),
