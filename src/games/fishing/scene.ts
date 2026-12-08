@@ -15,6 +15,7 @@ import { effectiveBarSize, surgePhase, type Bar, type BarParams } from './miniga
 import { STATIC_DYNAMIC, TILE, tileAt, type Facing, type MapDef, type MapDynamic, type NodeKind, type Opened, type Rect, type TileKind, type Vec } from './map.ts'
 import type { Player } from './walk.ts'
 import { SPRITES, drawSprite, drawSpriteData, type Sprite } from './sprites.ts'
+import { homeTileLayers } from './homeTiles.ts'
 import { composePose, decodeOutfit, playerSprites } from './outfit.ts'
 import { swingPhase, type HeldTool } from './tools.ts'
 import { FAME_ROW, type FameFrame } from './fame.ts'
@@ -640,13 +641,14 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     drawIceRim(ctx, g, tx, ty)
     return
   }
-  // 집 안(배경 그림이 없는 실내): 나무 바닥·벽
+  // 집 안(배경 그림이 없는 실내): 나무 바닥·벽. 내 집은 칸 자리마다 벽 윗면·위 벽·문·그늘 타일을 겹친다(homeTiles.ts)
   if ((kind === 'floor' || kind === 'wall') && !g.map.backdrop) {
-    drawSprite(ctx, kind === 'floor' ? 'home-floor' : 'home-wall', x, y, 1)
+    const layers = g.map.id === 'home' ? homeTileLayers(g.map, tx, ty) : [kind === 'floor' ? 'home-floor' : 'home-wall-upper']
+    for (const name of layers) drawSprite(ctx, name, x, y, 1)
     if (kind === 'wall') {
       const prop = g.map.props.find((p) => p.tx === tx && p.ty === ty)
       if (prop) {
-        drawSprite(ctx, 'home-floor', x, y, 1)
+        if (g.map.id !== 'home') drawSprite(ctx, 'home-floor', x, y, 1)
         drawSprite(ctx, prop.sprite, x, y, 1)
       }
     }

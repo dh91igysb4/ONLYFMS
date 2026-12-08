@@ -3,6 +3,7 @@ import { ALL_AREAS_OPEN, TILE, exitAt, interactionAt, isWalkable, reachableTiles
 import { FURNITURE, HOME_ROOMS, canPlace, homeArrival, homeMap, type Placed } from './home.ts'
 import { isleMap } from './isle.ts'
 import { SPRITES } from './sprites.ts'
+import { homeTileLayers } from './homeTiles.ts'
 
 const center = (tx: number, ty: number) => ({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 })
 
@@ -84,5 +85,25 @@ describe('섬 집 단계 (설계 §4.5)', () => {
     const b = hut.building!
     expect(exitAt(hut, center(b.doorTx, b.ty + b.h - 1))).toMatchObject({ target: 'home', entry: homeArrival(1) })
     expect(isleMap('crescent', 3, 2)).toBe(isleMap('crescent', 3, 2))
+  })
+})
+
+describe('집 안 타일 그림 (homeTiles)', () => {
+  it('단계마다 모든 칸의 타일이 있고, 위 벽 두 줄·옆 벽·아래 벽·문 칸을 가른다', () => {
+    for (let level = 1; level <= HOME_ROOMS.length; level++) {
+      const m = homeMap('crescent', level, [{ id: 'bed', tx: 1, ty: 2 }])!
+      for (let ty = 0; ty < m.h; ty++) for (let tx = 0; tx < m.w; tx++) {
+        const layers = homeTileLayers(m, tx, ty)
+        expect(layers.length).toBeGreaterThan(0)
+        for (const n of layers) expect(SPRITES[n], n).toBeTruthy()
+      }
+      const a = homeArrival(level)
+      expect(homeTileLayers(m, 0, 0)).toEqual(['home-wall-tl'])
+      expect(homeTileLayers(m, m.w - 1, m.h - 1)).toEqual(['home-wall-br'])
+      expect(homeTileLayers(m, 2, 0)).toEqual(['home-wall-upper'])
+      expect(homeTileLayers(m, 2, 1)).toEqual(['home-wall-lower'])
+      expect(homeTileLayers(m, a.tx, m.h - 1)).toEqual(['home-floor', 'home-door'])
+      expect(homeTileLayers(m, 1, 2)).toEqual(['home-floor', 'home-shade-n', 'home-shade-w', 'home-furn-shadow'])
+    }
   })
 })
