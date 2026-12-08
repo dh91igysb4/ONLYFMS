@@ -2,7 +2,7 @@
 // 행은 걷기만 정한다(F 바닥, Y 벽·가구). 그림은 backdrop 'hall-interior'(scripts/build-hall-art.py)가 그린다.
 // 방 유리벽은 칸을 차지하지 않는 벽 모서리(walls)다. 1번 문 x11~12, 7번 문 x16~17, 9번 문 x29~30만 열려 있고 6·8번은 잠겨 있다.
 // 7번 방 의자 칸(x15·x19)은 지나갈 수 있다(책상만 막는다). 명예의 전당(2~5 합침)은 복도 쪽 벽이 없다. 메인 복도는 x35 유리벽에서 끝나고, 엘리베이터·계단 구역은
-// x31~34 복도에서 유리문(x35, y14~16)으로 들어간다.
+// x31~34 복도에서 유리문(x35, y14~16)으로 들어간다. 자판기 옆 벤치·칸막이 벽은 뺐다(x8~9 y1~6은 로비 바닥).
 import { defineMap, type Fixture, type FixtureAct, type Facing } from '../map.ts'
 
 const at = (tx: number, ty: number, facing: Facing, act: FixtureAct): Fixture => ({ front: { tx, ty, facing }, act })
@@ -38,8 +38,8 @@ const FIXTURES: Fixture[] = [
 
 export const HALL = defineMap('hall', [
   'YYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY',
-  'YYFFFFFFYYYFFFYFYYYYYYYYYYYYYYYYYYYFFFYYYY',
-  'YYFFFFFFYYYFFFYFFFFFFFFFFFFFFFFFFFFFFFYYYY',
+  'YYFFFFFFFFYFFFYFYYYYYYYYYYYYYYYYYYYFFFYYYY',
+  'YYFFFFFFFFYFFFYFFFFFFFFFFFFFFFFFFFFFFFYYYY',
   'YYFFFFFFFFYFFFYFFFFFFFFFFFFFFFFFFFFFFFYYYY',
   'YFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFYYYY',
   'YFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFYYYY',
@@ -70,7 +70,7 @@ export const HALL = defineMap('hall', [
     { edge: 's', from: 31, to: 33, target: 'village', entry: { tx: 13, ty: 8, facing: 'down' } },
   ],
   walls: {
-    v: [[8, 1, 6], [10, 1, 6], [15, 1, 6], [35, 1, 13], [10, 11, 16], [15, 11, 16], [20, 11, 16], [25, 11, 16], [31, 11, 16]],
+    v: [[10, 1, 6], [15, 1, 6], [35, 1, 13], [10, 11, 16], [15, 11, 16], [20, 11, 16], [25, 11, 16], [31, 11, 16]],
     h: [[7, 10, 10], [7, 13, 14], [11, 10, 15], [11, 18, 28], [11, 38, 40]],
   },
   fixtures: FIXTURES,
