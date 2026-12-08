@@ -12,7 +12,7 @@ import { OBJ_HP, type ObjKind } from './mine/data.ts'
 import { animalPos, animalSprite, cropSprite, type FarmMachine, type FarmScene } from './farmArt.ts'
 import { THEME_LOOK, themeLook, type Gallery, type ThemeId } from './gallery.ts'
 import { effectiveBarSize, surgePhase, type Bar, type BarParams } from './minigame.ts'
-import { STATIC_DYNAMIC, TILE, tileAt, type Facing, type MapDef, type MapDynamic, type NodeKind, type Opened, type Rect, type TileKind, type Vec } from './map.ts'
+import { STATIC_DYNAMIC, TILE, propAt, tileAt, type Facing, type MapDef, type MapDynamic, type MapProp, type NodeKind, type Opened, type Rect, type TileKind, type Vec } from './map.ts'
 import type { Player } from './walk.ts'
 import { SPRITES, drawSprite, drawSpriteData, type Sprite } from './sprites.ts'
 import { homeTileLayers } from './homeTiles.ts'
@@ -290,8 +290,8 @@ function ripple(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number
 type Part = { col0: number; col1: number; row0: number; row1: number }
 
 /** 스프라이트의 일부(열 [col0, col1) × 줄 [row0, row1))만 제자리에 그린다. x, y는 스프라이트 왼쪽 위 자리. */
-/** 가구·꾸미기 그림이 한 칸보다 높으면 정적 칸 그림에서 빼고 캐릭터와 깊이를 맞춰 그린다 */
-const isTallProp = (name: string): boolean => (SPRITES[name]?.h ?? 0) > TILE
+/** 가구·꾸미기가 한 칸보다 높거나 여러 칸이면 정적 칸 그림에서 빼고 캐릭터와 깊이를 맞춰 그린다 */
+const standsUp = (p: MapProp): boolean => p.span !== undefined || (SPRITES[p.sprite]?.h ?? 0) > TILE
 
 function drawSpritePart(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, part: Part): void {
   const sp = SPRITES[name]
@@ -649,10 +649,10 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     const layers = g.map.id === 'home' ? homeTileLayers(g.map, tx, ty) : [kind === 'floor' ? 'home-floor' : 'home-wall-upper']
     for (const name of layers) drawSprite(ctx, name, x, y, 1)
     if (kind === 'wall') {
-      const prop = g.map.props.find((p) => p.tx === tx && p.ty === ty)
+      const prop = propAt(g.map, tx, ty)
       if (prop) {
         if (g.map.id !== 'home') drawSprite(ctx, 'home-floor', x, y, 1)
-        if (!isTallProp(prop.sprite)) drawSprite(ctx, prop.sprite, x, y, 1)
+        if (!standsUp(prop)) drawSprite(ctx, prop.sprite, x, y, 1)
       }
     }
     return
@@ -725,8 +725,8 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     else drawSprite(ctx, ground === 'snow' ? 'tile-rock-snow' : 'tile-rock', x, y, 1)
   } else if (kind === 'bench') drawSprite(ctx, 'workbench', x, y, 1)
   else if (kind === 'deco') {
-    const prop = g.map.props.find((p) => p.tx === tx && p.ty === ty)
-    if (prop && !isTallProp(prop.sprite)) drawSprite(ctx, prop.sprite, x, y, 1)
+    const prop = propAt(g.map, tx, ty)
+    if (prop && !standsUp(prop)) drawSprite(ctx, prop.sprite, x, y, 1)
   }
   else if (kind === 'fence') drawFence(ctx, g, tx, ty)
   else if (kind === 'pier') drawSprite(ctx, 'pier-plank', x, y, 1)
@@ -1766,11 +1766,15 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
     }
   }
   // 키 큰 가구·꾸미기(그림이 한 칸보다 높다): 칸 아래 끝이 기준선, 그림 아래를 칸 아래에 맞추고 가로 가운데
+  // 여러 칸 물건은 덮은 칸 아래 끝이 기준선이고 그림은 덮은 칸 가로 가운데에 맞춘다
   for (const p of s.map.props) {
-    if (!isTallProp(p.sprite)) continue
+    if (!standsUp(p)) continue
     const sp = SPRITES[p.sprite]
-    if (!rectInView({ tx: p.tx, ty: p.ty - Math.ceil(sp.h / TILE) + 1, w: 1, h: Math.ceil(sp.h / TILE) }, tx0, ty0, tx1, ty1)) continue
-    tall.push({ key: (p.ty + 1) * TILE, draw: () => drawSprite(ctx, p.sprite, p.tx * TILE + Math.floor((TILE - sp.w) / 2), (p.ty + 1) * TILE - sp.h, 1) })
+    const [w, h] = p.span ?? [1, 1]
+    const bottom = (p.ty + h) * TILE
+    const up = Math.ceil(sp.h / TILE)
+    if (!rectInView({ tx: p.tx, ty: p.ty + h - up, w, h: up }, tx0, ty0, tx1, ty1)) continue
+    tall.push({ key: bottom, draw: () => drawSprite(ctx, p.sprite, p.tx * TILE + Math.floor((w * TILE - sp.w) / 2), bottom - sp.h, 1) })
   }
   const tp = s.map.teleporter
   // 탑 끝이 한 칸 위로 솟으므로 그 줄까지 화면에 걸치면 그린다. 기준선은 구조물 칸 아래 끝(캐릭터는 그 칸에 설 수 없다)

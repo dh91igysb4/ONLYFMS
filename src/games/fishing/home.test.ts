@@ -36,9 +36,14 @@ describe('집 안 맵 (설계 2026-11-26-my-isle-c §4.3)', () => {
     const placed: Placed[] = [{ id: 'bed', tx: 1, ty: 2 }]
     const m = homeMap('twin', 1, placed)!
     expect(isWalkable(m, 1, 2, ALL_AREAS_OPEN)).toBe(false)
-    expect(m.props).toEqual([{ tx: 1, ty: 2, sprite: 'furn-bed', id: 'bed' }])
-    expect(interactionAt(m, center(1, 3), 'up', ALL_AREAS_OPEN)).toEqual({ kind: 'furn', tx: 1, ty: 2, id: 'bed' })
+    // 침대는 1×2(v45): 아래 칸도 막고, 어느 칸을 봐도 왼쪽 위 칸(놓은 자리)으로 치운다
+    expect(isWalkable(m, 1, 3, ALL_AREAS_OPEN)).toBe(false)
+    expect(m.props).toEqual([{ tx: 1, ty: 2, sprite: 'furn-bed', id: 'bed', span: [1, 2] }])
+    expect(interactionAt(m, center(1, 4), 'up', ALL_AREAS_OPEN)).toEqual({ kind: 'furn', tx: 1, ty: 2, id: 'bed' })
+    expect(interactionAt(m, center(2, 3), 'left', ALL_AREAS_OPEN)).toEqual({ kind: 'furn', tx: 1, ty: 2, id: 'bed' })
     expect(interactionAt(m, center(2, 3), 'up', ALL_AREAS_OPEN)).toEqual({ kind: 'furnSpot', tx: 2, ty: 2 })
+    const c = homeMap('twin', 1, [{ id: 'chair', tx: 1, ty: 2 }])!
+    expect(c.props).toEqual([{ tx: 1, ty: 2, sprite: 'furn-chair', id: 'chair' }])
     expect(homeMap('twin', 1, placed)).toBe(homeMap('twin', 1, [{ id: 'bed', tx: 1, ty: 2 }]))
   })
   it('canPlace: 바닥·빈 칸·문과 도착 칸 아님·남은 빈 바닥이 이어져야', () => {
@@ -103,7 +108,9 @@ describe('집 안 타일 그림 (homeTiles)', () => {
       expect(homeTileLayers(m, 2, 0)).toEqual(['home-wall-upper'])
       expect(homeTileLayers(m, 2, 1)).toEqual(['home-wall-lower'])
       expect(homeTileLayers(m, a.tx, m.h - 1)).toEqual(['home-floor', 'home-door'])
-      expect(homeTileLayers(m, 1, 2)).toEqual(['home-floor', 'home-shade-n', 'home-shade-w', 'home-furn-shadow'])
+      // 침대(1×2) 윗칸은 그늘 없이, 아랫칸에 가구 그늘
+      expect(homeTileLayers(m, 1, 2)).toEqual(['home-floor', 'home-shade-n', 'home-shade-w'])
+      expect(homeTileLayers(m, 1, 3)).toEqual(['home-floor', 'home-shade-w', 'home-furn-shadow'])
     }
   })
 })

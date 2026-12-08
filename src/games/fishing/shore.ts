@@ -1,7 +1,7 @@
 // 부드러운 물가: 칸 데이터에서 매끄러운 '물 정도' 값과 물체 발밑 사각형을 계산한다. 순수 모듈(DOM 없음).
 // 걷기(walk.ts)·그리기(scene.ts)·시험이 같은 값을 쓴다 — 그린 물가선(0.5)이 곧 걷기 경계다.
 // 서버 번들(map.ts)은 이 모듈을 import하지 않는다.
-import { ALL_AREAS_OPEN, STATIC_DYNAMIC, isWalkable, tileAt, TILE, type MapDef, type Rect, type TileKind } from './map.ts'
+import { ALL_AREAS_OPEN, STATIC_DYNAMIC, isWalkable, propAt, tileAt, TILE, type MapDef, type Rect, type TileKind } from './map.ts'
 import { computeGround, type Ground } from './ground.ts'
 import { SPRITES } from './sprites.ts'
 import type { Tide } from './clock.ts'
@@ -316,8 +316,9 @@ function baseFootprint(f: ShoreField, tx: number, ty: number): Rect | null {
     return !fence(-1, 0) && !fence(1, 0) && (fence(0, -1) || fence(0, 1)) ? FENCE_V : FENCE_H
   }
   if (kind === 'deco') {
-    const prop = f.map.props.find((p) => p.tx === tx && p.ty === ty)
-    return prop ? decoFootprint(prop.sprite) : FULL
+    // 여러 칸 꾸미기(분수·벤치)는 덮은 칸을 모두 막는다
+    const prop = propAt(f.map, tx, ty)
+    return prop && !prop.span ? decoFootprint(prop.sprite) : FULL
   }
   return FOOTPRINT[kind] ?? null
 }

@@ -423,7 +423,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(44)
+    expect(logic.version).toBe(45)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -2278,7 +2278,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(44)
+    expect(logic.version).toBe(45)
   })
 })
 
@@ -2813,7 +2813,7 @@ describe('광산 철광석 1개 (v38)', () => {
   it('v37 세이브는 그대로 옮겨진다', () => {
     const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
     expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
-    expect(logic.version).toBe(44)
+    expect(logic.version).toBe(45)
   })
 })
 
@@ -2821,7 +2821,7 @@ describe('판매 감쇠 첫 구간 200마리 (v43)', () => {
   it('v42 세이브는 그대로 옮겨진다(세이브 형식 변화 없음)', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 42)).toEqual(raw)
-    expect(logic.version).toBe(44)
+    expect(logic.version).toBe(45)
   })
 })
 
@@ -2829,6 +2829,55 @@ describe('마을 금고 후원 (v39)', () => {
   it('v38 세이브는 그대로 옮겨진다', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 38)).toEqual(raw)
-    expect(logic.version).toBe(44)
+    expect(logic.version).toBe(45)
+  })
+})
+
+describe('여러 칸 가구·꾸미기 (v45)', () => {
+  const isle = (over: Record<string, unknown> = {}) => ({ ...ISLE0, ...over }) as NonNullable<State['isle']>
+  const a = isleArrival('crescent')
+  const spot = { tx: a.tx - 3, ty: a.ty - 2 }
+  it('침대 1×2: 두 칸이 비어야 놓고, 덮은 칸 어디서나 치운다', () => {
+    const s0 = fresh({ isle: isle({ house: 1, furniture: { bed: 1 } }) })
+    // 1단계 방 바닥 y 2..5: 맨 아래 줄에서는 아래 칸이 벽이라 못 놓는다
+    expect(err(play(s0, { type: 'place', id: 'bed', tx: 1, ty: 5 }, ctx()))).toBe('bad_spot')
+    const r = ok(play(s0, { type: 'place', id: 'bed', tx: 1, ty: 2 }, ctx()))
+    expect(r.state.isle!.placed).toEqual([{ id: 'bed', tx: 1, ty: 2 }])
+    const s1 = { ...r.state, isle: { ...r.state.isle!, furniture: { chair: 1 } } }
+    expect(err(play(s1, { type: 'place', id: 'chair', tx: 1, ty: 3 }, ctx()))).toBe('bad_spot')
+    const back = ok(play(r.state, { type: 'pickUp', tx: 1, ty: 3 }, ctx()))
+    expect(back.state.isle!.placed).toEqual([])
+    expect(back.state.isle!.furniture).toEqual({ bed: 1 })
+  })
+  it('분수 2×2: 네 칸을 막고, 덮은 칸 어디서나 치운다', () => {
+    const s0 = fresh({ isle: isle({ decoBox: { fountain: 1 } }) })
+    expect(canDecorate({ layout: 'crescent' }, spot.tx, spot.ty, 'fountain')).toBe(true)
+    const r = ok(play(s0, { type: 'decorate', id: 'fountain', ...spot }, ctx()))
+    expect(r.state.isle!.deco).toEqual([{ id: 'fountain', ...spot }])
+    const m = isleMap('crescent', 0, 0, r.state.isle!.deco)
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) expect(isWalkable(m, spot.tx + dx, spot.ty + dy, ALL_AREAS_OPEN)).toBe(false)
+    expect(canDecorate({ layout: 'crescent', deco: r.state.isle!.deco }, spot.tx + 1, spot.ty + 1, 'lamp')).toBe(false)
+    const back = ok(play(r.state, { type: 'undecorate', tx: spot.tx + 1, ty: spot.ty + 1 }, ctx()))
+    expect(back.state.isle!.deco).toEqual([])
+    expect(back.state.isle!.decoBox).toEqual({ fountain: 1 })
+  })
+  it('migrate v44 → 45: 옛 1칸 자리를 덮는 첫 놓을 자리로 옮기고, 자리가 없으면 보관함으로', () => {
+    // 방 맨 아래 줄 침대는 한 칸 위로, 오른쪽 끝 탁자는 한 칸 왼쪽으로
+    const old = isle({ house: 1, placed: [{ id: 'bed', tx: 1, ty: 5 }, { id: 'table', tx: 6, ty: 2 }] })
+    const m = logic.migrate({ ...logic.init(), isle: old }, 44).isle!
+    expect(m.placed).toEqual([{ id: 'bed', tx: 1, ty: 4 }, { id: 'table', tx: 5, ty: 2 }])
+    // 같은 세이브라도 v45에서는 옮기지 않는다(규칙 밖이면 보관함으로)
+    const now = logic.migrate({ ...logic.init(), isle: old }, 45).isle!
+    expect(now.placed).toEqual([])
+    expect(now.furniture).toEqual({ bed: 1, table: 1 })
+    // 분수: 옛 칸을 덮는 자리 중 놓을 수 있는 곳
+    const fo = isle({ deco: [{ id: 'fountain', ...spot }] })
+    const d = logic.migrate({ ...logic.init(), isle: fo }, 44).isle!
+    expect(d.deco).toHaveLength(1)
+    const f = d.deco[0]
+    expect(spot.tx - f.tx).toBeGreaterThanOrEqual(0)
+    expect(spot.tx - f.tx).toBeLessThanOrEqual(1)
+    expect(spot.ty - f.ty).toBeGreaterThanOrEqual(0)
+    expect(spot.ty - f.ty).toBeLessThanOrEqual(1)
   })
 })

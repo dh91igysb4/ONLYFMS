@@ -27,9 +27,10 @@ import { goalEvents } from './goalEvents.ts'
 import { ensureDaily, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
 import { achvScore, grantAchievements, hasTitle, migrateAchv, newAchv, titleText, type Achv } from './achievements.ts'
 import { LAMP_NEED, patronTitleOk, isPatronTitle } from './patron.ts'
-import { DECOS, DECO_MAX, isDecoId, type DecoId, type DecoPlaced } from './deco.ts'
+import { DECOS, DECO_MAX, decoAt, decoSpan, isDecoId, type DecoId, type DecoPlaced } from './deco.ts'
 import { HOUSE_MAX, ISLE_ZONES, MAT_CAP, MAT_KEYS, TOOL_IDS, TOOL_MAX, clearCost, hasMats, houseCost, houseNeedsCleared, minusMats, newMats, toolCost, zoneNeeds, type Mats, type ToolId } from './isleEcon.ts'
-import { FURNITURE, ROOM_MAX, canPlace, isFurnId, type FurnId, type Placed } from './home.ts'
+import { FURNITURE, ROOM_MAX, canPlace, furnAt, furnSpan, isFurnId, type FurnId, type Placed } from './home.ts'
+import { spanAnchors } from './span.ts'
 /** 가구 종류마다 보관함 최대 개수 */
 const FURN_CAP = 99
 import {
@@ -1075,12 +1076,15 @@ function numberFish(bag: Fish[], fridge: Fish[], savedNext: unknown): { bag: Fis
 /**
  * 놓인 꾸미기를 지금 섬 상태 기준으로 순서대로 다시 놓아 본다(canDecorate). 안 되는 것은 보관함으로(상한 없이 — 잃지 않게).
  * migrate와 개간(clear) 뒤에 쓴다: 개간으로 새로 생긴 땅·자원 칸을 막는 꾸미기가 남지 않게.
+ * legacy(v44 이하 세이브): 1칸이던 분수·벤치가 여러 칸이 되므로 옛 칸을 덮는 자리 중 놓을 수 있는 첫 자리로 옮긴다
  */
-function replayDeco(shape: { layout: IsleLayoutId; cleared: number; house: number }, list: readonly DecoPlaced[], box: Partial<Record<DecoId, number>>) {
+function replayDeco(shape: { layout: IsleLayoutId; cleared: number; house: number }, list: readonly DecoPlaced[], box: Partial<Record<DecoId, number>>, legacy = false) {
   const decoBox = { ...box }
   const deco: DecoPlaced[] = []
   for (const d of list) {
-    if (deco.length < DECO_MAX && canDecorate({ ...shape, deco }, d.tx, d.ty, d.id)) deco.push({ id: d.id, tx: d.tx, ty: d.ty })
+    const spots = legacy ? spanAnchors(d.tx, d.ty, decoSpan(d.id)) : [d]
+    const at = deco.length < DECO_MAX ? spots.find((p) => canDecorate({ ...shape, deco }, p.tx, p.ty, d.id)) : undefined
+    if (at) deco.push({ id: d.id, tx: at.tx, ty: at.ty })
     else decoBox[d.id] = (decoBox[d.id] ?? 0) + 1
   }
   return { deco, decoBox }
@@ -1108,8 +1112,12 @@ function migrateIsle(raw: unknown, fromVersion: number): IsleState | null {
   if (Array.isArray(raw.placed)) {
     for (const p of raw.placed) {
       if (!isObj(p) || !isFurnId(p.id)) continue
-      if (placed.length < ROOM_MAX && isNum(p.tx) && isNum(p.ty) && canPlace(house, placed, p.tx, p.ty)) placed.push({ id: p.id, tx: p.tx, ty: p.ty })
-      else addFurn(p.id, 1)
+      // v44 이하: 1칸이던 침대·탁자가 여러 칸이 되므로 옛 칸을 덮는 자리 중 놓을 수 있는 첫 자리로 옮긴다
+      const id = p.id
+      const spots = !isNum(p.tx) || !isNum(p.ty) ? [] : fromVersion < 45 ? spanAnchors(p.tx, p.ty, furnSpan(id)) : [{ tx: p.tx, ty: p.ty }]
+      const at = placed.length < ROOM_MAX ? spots.find((q) => canPlace(house, placed, q.tx, q.ty, id)) : undefined
+      if (at) placed.push({ id, tx: at.tx, ty: at.ty })
+      else addFurn(id, 1)
     }
   }
   const cleared = int(raw.cleared, 0, ISLE_ZONES, 0)
@@ -1119,7 +1127,7 @@ function migrateIsle(raw: unknown, fromVersion: number): IsleState | null {
   const listed: DecoPlaced[] = Array.isArray(raw.deco)
     ? raw.deco.filter((d): d is DecoPlaced => isObj(d) && isDecoId(d.id) && Number.isInteger(d.tx) && Number.isInteger(d.ty))
     : []
-  const { deco, decoBox } = replayDeco({ layout: base.layout, cleared, house }, listed, box)
+  const { deco, decoBox } = replayDeco({ layout: base.layout, cleared, house }, listed, box, fromVersion < 45)
   return {
     layout: base.layout,
     cleared,
@@ -1418,7 +1426,8 @@ export const logic: WorldLogic<State, Action, View> = {
   // 42: 폐광 탐험 — 40층 무작위 층·체력·폭탄(mineEnter·mineHit·mineBomb·mineDown·mineLeave·mineCraftBomb), migrate는 깊이를 곡괭이 구간 비례로 옮기고 그날 캔 기록을 버린다(설계 2026-12-08-mine-explore-design.md)
   // 43: 판매 마릿수 감쇠 첫 구간 150 → 200마리(SELL_DECAY 200·350·500). 세이브 형식 변화 없음
   // 44: 폐광 층 입장(mineEnter, 입구·엘리베이터)에 체력 1(ENTER_ENERGY). 사다리·구멍·이어 하기·나가기는 공짜. 세이브 형식 변화 없음
-  version: 44,
+  // 45: 여러 칸 가구·꾸미기(침대 1×2·탁자 2×1·벤치 2×1·분수 2×2, home FURN_SPAN·deco DECO_SPAN). 놓기·치우기는 덮은 칸 어디서나, migrate는 옛 1칸 자리를 덮는 첫 놓을 자리로 옮기고 안 되면 보관함으로
+  version: 45,
   wallet: true,
   init,
   migrate,
@@ -1549,7 +1558,7 @@ function placeFurn(state: State, a: Record<string, unknown>): Out {
   const id = a.id
   if ((isle.furniture[id] ?? 0) < 1) return { error: 'no_furn' }
   if (isle.placed.length >= ROOM_MAX) return { error: 'room_full' }
-  if (!Number.isInteger(a.tx) || !Number.isInteger(a.ty) || !canPlace(isle.house, isle.placed, a.tx as number, a.ty as number)) return { error: 'bad_spot' }
+  if (!Number.isInteger(a.tx) || !Number.isInteger(a.ty) || !canPlace(isle.house, isle.placed, a.tx as number, a.ty as number, id)) return { error: 'bad_spot' }
   const furniture = { ...isle.furniture, [id]: (isle.furniture[id] ?? 0) - 1 }
   if (furniture[id] === 0) delete furniture[id]
   return { state: { ...state, isle: { ...isle, furniture, placed: [...isle.placed, { id, tx: a.tx as number, ty: a.ty as number }] } } }
@@ -1559,7 +1568,8 @@ function placeFurn(state: State, a: Record<string, unknown>): Out {
 function pickUp(state: State, a: Record<string, unknown>): Out {
   const isle = state.isle
   if (!isle) return { error: 'no_isle' }
-  const i = isle.placed.findIndex((p) => p.tx === a.tx && p.ty === a.ty)
+  const hit = Number.isInteger(a.tx) && Number.isInteger(a.ty) ? furnAt(isle.placed, a.tx as number, a.ty as number) : undefined
+  const i = hit ? isle.placed.indexOf(hit) : -1
   if (i < 0) return { error: 'no_furn_here' }
   const id = isle.placed[i].id
   if ((isle.furniture[id] ?? 0) >= FURN_CAP) return { error: 'furn_full' }
@@ -1602,7 +1612,8 @@ function decorate(state: State, a: Record<string, unknown>): Out {
 function undecorate(state: State, a: Record<string, unknown>): Out {
   const isle = state.isle
   if (!isle) return { error: 'no_isle' }
-  const i = isle.deco.findIndex((d) => d.tx === a.tx && d.ty === a.ty)
+  const hit = Number.isInteger(a.tx) && Number.isInteger(a.ty) ? decoAt(isle.deco, a.tx as number, a.ty as number) : undefined
+  const i = hit ? isle.deco.indexOf(hit) : -1
   if (i < 0) return { error: 'no_deco_here' }
   const id = isle.deco[i].id
   if ((isle.decoBox[id] ?? 0) >= FURN_CAP) return { error: 'deco_full' }

@@ -255,8 +255,8 @@ export function sameGroundHint(box: Partial<Record<DecoId, number>>, ground: Til
   return null
 }
 
-/** 집 안 가구 놓기 창: 보관함의 가구를 골라 앞 칸에 놓는다 */
-export function FurnPanel({ furniture, busy, onPick }: { furniture: Partial<Record<FurnId, number>>; busy: boolean; onPick: (id: FurnId) => void }) {
+/** 집 안 가구 놓기 창: 보관함의 가구를 골라 앞 칸에 놓는다(그 자리에 못 놓는 가구는 꺼진다: 침대·탁자는 두 칸이 비어야 한다) */
+export function FurnPanel({ furniture, busy, allowed = () => true, onPick }: { furniture: Partial<Record<FurnId, number>>; busy: boolean; allowed?: (id: FurnId) => boolean; onPick: (id: FurnId) => void }) {
   const have = FURNITURE.filter((f) => (furniture[f.id] ?? 0) > 0)
   return (
     <section className="fish-panel-body fish-furn" aria-label="가구 놓기">
@@ -265,7 +265,7 @@ export function FurnPanel({ furniture, busy, onPick }: { furniture: Partial<Reco
       ) : (
         <div className="fish-furn-list">
           {have.map((f) => (
-            <button key={f.id} type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onPick(f.id)}>{`${f.name} ${furniture[f.id]}개`}</button>
+            <button key={f.id} type="button" className="btn btn-ghost btn-sm" disabled={busy || !allowed(f.id)} onClick={() => onPick(f.id)}>{`${f.name} ${furniture[f.id]}개`}</button>
           ))}
         </div>
       )}

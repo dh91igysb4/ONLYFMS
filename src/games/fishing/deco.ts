@@ -1,5 +1,6 @@
 // 내 섬 바깥 꾸미기(D단계, 설계 docs/superpowers/specs/2026-11-26-my-isle-d-design.md §4.2). 순수 모듈.
 import type { Cost } from './isleEcon.ts'
+import { ONE, spanCovers, type Span } from './span.ts'
 
 export type DecoId = 'path' | 'flowers' | 'fence' | 'bench' | 'lamp' | 'mailbox' | 'pot' | 'flag' | 'statue' | 'fountain' | 'crystalLamp' | 'memorialLamp'
 export type Deco = { id: DecoId; name: string; cost: Cost }
@@ -25,3 +26,10 @@ export const isDecoId = (v: unknown): v is DecoId => typeof v === 'string' && DE
 export const decoWalkable = (id: DecoId): boolean => id === 'path' || id === 'flowers'
 
 export type DecoPlaced = { id: DecoId; tx: number; ty: number }
+
+/** 꾸미기가 차지하는 칸 [가로, 세로](없으면 1×1). (tx, ty)가 왼쪽 위 칸(v45) */
+export const DECO_SPAN: Readonly<Partial<Record<DecoId, Span>>> = { fountain: [2, 2], bench: [2, 1] }
+export const decoSpan = (id: DecoId): Span => DECO_SPAN[id] ?? ONE
+/** 칸 (x, y)를 덮고 있는 놓인 꾸미기 */
+export const decoAt = (deco: readonly DecoPlaced[], x: number, y: number): DecoPlaced | undefined =>
+  deco.find((d) => spanCovers(d.tx, d.ty, decoSpan(d.id), x, y))

@@ -146,8 +146,11 @@ export type FameSlot = { group: 'record'; key: string } | { group: 'site'; index
 export type NodeKind = 'tree' | 'rock' | 'hard' | 'iron' | 'crystal' | 'goldOre' | 'gem' | 'weed'
 /** hp: 폐광 물체의 남은 내구도(깎인 만큼 금 그림). 없으면 온전 */
 export type MapNode = { id: string; tx: number; ty: number; kind: NodeKind; hp?: number }
-/** 칸 위 물건 그림. id는 상호작용에 돌려줄 값(가구 id) */
-export type MapProp = { tx: number; ty: number; sprite: string; id?: string }
+/** 칸 위 물건 그림(가구·꾸미기). id는 상호작용에 돌려줄 값(가구 id). span이 있으면 (tx, ty)부터 [가로, 세로] 칸을 덮는다(없으면 1칸) */
+export type MapProp = { tx: number; ty: number; sprite: string; id?: string; span?: readonly [number, number] }
+/** 칸 (x, y)를 덮는 물건 */
+export const propAt = (map: { props: readonly MapProp[] }, x: number, y: number): MapProp | undefined =>
+  map.props.find((p) => x >= p.tx && x < p.tx + (p.span?.[0] ?? 1) && y >= p.ty && y < p.ty + (p.span?.[1] ?? 1))
 /** 고정물(자판기·행거·노트북 등) 앞에서 할 수 있는 일 */
 export type FixtureAct =
   | { kind: 'shop' }
@@ -556,7 +559,7 @@ export function interactionAt(map: MapDef, pos: Vec, facing: Facing, opened: Ope
   if (map.teleporter && inRect(map.teleporter.tiles, here.tx + dx, here.ty + dy)) return { kind: 'teleporter' }
   const node = map.nodes.find((n) => n.tx === here.tx + dx && n.ty === here.ty + dy)
   if (node) return { kind: 'node', id: node.id, res: node.kind }
-  const prop = map.props.find((p) => p.tx === here.tx + dx && p.ty === here.ty + dy)
+  const prop = propAt(map, here.tx + dx, here.ty + dy)
   if (prop?.id) return { kind: 'furn', tx: prop.tx, ty: prop.ty, id: prop.id }
   if (map.placeable && tileAt(map, here.tx + dx, here.ty + dy) === 'floor') return { kind: 'furnSpot', tx: here.tx + dx, ty: here.ty + dy }
   const fx = here.tx + dx

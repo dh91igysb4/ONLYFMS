@@ -13,9 +13,10 @@ import { SPRITES } from './sprites.ts'
 import { AREAS, BAGS, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
 import { canDecorate, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape } from './isle.ts'
 import { choppedToday, forestMap } from './chop.ts'
-import { canPlace, type FurnId, type Placed } from './home.ts'
+import { canPlace, furnSpan, type FurnId, type Placed } from './home.ts'
+import { anchorFor } from './span.ts'
 import { BoatPanel, DecoPanel, FurnPanel, IsleChoosePanel, sameGroundHint, WorkbenchPanel } from './IslePanels.tsx'
-import type { DecoId, DecoPlaced } from './deco.ts'
+import { decoAt, decoSpan, type DecoId, type DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
 import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, mineOn, type BaitKind } from './research.ts'
 import { EnergyBar, MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
@@ -815,7 +816,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[rt.player.facing]
       const fx = tx + dx
       const fy = ty + dy
-      if (sh?.deco?.some((d) => d.tx === fx && d.ty === fy)) return { kind: 'decoHere', tx: fx, ty: fy }
+      if (sh?.deco && decoAt(sh.deco, fx, fy)) return { kind: 'decoHere', tx: fx, ty: fy }
       // 길 칸에는 돌길이, 꽃 칸에는 꽃밭이 안 되므로 둘 중 하나라도 되면 놓을 칸이다(나머지 꾸미기는 보관함 창이 칸마다 가린다)
       if (sh && (canDecorate(sh, fx, fy, 'path') || canDecorate(sh, fx, fy, 'flowers'))) return { kind: 'decoSpot', tx: fx, ty: fy }
     }
@@ -1187,13 +1188,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         else if (performance.now() >= rt.mineDownAfter) void mineDown()
       } else if (at.kind === 'furnSpot') {
         setNotice(null)
-        furnSpotRef.current = { tx: at.tx, ty: at.ty }
+        furnSpotRef.current = { tx: at.tx, ty: at.ty, facing: rt.player.facing }
         setMenu('furn')
       } else if (at.kind === 'furn') {
         void pickUpFurn(at.tx, at.ty)
       } else if (at.kind === 'decoSpot') {
         setNotice(null)
-        furnSpotRef.current = { tx: at.tx, ty: at.ty }
+        furnSpotRef.current = { tx: at.tx, ty: at.ty, facing: rt.player.facing }
         setMenu('deco')
       } else if (at.kind === 'decoHere') {
         void ownAct({ type: 'undecorate', tx: at.tx, ty: at.ty })
@@ -1852,7 +1853,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
 
   // ------------------------------------------------------------ 내 섬 C: 집(설계 2026-11-26-my-isle-c §4.5)
   /** 가구 놓기 창을 연 빈 칸 */
-  const furnSpotRef = useRef<{ tx: number; ty: number } | null>(null)
+  const furnSpotRef = useRef<{ tx: number; ty: number; facing: Facing } | null>(null)
   /** 서버 상태를 바꾸는 집 행동: 성공하면 내 섬·집 맵을 새 상태로 */
   async function ownAct(payload: Action, after?: () => void) {
     setNotice(null)
@@ -1870,8 +1871,22 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const t = standTile(rt.map, rt.player.pos)
     rt.player = { ...rt.player, pos: { x: t.tx * TILE + TILE / 2, y: t.ty * TILE + TILE / 2 }, moving: false, walkMs: 0 }
   }
-  const placeFurn = (id: FurnId) => {
+  /** 앞 칸에 가구 id를 놓을 왼쪽 위 칸(여러 칸 가구는 캐릭터 반대쪽으로 뻗는다). 못 놓으면 null */
+  const furnAnchor = (id: FurnId) => {
     const spot = furnSpotRef.current
+    const sh = ownShapeOf(viewRef.current?.isle)
+    if (!spot || !sh) return null
+    return anchorFor(furnSpan(id), spot, spot.facing, (tx, ty) => canPlace(sh.house ?? 0, sh.placed ?? [], tx, ty, id))
+  }
+  /** 앞 칸에 꾸미기 id를 놓을 왼쪽 위 칸. 못 놓으면 null */
+  const decoAnchor = (id: DecoId) => {
+    const spot = furnSpotRef.current
+    const sh = ownShapeOf(viewRef.current?.isle)
+    if (!spot || !sh) return null
+    return anchorFor(decoSpan(id), spot, spot.facing, (tx, ty) => canDecorate(sh, tx, ty, id))
+  }
+  const placeFurn = (id: FurnId) => {
+    const spot = furnAnchor(id)
     if (!spot) return
     void ownAct({ type: 'place', id, tx: spot.tx, ty: spot.ty }, () => {
       snapToTile()
@@ -1892,7 +1907,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     }
   }
   const placeDeco = (id: DecoId) => {
-    const spot = furnSpotRef.current
+    const spot = decoAnchor(id)
     if (!spot) return
     void ownAct({ type: 'decorate', id, tx: spot.tx, ty: spot.ty }, () => {
       snapToTile()
@@ -3094,16 +3109,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                 <DecoPanel
                   box={view.isle?.decoBox ?? {}}
                   busy={busy}
-                  allowed={(id) => {
-                    const sh = ownShapeOf(view.isle)
-                    const sp = furnSpotRef.current
-                    return !!sh && !!sp && canDecorate(sh, sp.tx, sp.ty, id)
-                  }}
+                  allowed={(id) => decoAnchor(id) !== null}
                   hint={sameGroundHint(view.isle?.decoBox ?? {}, furnSpotRef.current ? tileAt(rt.map, furnSpotRef.current.tx, furnSpotRef.current.ty) : null)}
                   onPick={placeDeco}
                 />
               )}
-              {menu === 'furn' && <FurnPanel furniture={view.isle?.furniture ?? {}} busy={busy} onPick={placeFurn} />}
+              {menu === 'furn' && <FurnPanel furniture={view.isle?.furniture ?? {}} busy={busy} allowed={(id) => furnAnchor(id) !== null} onPick={placeFurn} />}
               {menu === 'workbench' && view.isle && !(view.isle.tools && view.isle.mats && view.isle.furniture && view.isle.decoBox && typeof view.isle.house === 'number') && (
                 <p className="muted">게임이 새 버전으로 바뀌는 중이에요. 잠시 뒤 새로고침해 주세요</p>
               )}
