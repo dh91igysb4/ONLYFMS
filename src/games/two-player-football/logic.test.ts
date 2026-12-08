@@ -218,7 +218,7 @@ describe('timeouts and misc', () => {
   test('manifest_and_registry', () => {
     expect(manifest.id).toBe('two-player-football')
     expect(manifest.name).toBe('Two player football')
-    expect(manifest.hidden).toBe(true)
+    expect(manifest.hidden).toBe(false)
     expect(manifest.duel).toEqual({ turnSeconds: { choices: [15, 30, 45], default: 30 }, sameScreen: true })
     expect(manifest.options[0].choices.map((c) => c.value)).toEqual(['1', '2', '3', '5'])
     expect(manifest.options[0].default).toBe('3')

@@ -8,10 +8,14 @@
 .tpf-stage { position: relative; }
 .tpf-canvas { display: block; touch-action: none; border-radius: 10px; user-select: none; -webkit-user-select: none; }
 .tpf-goal {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  font-size: 48px; font-weight: 800; color: var(--ink); text-shadow: 0 2px 8px var(--bg);
-  pointer-events: none;
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  color: var(--ink); text-shadow: 0 2px 8px var(--bg), 0 0 2px var(--bg);
+  pointer-events: none; animation: tpf-goal-in 0.25s ease-out;
 }
+.tpf-goal-big { font-size: 56px; font-weight: 900; letter-spacing: 2px; }
+.tpf-goal-who { font-size: 22px; font-weight: 700; }
+@keyframes tpf-goal-in { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .tpf-goal { animation: none; } }
 .tpf-wait, .tpf-last { text-align: center; }
 .tpf-pick-title { text-align: center; font-weight: 600; margin: 0; }
 .tpf-pick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
