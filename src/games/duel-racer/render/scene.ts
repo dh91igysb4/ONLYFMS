@@ -20,6 +20,7 @@ import { THEMES } from './themes.ts'
 import { createFlames, emitFlames, flameColor, flameSize, stepFlames } from './flames.ts'
 import { bodyHue, repaint, type Body, type PaintId } from './paint.ts'
 import { createItemsLayer, type CarMark, type ItemsDraw } from './items.ts'
+import { createSkyDecor, floorShader } from './env.ts'
 
 /**
  * 상대 차(온라인 대국). prev → pose를 alpha로 보간한다. fresh가 아니면(소식 끊김) 반투명.
@@ -114,9 +115,11 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     skyGeo.setAttribute('color', new BufferAttribute(col, 3))
   }
   const sky = new Mesh(skyGeo, m(new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false })))
-  sky.renderOrder = -1
+  sky.renderOrder = -2
   scene.add(sky)
   let stars: Points | null = null
+  // 해·달 원반과 낮 맵 구름(2026-12-08)
+  const skyDecor = createSkyDecor(scene, theme, course.theme, far, m)
   if (theme.stars) {
     const n = 700
     const sp = new Float32Array(n * 3)
@@ -140,7 +143,10 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   }
   const cx = (x0 + x1) / 2
   const cz = (z0 + z1) / 2
-  const floor = new Mesh(g(new PlaneGeometry(4000, 4000)), m(new MeshLambertMaterial({ color: theme.floor.color })))
+  const floorMat = m(new MeshLambertMaterial({ color: theme.floor.color }))
+  // 땅 무늬(2026-12-08): 맵마다 격자·보도·바다·모래·풀밭
+  const floorTime = floorShader(floorMat, course.theme, course.theme === 'neon-sky' ? '#a23bff' : theme.edge)
+  const floor = new Mesh(g(new PlaneGeometry(4000, 4000)), floorMat)
   floor.rotation.x = -Math.PI / 2
   floor.position.set(cx, minY - theme.floor.drop, cz)
   scene.add(floor)
@@ -629,6 +635,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     const hills = inst(cones ? g(new ConeGeometry(1, 1, 7)) : unit, m(new MeshLambertMaterial({ color: '#ffffff' })), n)
     const span = Math.max(x1 - x0, z1 - z0) / 2 + 350
     const c = new Color()
+    // 산길: 먼 산 꼭대기 눈(2026-12-08)
+    const snow = course.theme === 'alpine' ? inst(g(new ConeGeometry(1, 1, 7)), m(new MeshLambertMaterial({ color: '#f4f8fc' })), n) : null
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rnd() * 0.1
       const r = span + rnd() * 250
@@ -636,12 +644,22 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       const w = cones ? 120 + rnd() * 160 : 80 + rnd() * 140
       tmp.position.set(cx + Math.cos(a) * r, minY - theme.floor.drop + h / 2, cz + Math.sin(a) * r)
       tmp.rotation.set(0, rnd() * Math.PI, 0)
-      tmp.scale.set(w, h, w * (0.6 + rnd() * 0.6))
+      const d = w * (0.6 + rnd() * 0.6)
+      tmp.scale.set(w, h, d)
       tmp.updateMatrix()
       hills.setMatrixAt(i, tmp.matrix)
+      if (snow) {
+        // 같은 꼭짓점을 둔 작은 원뿔(조금 굵게 덮어 산 면에 묻히지 않게)
+        const k = 0.34
+        tmp.position.y += h / 2 - (h * k) / 2 + 0.3
+        tmp.scale.set(w * k * 1.05, h * k, d * k * 1.05)
+        tmp.updateMatrix()
+        snow.setMatrixAt(i, tmp.matrix)
+      }
       hills.setColorAt(i, c.set(course.theme === 'coast' ? '#3e4a6e' : course.theme === 'alpine' ? '#5f6f78' : '#c0784a').offsetHSL(0, 0, (rnd() - 0.5) * 0.1))
     }
     scene.add(hills)
+    if (snow) scene.add(snow)
   }
 
   // ---- 가로등: 기둥 + 등(스스로 빛남) + 도로에 비친 빛 웅덩이
@@ -1128,7 +1146,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       }
       flameRig(x.rig, x.opp.visible && x.nitro(), x.vel)
     }
-    itemsLayer.update(itemsDraw, itemMarks, now / 1000)
+    itemsLayer.update(itemsDraw, itemMarks, now / 1000, camera.quaternion)
     OB.beacon.emissiveIntensity = 0.3 + 1.4 * (Math.sin(now / 160) > 0 ? 1 : 0)
     drawLayer(flames, dt, (t) => flameColor(t), (t) => 0.8 * flameSize(t))
     drawLayer(sparks, dt, (t, tag) => {
@@ -1151,6 +1169,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     }
     const fov = cam.fov
     sky.position.copy(camera.position)
+    skyDecor.update(camera.position, now / 1000)
+    floorTime.value = (now / 1000) % 1000
     if (stars) stars.position.copy(camera.position)
     if (Math.abs(camera.fov - fov) > 0.05) {
       camera.fov = fov
@@ -1181,6 +1201,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     for (const x of geometries) x.dispose()
     for (const x of materials) x.dispose()
     checker.tex.dispose()
+    skyDecor.dispose()
     renderer.dispose()
   }
 
@@ -1249,15 +1270,17 @@ function edgeStrips(c: Course, g: <T extends BufferGeometry>(x: T) => T): Buffer
 /** 셰이더에 월드 위치·월드 법선을 넘긴다(인스턴스 행렬 포함) */
 function worldVaryings(sh: WebGLProgramParametersWithUniforms): void {
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;')
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;\nvarying float vAoH;')
     .replace(
       '#include <project_vertex>',
       `#include <project_vertex>
   vec4 wpX = vec4(transformed, 1.0);
   vec3 wnX = objectNormal;
+  vAoH = 100.0;
   #ifdef USE_INSTANCING
     wpX = instanceMatrix * wpX;
     wnX = mat3(instanceMatrix) * wnX;
+    vAoH = (position.y + 0.5) * length(instanceMatrix[1].xyz);
   #endif
   vWp = (modelMatrix * wpX).xyz;
   vWn = normalize(mat3(modelMatrix) * wnX);`,
@@ -1267,7 +1290,9 @@ function worldVaryings(sh: WebGLProgramParametersWithUniforms): void {
     `#include <common>
 varying vec3 vWp;
 varying vec3 vWn;
-float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`,
+varying float vAoH;
+float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash2(vec2(i, 0.5)), hash2(vec2(i + 1.0, 0.5)), f); }`,
   )
 }
 
@@ -1290,7 +1315,8 @@ function windowShader(mat: MeshLambertMaterial, lit: number): void {
     vec3 warm = mix(vec3(1.0, 0.78, 0.45), vec3(0.55, 0.85, 1.0), step(0.75, hash2(cell.yx + 3.1)));
     totalEmissiveRadiance += win * on * warm * (0.35 + 0.35 * hash2(cell + 9.7));
     diffuseColor.rgb *= 1.0 - win * 0.35;
-  }`,
+  }
+  diffuseColor.rgb *= 0.55 + 0.45 * smoothstep(0.0, 7.0, vAoH);`,
     )
   }
 }
@@ -1307,7 +1333,14 @@ function strataShader(mat: MeshLambertMaterial): void {
   float k = 0.74 + 0.3 * hash2(vec2(band, 1.3)) + 0.06 * sin(vWp.y * 2.3 + (vWp.x + vWp.z) * 0.15);
   float speck = hash2(floor(vWp.xz * 1.7) + floor(vWp.y * 1.7)) * 0.08;
   diffuseColor.rgb *= k - speck;
-  if (vWn.y > 0.5) diffuseColor.rgb *= 1.08;`,
+  if (vWn.y > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb * 1.08, vec3(0.86, 0.66, 0.45), 0.35);
+  else {
+    float u = abs(vWn.x) > 0.5 ? vWp.z : vWp.x;
+    float groove = vn1(u * 0.45 + floor(vWp.y * 0.12) * 3.7);
+    float crack = smoothstep(0.82, 0.95, vn1(u * 1.7 + 11.0));
+    diffuseColor.rgb *= (0.78 + 0.34 * groove) * (1.0 - 0.35 * crack);
+  }
+  diffuseColor.rgb *= 0.6 + 0.4 * smoothstep(0.0, 9.0, vAoH);`,
     )
   }
 }

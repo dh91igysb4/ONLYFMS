@@ -26,6 +26,8 @@ type RaceMod = typeof import('./race.ts')
 type MatchMod = typeof import('./match.ts')
 type MatchProps = Extract<MultiGameProps, { mode: 'match' }>
 const HUD_MS = 100
+/** 출발 직후 "출발!"을 보이는 시간(s) */
+const GO_SEC = 0.8
 
 /** 틱 → mm:ss.cc */
 export function formatTicks(ticks: number): string {
@@ -431,7 +433,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
               <div className="dr-menu-panel"><KeyBinder onClose={() => setKeysOpen(false)} /></div>
             ) : (
             <div className="dr-menu-panel">
-              <h2 className="dr-menu-title">{submitTime ? '스피드 개인전' : '레이싱 연습'}</h2>
+              <h2 className="dr-menu-title">{submitTime ? '스피드 개인전' : '레이싱 연습'}<span className="dr-menu-sub">{COURSE_NAMES[course]} · {CARS[car].name}</span></h2>
               <section className="dr-menu-sec">
                 <h3>맵</h3>
                 <CoursePicker value={course} onChange={chooseCourse} />
@@ -453,7 +455,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
                 <SoundSettings sound={sound} onChange={setSound} />
               </section>
               <div className="dr-menu-actions">
-                <button type="button" className="btn btn-primary dr-start" onClick={startRace}>레이스 시작</button>
+                <button type="button" className="btn btn-primary dr-start" onClick={startRace}>레이스 시작{!touch && <kbd className="dr-key" aria-hidden="true">Enter</kbd>}</button>
                 <button type="button" className="btn btn-ghost" onClick={() => setKeysOpen(true)}>조작 설정</button>
                 <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
               </div>
@@ -588,22 +590,54 @@ function SoundButton({ sound, onChange }: { sound: SoundPrefs; onChange(p: Sound
   )
 }
 
-/** 연습 맵 고르기(메뉴). 고르면 그 맵으로 새로 만든다 */
+/** 맵 카드 그림: 위에서 본 코스 모양(SVG path)과 길이(km). 코스 데이터는 메뉴가 뜬 뒤 따로 불러온다 */
+type CourseThumb = { d: string; start: [number, number]; km: number }
+const THUMB = 56
+function useCourseThumbs(): Partial<Record<PracticeCourseId, CourseThumb>> {
+  const [thumbs, setThumbs] = useState<Partial<Record<PracticeCourseId, CourseThumb>>>({})
+  useEffect(() => {
+    let alive = true
+    void import('./course/index.ts').then(({ getCourse, arcLength }) => {
+      if (!alive) return
+      const out: Partial<Record<PracticeCourseId, CourseThumb>> = {}
+      for (const id of PRACTICE_COURSE_IDS) {
+        const c = getCourse(id)
+        const mm = minimapOf(c, THUMB, 5)
+        const s = arcLength(c)
+        out[id] = { d: mm.d, start: mm.at(c.centerline[0]), km: s[s.length - 1] / 1000 }
+      }
+      setThumbs(out)
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  return thumbs
+}
+
+/** 연습 맵 고르기(메뉴): 코스 모양 카드. 고르면 그 맵으로 새로 만든다 */
 function CoursePicker({ value, onChange }: { value: PracticeCourseId; onChange(id: PracticeCourseId): void }) {
+  const thumbs = useCourseThumbs()
   return (
     <div className="dr-courses" role="group" aria-label="맵">
-      {PRACTICE_COURSE_IDS.map((id) => (
-        <button
-          key={id}
-          type="button"
-          className={id === value ? 'dr-row on' : 'dr-row'}
-          aria-label={`맵 ${COURSE_NAMES[id]}`}
-          aria-pressed={id === value}
-          onClick={() => { if (id !== value) onChange(id) }}
-        >
-          {COURSE_NAMES[id]}
-        </button>
-      ))}
+      {PRACTICE_COURSE_IDS.map((id) => {
+        const t = thumbs[id]
+        return (
+          <button
+            key={id}
+            type="button"
+            className={id === value ? 'dr-course on' : 'dr-course'}
+            aria-label={`맵 ${COURSE_NAMES[id]}`}
+            aria-pressed={id === value}
+            onClick={() => { if (id !== value) onChange(id) }}
+          >
+            <svg className="dr-course-map" viewBox={`0 0 ${THUMB} ${THUMB}`} aria-hidden="true">
+              {t && <path className="dr-course-road" d={t.d} />}
+              {t && <circle className="dr-course-start" cx={t.start[0]} cy={t.start[1]} r={3} />}
+            </svg>
+            <span className="dr-course-name">{COURSE_NAMES[id]}</span>
+            <span className="dr-course-len">{t ? `${t.km.toFixed(1)}km` : '\u00a0'}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -743,7 +777,8 @@ function RaceHud({ snap, course = null, opps = [], noNitro = false }: {
         )}
       </div>
       {course?.centerline?.length ? <MiniMap course={course} me={snap.car.pos} opps={opps} /> : null}
-      {snap.countdown !== null && <p key={snap.countdown} className="dr-countdown" data-testid="racer-countdown">{snap.countdown}</p>}
+      {snap.countdown !== null && <p key={snap.countdown} className={`dr-countdown dr-count-${Math.min(3, snap.countdown)}`} data-testid="racer-countdown">{snap.countdown}</p>}
+      {snap.countdown === null && snap.finishTicks === null && snap.tick >= 0 && snap.tick < TICK_HZ * GO_SEC && <p key="go" className="dr-countdown dr-go" data-testid="racer-go">출발!</p>}
       {level > 0 && <p className={`dr-turbo dr-turbo-${level}`} data-testid="racer-turbo">터보 {level}</p>}
       {snap.offCourse && !snap.respawn && <p className="dr-offcourse" role="status">코스로 돌아가요</p>}
       {snap.respawn ? <p className="dr-offcourse" role="status" data-testid="racer-respawn">복귀 중 {snap.respawn.toFixed(1)}</p> : null}
