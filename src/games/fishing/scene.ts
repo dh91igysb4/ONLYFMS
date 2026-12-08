@@ -547,12 +547,13 @@ function baseLook(g: MapGfx, tx: number, ty: number, k: number): string | null {
 }
 
 /** 매끄럽게 그리는 영역: 칸 종류, 영역 안 그림(프레임 k를 받는다), 가장자리 선(바깥 1px)·빛(위 가장자리 안쪽 1px) */
-type SmoothRegion = { is: (t: TileKind | null) => boolean; look: (k: number, tx: number, ty: number) => string; rim?: string; shine?: string }
+/** wet: 바탕 땅이 물인 칸(물 위 갈대·바위)도 영역으로 친다 */
+type SmoothRegion = { is: (t: TileKind | null) => boolean; look: (k: number, tx: number, ty: number) => string; rim?: string; shine?: string; wet?: boolean }
 const ICE_REGION: SmoothRegion = { is: (t) => t === 'ice', look: () => 'tile-ice', rim: '#8fb4c8', shine: '#f6fbfd' }
 const BOG_REGION: SmoothRegion = { is: (t) => t === 'bog', look: (k, tx, ty) => `bog-${(k + tx + ty * 3) % 2}`, rim: '#3e3a2a' }
 
 /** 갯벌 진흙: 밀물이면 물과 함께 한 영역(모래와의 경계만 매끄럽게, 젖은 모래 선), 썰물이면 진흙만(젖은 진흙 선) */
-const MUD_HIGH: SmoothRegion = { is: (t) => t === 'mud' || (t !== null && WATER_GROUND.has(t)), look: (k, tx, ty) => `tile-mud-wet-${(k + tx + ty * 3) % 2}`, rim: '#d9c08c' }
+const MUD_HIGH: SmoothRegion = { is: (t) => t === 'mud' || (t !== null && WATER_GROUND.has(t)), look: (k, tx, ty) => `tile-mud-wet-${(k + tx + ty * 3) % 2}`, rim: '#d9c08c', wet: true }
 const MUD_LOW: SmoothRegion = { is: (t) => t === 'mud', look: () => 'tile-mud', rim: '#6e5a40' }
 const mudRegion = (g: MapGfx): SmoothRegion => (g.tide === 'high' ? MUD_HIGH : MUD_LOW)
 /** 둘레 3×3에 진흙 칸이 있는가(갯벌 매끄럽게 하기를 진흙 둘레로만 좁힌다) */
@@ -565,7 +566,7 @@ function nearMud(g: MapGfx, tx: number, ty: number): boolean {
 const SW = [0, 0, 0, 0]
 const SH = [0, 0, 0, 0]
 /** 월드 px (x, y)의 영역 정도(0~1): 칸 값(영역 1)을 3차 B-스플라인으로 이은 값. 0.5 선이 곧은 경계에서는 칸 변과 같다 */
-function regionValue(map: MapDef, is: (t: TileKind | null) => boolean, x: number, y: number): number {
+function regionValue(map: MapDef, is: (tx: number, ty: number) => boolean, x: number, y: number): number {
   const u = x / TILE - 0.5
   const v = y / TILE - 0.5
   const iu = Math.floor(u)
@@ -578,7 +579,7 @@ function regionValue(map: MapDef, is: (t: TileKind | null) => boolean, x: number
     let r = 0
     for (let a = 0; a < 4; a++) {
       const tx = Math.min(map.w - 1, Math.max(0, iu - 1 + a))
-      if (is(tileAt(map, tx, ty))) r += SW[a]
+      if (is(tx, ty)) r += SW[a]
     }
     s += SH[b] * r
   }
@@ -600,16 +601,17 @@ function bsplineW(t: number, out: number[]): void {
  * 그림만(걷기·낚시 판정은 칸 그대로). 덧그렸으면 true.
  */
 function smoothRegion(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: number, k: number, rg: SmoothRegion): boolean {
-  const selfIn = rg.is(tileAt(g.map, tx, ty))
+  const inAt = (x: number, y: number) => rg.is(tileAt(g.map, x, y)) || (rg.wet === true && groundAt(g, x, y) === 'water')
+  const selfIn = inAt(tx, ty)
   let mixed = false
   for (let dy = -1; dy <= 1 && !mixed; dy++) for (let dx = -1; dx <= 1; dx++) {
     const t = tileAt(g.map, tx + dx, ty + dy)
-    if (t !== null && rg.is(t) !== selfIn) { mixed = true; break }
+    if (t !== null && inAt(tx + dx, ty + dy) !== selfIn) { mixed = true; break }
   }
   if (!mixed) return false
   const x0 = tx * TILE
   const y0 = ty * TILE
-  const inside = (x: number, y: number) => regionValue(g.map, rg.is, x + 0.5, y + 0.5) >= 0.5
+  const inside = (x: number, y: number) => regionValue(g.map, inAt, x + 0.5, y + 0.5) >= 0.5
   // 영역 칸의 바깥 픽셀: 픽셀 쪽(가로·세로·대각)의 바깥 이웃 칸 바탕
   const outLook = (i: number, j: number): string | null => {
     const sx = i < TILE / 2 ? -1 : 1
@@ -618,7 +620,7 @@ function smoothRegion(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: 
     const order: [number, number][] = horizFirst ? [[sx, 0], [0, sy], [sx, sy]] : [[0, sy], [sx, 0], [sx, sy]]
     for (const [dx, dy] of order) {
       const t = tileAt(g.map, tx + dx, ty + dy)
-      if (t !== null && !rg.is(t)) return baseLook(g, tx + dx, ty + dy, k)
+      if (t !== null && !inAt(tx + dx, ty + dy)) return baseLook(g, tx + dx, ty + dy, k)
     }
     return null
   }
