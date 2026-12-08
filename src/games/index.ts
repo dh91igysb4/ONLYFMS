@@ -5,6 +5,8 @@ import { manifest as toothbrushManifest } from './toothbrush/manifest.ts'
 import { logic as toothbrushLogic } from './toothbrush/logic.ts'
 import { manifest as yachtManifest } from './yacht/manifest.ts'
 import { logic as yachtLogic } from './yacht/logic.ts'
+import { manifest as stickmanManifest } from './stickman-battle/manifest.ts'
+import { logic as stickmanLogic } from './stickman-battle/logic.ts'
 import { manifest as tttManifest } from './tiki-taka-toe/manifest.ts'
 import { logic as tttLogic } from './tiki-taka-toe/logic.ts'
 import { manifest as tpfManifest } from './two-player-football/manifest.ts'
@@ -43,6 +45,7 @@ export function getGame(id: string): GameModule | undefined {
 export const duels: DuelModule[] = [
   { manifest: yachtManifest, logic: yachtLogic },
   { manifest: tttManifest, logic: tttLogic },
+  { manifest: stickmanManifest, logic: stickmanLogic },
   { manifest: tpfManifest, logic: tpfLogic },
 ]
 
