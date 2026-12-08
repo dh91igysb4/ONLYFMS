@@ -1,6 +1,6 @@
-# 튕겨 축구(임시 이름) 대전 게임 설계
+# Two player football 대전 게임 설계
 
-2026-12-08. 상태: 초안(사용자 검토 전). 게임 id는 `flick-soccer`로 정한다(폴더·마이그레이션·대국 행에 들어가므로 이름과 무관하게 고정). 화면 이름 "튕겨 축구"는 임시.
+2026-12-08. 상태: 초안(사용자 검토 전). 화면 이름은 "Two player football"(2026-12-08 사용자 결정, Missing 11처럼 영어 게임 이름). 게임 id는 이름에 맞춰 `two-player-football`로 고정한다(폴더·마이그레이션·대국 행에 들어간다). 이 문서 파일 이름의 flick-soccer는 초안 때 임시 이름이다.
 
 ## 1. 의도
 
@@ -58,7 +58,7 @@
 
 ## 5. 물리(결정성)
 
-`src/games/flick-soccer/physics.ts`, 순수 함수, 외부 의존 없음(Deno 번들).
+`src/games/two-player-football/physics.ts`, 순수 함수, 외부 의존 없음(Deno 번들).
 - 고정 간격 1/120초, 한 슛 최대 2,400걸음(20초). 넘으면 그 자리에서 모두 멈춘다.
 - 마찰: 걸음마다 속도 크기를 일정량 줄이고(구름 마찰) 작은 비례 감쇠를 더한다. 모든 속도가 `REST`(3u/s) 아래면 끝.
 - 충돌: 원–원 탄성 충돌(반발 0.85, 질량비 반영) + 겹침 밀어내기, 원–벽·골대 반사(반발 0.7). 충돌 처리 뒤 모든 물체의 속력을 `VMAX`로 자른다(가벼운 공은 맞으면 1.3배쯤 빨라지므로). 그래서 한 걸음 최대 이동 1400/120 ≈ 11.7u < 공 반지름 13u이고 터널링이 없다(테스트로 지킨다).
@@ -88,12 +88,12 @@
 
 ## 9. 구현·등록
 
-- `src/games/flick-soccer/`: `manifest.ts`(`category: 'duel'`, `topic: 'football'`, modes 모두 false, `options: [goals]`, `duel: { turnSeconds: {choices:[15,30,45], default:30}, sameScreen: true }`, `hidden: true`), `physics.ts`, `formations.ts`, `logic.ts`, `logic.test.ts`, `physics.test.ts`, `Game.tsx`, `Game.test.tsx`, CSS.
+- `src/games/two-player-football/`: `manifest.ts`(`category: 'duel'`, `topic: 'football'`, modes 모두 false, `options: [goals]`, `duel: { turnSeconds: {choices:[15,30,45], default:30}, sameScreen: true }`, `hidden: true`), `physics.ts`, `formations.ts`, `logic.ts`, `logic.test.ts`, `physics.test.ts`, `Game.tsx`, `Game.test.tsx`, CSS.
 - 등록: `src/games/index.ts` `duels`, `src/games/ui.ts` `getDuelComponent`.
-- 마이그레이션(`npx supabase@2 migration new flick_soccer`): `game_modes` (false,false,false) + `hidden_games`. 공개는 관리자 확인 뒤 새 마이그레이션.
+- 마이그레이션(`npx supabase@2 migration new two_player_football`): `game_modes` (false,false,false) + `hidden_games`. 공개는 관리자 확인 뒤 새 마이그레이션.
 - 시험: 결정성 고정 스냅숏(정해진 슛 열 → 정확한 좌표), 터널링 없음(VMAX로 공·원판·벽), 항상 2,400걸음 안에 끝남, 득점·자책골·리셋·실점 쪽 킥오프, n골 끝 규칙(옵션 값마다)과 120번 상한, 잘못된 행동 거절, 쉬기, 진형 고르기(순서·가림·시간 초과 기본값·고르는 단계에 슛 거절·모든 진형이 겹치지 않고 자기 진영 안), `registry.test.ts`.
 - 배포(사용자 맥): 마이그레이션 push → `duel` 함수 재배포(`npx supabase@2 functions deploy duel --no-verify-jwt`) → Vercel. 물리 수치를 바꾸면 `logic.version`을 올린다(진행 중 대국은 플랫폼이 무효 처리하고 판돈을 돌려준다, 409 `version_changed`).
 
 ## 10. 아직 사용자가 정할 것
 
-- 게임 이름.
+- 없음(문서 승인만 남음).
