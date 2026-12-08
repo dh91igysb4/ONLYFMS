@@ -534,6 +534,112 @@ function drawSandInnerCorners(ctx: CanvasRenderingContext2D, g: MapGfx, tx: numb
   }
 }
 
+/** 칸의 바탕 그림 이름(둥근 모서리에서 이웃 땅·물을 빌려 칠할 때). 모르면 null */
+function baseLook(g: MapGfx, tx: number, ty: number, k: number): string | null {
+  const kind = tileAt(g.map, tx, ty)
+  if (kind === null) return null
+  if (kind === 'ice') return 'tile-ice'
+  if (kind === 'mud') return g.tide === 'high' ? `tile-mud-wet-${(k + tx + ty * 3) % 2}` : 'tile-mud'
+  const ground = groundAt(g, tx, ty)
+  if (ground === 'water') return `${waterSpriteAt(g.map, tx, ty)}-${(k + tx + ty * 3) % 2}`
+  if (ground === null) return null
+  return landSprite(g, tx, ty, ground)
+}
+
+/** 매끄럽게 그리는 영역: 칸 종류, 영역 안 그림(프레임 k를 받는다), 가장자리 선(바깥 1px)·빛(위 가장자리 안쪽 1px) */
+type SmoothRegion = { is: (t: TileKind | null) => boolean; look: (k: number, tx: number, ty: number) => string; rim?: string; shine?: string }
+const ICE_REGION: SmoothRegion = { is: (t) => t === 'ice', look: () => 'tile-ice', rim: '#8fb4c8', shine: '#f6fbfd' }
+const BOG_REGION: SmoothRegion = { is: (t) => t === 'bog', look: (k, tx, ty) => `bog-${(k + tx + ty * 3) % 2}`, rim: '#3e3a2a' }
+
+/** 갯벌 진흙: 밀물이면 물과 함께 한 영역(모래와의 경계만 매끄럽게, 젖은 모래 선), 썰물이면 진흙만(젖은 진흙 선) */
+const MUD_HIGH: SmoothRegion = { is: (t) => t === 'mud' || (t !== null && WATER_GROUND.has(t)), look: (k, tx, ty) => `tile-mud-wet-${(k + tx + ty * 3) % 2}`, rim: '#d9c08c' }
+const MUD_LOW: SmoothRegion = { is: (t) => t === 'mud', look: () => 'tile-mud', rim: '#6e5a40' }
+const mudRegion = (g: MapGfx): SmoothRegion => (g.tide === 'high' ? MUD_HIGH : MUD_LOW)
+/** 둘레 3×3에 진흙 칸이 있는가(갯벌 매끄럽게 하기를 진흙 둘레로만 좁힌다) */
+function nearMud(g: MapGfx, tx: number, ty: number): boolean {
+  if (!g.map.tidal) return false
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (tileAt(g.map, tx + dx, ty + dy) === 'mud') return true
+  return false
+}
+
+const SW = [0, 0, 0, 0]
+const SH = [0, 0, 0, 0]
+/** 월드 px (x, y)의 영역 정도(0~1): 칸 값(영역 1)을 3차 B-스플라인으로 이은 값. 0.5 선이 곧은 경계에서는 칸 변과 같다 */
+function regionValue(map: MapDef, is: (t: TileKind | null) => boolean, x: number, y: number): number {
+  const u = x / TILE - 0.5
+  const v = y / TILE - 0.5
+  const iu = Math.floor(u)
+  const iv = Math.floor(v)
+  bsplineW(u - iu, SW)
+  bsplineW(v - iv, SH)
+  let s = 0
+  for (let b = 0; b < 4; b++) {
+    const ty = Math.min(map.h - 1, Math.max(0, iv - 1 + b))
+    let r = 0
+    for (let a = 0; a < 4; a++) {
+      const tx = Math.min(map.w - 1, Math.max(0, iu - 1 + a))
+      if (is(tileAt(map, tx, ty))) r += SW[a]
+    }
+    s += SH[b] * r
+  }
+  return s
+}
+function bsplineW(t: number, out: number[]): void {
+  const t2 = t * t
+  const t3 = t2 * t
+  const u = 1 - t
+  out[0] = (u * u * u) / 6
+  out[1] = (3 * t3 - 6 * t2 + 4) / 6
+  out[2] = (-3 * t3 + 3 * t2 + 3 * t + 1) / 6
+  out[3] = t3 / 6
+}
+
+/**
+ * 칸 단위로 각진 영역(얼음판·수렁)의 경계를 물가처럼 매끄럽게: 둘레 3×3에 다른 칸이 있을 때만,
+ * 칸 픽셀마다 영역 정도 ≥ 0.5면 영역 그림, 아니면 바깥(가장 가까운 바깥 이웃 칸의 바탕) 그림. 영역 쪽 가장자리 1px에 선, 위 가장자리 안쪽에 빛.
+ * 그림만(걷기·낚시 판정은 칸 그대로). 덧그렸으면 true.
+ */
+function smoothRegion(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: number, k: number, rg: SmoothRegion): boolean {
+  const selfIn = rg.is(tileAt(g.map, tx, ty))
+  let mixed = false
+  for (let dy = -1; dy <= 1 && !mixed; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const t = tileAt(g.map, tx + dx, ty + dy)
+    if (t !== null && rg.is(t) !== selfIn) { mixed = true; break }
+  }
+  if (!mixed) return false
+  const x0 = tx * TILE
+  const y0 = ty * TILE
+  const inside = (x: number, y: number) => regionValue(g.map, rg.is, x + 0.5, y + 0.5) >= 0.5
+  // 영역 칸의 바깥 픽셀: 픽셀 쪽(가로·세로·대각)의 바깥 이웃 칸 바탕
+  const outLook = (i: number, j: number): string | null => {
+    const sx = i < TILE / 2 ? -1 : 1
+    const sy = j < TILE / 2 ? -1 : 1
+    const horizFirst = Math.abs(i + 0.5 - TILE / 2) >= Math.abs(j + 0.5 - TILE / 2)
+    const order: [number, number][] = horizFirst ? [[sx, 0], [0, sy], [sx, sy]] : [[0, sy], [sx, 0], [sx, sy]]
+    for (const [dx, dy] of order) {
+      const t = tileAt(g.map, tx + dx, ty + dy)
+      if (t !== null && !rg.is(t)) return baseLook(g, tx + dx, ty + dy, k)
+    }
+    return null
+  }
+  const inLook = rg.look(k, tx, ty)
+  for (let j = 0; j < TILE; j++) {
+    for (let i = 0; i < TILE; i++) {
+      const wx = x0 + i
+      const wy = y0 + j
+      const inn = inside(wx, wy)
+      let c: string | null = null
+      if (inn) {
+        if (rg.rim && (!inside(wx, wy - 1) || !inside(wx, wy + 1) || !inside(wx - 1, wy) || !inside(wx + 1, wy))) c = rg.rim
+        else if (rg.shine && !inside(wx, wy - 2)) c = rg.shine
+        else if (!selfIn) c = spriteColor(inLook, i, j)
+      } else if (selfIn) c = outLook(i, j) && spriteColor(outLook(i, j)!, i, j)
+      if (c) rect(ctx, wx, wy, 1, 1, c)
+    }
+  }
+  return true
+}
+
 /** 울타리: 위·아래로만 이어지면 세로 난간, 아니면 가로 난간(옆에 울타리가 없는 쪽 난간은 기둥에서 끊는다) */
 function drawFence(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: number): void {
   const fence = (dx: number, dy: number) => tileAt(g.map, tx + dx, ty + dy) === 'fence'
@@ -689,13 +795,16 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     // 밀물이면 얕은 흙탕물(두 장, 물결 박자 그대로)과 물가 거품, 썰물이면 진흙
     if (g.tide === 'high') {
       drawSprite(ctx, `tile-mud-wet-${(k + tx + ty * 3) % 2}`, x, y, 1)
-      drawShoreEdges(ctx, g, tx, ty, k)
-    } else drawSprite(ctx, 'tile-mud', x, y, 1)
+      if (!smoothRegion(ctx, g, tx, ty, k, MUD_HIGH)) drawShoreEdges(ctx, g, tx, ty, k)
+    } else {
+      drawSprite(ctx, 'tile-mud', x, y, 1)
+      smoothRegion(ctx, g, tx, ty, k, MUD_LOW)
+    }
     return
   }
   if (kind === 'ice') {
     drawSprite(ctx, 'tile-ice', x, y, 1)
-    drawIceRim(ctx, g, tx, ty)
+    if (!smoothRegion(ctx, g, tx, ty, k, ICE_REGION)) drawIceRim(ctx, g, tx, ty)
     return
   }
   // 집 안(배경 그림이 없는 실내): 나무 바닥·벽. 내 집은 칸 자리마다 벽 윗면·위 벽·문·그늘 타일을 겹친다(homeTiles.ts)
@@ -736,15 +845,19 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     const bands = shoreBands(g.field, tx, ty)
     if (bands) drawShorePixels(ctx, g, tx, ty, k, bands)
     else {
-      drawShoreEdges(ctx, g, tx, ty, k)
+      // 진흙 둘레는 아래 smoothRegion이 매끄러운 경계를 그린다(칸 변 직선 거품을 겹치지 않게)
+      if (!nearMud(g, tx, ty)) drawShoreEdges(ctx, g, tx, ty, k)
       drawSnowEdges(ctx, g, tx, ty)
-      if (kind === 'bog') drawBogRim(ctx, g, tx, ty)
+      if (kind === 'bog' && !smoothRegion(ctx, g, tx, ty, k, BOG_REGION)) drawBogRim(ctx, g, tx, ty)
       if (kind === 'marsh') drawSedgeFringe(ctx, g, tx, ty)
     }
     if (kind === 'water' || kind === 'deep') drawHullWater(ctx, g, tx, ty)
+    if (kind === 'marsh') smoothRegion(ctx, g, tx, ty, k, BOG_REGION)
+    if (nearMud(g, tx, ty)) smoothRegion(ctx, g, tx, ty, k, mudRegion(g))
   } else if (ground === 'snow') {
     // 칸 몇 곳(칸마다 고정)은 바람에 쌓인 눈더미 결
     drawSprite(ctx, hash(tx, ty) % 6 === 0 ? 'tile-snow-drift' : 'tile-snow', x, y, 1)
+    smoothRegion(ctx, g, tx, ty, k, ICE_REGION)
   } else if (ground === 'cave') {
     if (g.map.id === 'mine') {
       drawSprite(ctx, mineFloorSprite(tx, ty), x, y, 1)
@@ -755,6 +868,7 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     drawSprite(ctx, 'tile-sand', x, y, 1)
     drawGrassFringe(ctx, g, tx, ty)
     drawSandInnerCorners(ctx, g, tx, ty)
+    if (nearMud(g, tx, ty)) smoothRegion(ctx, g, tx, ty, k, mudRegion(g))
   } else {
     drawSprite(ctx, hash(tx, ty) % 4 === 0 ? 'tile-grass-alt' : 'tile-grass', x, y, 1)
     drawGrassCorners(ctx, g, tx, ty)
