@@ -53,6 +53,19 @@ describe('stickman Game', () => {
     expect(screen.getByText('나나 차례예요')).toBeTruthy()
   })
 
+  test('이름을 정하면 다음 행동에 실려 간다', () => {
+    localStorage.clear()
+    const p = props(base())
+    render(<Game {...p} />)
+    fireEvent.click(screen.getByRole('button', { name: '내 막대 인간 이름 정하기' }))
+    fireEvent.change(screen.getByLabelText('1번 이름'), { target: { value: '  번개  ' } })
+    fireEvent.click(screen.getByRole('button', { name: '저장' }))
+    fireEvent.click(screen.getByRole('button', { name: '이동 끝' }))
+    fireEvent.click(screen.getByRole('button', { name: /가만히/ }))
+    expect(p.onAction).toHaveBeenCalledWith({ walk: [], weapon: 'stay', names: ['번개', '', ''] })
+    expect(JSON.parse(localStorage.getItem('stickman-battle-names') ?? '[]')[0]).toBe('번개')
+  })
+
   test('aimVector는 정수이고 방향을 따른다', () => {
     expect(aimVector(1, 0)).toEqual([1000, -0])
     expect(aimVector(-1, 0)[0]).toBe(-1000)

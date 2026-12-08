@@ -55,6 +55,8 @@ export type TurnAction = {
   aim?: [number, number]
   /** 수류탄 힘 1~100 */
   power?: number
+  /** 내 막대 인간 이름(팀 인원만큼). 보내면 그 뒤로 이 이름으로 보인다 */
+  names?: string[]
 }
 
 export type SimEvent =
@@ -133,8 +135,10 @@ export class TurnSim {
   readonly bodies: Body[]
   grenade: Grenade | null = null
   phase: 'walk' | 'settle' | 'done' = 'walk'
-  /** 남은 걷기 예산 */
+  /** 남은 걷기 예산 = WALK_BUDGET - |지금 x - 출발 x|. 되돌아오면 다시 찬다 */
   budget = WALK_BUDGET
+  /** 걷는 사람의 출발 x */
+  readonly startX: number
   /** 기록한 걷기 걸음 수(쉬는 걸음 제외) */
   walkSteps = 0
   steps = 0
@@ -147,6 +151,7 @@ export class TurnSim {
     this.seat = seat
     this.idx = idx
     this.units = cloneUnits(units)
+    this.startX = this.units[seat][idx].x
     this.bodies = []
     for (let s = 0; s < this.units.length; s++) {
       for (let i = 0; i < this.units[s].length; i++) {
@@ -164,9 +169,18 @@ export class TurnSim {
   idle(bits: number): boolean {
     const a = this.actor
     if (a.dead) return true
-    if (bits !== 0 && this.budget > 0) return false
     if (bits & KEY_J) return false
+    if (this.canMove(bits)) return false
     return a.vx === 0 && a.vy === 0 && grounded(this.map, a.u.x, a.u.y)
+  }
+
+  /** 이 키로 좌우로 움직일 수 있는가(예산이 남았거나 출발 x 쪽으로 돌아가는 길) */
+  private canMove(bits: number): boolean {
+    const dir = (bits & KEY_R ? 1 : 0) - (bits & KEY_L ? 1 : 0)
+    if (dir === 0) return false
+    if (this.budget > 0) return true
+    const off = this.actor.u.x - this.startX
+    return off * dir < 0
   }
 
   /** 걷기 단계 한 걸음. 쉬는 걸음이면 아무것도 하지 않고 false */
@@ -178,19 +192,26 @@ export class TurnSim {
     const onGround = a.vy >= 0 && grounded(map, a.u.x, a.u.y)
     if (onGround) {
       const dir = (bits & KEY_R ? 1 : 0) - (bits & KEY_L ? 1 : 0)
-      a.vx = dir !== 0 && this.budget > 0 ? dir * WALK_SPEED : 0
+      a.vx = this.canMove(bits) ? dir * WALK_SPEED : 0
       if (dir !== 0) a.u.f = dir > 0 ? 1 : -1
       if (bits & KEY_J) a.vy = -JUMP_SPEED
+    } else if (this.canMove(bits)) {
+      // 공중에서도 누른 쪽으로 움직인다(벽에 막혔다가 넘어설 수 있게)
+      const dir = bits & KEY_R ? 1 : -1
+      a.vx = dir * WALK_SPEED
+      a.u.f = dir
     }
     a.vy = clampV(a.vy + GRAVITY * DT)
     let dx = a.vx * DT
-    if (dx > this.budget) dx = this.budget
-    if (dx < -this.budget) dx = -this.budget
+    // 출발 x에서 WALK_BUDGET보다 멀어지지 않게 자른다(공중 이동도 같다)
+    const lo = this.startX - WALK_BUDGET
+    const hi = this.startX + WALK_BUDGET
+    if (a.u.x + dx > hi) dx = Math.max(0, hi - a.u.x)
+    if (a.u.x + dx < lo) dx = Math.min(0, lo - a.u.x)
     const box: Box = { x: a.u.x, y: a.u.y, hw: UNIT_HW, h: UNIT_H }
     if (moveX(map, box, dx)) a.vx = 0
-    this.budget -= Math.abs(box.x - a.u.x)
-    if (this.budget < 0) this.budget = 0
-    if (this.budget === 0) a.vx = 0
+    this.budget = Math.max(0, WALK_BUDGET - Math.abs(box.x - this.startX))
+    if (dx === 0) a.vx = 0
     const vyBefore = a.vy
     const hy = moveY(map, box, a.vy * DT)
     a.u.x = box.x

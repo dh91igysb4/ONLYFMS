@@ -34,12 +34,27 @@ describe('maps', () => {
 
 describe('walk', () => {
   test('걷기 예산을 넘지 못한다', () => {
-    const sim = new TurnSim(flat, [[u(100)], [u(1500)]], 0, 0)
+    const sim = new TurnSim(flat, [[u(400)], [u(1500)]], 0, 0)
     for (let k = 0; k < 600; k++) sim.stepWalk(KEY_R)
-    expect(sim.units[0][0].x).toBeCloseTo(100 + WALK_BUDGET, 6)
+    expect(sim.units[0][0].x).toBeCloseTo(400 + WALK_BUDGET, 6)
     expect(sim.budget).toBe(0)
-    // 예산이 다 되면 좌우만 누른 걸음은 쉬는 걸음이다
+    // 예산이 다 되면 바깥쪽으로 누른 걸음은 쉬는 걸음이다
     expect(sim.stepWalk(KEY_R)).toBe(false)
+    // 출발 쪽으로 돌아오면 게이지가 다시 찬다
+    for (let k = 0; k < 600; k++) sim.stepWalk(KEY_L)
+    expect(sim.units[0][0].x).toBeCloseTo(400 - WALK_BUDGET, 6)
+    for (let k = 0; k < 55; k++) sim.stepWalk(KEY_R)
+    expect(sim.budget).toBeCloseTo(110, 6)
+  })
+
+  test('공중에서도 누른 쪽으로 움직여 벽을 넘는다', () => {
+    const m: MapDef = { ...flat, rects: [...flat.rects, { x: 120, y: 645, w: 60, h: 55 }] }
+    const sim = new TurnSim(m, [[u(100)], [u(1500)]], 0, 0)
+    for (let k = 0; k < 10; k++) sim.stepWalk(KEY_R)
+    sim.stepWalk(KEY_R | KEY_J)
+    for (let k = 0; k < 40; k++) sim.stepWalk(KEY_R)
+    sim.finishWalk()
+    expect(sim.units[0][0].y).toBe(645)
   })
 
   test('쉬는 걸음은 아무것도 바꾸지 않는다', () => {

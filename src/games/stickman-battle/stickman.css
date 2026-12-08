@@ -16,3 +16,4 @@
   .stickman-key { display: none; }
   .stickman-row .btn { min-width: 0; padding-left: 4px; padding-right: 4px; font-size: 14px; }
 }
+.stickman-names { display: flex; flex-direction: column; gap: 6px; }

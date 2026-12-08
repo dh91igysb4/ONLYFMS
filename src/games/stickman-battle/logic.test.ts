@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { actorOf, checkAction, logic, TURN_CAP, type SState } from './logic.ts'
+import { actorOf, checkAction, cleanName, logic, TURN_CAP, unitName, type SState } from './logic.ts'
 import { manifest } from './manifest.ts'
 import { KEY_R, type TurnAction, type Unit } from './physics.ts'
 
@@ -104,6 +104,36 @@ describe('apply', () => {
     if ('error' in r) throw new Error(r.error)
     expect(r.state.units).toEqual(s.units)
     expect(logic.turnNo(r.state)).toBe(1)
+  })
+})
+
+describe('names', () => {
+  test('행동에 실은 이름이 내 팀에만 붙는다', () => {
+    const s = start()
+    const r = logic.apply(s, 0, { ...stay, names: ['철수', '영희', ''] }, rng(0))
+    if ('error' in r) throw new Error(r.error)
+    expect(r.state.names).toEqual([['철수', '영희', ''], []])
+    expect(unitName(r.state, 0, 0)).toBe('철수')
+    expect(unitName(r.state, 0, 2)).toBe('3번')
+    expect(unitName(r.state, 1, 0)).toBe('1번')
+    const r2 = logic.apply(r.state, 1, { ...stay, names: ['A'] }, rng(0))
+    if ('error' in r2) throw new Error(r2.error)
+    expect(r2.state.names).toEqual([['철수', '영희', ''], ['A', '', '']])
+  })
+
+  test('잘못된 이름은 거절', () => {
+    const s = start()
+    for (const names of [['아주아주아주긴이름입니다'], [' 앞공백'], ['a\u0001'], [1], 'x', ['', '', '', '', '', '']]) {
+      expect(logic.apply(s, 0, { ...stay, names } as unknown as TurnAction, rng(0))).toHaveProperty('error', 'invalid_names')
+    }
+    expect(cleanName('  a\u0001  b ')).toBe('a b')
+  })
+
+  test('v1 상태(이름 없음)도 읽는다', () => {
+    const s = start()
+    delete s.names
+    expect(unitName(s, 1, 1)).toBe('2번')
+    expect(logic.apply(s, 0, stay, rng(0))).toHaveProperty('state')
   })
 })
 

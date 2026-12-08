@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { DuelGameProps } from '../ui.ts'
-import { actorOf, HP_MAX, type SState } from './logic.ts'
+import { actorOf, cleanName, HP_MAX, NAME_MAX, unitName, type SState } from './logic.ts'
 import { getMap, WORLD_H, WORLD_W, type MapDef } from './maps.ts'
 import {
   HAND_Y, KEY_J, KEY_L, KEY_R, TurnSim, UNIT_H, WALK_BUDGET, WALK_STEPS_MAX,
@@ -32,6 +32,31 @@ const THEME: Record<MapDef['theme'], { sky: [string, string]; ground: string; to
 }
 const WATER = '#2f6fb3'
 const WATER_TOP = '#5c97d1'
+
+/** 내 막대 인간 이름을 이 기기에 저장해 둔다(다음 대국에도 쓴다) */
+const NAMES_KEY = 'stickman-battle-names'
+
+function loadNames(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(NAMES_KEY) ?? '[]')
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string').map(cleanName).slice(0, 5) : []
+  } catch {
+    return []
+  }
+}
+
+function saveNames(names: string[]) {
+  try {
+    localStorage.setItem(NAMES_KEY, JSON.stringify(names))
+  } catch {
+    // 저장하지 못해도 이번 대국에는 보낸다
+  }
+}
+
+/** 보낼 이름: 팀 인원만큼, 정리한 값 */
+export function namesFor(saved: string[], team: number): string[] {
+  return Array.from({ length: team }, (_, i) => cleanName(saved[i] ?? ''))
+}
 
 type Fx = { kind: 'boom' | 'shot' | 'splash' | 'dmg'; x: number; y: number; x1?: number; y1?: number; t: number; text?: string }
 
@@ -75,6 +100,16 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
   const powerRef = useRef<{ start: number } | null>(null)
   const [hud, setHud] = useState({ budget: WALK_BUDGET, steps: 0 })
   const [whole, setWhole] = useState(false)
+  const [savedNames, setSavedNames] = useState<string[]>(loadNames)
+  const savedNamesRef = useRef(savedNames)
+  savedNamesRef.current = savedNames
+  const [editing, setEditing] = useState<{ seat: 0 | 1; names: string[] } | null>(null)
+  /** 이번 화면에서 정한 이름(좌석별). 다음 행동에 실어 보내고 비운다 */
+  const pendingNamesRef = useRef<(string[] | null)[]>([null, null])
+  /** 같은 화면 대전이면 mySeat가 두 좌석을 오간다. 그때는 이 기기에 저장한 이름을 자동으로 쓰지 않는다 */
+  const seatsSeenRef = useRef(new Set<number>())
+  if (mySeat !== null) seatsSeenRef.current.add(mySeat)
+  const shared = seatsSeenRef.current.size > 1
 
   const simRef = useRef<TurnSim | null>(null)
   const recRef = useRef<[number, number][]>([])
@@ -162,6 +197,17 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     const action: TurnAction = { walk: recRef.current.map(([b, n]) => [b, n] as [number, number]), weapon: w }
     if (w !== 'stay') action.aim = aim
     if (w === 'grenade') action.power = Math.max(1, Math.min(100, Math.round(pw ?? 1)))
+    // 정한 이름(같은 화면이 아니면 이 기기에 저장한 이름)이 지금 보이는 이름과 다르면 함께 보낸다
+    const cur = viewRef.current
+    const team = cur.units[cur.turn].length
+    const pending = pendingNamesRef.current[cur.turn]
+    const source = pending ?? (seatsSeenRef.current.size > 1 ? null : savedNamesRef.current)
+    if (source) {
+      const want = namesFor(source, team)
+      const have = namesFor(cur.names?.[cur.turn] ?? [], team)
+      if (want.some((n, i) => n !== have[i])) action.names = want
+    }
+    pendingNamesRef.current[cur.turn] = null
     localMovesRef.current = viewRef.current.moves + 1
     sim.fire(action)
     powerRef.current = null
@@ -411,11 +457,11 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
         const isActive = !finished && active.seat === s && active.i === i
         const aiming = isActive && modeRef.current === 'aim'
         drawStick(ctx, aiming ? { ...u, f: faceRef.current } : u, TEAM[s], aiming ? null : u.x)
-        // 이름표: 번호 + 체력
+        // 이름표: 이름 + 체력
         ctx.font = 'bold 13px sans-serif'
         ctx.textAlign = 'center'
         ctx.fillStyle = INK
-        ctx.fillText(`${i + 1}`, u.x, u.y - UNIT_H - 20)
+        ctx.fillText(pendingNamesRef.current[s]?.[i] || unitName(cur, s as 0 | 1, i), u.x, u.y - UNIT_H - 20)
         ctx.fillStyle = TEAM[s]
         ctx.fillRect(u.x - 12, u.y - UNIT_H - 16, (24 * u.hp) / HP_MAX, 3)
         if (isActive && (modeRef.current === 'idle' || modeRef.current === 'walk' || modeRef.current === 'weapon')) {
@@ -548,7 +594,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
   let hint = ''
   if (finished) hint = ''
   else if (!myTurn) hint = mode === 'replay' ? `${names[v.turn === 0 ? 1 : 0]}의 행동` : `${names[v.turn]} 차례예요`
-  else if (mode === 'walk') hint = `${actorIdx + 1}번 차례: ◀ ▶로 걷고 점프, 다 걸었으면 「이동 끝」`
+  else if (mode === 'walk') hint = `${unitName(v, v.turn, actorIdx)} 차례: ◀ ▶로 걷고 점프, 다 걸었으면 「이동 끝」`
   else if (mode === 'weapon') hint = '무기를 고르세요'
   else if (mode === 'aim') {
     hint = weapon === 'grenade'
@@ -647,6 +693,55 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
           <button type="button" className="btn btn-ghost" onClick={beginWalk}>다시 걷기</button>
         )}
         {error && <p className="form-error" role="alert">{error}</p>}
+        {mySeat !== null && !finished && editing === null && (
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              const seat = myTurn ? v.turn : mySeat
+              const team = v.units[seat].length
+              const from = pendingNamesRef.current[seat] ?? (v.names?.[seat]?.some((n) => n) ? v.names[seat] : shared ? [] : savedNames)
+              setEditing({ seat, names: namesFor(from, team) })
+            }}
+          >
+            내 막대 인간 이름 정하기
+          </button>
+        )}
+        {editing !== null && (
+          <form
+            className="stickman-names"
+            aria-label="내 막대 인간 이름"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const cleaned = editing.names.map(cleanName)
+              pendingNamesRef.current[editing.seat] = cleaned
+              if (!shared) {
+                // 팀 인원보다 많이 저장해 둔 이름은 남긴다(다음 대국 인원이 더 많을 수 있다)
+                const merged = [...cleaned, ...savedNames.slice(cleaned.length)]
+                saveNames(merged)
+                setSavedNames(merged)
+              }
+              setEditing(null)
+            }}
+          >
+            {editing.names.map((n, i) => (
+              <input
+                key={i}
+                className="input"
+                aria-label={`${i + 1}번 이름`}
+                placeholder={`${i + 1}번`}
+                maxLength={NAME_MAX * 2}
+                value={n}
+                onChange={(e) => setEditing({ ...editing, names: editing.names.map((x, k) => (k === i ? e.target.value : x)) })}
+              />
+            ))}
+            <div className="stickman-row">
+              <button type="submit" className="btn btn-primary">저장</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>취소</button>
+            </div>
+            <p className="muted stickman-hint">이름은 {NAME_MAX}글자까지예요. 다음 행동을 보낼 때 상대에게도 보여요.</p>
+          </form>
+        )}
       </div>
       {footer && <div className="stack">{footer}</div>}
     </div>
