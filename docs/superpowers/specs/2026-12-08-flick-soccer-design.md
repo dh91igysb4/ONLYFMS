@@ -46,13 +46,12 @@
   - 시간 초과면 `timeoutAction`이 기본 진형 `2-1-1`을 넣는다. 고르는 행동은 슛 수에 들지 않고 `turnNo`만 올린다.
   - 진형은 대국 내내 그대로이고 득점 뒤 다시 배치할 때도 고른 진형으로 선다.
 - 배치: 각자 고른 진형. 공은 가운데 점.
-- 차례: 첫 킥오프 좌석은 `init`의 rng로 정한다(진형 고르는 순서와 무관). 그 뒤 한 번씩 번갈아 쏜다. 득점이 나면 양쪽 원판과 공을 처음 배치로 되돌리고 **실점한 쪽**이 쏜다(2026-12-08 사용자 결정). 자책골이면 쏜 사람이 실점한 쪽이라 한 번 더 쏜다. 그래서 두 사람의 슛 수가 어긋날 수 있다: 쏠 차례인 쪽이 슛 수 제한을 다 썼으면 차례는 남은 쪽으로 넘어가고(남은 쪽이 연달아 쏜다), 둘 다 다 쓰면 끝난다.
+- 차례: 첫 킥오프 좌석은 `init`의 rng로 정한다(진형 고르는 순서와 무관). 그 뒤 한 번씩 번갈아 쏜다. 득점이 나면 양쪽 원판과 공을 처음 배치로 되돌리고 **실점한 쪽**이 쏜다(2026-12-08 사용자 결정). 자책골이면 쏜 사람이 실점한 쪽이라 한 번 더 쏜다.
 - 슛: 행동 `{ piece: 0..4, dx, dy }`. dx·dy는 정수(u), 당긴 벡터 길이는 1 이상 `PULL_MAX`(160u) 이하. 원판은 당긴 반대 방향으로 속도 `|d| × K`(최고 `VMAX` 1400u/s)를 받는다. 범위를 넘으면 error(상태 그대로).
-- 쉬기: 행동 `{ pass: true }`. 시간 초과 때 `timeoutAction`이 넣는다(난수 없음). 쉬기도 슛 한 번으로 센다(`shots` +1, 시간 끌기로 슛 수를 아끼지 못하게). 화면에도 "넘기기" 버튼은 두지 않는다(시간 초과 전용). 연속 2회 초과 패는 플랫폼 규칙 그대로.
+- 쉬기: 행동 `{ pass: true }`. 시간 초과 때 `timeoutAction`이 넣는다(난수 없음). 쉬기도 안전 상한의 슛 수에 든다. 화면에도 "넘기기" 버튼은 두지 않는다(시간 초과 전용). 연속 2회 초과 패는 플랫폼 규칙 그대로.
 - 득점: 공의 중심이 골라인을 넘어 골문 상자 안에 들어가면 그 즉시 득점 처리하고 그 슛의 시뮬레이션을 끝낸다. 자책골도 상대 득점. 원판이 골문 상자에 들어가는 건 막지 않는다(벽은 골문 뒤·옆 그물까지).
-- 끝: manifest 옵션 `end`
-  - `goals3`(기본): 3골 먼저. 안전 상한으로 각자 30번 쏘면 끝나고 점수 비교(같으면 무승부).
-  - `shots12`: 각자 12번 쏜 뒤 점수 비교, 무승부 허용.
+- 끝(2026-12-08 사용자 결정): 모드는 "n골 먼저" 하나뿐이고 n을 고른다. manifest 옵션 `goals`: 1·2·3·5, 기본 3. 한쪽이 n골이 되는 순간 끝나고 그쪽이 이긴다.
+  - 안전 상한: 대국이 끝나지 않는 경우를 막으려고 슛(쉬기 포함)이 합쳐 120번이 되면 끝내고 점수를 비교한다(같으면 무승부). 정상 대국에서는 닿지 않는 값이다.
   - `result()`는 `scores: [좌석0 골, 좌석1 골]`, 무승부면 `winner: null`.
 - `turnNo` = 지금까지 처리한 행동 수(쉬기 포함). `toMove`는 상태의 `turn` 좌석.
 - `turnSeconds` 선택지: 15·30·45초, 기본 30초.
@@ -68,7 +67,7 @@
 
 ## 6. 상태·화면 값
 
-- 상태: `{ v: 버전, end, phase: 'pick'|'play', formation: [id|null, id|null], kickoff: 0|1, pos: [[x,y]×5]×2, ball: [x,y], score: [n,n], shots: [n,n], turn: 0|1, moves: n, last: Last | null }`.
+- 상태: `{ v: 버전, goals: n, phase: 'pick'|'play', formation: [id|null, id|null], kickoff: 0|1, pos: [[x,y]×5]×2, ball: [x,y], score: [n,n], shots: n(합계), turn: 0|1, moves: n, last: Last | null }`.
 - `last`: 직전 행동 `{ seat, piece, dx, dy, from: {pos, ball}, goal: 0|1|null }` 또는 쉬기. 상대 화면은 `from`에서 같은 시뮬레이션을 돌려 애니메이션하고, 끝나면 `pos`·`ball`로 맞춘다(같아야 정상, 다르면 조용히 서버 값으로 맞춘다).
 - `view`는 상태 그대로(관전자 포함)이되, `phase: 'pick'` 동안만 보는 사람이 아닌 좌석의 `formation`을 가린다(관전자에게는 둘 다 가림).
 
@@ -79,7 +78,7 @@
 - 조작: 내 차례에 내 원판 근처(반지름의 1.6배 안)를 누르고 끌면 당긴 벡터·방향 선·힘 원을 그리고, 놓으면 `onAction`. 당긴 길이가 작으면(10u 미만) 취소. 쏠 수 있는 원판은 테두리 강조.
 - 애니메이션: 같은 물리로 120Hz 걸음, 화면은 requestAnimationFrame. 내 슛도 서버 응답을 기다리지 않고 바로 돌리고, 응답이 오면 자리를 맞춘다.
 - 진형 고르기 화면: 작은 경기장 그림 4장(원판 자리 미리보기)에서 하나를 누르고 확인. 상대가 고르는 동안은 "상대가 진형을 고르는 중" 안내.
-- 득점 알림, 점수·남은 슛 수는 위 머리줄. 플랫폼 `header`·`footer`를 앞뒤에 그린다.
+- 득점 알림, 점수와 목표 골 수는 위 머리줄. 플랫폼 `header`·`footer`를 앞뒤에 그린다.
 - 그림: 우리 팀 색 원판(좌석마다 두 가지 색) + 흰 등번호, 공은 단순한 흑백 공. 국기·실제 팀 상징 없음.
 
 ## 8. 빌더에게 남기는 것
@@ -89,10 +88,10 @@
 
 ## 9. 구현·등록
 
-- `src/games/flick-soccer/`: `manifest.ts`(`category: 'duel'`, `topic: 'football'`, modes 모두 false, `options: [end]`, `duel: { turnSeconds: {choices:[15,30,45], default:30}, sameScreen: true }`, `hidden: true`), `physics.ts`, `formations.ts`, `logic.ts`, `logic.test.ts`, `physics.test.ts`, `Game.tsx`, `Game.test.tsx`, CSS.
+- `src/games/flick-soccer/`: `manifest.ts`(`category: 'duel'`, `topic: 'football'`, modes 모두 false, `options: [goals]`, `duel: { turnSeconds: {choices:[15,30,45], default:30}, sameScreen: true }`, `hidden: true`), `physics.ts`, `formations.ts`, `logic.ts`, `logic.test.ts`, `physics.test.ts`, `Game.tsx`, `Game.test.tsx`, CSS.
 - 등록: `src/games/index.ts` `duels`, `src/games/ui.ts` `getDuelComponent`.
 - 마이그레이션(`npx supabase@2 migration new flick_soccer`): `game_modes` (false,false,false) + `hidden_games`. 공개는 관리자 확인 뒤 새 마이그레이션.
-- 시험: 결정성 고정 스냅숏(정해진 슛 열 → 정확한 좌표), 터널링 없음(VMAX로 공·원판·벽), 항상 2,400걸음 안에 끝남, 득점·자책골·리셋·실점 쪽 킥오프, 끝 규칙 두 가지와 30번 상한, 잘못된 행동 거절, 쉬기, 진형 고르기(순서·가림·시간 초과 기본값·고르는 단계에 슛 거절·모든 진형이 겹치지 않고 자기 진영 안), `registry.test.ts`.
+- 시험: 결정성 고정 스냅숏(정해진 슛 열 → 정확한 좌표), 터널링 없음(VMAX로 공·원판·벽), 항상 2,400걸음 안에 끝남, 득점·자책골·리셋·실점 쪽 킥오프, n골 끝 규칙(옵션 값마다)과 120번 상한, 잘못된 행동 거절, 쉬기, 진형 고르기(순서·가림·시간 초과 기본값·고르는 단계에 슛 거절·모든 진형이 겹치지 않고 자기 진영 안), `registry.test.ts`.
 - 배포(사용자 맥): 마이그레이션 push → `duel` 함수 재배포(`npx supabase@2 functions deploy duel --no-verify-jwt`) → Vercel. 물리 수치를 바꾸면 `logic.version`을 올린다(진행 중 대국은 플랫폼이 무효 처리하고 판돈을 돌려준다, 409 `version_changed`).
 
 ## 10. 아직 사용자가 정할 것
