@@ -9,7 +9,7 @@ import { LIGHTHOUSE_STAGES, PLINTH_TOP } from './lighthouseArt.ts'
 import { HALL2_GALLERY_RIGHT, HALL2_PEDESTALS, HALL2_THEME_FLOOR, HALL2_WINGS } from './maps/hall2.ts'
 import type { FacilityId } from './facility.ts'
 import { OBJ_HP, type ObjKind } from './mine/data.ts'
-import { animalPos, animalSprite, cropSprite, type FarmMachine, type FarmScene } from './farmArt.ts'
+import { animalPos, animalSprite, cropSprite, facilitySprite, soilSprite, type FarmMachine, type FarmScene } from './farmArt.ts'
 import { THEME_LOOK, themeLook, type Gallery, type ThemeId } from './gallery.ts'
 import { effectiveBarSize, surgePhase, type Bar, type BarParams } from './minigame.ts'
 import { STATIC_DYNAMIC, TILE, propAt, tileAt, type Facing, type MapDef, type MapDynamic, type MapProp, type NodeKind, type Opened, type Rect, type TileKind, type Vec } from './map.ts'
@@ -2041,11 +2041,17 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   }
   // 마을 등대(터 3×3칸 아래 끝이 기준선)와 후원자 동상(받침대 칸 아래 끝이 기준선). 캐릭터는 두 곳에 설 수 없다
   if (s.map.id === 'village') pushVault(ctx, s, tall, tx0, ty0, tx1, ty1)
-  // 농장의 서 있는 물건(표지판·건물·창고): 그림 아래 끝이 기준선
+  // 농장의 서 있는 물건(표지판·건물·창고·우리 앞 울타리): 차지한 칸 아래 끝(+ z)이 기준선, 그림은 아래 끝을 맞추고 가로 가운데
   for (const p of s.farm?.props ?? []) {
     const sp = SPRITES[p.sprite]
-    if (!sp || !rectInView({ tx: p.tx, ty: p.ty, w: Math.ceil(sp.w / TILE), h: Math.ceil(sp.h / TILE) }, tx0, ty0, tx1, ty1)) continue
-    tall.push({ key: p.ty * TILE + sp.h, draw: () => drawSprite(ctx, p.sprite, p.tx * TILE, p.ty * TILE, 1) })
+    if (!sp) continue
+    const bottom = (p.ty + p.h) * TILE
+    const x = p.tx * TILE + Math.floor((p.w * TILE - sp.w) / 2)
+    const y = bottom - sp.h
+    const tl = Math.floor(x / TILE)
+    const tt = Math.floor(y / TILE)
+    if (!rectInView({ tx: tl, ty: tt, w: Math.ceil((x + sp.w) / TILE) - tl, h: p.ty + p.h - tt }, tx0, ty0, tx1, ty1)) continue
+    tall.push({ key: bottom + (p.z ?? 0), draw: () => drawSprite(ctx, p.sprite, x, y, 1) })
   }
   // 우리 안 가축: 우리 그림 바로 뒤(기준선 = 우리 아래 끝), 우리 안에서는 발이 아래인 마리가 앞
   for (const a of s.farm?.animals ?? []) {
@@ -2074,7 +2080,7 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   // 오늘 캘 수 있는 자원 칸: 위에 반짝이가 떠서 오르내린다(나무보다도 위)
   for (const n of s.readyNodes ?? []) drawNodeReady(ctx, n, t)
   // 농장 설비 상태: 다 된 것이 있으면 위에 말풍선, 도는 중이면 김이 오른다(나무·캐릭터보다 위)
-  for (const m of s.farm?.machines ?? []) if (rectInView({ tx: m.tx, ty: m.ty - 1, w: m.w, h: 2 }, tx0, ty0, tx1, ty1)) drawMachineState(ctx, m, t)
+  for (const m of s.farm?.machines ?? []) if (rectInView({ tx: m.tx, ty: m.ty - 2, w: m.w, h: m.h + 2 }, tx0, ty0, tx1, ty1)) drawMachineState(ctx, m, t)
 
   // 자랑으로 든 물고기는 나무보다도 위(누가 무엇을 들었는지 가려지지 않게). 모르는 어종은 그리지 않는다
   if (s.holding) drawHeld(ctx, s.holding, Math.round(s.player.pos.x), py, t)
@@ -2092,7 +2098,8 @@ const FARM_C = { stake: '#8b5a2b', stakeTop: '#3b2a1e', rope: '#efe0b0', steam: 
 /** 설비 위: done이면 "다 됨" 말풍선(오르내림), busy면 가운데에서 김 세 줄기가 차례로 오르며 옅어진다 */
 function drawMachineState(ctx: CanvasRenderingContext2D, m: FarmMachine, t: number): void {
   const cx = m.tx * TILE + (m.w * TILE) / 2
-  const top = m.ty * TILE
+  // 그림이 자리보다 높으면 그림 위 끝 기준(지붕 위)
+  const top = (m.ty + m.h) * TILE - (SPRITES[facilitySprite(m.id)]?.h ?? m.h * TILE)
   if (m.state === 'done') {
     drawSprite(ctx, 'farm-done', cx - 6, top - 12 - (Math.floor(t / 500) % 2), 1)
     return
@@ -2124,7 +2131,7 @@ function drawFarmGround(ctx: CanvasRenderingContext2D, f: FarmScene, tx0: number
   for (const r of f.footprints) if (rectInView(r, tx0, ty0, tx1, ty1)) drawFootprint(ctx, r)
   for (const r of f.soil) {
     if (!rectInView(r, tx0, ty0, tx1, ty1)) continue
-    for (let ty = r.ty; ty < r.ty + r.h; ty++) for (let tx = r.tx; tx < r.tx + r.w; tx++) drawSprite(ctx, 'farm-soil', tx * TILE, ty * TILE, 1)
+    for (let ty = r.ty; ty < r.ty + r.h; ty++) for (let tx = r.tx; tx < r.tx + r.w; tx++) drawSprite(ctx, soilSprite(tx - r.tx, r.w), tx * TILE, ty * TILE, 1)
   }
   for (const c of f.crops) {
     if (c.tx < tx0 || c.tx > tx1 || c.ty < ty0 || c.ty > ty1) continue

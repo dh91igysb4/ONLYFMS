@@ -1717,7 +1717,8 @@ describe('내 농장 장면 (개인 농장 §8)', () => {
     const ctx = new RecordingCtx()
     drawWorld(asCtx(ctx), { ...scene('idle', p, size), map: FARM_MAP, camera: cameraFor(FARM_MAP, p.pos, size), farm: farmScene(farm, 1) }, size)
     const names = ctx.sprites.map((s) => s.name)
-    expect(names.filter((n) => n === 'farm-soil')).toHaveLength(6)
+    expect(names.filter((n) => n.startsWith('farm-soil-'))).toHaveLength(6)
+    expect(names.filter((n) => n === 'farm-soil-l' || n === 'farm-soil-r')).toHaveLength(2)
     expect(names).toContain('crop-radish-3')
     expect(names).toContain('farm-sign')
     expect(names).not.toContain('farm-bin')
@@ -1738,6 +1739,10 @@ describe('내 농장 장면 (개인 농장 §8)', () => {
     const names = ctx.sprites.map((s) => s.name)
     expect(names).toContain('farm-coop')
     expect(names.filter((n) => n === 'animal-chicken')).toHaveLength(2)
+    // 우리 바닥·집 → 닭 → 앞 울타리 순서(앞 울타리가 닭 발치를 가린다)
+    const hens = names.flatMap((n, i) => (n === 'animal-chicken' ? [i] : []))
+    expect(names.indexOf('farm-coop')).toBeLessThan(Math.min(...hens))
+    expect(names.indexOf('farm-coop-front')).toBeGreaterThan(Math.max(...hens))
     expect(names).not.toContain('farm-barn')
     // 외양간 자리(안 지음)에는 줄 점선이 그 자리 안에 그려진다
     const barn = FARM_SITES.barn

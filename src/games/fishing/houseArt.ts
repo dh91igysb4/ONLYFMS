@@ -7,7 +7,7 @@
 // 앞 박공과 현관 지붕이 있는 판자벽 집 → 모임지붕·지붕창·2층·기둥 현관의 저택.
 // 집 안 타일(16×16): 바닥, 위 벽 두 줄(윗단 벽지+몰딩, 아랫단 벽지+징두리 판자+걸레받이), 옆·아래 벽 윗면과 모서리, 문 앞 깔개,
 // 위·왼쪽 벽 밑 바닥 그늘. 어느 칸에 어느 타일을 쓰는지는 homeTiles.ts가 정한다. 가구 10종(16×16)은 윗면·앞면이 보이는 입체 그림.
-import { paint, type Brush } from './farmArt.ts'
+import { paint, type Brush } from './brush.ts'
 
 type Art = { w: number; h: number; rows: string[]; palette: Record<string, string> }
 const art = (palette: Record<string, string>, rows: string[]): Art => ({ w: rows[0].length, h: rows.length, rows, palette })
@@ -38,7 +38,7 @@ const BASE: Record<string, string> = {
 type Pal = Record<string, string>
 
 /** 창: 바깥 테 k, 창틀 f, 유리 b와 빛 B, 십자 창살, 아래 창턱 */
-function window(b: Brush, x: number, y: number, w: number, h: number, opts: { shutters?: string; box?: boolean; cross?: boolean } = {}): void {
+export function window(b: Brush, x: number, y: number, w: number, h: number, opts: { shutters?: string; box?: boolean; cross?: boolean } = {}): void {
   b.fill(x, y, w, h, 'f').box(x, y, w, h, 'k')
   b.fill(x + 1, y + 1, w - 2, h - 2, 'b')
   b.dots([[x + 1, y + 1], [x + 2, y + 1], [x + 1, y + 2]], 'B')
@@ -59,7 +59,7 @@ function window(b: Brush, x: number, y: number, w: number, h: number, opts: { sh
 }
 
 /** 판자 문(x, y = 왼쪽 위, 테 포함): 세로 판자 줄, 손잡이, 문턱 */
-function door(b: Brush, x: number, y: number, w: number, h: number, opts: { arch?: boolean; window?: boolean } = {}): void {
+export function door(b: Brush, x: number, y: number, w: number, h: number, opts: { arch?: boolean; window?: boolean } = {}): void {
   b.fill(x, y, w, h, 'd').box(x, y, w, h + 1, 'k')
   for (let i = x + 3; i < x + w - 2; i += 3) b.fill(i, y + 1, 1, h - 1, 'D')
   if (opts.arch) b.dots([[x, y], [x + w - 1, y], [x + 1, y], [x + w - 2, y]], '_').dots([[x + 1, y + 1], [x + w - 2, y + 1]], 'k').fill(x + 2, y, w - 4, 1, 'k')
@@ -98,7 +98,7 @@ const SLOPE = 1.5
  * 지붕 면(용마루가 가로로 누운 지붕을 앞에서 본 모습): 용마루 (r0~r1열, top줄)에서 처마 (e0~e1열)까지 rh줄의 사다리꼴.
  * 기와 줄 q(step줄마다, 엇갈린 이음), 용마루 마감 t, 처마 판 t와 아래 테 k. hip이면 양옆 경사면(모임지붕)을 왼쪽 밝게·오른쪽 어둡게 칠한다
  */
-function roofFace(b: Brush, top: number, rh: number, r0: number, r1: number, e0: number, e1: number, opts: { step?: number; hip?: boolean } = {}): void {
+export function roofFace(b: Brush, top: number, rh: number, r0: number, r1: number, e0: number, e1: number, opts: { step?: number; hip?: boolean } = {}): void {
   const step = opts.step ?? 3
   for (let j = 0; j < rh; j++) {
     const f = j / (rh - 1)
@@ -126,7 +126,7 @@ function roofFace(b: Brush, top: number, rh: number, r0: number, r1: number, e0:
  * 박공 면(지붕 끝을 앞에서 본 삼각형): 꼭대기 (cx, top)에서 SLOPE로 벌어져 처마 반폭 halfEave까지. 바깥 band칸은 지붕 띠(왼쪽 r·오른쪽 R),
  * 그 안쪽은 벽(wall(y)가 주는 색)이라 지붕이 벽 밖으로 band칸 나온다. 띠 안쪽 첫 줄은 그늘 e(단계별 팔레트의 불투명한 벽 그늘 색). 마지막 줄(처마 줄) 번호를 돌려준다
  */
-function gableEnd(b: Brush, cx: number, top: number, halfEave: number, band: number, wall: (y: number) => string): number {
+export function gableEnd(b: Brush, cx: number, top: number, halfEave: number, band: number, wall: (y: number) => string): number {
   const n = Math.ceil(halfEave / SLOPE)
   for (let j = 0; j < n; j++) {
     const half = Math.min(halfEave, Math.floor((j + 1) * SLOPE))
@@ -150,7 +150,7 @@ function gableEnd(b: Brush, cx: number, top: number, halfEave: number, band: num
 }
 
 /** 지붕 뒤에서 솟은 굴뚝(지붕보다 먼저 그려 밑동이 지붕에 가린다): 벽돌 몸통, 돌 갓 */
-function stack(b: Brush, x: number, w: number, top: number, bottom: number): void {
+export function stack(b: Brush, x: number, w: number, top: number, bottom: number): void {
   b.fill(x, top + 2, w, bottom - top - 1, 'c')
   for (let y = top + 4; y <= bottom; y += 3) b.fill(x, y, w, 1, 'C')
   b.fill(x + w - 1, top + 2, 1, bottom - top - 1, 'C')
