@@ -7,6 +7,8 @@ import { replay, WALK_STEPS_MAX, type TurnAction, type Unit } from './physics.ts
 export const TURN_CAP = 80
 export const HP_MAX = 100
 export const TEAM_CHOICES = ['1', '2', '3', '4', '5']
+/** 막대 인간 이름 최대 글자 수 */
+export const NAME_MAX = 8
 
 export type Last = { seat: Seat; unit: number; action: TurnAction; from: Unit[][] }
 
@@ -19,6 +21,8 @@ export type SState = {
   turn: Seat
   moves: number
   last: Last | null
+  /** 좌석마다 막대 인간 이름. 비어 있거나 없으면 번호로 보인다(v1 상태에는 없다) */
+  names?: [string[], string[]]
 }
 
 export const alive = (team: Unit[]) => team.filter((u) => u.hp > 0).length
@@ -40,6 +44,19 @@ function isOver(state: SState): boolean {
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v)
 
+/** 이름 정리: 앞뒤 공백·제어 문자를 빼고 NAME_MAX 글자로 자른다 */
+export function cleanName(v: string): string {
+  // eslint-disable-next-line no-control-regex
+  const t = v.replace(/[\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim()
+  return Array.from(t).slice(0, NAME_MAX).join('')
+}
+
+/** 화면에 보일 이름 */
+export function unitName(state: SState, seat: Seat, i: number): string {
+  const n = state.names?.[seat]?.[i]
+  return n ? n : `${i + 1}번`
+}
+
 /** 행동 모양 검사. 맞으면 null, 아니면 오류 코드 */
 export function checkAction(a: unknown): string | null {
   if (typeof a !== 'object' || a === null) return 'invalid_action'
@@ -52,6 +69,12 @@ export function checkAction(a: unknown): string | null {
     total += e[1]
   }
   if (total > WALK_STEPS_MAX) return 'invalid_walk'
+  if (o.names !== undefined) {
+    if (!Array.isArray(o.names) || o.names.length > 5) return 'invalid_names'
+    for (const n of o.names) {
+      if (typeof n !== 'string' || cleanName(n) !== n || Array.from(n).length > NAME_MAX) return 'invalid_names'
+    }
+  }
   const w = o.weapon
   if (w !== 'grenade' && w !== 'rifle' && w !== 'kick' && w !== 'stay') return 'invalid_weapon'
   if (w === 'stay') return null
@@ -68,6 +91,7 @@ function clean(a: TurnAction): TurnAction {
   const out: TurnAction = { walk: a.walk.map(([b, n]) => [b, n] as [number, number]), weapon: a.weapon }
   if (a.weapon !== 'stay') out.aim = [a.aim![0], a.aim![1]]
   if (a.weapon === 'grenade') out.power = a.power
+  if (a.names !== undefined) out.names = [...a.names]
   return out
 }
 
@@ -83,11 +107,18 @@ function apply(state: SState, seat: Seat, action: TurnAction): { state: SState }
   const units = sim.units as [Unit[], Unit[]]
   const next: [number, number] = [state.next[0], state.next[1]]
   next[seat] = (idx + 1) % units[seat].length
+  let names = state.names
+  if (act.names !== undefined) {
+    const team = units[seat].length
+    const mine = Array.from({ length: team }, (_, i) => act.names?.[i] ?? '')
+    names = seat === 0 ? [mine, state.names?.[1] ?? []] : [state.names?.[0] ?? [], mine]
+  }
   return {
     state: {
       ...state,
       units,
       next,
+      ...(names ? { names } : {}),
       turn: seat === 0 ? 1 : 0,
       moves: state.moves + 1,
       last: { seat, unit: idx, action: act, from: state.units },
@@ -108,7 +139,7 @@ function init(rng: () => number, options: Record<string, string>): SState {
 }
 
 export const logic: DuelLogic<SState, TurnAction, SState> = {
-  version: 1,
+  version: 2,
   init,
   toMove: (state) => state.turn,
   apply: (state, seat, action) => apply(state, seat, action),
