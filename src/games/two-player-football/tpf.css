@@ -30,7 +30,7 @@
 .tpf-mini-disc { fill: var(--lime); }
 .tpf-mini-gk { fill: var(--muted); }
 .tpf-color { font-size: 13px; font-weight: 400; }
-.tpf-head-flag { width: 21px; height: 14px; margin: 0 4px; vertical-align: -2px; border-radius: 2px; }
+.tpf-head-flag { width: 20px; height: 15px; object-fit: cover; box-shadow: 0 0 0 1px var(--line); margin: 0 4px; vertical-align: -2px; border-radius: 2px; }
 .tpf-pick-help { text-align: center; margin: 0; font-size: 13px; }
 .tpf-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .tpf-preset { padding: 6px 4px; }
@@ -54,7 +54,7 @@
   padding: 6px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink);
 }
 .tpf-team.tpf-chosen { border-color: var(--lime); }
-.tpf-flag { grid-row: span 2; width: 36px; height: 24px; border-radius: 3px; display: block; }
+.tpf-flag { grid-row: span 2; width: 36px; height: 27px; object-fit: cover; border-radius: 3px; display: block; }
 .tpf-team-name { font-weight: 700; font-size: 14px; }
 .tpf-stats { display: flex; flex-direction: column; font-size: 11px; line-height: 1.3; letter-spacing: -0.5px; }
 .tpf-clock { font-variant-numeric: tabular-nums; }

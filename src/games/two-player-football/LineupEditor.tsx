@@ -45,7 +45,7 @@ const copy = (s: Vec[]): Vec[] => s.map(([x, y]) => [x, y] as Vec)
 
 const dots = (n: Level) => '●'.repeat(n) + '○'.repeat(5 - n)
 
-/** 팀 고르기(처음 배치 때만). 국기는 CLAUDE.md 색 예외(Two player football 국기) */
+/** 팀 고르기(처음 배치 때만). 국기 그림은 Flag.tsx */
 function TeamPicker({ team, onTeam }: { team: string | null; onTeam(id: string): void }) {
   return (
     <div className="tpf-teams" role="radiogroup" aria-label="팀">
