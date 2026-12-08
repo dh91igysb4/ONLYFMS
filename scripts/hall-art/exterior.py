@@ -2,9 +2,12 @@ from PIL import Image
 import copy
 
 def render():
-  # 마을회관 외관(v3, 오렌지 벽돌·발코니). 정면 픽셀 그림 168×128(건물 사각형 11×7칸 + 위로 1칸). build-hall-art.py가 부른다.
+  # 마을회관 외관(v4, 오렌지 벽돌·발코니). 정면 픽셀 그림 224×128(건물 사각형 14×7칸 + 위로 1칸). build-hall-art.py가 부른다.
   # v3: 1층 유리문 높이 29px(캐릭터 24px의 약 1.2배)에 맞춰 1층을 높이고, 마을(나무·풀·집) 분위기에 맞게 따뜻한 돌 띠·꽃 상자·차양·등·관목·시계·깃발을 더했다.
-  W,H=168,140
+  # v4: 가운데 창 줄에 창 3개(13px×3)를 더하고 왼쪽 유리 계단실을 9px·짙은 돌 탑을 8px 넓혀 224px(건물 칸 14×7). 문은 같은 칸(마을 tx 13)에 남는다.
+  LW,EXT=9,39          # 왼쪽 계단실 더 넓힘, 가운데 창 줄 더 넓힘
+  S=LW+EXT             # 창 줄 오른쪽(둥근 틀·입구·탑)이 옮겨 간 거리
+  W,H=168+S+8,140      # 짙은 돌 탑도 8px 넓혀 건물 사각형(14칸 = 224px)을 꽉 채운다
   P={'.':None,
    'k':'#2a2135',
    'R':'#d48a52','r':'#b9703f','Q':'#e3a06a',   # 벽돌·줄눈·밝은 벽돌
@@ -31,11 +34,11 @@ def render():
   def hl(x0,x1,y,c): rect(x0,y,x1,y,c)
   def vl(x,y0,y1,c): rect(x,y0,x,y1,c)
 
-  L0,L1=0,11          # 왼쪽 유리 계단실
-  B0,B1=12,129        # 벽돌 몸통
-  CF0=94              # 둥근 틀이 시작하는 x(오른쪽 두 칸)
-  TG0,TG1=130,139     # 계단탑 유리 기둥
-  TS0,TS1=140,163     # 검은 돌
+  L0,L1=0,11+LW       # 왼쪽 유리 계단실
+  B0,B1=12+LW,129+S   # 벽돌 몸통
+  CF0=94+S            # 둥근 틀이 시작하는 x(오른쪽 두 칸)
+  TG0,TG1=130+S,139+S # 계단탑 유리 기둥
+  TS0,TS1=140+S,163+S+8 # 짙은 돌 탑
   ROOF=6              # 지붕 띠 위 끝(옥상 난간이 그 위 4px)
   FH=24               # 층 높이
   SL=4                # 슬래브 두께
@@ -71,7 +74,7 @@ def render():
         window(x,fy+3,9,13)
     # 실외기(2층 난간 뒤)
     if i==2:
-      for x in (24,37,63,89):
+      for x in (24+LW,37+LW,63+LW+13,89+LW+26,89+S):
         rect(x,sy-6,x+5,sy-1,'A'); rect(x+1,sy-5,x+4,sy-2,'a'); px(x+2,sy-4,'m'); px(x+3,sy-3,'m')
     # 둥근 틀 안 창(3층·2층) / 4층은 이어서
     if i>0:
@@ -135,7 +138,7 @@ def render():
     for x in range(L0+1,L1):
       g[y][x]='J' if ((y-ROOF)//7)%2==0 else 'j'
   for y in range(ROOF+3,BASE,7): hl(L0+1,L1-1,y,'f')
-  vl(L0+6,ROOF+3,BASE-2,'f')
+  vl(L0+6,ROOF+3,BASE-2,'f'); vl(L0+13,ROOF+3,BASE-2,'f')
   for y in range(ROOF+5,BASE-1,7): px(L0+2,y,'i'); px(L0+3,y,'i')
   rect(L0,ROOF,L1+1,ROOF+2,'M'); hl(L0,L1+1,ROOF,'L')
 
@@ -159,28 +162,29 @@ def render():
   rect(B0-1,GTOP,TS0-1,GTOP+4,'M'); hl(B0-1,TS0-1,GTOP,'L'); hl(B0-1,TS0-1,GTOP+4,'D'); hl(B0-1,TS0-1,GTOP+3,'m')
   gy=GTOP+5
   # 왼쪽 유리 계단실 아래도 벽돌 몸통과 같은 1층
-  # 초록 틀 창(x 14~84)
-  rect(14,gy+3,84,BASE-6,'T')
-  for x0 in range(15,84,10):
+  # 초록 틀 창(왼쪽 기둥 뒤 ~ 입구 왼쪽)
+  WE=84+S+1
+  rect(14+LW,gy+3,WE,BASE-6,'T')
+  for x0 in range(15+LW,WE-8,10):
     rect(x0,gy+4,x0+8,BASE-7,'g'); rect(x0,gy+4,x0+8,gy+9,'G'); hl(x0,x0+8,gy+10,'T')
     px(x0+1,gy+5,'i'); px(x0+2,gy+5,'i')
   # 기단 돌(창 아래)
-  rect(12,BASE-5,86,BASE-1,'w'); hl(12,86,BASE-5,'W')
-  for x in range(12,87,9): vl(x,BASE-4,BASE-1,'W')
+  rect(12+LW,BASE-5,86+S,BASE-1,'w'); hl(12+LW,86+S,BASE-5,'W')
+  for x in range(12+LW,87+S,9): vl(x,BASE-4,BASE-1,'W')
   # 입구(x 96~116): 안쪽으로 들어간 유리문
-  rect(94,gy,118,BASE-1,'F')
-  rect(96,gy+3,105,BASE-4,'G'); rect(107,gy+3,116,BASE-4,'G')
-  rect(96,gy+3,116,gy+4,'i'); vl(106,gy+2,BASE-4,'F'); px(104,gy+13,'H'); px(108,gy+13,'H')
-  rect(98,gy+3,103,gy+7,'b')  # 문 위 안내 종이
+  rect(94+S,gy,118+S,BASE-1,'F')
+  rect(96+S,gy+3,105+S,BASE-4,'G'); rect(107+S,gy+3,116+S,BASE-4,'G')
+  rect(96+S,gy+3,116+S,gy+4,'i'); vl(106+S,gy+2,BASE-4,'F'); px(104+S,gy+13,'H'); px(108+S,gy+13,'H')
+  rect(98+S,gy+3,103+S,gy+7,'b')  # 문 위 안내 종이
   # 파란 안내판(입구 왼쪽 벽돌, 사진의 왼쪽 기둥)
-  rect(88,gy+5,92,gy+13,'B'); rect(89,gy+6,91,gy+8,'b'); hl(89,91,gy+10,'b')
+  rect(88+S,gy+5,92+S,gy+13,'B'); rect(89+S,gy+6,91+S,gy+8,'b'); hl(89+S,91+S,gy+10,'b')
   # 계단 3단 + 경사로 난간(스테인리스)
   for k in range(3):
-    rect(93-k*2,BASE-3+k,119+k*2,BASE-3+k,'w' if k%2==0 else 'W')
-  for x in (86,90,122,126): vl(x,BASE-10,BASE-1,'h')
-  hl(84,91,BASE-10,'H'); hl(121,128,BASE-10,'H'); hl(84,91,BASE-6,'h'); hl(121,128,BASE-6,'h')
+    rect(93+S-k*2,BASE-3+k,119+S+k*2,BASE-3+k,'w' if k%2==0 else 'W')
+  for x in (86,90,122,126): vl(x+S,BASE-10,BASE-1,'h')
+  hl(84+S,91+S,BASE-10,'H'); hl(121+S,128+S,BASE-10,'H'); hl(84+S,91+S,BASE-6,'h'); hl(121+S,128+S,BASE-6,'h')
   # 입구 오른쪽 벽돌의 작은 안내판(흰)
-  rect(121,gy+4,126,gy+10,'F'); rect(122,gy+5,125,gy+9,'b')
+  rect(121+S,gy+4,126+S,gy+10,'F'); rect(122+S,gy+5,125+S,gy+9,'b')
 
 
   # ---- v3 장식(마을 분위기): 꽃 상자, 차양, 등불, 명판, 시계, 관목
@@ -195,18 +199,18 @@ def render():
         px(x+k2,top-4,('P','p','Y')[(k2+i+j)%3])
   # 입구 차양(초록·크림 줄무늬, 앞으로 내민 아랫단)
   ay=gy-1
-  for x in range(92,121):
-    c='E' if ((x-92)//3)%2==0 else 'e'
+  for x in range(92+S,121+S):
+    c='E' if ((x-92-S)//3)%2==0 else 'e'
     vl(x,ay,ay+3,c)
-  hl(92,120,ay,'n')
-  for x in range(92,121,3): px(x,ay+4,'E' if ((x-92)//3)%2==0 else 'e')
+  hl(92+S,120+S,ay,'n')
+  for x in range(92+S,121+S,3): px(x,ay+4,'E' if ((x-92-S)//3)%2==0 else 'e')
   # 명판(차양 위 캔틸레버 띠 가운데): 나무 판 + 금 물고기
-  rect(99,GTOP,113,GTOP+4,'O'); hl(99,113,GTOP,'o')
+  rect(99+S,GTOP,113+S,GTOP+4,'O'); hl(99+S,113+S,GTOP,'o')
   for (x,y) in ((103,GTOP+2),(104,GTOP+1),(105,GTOP+1),(106,GTOP+1),(107,GTOP+2),(104,GTOP+3),(105,GTOP+3),(106,GTOP+3),(108,GTOP+1),(108,GTOP+3)):
-    px(x,y,'Y')
-  px(104,GTOP+2,'Y'); px(105,GTOP+2,'Y'); px(106,GTOP+2,'k')
+    px(x+S,y,'Y')
+  px(104+S,GTOP+2,'Y'); px(105+S,GTOP+2,'Y'); px(106+S,GTOP+2,'k')
   # 문 양옆 벽등(검은 쇠 + 노란 불빛)
-  for x in (90,121):
+  for x in (90+S,121+S):
     rect(x,gy+6,x+2,gy+6,'k'); rect(x,gy+7,x+2,gy+10,'K'); hl(x,x+2,gy+11,'k'); px(x+1,gy+5,'k')
   # 오른쪽 계단탑(짙은 돌) 위쪽 시계
   cx,cy=(TS0+TS1)//2,ROOF+8
@@ -221,7 +225,7 @@ def render():
     for y in range(BASE-h2,BASE):
       if (x+y)%3: g[y][x]='v' if (x*5+y)%4 else 'V'
   # 1층 창 앞 관목 줄(기단 돌 위)
-  for x0 in range(13,86,12):
+  for x0 in range(13+LW,74+S,12):
     for y in range(BASE-9,BASE):
       for x in range(x0,x0+11):
         dx,dy=(x-x0-5)/5.5,(y-(BASE-3))/6
@@ -229,7 +233,7 @@ def render():
           g[y][x]='n' if dy>0.45 else ('V' if dx<-0.2 and dy<-0.2 else 'v')
     px(x0+3,BASE-6,'p'); px(x0+7,BASE-5,'P')
   # 계단 옆 화분(난간 바깥)
-  for x in (80,129):
+  for x in (80+S,129+S):
     rect(x,BASE-5,x+5,BASE-1,'O'); hl(x,x+5,BASE-5,'o')
     for y in range(BASE-11,BASE-5):
       for xx in range(x-1,x+7):

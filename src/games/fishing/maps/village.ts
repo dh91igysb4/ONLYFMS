@@ -15,7 +15,7 @@ export const STATUE_TILE: { tx: number; ty: number } = { tx: 9, ty: 24 }
 
 // 테두리는 북쪽 출구(맨 윗줄 tx 24~25의 길)와 서쪽 끝 출구(tx 0, ty 19~21의 모래 — 갯벌)를 빼면 걸을 수 없다: 위·옆 마을은 나무, 모래사장 양옆은 바위, 바다는 물.
 // 북쪽 출구 길은 나무 사이로 내려와 마을 가운데 길(tx 25)을 따라 부두로 가는 길과 만난다.
-// 마을회관은 B 블록(tx 7~17, ty 1~7, 문 D (13,7))이 건물 사각형을 정확히 채운다. 문 칸은 걸을 수 있는 안쪽 출구(→ hall)이고
+// 마을회관은 B 블록(tx 4~17, ty 1~7, 문 D (13,7))이 건물 사각형을 정확히 채운다(외관 그림 224px). 문 칸은 걸을 수 있는 안쪽 출구(→ hall)이고
 // 문 아래 타일이 doorSpot(시작 위치, 큰 지도의 '상점' 표시). 상점은 회관 1층 자판기다.
 // 길(=)은 문 아래 → 왼쪽 → 아래 → 오른쪽 → 아래 → 오른쪽 → 아래로 꺾이며 부두(#) 위 모래사장에 닿는다.
 // 앞바다 바위(o)는 장식이자 찌가 바위 앞 물에서 멈추는 지점.
@@ -24,13 +24,13 @@ export const STATUE_TILE: { tx: number; ty: number } = { tx: 9, ty: 24 }
 // 순간이동기(tx 35~36, ty 20~21)는 동쪽 모래사장 가운데, 길·부두·선착장에서 떨어져 있다.
 export const VILLAGE = defineMap('village', [
   'TTTTTTTTTTTTTTTTTTTTTTTT==TTTTTTTTTTTTTTTTTTTTTT',
-  'TTTTTT,BBBBBBBBBBB,T,TT,==,TT,T,,TT,T,TT,T,TTTTT',
-  'TT,T,,,BBBBBBBBBBB,f,,,,=,,,T,,,,,,,,,,,,,,,,,TT',
-  'TT,,,,TBBBBBBBBBBB,,f,,,=,,,,,,,,,,,T,,,T,,,,,TT',
-  'T,,,,f,BBBBBBBBBBB||||,,=,,,,,T,,,,,,,T,,,,,,,TT',
-  'TT,,,,,BBBBBBBBBBB,,,,,,==,,,,,,,,,,,,,,,,T,,,,T',
-  'TT,f,,,BBBBBBBBBBB,,,,,,,=,T,,,,,,,,,T,,,,,,,,,T',
-  'T,,,,,,BBBBBBDBBBB,,,,,,,=,,,,,,f,,,,,,,,T,,,,TT',
+  'TTTTBBBBBBBBBBBBBB,T,TT,==,TT,T,,TT,T,TT,T,TTTTT',
+  'TT,TBBBBBBBBBBBBBB,f,,,,=,,,T,,,,,,,,,,,,,,,,,TT',
+  'TT,,BBBBBBBBBBBBBB,,f,,,=,,,,,,,,,,,T,,,T,,,,,TT',
+  'T,,,BBBBBBBBBBBBBB||||,,=,,,,,T,,,,,,,T,,,,,,,TT',
+  'TT,,BBBBBBBBBBBBBB,,,,,,==,,,,,,,,,,,,,,,,T,,,,T',
+  'TT,fBBBBBBBBBBBBBB,,,,,,,=,T,,,,,,,,,T,,,,,,,,,T',
+  'T,,,BBBBBBBBBDBBBB,,,,,,,=,,,,,,f,,,,,,,,T,,,,TT',
   'T,,|||||||,,==,,,,,,,,o,,=,,,,,,,,,T,,,,,,,,,,TT',
   'TT,|f,,,f|,,=======,,,,,,=,,,,,T,,,,,,,T,,,,T,,T',
   'TT,|,ff,,,,,,,,,,,=,,,,,,=,,f,,,,,,,,,,,,,f,,,,T',
