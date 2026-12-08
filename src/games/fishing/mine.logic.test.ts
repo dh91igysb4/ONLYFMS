@@ -57,8 +57,8 @@ beforeEach(() => {
 })
 
 describe('폐광 탐험 행동(v42)', () => {
-  it('logic.version 43', () => {
-    expect(logic.version).toBe(43)
+  it('logic.version 44', () => {
+    expect(logic.version).toBe(44)
   })
   it('보수: 나무 20을 쓰고 체력 하루치로 연다. 두 번은 안 된다', () => {
     const s = save({ areas: [...DEFAULT_AREAS, 'cave'], mats: { wood: 20 } })
@@ -84,7 +84,7 @@ describe('폐광 탐험 행동(v42)', () => {
     const o = v.here!.objs.find((x) => x[0] === hx && x[1] === hy)!
     expect(o).toHaveLength(4)
     expect(v.here!.exit).toBeNull()
-    expect(v).toMatchObject({ deepest: 1, bombs: 0, energy: ENERGY_DAY, energyDay: ENERGY_DAY, energyMax: ENERGY_DAY * 3 })
+    expect(v).toMatchObject({ deepest: 1, bombs: 0, energy: ENERGY_DAY - 1, energyDay: ENERGY_DAY, energyMax: ENERGY_DAY * 3 }) // 입장 체력 1
   })
   it('mineEnter: 엘리베이터 층만, 곡괭이 구간, 언제나 새 층', () => {
     expect(apply(mined({ deepest: 1 }), { type: 'mineEnter', floor: 5 })).toEqual({ error: 'bad_floor' })
@@ -93,6 +93,17 @@ describe('폐광 탐험 행동(v42)', () => {
     const r = apply(s, { type: 'mineEnter', floor: 10 }, { rng: mulberry32(3) })
     expect(r.state.mine.here.floor).toBe(10)
     expect(r.state.mine.deepest).toBe(15)
+  })
+  it('mineEnter(v44): 체력 1을 쓰고, 0이면 no_energy. 이어 하기·나가기·사다리는 체력을 안 쓴다', () => {
+    const r = apply(mined({ deepest: 10, energy: 3 }), { type: 'mineEnter', floor: 10 }, { rng: mulberry32(5) })
+    expect(r.state.mine.energy).toEqual({ v: 2, at: NOW })
+    expect(apply(mined({ deepest: 10, energy: 0 }), { type: 'mineEnter', floor: 1 })).toEqual({ error: 'no_energy' })
+    const left = apply(r.state, { type: 'mineLeave' })
+    expect(left.state.mine.energy).toEqual({ v: 2, at: NOW })
+  })
+  it('v43 세이브(폐광 체력·머무는 층 포함)는 그대로 옮겨진다(세이브 형식 변화 없음)', () => {
+    const raw = mined({ deepest: 12, energy: 40, here: room([[3, 3, 'rock', 1]]), bombs: 2 })
+    expect(logic.migrate(structuredClone(raw), 43)).toEqual(raw)
   })
   it('mineHit: 돌바위는 곡괭이 1로 한 번, 체력 −1, 물체 사라짐', () => {
     const s = mined({ here: room([[3, 3, 'rock', 1], ...FILL]) })

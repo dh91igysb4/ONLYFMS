@@ -197,8 +197,13 @@ export function liftFloors(deepest: number): number[] {
 export const MINE_CAST_AREA: AreaId = 'cave'
 
 /** 폐광 체력 하루치(조정). 하루(24시간)에 걸쳐 시간에 비례해 차고 최대 ENERGY_BANK_DAYS일치 */
-export const ENERGY_DAY = 80
+export const ENERGY_DAY = 84
 export const ENERGY_BANK_DAYS = 3
+/**
+ * 입구·엘리베이터에서 층에 들어갈 때(mineEnter) 드는 체력(사용자 결정 2026-12-08, v44). 사다리·구멍으로 내려가기·이어 하기·나가기는 공짜.
+ * 입장이 공짜면 광석 하나만 노리고 새 층을 계속 다시 뽑는 길이 그 광석을 목표의 3~6배 가져간다(supply.gate.test.ts 측정)
+ */
+export const ENTER_ENERGY = 1
 const DAY_MS = 86_400_000
 export const energyMax = (): number => ENERGY_DAY * ENERGY_BANK_DAYS
 

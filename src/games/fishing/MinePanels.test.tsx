@@ -27,6 +27,7 @@ describe('MineFloorPanel', () => {
     const onGo = vi.fn()
     render(<MineFloorPanel deepest={17} here="door" onGo={onGo} />)
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['1층', '5층', '10층', '15층'])
+    expect(screen.getByText('층을 고르면 체력 1이 들어요')).toBeInTheDocument()
     fireEvent.click(screen.getByText('10층'))
     expect(onGo).toHaveBeenCalledWith(10)
   })
@@ -65,6 +66,7 @@ describe('MineFloorPanel 이어 하기', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['7층 이어 하기', '1층', '5층', '10층', '15층'])
     fireEvent.click(screen.getByText('7층 이어 하기'))
     expect(onGo).toHaveBeenCalledWith('resume')
+    expect(screen.getByText('층을 고르면 체력 1이 들어요 (이어 하기는 그대로)')).toBeInTheDocument()
   })
   it('resume이 null이면 버튼이 없다', () => {
     render(<MineFloorPanel deepest={5} here="door" resume={null} onGo={vi.fn()} />)

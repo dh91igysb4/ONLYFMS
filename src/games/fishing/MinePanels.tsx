@@ -1,7 +1,7 @@
 // 광산 창(광산 설계 docs/superpowers/specs/2026-12-04-mine-design.md §6).
 // 보수 창: 동굴 갱도 입구에서 처음 한 번 나무로 보수한다. 층 고르기 창: 갱도 입구·엘리베이터에서 1층과 도달한 엘리베이터 층.
 // 보석 팔기: 마을 상점 창 안의 한 구역. 금액은 서버 mineSellGems와 같은 GEMS 가격으로 세어 seen으로 보낸다.
-import { GEMS, GEM_IDS, REPAIR_WOOD, liftFloors, type GemId } from './mine/data.ts'
+import { ENTER_ENERGY, GEMS, GEM_IDS, REPAIR_WOOD, liftFloors, type GemId } from './mine/data.ts'
 import { energyText } from './mine/nav.ts'
 import type { MineState } from './mine/state.ts'
 
@@ -40,7 +40,7 @@ type FloorProps = {
   onGo(to: number | 'door' | 'resume'): void
 }
 
-/** 층 고르기 창: 1층 + 도달한 엘리베이터 층(지금 층은 뺀다). 엘리베이터 층에서는 광산 입구로 돌아가기도 */
+/** 층 고르기 창: 1층 + 도달한 엘리베이터 층(지금 층은 뺀다). 엘리베이터 층에서는 광산 입구로 돌아가기도. 층을 고르면 체력 ENTER_ENERGY(v44) */
 export function MineFloorPanel({ deepest, here, resume = null, busy = false, onGo }: FloorProps) {
   const floors = liftFloors(deepest).filter((f) => f !== here)
   return (
@@ -56,6 +56,7 @@ export function MineFloorPanel({ deepest, here, resume = null, busy = false, onG
           <button key={f} type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onGo(f)}>{`${f}층`}</button>
         ))}
       </div>
+      {floors.length > 0 && <p className="muted">{`층을 고르면 체력 ${ENTER_ENERGY}이 들어요${resume != null ? ' (이어 하기는 그대로)' : ''}`}</p>}
     </section>
   )
 }
