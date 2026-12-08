@@ -18,12 +18,12 @@ const FIXTURES: Fixture[] = [
   // 1번 방: 냉장고(오른쪽 벽, 개인 보관함) · 쓰레기통(왼쪽 벽, 버리기 부담금 5%)
   ...many([[13, 1], [13, 2], [13, 3]], 'right', { kind: 'fridge' }),
   ...many([[11, 1], [11, 2], [11, 3]], 'left', { kind: 'trash' }),
-  // 명예의 전당: 박제(최대어, 2칸) · 누적 수익 · 도감 · 도전과제, 게임 액자 11칸(x24~34)
+  // 명예의 전당: 박제(최대어, 2칸) · 누적 수익 · 도감 · 도전과제, 게임 액자 13칸(x22~34, 게임마다 하나)
   ...many([[16, 2], [17, 2]], 'up', { kind: 'fame', slot: { group: 'record', key: 'biggest' } }),
   at(18, 2, 'up', { kind: 'fame', slot: { group: 'record', key: 'total_earned' } }),
   at(19, 2, 'up', { kind: 'fame', slot: { group: 'record', key: 'dex' } }),
   at(20, 2, 'up', { kind: 'fame', slot: { group: 'record', key: 'challenges' } }),
-  ...Array.from({ length: 11 }, (_, i) => at(24 + i, 2, 'up', { kind: 'fame', slot: { group: 'site', index: i } })),
+  ...Array.from({ length: 13 }, (_, i) => at(22 + i, 2, 'up', { kind: 'fame', slot: { group: 'site', index: i } })),
   // 7번 방 노트북 두 대 → 게임 목록
   at(16, 11, 'down', { kind: 'laptop' }),
   at(18, 14, 'down', { kind: 'laptop' }),

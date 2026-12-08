@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { FameBoard, HallOfFame } from '../../platform/world/hallOfFame.ts'
+import { buildHallOfFame, type FameBoard, type HallOfFame } from '../../platform/world/hallOfFame.ts'
 import { SPECIES } from './data.ts'
-import { allBoards, boardIndexFor, fameFrames } from './fame.ts'
+import { FAME_SITE_MAX, allBoards, boardIndexFor, fameFrames, siteGroups } from './fame.ts'
 
 const board = (gameId: string, group: FameBoard['group'], key: string, rows: FameBoard['rows'] = []): FameBoard =>
   ({ gameId, group, key, title: gameId, label: key, rows })
@@ -31,15 +31,41 @@ describe('allBoards / boardIndexFor', () => {
   })
 })
 
+describe('게임마다 액자 하나', () => {
+  const grouped: HallOfFame = {
+    records: [board('fishing', 'record', 'biggest')],
+    site: [
+      board('a', 'free', 'free'),
+      board('race', 'time', 'c1', [{ handle: 'kim', text: '1:00', detail: null, avatar: 'R1' }]),
+      board('race', 'time', 'c2'),
+      board('race', 'time', 'c3'),
+      board('b', 'duel', 'duel'),
+    ],
+  }
+  it('같은 게임의 연속 게시판(타임어택 코스들)은 한 묶음', () => {
+    expect(siteGroups(grouped.site)).toEqual([0, 1, 4])
+  })
+  it('액자 i는 i번째 게임의 첫 게시판을 열고, 얼굴은 그 게시판 1위', () => {
+    expect(boardIndexFor(grouped, 'fishing', { group: 'site', index: 1 })).toBe(2)
+    expect(boardIndexFor(grouped, 'fishing', { group: 'site', index: 2 })).toBe(5)
+    expect(boardIndexFor(grouped, 'fishing', { group: 'site', index: 3 })).toBeNull()
+    const games = fameFrames(grouped, 'fishing').slice(4)
+    expect(games.map((x) => [x.tx, x.avatar])).toEqual([[22, null], [23, 'R1'], [24, null]])
+  })
+  it('등록부의 게임 수(숨김 포함)가 액자 칸을 넘지 않는다: 넘으면 뒤 게임 액자가 잘린다', () => {
+    expect(siteGroups(buildHallOfFame({}, true).site).length).toBeLessThanOrEqual(FAME_SITE_MAX)
+  })
+})
+
 describe('fameFrames', () => {
-  it('박제(16, biggest 1위 어종 id) · 액자 18·19·20 · 게임 액자 24+i(최대 11개)', () => {
-    const f = fameFrames(hof(12), 'fishing')
+  it('박제(16, biggest 1위 어종 id) · 액자 18·19·20 · 게임 액자 22+i(최대 13개)', () => {
+    const f = fameFrames(hof(14), 'fishing')
     expect(f[0]).toEqual({ tx: 16, look: 'mount', species: fish.id, avatar: 'AV', empty: false })
     expect(f.slice(1, 4).map((x) => [x.tx, x.look, x.empty])).toEqual([[18, 'frame', true], [19, 'frame', true], [20, 'frame', true]])
     const games = f.slice(4)
-    expect(games).toHaveLength(11)
-    expect(games.map((x) => x.tx)).toEqual(Array.from({ length: 11 }, (_, i) => 24 + i))
-    expect(games[0]).toEqual({ tx: 24, look: 'frame', species: null, avatar: 'AV2', empty: false })
+    expect(games).toHaveLength(13)
+    expect(games.map((x) => x.tx)).toEqual(Array.from({ length: 13 }, (_, i) => 22 + i))
+    expect(games[0]).toEqual({ tx: 22, look: 'frame', species: null, avatar: 'AV2', empty: false })
   })
   it('모르는 어종 이름이면 species null', () => {
     const h = hof(0)
