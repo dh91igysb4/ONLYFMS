@@ -3584,7 +3584,7 @@ describe('마을회관', () => {
       records: [],
       site: [board('ball-run', '볼 런', '최고 점수', [{ handle: 'son', text: '9점', detail: null, avatar: null }]), board('yacht', '요트 다이스', '레이팅')],
     })
-    await mount(makeView(), at(24, 2, 'up'))
+    await mount(makeView(), at(22, 2, 'up'))
     expect(actionButton()).toHaveTextContent('보기')
     await act1()
     await flush()
@@ -3619,7 +3619,7 @@ describe('마을회관', () => {
     fameGate.load = () => Promise.resolve({ records: [], site: [board('ball-run', '볼 런', '최고 점수')] })
     await mount(makeView(), at(5, 9, 'down'))
     await advance(50)
-    expect(lastScene().fame?.map((f) => f.tx)).toEqual([16, 18, 19, 20, 24])
+    expect(lastScene().fame?.map((f) => f.tx)).toEqual([16, 18, 19, 20, 22])
   })
 
   test('회관 안에서는 낚시 버튼이 꺼져 있다', async () => {
