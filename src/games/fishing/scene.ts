@@ -16,6 +16,7 @@ import { STATIC_DYNAMIC, TILE, propAt, tileAt, type Facing, type MapDef, type Ma
 import type { Player } from './walk.ts'
 import { SPRITES, drawSprite, drawSpriteData, type Sprite } from './sprites.ts'
 import { homeTileLayers } from './homeTiles.ts'
+import { ROCK_EDGE, type RockTheme } from './rockArt.ts'
 import { composePose, decodeOutfit, playerSprites } from './outfit.ts'
 import { swingPhase, type HeldTool } from './tools.ts'
 import { FAME_ROW, type FameFrame } from './fame.ts'
@@ -480,6 +481,59 @@ function drawGrassFringe(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, t
   }
 }
 
+const CORNERS: readonly (readonly [number, number])[] = [[-1, -1], [1, -1], [-1, 1], [1, 1]]
+/** 둥근 모서리 반지름(px) */
+const GRASS_CORNER_R = 7
+
+/**
+ * 풀 칸의 바깥 모서리: 두 옆(가로·세로)이 모두 모래면 그 귀를 둥글게 깎아 모래를 드러낸다(칸 모양 계단이 덜 보이게).
+ * 깎은 선 안쪽 1px은 풀 그늘, 모래 쪽 1px은 들쭉날쭉 풀잎. 그림만(걷기는 칸 그대로).
+ */
+function drawGrassCorners(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: number): void {
+  const sand = (dx: number, dy: number) => groundAt(g, tx + dx, ty + dy) === 'sand'
+  const x = tx * TILE
+  const y = ty * TILE
+  const R = GRASS_CORNER_R
+  for (const [dx, dy] of CORNERS) {
+    if (!sand(dx, 0) || !sand(0, dy) || !sand(dx, dy)) continue
+    const cx = dx < 0 ? R : TILE - R
+    const cy = dy < 0 ? R : TILE - R
+    const i0 = dx < 0 ? 0 : TILE - R
+    const j0 = dy < 0 ? 0 : TILE - R
+    for (let j = j0; j < j0 + R; j++) {
+      for (let i = i0; i < i0 + R; i++) {
+        const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cy)
+        const jag = (hash(x + i, y + j) % 3) * 0.4
+        if (d > R - 0.2 + jag) rect(ctx, x + i, y + j, 1, 1, spriteColor('tile-sand', i, j) ?? C.grass)
+        else if (d > R - 1.2 + jag) rect(ctx, x + i, y + j, 1, 1, C.grassDark)
+      }
+    }
+  }
+}
+
+/** 모래 칸의 안쪽 모서리: 두 옆(가로·세로)이 모두 풀이면 그 귀를 둥근 풀로 메운다(두 가장자리 풀 띠가 직각으로 만나지 않게) */
+function drawSandInnerCorners(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: number): void {
+  const grass = (dx: number, dy: number) => groundAt(g, tx + dx, ty + dy) === 'grass'
+  const x = tx * TILE
+  const y = ty * TILE
+  const r = 5
+  for (const [dx, dy] of CORNERS) {
+    if (!grass(dx, 0) || !grass(0, dy)) continue
+    const cx = dx < 0 ? 0 : TILE
+    const cy = dy < 0 ? 0 : TILE
+    const i0 = dx < 0 ? 0 : TILE - r - 1
+    const j0 = dy < 0 ? 0 : TILE - r - 1
+    for (let j = j0; j < j0 + r + 1; j++) {
+      for (let i = i0; i < i0 + r + 1; i++) {
+        const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cy)
+        const jag = (hash(x + i + 3, y + j) % 3) * 0.5
+        if (d < r - 1 + jag) rect(ctx, x + i, y + j, 1, 1, C.grass)
+        else if (d < r + jag) rect(ctx, x + i, y + j, 1, 1, C.grassDark)
+      }
+    }
+  }
+}
+
 /** 울타리: 위·아래로만 이어지면 세로 난간, 아니면 가로 난간(옆에 울타리가 없는 쪽 난간은 기둥에서 끊는다) */
 function drawFence(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: number): void {
   const fence = (dx: number, dy: number) => tileAt(g.map, tx + dx, ty + dy) === 'fence'
@@ -664,13 +718,13 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     if (prop && !standsUp(prop)) drawSprite(ctx, prop.sprite, x, y, 1)
   }
   else if (kind === 'flower') drawSprite(ctx, 'tile-flower', x, y, 1)
-  else if (kind === 'cliff') drawSprite(ctx, 'tile-cliff', x, y, 1)
+  else if (kind === 'cliff') drawRockWall(ctx, g, tx, ty, g.map.snowy ? 'snow' : 'cliff')
   else if (kind === 'cave-wall') {
     if (g.map.id === 'mine') {
-      drawSprite(ctx, 'mine-wall', x, y, 1)
+      drawRockWall(ctx, g, tx, ty, 'mine')
       const decor = mineWallDecor(g.map, tx, ty)
       if (decor) drawSprite(ctx, decor, x, y, 1)
-    } else drawSprite(ctx, 'tile-cave-wall', x, y, 1)
+    } else drawRockWall(ctx, g, tx, ty, 'cave')
   }
   else if (kind === 'cave-mouth') drawSprite(ctx, 'tile-cave-mouth', x, y, 1)
   else if (kind === 'falls') drawSprite(ctx, `falls-${(k + tx) % 2}`, x, y, 1)
@@ -687,6 +741,7 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
       if (kind === 'bog') drawBogRim(ctx, g, tx, ty)
       if (kind === 'marsh') drawSedgeFringe(ctx, g, tx, ty)
     }
+    if (kind === 'water' || kind === 'deep') drawHullWater(ctx, g, tx, ty)
   } else if (ground === 'snow') {
     // 칸 몇 곳(칸마다 고정)은 바람에 쌓인 눈더미 결
     drawSprite(ctx, hash(tx, ty) % 6 === 0 ? 'tile-snow-drift' : 'tile-snow', x, y, 1)
@@ -699,14 +754,18 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   } else if (ground === 'sand') {
     drawSprite(ctx, 'tile-sand', x, y, 1)
     drawGrassFringe(ctx, g, tx, ty)
+    drawSandInnerCorners(ctx, g, tx, ty)
   } else {
     drawSprite(ctx, hash(tx, ty) % 4 === 0 ? 'tile-grass-alt' : 'tile-grass', x, y, 1)
+    drawGrassCorners(ctx, g, tx, ty)
   }
   // 물가 땅 칸: 그린 땅 위에 물·젖은 띠·모래 띠 픽셀을 덧그린다(걷기 판정과 같은 물 정도 값)
   if (ground !== 'water') {
     const bands = shoreBands(g.field, tx, ty)
     if (bands) drawShorePixels(ctx, g, tx, ty, k, bands)
   }
+  // 바로 위가 바위 벽이면 벽이 바닥에 드리운 그림자
+  if (kind !== 'cliff' && kind !== 'cave-wall' && kind !== 'cave-mouth' && kind !== 'falls' && isRockWall(tileAt(g.map, tx, ty - 1))) drawSprite(ctx, 'rock-shadow', x, y, 1)
 
   const tall = TALL_SPRITE[kind]
   // 돛대는 갑판 위에 선다
@@ -738,8 +797,65 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   else if (kind === 'bridge') drawSprite(ctx, 'bridge-plank', x, y, 1)
   else if (kind === 'dock') drawSprite(ctx, 'dock-plank', x, y, 1)
   else if (kind === 'boardwalk') drawSprite(ctx, boardwalkVertical(g.map, tx, ty) ? 'boardwalk-plank-v' : 'boardwalk-plank', x, y, 1)
-  else if (kind === 'deck') drawSprite(ctx, 'deck-plank', x, y, 1)
+  else if (kind === 'deck') {
+    drawSprite(ctx, hash(tx, ty) % 3 === 0 ? 'deck-plank-b' : 'deck-plank', x, y, 1)
+    const up = tileAt(g.map, tx, ty - 1)
+    if (up === 'water' || up === 'deep') drawSprite(ctx, 'deck-rail', x, y, 1)
+  }
   else if (kind === 'hull') drawSprite(ctx, hullSide(g.map, tx, ty) ? 'tile-hull-v' : 'tile-hull', x, y, 1)
+}
+
+const isRockWall = (k: TileKind | null): boolean => k === 'cliff' || k === 'cave-wall'
+
+/**
+ * 바위 벽 칸(rockArt.ts). 절벽은 모든 칸이 앞면(높은 벼랑), 동굴·폐광 벽은 바닥 바로 위 두 칸만 앞면이고 그 뒤는 덩이 윗면.
+ * 앞면: 이어지는 무늬 조각 → 맨 위 칸이면 윗턱(절벽 위가 풀이면 늘어진 풀) → 맨 아래 칸이면 밑동 그늘 → 옆이 트이면 테두리.
+ * 윗면: 이어지는 무늬 조각 → 위·옆이 트이면 밝은 테두리와 바깥 틈. 걷기·판정과 무관한 그림만.
+ */
+function drawRockWall(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: number, theme: RockTheme): void {
+  const x = tx * TILE
+  const y = ty * TILE
+  const kindAt = (dx: number, dy: number) => tileAt(g.map, tx + dx, ty + dy)
+  const cliffy = theme === 'cliff' || theme === 'snow'
+  // 맵 밖은 벽으로 친다(가장자리에 테두리가 생기지 않게). 절벽 속 동굴 입구도 절벽으로 친다
+  const wall = (dx: number, dy: number) => {
+    const k = kindAt(dx, dy)
+    if (k === null) return true
+    return cliffy ? k === 'cliff' || k === 'cave-mouth' : k === 'cave-wall'
+  }
+  const sx = ((tx % 8) + 8) % 8
+  const edge = ROCK_EDGE[theme]
+  const openBelow = !wall(0, 1)
+  const face = cliffy || openBelow || !wall(0, 2)
+  if (face) {
+    // 동굴 벽 앞면은 두 칸 높이: 위 칸은 조각 0줄, 바닥 바로 위 칸은 1줄(무늬가 이어진다)
+    const sy = cliffy ? ((ty % 2) + 2) % 2 : openBelow ? 1 : 0
+    drawSprite(ctx, `rock-${theme}-${sx}-${sy}`, x, y, 1)
+    // 윗턱: 위가 트인 칸, 동굴 벽은 두 칸 앞면의 위 칸에도(그 위는 덩이 윗면)
+    if (kindAt(0, -1) !== null && !wall(0, -1)) {
+      drawSprite(ctx, cliffy && groundAt(g, tx, ty - 1) === 'grass' ? 'rock-grass-lip' : `rock-${theme}-cap`, x, y, 1)
+    } else if (!cliffy && !openBelow) drawSprite(ctx, `rock-${theme}-cap`, x, y, 1)
+    if (openBelow) drawSprite(ctx, 'rock-base', x, y, 1)
+    if (!wall(-1, 0)) {
+      rect(ctx, x, y, 1, TILE, edge.dark)
+      rect(ctx, x + 1, y, 1, TILE, edge.light)
+    }
+    if (!wall(1, 0)) rect(ctx, x + TILE - 1, y, 1, TILE, edge.dark)
+    return
+  }
+  drawSprite(ctx, `rocktop-${theme}-${sx}-${((ty % 2) + 2) % 2}`, x, y, 1)
+  if (!wall(0, -1)) {
+    rect(ctx, x, y, TILE, 1, edge.dark)
+    rect(ctx, x, y + 1, TILE, 1, edge.top)
+  }
+  if (!wall(-1, 0)) {
+    rect(ctx, x, y, 1, TILE, edge.dark)
+    rect(ctx, x + 1, y, 1, TILE, edge.top)
+  }
+  if (!wall(1, 0)) {
+    rect(ctx, x + TILE - 1, y, 1, TILE, edge.dark)
+    rect(ctx, x + TILE - 2, y, 1, TILE, edge.top)
+  }
 }
 
 /** 얼음판 가장자리(얼음이 아닌 쪽 변)에 짙은 테 1px와 그 안쪽 빛 1px: 눈밭과 얼음판의 경계가 보이게 */
@@ -829,6 +945,17 @@ function hullSide(map: MapDef, tx: number, ty: number): boolean {
     return k === 'deck' || k === 'mast'
   }
   return deck(-1) || deck(1)
+}
+
+const isShip = (k: TileKind | null): boolean => k === 'deck' || k === 'hull' || k === 'mast'
+
+/** 난파선 둘레 물 칸(shipArt.ts): 바로 위가 배면 뱃전 앞면(3/4 시점의 선체 옆구리·갑판 구멍의 두께), 옆이 배면 그늘과 거품 */
+function drawHullWater(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: number): void {
+  const x = tx * TILE
+  const y = ty * TILE
+  if (isShip(tileAt(g.map, tx - 1, ty))) drawSprite(ctx, 'hull-wash-l', x, y, 1)
+  if (isShip(tileAt(g.map, tx + 1, ty))) drawSprite(ctx, 'hull-wash-r', x, y, 1)
+  if (isShip(tileAt(g.map, tx, ty - 1))) drawSprite(ctx, 'hull-face', x, y, 1)
 }
 
 /** 위아래로만 데크가 이어지는 칸(세로 데크 그림). 갈림길·가로 데크·외톨이는 가로 그림 */

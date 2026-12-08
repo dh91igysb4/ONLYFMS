@@ -10,6 +10,8 @@ import { FARM_ART } from './farmArt.ts'
 import { LIGHTHOUSE_ART } from './lighthouseArt.ts'
 import { HOUSE_ART } from './houseArt.ts'
 import { TOOL_ICONS } from './toolArt.ts'
+import { ROCK_ART } from './rockArt.ts'
+import { SHIP_ART } from './shipArt.ts'
 
 export type Sprite = { w: number; h: number; rows: string[]; palette: Record<string, string> }
 
@@ -5591,25 +5593,6 @@ const TILE_MAST = sprite({ k: '#2a1c12', m: '#9a7048', M: '#6a482a', y: '#b89060
   '................',
   '................',
 ])
-// 갑판 판자(deck-plank): 뱃머리에서 선미로 길게 깔린 낡은 세로 판자, 못 자국
-const DECK_PLANK = sprite({ a: '#9c7a52', b: '#87663f', c: '#b08c60', n: '#5e4430', p: '#3e2c1e' }, [
-  'acaanaaabnacaabn',
-  'acaanaaabnacaabn',
-  'apaanaaabnapaabn',
-  'aaabnaaabnaaaabn',
-  'aaabnacabnaaaabn',
-  'aaabnacabnaaacbn',
-  'nnnnnacabnaaacbn',
-  'aacbnaaabnaaaabn',
-  'aacbnapabnaaaabn',
-  'aaabnaaabnnnnnnn',
-  'aaabnaaabnacaabn',
-  'apabnaaabnacaabn',
-  'aaabnnnnnnaaaabn',
-  'acabnacaanapaabn',
-  'acabnacaanaaaabn',
-  'aaabnaaaanaaaabn',
-])
 // 선체(tile-hull): 물에 젖은 검은 뱃전 들보, 가운데 바랜 난간과 따개비
 const TILE_HULL = sprite({ a: '#5a3e2a', b: '#4a3220', d: '#3a2818', r: '#8a6a48', R: '#a8865c', w: '#d8d0b8', g: '#56703e' }, [
   'dbaarRRRRRRraabd',
@@ -5696,7 +5679,6 @@ export const SPRITES: Record<string, Sprite> = {
   'tile-snow-drift': TILE_SNOW_DRIFT,
   'tile-snowpine': TILE_SNOWPINE,
   'tile-mast': TILE_MAST,
-  'deck-plank': DECK_PLANK,
   'tile-hull': TILE_HULL,
   'tile-hull-v': TILE_HULL_V,
   'tile-rock-snow': TILE_ROCK_SNOW,
@@ -5960,6 +5942,8 @@ export const SPRITES: Record<string, Sprite> = {
   ...FARM_ART,
   // 마을 금고: 등대 0~5단계·동상 받침대(lighthouseArt.ts)
   ...LIGHTHOUSE_ART,
+  ...ROCK_ART,
+  ...SHIP_ART,
   ...HOUSE_ART,
   ...TOOL_ICONS,
 }
