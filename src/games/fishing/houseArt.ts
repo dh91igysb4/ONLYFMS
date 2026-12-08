@@ -418,6 +418,15 @@ const FURN: Pal = {
   m: '#9aa3ad', // 쇠
 }
 const furn = (b: Brush): Art => art(FURN, b.done())
+/**
+ * 키 큰 그림: rows[from..to) 줄 묶음을 times번 더 넣어 위아래로 늘린다(기둥·문짝·받침 같은 곧은 부분).
+ * 한 칸보다 높은 가구·꾸미기는 장면이 캐릭터와 깊이를 맞춰 칸 아래에 맞춰 그린다(scene.ts isTallProp)
+ */
+function tallen(a: Art, from: number, to: number, times: number): Art {
+  const band = a.rows.slice(from, to)
+  const extra = Array.from({ length: times }, () => band).flat()
+  return art(a.palette, [...a.rows.slice(0, to), ...extra, ...a.rows.slice(to)])
+}
 
 const FURN_CHAIR = furn(paint(16, 16)
   // 등받이: 위 가로대와 살 셋
@@ -622,22 +631,22 @@ export const HOUSE_ART: Record<string, Art> = {
   'furn-bed': FURN_BED,
   'furn-chair': FURN_CHAIR,
   'furn-table': FURN_TABLE,
-  'furn-shelf': FURN_SHELF,
+  'furn-shelf': tallen(FURN_SHELF, 3, 8, 1),
   'furn-plant': FURN_PLANT,
-  'furn-lamp': FURN_LAMP,
-  'furn-stove': FURN_STOVE,
-  'furn-wardrobe': FURN_WARDROBE,
-  'furn-clock': FURN_CLOCK,
+  'furn-lamp': tallen(FURN_LAMP, 9, 10, 7),
+  'furn-stove': tallen(FURN_STOVE, 1, 2, 5),
+  'furn-wardrobe': tallen(FURN_WARDROBE, 6, 11, 2),
+  'furn-clock': tallen(FURN_CLOCK, 9, 11, 4),
   'furn-chest': FURN_CHEST,
   'deco-fence': DECO_FENCE,
   'deco-bench': DECO_BENCH,
-  'deco-lamp': DECO_LAMP,
-  'deco-crystalLamp': DECO_CRYSTAL_LAMP,
-  'deco-memorialLamp': DECO_MEMORIAL_LAMP,
-  'deco-mailbox': DECO_MAILBOX,
+  'deco-lamp': tallen(DECO_LAMP, 9, 10, 14),
+  'deco-crystalLamp': tallen(DECO_CRYSTAL_LAMP, 9, 10, 12),
+  'deco-memorialLamp': tallen(DECO_MEMORIAL_LAMP, 9, 10, 12),
+  'deco-mailbox': tallen(DECO_MAILBOX, 12, 13, 4),
   'deco-pot': DECO_POT,
-  'deco-flag': DECO_FLAG,
-  'deco-statue': DECO_STATUE,
+  'deco-flag': tallen(DECO_FLAG, 10, 11, 14),
+  'deco-statue': tallen(DECO_STATUE, 12, 13, 6),
   'deco-fountain': DECO_FOUNTAIN,
   'home-floor': HOME_FLOOR,
   'home-wall-upper': HOME_WALL_UPPER,

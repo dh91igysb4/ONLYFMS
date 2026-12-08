@@ -290,6 +290,9 @@ function ripple(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number
 type Part = { col0: number; col1: number; row0: number; row1: number }
 
 /** 스프라이트의 일부(열 [col0, col1) × 줄 [row0, row1))만 제자리에 그린다. x, y는 스프라이트 왼쪽 위 자리. */
+/** 가구·꾸미기 그림이 한 칸보다 높으면 정적 칸 그림에서 빼고 캐릭터와 깊이를 맞춰 그린다 */
+const isTallProp = (name: string): boolean => (SPRITES[name]?.h ?? 0) > TILE
+
 function drawSpritePart(ctx: CanvasRenderingContext2D, name: string, x: number, y: number, part: Part): void {
   const sp = SPRITES[name]
   for (let row = part.row0; row < part.row1; row++) {
@@ -649,7 +652,7 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
       const prop = g.map.props.find((p) => p.tx === tx && p.ty === ty)
       if (prop) {
         if (g.map.id !== 'home') drawSprite(ctx, 'home-floor', x, y, 1)
-        drawSprite(ctx, prop.sprite, x, y, 1)
+        if (!isTallProp(prop.sprite)) drawSprite(ctx, prop.sprite, x, y, 1)
       }
     }
     return
@@ -723,7 +726,7 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   } else if (kind === 'bench') drawSprite(ctx, 'workbench', x, y, 1)
   else if (kind === 'deco') {
     const prop = g.map.props.find((p) => p.tx === tx && p.ty === ty)
-    if (prop) drawSprite(ctx, prop.sprite, x, y, 1)
+    if (prop && !isTallProp(prop.sprite)) drawSprite(ctx, prop.sprite, x, y, 1)
   }
   else if (kind === 'fence') drawFence(ctx, g, tx, ty)
   else if (kind === 'pier') drawSprite(ctx, 'pier-plank', x, y, 1)
@@ -1761,6 +1764,13 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
       const name = kind === null || (kind === 'tree' && stumps.has(`${tx},${ty}`)) ? undefined : TALL_SPRITE[kind]
       if (name) tall.push({ key: ty * TILE + TREE_BASE, draw: () => drawSpritePart(ctx, name, tx * TILE, (ty - 1) * TILE, TREE_TOP) })
     }
+  }
+  // 키 큰 가구·꾸미기(그림이 한 칸보다 높다): 칸 아래 끝이 기준선, 그림 아래를 칸 아래에 맞추고 가로 가운데
+  for (const p of s.map.props) {
+    if (!isTallProp(p.sprite)) continue
+    const sp = SPRITES[p.sprite]
+    if (!rectInView({ tx: p.tx, ty: p.ty - Math.ceil(sp.h / TILE) + 1, w: 1, h: Math.ceil(sp.h / TILE) }, tx0, ty0, tx1, ty1)) continue
+    tall.push({ key: (p.ty + 1) * TILE, draw: () => drawSprite(ctx, p.sprite, p.tx * TILE + Math.floor((TILE - sp.w) / 2), (p.ty + 1) * TILE - sp.h, 1) })
   }
   const tp = s.map.teleporter
   // 탑 끝이 한 칸 위로 솟으므로 그 줄까지 화면에 걸치면 그린다. 기준선은 구조물 칸 아래 끝(캐릭터는 그 칸에 설 수 없다)
