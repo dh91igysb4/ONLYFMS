@@ -96,6 +96,39 @@ describe('stickman Game', () => {
     expect(document.querySelector('.stickman-full')).toBeNull()
   })
 
+  test('상대가 행동하면 재생이 끝난 뒤에 내 차례가 시작된다', () => {
+    let raf: FrameRequestCallback[] = []
+    const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => { raf.push(cb); return raf.length })
+    let t = 0
+    const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => t)
+    try {
+      // 상대(좌석 1) 차례에서 시작
+      const v0 = { ...base(), turn: 1 as const }
+      const p = props(v0, { toMove: 1 })
+      const { rerender } = render(<Game {...p} />)
+      // 상대가 오른쪽으로 걷고 총을 쏜다
+      const r = logic.apply(v0, 1, { walk: [[1, 30]], weapon: 'rifle', aim: [-1000, 0] }, () => 0)
+      if (!('state' in r)) throw new Error('apply')
+      const v1 = r.state
+      expect(v1.turn).toBe(0)
+      rerender(<Game {...props(v1, { toMove: 0 })} />)
+      // 재생 중: 아직 내 조작이 없고, 상대 행동을 보여 준다
+      expect(screen.queryByRole('button', { name: '이동 끝' })).toBeNull()
+      expect(screen.getByText('나나의 행동을 보는 중')).toBeTruthy()
+      // 프레임을 돌려 재생을 끝낸다(걷기 30 + 쏘기·멈춤 + 0.8초)
+      for (let k = 0; k < 400; k++) {
+        t += 1000 / 60
+        const cbs = raf
+        raf = []
+        act(() => { for (const cb of cbs) cb(t) })
+      }
+      expect(screen.getByRole('button', { name: '이동 끝' })).toBeTruthy()
+    } finally {
+      rafSpy.mockRestore()
+      nowSpy.mockRestore()
+    }
+  })
+
   test('aimVector는 정수이고 방향을 따른다', () => {
     expect(aimVector(1, 0)).toEqual([1000, -0])
     expect(aimVector(-1, 0)[0]).toBe(-1000)
