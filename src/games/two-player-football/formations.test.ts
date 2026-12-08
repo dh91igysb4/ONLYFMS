@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
-import { DEFAULT_FORMATION, FORMATIONS, isFormationId, placeFormation } from './formations.ts'
-import { DISC_R, FIELD } from './physics.ts'
+import { DEFAULT_FORMATION, FORMATIONS, isFormationId, placeFormation, placeLineup, validLineup } from './formations.ts'
+import { DISC_R, FIELD, type Vec } from './physics.ts'
 
 describe('formations', () => {
   test('four_formations_in_order', () => {
@@ -66,5 +66,38 @@ describe('formations', () => {
     expect(isFormationId('4-4-2')).toBe(false)
     expect(isFormationId(3)).toBe(false)
     expect(isFormationId(null)).toBe(false)
+  })
+})
+
+describe('custom lineup', () => {
+  test('presets_are_valid_lineups', () => {
+    for (const f of FORMATIONS) expect(validLineup(f.spots), f.id).toBe(true)
+  })
+
+  test('invalid_lineups', () => {
+    const ok = FORMATIONS[0].spots.map((p) => [...p] as Vec)
+    const bad: unknown[] = [
+      null,
+      'x',
+      ok.slice(0, 4),
+      [...ok, [100, 100]],
+      ok.map((p, i) => (i === 1 ? [100.5, 200] : p)),
+      ok.map((p, i) => (i === 1 ? [Number.NaN, 200] : p)),
+      ok.map((p, i) => (i === 1 ? [190, 'a'] : p)),
+      ok.map((p, i) => (i === 1 ? [ok[2][0] + 30, ok[2][1]] : p)), // 겹침
+      ok.map((p, i) => (i === 1 ? [480, 320] : p)), // 가운데 원·상대 진영 경계
+      ok.map((p, i) => (i === 1 ? [600, 100] : p)), // 상대 진영
+      ok.map((p, i) => (i === 1 ? [20, 300] : p)), // 벽 밖
+      ok.map((p, i) => (i === 1 ? [27, 27] : p)), // 둥근 모서리 밖
+      ok.map((p, i) => (i === 1 ? [26, FIELD.h / 2 - FIELD.goalW / 2 + 5] : p)), // 골대와 겹침
+    ]
+    for (const b of bad) expect(validLineup(b), JSON.stringify(b)).toBe(false)
+    expect(validLineup(ok)).toBe(true)
+  })
+
+  test('placeLineup_mirrors_seat1', () => {
+    const s = FORMATIONS[3].spots
+    expect(placeLineup(s, 0)).toEqual(s)
+    expect(placeLineup(s, 1)).toEqual(s.map(([x, y]) => [FIELD.w - x, y]))
   })
 })

@@ -67,7 +67,7 @@
 
 스틱맨 배틀(`stickman-battle`, 설계 `docs/superpowers/specs/2026-12-08-stickman-battle-design.md`)은 턴제 대전이지만 행동 하나가 걷기 입력 기록 + 무기 + 정수 조준 벡터이고, 서버 `apply`가 `physics.ts`의 결정적 물리(1/60초, 사칙연산·`Math.sqrt`만, `sin`·`cos`·`atan2`·`pow` 금지)로 다시 돌려 판정한다. 화면은 같은 `TurnSim`으로 걷기를 기록하고 상대 행동(`view.last`)을 재생한다. 물리·맵 수치를 바꾸면 `logic.version`을 올리고 `duel` 함수를 다시 배포한다.
 
-Two player football(`two-player-football`, 설계 `docs/superpowers/specs/2026-12-08-two-player-football-design.md`): 원판을 새총처럼 튕기는 턴제 축구. 행동은 진형 `{ formation }`·슛 `{ piece, dx, dy }`(정수 당긴 벡터)·쉬기 `{ pass }`이고 서버 `apply`가 `physics.ts`(결정적: 사칙연산·`Math.sqrt`만, 1/120초 고정 걸음)를 멈출 때까지 돌려 자리를 확정한다. 화면은 `view.last`의 `from`에서 같은 물리를 다시 돌려 애니메이션한다. 물리 수치·진형을 바꾸면 `logic.version`을 올리고 `duel` 함수를 다시 배포한다. 같은 화면 대전은 `DuelGameProps.local`로 경기장을 뒤집지 않는다.
+Two player football(`two-player-football`, 설계 `docs/superpowers/specs/2026-12-08-two-player-football-design.md`): 원판을 새총처럼 튕기는 턴제 축구. 행동은 자유 배치 진형 `{ formation: 5개 자리 }`(서버 `formations.ts` `validLineup`, 화면 `LineupEditor.tsx`)·슛 `{ piece, dx, dy }`(정수 당긴 벡터)·쉬기 `{ pass }`이고 서버 `apply`가 `physics.ts`(결정적: 사칙연산·`Math.sqrt`만, 1/120초 고정 걸음)를 멈출 때까지 돌려 자리를 확정한다. 화면은 `view.last`의 `from`에서 같은 물리를 다시 돌려 애니메이션한다. 물리 수치·진형을 바꾸면 `logic.version`을 올리고 `duel` 함수를 다시 배포한다. 같은 화면 대전은 `DuelGameProps.local`로 경기장을 뒤집지 않는다.
 
 실시간 대전(레이싱, 설계 `docs/superpowers/specs/2026-11-28-duel-racer-design.md`)은 다음이 더 다르다:
 - manifest `duel.realtime: { raceSeconds, startDelaySec }`가 있으면 실시간 대전이다(레이싱 `duel-racer`, 2026-11-29 공개 `20261129114314_duel_racer_public.sql`). 플랫폼은 이 값으로만 가른다(게임 id 분기 금지). `turnSeconds`의 하나뿐인 선택지가 대국 마감(출발 지연 + 경주 + 보고 유예, 레이싱 965초: 경주 시간 제한은 없고 15분은 서버 마감용 안전 상한)이고, 출발 = 대국 시작 + `startDelaySec`. `sameScreen: false`.

@@ -1,8 +1,8 @@
 // Two player football 규칙 (설계 docs/superpowers/specs/2026-12-08-two-player-football-design.md §4, §6).
 // 순수 함수, 외부 의존 없음.
 import type { DuelLogic, DuelResult, Seat } from '../types.ts'
-import { DEFAULT_FORMATION, isFormationId, placeFormation, type FormationId } from './formations.ts'
-import { FIELD, PULL_MAX, simulate, type World } from './physics.ts'
+import { DEFAULT_FORMATION, FORMATIONS, placeLineup, validLineup } from './formations.ts'
+import { FIELD, PULL_MAX, simulate, type Vec, type World } from './physics.ts'
 
 export type { Seat }
 
@@ -17,11 +17,14 @@ export type Last =
   | { seat: Seat; kind: 'pass' }
   | { seat: Seat; kind: 'shot'; piece: number; dx: number; dy: number; from: World; conceded: Seat | null }
 
+/** 진형: 좌석 0 기준 원판 5개 자리(0번이 골키퍼). 좌석 1은 좌우를 뒤집어 놓는다 */
+export type Lineup = Vec[]
+
 export type State = {
-  v: 1
+  v: 2
   goals: number
   phase: 'pick' | 'play'
-  formation: [FormationId | null, FormationId | null]
+  formation: [Lineup | null, Lineup | null]
   kickoff: Seat
   /** 고르기 단계에는 null */
   world: World | null
@@ -34,15 +37,17 @@ export type State = {
   last: Last | null
 }
 
-export type Action = { formation: FormationId } | { piece: number; dx: number; dy: number } | { pass: true }
+export type Action = { formation: Lineup } | { piece: number; dx: number; dy: number } | { pass: true }
 
 export type View = Omit<State, 'formation'> & {
-  formation: [FormationId | 'hidden' | null, FormationId | 'hidden' | null]
+  formation: [Lineup | 'hidden' | null, Lineup | 'hidden' | null]
 }
 
-function kickoffWorld(f: [FormationId, FormationId]): World {
-  return { discs: [...placeFormation(f[0], 0), ...placeFormation(f[1], 1)], ball: [FIELD.w / 2, FIELD.h / 2] }
+function kickoffWorld(f: [Lineup, Lineup]): World {
+  return { discs: [...placeLineup(f[0], 0), ...placeLineup(f[1], 1)], ball: [FIELD.w / 2, FIELD.h / 2] }
 }
+
+const DEFAULT_LINEUP: Lineup = (FORMATIONS.find((f) => f.id === DEFAULT_FORMATION) ?? FORMATIONS[0]).spots
 
 function isOver(s: State): boolean {
   return s.score[0] >= s.goals || s.score[1] >= s.goals || s.shots >= SHOT_CAP
@@ -51,13 +56,13 @@ function isOver(s: State): boolean {
 const isInt = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x)
 
 export const logic: DuelLogic<State, Action, View> = {
-  version: 1,
+  version: 2,
 
   init(rng, options) {
     const g = Number(options.goals)
     const goals = (GOAL_CHOICES as readonly number[]).includes(g) ? g : DEFAULT_GOALS
     return {
-      v: 1,
+      v: 2,
       goals,
       phase: 'pick',
       formation: [null, null],
@@ -80,16 +85,16 @@ export const logic: DuelLogic<State, Action, View> = {
 
     if ('formation' in a) {
       if (s.phase !== 'pick') return { error: 'playing' }
-      if (!isFormationId(a.formation)) return { error: 'bad_formation' }
+      if (!validLineup(a.formation)) return { error: 'bad_formation' }
       const formation: State['formation'] = [...s.formation]
-      formation[seat] = a.formation
+      formation[seat] = a.formation.map(([x, y]) => [x, y] as Vec)
       const done = formation[0] !== null && formation[1] !== null
       return {
         state: {
           ...s,
           formation,
           phase: done ? 'play' : 'pick',
-          world: done ? kickoffWorld(formation as [FormationId, FormationId]) : null,
+          world: done ? kickoffWorld(formation as [Lineup, Lineup]) : null,
           turn: done ? s.kickoff : 1,
           moves: s.moves + 1,
           last: { seat, kind: 'formation' },
@@ -115,7 +120,7 @@ export const logic: DuelLogic<State, Action, View> = {
     let turn: Seat = seat === 0 ? 1 : 0
     if (out.conceded !== null) {
       score[out.conceded === 0 ? 1 : 0] += 1
-      world = kickoffWorld(s.formation as [FormationId, FormationId])
+      world = kickoffWorld(s.formation as [Lineup, Lineup])
       turn = out.conceded
     }
     return {
@@ -131,7 +136,7 @@ export const logic: DuelLogic<State, Action, View> = {
     }
   },
 
-  timeoutAction: (s) => (s.phase === 'pick' ? { formation: DEFAULT_FORMATION } : { pass: true }),
+  timeoutAction: (s) => (s.phase === 'pick' ? { formation: DEFAULT_LINEUP.map(([x, y]) => [x, y] as Vec) } : { pass: true }),
 
   turnNo: (s) => s.moves,
 

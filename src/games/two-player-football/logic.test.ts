@@ -1,9 +1,12 @@
 import { describe, expect, test } from 'vitest'
 import { logic, SHOT_CAP, type Action, type State } from './logic.ts'
 import { manifest } from './manifest.ts'
-import { placeFormation } from './formations.ts'
+import { FORMATIONS, placeFormation } from './formations.ts'
 import { simulate, type World } from './physics.ts'
 import { getDuel } from '../index.ts'
+
+/** 미리 정한 진형의 자리 */
+const F = (id: string) => (FORMATIONS.find((f) => f.id === id) as (typeof FORMATIONS)[number]).spots
 
 const rng0 = () => 0.1 // 킥오프 좌석 0
 const rng1 = () => 0.9 // 킥오프 좌석 1
@@ -20,8 +23,8 @@ function act(s: State, seat: 0 | 1, a: Action): State {
 /** 둘 다 고른 놀이 단계 */
 function playing(rng = rng0, goals = '3'): State {
   let s = logic.init(rng, { goals })
-  s = act(s, 0, { formation: '2-1-1' })
-  s = act(s, 1, { formation: '2-1-1' })
+  s = act(s, 0, { formation: F('2-1-1') })
+  s = act(s, 1, { formation: F('2-1-1') })
   return s
 }
 
@@ -55,9 +58,9 @@ describe('init', () => {
 describe('formation pick', () => {
   test('pick_order_and_placement', () => {
     let s = logic.init(rng1, {})
-    s = act(s, 0, { formation: '1-2-1' })
+    s = act(s, 0, { formation: F('1-2-1') })
     expect(logic.toMove(s)).toBe(1)
-    s = act(s, 1, { formation: '2-2' })
+    s = act(s, 1, { formation: F('2-2') })
     expect(s.phase).toBe('play')
     expect(s.world?.discs).toEqual([...placeFormation('1-2-1', 0), ...placeFormation('2-2', 1)])
     expect(s.world?.ball).toEqual([500, 320])
@@ -71,19 +74,53 @@ describe('formation pick', () => {
     const s = logic.init(rng0, {})
     expect(logic.apply(s, 0, { piece: 0, dx: 10, dy: 0 }, rng0)).toEqual({ error: 'picking' })
     expect(logic.apply(s, 0, { pass: true }, rng0)).toEqual({ error: 'picking' })
-    expect(logic.apply(s, 0, { formation: '4-4-2' } as unknown as Action, rng0)).toEqual({ error: 'bad_formation' })
-    expect(logic.apply(s, 1, { formation: '2-2' }, rng0)).toEqual({ error: 'not_your_turn' })
-    expect(logic.apply(playing(), 0, { formation: '2-2' }, rng0)).toEqual({ error: 'playing' })
+    expect(logic.apply(s, 0, { formation: [[1, 2]] } as unknown as Action, rng0)).toEqual({ error: 'bad_formation' })
+    expect(logic.apply(s, 1, { formation: F('2-2') }, rng0)).toEqual({ error: 'not_your_turn' })
+    expect(logic.apply(playing(), 0, { formation: F('2-2') }, rng0)).toEqual({ error: 'playing' })
   })
 
   test('view_hides_opponent_pick', () => {
-    const s = act(logic.init(rng0, {}), 0, { formation: '2-2' })
+    const s = act(logic.init(rng0, {}), 0, { formation: F('2-2') })
     expect(logic.view(s, 1).formation).toEqual(['hidden', null])
-    expect(logic.view(s, 0).formation).toEqual(['2-2', null])
+    expect(logic.view(s, 0).formation).toEqual([F('2-2'), null])
     expect(logic.view(s, null).formation).toEqual(['hidden', null])
-    expect(logic.view(s, 1, true).formation).toEqual(['2-2', null])
+    expect(logic.view(s, 1, true).formation).toEqual([F('2-2'), null])
     const p = playing()
-    expect(logic.view(p, 1).formation).toEqual(['2-1-1', '2-1-1'])
+    expect(logic.view(p, 1).formation).toEqual([F('2-1-1'), F('2-1-1')])
+  })
+})
+
+describe('custom lineup', () => {
+  test('custom_lineup_placed_and_mirrored', () => {
+    const mine = [[60, 320], [150, 120], [150, 520], [300, 250], [400, 450]] as [number, number][]
+    let s = logic.init(rng0, {})
+    s = act(s, 0, { formation: mine })
+    s = act(s, 1, { formation: F('2-2') })
+    expect(s.world?.discs).toEqual([...mine, ...F('2-2').map(([x, y]) => [1000 - x, y])])
+  })
+
+  test('bad_lineup_rejected', () => {
+    const s = logic.init(rng0, {})
+    const overlap = F('2-1-1').map((p, i) => (i === 1 ? [F('2-1-1')[2][0], F('2-1-1')[2][1] - 20] : p))
+    expect(logic.apply(s, 0, { formation: overlap } as Action, rng0)).toEqual({ error: 'bad_formation' })
+    expect(logic.apply(s, 0, { formation: F('2-1-1').map(([x, y]) => [1000 - x, y]) } as Action, rng0)).toEqual({ error: 'bad_formation' })
+  })
+
+  test('goal_reset_uses_custom_lineup', () => {
+    const mine = [[60, 320], [150, 120], [150, 520], [300, 250], [400, 450]] as [number, number][]
+    let s0 = logic.init(rng1, {})
+    s0 = act(s0, 0, { formation: mine })
+    s0 = act(s0, 1, { formation: F('2-1-1') })
+    const s: State = { ...s0, world: goalWorld(s0, 5) }
+    const n = act(s, 1, { piece: 0, dx: 100, dy: 0 })
+    expect(n.world?.discs.slice(0, 5)).toEqual(mine)
+  })
+
+  test('stored_lineup_is_a_copy', () => {
+    const mine = F('1-2-1').map(([x, y]) => [x, y] as [number, number])
+    const s = act(logic.init(rng0, {}), 0, { formation: mine })
+    mine[0][0] = 999
+    expect(s.formation[0]?.[0][0]).toBe(60)
   })
 })
 
@@ -158,7 +195,7 @@ describe('shots', () => {
 describe('timeouts and misc', () => {
   test('timeout_actions', () => {
     const p = logic.init(rng0, {})
-    expect(logic.timeoutAction(p)).toEqual({ formation: '2-1-1' })
+    expect(logic.timeoutAction(p)).toEqual({ formation: F('2-1-1') })
     const p2 = must(logic.apply(p, 0, logic.timeoutAction(p), rng0))
     expect(logic.turnNo(p2)).toBe(1)
     const s = playing(rng0)

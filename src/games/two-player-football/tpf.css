@@ -26,3 +26,19 @@
 .tpf-mini-disc { fill: var(--lime); }
 .tpf-mini-gk { fill: var(--muted); }
 .tpf-color { font-size: 13px; font-weight: 400; }
+.tpf-pick-help { text-align: center; margin: 0; font-size: 13px; }
+.tpf-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.tpf-preset { padding: 6px 4px; }
+.tpf-preset.tpf-chosen { border-color: var(--lime); color: var(--lime); }
+.tpf-lineup { width: 100%; max-width: 440px; align-self: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+.tpf-lineup-field { fill: var(--panel); }
+.tpf-lineup-edge { fill: none; stroke: var(--muted); stroke-width: 4; }
+.tpf-lineup-line { fill: none; stroke: var(--muted); stroke-width: 3; opacity: 0.5; }
+.tpf-lineup-no { fill: var(--bg); opacity: 0.7; }
+.tpf-lineup-goal { fill: none; stroke: var(--muted); stroke-width: 4; stroke-dasharray: 8 6; }
+.tpf-lineup-disc { cursor: grab; }
+.tpf-lineup-disc circle { fill: var(--lime); stroke: var(--ink); stroke-width: 3; }
+.tpf-lineup-disc.tpf-gk circle { fill: var(--muted); }
+.tpf-lineup-disc.tpf-bad circle { fill: var(--lose-text); stroke: var(--warn-text); stroke-dasharray: 6 4; }
+.tpf-lineup-disc.tpf-drag { cursor: grabbing; }
+.tpf-lineup-disc text { font-size: 26px; font-weight: 700; fill: var(--bg); pointer-events: none; }
