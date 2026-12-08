@@ -4,6 +4,7 @@ import type { ComponentType, ReactNode } from 'react'
 import { Game as WhoAreYaGame } from './who-are-ya/Game.tsx'
 import { Game as ToothbrushGame } from './toothbrush/Game.tsx'
 import { Game as YachtGame } from './yacht/Game.tsx'
+import { Game as StickmanGame } from './stickman-battle/Game.tsx'
 import { RacerGame } from './duel-racer/RacerGame.tsx'
 import { RacerCarPick } from './duel-racer/RacerCarPick.tsx'
 import { Game as TikiTakaToeGame } from './tiki-taka-toe/Game.tsx'
@@ -69,6 +70,7 @@ export type DuelGameProps = {
 const duelComponents: Record<string, ComponentType<DuelGameProps>> = {
   yacht: YachtGame,
   'tiki-taka-toe': TikiTakaToeGame,
+  'stickman-battle': StickmanGame,
 }
 
 export function getDuelComponent(id: string): ComponentType<DuelGameProps> | undefined {

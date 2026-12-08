@@ -1,0 +1,63 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { aimVector, Game } from './Game.tsx'
+import { logic, type SState } from './logic.ts'
+import type { DuelGameProps } from '../ui.ts'
+
+const base = (): SState => logic.init(() => 0.1, { team: '3', map: 'pier' })
+
+function props(view: SState, over: Partial<DuelGameProps> = {}): DuelGameProps {
+  return {
+    view, mySeat: 0, toMove: view.turn, finished: false, busy: false, error: null,
+    onAction: vi.fn(), names: ['가가', '나나'], ...over,
+  }
+}
+
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+})
+
+describe('stickman Game', () => {
+  test('내 차례: 이동 끝 → 총 → 쏘기', () => {
+    const p = props(base())
+    render(<Game {...p} />)
+    expect(screen.getByText(/1번 차례/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '이동 끝' }))
+    fireEvent.click(screen.getByRole('button', { name: /총/ }))
+    fireEvent.click(screen.getByRole('button', { name: '쏘기' }))
+    expect(p.onAction).toHaveBeenCalledWith({ walk: [], weapon: 'rifle', aim: aimVector(1, 45) })
+    const action = (p.onAction as ReturnType<typeof vi.fn>).mock.calls[0][0]
+    expect(logic.apply(p.view as SState, 0, action, () => 0)).toHaveProperty('state')
+  })
+
+  test('가만히는 바로 보낸다', () => {
+    const p = props(base())
+    render(<Game {...p} />)
+    fireEvent.click(screen.getByRole('button', { name: '이동 끝' }))
+    fireEvent.click(screen.getByRole('button', { name: /가만히/ }))
+    expect(p.onAction).toHaveBeenCalledWith({ walk: [], weapon: 'stay' })
+  })
+
+  test('키보드: Enter로 이동 끝, 4는 가만히', () => {
+    const p = props(base())
+    render(<Game {...p} />)
+    act(() => { fireEvent.keyDown(window, { key: 'Enter' }) })
+    act(() => { fireEvent.keyDown(window, { key: '4' }) })
+    expect(p.onAction).toHaveBeenCalledWith({ walk: [], weapon: 'stay' })
+  })
+
+  test('상대 차례에는 조작이 없다', () => {
+    const v = { ...base(), turn: 1 as const }
+    render(<Game {...props(v, { toMove: 1 })} />)
+    expect(screen.queryByRole('button', { name: '이동 끝' })).toBeNull()
+    expect(screen.getByText('나나 차례예요')).toBeTruthy()
+  })
+
+  test('aimVector는 정수이고 방향을 따른다', () => {
+    expect(aimVector(1, 0)).toEqual([1000, -0])
+    expect(aimVector(-1, 0)[0]).toBe(-1000)
+    const [x, y] = aimVector(1, 90)
+    expect(x).toBe(1)
+    expect(y).toBe(-1000)
+  })
+})
