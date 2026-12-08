@@ -547,8 +547,9 @@ a.fm-row:hover .fm-row-sub, a.fm-row:hover .fm-row-go { color: var(--ink); }
   --top-bg-wide: var(--fm-head);
 }
 :root[data-skin='fm24'] {
-  --side-bg: linear-gradient(180deg, var(--skin-bar), var(--skin-bar-2));
-  --top-bg: linear-gradient(100deg, var(--skin-bar), var(--skin-bar-2));
+  /* 그라데이션 없이 한 가지 보라(사용자 요청 2026-12-08) */
+  --side-bg: var(--skin-bar);
+  --top-bg: var(--skin-bar);
   --top-bg-wide: var(--fm-head);
 }
 :root[data-skin='fm27'] {
