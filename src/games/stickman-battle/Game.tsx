@@ -16,6 +16,8 @@ type Mode = 'idle' | 'walk' | 'weapon' | 'aim' | 'firing' | 'waiting' | 'replay'
 type AimWeapon = Exclude<Weapon, 'stay'>
 
 const STEP_MS = 1000 / 60
+/** 상대 행동 재생이 끝난 뒤 결과를 보여 주는 시간(걸음, 0.8초) */
+const REPLAY_HOLD = 48
 /** 조준 각도 범위(도, 수평 위쪽이 +) */
 const ANGLE_MIN = -80
 const ANGLE_MAX = 85
@@ -138,6 +140,8 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
   const fxRef = useRef<Fx[]>([])
   /** 방금 쏜·던진·찬 사람의 자세(잠깐 보인다) */
   const lastGrenadeRef = useRef<object | null>(null)
+  /** 상대 행동을 다 보여 준 뒤 기다리는 걸음 수 */
+  const replayHoldRef = useRef(0)
   const actPoseRef = useRef<{ seat: number; i: number; pose: Pose; left: number } | null>(null)
   const viewRef = useRef(v)
   viewRef.current = v
@@ -214,6 +218,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     simRef.current = sim
     queueRef.current = expand(v.last.action.walk)
     pendingRef.current = v.last.action
+    replayHoldRef.current = REPLAY_HOLD
     setMode('replay')
   }, [v, setMode])
 
@@ -240,9 +245,10 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     setMode('walk')
   }, [setAim, setMode])
 
-  // 내 차례 시작
+  // 내 차례 시작. 상대 행동을 다시 보여 주는 중이면 끝난 뒤에 시작한다
+  // (같은 그림에서 바로 앞 효과가 'replay'로 바꿨어도 mode 상태는 아직 'idle'이라 modeRef로 본다)
   useEffect(() => {
-    if (!myTurn || mode !== 'idle') return
+    if (!myTurn || mode !== 'idle' || modeRef.current !== 'idle') return
     if (startedForRef.current === v.moves) return
     startedForRef.current = v.moves
     beginWalk()
@@ -402,7 +408,10 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
         else if (!sim.idle(0)) sim.stepWalk(0)
         else sim.fire(pendingRef.current as TurnAction)
       } else if (sim.phase === 'settle') sim.stepSettle()
-      else {
+      else if (replayHoldRef.current > 0) {
+        // 결과(깎인 체력)를 잠깐 보여 준 뒤 넘어간다
+        replayHoldRef.current--
+      } else {
         simRef.current = null
         setMode('idle')
       }
@@ -726,7 +735,8 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
   const actorIdx = actorOf(v, v.turn)
   let hint = ''
   if (finished) hint = ''
-  else if (!myTurn) hint = mode === 'replay' ? `${names[v.turn === 0 ? 1 : 0]}의 행동` : `${names[v.turn]} 차례예요`
+  else if (mode === 'replay') hint = `${names[v.last?.seat ?? (v.turn === 0 ? 1 : 0)]}의 행동을 보는 중`
+  else if (!myTurn) hint = `${names[v.turn]} 차례예요`
   else if (mode === 'walk') hint = `${unitName(v, v.turn, actorIdx)} 차례: ◀ ▶로 걷고 점프(오래 누를수록 높이), 다 걸었으면 「이동 끝」`
   else if (mode === 'weapon') hint = '무기를 고르세요'
   else if (mode === 'aim') {
