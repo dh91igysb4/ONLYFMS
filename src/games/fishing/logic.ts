@@ -1416,7 +1416,8 @@ export const logic: WorldLogic<State, Action, View> = {
   //     ceil(d/2)(최대 15)로, 그날 캔 폐광 기록은 비운다. 섬 자원 칸·gather를 없애고 숲 벌목 chop(나무 31그루, KST 하루 한 번,
   //     도끼 단계만큼)을 더한다. isle.gathered는 오늘 벤 나무 id가 되고 옛 기록은 비운다(설계 2026-12-07-resource-roles-design.md)
   // 42: 폐광 탐험 — 40층 무작위 층·체력·폭탄(mineEnter·mineHit·mineBomb·mineDown·mineLeave·mineCraftBomb), migrate는 깊이를 곡괭이 구간 비례로 옮기고 그날 캔 기록을 버린다(설계 2026-12-08-mine-explore-design.md)
-  version: 42,
+  // 43: 판매 마릿수 감쇠 첫 구간 150 → 200마리(SELL_DECAY 200·350·500). 세이브 형식 변화 없음
+  version: 43,
   wallet: true,
   init,
   migrate,

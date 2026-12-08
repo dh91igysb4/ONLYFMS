@@ -1,9 +1,9 @@
 // 낚시 경제 고정 검사. 데이터·가격이 바뀌어 진행 속도가 목표에서 벗어나면 실패한다.
 // 목표(사용자 결정 2026-11-25, 설계 2026-11-25-fishing-sell-decay-design.md): 하루 1시간 하는 사람이 낚시 장비·해금을 다 사는 데 약 30일(지금 기록은 지역 가격 보정 v27 뒤 약 24일).
 // 밸리 경제 개편(설계 2026-12-03-valley-economy-design.md §2 실패 조건 1, §8.2)부터 수입이 활동 한도를 받는다. 한도 기준 기록은 느려서 pace.gate.test.ts(npm run test:gate)에 있다.
-// 낚시 수입은 사이트 하루 상한을 받지 않고, 판매 마릿수 감쇠(SELL_DECAY: 하루 150마리 100% → 150마리 50% → 150마리 20% → 5%)를 받는다.
+// 낚시 수입은 사이트 하루 상한을 받지 않고, 판매 마릿수 감쇠(SELL_DECAY: 하루 200마리 100% → 150마리 50% → 150마리 20% → 5%, v43 전에는 첫 구간 150마리)를 받는다.
 // 기존 장비·해금 13개는 그대로, 그 뒤 품목은 장비 ×1.6·지역 해금 ×2.2(갯벌 제외)로 올렸다.
-// 기록 값(하루 1·2·3·5·10시간 = 24.3 / 17.2 / 16.0 / 14.8 / 12.2일, 한도 없음)은 econSim 가정(성공률 80%, 사면 바로 산다)에 기댄다.
+// 기록 값(하루 1·2·3·5·10시간 = 21.4 / 14.7 / 13.3 / 12.3 / 11.0일, 한도 없음, 감쇠 첫 구간 200마리 v43)은 econSim 가정(성공률 80%, 사면 바로 산다)에 기댄다.
 import { describe, expect, it } from 'vitest'
 import { REF } from '../economy.ts'
 import { AREAS, BAGS, CHALLENGES, DEFAULT_AREAS, RODS, SELL_DECAY, SPECIES, TACKLES, UNLOCKS, type AreaId, type TackleId } from './data.ts'
@@ -77,7 +77,8 @@ describe('진행 시뮬레이션 (감쇠 없음)', () => {
   })
   it('기존 품목 13개(유리섬유 … 가시 바늘)의 구매 시각(기록 값, 지역 가격 보정 v27에서 다시 잼)', () => {
     expect(plain.slice(0, 13).map((m) => +m.atHours.toFixed(2))).toEqual([0.12, 0.16, 0.37, 0.63, 0.67, 1.05, 1.14, 1.23, 1.85, 2.48, 2.49, 2.51, 2.53])
-    expect(daily.slice(0, 13).map((m) => +m.atDay.toFixed(2))).toEqual([0.12, 0.16, 0.37, 0.63, 0.67, 1.14, 1.23, 1.31, 2.02, 2.65, 2.66, 2.68, 2.7])
+    // 감쇠 첫 구간 200마리(v43)부터 하루 1시간(약 175~205마리)은 처음 13개를 몰아서 한 것과 같은 시각에 산다(150마리 때 1.14, 1.23, 1.31, 2.02, 2.65, 2.66, 2.68, 2.7)
+    expect(daily.slice(0, 13).map((m) => +m.atDay.toFixed(2))).toEqual([0.12, 0.16, 0.37, 0.63, 0.67, 1.05, 1.14, 1.23, 1.85, 2.48, 2.49, 2.51, 2.53])
     expect(plain[12].label).toBe('가시 바늘')
     expect(plain.slice(13, 15).map((m) => m.label)).toEqual(['갯벌 해금', '늪지 해금'])
   })
@@ -109,18 +110,19 @@ describe('하루 여러 시간 + 판매 마릿수 감쇠 (기록, ±5%)', () => 
     return memo.get(h)!
   }
   const near = (v: number, want: number) => expect(Math.abs(v - want) / want, `${v} vs ${want}`).toBeLessThan(0.05)
-  // 지역 가격 보정(v27, 경제 설계 r4: 섬·갯벌·산정 일반 50종 인상)으로 다시 잼. 그 전 25.1 / 17.7 / 16.3 / 15.1 / 13.0일
-  it('하루 1·2·3·5·10시간 = 24.3 / 17.2 / 16.0 / 14.8 / 12.2일', () => {
-    near(daysFor(1), 24.26)
-    near(daysFor(2), 17.18)
-    near(daysFor(3), 16.04)
-    near(daysFor(5), 14.77)
-    near(daysFor(10), 12.2)
+  // 감쇠 첫 구간 150 → 200마리(v43, 2026-12-08)로 다시 잼. 150마리 때(v27~v42) 24.3 / 17.2 / 16.0 / 14.8 / 12.2일,
+  // 그 전(지역 가격 보정 v27 전) 25.1 / 17.7 / 16.3 / 15.1 / 13.0일. 활동 한도 기준 실제 진행은 pace.gate.test.ts가 본다
+  it('하루 1·2·3·5·10시간 = 21.4 / 14.7 / 13.3 / 12.3 / 11.0일', () => {
+    near(daysFor(1), 21.44)
+    near(daysFor(2), 14.71)
+    near(daysFor(3), 13.32)
+    near(daysFor(5), 12.33)
+    near(daysFor(10), 11.02)
   })
-  it('오래 할수록 빠르지만 하루 10시간도 12일 넘게 걸린다(어종 확장 v19 전에는 2주)', () => {
+  it('오래 할수록 빠르지만 하루 10시간도 10일 넘게 걸린다(감쇠 150마리 때 12일, 어종 확장 v19 전에는 2주)', () => {
     expect(daysFor(1)).toBeGreaterThan(daysFor(3))
     expect(daysFor(3)).toBeGreaterThan(daysFor(10))
-    expect(daysFor(10)).toBeGreaterThan(12)
+    expect(daysFor(10)).toBeGreaterThan(10)
   })
 })
 
@@ -128,7 +130,7 @@ describe('시뮬레이션 감쇠 = 실제 판매 감쇠(logic.decayedSale)', () 
   it('정수 마릿수에서 decayedIncome(반올림 없음)과 decayedSale(물고기마다 반올림)이 마리당 0.5 JWD 안에서 같다', () => {
     const f = { id: 901, origin: 'normal' as const, species: 'mackerel', sizeCm: 40, perfect: false }
     const per = sellPrice(f)
-    for (const before of [0, 100, 149, 150, 299, 300, 449, 450, 800]) {
+    for (const before of [0, 100, 199, 200, 349, 350, 499, 500, 800]) {
       for (const n of [1, 3, 40]) {
         const want = decayedSale(Array.from({ length: n }, () => f), [], before).earned
         const got = decayedIncome(n, per, before)
@@ -136,8 +138,8 @@ describe('시뮬레이션 감쇠 = 실제 판매 감쇠(logic.decayedSale)', () 
       }
     }
   })
-  it('SELL_DECAY 모양: 150마리마다 100 → 50 → 20 → 5%', () => {
-    expect(SELL_DECAY).toEqual([[150, 100], [300, 50], [450, 20], [Infinity, 5]])
+  it('SELL_DECAY 모양: 200마리 100%, 그 뒤 150마리마다 50 → 20 → 5% (v43)', () => {
+    expect(SELL_DECAY).toEqual([[200, 100], [350, 50], [500, 20], [Infinity, 5]])
   })
 })
 

@@ -75,7 +75,7 @@ export type Stats = {
   hidden: string[]
 }
 
-/** 감쇠 없는 판매 마릿수(SELL_DECAY 첫 단). cleanDays가 센다 */
+/** 업적 '감쇠 없이 하루 150마리 팔기'의 기준 마릿수. SELL_DECAY 첫 단(v43부터 200) 안이라 감쇠가 없다. cleanDays가 센다 */
 export const CLEAN_SELL = 150
 
 export const newDay = (day = ''): StatsDay => ({ day, catches: 0, income: 0, sold: 0, mythics: 0 })

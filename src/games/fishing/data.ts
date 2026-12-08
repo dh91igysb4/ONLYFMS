@@ -437,11 +437,13 @@ export const TACKLE_FX = { corkBar: 1.2, trapDrain: 0.75, spinnerBite: 0.7, curi
 /**
  * 판매 마릿수 감쇠(설계 2026-11-25-fishing-sell-decay-design.md): KST 하루에 판 n번째 물고기의 판매가 배율(%).
  * [이 마릿수까지, 배율] 차례. 후반 가격(장비 ×1.6, 지역 ×2.2, 갯벌 제외)과 함께 하루 1시간 약 30일에 맞췄다(econSim). 어종 확장(v19)으로 약 25일이 됐고 그대로 받아들였다(2026-11-25-fishing-species-expansion-design.md)
+ * 2026-12-08(logic v43): 첫 구간 150 → 200마리(구간 폭 150은 그대로). 낚시는 시간당 약 175~205마리라 150이면 하루 1시간 하는 사람도
+ * 끝 15분이 깎였다. 활동 한도 기준 하루 1시간 37.6 → 33.6일, 10시간 25.0 → 22.7일(pace.gate.test.ts). 감쇠를 아예 없애면 10시간 6일이라 남겼다
  */
 export const SELL_DECAY: readonly (readonly [upTo: number, pct: number])[] = [
-  [150, 100],
-  [300, 50],
-  [450, 20],
+  [200, 100],
+  [350, 50],
+  [500, 20],
   [Infinity, 5],
 ]
 
