@@ -96,11 +96,11 @@ test('조재원 모드도 전역 뒤에는 사이트 이름', () => {
   expect(shown()).toBe('playONLYFMS')
 })
 
-test('숨김 모드는 그림 없이 온펨만 보이고, 바꾸면 바로 돌아온다', () => {
+test('숨김 모드는 그림 없이 fmgames만 보이고, 바꾸면 바로 돌아온다', () => {
   vi.setSystemTime(new Date('2026-11-02T09:00:00Z'))
   setBrandMode('hidden')
   render(<Brand />)
-  expect(screen.getByRole('heading', { level: 1, name: '온펨' })).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1, name: 'fmgames' })).toBeTruthy()
   expect(document.querySelector('.app-logo')).toBeNull()
   expect(document.body.textContent).not.toContain('playONLYFMS')
   act(() => { setBrandMode('all') })
