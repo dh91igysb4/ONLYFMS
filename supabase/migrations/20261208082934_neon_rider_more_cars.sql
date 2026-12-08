@@ -1,0 +1,2 @@
+-- 네온 라이더 차 8대 추가(판정 치수는 바탕 차와 같고 그림만 다르다). 기존 6대는 id·가격 그대로, 이름·그림만 화면에서 바뀐다. 가격은 manifest(cars.ts)와 같다.
+insert into public.shop_items (game_id, item_id, price) values ('neon-rider', 'spitfire', 20000), ('neon-rider', 'batt', 40000), ('neon-rider', 'shell', 80000), ('neon-rider', 'hawk', 8000), ('neon-rider', 'decall', 8000), ('neon-rider', 'blitz', 8000), ('neon-rider', 'bullet', 40000), ('neon-rider', 'drift', 40000);

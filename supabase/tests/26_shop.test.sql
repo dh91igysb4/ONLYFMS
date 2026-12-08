@@ -33,9 +33,10 @@ select public._gold_move(:'p', 100000, 'admin', 'shop-seed-p');
 
 -- ---------------------------------------------------------------- 마이그레이션의 품목 행 (설계 §5 차 표)
 select results_eq(
-  $$select item_id, price from public.shop_items where game_id = 'neon-rider' order by price$$,
-  $$values ('coupe'::text, 0::bigint), ('pickup', 5000), ('buggy', 15000), ('sports', 30000), ('f1', 60000), ('skate', 100000)$$,
-  '네온 라이더 품목 6개와 가격');
+  $$select item_id, price from public.shop_items where game_id = 'neon-rider' order by price, item_id$$,
+  $$values ('coupe'::text, 0::bigint), ('pickup', 5000), ('blitz', 8000), ('decall', 8000), ('hawk', 8000), ('buggy', 15000), ('spitfire', 20000), ('sports', 30000),
+    ('batt', 40000), ('bullet', 40000), ('drift', 40000), ('f1', 60000), ('shell', 80000), ('skate', 100000)$$,
+  '네온 라이더 품목 14개와 가격');
 select throws_ok($$insert into public.shop_items (game_id, item_id, price) values ('neon-rider', 'neg', -1)$$,
   '23514', null, '가격은 0 이상');
 select throws_ok($$insert into public.shop_items (game_id, item_id, price) values ('no-such-game', 'x', 1)$$,
@@ -158,7 +159,7 @@ select results_eq($$select item_id, equipped from public.my_items('neon-rider')$
 select throws_ok(format($$insert into public.user_items (user_id, game_id, item_id) values (%L, 'neon-rider', 'f1')$$, :'c'),
   '42501', null, '직접 insert는 권한 오류');
 select throws_ok($$update public.user_items set equipped = true$$, '42501', null, '직접 update는 권한 오류');
-select is((select count(*)::int from public.shop_items where game_id = 'neon-rider'), 6, 'shop_items는 클라이언트가 읽는다(가격 표시)');
+select is((select count(*)::int from public.shop_items where game_id = 'neon-rider'), 14, 'shop_items는 클라이언트가 읽는다(가격 표시)');
 select throws_ok($$update public.shop_items set price = 1$$, '42501', null, 'shop_items 직접 update는 권한 오류');
 reset role;
 
