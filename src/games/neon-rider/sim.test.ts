@@ -1527,3 +1527,52 @@ describe('넘어지는 블록', () => {
     expect(JSON.stringify(s).length).toBeLessThan(6000)
   }, 60000)
 })
+
+describe('위키 「Rider」에서 더한 지형: 휘어 오르는 부스터·지그재그', () => {
+  // 땅에서는 누르고, 공중에서는 뜬 뒤 airHold틱만 누른다. 첫 구간(그 템플릿)을 넘거나 죽을 때까지.
+  const ride = (id: string, airHold: number, holdAlways = false): SimState => {
+    const c = courseOf([id, 'hill'])
+    let s = initSim(c)
+    let air = 0
+    for (let i = 0; i < 2000 && s.dead === null && s.nextSection < 1; i++) {
+      const g = s.rear.ground || s.front.ground
+      air = g ? 0 : air + 1
+      s = step(s, holdAlways || g || air < airHold, c)
+    }
+    return s
+  }
+
+  it('boostkick: 손을 떼고 날면 산다, 공중에서 조금 누르면 공중제비를 하고 산다', () => {
+    const plain = ride('boostkick', 0)
+    expect(plain.dead).toBeNull()
+    expect(plain.nextSection).toBe(1)
+    const flip = ride('boostkick', 40)
+    expect(flip.dead).toBeNull()
+    expect(flip.flipScore).toBeGreaterThanOrEqual(1)
+  })
+
+  it('boostkick: 킥커에 들어오는 속도와 상관없이 같은 속도로 날아오른다(부스터가 선분 방향으로 BOOST_V까지 민다)', () => {
+    const c = courseOf(['boostkick', 'hill'])
+    const takeoff = (vx: number): number => {
+      let s = initSimAt(c, 0, vx)
+      for (let i = 0; i < 1000; i++) {
+        const before = s.rear.ground || s.front.ground
+        s = step(s, false, c)
+        if (before && !s.rear.ground && !s.front.ground && s.rear.y > mm(2000)) break
+      }
+      const vx2 = (s.rear.x - s.rear.px + s.front.x - s.front.px) / 2
+      const vy2 = (s.rear.y - s.rear.py + s.front.y - s.front.py) / 2
+      return Math.hypot(vx2, vy2)
+    }
+    const a = takeoff(1200)
+    const b = takeoff(V_MAX)
+    expect(Math.abs(a - b)).toBeLessThan(BOOST_V / 20)
+  })
+
+  it('zigzag: 땅에서만 누르면 지나가고, 계속 누르면 앞으로 넘어져 터진다(위키 "방심하면 앞으로 넘어져서 터진다")', () => {
+    const ok = ride('zigzag', 0)
+    expect(ok.dead).toBeNull()
+    expect(ok.nextSection).toBe(1)
+    expect(ride('zigzag', 0, true).dead).toBe('crash')
+  })
+})

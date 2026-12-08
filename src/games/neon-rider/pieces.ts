@@ -9,7 +9,7 @@ import { TRIG_ONE, TURN, cosT, sinT } from './trig.ts'
 export type Seg = { x0: number; y0: number; x1: number; y1: number; boost: boolean }
 export type Prim =
   | { t: 'line'; dx: number; dy: number }
-  | { t: 'arc'; r: number; a0: number; a1: number } // 현재 점에서 시작. a0→a1(TURN 단위), a1>a0이면 반시계
+  | { t: 'arc'; r: number; a0: number; a1: number; boost?: boolean } // 현재 점에서 시작. a0→a1(TURN 단위), a1>a0이면 반시계. boost면 휘어 오르는 부스터
   | { t: 'gap'; dx: number; dy: number } // 길 없이 펜만 이동
   | { t: 'boost'; len: number } // 수평 부스터 직선
   | { t: 'gem'; dx: number; dy: number } // 현재 점 기준 위치에 보석 하나(펜은 그대로)
@@ -101,7 +101,7 @@ export function buildTemplate(t: Template): Built {
       const n = arcCount(p.r, p.a1 - p.a0)
       for (let i = 1; i <= n; i++) {
         const q = arcPoint(cx, cy, p.r, p.a0 + Math.floor(((p.a1 - p.a0) * i) / n))
-        push(q.x, q.y, false)
+        push(q.x, q.y, p.boost === true)
       }
     }
   }
@@ -1201,12 +1201,62 @@ const blocks: Template = {
   ],
 }
 
+// ---- 위키 「Rider」 장애물 중 빠져 있던 두 가지 (2026-12-08) ----
+
+// [위키 4쪽(10점)] 휘어 오르는 부스터: 평지에서 휘어 오르는 킥커(반지름 6 m, 0° → 60°) 위 전체가 부스터(»»)다.
+// 위키: "부스터의 각도에 따라 회전 수가 결정된다". 부스터는 선분 방향으로 BOOST_V까지 밀므로(sim.ts contact) 60°로 BOOST_V에 날아오르고,
+// 진입 속도와 상관없이 궤적이 늘 같다(체공 약 2.3초, 계속 누르면 공중제비 두세 바퀴). 킥커 끝에서 16 m 앞·1.5 m 위에서 시작하는
+// 50° 직선 내리막에 내리고 오목호로 평지가 된다. 오르는 궤적과 내리막 꼭대기 사이는 3 m 넘게 띄웠다.
+// boostjump는 부스터를 수평으로 킥커 앞에 뒀지만, 여기서는 위키 그림처럼 휘어 오르는 길 자체가 부스터다.
+const KICK_R = 6000
+const KICK_A = 60
+const boostkick: Template = {
+  id: 'boostkick',
+  tier: 2,
+  prims: [
+    line(5000, 0),
+    { t: 'arc', r: mm(KICK_R), a0: -Q, a1: deg(KICK_A) - Q, boost: true }, // bend(r, 0, 60°)와 같은 호
+    gem(5000, 7000), // 킥커 끝 기준. 오르는 궤적 위
+    gem(9750, 8000), // 꼭대기
+    gem(14500, 6600),
+    gap(16000, 1500),
+    line(8000, -tanDeg(50, 8000)),
+    bend(mm(8000), -deg(50), 0),
+    line(8000, 0),
+  ],
+}
+
+// [위키 15쪽(36점)] 지그재그: 10° 디딤판(1.5 m)과 60° 턱(0.6 m)이 번갈아 6번 이어지며 비스듬히 올라가는(전체 약 5.2 m) 톱니 계단.
+// 꼭대기 턱에서 공중으로 끊기고, 3.5 m 앞·4.2 m 아래의 평지에 내린다. 움직이지 않는다.
+// 위키: "속도를 줄여야 통과 확률이 높아진다", "방심하면 앞으로 넘어져서 터진다", "속도를 높여주면 이 구간을 3~4칸 넘는다".
+// 녹화의 톱니 계단(stairs: 55° 턱 0.8 m + 평지 1.5 m × 3)보다 칸이 작고 많으며 계단 전체가 기울어 있다.
+const ZIG_TREAD = 1500
+const ZIG_RISE = 600
+const zigTooth = (): Prim[] => [line(ZIG_TREAD, tanDeg(10, ZIG_TREAD)), line(Math.floor((ZIG_RISE * 577) / 1000), ZIG_RISE)] // 턱 가로 = 높이 / tan 60°
+const zigzag: Template = {
+  id: 'zigzag',
+  tier: 2,
+  prims: [
+    line(4000, 0),
+    ...zigTooth(),
+    gem(-300, 600),
+    ...zigTooth(),
+    ...zigTooth(),
+    gem(-300, 600),
+    ...zigTooth(),
+    ...zigTooth(),
+    ...zigTooth(),
+    gap(3500, -4200),
+    line(10000, 0),
+  ],
+}
+
 export const TEMPLATES: readonly Template[] = [
   // tier 1
   hill, waves, bowl, boostflat, spikes, valley, cliff, ledge, bigdrop, rampflat, ramp, smile, yellowflat,
   // tier 2
   cup, quarter, boostjump, spikepit, roofs, stepup, crestgap, stairs, bowldrop, sawfield, sawswing, barrel, pacman, curve,
-  onetime, onetime2, switchroad, monkeytail,
+  onetime, onetime2, switchroad, monkeytail, boostkick, zigzag,
   // tier 3
   loop, humps, sinuous, vplat, curl, hook, ringbarrel, spears, spikefloor, greenring,
   // tier 4
