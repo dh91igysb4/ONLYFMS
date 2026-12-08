@@ -1,0 +1,18 @@
+/* 스틱맨 배틀 화면. 버튼·글자는 theme.css 토큰, 캔버스 안 색은 Game.tsx(색 예외). */
+.stickman { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.stickman-stage { position: relative; width: 100%; border-radius: 10px; overflow: hidden; background: var(--panel); }
+.stickman-canvas { display: block; width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+.stickman-whole { position: absolute; right: 6px; bottom: 6px; padding: 4px 10px; font-size: 12px; }
+.stickman-controls { display: flex; flex-direction: column; gap: 8px; }
+.stickman-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.stickman-row .btn { flex: 1 1 0; min-width: 56px; min-height: 44px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.stickman-hint { margin: 0; font-size: 13px; }
+.stickman-key { opacity: 0.6; font-size: 11px; margin-right: 4px; }
+.stickman-meter { height: 8px; border-radius: 4px; background: var(--panel); overflow: hidden; }
+.stickman-meter > span { display: block; height: 100%; background: var(--accent-strong); }
+.stickman-power > span { background: var(--warn-text); }
+.stickman-row .btn { white-space: nowrap; }
+@media (max-width: 600px) {
+  .stickman-key { display: none; }
+  .stickman-row .btn { min-width: 0; padding-left: 4px; padding-right: 4px; font-size: 14px; }
+}
