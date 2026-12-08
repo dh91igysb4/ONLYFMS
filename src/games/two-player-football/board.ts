@@ -1,0 +1,93 @@
+// Two player football 화면 좌표·조작·재생 도우미 (설계 §7). 화면 전용이지만 DOM에 기대지 않는 순수 함수.
+import type { Last } from './logic.ts'
+import { DISC_R, FIELD, PULL_MAX, simulate, type Frame, type Vec } from './physics.ts'
+
+/** rotate: 세로 화면이라 경기장을 90° 돌린다. flip: 180° 돌려 내 골문이 아래(가로면 왼쪽)에 오게 한다 */
+export type Orient = { rotate: boolean; flip: boolean }
+
+/** 경기장 바깥 여백(u): 골문 깊이 + 10 */
+const PAD_X = FIELD.goalD + 10
+const PAD_Y = 10
+const BW = FIELD.w + 2 * PAD_X
+const BH = FIELD.h + 2 * PAD_Y
+const TAP_R = 1.6 * DISC_R
+const MIN_PULL = 10
+
+export function orientFor(widthPx: number, heightPx: number, mySeat: 0 | 1 | null, local: boolean): Orient {
+  return { rotate: heightPx > widthPx, flip: !local && mySeat === 1 }
+}
+
+/** 그릴 판의 논리 크기(u) [가로, 세로] */
+export function boardSize(o: Orient): [number, number] {
+  return o.rotate ? [BH, BW] : [BW, BH]
+}
+
+/** 주어진 화면 크기(px)에 판이 들어가는 배율 */
+export function scaleFor(widthPx: number, heightPx: number, o: Orient): number {
+  const [w, h] = boardSize(o)
+  return Math.min(widthPx / w, heightPx / h)
+}
+
+export function fieldToScreen([x, y]: Vec, o: Orient, scale: number): Vec {
+  let u = x + PAD_X
+  let v = y + PAD_Y
+  if (o.flip) {
+    u = BW - u
+    v = BH - v
+  }
+  // 세로: 왼쪽 골문이 아래로 가게 90° 돌린다
+  const [sx, sy] = o.rotate ? [v, BW - u] : [u, v]
+  return [sx * scale, sy * scale]
+}
+
+export function screenToField([px, py]: Vec, o: Orient, scale: number): Vec {
+  const sx = px / scale
+  const sy = py / scale
+  let [u, v] = o.rotate ? [BW - sy, sx] : [sx, sy]
+  if (o.flip) {
+    u = BW - u
+    v = BH - v
+  }
+  return [u - PAD_X, v - PAD_Y]
+}
+
+/** 좌석의 원판 중 p에서 1.6·반지름 안의 가장 가까운 것(0~4) */
+export function pickDisc(p: Vec, discs: Vec[], seat: 0 | 1): number | null {
+  let best: number | null = null
+  let bestD = TAP_R * TAP_R
+  for (let piece = 0; piece < 5; piece++) {
+    const [x, y] = discs[seat * 5 + piece]
+    const d = (x - p[0]) * (x - p[0]) + (y - p[1]) * (y - p[1])
+    if (d <= bestD) {
+      bestD = d
+      best = piece
+    }
+  }
+  return best
+}
+
+/** 원판에서 손가락까지의 당긴 벡터를 PULL_MAX로 자르고 정수로. 너무 짧으면 취소(null) */
+export function pullToShot(disc: Vec, pointer: Vec): { dx: number; dy: number } | null {
+  let vx = pointer[0] - disc[0]
+  let vy = pointer[1] - disc[1]
+  const len = Math.sqrt(vx * vx + vy * vy)
+  if (len < MIN_PULL) return null
+  if (len > PULL_MAX) {
+    vx = (vx * PULL_MAX) / len
+    vy = (vy * PULL_MAX) / len
+  }
+  let dx = Math.round(vx)
+  let dy = Math.round(vy)
+  while (dx * dx + dy * dy > PULL_MAX * PULL_MAX) {
+    if (Math.abs(dx) >= Math.abs(dy)) dx -= Math.sign(dx)
+    else dy -= Math.sign(dy)
+  }
+  return { dx, dy }
+}
+
+/** 직전 슛을 같은 물리로 다시 돌린 걸음별 자리(마지막이 결과 자리) */
+export function replayFrames(last: Extract<Last, { kind: 'shot' }>): Frame[] {
+  const frames: Frame[] = []
+  simulate(last.from, { index: last.seat * 5 + last.piece, dx: last.dx, dy: last.dy }, (f) => frames.push(f))
+  return frames
+}
