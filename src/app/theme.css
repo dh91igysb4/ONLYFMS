@@ -137,16 +137,15 @@ html.game-screen :is(input, textarea, [contenteditable="true"]) { -webkit-user-s
    폰은 얇은 위 막대 + 아래 탭 막대(앞 4개 + 「더보기」 판). 색은 변수로만 받는다:
    --side-bg 왼쪽 메뉴, --top-bg 위 막대(폰), --top-bg-wide 위 막대(PC), --tab-bg 아래 탭 막대·더보기 판,
    --nav-ink/--nav-muted/--nav-on 메뉴 글자·고른 표시. 없으면 팔레트 판색·글자색 ── */
-.layout { --side-w: 216px; --top-h: 52px; --tab-h: 58px; min-height: 100vh; min-height: 100dvh; }
+.layout { --side-w: 172px; --top-h: 48px; --tab-h: 58px; min-height: 100vh; min-height: 100dvh; }
 .app-header {
   position: sticky; top: 0; z-index: 30;
-  display: flex; align-items: center; gap: 8px; height: var(--top-h); padding: 0 6px 0 12px;
+  display: flex; align-items: center; gap: 8px; height: var(--top-h); padding: 0 6px 0 10px;
   background: var(--top-bg, var(--panel));
   box-shadow: inset 0 -1px 0 var(--fm-line);
 }
 .app-brand { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; align-self: stretch; color: inherit; text-decoration: none; }
 .app-brand:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
-.app-place { display: none; }
 .app-header .header-right { margin-left: auto; flex: none; }
 
 .nav {
@@ -191,32 +190,25 @@ html.game-screen .layout > .page { padding-bottom: 16px; }
 
 @media (min-width: 900px) {
   .layout { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .app-header {
-    grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr) auto;
-    gap: 20px; padding: 0 16px 0 0;
-    background: var(--top-bg-wide, var(--top-bg, var(--panel)));
-  }
-  .app-brand { padding: 0 16px; background: var(--side-bg, var(--panel)); }
-  .app-place {
-    display: block; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: 19px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink);
-  }
+  /* 위 막대는 화면 전체 폭 한 줄: 왼쪽 로고, 오른쪽 지갑·밸리·내 메뉴 */
+  .app-header { grid-column: 1 / -1; grid-row: 1; gap: 12px; padding: 0 12px 0 14px; background: var(--top-bg-wide, var(--top-bg, var(--panel))); }
+  .app-brand { flex: 0 1 auto; }
   .nav {
     position: sticky; top: var(--top-h); bottom: auto; grid-column: 1; grid-row: 2; align-self: start; z-index: 20;
     display: flex; flex-direction: column; gap: 2px; height: calc(100vh - var(--top-h)); height: calc(100dvh - var(--top-h));
-    padding: 12px 8px; overflow-y: auto; background: var(--side-bg, var(--panel)); box-shadow: none;
+    padding: 6px; overflow-y: auto; background: var(--side-bg, var(--panel)); box-shadow: inset -1px 0 0 var(--fm-line);
   }
   .nav-item {
-    flex-direction: row; justify-content: flex-start; gap: 12px; flex: none;
-    min-height: 40px; padding: 0 12px; border-radius: 4px; font-size: 14px;
+    flex-direction: row; justify-content: flex-start; gap: 10px; flex: none;
+    min-height: 36px; padding: 0 10px; border-radius: 4px; font-size: 14px;
   }
   .nav-item:hover { color: var(--nav-ink, var(--ink)); background: color-mix(in srgb, var(--nav-ink, var(--ink)) 7%, transparent); }
   .nav-item.active { background: color-mix(in srgb, var(--nav-ink, var(--ink)) 13%, transparent); }
   .nav-item.active::before { top: 8px; bottom: 8px; left: 0; right: auto; width: 3px; height: auto; border-radius: 0 2px 2px 0; }
   .nav-extra, .nav.is-more-open .nav-extra { display: contents; }
   .nav-more, .nav-backdrop { display: none; }
-  .layout > .page { grid-column: 2; grid-row: 2; width: 100%; padding: 20px 24px 40px; }
-  html.game-screen .layout > .page { padding-bottom: 20px; }
+  .layout > .page { grid-column: 2; grid-row: 2; width: 100%; padding: 14px 18px 32px; }
+  html.game-screen .layout > .page { padding-bottom: 14px; }
 }
 
 .auth-page {
@@ -370,7 +362,7 @@ select.input { padding-right: 8px; }
 
 /* 데스크톱 (900px 이상): 본문 폭 1180px(왼쪽 메뉴 옆 칸 안에서 가운데) */
 @media (min-width: 900px) {
-  .page { max-width: 1180px; }
+  .page { max-width: 1240px; }
   .free-option { flex: 0 1 220px; }
 
   .split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; align-items: start; }

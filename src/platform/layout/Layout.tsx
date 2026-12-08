@@ -68,15 +68,12 @@ export function Layout() {
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [moreOpen])
-  const place = NAV.find((n) => inSection(pathname, n.to))
   const extraActive = NAV.slice(TABBAR_COUNT).some((n) => inSection(pathname, n.to))
   return (
     <div className="layout">
       <header className="app-header">
         {/* 로고를 누르면 홈(게임 화면에서는 아래 탭 막대가 숨으므로 나가는 길) */}
         <Link to="/" className="app-brand"><Brand /></Link>
-        {/* 위 막대 왼쪽 지금 화면 이름(FM 화면 제목 자리, PC만) */}
-        <p className="app-place" aria-hidden="true">{place?.label}</p>
         <div className="header-right">
           {showGold && <WalletBadge />}
           {approved && <ValleyButton />}
