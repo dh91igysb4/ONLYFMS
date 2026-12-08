@@ -9,11 +9,11 @@ export type RockTheme = 'cliff' | 'snow' | 'cave' | 'mine'
 
 /** 앞면 k 틈·d 아래 어둠·m 그늘·r 바위·h 윗면·H 빛, 윗면 u 어둠·t 바탕·T 밝은 돌 */
 const PALETTES: Readonly<Record<RockTheme, Record<string, string>>> = {
-  cliff: { k: '#3a3542', d: '#5a535f', m: '#746c79', r: '#8e8693', h: '#aba3ad', H: '#c8c1ca', u: '#5a535f', t: '#6c6571', T: '#827a87' },
+  cliff: { k: '#5e5764', d: '#6a6370', m: '#7c7481', r: '#8e8693', h: '#9f97a4', H: '#aca4b0', u: '#5a535f', t: '#6c6571', T: '#827a87' },
   // 눈 덮인 산(summit): 바위 덩이 윗면에 눈이 얹힌다(빛 두 색을 눈으로)
-  snow: { k: '#3a3542', d: '#5a535f', m: '#746c79', r: '#8e8693', h: '#dfe8ef', H: '#fbfdff', u: '#5a535f', t: '#6c6571', T: '#827a87' },
-  cave: { k: '#16131c', d: '#2b2634', m: '#3d3648', r: '#51495d', h: '#675f75', H: '#80788e', u: '#17141d', t: '#221e29', T: '#2f2a37' },
-  mine: { k: '#17110c', d: '#2f241b', m: '#45362a', r: '#5c4a3b', h: '#77614f', H: '#927a65', u: '#18120d', t: '#241b14', T: '#33271d' },
+  snow: { k: '#5e5764', d: '#6a6370', m: '#7c7481', r: '#8e8693', h: '#c3cbd3', H: '#dfe6ec', u: '#5a535f', t: '#6c6571', T: '#827a87' },
+  cave: { k: '#2a2532', d: '#332d3c', m: '#433c4e', r: '#51495d', h: '#5d556a', H: '#686076', u: '#17141d', t: '#221e29', T: '#2f2a37' },
+  mine: { k: '#2c2219', d: '#392c21', m: '#4b3b2e', r: '#5c4a3b', h: '#6a5646', H: '#766150', u: '#18120d', t: '#241b14', T: '#33271d' },
 }
 
 const TW = 128
@@ -201,8 +201,9 @@ export const ROCK_ART: Readonly<Record<string, Sprite>> = build()
 
 /** 테마별 벽 가장자리 선 색(옆이 트인 앞면·윗면 테두리): 바깥 틈, 안쪽 빛 */
 export const ROCK_EDGE: Readonly<Record<RockTheme, { dark: string; light: string; top: string }>> = {
-  cliff: { dark: PALETTES.cliff.k, light: PALETTES.cliff.h, top: PALETTES.cliff.T },
-  snow: { dark: PALETTES.snow.k, light: PALETTES.snow.h, top: PALETTES.snow.T },
-  cave: { dark: PALETTES.cave.k, light: PALETTES.cave.h, top: PALETTES.cave.h },
-  mine: { dark: PALETTES.mine.k, light: PALETTES.mine.h, top: PALETTES.mine.h },
+  // 바깥 선은 덩이 틈보다 짙게: 벽 윤곽이 바닥과 갈린다
+  cliff: { dark: '#46404e', light: PALETTES.cliff.h, top: PALETTES.cliff.T },
+  snow: { dark: '#46404e', light: PALETTES.snow.h, top: PALETTES.snow.T },
+  cave: { dark: '#1c1823', light: PALETTES.cave.h, top: PALETTES.cave.h },
+  mine: { dark: '#1e1711', light: PALETTES.mine.h, top: PALETTES.mine.h },
 }
