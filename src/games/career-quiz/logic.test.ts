@@ -175,8 +175,8 @@ describe('career-quiz 국적·포지션 공개', () => {
   test('v1이 출제한 문제(국적·포지션 없음)도 풀 수 있고, 공개는 거절한다', () => {
     const { nation: _n, position: _p, ...v1 } = P
     const old = v1 as Puzzle
-    expect(err(old, run(old, wrong(1)), { type: 'nation' })).toMatch(/국적 정보가 없어요/)
-    expect(err(old, run(old, wrong(1), wrong(2)), { type: 'position' })).toMatch(/포지션 정보가 없어요/)
+    expect(err(old, run(old, wrong(1)), { type: 'nation' })).toMatch(/국적 정보가 없습니다/)
+    expect(err(old, run(old, wrong(1), wrong(2)), { type: 'position' })).toMatch(/포지션 정보가 없습니다/)
     // v1 상태(nation·position 칸 없음)도 점수를 낸다
     const { nation: _sn, position: _sp, ...v1State } = run(old, wrong(1), right)
     expect(logic.score(v1State as State, ctx)).toBe(10)

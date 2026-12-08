@@ -38,13 +38,13 @@ describe('WardrobePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '남색 야구모자 사기' }))
     expect(onBuy).toHaveBeenCalledWith('hat', 'cap')
     expect((screen.getByRole('button', { name: '밀짚모자 사기' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(within(row('밀짚모자')).getByText('JWD가 부족해요')).toBeTruthy()
+    expect(within(row('밀짚모자')).getByText('JWD가 부족합니다')).toBeTruthy()
   })
 
   test('옷 가게 밖이면 사기가 꺼지고 어디서 사는지 알려 준다', () => {
     setup({ gold: 1_000_000 }, false)
     expect((screen.getByRole('button', { name: '남색 야구모자 사기' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText(/옷은 마을회관 9번 방 옷 가게에서 살 수 있어요/)).toBeTruthy()
+    expect(screen.getByText(/옷은 마을회관 9번 방 옷 가게에서 살 수 있습니다/)).toBeTruthy()
   })
 
   test('업적 품목은 조건 문구만, 채우면 입기', () => {
@@ -99,9 +99,9 @@ describe('비싼 옷 사기 확인', () => {
     const { onBuy } = setup({ gold: 1_000_000 })
     fireEvent.click(screen.getByRole('button', { name: '밀짚모자 사기' }))
     expect(onBuy).not.toHaveBeenCalled()
-    expect(screen.getByText('20,000 JWD에 살까요?')).toBeTruthy()
+    expect(screen.getByText('20,000 JWD에 사시겠습니까?')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '취소' }))
-    expect(screen.queryByText('20,000 JWD에 살까요?')).toBeNull()
+    expect(screen.queryByText('20,000 JWD에 사시겠습니까?')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '개구리 모자 사기' }))
     fireEvent.click(screen.getByRole('button', { name: '개구리 모자 140,000 JWD에 사기' }))
     expect(onBuy).toHaveBeenCalledWith('hat', 'frog')

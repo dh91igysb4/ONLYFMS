@@ -30,8 +30,8 @@ export const REASON_LABEL: Record<LedgerReason, string> = {
 }
 
 const ADJUST_ERRORS: Record<string, string> = {
-  not_found: '없는 아이디예요',
-  not_enough_gold: '잔액보다 많이 뺄 수 없어요',
+  not_found: '없는 아이디입니다',
+  not_enough_gold: '잔액보다 많이 뺄 수 없습니다',
   note_invalid: '메모를 1~100자로 적어 주세요',
 }
 const msg = (e: unknown) => {
@@ -92,7 +92,7 @@ export function AdminGoldSection() {
     try {
       const bal = await adminGoldAdjust(who, delta, note.trim())
       if (!alive.current) return
-      setResult({ ok: true, text: `반영했어요. ${who} 잔액 ${formatGold(bal)}` })
+      setResult({ ok: true, text: `반영했습니다. ${who} 잔액 ${formatGold(bal)}` })
       setAmount('')
       setNote('')
       await load()
@@ -127,7 +127,7 @@ export function AdminGoldSection() {
 
       {loadError && <p className="form-error" role="alert">{loadError}</p>}
       {rows === null && !loadError && <p className="muted" role="status">불러오는 중…</p>}
-      {rows !== null && rows.length === 0 && <p className="muted">아직 장부가 비어 있어요</p>}
+      {rows !== null && rows.length === 0 && <p className="muted">아직 장부가 비어 있습니다</p>}
       {rows !== null && rows.length > 0 && (
         <div className="admin-gold-wrap">
           <table className="admin-gold-table">

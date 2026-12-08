@@ -71,15 +71,15 @@ async function route(req: Request, deps: WorldDeps): Promise<Out> {
   try {
     body = await req.json()
   } catch {
-    return bad('요청 형식이 잘못됐어요')
+    return bad('요청 형식이 잘못됐습니다')
   }
-  if (!isPlainObject(body)) return bad('요청 형식이 잘못됐어요')
+  if (!isPlainObject(body)) return bad('요청 형식이 잘못됐습니다')
 
   const [p] = await deps.sql<{ status: string; is_admin: boolean }[]>`
     select status, is_admin from public.profiles where id = ${uid}`
   if (!p || p.status !== 'approved') return err(403, 'not_approved')
 
-  if (typeof body.game !== 'string') return bad('game이 필요해요')
+  if (typeof body.game !== 'string') return bad('game이 필요합니다')
   const gameId = body.game
   const mod = (deps.registry ?? { getWorld }).getWorld(gameId)
   if (!mod) return err(404, 'unknown_game')
@@ -90,11 +90,11 @@ async function route(req: Request, deps: WorldDeps): Promise<Out> {
   }
 
   if (body.action === 'visit') return await visit(deps, mod.logic, uid, gameId, body.owner)
-  if (body.action !== 'load' && body.action !== 'act') return bad('action은 load, act 또는 visit이어야 해요')
+  if (body.action !== 'load' && body.action !== 'act') return bad('action은 load, act 또는 visit이어야 합니다')
   const isAct = body.action === 'act'
   const payloadJson = JSON.stringify(body.payload) ?? 'null'
   if (isAct && payloadJson.length > MAX_PAYLOAD_CHARS) {
-    return bad('행동이 너무 커요')
+    return bad('행동이 너무 큽니다')
   }
   let action: ActionKey | null = null
   if (isAct && body.action_id !== undefined) {

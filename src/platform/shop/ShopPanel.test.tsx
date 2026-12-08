@@ -41,7 +41,7 @@ test('사기 → 확인 → buyItem → 잔액 갱신과 onBought', async () => 
   buyMock.mockResolvedValue({ balance: 1234 })
   open()
   fireEvent.click(screen.getByRole('button', { name: '사기 (5,000 JWD)' }))
-  expect(screen.getByText('5,000 JWD로 살까요?')).toBeInTheDocument()
+  expect(screen.getByText('5,000 JWD로 사시겠습니까?')).toBeInTheDocument()
   expect(buyMock).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: '확인' }))
   await waitFor(() => expect(onBought).toHaveBeenCalledWith('b'))
@@ -58,10 +58,10 @@ test('취소하면 사지 않는다', () => {
 })
 
 test.each([
-  ['not_enough_gold', 'JWD가 부족해요'],
-  ['price_mismatch', '가격이 바뀌었어요. 페이지를 새로 고쳐 주세요'],
-  ['already_owned', '이미 가진 품목이에요'],
-  ['wallet_off', '사지 못했어요'],
+  ['not_enough_gold', 'JWD가 부족합니다'],
+  ['price_mismatch', '가격이 바뀌었습니다. 페이지를 새로 고쳐 주세요'],
+  ['already_owned', '이미 가진 품목입니다'],
+  ['wallet_off', '사지 못했습니다'],
 ])('오류 %s → %s', async (code, text) => {
   buyMock.mockRejectedValue(new Error(code))
   open()

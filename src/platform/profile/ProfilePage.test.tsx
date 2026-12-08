@@ -58,7 +58,7 @@ const duelStat = {
 test('profile_not_found_message', async () => {
   rpcMock.mockResolvedValue(null)
   renderAt('nobody')
-  expect(await screen.findByText('없는 사용자예요')).toBeTruthy()
+  expect(await screen.findByText('없는 사용자입니다')).toBeTruthy()
   expect(rpcMock).toHaveBeenCalledWith('user_stats', { p_handle: 'nobody' })
 })
 
@@ -161,7 +161,7 @@ test('profile_own_h2h_defaults_to_first_opponent', async () => {
 test('profile_own_without_duels_shows_empty', async () => {
   setup({ user_stats: emptyStats, duel_stats: [] })
   renderAt('kane', '?tab=duel')
-  expect(await screen.findByText('아직 대전 기록이 없어요')).toBeTruthy()
+  expect(await screen.findByText('아직 대전 기록이 없습니다')).toBeTruthy()
   expect(rpcMock).not.toHaveBeenCalledWith('duel_h2h', expect.anything() as never)
 })
 
@@ -188,12 +188,12 @@ test('settings_on_own_profile_case_insensitive', async () => {
 test('hangul_handle_in_url', async () => {
   rpcMock.mockResolvedValue(null)
   renderAt('손흥민')
-  await screen.findByText('없는 사용자예요')
+  await screen.findByText('없는 사용자입니다')
   expect(rpcMock).toHaveBeenCalledWith('user_stats', { p_handle: '손흥민' })
   rpcMock.mockReset()
   rpcMock.mockResolvedValue(null)
   renderAt(encodeURIComponent('손흥민'))
-  await screen.findAllByText('없는 사용자예요')
+  await screen.findAllByText('없는 사용자입니다')
   expect(rpcMock).toHaveBeenCalledWith('user_stats', { p_handle: '손흥민' })
 })
 
@@ -216,7 +216,7 @@ test('profile_tabs_default_summary_and_switch_updates_query', async () => {
   fireEvent.click(screen.getByRole('tab', { name: '퍼즐' }))
   expect(where()).toBe('/u/kane?tab=puzzle')
   expect(screen.getByRole('tab', { name: '퍼즐' }).getAttribute('aria-selected')).toBe('true')
-  expect(screen.getByText('참가한 대회가 없어요')).toBeTruthy()
+  expect(screen.getByText('참가한 대회가 없습니다')).toBeTruthy()
   fireEvent.click(screen.getByRole('tab', { name: '대전' }))
   expect(where()).toBe('/u/kane?tab=duel')
   fireEvent.click(screen.getByRole('tab', { name: '요약' }))

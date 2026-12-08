@@ -100,12 +100,12 @@ test('signedChatImageUrl 3600초', async () => {
 })
 
 test('chatErrorMessage', () => {
-  expect(chatErrorMessage('forbidden')).toBe('문제를 끝낸 사람만 쓸 수 있어요')
+  expect(chatErrorMessage('forbidden')).toBe('문제를 끝낸 사람만 쓸 수 있습니다')
   expect(chatErrorMessage('invalid_message')).toBe('1~300자로 써 주세요')
   expect(chatErrorMessage('too_fast')).toBe('조금 천천히 보내 주세요')
   expect(chatErrorMessage('too_many')).toBe('잠시 뒤에 다시 보내 주세요')
-  expect(chatErrorMessage('image_unsupported')).toBe('지원하지 않는 형식이에요')
-  expect(chatErrorMessage('image_too_large')).toBe('사진이 너무 커요')
-  expect(chatErrorMessage('network')).toBe('연결이 불안정해요. 다시 시도해 주세요')
-  expect(chatErrorMessage('zzz')).toBe('문제가 생겼어요 (zzz)')
+  expect(chatErrorMessage('image_unsupported')).toBe('지원하지 않는 형식입니다')
+  expect(chatErrorMessage('image_too_large')).toBe('사진이 너무 큽니다')
+  expect(chatErrorMessage('network')).toBe('연결이 불안정합니다. 다시 시도해 주세요')
+  expect(chatErrorMessage('zzz')).toBe('문제가 생겼습니다 (zzz)')
 })

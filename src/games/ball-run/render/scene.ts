@@ -209,7 +209,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): SceneHan
   try {
     renderer = new WebGLRenderer({ canvas, antialias: true })
   } catch (e) {
-    throw new Error(`WebGL을 만들 수 없어요: ${e instanceof Error ? e.message : String(e)}`)
+    throw new Error(`WebGL을 만들 수 없습니다: ${e instanceof Error ? e.message : String(e)}`)
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR))
   renderer.setClearColor(BG)

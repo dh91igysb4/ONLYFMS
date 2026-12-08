@@ -82,7 +82,7 @@ export function KeyBinder({ onClose }: { onClose(): void }) {
       </div>
       <p className="dr-board" role="status">
         {wait ? (wait.kind === 'kb' ? '바꿀 키를 누르세요 (Esc 취소)' : '바꿀 버튼을 누르세요 (Esc 취소)')
-          : '칸을 누르고 쓸 키를 누르세요. 다른 동작에 있던 키는 거기서 빠져요. 이 브라우저에 저장돼요'}
+          : '칸을 누르고 쓸 키를 누르세요. 다른 동작에 있던 키는 거기서 빠집니다. 이 브라우저에 저장됩니다'}
       </p>
       <table className="dr-binds">
         <thead><tr><th>동작</th><th>키보드</th><th>패드</th></tr></thead>
@@ -96,7 +96,7 @@ export function KeyBinder({ onClose }: { onClose(): void }) {
           ))}
         </tbody>
       </table>
-      <p className="dr-board">패드 왼쪽 스틱은 늘 조향이에요. Esc 나가기는 바꿀 수 없어요</p>
+      <p className="dr-board">패드 왼쪽 스틱은 늘 조향입니다. Esc 나가기는 바꿀 수 없습니다</p>
       <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setWait(null); setKeyMap(null) }}>기본값으로</button>
     </section>
   )

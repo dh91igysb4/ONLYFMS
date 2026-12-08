@@ -69,7 +69,7 @@ test('failure_reverts_and_alerts', async () => {
   rpcMock.mockRejectedValue(new ApiError('appearance_invalid', 400))
   render(<AppearanceSettings />)
   fireEvent.click(radio('인디고'))
-  expect((await screen.findByRole('alert')).textContent).toBe('화면 설정 값이 올바르지 않아요')
+  expect((await screen.findByRole('alert')).textContent).toBe('화면 설정 값이 올바르지 않습니다')
   expect(applyMock).toHaveBeenLastCalledWith('navy', 'light')
   expect(radio('미드나잇 네이비').checked).toBe(true)
   expect(refreshMock).not.toHaveBeenCalled()
@@ -100,7 +100,7 @@ test('logo_switch_failure_reverts', async () => {
   rpcMock.mockRejectedValue(new ApiError('appearance_invalid', 400))
   render(<AppearanceSettings />)
   fireEvent.click(radio('조재원'))
-  expect((await screen.findByRole('alert')).textContent).toBe('화면 설정 값이 올바르지 않아요')
+  expect((await screen.findByRole('alert')).textContent).toBe('화면 설정 값이 올바르지 않습니다')
   expect(radio('기본').checked).toBe(true)
   expect(getBrandMode()).toBe('all')
 })
@@ -123,7 +123,7 @@ test('picking_skin_saves_and_locks_mode_to_dark', async () => {
   await waitFor(() => expect(refreshMock).toHaveBeenCalled())
   expect(radio('다크').checked).toBe(true)
   expect(radio('라이트').disabled).toBe(true)
-  expect(screen.getByText('FM 스킨은 다크 모드만 있어요. 팔레트로 바꾸면 고른 모드로 돌아가요.')).toBeTruthy()
+  expect(screen.getByText('FM 스킨은 다크 모드만 있습니다. 팔레트로 바꾸면 고른 모드로 돌아갑니다.')).toBeTruthy()
 })
 
 test('back_to_palette_unlocks_mode', async () => {

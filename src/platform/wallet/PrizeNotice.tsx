@@ -21,7 +21,7 @@ export function PrizeNotice({ uid }: { uid: string }) {
   const one = unseen.length === 1 ? unseen[0] : null
   const total = unseen.reduce((s, p) => s + p.amount, 0)
   const seen = () => { markPrizesSeen(uid, unseen); bump((n) => n + 1) }
-  const head = one ? (one.reason === 'contest_prize' ? '대회 상금이 들어왔어요' : '데일리 상금이 들어왔어요') : '상금이 들어왔어요'
+  const head = one ? (one.reason === 'contest_prize' ? '대회 상금이 들어왔습니다' : '데일리 상금이 들어왔습니다') : '상금이 들어왔습니다'
   const what = one ? label(one) : `${unseen.length}건`
   return (
     <div className="prize-notice" role="status">

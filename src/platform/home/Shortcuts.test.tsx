@@ -70,11 +70,11 @@ describe('오늘 판·게임 판', () => {
     expect(games.contains(link('게임-ball'))).toBe(true)
   })
 
-  test('오늘 판: 데일리를 안 풀었으면 "아직 안 풀었어요"', async () => {
+  test('오늘 판: 데일리를 안 풀었으면 "아직 안 풀었습니다"', async () => {
     daily.mockResolvedValue(null)
     view()
-    const a = await screen.findByRole('link', { name: '데일리 후알야, 아직 안 풀었어요' })
-    expect(a.textContent).toContain('아직 안 풀었어요')
+    const a = await screen.findByRole('link', { name: '데일리 후알야, 아직 안 풀었습니다' })
+    expect(a.textContent).toContain('아직 안 풀었습니다')
   })
 
   test('오늘 판: 데일리를 풀었으면 "오늘 N점"', async () => {
@@ -84,10 +84,10 @@ describe('오늘 판·게임 판', () => {
     expect(a.textContent).toContain('오늘 7점')
   })
 
-  test('데일리 불러오기에 실패하면 그 줄에 "불러오지 못했어요", 버튼은 그대로', async () => {
+  test('데일리 불러오기에 실패하면 그 줄에 "불러오지 못했습니다", 버튼은 그대로', async () => {
     daily.mockRejectedValue(new Error('x'))
     view()
-    await screen.findByText('불러오지 못했어요')
+    await screen.findByText('불러오지 못했습니다')
     expect(link('데일리 후알야').getAttribute('href')).toBe('/play/wya/daily')
   })
 

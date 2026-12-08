@@ -26,7 +26,7 @@ export function validateContest(input: ContestInput, nowMs: number): Record<stri
   else if (start > nowMs + 30 * DAY) errors.startsAt = '시작은 30일 안으로 정해 주세요'
 
   const d = input.durationMin
-  if (!Number.isInteger(d) || d < 5 || d > 180) errors.durationMin = '제한 시간은 5~180분이에요'
+  if (!Number.isInteger(d) || d < 5 || d > 180) errors.durationMin = '제한 시간은 5~180분입니다'
 
   let total = 0
   let bad = false

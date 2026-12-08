@@ -165,7 +165,7 @@ describe('missing-11 Game', () => {
       const { rerender } = render(<Game {...props()} />)
       fireEvent.click(shirtBtn(12))
       rerender(<Game {...props({ publicState: logic.publicState(run({ type: 'guess', slot: 9, word: 'HENRY' })) })} />)
-      expect(screen.getByText('맞혔어요')).toBeInTheDocument()
+      expect(screen.getByText('맞혔습니다')).toBeInTheDocument()
       act(() => { vi.advanceTimersByTime(1000) })
       expect(screen.getByRole('list', { name: '선발 11명' })).toBeInTheDocument()
     } finally {
@@ -176,11 +176,11 @@ describe('missing-11 Game', () => {
   test('서버 오류는 그 칸에서만 보이고 다른 칸으로 옮기면 숨긴다', () => {
     const { rerender } = render(<Game {...props()} />)
     fireEvent.click(shirtBtn(16))
-    rerender(<Game {...props({ error: '이미 힌트를 열었어요' })} />)
-    expect(screen.getByRole('alert')).toHaveTextContent('이미 힌트를 열었어요')
+    rerender(<Game {...props({ error: '이미 힌트를 열었습니다' })} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('이미 힌트를 열었습니다')
     fireEvent.click(screen.getByRole('button', { name: /경기장/ }))
     fireEvent.click(shirtBtn(15))
-    expect(screen.queryByText('이미 힌트를 열었어요')).toBeNull()
+    expect(screen.queryByText('이미 힌트를 열었습니다')).toBeNull()
   })
 
   test('포기는 두 번 눌러야 한다', () => {

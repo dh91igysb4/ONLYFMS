@@ -58,13 +58,13 @@ test('두 게임의 항목이 게임 소제목 아래 맞는 묶음에 들어간
 })
 
 test('항목에 요약, 원문, 작성자, 공감 수, 공개 이유가 보인다', async () => {
-  listMock.mockResolvedValue([sg({ publicReason: '좋은 생각이에요' })])
+  listMock.mockResolvedValue([sg({ publicReason: '좋은 생각입니다' })])
   renderSection()
   const li = (await screen.findByText('힌트를 늘려줘')).closest('li') as HTMLElement
   expect(within(li).getByText('힌트 추가').tagName).toBe('STRONG')
   expect(within(li).getByText(/kane/)).toBeTruthy()
   expect(within(li).getByText(/2/)).toBeTruthy()
-  expect(within(li).getByText(/좋은 생각이에요/)).toBeTruthy()
+  expect(within(li).getByText(/좋은 생각입니다/)).toBeTruthy()
 })
 
 test('분류 전 항목은 건수 한 줄로만 보이고 본문은 숨는다', async () => {
@@ -76,7 +76,7 @@ test('분류 전 항목은 건수 한 줄로만 보이고 본문은 숨는다', 
   expect(await screen.findByText('분류 대기 2건')).toBeTruthy()
   expect(screen.queryByText('분류전 하나')).toBeNull()
   expect(screen.queryByText('분류전 둘')).toBeNull()
-  expect(screen.queryByText('검토할 제안이 없어요')).toBeNull()
+  expect(screen.queryByText('검토할 제안이 없습니다')).toBeNull()
 })
 
 test('추천 항목의 승인은 바로 실행하고 목록을 다시 읽는다', async () => {
@@ -164,9 +164,9 @@ test('진행 중의 planned(PR 있음·없음)와 design 항목은 거절 이유
   }
   const li = within(prog).getByText('닫힌 PR 제안').closest('li') as HTMLElement
   fireEvent.click(within(li).getByRole('button', { name: '거절' }))
-  fireEvent.change(within(li).getByLabelText('거절 이유'), { target: { value: 'PR이 닫혔어요' } })
+  fireEvent.change(within(li).getByLabelText('거절 이유'), { target: { value: 'PR이 닫혔습니다' } })
   fireEvent.click(within(li).getByRole('button', { name: '거절 확정' }))
-  await waitFor(() => expect(decideMock).toHaveBeenCalledWith('p1', false, 'PR이 닫혔어요'))
+  await waitFor(() => expect(decideMock).toHaveBeenCalledWith('p1', false, 'PR이 닫혔습니다'))
   await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2))
 })
 
@@ -185,12 +185,12 @@ test('결정이 not_editable로 실패하면 alert를 보인다', async () => {
   decideMock.mockRejectedValue(new ApiError('not_editable', 400))
   renderSection()
   fireEvent.click(await screen.findByRole('button', { name: '승인' }))
-  expect((await screen.findByRole('alert')).textContent).toContain('지금은 바꿀 수 없어요')
+  expect((await screen.findByRole('alert')).textContent).toContain('지금은 바꿀 수 없습니다')
 })
 
-test('빈 배열이면 검토할 제안이 없어요', async () => {
+test('빈 배열이면 검토할 제안이 없습니다', async () => {
   listMock.mockResolvedValue([])
   renderSection()
-  expect(await screen.findByText('검토할 제안이 없어요')).toBeTruthy()
+  expect(await screen.findByText('검토할 제안이 없습니다')).toBeTruthy()
   expect(screen.queryByRole('group', { name: '진행 중' })).toBeNull()
 })

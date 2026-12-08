@@ -23,8 +23,8 @@ export type DuelNavState = { inviteCode?: string } | null
 const nameOf = (v: DuelView, seat: 0 | 1) => v.players[seat]?.handle ?? '알 수 없음'
 
 function endReasonText(r: string | null): string | null {
-  if (r === 'resign') return '기권으로 끝났어요'
-  if (r === 'timeout') return '시간 초과로 끝났어요'
+  if (r === 'resign') return '기권으로 끝났습니다'
+  if (r === 'timeout') return '시간 초과로 끝났습니다'
   return null
 }
 
@@ -83,7 +83,7 @@ function WaitingInvite({ matchId, initialCode }: { matchId: string; initialCode?
     return () => { alive = false }
   }, [matchId, initialCode])
   if (code) return <InviteLink code={code} path="/duel/join/" />
-  if (failed) return <p className="muted">초대 링크를 불러오지 못했어요</p>
+  if (failed) return <p className="muted">초대 링크를 불러오지 못했습니다</p>
   return <p className="muted">초대 링크를 불러오는 중…</p>
 }
 
@@ -91,7 +91,7 @@ function WaitingInvite({ matchId, initialCode }: { matchId: string; initialCode?
 function StakeLine({ v }: { v: DuelView }) {
   const o = stakeOutcome(v)
   if (!o) return null
-  if (o.kind === 'refund') return <p className="card-status">판돈을 돌려받았어요</p>
+  if (o.kind === 'refund') return <p className="card-status">판돈을 돌려받았습니다</p>
   const n = o.kind === 'won' ? o.amount : -o.amount
   return <p className={`stake-amount ${o.kind === 'won' ? 'stake-won' : 'stake-lost'}`}>{`${signedGold(n)} JWD`}</p>
 }
@@ -106,17 +106,17 @@ function Result({ v, onRematch, rematchBusy, rematchError, realtime = false }: {
   if (v.status === 'void') {
     return (
       <section className="fm-panel fm-panel-body" aria-label="결과">
-        <p className="card-title">무효가 된 대국이에요</p>
-        <p className="muted">레이팅과 전적에 들어가지 않아요</p>
+        <p className="card-title">무효가 된 대국입니다</p>
+        <p className="muted">레이팅과 전적에 들어가지 않습니다</p>
         <StakeLine v={v} />
         <Link className="btn btn-ghost btn-link" to="/duel">대전 탭으로</Link>
       </section>
     )
   }
   let headline: string
-  if (v.winner === null) headline = '비겼어요'
+  if (v.winner === null) headline = '비겼습니다'
   else if (v.my_seat === null) headline = `${nameOf(v, v.winner)} 승`
-  else headline = v.winner === v.my_seat ? '이겼어요' : '졌어요'
+  else headline = v.winner === v.my_seat ? '이겼습니다' : '졌습니다'
   const reason = endReasonText(v.end_reason)
   const rc = v.rating_change
   return (
@@ -133,7 +133,7 @@ function Result({ v, onRematch, rematchBusy, rematchError, realtime = false }: {
           레이팅 {rc.before} → {rc.after} ({rc.after - rc.before >= 0 ? '+' : ''}{rc.after - rc.before})
         </p>
       )}
-      {!v.rated && <p className="muted">친선 대국이라 레이팅에 들어가지 않아요</p>}
+      {!v.rated && <p className="muted">친선 대국이라 레이팅에 들어가지 않습니다</p>}
       {rematchError && <p className="form-error" role="alert">{rematchError}</p>}
       <div className="card-actions">
         {v.my_seat !== null && (
@@ -320,7 +320,7 @@ export function DuelMatchPage() {
 
       {realtime && v.status !== 'waiting' ? (
         <>
-          {v.my_seat === null && <p className="muted">실시간 대국은 관전할 수 없어요</p>}
+          {v.my_seat === null && <p className="muted">실시간 대국은 관전할 수 없습니다</p>}
           {realtimeShown && (
             <section aria-label="게임 화면">
               <RealtimeMatch v={v} report={report} onExit={() => navigate('/duel')} />
@@ -331,9 +331,9 @@ export function DuelMatchPage() {
       ) : v.status === 'waiting' ? (
         <section className="fm-panel fm-panel-body" aria-label="대기">
           <p className="card-title">상대를 기다리는 중</p>
-          <p className="muted">10분 안에 아무도 들어오지 않으면 자동으로 취소돼요</p>
+          <p className="muted">10분 안에 아무도 들어오지 않으면 자동으로 취소됩니다</p>
           {stakeOf(v) > 0 && (
-            <p className="muted">판돈 {formatGold(stakeOf(v))}를 맡겼어요 · 취소되면 돌려받아요</p>
+            <p className="muted">판돈 {formatGold(stakeOf(v))}를 맡겼습니다 · 취소되면 돌려받습니다</p>
           )}
           {iCreated && <WaitingInvite matchId={v.match_id} initialCode={navCode} />}
           {iCreated && (
@@ -359,7 +359,7 @@ export function DuelMatchPage() {
                   footer={resignBtn}
                 />
               ) : (
-                !Board && <p className="muted">준비 중인 게임이에요</p>
+                !Board && <p className="muted">준비 중인 게임입니다</p>
               )}
             </section>
           )}

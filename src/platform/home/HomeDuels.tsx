@@ -32,7 +32,7 @@ export function HomeDuels() {
   return (
     <section className="fm-panel" aria-label="최근 대전">
       <h3 className="fm-panel-head">최근 대전<Link to="/duel" aria-label="전체 대전">전체 ›</Link></h3>
-      {recent === 'fail' ? <p className="fm-empty">불러오지 못했어요</p> : (
+      {recent === 'fail' ? <p className="fm-empty">불러오지 못했습니다</p> : (
         <>
           {chips.length > 0 && (
             <div className="fm-row home-duel-form">

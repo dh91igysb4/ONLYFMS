@@ -16,8 +16,8 @@ type Status = { kind: 'loading' } | { kind: 'done'; score: number } | { kind: 't
 function statusText(s: Status | undefined): string {
   if (!s || s.kind === 'loading') return '확인 중…'
   if (s.kind === 'done') return `오늘 ${s.score}점`
-  if (s.kind === 'todo') return '아직 안 풀었어요'
-  return '오늘 기록을 불러오지 못했어요'
+  if (s.kind === 'todo') return '아직 안 풀었습니다'
+  return '오늘 기록을 불러오지 못했습니다'
 }
 
 export function GamesPage() {
@@ -56,7 +56,7 @@ export function GamesPage() {
             휴대폰은 위아래. 3단 기준은 theme.css .games-sections 컨테이너 쿼리 */}
         <div className="split-main games-sections">
           <div className="split split-even">
-            {sections.length === 0 && <p className="muted">아직 열린 게임이 없어요</p>}
+            {sections.length === 0 && <p className="muted">아직 열린 게임이 없습니다</p>}
             {sections.map((sec) => (
               <section key={sec.key} className={sec.wide ? 'fm-panel games-sec-wide' : 'fm-panel'} aria-label={sec.title}>
                 <h3 className="fm-panel-head">{sec.title}</h3>

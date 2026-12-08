@@ -26,7 +26,7 @@ export function DuelBoard() {
     return () => { alive = false }
   }, [game, attempt])
 
-  if (visible.length === 0) return <p className="muted">대전 게임이 없어요</p>
+  if (visible.length === 0) return <p className="muted">대전 게임이 없습니다</p>
 
   const ready = rows && rows.game === game ? rows.rows : null
   const placed = ready?.filter((r) => r.placed) ?? []
@@ -50,7 +50,7 @@ export function DuelBoard() {
         </div>
       )}
       {!error && !ready && <p className="page-note" role="status">불러오는 중…</p>}
-      {!error && ready && ready.length === 0 && <p className="muted">아직 기록이 없어요</p>}
+      {!error && ready && ready.length === 0 && <p className="muted">아직 기록이 없습니다</p>}
       {!error && placed.length > 0 && (
         <LbPanel title={`대전 · ${visible.find((d) => d.manifest.id === game)?.manifest.name ?? game}`} count={placed.length}>
           <LbTable

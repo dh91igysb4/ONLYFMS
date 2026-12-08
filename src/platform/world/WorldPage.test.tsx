@@ -73,7 +73,7 @@ test('게임 화면이 onOpenGames를 부르면 /games로 간다', () => {
 
 test('unknown game', () => {
   renderAt('nope')
-  expect(screen.getByText('없는 게임이에요')).toBeInTheDocument()
+  expect(screen.getByText('없는 게임입니다')).toBeInTheDocument()
   expect(document.documentElement).not.toHaveClass('game-screen')
 })
 
@@ -91,11 +91,11 @@ test('hidden world shows only to admins', () => {
   cleanup()
   admin = false
   renderAt(HIDDEN_ID)
-  expect(screen.getByText('없는 게임이에요')).toBeInTheDocument()
+  expect(screen.getByText('없는 게임입니다')).toBeInTheDocument()
   expect(screen.queryByText('fake:hidden-world')).toBeNull()
 })
 
-const CAP_TEXT = '활동 한도를 넘어 일부만 들어왔어요'
+const CAP_TEXT = '활동 한도를 넘어 일부만 들어왔습니다'
 
 test('world 응답에 gold_capped가 있으면 상한 알림을 3초 보여 준다', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })

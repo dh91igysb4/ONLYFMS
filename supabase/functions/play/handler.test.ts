@@ -636,7 +636,7 @@ t('who_are_ya_daily_plays_through_handler', async () => {
   }
   const dup = await call(u, { action: 'act', item_id: itemId, expected_count: 3, payload: { type: 'guess', id: wrong[0] } }, now + 5000)
   assert.equal(dup.status, 400)
-  assert.equal(dup.body.message, '이미 고른 선수예요')
+  assert.equal(dup.body.message, '이미 고른 선수입니다')
 
   const h = await call(u, { action: 'act', item_id: itemId, expected_count: 3, payload: { type: 'hint' } }, now + 6000)
   assert.equal(h.status, 200, JSON.stringify(h.body))

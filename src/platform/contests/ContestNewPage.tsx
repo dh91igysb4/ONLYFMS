@@ -122,10 +122,10 @@ export function ContestNewPage() {
   if (created) {
     return (
       <div className="stack">
-        <h2 className="page-title">대회를 만들었어요</h2>
+        <h2 className="page-title">대회를 만들었습니다</h2>
         {created.code && (
           <>
-            <p className="muted">이 링크를 받은 사람만 참가할 수 있어요. 링크를 친구들에게 보내 주세요.</p>
+            <p className="muted">이 링크를 받은 사람만 참가할 수 있습니다. 링크를 친구들에게 보내 주세요.</p>
             <InviteLink code={created.code} />
           </>
         )}
@@ -215,7 +215,7 @@ export function ContestNewPage() {
       </fieldset>
 
       {feeOn && <FeePicker text={feeText} onText={setFeeText} balance={balance} error={errors.fee} />}
-      {walletEnabled() && hasHidden && <p className="muted">숨김 게임이 든 대회는 참가비를 받을 수 없어요</p>}
+      {walletEnabled() && hasHidden && <p className="muted">숨김 게임이 든 대회는 참가비를 받을 수 없습니다</p>}
 
       {formError && <p className="form-error" role="alert">{formError}</p>}
       <button className="btn btn-primary" type="submit" disabled={busy || !!feeBad}>

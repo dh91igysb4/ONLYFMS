@@ -45,7 +45,7 @@ vi.mock('../../games/index.ts', async (orig) => {
     manifest: { ...prep.manifest, id: 'end-fake', name: '끝 게임', duel: { ...fake.manifest.duel, prepare: 'end_fake' } },
     logic: {
       ...prep.logic,
-      apply: () => ({ error: '이미 쓴 선수예요' }),
+      apply: () => ({ error: '이미 쓴 선수입니다' }),
       result: (st: { p?: { over?: boolean } }) => ({ over: !!st.p?.over, winner: null }),
       view: (st: unknown, _seat: unknown, ended?: boolean) => ({ ...(st as object), ended }),
     },
@@ -133,12 +133,12 @@ test('local_view_not_ended_while_playing_and_shows_logic_reason', async () => {
   click('시작')
   expect((await screen.findByTestId('ended')).textContent).toBe('false')
   click('행동')
-  expect(screen.getByRole('alert').textContent).toBe('이미 쓴 선수예요')
+  expect(screen.getByRole('alert').textContent).toBe('이미 쓴 선수입니다')
 })
 
 test('unknown_game', () => {
   renderLocal('nope')
-  expect(screen.getByText('없는 게임이에요')).toBeTruthy()
+  expect(screen.getByText('없는 게임입니다')).toBeTruthy()
 })
 
 test('hidden_game_admin_only', () => {
@@ -147,7 +147,7 @@ test('hidden_game_admin_only', () => {
   cleanup()
   admin = false
   renderLocal('hidden-duel')
-  expect(screen.getByText('없는 게임이에요')).toBeTruthy()
+  expect(screen.getByText('없는 게임입니다')).toBeTruthy()
   expect(screen.queryByTestId('turn')).toBeNull()
 })
 
@@ -203,21 +203,21 @@ test('local_prepare_states', async () => {
   rpcMock.mockReturnValueOnce(new Promise((_res, rej) => { reject = rej }))
   renderLocal('prep-fake')
   click('시작')
-  expect(screen.getByText('판을 준비하고 있어요')).toBeTruthy()
+  expect(screen.getByText('판을 준비하고 있습니다')).toBeTruthy()
   expect(rpcMock).toHaveBeenCalledWith('prep_fake', { p_options: { size: 'l' } })
   expect(screen.queryByTestId('prep-board')).toBeNull()
   reject(new Error('down'))
-  expect(await screen.findByText('판을 불러오지 못했어요')).toBeTruthy()
+  expect(await screen.findByText('판을 불러오지 못했습니다')).toBeTruthy()
   expect(screen.queryByTestId('prep-board')).toBeNull()
   // 다시 시도: null도 실패로 본다
   rpcMock.mockResolvedValueOnce(null)
   click('다시 시도')
-  expect(await screen.findByText('판을 불러오지 못했어요')).toBeTruthy()
+  expect(await screen.findByText('판을 불러오지 못했습니다')).toBeTruthy()
   rpcMock.mockResolvedValueOnce({ theme: 'epl' })
   click('다시 시도')
   expect((await screen.findByTestId('prep-board')).textContent).toBe('epl')
   expect(rpcMock).toHaveBeenCalledTimes(3)
-  expect(screen.queryByText('판을 준비하고 있어요')).toBeNull()
+  expect(screen.queryByText('판을 준비하고 있습니다')).toBeNull()
 })
 
 test('local_prepare_called_once', async () => {

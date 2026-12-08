@@ -207,8 +207,8 @@ describe('sneak-exam Game', () => {
     frames(3)
     fireEvent.click(btn('제출'))
     expect(onAction).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: '정말 제출할까요?' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '정말 제출할까요?' }))
+    expect(screen.getByRole('button', { name: '정말 제출하시겠습니까?' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '정말 제출하시겠습니까?' }))
     expect(sent(onAction)).toEqual([{ type: 's', n: 3, c: ['x'] }])
   })
 
@@ -217,14 +217,14 @@ describe('sneak-exam Game', () => {
     await mount(props({ onAction }))
     start()
     fireEvent.click(btn('제출'))
-    fireEvent.click(screen.getByRole('button', { name: '정말 제출할까요?' }))
+    fireEvent.click(screen.getByRole('button', { name: '정말 제출하시겠습니까?' }))
     const calls = onAction.mock.calls.length
     fireEvent.click(btn(PHONE))
     fireEvent.click(btn('1번 마킹'))
     fireEvent.keyDown(window, { key: 'u', code: 'KeyU' })
     advance(2000)
     expect(onAction).toHaveBeenCalledTimes(calls)
-    expect(screen.getByText('제출했어요')).toBeInTheDocument()
+    expect(screen.getByText('제출했습니다')).toBeInTheDocument()
   })
 
   test('pauses', async () => {
@@ -447,7 +447,7 @@ describe('sneak-exam Game', () => {
     fireEvent.click(btn(PHONE))
     frames(50)
     fireEvent.click(btn('제출'))
-    fireEvent.click(screen.getByRole('button', { name: '정말 제출할까요?' }))
+    fireEvent.click(screen.getByRole('button', { name: '정말 제출하시겠습니까?' }))
     let st = INITIAL
     for (const a of sent(onAction)) {
       const r = logic.apply({ seed: SEED }, st, a, ctx)
@@ -495,7 +495,7 @@ describe('sneak-exam Game', () => {
     vi.mocked(createScene).mockImplementationOnce(() => { throw new Error('no webgl') })
     const onAction = vi.fn()
     await mount(props({ onAction }))
-    expect(screen.getByText('이 기기에서는 3D 화면을 지원하지 않아요')).toBeInTheDocument()
+    expect(screen.getByText('이 기기에서는 3D 화면을 지원하지 않습니다')).toBeInTheDocument()
     advance(1000)
     expect(onAction).not.toHaveBeenCalled()
     fireEvent.click(btn('포기'))

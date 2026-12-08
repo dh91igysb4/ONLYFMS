@@ -95,13 +95,13 @@ test('allowance_leftover_gives_partial', async () => {
 test('allowance_spent_message', async () => {
   wallet(0)
   await playTo(3)
-  await goldLine('활동 한도를 다 써서 이번 판은 JWD가 없어요')
+  await goldLine('활동 한도를 다 써서 이번 판은 JWD가 없습니다')
 })
 
 test('too_fast_message_when_previous_play_within_min_play_sec', async () => {
   wallet(100000, { lastFreeAt: Date.now() - 5_000 })
   await playTo(3)
-  await goldLine('직전 판과 3초 안에 낸 판은 JWD가 없어요')
+  await goldLine('직전 판과 3초 안에 낸 판은 JWD가 없습니다')
 })
 
 test('previous_play_older_than_min_play_sec_pays', async () => {
@@ -115,7 +115,7 @@ test('too_fast_uses_server_clock_for_last_free_at', async () => {
   syncFromView(Date.now() - 60_000)
   wallet(100000, { lastFreeAt: Date.now() - 70_000 })
   await playTo(3)
-  await goldLine('직전 판과 3초 안에 낸 판은 JWD가 없어요')
+  await goldLine('직전 판과 3초 안에 낸 판은 JWD가 없습니다')
 })
 
 test('econ_rate_scales_and_shows_multiplier', async () => {
@@ -154,7 +154,7 @@ test('unknown_allowance_does_not_block', async () => {
 test('save_failure_says_gold_comes_later', async () => {
   submitMock.mockResolvedValue(false)
   await playTo(3)
-  await goldLine('+30 JWD · 늦게 저장되면 JWD가 없을 수 있어요')
+  await goldLine('+30 JWD · 늦게 저장되면 JWD가 없을 수 있습니다')
   expect(refreshMock).not.toHaveBeenCalled()
 })
 

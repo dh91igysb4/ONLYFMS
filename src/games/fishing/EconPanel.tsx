@@ -8,9 +8,9 @@ import type { View } from './logic.ts'
 const gold = (n: number) => `${n.toLocaleString('ko-KR')} JWD`
 const BAIT_NAMES: Record<BaitKind, string> = { attractor: '집어 미끼', legend: '전설 미끼', mythic: '신화 미끼' }
 const BAIT_DESC: Record<BaitKind, string> = {
-  attractor: '다음 투척 한 번, 희귀 물고기가 조금 더 잘 나와요(전설·신화 확률은 그대로)',
-  legend: '발견한 전설을 골라 다시 낚아요. 50번째 투척엔 꼭 입질해요',
-  mythic: '발견한 신화를 골라 다시 낚아요. 100번째 투척엔 꼭 입질해요',
+  attractor: '다음 투척 한 번, 희귀 물고기가 조금 더 잘 나옵니다(전설·신화 확률은 그대로)',
+  legend: '발견한 전설을 골라 다시 낚습니다. 50번째 투척엔 꼭 입질합니다',
+  mythic: '발견한 신화를 골라 다시 낚습니다. 100번째 투척엔 꼭 입질합니다',
 }
 export type CastBait = { bait: BaitKind; target?: string }
 
@@ -50,15 +50,15 @@ export function EconSection({ view, busy, research, selected, onSelect, onMake, 
           전시관
         </button>
       )}
-      <p className="muted">{`어분 ${e.meal}개 · 일반 물고기를 "어분" 모드로 갈아 만들어요`}</p>
+      <p className="muted">{`어분 ${e.meal}개 · 일반 물고기를 "어분" 모드로 갈아 만듭니다`}</p>
       <AutoMeal current={e.autoMeal} busy={busy} onSave={onAutoMeal} />
       {research && !e.license && (
         <div className="fish-discard-confirm">
-          <span>{`연구 해금 ${gold(LICENSE_PRICE)} · 발견한 전설·신화를 다시 낚을 수 있어요`}</span>
+          <span>{`연구 해금 ${gold(LICENSE_PRICE)} · 발견한 전설·신화를 다시 낚을 수 있습니다`}</span>
           <button type="button" className="btn btn-primary btn-sm" disabled={busy || found('legend').length === 0 || view.gold < LICENSE_PRICE} onClick={onLicense}>
             해금
           </button>
-          {found('legend').length === 0 && <span className="muted">전설을 하나 발견하면 열려요</span>}
+          {found('legend').length === 0 && <span className="muted">전설을 하나 발견하면 열립니다</span>}
         </div>
       )}
       <ul className="fish-rods" aria-label="미끼">
@@ -110,7 +110,7 @@ export function EconSection({ view, busy, research, selected, onSelect, onMake, 
                 <li key={s.id} className={`fish-rod${on ? ' fish-rod-owned' : ''}`}>
                   <div className="fish-rod-info">
                     <strong>{s.name}</strong>
-                    <span className="muted">{`보장까지 ${Math.max(0, g - pity(s.id))}번 · 지역·자리·힘은 그대로, 계절·시간·날씨는 상관없어요`}</span>
+                    <span className="muted">{`보장까지 ${Math.max(0, g - pity(s.id))}번 · 지역·자리·힘은 그대로, 계절·시간·날씨는 상관없습니다`}</span>
                   </div>
                   <button type="button" className="btn btn-primary btn-sm" aria-pressed={on} aria-label={`${s.name} 연구`} disabled={!on && e.baits[k] < 1} onClick={() => onSelect(on ? null : { bait: k, target: s.id })}>
                     {on ? '선택됨' : '고르기'}
@@ -135,7 +135,7 @@ function AutoMeal({ current, busy, onSave }: { current: number | undefined; busy
       <span>
         <strong>자동 어분</strong> <span className="muted">{current !== undefined ? `켜짐 · ${gold(current)} 이하` : '꺼짐'}</span>
       </span>
-      <span className="muted">판매가가 기준 이하인 일반 물고기는 잡자마자 어분이 돼요. 처음 잡은 어종·최대 크기 기록은 가방에 남겨요</span>
+      <span className="muted">판매가가 기준 이하인 일반 물고기는 잡자마자 어분이 됩니다. 처음 잡은 어종·최대 크기 기록은 가방에 남깁니다</span>
       <span className="fish-auto-meal-row">
         <input
           className="input input-sm"

@@ -102,7 +102,7 @@ test('stale_409_replaces_state_with_server_view', async () => {
   playMock.mockRejectedValueOnce(new ApiError('stale', 409, { error: 'stale', view: fresh }))
   guess(50)
   await screen.findByText('남은 기회 6')
-  expect(screen.getByText('다른 화면에서 진행된 내용으로 갱신했어요')).toBeInTheDocument()
+  expect(screen.getByText('다른 화면에서 진행된 내용으로 갱신했습니다')).toBeInTheDocument()
 })
 
 test('network_error_shows_retry_and_does_not_advance', async () => {
@@ -170,7 +170,7 @@ test('finished_409_with_view_shows_score_and_answer', async () => {
   guess(50)
   await screen.findByText(/정답은 42/)
   expect(screen.getByText('7점')).toBeInTheDocument()
-  expect(screen.getByText('이미 끝낸 문제예요')).toBeInTheDocument()
+  expect(screen.getByText('이미 끝낸 문제입니다')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '추측' })).toBeNull()
 })
 
@@ -181,7 +181,7 @@ test('version_changed_409_shows_notice', async () => {
   const done = view({ finished: true, score: 3, public_state: null, action_count: 3 })
   playMock.mockRejectedValueOnce(new ApiError('version_changed', 409, { error: 'version_changed', view: done }))
   guess(50)
-  await screen.findByText('규칙이 바뀌어 이 문제는 종료됐어요')
+  await screen.findByText('규칙이 바뀌어 이 문제는 종료됐습니다')
   expect(screen.queryByRole('button', { name: '추측' })).toBeNull()
 })
 
@@ -189,14 +189,14 @@ test('invalid_action_shows_message_and_refreshes_view', async () => {
   playMock.mockResolvedValueOnce(view())
   render(<PlayRunner mode="server" itemId="it1" />)
   await screen.findByText('남은 기회 8')
-  playMock.mockRejectedValueOnce(new ApiError('invalid_action', 400, { error: 'invalid_action', message: '이미 힌트를 썼어요' }))
+  playMock.mockRejectedValueOnce(new ApiError('invalid_action', 400, { error: 'invalid_action', message: '이미 힌트를 썼습니다' }))
   // 응답을 놓친 힌트가 서버에는 반영돼 있었다
   playMock.mockResolvedValueOnce(view({ action_count: 1, public_state: { ...emptyState, hintUsed: true, parity: 'even' } }))
   fireEvent.click(screen.getByRole('button', { name: '힌트 (-1점)' }))
-  await screen.findByText('이미 힌트를 썼어요')
-  await screen.findByText('힌트: 정답은 짝수예요')
+  await screen.findByText('이미 힌트를 썼습니다')
+  await screen.findByText('힌트: 정답은 짝수입니다')
   expect(playMock.mock.calls[2][0]).toEqual({ action: 'open', item_id: 'it1' })
-  expect(screen.getByText('이미 힌트를 썼어요')).toBeInTheDocument()
+  expect(screen.getByText('이미 힌트를 썼습니다')).toBeInTheDocument()
 })
 
 test('local_mode_submits_free_play_on_finish', async () => {
@@ -255,7 +255,7 @@ test('timeout_409_shows_result_and_notice', async () => {
   const done = view({ finished: true, score: 0, reveal: { answer: 42 } })
   playMock.mockRejectedValueOnce(new ApiError('timeout', 409, { error: 'timeout', view: done }))
   guess(50)
-  await screen.findByText('제한 시간이 끝났어요')
+  await screen.findByText('제한 시간이 끝났습니다')
 })
 
 test('timer_reaching_zero_reopens_once_and_shows_notice', async () => {
@@ -263,7 +263,7 @@ test('timer_reaching_zero_reopens_once_and_shows_notice', async () => {
   render(<PlayRunner mode="server" itemId="it1" />)
   await screen.findByText('남은 기회 8')
   playMock.mockResolvedValue(view({ finished: true, score: 0, reveal: { answer: 42 }, ends_at: new Date(Date.now()).toISOString() }))
-  await screen.findByText('제한 시간이 끝났어요', {}, { timeout: 4000 })
+  await screen.findByText('제한 시간이 끝났습니다', {}, { timeout: 4000 })
   expect(playMock).toHaveBeenCalledTimes(2)
   expect(playMock).toHaveBeenLastCalledWith({ action: 'open', item_id: 'it1' })
 })

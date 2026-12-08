@@ -7,11 +7,11 @@ describe('MineRepairPanel', () => {
     render(<MineRepairPanel wood={12} hasIsle onRepair={vi.fn()} />)
     expect(screen.getByRole('button', { name: /보수/ })).toBeDisabled()
     expect(screen.getByText(/지금 12/)).toBeInTheDocument()
-    expect(screen.getByText('나무 20이 필요해요 (지금 12)')).toBeInTheDocument()
+    expect(screen.getByText('나무 20이 필요합니다 (지금 12)')).toBeInTheDocument()
   })
   it('보수 패널: 섬이 없으면 안내만', () => {
     render(<MineRepairPanel wood={20} hasIsle={false} onRepair={vi.fn()} />)
-    expect(screen.getByText('내 섬을 먼저 골라야 해요')).toBeInTheDocument()
+    expect(screen.getByText('내 섬을 먼저 골라야 합니다')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
   it('보수 패널: 나무가 넉넉하면 누를 수 있다', () => {
@@ -27,7 +27,7 @@ describe('MineFloorPanel', () => {
     const onGo = vi.fn()
     render(<MineFloorPanel deepest={17} here="door" onGo={onGo} />)
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['1층', '5층', '10층', '15층'])
-    expect(screen.getByText('층을 고르면 체력 1이 들어요')).toBeInTheDocument()
+    expect(screen.getByText('층을 고르면 체력 1이 듭니다')).toBeInTheDocument()
     fireEvent.click(screen.getByText('10층'))
     expect(onGo).toHaveBeenCalledWith(10)
   })
@@ -66,7 +66,7 @@ describe('MineFloorPanel 이어 하기', () => {
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['7층 이어 하기', '1층', '5층', '10층', '15층'])
     fireEvent.click(screen.getByText('7층 이어 하기'))
     expect(onGo).toHaveBeenCalledWith('resume')
-    expect(screen.getByText('층을 고르면 체력 1이 들어요 (이어 하기는 그대로)')).toBeInTheDocument()
+    expect(screen.getByText('층을 고르면 체력 1이 듭니다 (이어 하기는 그대로)')).toBeInTheDocument()
   })
   it('resume이 null이면 버튼이 없다', () => {
     render(<MineFloorPanel deepest={5} here="door" resume={null} onGo={vi.fn()} />)

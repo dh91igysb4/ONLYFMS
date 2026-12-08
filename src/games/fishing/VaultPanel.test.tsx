@@ -37,7 +37,7 @@ describe('VaultPanel', () => {
 
   it('5단계 뒤에는 완성 안내', () => {
     panel({ view: { ...view, total: 13_000_000, stage: 5, floor: 55_000, next: null } })
-    expect(screen.getByText('등대가 완성됐어요')).toBeInTheDocument()
+    expect(screen.getByText('등대가 완성됐습니다')).toBeInTheDocument()
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     expect(screen.getByText(/하루 충전량 최소 55,000 JWD/)).toBeInTheDocument()
   })
@@ -59,13 +59,13 @@ describe('VaultPanel', () => {
     expect(btn).toBeDisabled()
     fireEvent.change(input, { target: { value: '999' } })
     expect(btn).toBeDisabled()
-    expect(screen.getByText('1,000 JWD부터 기부할 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('1,000 JWD부터 기부할 수 있습니다')).toBeInTheDocument()
     fireEvent.change(input, { target: { value: '1500.5' } })
     expect(btn).toBeDisabled()
-    expect(screen.getByText('1,000 JWD부터 기부할 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('1,000 JWD부터 기부할 수 있습니다')).toBeInTheDocument()
     fireEvent.change(input, { target: { value: '5001' } })
     expect(btn).toBeDisabled()
-    expect(screen.getByText('JWD가 부족해요')).toBeInTheDocument()
+    expect(screen.getByText('JWD가 부족합니다')).toBeInTheDocument()
     fireEvent.change(input, { target: { value: '5000' } })
     expect(btn).toBeEnabled()
   })
@@ -76,7 +76,7 @@ describe('VaultPanel', () => {
     fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2000' } })
     fireEvent.click(screen.getByRole('button', { name: '기부하기' }))
     expect(onDonate).not.toHaveBeenCalled()
-    expect(screen.getByText(/2,000 JWD를 기부할까요\? 되돌릴 수 없어요/)).toBeInTheDocument()
+    expect(screen.getByText(/2,000 JWD를 기부하시겠습니까\? 되돌릴 수 없습니다/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '기부' }))
     expect(onDonate).toHaveBeenCalledWith(2000)
     expect(onDonate).toHaveBeenCalledTimes(1)
@@ -109,24 +109,24 @@ describe('VaultPanel', () => {
 
   it('보상을 다 받으면 그렇게 알린다', () => {
     panel({ view: { ...view, me: { gift: 1_200_000, auto: 0 } } })
-    expect(screen.getByText('후원 보상을 모두 받았어요')).toBeInTheDocument()
+    expect(screen.getByText('후원 보상을 모두 받았습니다')).toBeInTheDocument()
   })
 
   it('못 불러오면 안내와 다시 시도', () => {
     const onRetry = vi.fn()
     render(<VaultPanel view={null} balance={0} busy={false} onDonate={vi.fn()} onRetry={onRetry} />)
-    expect(screen.getByText('금고를 불러오지 못했어요')).toBeInTheDocument()
+    expect(screen.getByText('금고를 불러오지 못했습니다')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     expect(onRetry).toHaveBeenCalled()
   })
 
   it('기부 오류 문구: 확실한 거절과 결과를 모르는 실패', () => {
-    expect(vaultDonateError('not_enough_gold')).toBe('JWD가 부족해요')
-    expect(vaultDonateError('bad_amount')).toBe('1,000 JWD부터 기부할 수 있어요')
+    expect(vaultDonateError('not_enough_gold')).toBe('JWD가 부족합니다')
+    expect(vaultDonateError('bad_amount')).toBe('1,000 JWD부터 기부할 수 있습니다')
     expect(vaultDonateError('bad_ref')).toBe('다시 시도해 주세요')
     for (const code of ['network', 'bad_response', 'unknown']) {
       expect(vaultDonateUnclear(code)).toBe(true)
-      expect(vaultDonateError(code)).toBe('확인 중이에요. 잔액을 확인해 주세요')
+      expect(vaultDonateError(code)).toBe('확인 중입니다. 잔액을 확인해 주세요')
     }
     for (const code of ['not_enough_gold', 'bad_amount', 'bad_ref', 'forbidden']) expect(vaultDonateUnclear(code)).toBe(false)
   })

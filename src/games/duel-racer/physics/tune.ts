@@ -43,16 +43,16 @@ export type TuneSpec = { key: keyof DriftTune; label: string; hint: string; min:
 
 /** 슬라이더 목록(화면이 이 순서로 그린다) */
 export const TUNE_SPECS: readonly TuneSpec[] = [
-  { key: 'turn', label: '회전 세기', hint: '클수록 좁게 돈다', min: 0.8, max: 2.4, step: 0.05 },
+  { key: 'turn', label: '회전 세기', hint: '클수록 좁게 돕니다', min: 0.8, max: 2.4, step: 0.05 },
   { key: 'steer', label: '방향 조절 폭', hint: '드리프트 중 안쪽·바깥 방향키가 회전을 바꾸는 정도', min: 0, max: 1, step: 0.05 },
-  { key: 'follow', label: '진행 방향 따라오기', hint: '낮을수록 옆으로 크게 미끄러진다', min: 2, max: 20, step: 0.5 },
-  { key: 'grip', label: '바퀴 그립', hint: '높을수록 덜 미끄럽고 바퀴 힘이 섞인다', min: 0, max: 0.6, step: 0.02 },
-  { key: 'ease', label: '넘어가는 시간', hint: '드리프트 회전까지 걸리는 시간(초). 짧을수록 날카롭다', min: 0, max: 0.6, step: 0.01 },
+  { key: 'follow', label: '진행 방향 따라오기', hint: '낮을수록 옆으로 크게 미끄러집니다', min: 2, max: 20, step: 0.5 },
+  { key: 'grip', label: '바퀴 그립', hint: '높을수록 덜 미끄럽고 바퀴 힘이 섞입니다', min: 0, max: 0.6, step: 0.02 },
+  { key: 'ease', label: '넘어가는 시간', hint: '드리프트 회전까지 걸리는 시간(초). 짧을수록 날카롭습니다', min: 0, max: 0.6, step: 0.01 },
   { key: 'minSpeed', label: '시작 최소 속도', hint: '이보다 빨라야 시작(m/s)', min: 4, max: 30, step: 1 },
   { key: 'levelScale', label: '터보 충전 시간', hint: '배율. 작을수록 빨리 찬다(기본 0.7/1.4/2.2초)', min: 0.4, max: 2, step: 0.05 },
   { key: 'turboBonus', label: '터보 최고속', hint: '터보 중 더하는 최고 속도(m/s)', min: 0, max: 20, step: 0.5 },
   { key: 'turboAccel', label: '터보 가속', hint: '터보 중 더하는 가속(m/s²)', min: 0, max: 20, step: 0.5 },
-  { key: 'camFollow', label: '카메라 따라가기', hint: '1이면 진행 방향만, 0이면 차 머리만 본다', min: 0, max: 1, step: 0.05 },
+  { key: 'camFollow', label: '카메라 따라가기', hint: '1이면 진행 방향만, 0이면 차 머리만 봅니다', min: 0, max: 1, step: 0.05 },
 ]
 
 /** 지금 쓰는 값(물리가 매 틱 읽는다) */

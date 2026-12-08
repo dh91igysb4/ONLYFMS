@@ -68,7 +68,7 @@ export function WelcomePage() {
             maxLength={40}
           />
           {input.trim() !== '' && <p className="muted">저장될 아이디: {normalized}</p>}
-          <p className="muted">한글, 영문 소문자, 숫자, _ 로 2~16자 (한 번 정하면 바꿀 수 없어요)</p>
+          <p className="muted">한글, 영문 소문자, 숫자, _ 로 2~16자 (한 번 정하면 바꿀 수 없습니다)</p>
           <button className="btn btn-primary" type="submit" disabled={!valid || busy}>아이디 정하기</button>
           {error && <p role="alert" className="form-error">{error}</p>}
         </form>
@@ -81,9 +81,9 @@ export function WelcomePage() {
     <main className="auth-page">
       <Brand />
       {profile.status === 'rejected' ? (
-        <p>가입이 승인되지 않았어요. 문의는 관리자에게 해 주세요.</p>
+        <p>가입이 승인되지 않았습니다. 문의는 관리자에게 해 주세요.</p>
       ) : (
-        <p>가입 신청이 접수됐어요. 관리자가 승인하면 바로 이용할 수 있어요.</p>
+        <p>가입 신청이 접수됐습니다. 관리자가 승인하면 바로 이용할 수 있습니다.</p>
       )}
       <p className="muted">아이디: {profile.handle}</p>
       {logout}

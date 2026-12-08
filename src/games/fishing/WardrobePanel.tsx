@@ -106,7 +106,7 @@ export function WardrobePanel({ view, canBuy, busy, onWear, onBuy }: Props) {
     if (confirming === key) {
       return (
         <span className="fish-wear-confirm" role="group" aria-label={`${w.name} 사기 확인`}>
-          <span className="fish-shop-note">{gold(w.price)}에 살까요?</span>
+          <span className="fish-shop-note">{gold(w.price)}에 사시겠습니까?</span>
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -151,7 +151,7 @@ export function WardrobePanel({ view, canBuy, busy, onWear, onBuy }: Props) {
           <span className="muted">보유 {gold(view.gold)}</span>
         </div>
       </div>
-      {!canBuy && <p className="fish-shop-note">옷은 마을회관 9번 방 옷 가게에서 살 수 있어요 · 가진 옷은 어디서나 입어요</p>}
+      {!canBuy && <p className="fish-shop-note">옷은 마을회관 9번 방 옷 가게에서 살 수 있습니다 · 가진 옷은 어디서나 입습니다</p>}
       <div className="fish-dex-tabs" role="tablist" aria-label="부위">
         {WEAR_SLOTS.map((s) => (
           <button
@@ -193,7 +193,7 @@ export function WardrobePanel({ view, canBuy, busy, onWear, onBuy }: Props) {
                   ) : (
                     <span className="muted">{gold(w.price)}</span>
                   )}
-                  {!owned && isShopItem(w) && canBuy && view.gold < w.price && <span className="fish-shop-note">JWD가 부족해요</span>}
+                  {!owned && isShopItem(w) && canBuy && view.gold < w.price && <span className="fish-shop-note">JWD가 부족합니다</span>}
                 </span>
               </button>
               {status(w)}

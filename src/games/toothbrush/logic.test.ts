@@ -183,10 +183,10 @@ describe('toothbrush logic', () => {
     for (let k = 0; k < perAction; k++) s = run(s, b(...full))
     expect(s.ticks).toBe(TOTAL_TICKS)
     expect(logic.isFinished(s, ctx)).toBe(true)
-    expect(errOf(p, s, b([X, Y]))).toBe('이미 끝났어요')
-    expect(errOf(p, s, { type: 'z', zone: 1 })).toBe('이미 끝났어요')
-    expect(errOf(p, s, { type: 'give_up' })).toBe('이미 끝났어요')
-    expect(errOf(p, s, { type: 'nope' })).toBe('이미 끝났어요')
+    expect(errOf(p, s, b([X, Y]))).toBe('이미 끝났습니다')
+    expect(errOf(p, s, { type: 'z', zone: 1 })).toBe('이미 끝났습니다')
+    expect(errOf(p, s, { type: 'give_up' })).toBe('이미 끝났습니다')
+    expect(errOf(p, s, { type: 'nope' })).toBe('이미 끝났습니다')
 
     // 남은 틱 10일 때 30샘플: 앞 10개만
     let t = logic.initState(p, ctx)
@@ -229,7 +229,7 @@ describe('toothbrush logic', () => {
     expect(errOf(p, s0, { type: 'z', zone: 1 })).toBe('먼저 닦기 시작하세요')
     const s1 = run(s0, b([X, Y]))
     for (const zone of [0, -1, 6, 1.5, '1', undefined])
-      expect(errOf(p, s1, { type: 'z', zone })).toBe('옮길 수 없는 구역이에요')
+      expect(errOf(p, s1, { type: 'z', zone })).toBe('옮길 수 없는 구역입니다')
     const s2 = run(s1, { type: 'z', zone: 3 })
     expect(s2.zone).toBe(3)
     expect(s2.switches).toBe(s1.switches + 1)
@@ -259,7 +259,7 @@ describe('toothbrush logic', () => {
       { type: 'b', s: 'abc' },
       { type: 'x' },
     ]
-    for (const a of bad) expect(errOf(p, s, a)).toBe('잘못된 입력이에요')
+    for (const a of bad) expect(errOf(p, s, a)).toBe('잘못된 입력입니다')
     expect(s).toEqual(copy)
     // 경계 안쪽 값은 허용
     expect(runner(p)(s, b([479, 319], [0, 0], [-1, -1])).ticks).toBe(s.ticks + 3)

@@ -90,9 +90,9 @@ async function route(req: Request, deps: MultiDeps): Promise<Out> {
   try {
     b = await req.json()
   } catch {
-    return bad('요청 형식이 잘못됐어요')
+    return bad('요청 형식이 잘못됐습니다')
   }
-  if (!isPlainObject(b)) return bad('요청 형식이 잘못됐어요')
+  if (!isPlainObject(b)) return bad('요청 형식이 잘못됐습니다')
   const [p] = await deps.sql<{ status: string; is_admin: boolean }[]>`
     select status, is_admin from public.profiles where id = ${uid}`
   if (!p || p.status !== 'approved') return err(403, 'not_approved')
@@ -108,40 +108,40 @@ async function route(req: Request, deps: MultiDeps): Promise<Out> {
       return await create(deps, reg, me, b)
     case 'join': {
       const code = typeof b.code === 'string' ? b.code.trim().toUpperCase() : null
-      if (!roomId && !(code && CODE_RE.test(code))) return bad('room_id 또는 code가 필요해요')
+      if (!roomId && !(code && CODE_RE.test(code))) return bad('room_id 또는 code가 필요합니다')
       return await run(deps, (tx) => join(tx, deps, reg, me, roomId ? { id: roomId } : { code: code! }))
     }
     case 'view':
     case 'leave':
     case 'start': {
-      if (!roomId) return bad('room_id가 잘못됐어요')
+      if (!roomId) return bad('room_id가 잘못됐습니다')
       const fn = { view, leave, start }[b.action as 'view' | 'leave' | 'start']
       return await run(deps, (tx) => fn(tx, deps, reg, me, roomId))
     }
     case 'settings': {
-      if (!roomId) return bad('room_id가 잘못됐어요')
+      if (!roomId) return bad('room_id가 잘못됐습니다')
       return await run(deps, (tx) => settings(tx, deps, reg, me, roomId, b))
     }
     case 'pick': {
-      if (!roomId) return bad('room_id가 잘못됐어요')
-      if (typeof b.pick !== 'string') return bad('pick이 잘못됐어요')
+      if (!roomId) return bad('room_id가 잘못됐습니다')
+      if (typeof b.pick !== 'string') return bad('pick이 잘못됐습니다')
       return await run(deps, (tx) => pick(tx, deps, reg, me, roomId, b.pick as string))
     }
     case 'ready': {
-      if (!roomId) return bad('room_id가 잘못됐어요')
-      if (typeof b.ready !== 'boolean') return bad('ready가 잘못됐어요')
+      if (!roomId) return bad('room_id가 잘못됐습니다')
+      if (typeof b.ready !== 'boolean') return bad('ready가 잘못됐습니다')
       const seen = typeof b.stake === 'number' ? b.stake : NaN
       return await run(deps, (tx) => ready(tx, deps, reg, me, roomId, b.ready as boolean, seen))
     }
     case 'report': {
-      if (!roomId) return bad('room_id가 잘못됐어요')
+      if (!roomId) return bad('room_id가 잘못됐습니다')
       const roundId = typeof b.round_id === 'string' && UUID_RE.test(b.round_id) ? b.round_id : null
-      if (!roundId) return bad('round_id가 잘못됐어요')
-      if (!isPlainObject(b.payload) || JSON.stringify(b.payload).length > MAX_PAYLOAD_CHARS) return bad('보고 형식이 잘못됐어요')
+      if (!roundId) return bad('round_id가 잘못됐습니다')
+      if (!isPlainObject(b.payload) || JSON.stringify(b.payload).length > MAX_PAYLOAD_CHARS) return bad('보고 형식이 잘못됐습니다')
       return await run(deps, (tx) => report(tx, deps, reg, me, roomId, roundId, b.payload))
     }
     default:
-      return bad('알 수 없는 요청이에요')
+      return bad('알 수 없는 요청입니다')
   }
 }
 
@@ -440,15 +440,15 @@ async function list(deps: MultiDeps, reg: Registry, me: Me): Promise<Out> {
 }
 
 async function create(deps: MultiDeps, reg: Registry, me: Me, b: Record<string, unknown>): Promise<Out> {
-  if (typeof b.game_id !== 'string') return bad('game_id가 필요해요')
+  if (typeof b.game_id !== 'string') return bad('game_id가 필요합니다')
   const game = reg.getMulti(b.game_id)
   if (!game) return err(404, 'unknown_game')
   const options = parseOptions(game.manifest, b.options)
-  if (!options) return bad('설정이 잘못됐어요')
+  if (!options) return bad('설정이 잘못됐습니다')
   const stake = parseStake(reg, b.stake)
   if (stake === null) return err(400, 'invalid_stake')
   const visibility = b.visibility ?? 'invite'
-  if (visibility !== 'public' && visibility !== 'invite') return bad('visibility가 잘못됐어요')
+  if (visibility !== 'public' && visibility !== 'invite') return bad('visibility가 잘못됐습니다')
   const now = deps.now()
   return await run(deps, async (tx) => {
     const hidden = await isHidden(tx, game.manifest.id)
@@ -515,7 +515,7 @@ async function settings(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: stri
   if (room.host !== me.id) return { out: err(403, 'not_host') }
   if (room.status !== 'lobby') return { out: err(409, 'bad_state') }
   const options = b.options === undefined ? room.options : parseOptions(game.manifest, b.options)
-  if (!options) return { out: bad('설정이 잘못됐어요') }
+  if (!options) return { out: bad('설정이 잘못됐습니다') }
   const stake = b.stake === undefined ? room.stake : parseStake(reg, b.stake)
   if (stake === null) return { out: err(400, 'invalid_stake') }
   if (stake > 0 && (await isHidden(tx, room.game_id))) return { out: err(400, 'invalid_stake') }
@@ -668,7 +668,7 @@ async function pick(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string, 
   if (!mine.selecting) return { out: err(409, 'not_selecting') }
   if (forcedPick(room, conf) !== null) return { out: err(409, 'pick_fixed') }
   if (mine.ready) return { out: err(409, 'already_ready') }
-  if (!pickChoices(game, conf).includes(value)) return { out: bad('고를 수 없는 값이에요') }
+  if (!pickChoices(game, conf).includes(value)) return { out: bad('고를 수 없는 값입니다') }
   if (mine.pick === value) return { out: out(200, await buildView(tx, room, me, game, round, now)) }
   await tx`update public.multi_members set pick = ${value} where room_id = ${room.id} and user_id = ${me.id}`
   return { out: out(200, await buildView(tx, room, me, game, round, now)), signal: signalOf(room) }

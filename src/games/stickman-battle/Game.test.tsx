@@ -50,7 +50,7 @@ describe('stickman Game', () => {
     const v = { ...base(), turn: 1 as const }
     render(<Game {...props(v, { toMove: 1 })} />)
     expect(screen.queryByRole('button', { name: '이동 끝' })).toBeNull()
-    expect(screen.getByText('나나 차례예요')).toBeTruthy()
+    expect(screen.getByText('나나 차례입니다')).toBeTruthy()
   })
 
   test('이름을 정하면 다음 행동에 실려 간다', () => {

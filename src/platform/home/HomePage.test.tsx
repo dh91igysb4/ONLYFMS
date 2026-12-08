@@ -234,15 +234,15 @@ describe('HomePage: 판', () => {
     topMock.mockResolvedValue({ top: [], me: null })
     view()
     const panel = screen.getByRole('region', { name: '오늘 순위' })
-    await waitFor(() => expect(panel.textContent).toContain('아직 오늘 기록이 없어요'))
+    await waitFor(() => expect(panel.textContent).toContain('아직 오늘 기록이 없습니다'))
   })
 
-  test('오늘 순위 RPC가 실패하면 그 판만 "불러오지 못했어요", 다른 판은 그대로', async () => {
+  test('오늘 순위 RPC가 실패하면 그 판만 "불러오지 못했습니다", 다른 판은 그대로', async () => {
     topMock.mockRejectedValue(new Error('x'))
     view()
     const panel = screen.getByRole('region', { name: '오늘 순위' })
-    await waitFor(() => expect(panel.textContent).toContain('불러오지 못했어요'))
-    expect(screen.getAllByText('불러오지 못했어요')).toHaveLength(1)
+    await waitFor(() => expect(panel.textContent).toContain('불러오지 못했습니다'))
+    expect(screen.getAllByText('불러오지 못했습니다')).toHaveLength(1)
     expect(await screen.findByText('vs son')).toBeTruthy()
     expect(screen.getByRole('region', { name: '게임' })).toBeTruthy()
   })
@@ -266,11 +266,11 @@ describe('HomePage: 판', () => {
     expect(screen.queryByRole('region', { name: '최근 대전' })).toBeNull()
   })
 
-  test('최근 대전을 불러오지 못하면 그 판만 "불러오지 못했어요"', async () => {
+  test('최근 대전을 불러오지 못하면 그 판만 "불러오지 못했습니다"', async () => {
     duelListMock.mockRejectedValue(new Error('x'))
     view()
     const panel = await screen.findByRole('region', { name: '최근 대전' })
-    await waitFor(() => expect(panel.textContent).toContain('불러오지 못했어요'))
+    await waitFor(() => expect(panel.textContent).toContain('불러오지 못했습니다'))
   })
 })
 

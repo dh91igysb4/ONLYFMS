@@ -37,8 +37,8 @@ const CIRCLED = ['①', '②', '③', '④', '⑤'] as const
 // 시작 화면 도구 표: 한 문제 풀이 시간은 TOOLS에서 계산하고, 위험 설명은 sim.ts의 증가 표를 요약한다.
 const TOOL_RISK: Record<1 | 2 | 3, string> = {
   1: '감독관이 가까이서 볼 때만 위험',
-  2: '소리라 안 봐도 가까우면 들킨다',
-  3: '가장 빠르지만 멀리서도 보면 들킨다',
+  2: '소리라 안 봐도 가까우면 들킵니다',
+  3: '가장 빠르지만 멀리서도 보면 들킵니다',
 }
 const TOOL_SHORT: Record<1 | 2 | 3, string> = { 1: '안경', 2: '이어폰', 3: '휴대폰' }
 
@@ -71,10 +71,10 @@ function releaseFocus(e: ReactMouseEvent<HTMLButtonElement>) {
 
 function reasonText(sim: SimState): string {
   switch (sim.end) {
-    case 'submit': return '제출했어요'
-    case 'timeout': return '시간이 끝났어요'
+    case 'submit': return '제출했습니다'
+    case 'timeout': return '시간이 끝났습니다'
     case 'caught': return `${TOOLS[sim.tool]?.name ?? '커닝'} 적발! 0점 처리`
-    case 'give_up': return '포기했어요'
+    case 'give_up': return '포기했습니다'
     default: return ''
   }
 }
@@ -413,7 +413,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
           <Result sim={shown} exam={exam} score={resultScore} />
         ) : (
           <>
-            <p>이 기기에서는 3D 화면을 지원하지 않아요</p>
+            <p>이 기기에서는 3D 화면을 지원하지 않습니다</p>
             <button type="button" className="btn" onClick={() => onAction({ type: 'give_up' })}>포기</button>
           </>
         )}
@@ -424,7 +424,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
   if (phase === 'load-failed') {
     return (
       <section className="se se-fallback">
-        <p role="alert">게임을 불러오지 못했어요. 새로고침해 주세요.</p>
+        <p role="alert">게임을 불러오지 못했습니다. 새로고침해 주세요.</p>
       </section>
     )
   }
@@ -597,7 +597,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
           disabled={!active}
           onClick={(e) => { releaseFocus(e); engine.current?.submit() }}
         >
-          {confirm ? '정말 제출할까요?' : '제출'}
+          {confirm ? '정말 제출하시겠습니까?' : '제출'}
         </button>
       </div>
 
@@ -606,7 +606,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
           <h2>이진우 따라잡기</h2>
           <ul className="se-rules">
             <li>답을 알 수 없는 8문제, 제한 시간 2분.</li>
-            <li>커닝 도구를 켜면 답이 보이지만, 감독관에게 들키면 의심도가 오른다.</li>
+            <li>커닝 도구를 켜면 답이 보이지만, 감독관에게 들키면 의심도가 오릅니다.</li>
             <li>의심도 100%면 적발 0점. 일찍 제출할수록 보너스.</li>
           </ul>
           <table className="se-tool-table">

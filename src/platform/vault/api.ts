@@ -1,5 +1,5 @@
 // 마을 금고 데이터 계층(설계 2026-12-05-village-vault-design.md). RPC vault_view·vault_donate 결과를 화면용으로 해석한다.
-// 모양이 틀리면 null(금고 값을 못 받은 화면은 "불러오지 못했어요"), 숫자가 아닌 칸·음수·문자열이 아닌 이름은 그 줄만 버린다.
+// 모양이 틀리면 null(금고 값을 못 받은 화면은 "불러오지 못했습니다"), 숫자가 아닌 칸·음수·문자열이 아닌 이름은 그 줄만 버린다.
 import { ApiError, rpc } from '../../lib/api.ts'
 
 export type VaultRank = { handle: string; gift: number; auto: number; avatar: string | null }

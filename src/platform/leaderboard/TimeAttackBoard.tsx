@@ -34,7 +34,7 @@ export function TimeAttackBoard() {
     return () => { alive = false }
   }, [game, course, key, attempt])
 
-  if (visible.length === 0 || !ta) return <p className="muted">{TIME_ATTACK_NAME} 게임이 없어요</p>
+  if (visible.length === 0 || !ta) return <p className="muted">{TIME_ATTACK_NAME} 게임이 없습니다</p>
   const rows = data?.key === key ? data.rows : null
   const name = visible.find((m) => m.manifest.id === game)?.manifest.name ?? game
   const courseName = ta.courses.find((c) => c.key === course)?.label ?? course
@@ -66,7 +66,7 @@ export function TimeAttackBoard() {
         </div>
       )}
       {!error && !rows && <p className="page-note" role="status">불러오는 중…</p>}
-      {!error && rows && rows.length === 0 && <p className="muted">아직 기록이 없어요</p>}
+      {!error && rows && rows.length === 0 && <p className="muted">아직 기록이 없습니다</p>}
       {!error && rows && rows.length > 0 && (
         <LbPanel title={`${TIME_ATTACK_NAME} · ${name} · ${courseName}`} count={rows.length}>
           <LbTable

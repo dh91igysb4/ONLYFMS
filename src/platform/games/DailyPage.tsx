@@ -48,7 +48,7 @@ export function DailyPage() {
       {!error && !itemId && <p className="muted">불러오는 중…</p>}
       {dayChanged && (
         <div className="stack" role="status">
-          <p className="notice">날짜가 바뀌었어요</p>
+          <p className="notice">날짜가 바뀌었습니다</p>
           <button className="btn btn-primary" onClick={() => setAttempt((n) => n + 1)}>새 데일리 열기</button>
         </div>
       )}

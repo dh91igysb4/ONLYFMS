@@ -39,12 +39,12 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
   },
 
   apply(puzzle, state, action: Action | PlatformAction, _ctx: Ctx) {
-    if (finished(state)) return { error: '이미 끝난 게임이에요' }
+    if (finished(state)) return { error: '이미 끝난 게임입니다' }
     switch (action.type) {
       case 'give_up':
         return { state: { ...state, gaveUp: true } }
       case 'hint':
-        if (state.hintUsed) return { error: '힌트는 한 번만 쓸 수 있어요' }
+        if (state.hintUsed) return { error: '힌트는 한 번만 쓸 수 있습니다' }
         return {
           state: { ...state, hintUsed: true, parity: puzzle.answer % 2 === 0 ? 'even' : 'odd' },
         }
@@ -52,14 +52,14 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
         const v = action.value
         if (typeof v !== 'number' || !Number.isInteger(v)) return { error: '정수를 입력해 주세요' }
         if (v < 1 || v > puzzle.range) return { error: `1~${puzzle.range} 사이로 입력해 주세요` }
-        if (state.guesses.includes(v)) return { error: '이미 낸 숫자예요' }
+        if (state.guesses.includes(v)) return { error: '이미 낸 숫자입니다' }
         const fb = v === puzzle.answer ? 'hit' : v < puzzle.answer ? 'up' : 'down'
         return {
           state: { ...state, guesses: [...state.guesses, v], feedback: [...state.feedback, fb] },
         }
       }
       default:
-        return { error: '알 수 없는 행동이에요' }
+        return { error: '알 수 없는 행동입니다' }
     }
   },
 

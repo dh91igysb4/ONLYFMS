@@ -110,34 +110,34 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
   },
 
   apply(puzzle, state, action: Action | PlatformAction, _ctx: Ctx) {
-    if (finished(state)) return { error: '이미 끝난 게임이에요' }
+    if (finished(state)) return { error: '이미 끝난 게임입니다' }
     const more = state.opened < state.lines.length
     switch (action.type) {
       case 'give_up':
         return { state: { ...state, gaveUp: true } }
       case 'open':
-        if (state.mode !== 'challenge') return { error: '챌린지 모드에서만 열 수 있어요' }
-        if (!more) return { error: '이미 모든 줄이 열렸어요' }
+        if (state.mode !== 'challenge') return { error: '챌린지 모드에서만 열 수 있습니다' }
+        if (!more) return { error: '이미 모든 줄이 열렸습니다' }
         return { state: { ...state, opened: state.opened + 1, opens: state.opens + 1 } }
       case 'hint':
-        if (state.initials !== null) return { error: '힌트는 한 번만 쓸 수 있어요' }
-        if (state.guesses.length < HINT_AFTER) return { error: `힌트는 선수를 ${HINT_AFTER}번 답한 뒤에 쓸 수 있어요` }
+        if (state.initials !== null) return { error: '힌트는 한 번만 쓸 수 있습니다' }
+        if (state.guesses.length < HINT_AFTER) return { error: `힌트는 선수를 ${HINT_AFTER}번 답한 뒤에 쓸 수 있습니다` }
         return { state: { ...state, initials: initialsOf(puzzle.nameEn) } }
       case 'nation':
-        if ((state.nation ?? null) !== null) return { error: '국적은 이미 공개했어요' }
-        if (wrongs(state) < NATION_AFTER) return { error: `국적은 ${NATION_AFTER}번 틀린 뒤에 공개할 수 있어요` }
-        if (!puzzle.nation) return { error: '이 문제는 국적 정보가 없어요' }
+        if ((state.nation ?? null) !== null) return { error: '국적은 이미 공개했습니다' }
+        if (wrongs(state) < NATION_AFTER) return { error: `국적은 ${NATION_AFTER}번 틀린 뒤에 공개할 수 있습니다` }
+        if (!puzzle.nation) return { error: '이 문제는 국적 정보가 없습니다' }
         return { state: { ...state, nation: puzzle.nation } }
       case 'position':
-        if ((state.position ?? null) !== null) return { error: '포지션은 이미 공개했어요' }
-        if (wrongs(state) < POSITION_AFTER) return { error: `포지션은 ${POSITION_AFTER}번 틀린 뒤에 공개할 수 있어요` }
-        if (!puzzle.position) return { error: '이 문제는 포지션 정보가 없어요' }
+        if ((state.position ?? null) !== null) return { error: '포지션은 이미 공개했습니다' }
+        if (wrongs(state) < POSITION_AFTER) return { error: `포지션은 ${POSITION_AFTER}번 틀린 뒤에 공개할 수 있습니다` }
+        if (!puzzle.position) return { error: '이 문제는 포지션 정보가 없습니다' }
         return { state: { ...state, position: puzzle.position } }
       case 'guess': {
         const { id, name } = action
         if (typeof id !== 'string' || !/^Q\d{1,12}$/.test(id)) return { error: '선수를 목록에서 골라 주세요' }
         if (typeof name !== 'string' || name.trim() === '') return { error: '선수를 목록에서 골라 주세요' }
-        if (state.guesses.some((g) => g.id === id)) return { error: '이미 고른 선수예요' }
+        if (state.guesses.some((g) => g.id === id)) return { error: '이미 고른 선수입니다' }
         const won = id === puzzle.id
         // 정답 이름은 출제 스냅샷으로 남긴다. 화면이 보낸 이름은 표시용이고 판정에 쓰지 않는다.
         const guess = { id, name: won ? puzzle.nameEn : [...name.trim()].slice(0, NAME_MAX).join('') }
@@ -145,7 +145,7 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
         return { state: { ...state, guesses: [...state.guesses, guess], won, opened } }
       }
       default:
-        return { error: '알 수 없는 행동이에요' }
+        return { error: '알 수 없는 행동입니다' }
     }
   },
 

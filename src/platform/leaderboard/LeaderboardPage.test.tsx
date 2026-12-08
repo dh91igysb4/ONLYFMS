@@ -76,7 +76,7 @@ test('tabs_call_right_rpc', async () => {
 test('game_filter_passes_game_id', async () => {
   setup()
   renderPage()
-  await screen.findByText('아직 기록이 없어요')
+  await screen.findByText('아직 기록이 없습니다')
   fireEvent.change(screen.getByLabelText('게임'), { target: { value: 'test-guess' } })
   await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('lb_daily', { p_day: today(), p_game: 'test-guess' }))
   expect(screen.queryByRole('option', { name: '비밀 게임' })).toBeNull()
@@ -235,7 +235,7 @@ test('error_shows_retry', async () => {
   setup()
   renderPage()
   fireEvent.click(await screen.findByRole('button', { name: '다시 시도' }))
-  await screen.findByText('아직 기록이 없어요')
+  await screen.findByText('아직 기록이 없습니다')
 })
 
 test('top_three_rows_marked', async () => {
@@ -261,7 +261,7 @@ test('key_column_marked_with_aria_sort', async () => {
 test('sort_only_on_free_tab_and_period_is_tablist', async () => {
   setup()
   renderPage()
-  await screen.findByText('아직 기록이 없어요')
+  await screen.findByText('아직 기록이 없습니다')
   expect(screen.getByRole('tablist', { name: '기간' })).toBeTruthy()
   expect(screen.getByRole('tab', { name: '오늘' }).getAttribute('aria-selected')).toBe('true')
   expect(screen.queryByLabelText('정렬')).toBeNull()
@@ -325,7 +325,7 @@ test('leaderboard_duel_hidden_game_for_admin', async () => {
   expect(await screen.findByRole('option', { name: '비밀 대전' })).toBeTruthy()
   fireEvent.change(screen.getByLabelText('게임'), { target: { value: 'secret-duel' } })
   await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('lb_duel', { p_game: 'secret-duel' }))
-  expect(await screen.findByText('아직 기록이 없어요')).toBeTruthy()
+  expect(await screen.findByText('아직 기록이 없습니다')).toBeTruthy()
 })
 
 test('표 제목 띠: 오늘 · 전체 합계, 2명. 게임을 고르면 그 게임 이름', async () => {
@@ -392,5 +392,5 @@ test('개인전 탭: 기록이 없으면 안내', async () => {
   setup({ lb_time_attack: [] })
   renderPage()
   tab('개인전')
-  expect(await screen.findByText('아직 기록이 없어요')).toBeTruthy()
+  expect(await screen.findByText('아직 기록이 없습니다')).toBeTruthy()
 })

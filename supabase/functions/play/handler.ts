@@ -95,10 +95,10 @@ async function route(req: Request, deps: Deps): Promise<Out> {
   try {
     body = await req.json()
   } catch {
-    return err(400, 'invalid_action', { message: '요청 형식이 잘못됐어요' })
+    return err(400, 'invalid_action', { message: '요청 형식이 잘못됐습니다' })
   }
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return err(400, 'invalid_action', { message: '요청 형식이 잘못됐어요' })
+    return err(400, 'invalid_action', { message: '요청 형식이 잘못됐습니다' })
   }
   const b = body as Record<string, unknown>
 
@@ -110,25 +110,25 @@ async function route(req: Request, deps: Deps): Promise<Out> {
 
   switch (b.action) {
     case 'daily':
-      if (typeof b.game_id !== 'string') return err(400, 'invalid_action', { message: 'game_id가 필요해요' })
+      if (typeof b.game_id !== 'string') return err(400, 'invalid_action', { message: 'game_id가 필요합니다' })
       return await daily(deps, reg, me, b.game_id)
     case 'open':
       if (typeof b.item_id !== 'string' || !UUID_RE.test(b.item_id)) {
-        return err(400, 'invalid_action', { message: 'item_id가 잘못됐어요' })
+        return err(400, 'invalid_action', { message: 'item_id가 잘못됐습니다' })
       }
       return await open(deps, reg, me, b.item_id)
     case 'act': {
       if (typeof b.item_id !== 'string' || !UUID_RE.test(b.item_id)) {
-        return err(400, 'invalid_action', { message: 'item_id가 잘못됐어요' })
+        return err(400, 'invalid_action', { message: 'item_id가 잘못됐습니다' })
       }
       const ec = b.expected_count
       if (typeof ec !== 'number' || !Number.isInteger(ec) || ec < 0) {
-        return err(400, 'invalid_action', { message: 'expected_count가 잘못됐어요' })
+        return err(400, 'invalid_action', { message: 'expected_count가 잘못됐습니다' })
       }
       return await act(deps, reg, me, b.item_id, ec, b.payload)
     }
     default:
-      return err(400, 'invalid_action', { message: '알 수 없는 요청이에요' })
+      return err(400, 'invalid_action', { message: '알 수 없는 요청입니다' })
   }
 }
 

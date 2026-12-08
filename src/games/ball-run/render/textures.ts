@@ -20,7 +20,7 @@ function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContex
   c.width = w
   c.height = h
   const ctx = c.getContext('2d')
-  if (!ctx) throw new Error('2D 캔버스를 만들 수 없어요')
+  if (!ctx) throw new Error('2D 캔버스를 만들 수 없습니다')
   return [c, ctx]
 }
 

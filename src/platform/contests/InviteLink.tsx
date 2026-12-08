@@ -10,12 +10,12 @@ export function InviteLink({ code, path = '/join/' }: { code: string; path?: str
     const select = () => {
       ref.current?.focus()
       ref.current?.select()
-      setMsg('링크를 선택했어요. 복사해 주세요')
+      setMsg('링크를 선택했습니다. 복사해 주세요')
     }
     try {
       const p = navigator.clipboard?.writeText(url)
       if (!p) return select()
-      p.then(() => setMsg('복사했어요'), select)
+      p.then(() => setMsg('복사했습니다'), select)
     } catch {
       select()
     }

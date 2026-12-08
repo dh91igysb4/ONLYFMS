@@ -60,7 +60,7 @@ export function WorldPage() {
   if (!mod || !Component) {
     return (
       <div className="stack">
-        <p className="muted">없는 게임이에요</p>
+        <p className="muted">없는 게임입니다</p>
         <Link to="/games">게임 목록으로</Link>
       </div>
     )
@@ -72,7 +72,7 @@ export function WorldPage() {
       <Component key={game} gameId={game} onOpenGames={() => navigate('/games')} />
       {capped && (
         <p className="wallet-cap-toast" role="status">
-          활동 한도를 넘어 일부만 들어왔어요
+          활동 한도를 넘어 일부만 들어왔습니다
         </p>
       )}
     </div>

@@ -35,7 +35,7 @@ export function BoatPanel({ busy, friends, note, onIsland, onMine, onFriends, on
         <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={onMine}>내 섬</button>
         <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={onFriends}>친구 섬</button>
       </div>
-      {friends && friends.length === 0 && <p className="muted">아직 섬이 있는 친구가 없어요</p>}
+      {friends && friends.length === 0 && <p className="muted">아직 섬이 있는 친구가 없습니다</p>}
       {friends && friends.length > 0 && (
         <ul className="fish-boat-friends">
           {friends.map((p) => (
@@ -74,7 +74,7 @@ function IsleThumb({ layout }: { layout: IsleLayoutId }) {
 export function IsleChoosePanel({ busy, onChoose }: { busy: boolean; onChoose: (layout: IsleLayoutId) => void }) {
   return (
     <section className="fish-panel-body fish-isle-choose" aria-label="섬 고르기">
-      <p className="muted">고르면 바꿀 수 없어요</p>
+      <p className="muted">고르면 바꿀 수 없습니다</p>
       <div className="fish-isle-options">
         {ISLE_LAYOUTS.map((l) => (
           <button key={l.id} type="button" className="btn btn-ghost fish-isle-option" disabled={busy} onClick={() => onChoose(l.id)}>
@@ -113,7 +113,7 @@ type WorkbenchProps = {
   /** 폭탄 n개 만들기 */
   onBomb?: (n: number) => void
 }
-const LAMP_NOTE = `마을 금고에 직접 ${LAMP_NEED.toLocaleString('ko-KR')} JWD 이상 기부하면 만들 수 있어요`
+const LAMP_NOTE = `마을 금고에 직접 ${LAMP_NEED.toLocaleString('ko-KR')} JWD 이상 기부하면 만들 수 있습니다`
 type BenchTab = 'tools' | 'clear' | 'house' | 'furn' | 'deco'
 const BENCH_TABS: readonly [BenchTab, string][] = [['tools', '도구'], ['clear', '개간'], ['house', '집'], ['furn', '가구'], ['deco', '꾸미기']]
 
@@ -160,7 +160,7 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
         </ul>
       )}
       {tab === 'clear' && (next > ISLE_ZONES ? (
-        <p className="muted">섬을 모두 개간했어요</p>
+        <p className="muted">섬을 모두 개간했습니다</p>
       ) : (() => {
         const cost = clearCost(next)
         const need = zoneNeeds(next)
@@ -170,14 +170,14 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
             <div className="fish-rod-info">
               <strong>{`구역 ${next}/${ISLE_ZONES}`}</strong>
               <span className="muted">{costLine(cost)}</span>
-              {short.length > 0 && <span className="fish-shop-note">{`${short.map((t) => `${TOOL_NAMES[t]} ${need[t]}단계`).join(' · ')}가 있어야 해요`}</span>}
+              {short.length > 0 && <span className="fish-shop-note">{`${short.map((t) => `${TOOL_NAMES[t]} ${need[t]}단계`).join(' · ')}가 있어야 합니다`}</span>}
             </div>
             <button type="button" className="btn btn-primary btn-sm" disabled={busy || short.length > 0 || !enough(isle.mats, gold, cost)} onClick={() => onClear(next, cost.gold)}>개간하기</button>
           </div>
         )
       })())}
       {tab === 'house' && (isle.house >= HOUSE_MAX ? (
-        <p className="muted">{`${HOUSE_NAMES[isle.house]} — 최고 단계예요`}</p>
+        <p className="muted">{`${HOUSE_NAMES[isle.house]} — 최고 단계입니다`}</p>
       ) : (() => {
         const n = isle.house + 1
         const cost = houseCost(n)
@@ -188,7 +188,7 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
             <div className="fish-rod-info">
               <strong>{`${HOUSE_NAMES[isle.house]} → ${HOUSE_NAMES[n]}`}</strong>
               <span className="muted">{costLine(cost)}</span>
-              {short && <span className="fish-shop-note">{`개간 ${needClear}구역이 있어야 해요`}</span>}
+              {short && <span className="fish-shop-note">{`개간 ${needClear}구역이 있어야 합니다`}</span>}
             </div>
             <button type="button" className="btn btn-primary btn-sm" disabled={busy || short || !enough(isle.mats, gold, cost)} onClick={() => onBuild(n, cost.gold)}>짓기</button>
           </div>
@@ -238,7 +238,7 @@ export function DecoPanel({ box, busy, allowed = () => true, hint = null, onPick
   return (
     <section className="fish-panel-body fish-furn" aria-label="꾸미기 놓기">
       {have.length === 0 ? (
-        <p className="muted">보관함이 비었어요. 작업대에서 꾸미기를 만들어 주세요</p>
+        <p className="muted">보관함이 비었습니다. 작업대에서 꾸미기를 만들어 주세요</p>
       ) : (
         <div className="fish-furn-list">
           {have.map((d) => (
@@ -249,14 +249,14 @@ export function DecoPanel({ box, busy, allowed = () => true, hint = null, onPick
       {hint && have.length > 0 && <p className="fish-shop-note">{hint}</p>}
       {move && (
         <>
-          <p className="muted">앞 칸이 집 문 자리(집은 그 위로 5×3칸)나 작업대 자리가 돼요. 빈 땅이어야 해요</p>
+          <p className="muted">앞 칸이 집 문 자리(집은 그 위로 5×3칸)나 작업대 자리가 됩니다. 빈 땅이어야 합니다</p>
           <div className="fish-furn-list">
             <button type="button" className={`btn btn-sm ${sure ? 'btn-primary' : 'btn-ghost'}`} disabled={busy || !move.house || move.gold < HOUSE_MOVE_COST} onClick={() => (sure ? move.onMove('house') : setSure(true))}>
-              {sure ? `한 번 더 누르면 옮겨요 (${HOUSE_MOVE_COST.toLocaleString('ko-KR')} JWD)` : `집을 여기로 옮기기 (${HOUSE_MOVE_COST.toLocaleString('ko-KR')} JWD)`}
+              {sure ? `한 번 더 누르면 옮깁니다 (${HOUSE_MOVE_COST.toLocaleString('ko-KR')} JWD)` : `집을 여기로 옮기기 (${HOUSE_MOVE_COST.toLocaleString('ko-KR')} JWD)`}
             </button>
             <button type="button" className="btn btn-ghost btn-sm" disabled={busy || !move.bench} onClick={() => move.onMove('bench')}>작업대를 여기로 옮기기</button>
           </div>
-          {move.house && move.gold < HOUSE_MOVE_COST && <p className="fish-shop-note">JWD가 부족해요</p>}
+          {move.house && move.gold < HOUSE_MOVE_COST && <p className="fish-shop-note">JWD가 부족합니다</p>}
         </>
       )}
     </section>
@@ -265,9 +265,9 @@ export function DecoPanel({ box, busy, allowed = () => true, hint = null, onPick
 
 /** 보관함 창 안내: 앞 칸이 이미 길(풀·꽃)인데 흙길(잔디밭·꽃밭)을 가졌으면 왜 못 고르는지 알린다. 해당 없으면 null */
 export function sameGroundHint(box: Partial<Record<DecoId, number>>, ground: TileKind | null): string | null {
-  if (ground === 'path' && (box.path ?? 0) > 0) return '이미 길인 칸이라 흙길은 놓을 수 없어요'
-  if (ground === 'grass' && (box.lawn ?? 0) > 0) return '이미 풀밭인 칸이라 잔디밭은 놓을 수 없어요'
-  if (ground === 'flower' && (box.flowers ?? 0) > 0) return '이미 꽃밭인 칸이라 꽃밭은 놓을 수 없어요'
+  if (ground === 'path' && (box.path ?? 0) > 0) return '이미 길인 칸이라 흙길은 놓을 수 없습니다'
+  if (ground === 'grass' && (box.lawn ?? 0) > 0) return '이미 풀밭인 칸이라 잔디밭은 놓을 수 없습니다'
+  if (ground === 'flower' && (box.flowers ?? 0) > 0) return '이미 꽃밭인 칸이라 꽃밭은 놓을 수 없습니다'
   return null
 }
 
@@ -277,7 +277,7 @@ export function FurnPanel({ furniture, busy, allowed = () => true, onPick }: { f
   return (
     <section className="fish-panel-body fish-furn" aria-label="가구 놓기">
       {have.length === 0 ? (
-        <p className="muted">보관함이 비었어요. 섬 작업대에서 가구를 만들어 주세요</p>
+        <p className="muted">보관함이 비었습니다. 섬 작업대에서 가구를 만들어 주세요</p>
       ) : (
         <div className="fish-furn-list">
           {have.map((f) => (

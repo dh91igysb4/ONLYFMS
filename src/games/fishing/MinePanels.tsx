@@ -14,17 +14,17 @@ export function MineRepairPanel({ wood, hasIsle, busy = false, onRepair }: Repai
   if (!hasIsle) {
     return (
       <section className="fish-panel-body fish-mine" aria-label="갱도 보수">
-        <p className="muted">오래전에 버려진 폐광이에요. 무너진 갱도를 내 섬의 나무로 보수할 수 있어요</p>
-        <p className="fish-shop-note">내 섬을 먼저 골라야 해요</p>
+        <p className="muted">오래전에 버려진 폐광입니다. 무너진 갱도를 내 섬의 나무로 보수할 수 있습니다</p>
+        <p className="fish-shop-note">내 섬을 먼저 골라야 합니다</p>
       </section>
     )
   }
   const short = wood < REPAIR_WOOD
   return (
     <section className="fish-panel-body fish-mine" aria-label="갱도 보수">
-      <p className="muted">오래전에 버려진 폐광이에요. 무너진 갱도를 보수하면 들어갈 수 있어요. 안에는 남은 돌과 광석이 있어요</p>
+      <p className="muted">오래전에 버려진 폐광입니다. 무너진 갱도를 보수하면 들어갈 수 있습니다. 안에는 남은 돌과 광석이 있습니다</p>
       <p className={short ? 'fish-shop-note' : 'muted'}>
-        {short ? `나무 ${REPAIR_WOOD}이 필요해요 (지금 ${wood})` : `나무 ${REPAIR_WOOD}을 써요 (지금 ${wood})`}
+        {short ? `나무 ${REPAIR_WOOD}이 필요합니다 (지금 ${wood})` : `나무 ${REPAIR_WOOD}을 씁니다 (지금 ${wood})`}
       </p>
       <button type="button" className="btn btn-primary btn-sm" disabled={busy || short} onClick={onRepair}>갱도 보수하기</button>
     </section>
@@ -56,7 +56,7 @@ export function MineFloorPanel({ deepest, here, resume = null, busy = false, onG
           <button key={f} type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={() => onGo(f)}>{`${f}층`}</button>
         ))}
       </div>
-      {floors.length > 0 && <p className="muted">{`층을 고르면 체력 ${ENTER_ENERGY}이 들어요${resume != null ? ' (이어 하기는 그대로)' : ''}`}</p>}
+      {floors.length > 0 && <p className="muted">{`층을 고르면 체력 ${ENTER_ENERGY}이 듭니다${resume != null ? ' (이어 하기는 그대로)' : ''}`}</p>}
     </section>
   )
 }

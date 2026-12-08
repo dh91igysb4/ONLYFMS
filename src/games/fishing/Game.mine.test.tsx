@@ -287,7 +287,7 @@ describe('캐기 줄', () => {
     await flush()
     await advance(50)
     expect(calls('mineHit')).toHaveLength(2)
-    expect(screen.getByText('철 +2 · 사다리가 나왔어요')).toBeInTheDocument()
+    expect(screen.getByText('철 +2 · 사다리가 나왔습니다')).toBeInTheDocument()
     expect(lastScene().map.nodes).toHaveLength(0)
   })
 
@@ -314,7 +314,7 @@ describe('캐기 줄', () => {
     tap()
     await flush()
     await flush()
-    expect(screen.getByText('철 +1 (가방이 가득 차서 일부를 버렸어요)')).toBeInTheDocument()
+    expect(screen.getByText('철 +1 (가방이 가득 차서 일부를 버렸습니다)')).toBeInTheDocument()
   })
 
   test('체력이 없으면 체력 문구', async () => {
@@ -324,7 +324,7 @@ describe('캐기 줄', () => {
     tap()
     await flush()
     await flush()
-    expect(screen.getByText('체력이 바닥났어요. 시간이 지나면 다시 차요')).toBeInTheDocument()
+    expect(screen.getByText('체력이 바닥났습니다. 시간이 지나면 다시 찹니다')).toBeInTheDocument()
   })
 })
 
@@ -394,7 +394,7 @@ describe('다른 층 응답', () => {
     tap()
     await flush()
     await flush()
-    expect(screen.getByText('구멍이 나왔어요! 3층 아래로 떨어져요')).toBeInTheDocument()
+    expect(screen.getByText('구멍이 나왔습니다! 3층 아래로 떨어집니다')).toBeInTheDocument()
   })
 })
 
@@ -467,7 +467,7 @@ describe('내려가기', () => {
     expect(calls('mineDown')).toHaveLength(1)
   })
 
-  test('구멍으로 떨어지면 "n층 아래로 떨어졌어요"', async () => {
+  test('구멍으로 떨어지면 "n층 아래로 떨어졌습니다"', async () => {
     await enterFloor(fv({ exit: { tx: UP.tx, ty: UP.ty + 1, kind: 'hole', to: 4 } }))
     await turn('ArrowDown')
     route({ mineDown: () => ok(makeView({ here: fv({ floor: 4 }) }), { floor: 4 }) })
@@ -475,7 +475,7 @@ describe('내려가기', () => {
     await flush()
     await flush()
     await advance(200)
-    expect(screen.getByText(/3층 아래로 떨어졌어요/)).toBeInTheDocument()
+    expect(screen.getByText(/3층 아래로 떨어졌습니다/)).toBeInTheDocument()
     expect(screen.getByText('폐광 4층', { selector: '.fish-floor' })).toBeInTheDocument()
   })
 })
@@ -535,7 +535,7 @@ describe('폭탄', () => {
     await advance(2100)
     await flush()
     expect(calls('mineBomb')).toHaveLength(1)
-    expect(screen.getByText('폭탄이 없어요')).toBeInTheDocument()
+    expect(screen.getByText('폭탄이 없습니다')).toBeInTheDocument()
   })
 
   test('앞 칸이 빈 바닥이면 앞 칸에 놓는다', async () => {
@@ -552,7 +552,7 @@ describe('폭탄', () => {
     bombKey()
     await flush()
     expect(calls('mineBomb')).toHaveLength(0)
-    expect(screen.getByText('폭탄이 없어요')).toBeInTheDocument()
+    expect(screen.getByText('폭탄이 없습니다')).toBeInTheDocument()
   })
 
   test('오늘 다 쓴 폭탄: 하루 한도 문구', async () => {
@@ -560,7 +560,7 @@ describe('폭탄', () => {
     bombKey()
     await flush()
     expect(calls('mineBomb')).toHaveLength(0)
-    expect(screen.getByText(`오늘은 폭탄을 더 쓸 수 없어요 (하루 ${BOMB_DAILY}개)`)).toBeInTheDocument()
+    expect(screen.getByText(`오늘은 폭탄을 더 쓸 수 없습니다 (하루 ${BOMB_DAILY}개)`)).toBeInTheDocument()
   })
 
   test('폐광 밖에서는 B 키가 아무것도 하지 않는다', async () => {

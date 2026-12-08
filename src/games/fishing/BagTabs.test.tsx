@@ -27,13 +27,13 @@ describe('BagPanel 탭', () => {
     const tabs = within(screen.getByRole('tablist')).getAllByRole('tab')
     expect(tabs.map((t) => t.textContent)).toEqual(['물고기 0/20', '도구·장비', '재료', '농산물', '보석'])
     expect(screen.getByRole('tab', { name: '물고기 0/20' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getByText('마을회관 상점에서 팔 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('마을회관 상점에서 팔 수 있습니다')).toBeInTheDocument()
   })
 
   test('탭을 누르면 내용이 바뀐다', () => {
     render(<BagPanel view={makeView()} {...base} />)
     fireEvent.click(screen.getByRole('tab', { name: '재료' }))
-    expect(screen.queryByText('마을회관 상점에서 팔 수 있어요')).toBeNull()
+    expect(screen.queryByText('마을회관 상점에서 팔 수 있습니다')).toBeNull()
     expect(screen.getByRole('tab', { name: '재료' })).toHaveAttribute('aria-selected', 'true')
   })
 
@@ -65,7 +65,7 @@ describe('BagPanel 탭', () => {
     expect(within(list).getByText('금광석 0')).toBeInTheDocument()
     unmount()
     render(<BagPanel view={makeView()} {...base} tab="mats" />)
-    expect(screen.getByText('내 섬을 고르면 섬 재료가 생겨요')).toBeInTheDocument()
+    expect(screen.getByText('내 섬을 고르면 섬 재료가 생깁니다')).toBeInTheDocument()
   })
 
   test('농산물 탭: 창고 품목·개수·개당 판매가. 농장이 없으면 안내', () => {
@@ -74,10 +74,10 @@ describe('BagPanel 탭', () => {
     const { unmount } = render(<BagPanel view={makeView({ farm })} {...base} tab="produce" />)
     const list = screen.getByRole('list', { name: '농산물' })
     expect(list.textContent).toBe('호박 7개 · 개당 2,400 JWD')
-    expect(screen.getByText('마을회관 상점에서 팔 수 있어요 (오늘 농장 이익 한도를 넘으면 씨앗값)')).toBeInTheDocument()
+    expect(screen.getByText('마을회관 상점에서 팔 수 있습니다 (오늘 농장 이익 한도를 넘으면 씨앗값)')).toBeInTheDocument()
     unmount()
     render(<BagPanel view={makeView()} {...base} tab="produce" />)
-    expect(screen.getByText('농장을 시작하면 생겨요')).toBeInTheDocument()
+    expect(screen.getByText('농장을 시작하면 생깁니다')).toBeInTheDocument()
   })
 
   test('보석 탭: 개수·개당 값. 없으면 안내', () => {
@@ -86,7 +86,7 @@ describe('BagPanel 탭', () => {
     expect(screen.getByRole('list', { name: '보석' }).textContent).toMatch(/2개 · 개당 [\d,]+ JWD/)
     unmount()
     render(<BagPanel view={makeView()} {...base} tab="gems" />)
-    expect(screen.getByText('폐광에서 캐면 생겨요')).toBeInTheDocument()
+    expect(screen.getByText('폐광에서 캐면 생깁니다')).toBeInTheDocument()
   })
 
   test('쓰레기통 모드에는 탭이 없다', () => {

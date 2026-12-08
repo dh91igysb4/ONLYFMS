@@ -272,7 +272,7 @@ test('지갑을 쓰는 게임이 없어도(낚시 이전 전) my_wallet은 불�
   mount()
   await vi.waitFor(() => expect(fetchMyWallet).toHaveBeenCalledTimes(1))
   expect(screen.queryByLabelText(/^지갑 /)).toBeNull()
-  expect(screen.queryByText(/상금이 들어왔어요/)).toBeNull()
+  expect(screen.queryByText(/상금이 들어왔습니다/)).toBeNull()
 })
 
 test('받은 상금이 있으면 헤더 아래 상금 알림 (지갑 3단계)', async () => {
@@ -284,7 +284,7 @@ test('받은 상금이 있으면 헤더 아래 상금 알림 (지갑 3단계)', 
     return w
   })
   mount()
-  expect((await screen.findByRole('status')).textContent).toContain('데일리 상금이 들어왔어요 · 1등 +6,150 JWD')
+  expect((await screen.findByRole('status')).textContent).toContain('데일리 상금이 들어왔습니다 · 1등 +6,150 JWD')
 })
 
 test('지갑 게임이 없으면 상금 알림도 없다', async () => {
@@ -292,7 +292,7 @@ test('지갑 게임이 없으면 상금 알림도 없다', async () => {
   const { setPrizes } = await import('../../lib/walletStore.ts')
   setPrizes([{ id: 1, reason: 'daily_prize', contestId: 'c1', gameId: null, amount: 6150, note: '1등', at: '2026-11-25T00:00:00Z' }])
   mount()
-  expect(screen.queryByText(/상금이 들어왔어요/)).toBeNull()
+  expect(screen.queryByText(/상금이 들어왔습니다/)).toBeNull()
 })
 
 test('밸리 버튼: 미리보기가 있는 지속형 게임으로 가는 짧은 이름 버튼', () => {

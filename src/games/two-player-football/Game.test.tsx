@@ -121,7 +121,7 @@ describe('two-player-football Game', () => {
   test('waiting_for_opponent_pick', () => {
     const s = must(logic.apply(logic.init(rng0, {}), 0, { formation: F('2-2'), team: 'ger' }, rng0))
     render(<Game {...props(logic.view(s, 0), { toMove: 1 })} />)
-    expect(screen.getByText('상대가 팀과 진형을 고르는 중이에요')).toBeTruthy()
+    expect(screen.getByText('상대가 팀과 진형을 고르는 중입니다')).toBeTruthy()
     expect(screen.queryByRole('button', { name: '이 배치로' })).toBeNull()
   })
 
@@ -262,7 +262,7 @@ describe('two-player-football Game', () => {
       act(() => { vi.advanceTimersByTime(GOAL_HOLD_MS + 50) })
       expect(screen.queryByRole('status')).toBeNull()
       // 득점한 상대가 먼저 다시 배치한다
-      expect(screen.getByText('상대가 진형을 다시 배치하는 중이에요')).toBeTruthy()
+      expect(screen.getByText('상대가 진형을 다시 배치하는 중입니다')).toBeTruthy()
       expect(screen.queryByLabelText('경기장')).toBeNull()
     } finally {
       vi.useRealTimers()
@@ -298,7 +298,7 @@ describe('two-player-football Game', () => {
     const gk = s.world!.discs[0]
     drag(gk, [gk[0] - 100, gk[1]])
     rerender(<Game {...p} busy={true} />)
-    rerender(<Game {...p} busy={false} error="잘못된 행동이에요" />)
+    rerender(<Game {...p} busy={false} error="잘못된 행동입니다" />)
     drag(gk, [gk[0] - 100, gk[1]])
     expect(p.onAction).toHaveBeenCalledTimes(2)
   })
@@ -328,7 +328,7 @@ describe('two-player-football Game', () => {
     expect(screen.getByText('대한민국')).toBeTruthy()
     unmount()
     render(<Game {...props(logic.view({ ...s, golden: true }, 0))} />)
-    expect(screen.getByText('골든골! 다음 골이 이겨요')).toBeTruthy()
+    expect(screen.getByText('골든골! 다음 골이 이깁니다')).toBeTruthy()
   })
 
   test('ui_registered', () => {

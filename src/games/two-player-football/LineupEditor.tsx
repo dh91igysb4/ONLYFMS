@@ -116,7 +116,7 @@ export function LineupEditor({ seatName, mirror, busy, onPick, initial, teamPick
     <div className="stack tpf-pick">
       <p className="tpf-pick-title">{teamPick ? `${seatName}의 팀과 진형을 정해 주세요` : `${seatName}의 진형을 다시 배치해 주세요`}</p>
       {teamPick && <TeamPicker team={team} onTeam={setTeam} />}
-      <p className="muted tpf-pick-help">원판을 끌어 옮겨요. 아래 버튼은 시작 배치예요.</p>
+      <p className="muted tpf-pick-help">원판을 끌어 옮깁니다. 아래 버튼은 시작 배치입니다.</p>
       <div className="tpf-presets">
         {FORMATIONS.map((f) => (
           <button
@@ -172,7 +172,7 @@ export function LineupEditor({ seatName, mirror, busy, onPick, initial, teamPick
           )
         })}
       </svg>
-      {!ok && <p className="error tpf-pick-help">빨간 원판은 놓을 수 없는 자리예요(벽·골대·가운데 원·다른 원판과 겹침).</p>}
+      {!ok && <p className="error tpf-pick-help">빨간 원판은 놓을 수 없는 자리입니다(벽·골대·가운데 원·다른 원판과 겹침).</p>}
       {teamPick && team === null && <p className="muted tpf-pick-help">팀을 골라 주세요.</p>}
       <button type="button" className="btn btn-primary" disabled={!ready || busy} onClick={() => onPick(copy(spots), teamPick ? team : null)}>
         이 배치로

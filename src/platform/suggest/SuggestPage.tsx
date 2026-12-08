@@ -165,7 +165,7 @@ export function SuggestPage() {
       ) : items === null ? (
         <p className="muted">불러오는 중…</p>
       ) : shown.length === 0 ? (
-        <p className="muted suggest-empty">아직 제안이 없어요</p>
+        <p className="muted suggest-empty">아직 제안이 없습니다</p>
       ) : (
         <section className="fm-panel">
         <h3 className="fm-panel-head">제안 {shown.length}개</h3>

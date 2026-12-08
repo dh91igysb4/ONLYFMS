@@ -9,8 +9,8 @@ const NOW = 1_800_000_000_000
 describe('ValleyPanel (내 밸리 창)', () => {
   test('섬이 없으면 가는 길을 알려 주고 할 일은 비어 있다', () => {
     render(<ValleyPanel view={{ isle: null, farm: null, mine: null }} now={NOW} farmOn />)
-    expect(screen.getByText('아직 내 섬이 없어요. 마을 선착장에서 배를 타고 섬을 골라요')).toBeInTheDocument()
-    expect(screen.getByText('내 섬을 고르면 밸리 생활이 시작돼요')).toBeInTheDocument()
+    expect(screen.getByText('아직 내 섬이 없습니다. 마을 선착장에서 배를 타고 섬을 고릅니다')).toBeInTheDocument()
+    expect(screen.getByText('내 섬을 고르면 밸리 생활이 시작됩니다')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: '농장' })).getByText(/섬 선착장에서 농장으로/)).toBeInTheDocument()
   })
 

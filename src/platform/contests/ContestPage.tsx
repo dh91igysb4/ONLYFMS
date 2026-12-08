@@ -29,11 +29,11 @@ function gameName(id: string): string {
 
 function revealText(it: ItemRow): string {
   const g = getGame(it.game_id)
-  if (!g || it.puzzle == null) return '정답을 불러오지 못했어요'
+  if (!g || it.puzzle == null) return '정답을 불러오지 못했습니다'
   try {
     return JSON.stringify(g.logic.reveal(it.puzzle), null, 1)
   } catch {
-    return '정답을 불러오지 못했어요'
+    return '정답을 불러오지 못했습니다'
   }
 }
 
@@ -146,7 +146,7 @@ export function ContestPage() {
             st = await getSettledAt(id)
             if (!alive) return
           }
-          // 정산 표시가 있어야 "참가비를 돌려받았어요"를 보인다(끝나고 1분 유예 동안은 아직 환불 전)
+          // 정산 표시가 있어야 "참가비를 돌려받았습니다"를 보인다(끝나고 1분 유예 동안은 아직 환불 전)
           setSettled(!!st || rows.length > 0)
         }
         if (alive) setPrizes(rows)
@@ -221,7 +221,7 @@ export function ContestPage() {
   if (contest === null || !phase) {
     return (
       <div className="stack">
-        <p className="notice">대회를 찾을 수 없거나, 초대 링크로만 참가할 수 있어요</p>
+        <p className="notice">대회를 찾을 수 없거나, 초대 링크로만 참가할 수 있습니다</p>
         <Link className="btn btn-ghost" to="/contests">대회 목록</Link>
       </div>
     )
@@ -255,14 +255,14 @@ export function ContestPage() {
         <p className="contest-fee">
           참가비 <strong>{formatGold(fee)}</strong>
           {phase !== 'cancelled' && <> · 모인 돈 <strong>{formatGold(pool)}</strong></>}
-          {phase !== 'ended' && phase !== 'cancelled' && <span className="muted"> · 1~3등이 6:3:1로 나눠 가져요</span>}
+          {phase !== 'ended' && phase !== 'cancelled' && <span className="muted"> · 1~3등이 6:3:1로 나눠 가집니다</span>}
         </p>
       )}
 
-      {phase === 'cancelled' && <p className="notice">취소된 대회예요</p>}
-      {phase === 'cancelled' && fee > 0 && joined && <p className="muted">참가비를 돌려받았어요</p>}
+      {phase === 'cancelled' && <p className="notice">취소된 대회입니다</p>}
+      {phase === 'cancelled' && fee > 0 && joined && <p className="muted">참가비를 돌려받았습니다</p>}
       {phase === 'ended' && fee > 0 && joined && noneRanked && prizes.length === 0 && !settling && (
-        <p className="muted">순위에 든 사람이 없어 참가비를 돌려받았어요</p>
+        <p className="muted">순위에 든 사람이 없어 참가비를 돌려받았습니다</p>
       )}
 
       {phase === 'lobby' && (
@@ -283,7 +283,7 @@ export function ContestPage() {
         ) : fee > 0 ? (
           confirmJoin ? (
             <div className="stack" role="group" aria-label="참가 확인">
-              <p>참가비 {formatGold(fee)}를 내고 참가할까요? 대회가 취소되면 돌려받아요.</p>
+              <p>참가비 {formatGold(fee)}를 내고 참가하시겠습니까? 대회가 취소되면 돌려받습니다.</p>
               <div className="row">
                 <button className="btn btn-primary" disabled={joining || short} onClick={() => void join()}>{joinLabel}</button>
                 <button className="btn btn-ghost" onClick={() => setConfirmJoin(false)}>그만두기</button>
@@ -292,7 +292,7 @@ export function ContestPage() {
           ) : (
             <>
               <button className="btn btn-primary" disabled={joining || short} onClick={() => setConfirmJoin(true)}>{joinLabel}</button>
-              {short && <p className="form-error">JWD가 부족해요 · 보유 {formatGold(balance ?? 0)}</p>}
+              {short && <p className="form-error">JWD가 부족합니다 · 보유 {formatGold(balance ?? 0)}</p>}
             </>
           )
         ) : (
@@ -327,7 +327,7 @@ export function ContestPage() {
           {(phase === 'live' || phase === 'ended') && (
             <section className="stack" aria-label="순위">
               <h3 className="section-title">{phase === 'live' ? '실시간 순위' : '최종 순위'}</h3>
-              {phase === 'ended' && settling && <p className="muted" role="status">상금을 정산하는 중이에요</p>}
+              {phase === 'ended' && settling && <p className="muted" role="status">상금을 정산하는 중입니다</p>}
               {showPrizes && myPrize && (
                 <p className="contest-prize-me">
                   내 상금 +{formatGold(myPrize.amount)}{myPrize.note ? ` (${myPrize.note})` : ''}
@@ -335,11 +335,11 @@ export function ContestPage() {
               )}
               {lbError ? (
                 <div className="stack" role="alert">
-                  <p className="form-error">순위를 불러오지 못했어요</p>
+                  <p className="form-error">순위를 불러오지 못했습니다</p>
                   <button className="btn btn-primary" onClick={() => setLbAttempt((n) => n + 1)}>다시 시도</button>
                 </div>
               ) : lb.length === 0 ? (
-                <p className="muted">아직 기록이 없어요</p>
+                <p className="muted">아직 기록이 없습니다</p>
               ) : (
                 <table className="table">
                   <thead>
@@ -364,7 +364,7 @@ export function ContestPage() {
 
       {canCancel && (
         <button className="btn btn-ghost" onClick={() => void cancel()} onBlur={() => setConfirmCancel(false)}>
-          {confirmCancel ? '정말 취소할까요?' : '대회 취소'}
+          {confirmCancel ? '정말 취소하시겠습니까?' : '대회 취소'}
         </button>
       )}
     </div>

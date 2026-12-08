@@ -122,18 +122,18 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
   },
 
   apply(_puzzle, state, action: Action | PlatformAction, _ctx: Ctx) {
-    if (finished(state)) return { error: '이미 끝난 게임이에요' }
+    if (finished(state)) return { error: '이미 끝난 게임입니다' }
     if (action.type === 'give_up') return { state: { ...state, gaveUp: true } }
-    if (action.type !== 'guess' && action.type !== 'hint') return { error: '알 수 없는 행동이에요' }
+    if (action.type !== 'guess' && action.type !== 'hint') return { error: '알 수 없는 행동입니다' }
     const slot = action.slot
     if (!Number.isInteger(slot) || slot < 0 || slot >= state.cells.length) return { error: '선수 칸을 골라 주세요' }
     const cell = state.cells[slot]
-    if (cell.status === 'solved') return { error: '이미 맞힌 선수예요' }
-    if (cell.status === 'failed') return { error: '이미 기회를 다 쓴 선수예요' }
+    if (cell.status === 'solved') return { error: '이미 맞힌 선수입니다' }
+    if (cell.status === 'failed') return { error: '이미 기회를 다 쓴 선수입니다' }
     const put = (c: Cell): { state: State } => ({ state: { ...state, cells: state.cells.map((x, i) => (i === slot ? c : x)) } })
 
     if (action.type === 'hint') {
-      if (cell.hint) return { error: '이미 힌트를 열었어요' }
+      if (cell.hint) return { error: '이미 힌트를 열었습니다' }
       return put({ ...cell, hint: true })
     }
     if (typeof action.word !== 'string') return { error: '글자를 입력해 주세요' }

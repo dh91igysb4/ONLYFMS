@@ -1,5 +1,5 @@
 // 메인 오늘 판·게임 판(FM 개편 설계 §4.4 홈, 메인 미리보기 설계 §4.2).
-// 줄은 곧바로 그리고, 표시는 줄마다 따로 불러온다(불러오는 중이면 비우고, 실패면 그 줄에 "불러오지 못했어요").
+// 줄은 곧바로 그리고, 표시는 줄마다 따로 불러온다(불러오는 중이면 비우고, 실패면 그 줄에 "불러오지 못했습니다").
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { games } from '../../games/index.ts'
@@ -8,7 +8,7 @@ import {
   buildShortcuts, loadDailyScore, loadMyOpenDuels, loadOpenContests, shortcutTarget, type Shortcut,
 } from './shortcuts.ts'
 
-const FAIL = '불러오지 못했어요'
+const FAIL = '불러오지 못했습니다'
 
 type Ids = { id: string }[]
 /** undefined = 불러오는 중, 'fail' = 실패 */
@@ -57,7 +57,7 @@ export function TodayPanel() {
       const v = scores[s.gameId!]
       if (v === undefined) return { to: s.to, value: null, name: s.label }
       if (v === 'fail') return { to: s.to, value: FAIL, name: s.label }
-      const text = v === null ? '아직 안 풀었어요' : `오늘 ${v}점`
+      const text = v === null ? '아직 안 풀었습니다' : `오늘 ${v}점`
       return { to: s.to, value: text, name: `${s.label}, ${text}` }
     }
     const isDuel = s.badge === 'duels'

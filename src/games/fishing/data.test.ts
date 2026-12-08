@@ -332,7 +332,7 @@ describe('찌', () => {
     expect(TACKLE_FX).toEqual({ corkBar: 1.2, trapDrain: 0.75, spinnerBite: 0.7, curiousRare: 1.5, curiousLegend: 1.5, curiousMythic: 1.5 })
   })
   it('호기심 찌 설명에 신화', () => {
-    expect(TACKLES.find((t) => t.id === 'curious')!.desc).toBe('희귀·전설·신화 물고기가 더 잘 나와요')
+    expect(TACKLES.find((t) => t.id === 'curious')!.desc).toBe('희귀·전설·신화 물고기가 더 잘 나옵니다')
   })
 })
 
@@ -418,9 +418,9 @@ describe('물때 자리·지역 최소 낚싯대', () => {
 describe('신화 버프', () => {
   it('BUFFS 3개 id·이름·설명', () => {
     expect(BUFFS).toEqual([
-      { id: 'imugi-scale', name: '이무기의 비늘', desc: '입질이 15% 빨라져요' },
-      { id: 'dragon-breath', name: '백룡의 숨결', desc: '낚시 바가 8% 길어져요' },
-      { id: 'dragon-pearl', name: '용왕의 여의주', desc: '물고기를 8% 비싸게 팔아요' },
+      { id: 'imugi-scale', name: '이무기의 비늘', desc: '입질이 15% 빨라집니다' },
+      { id: 'dragon-breath', name: '백룡의 숨결', desc: '낚시 바가 8% 길어집니다' },
+      { id: 'dragon-pearl', name: '용왕의 여의주', desc: '물고기를 8% 비싸게 팝니다' },
     ])
   })
   it('BUFF_FX 값', () => {

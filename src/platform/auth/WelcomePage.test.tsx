@@ -61,7 +61,7 @@ test('shows_server_error_handle_taken_in_korean', async () => {
   setup()
   fireEvent.change(await screen.findByLabelText('아이디'), { target: { value: 'kane' } })
   fireEvent.click(screen.getByRole('button', { name: '아이디 정하기' }))
-  expect(await screen.findByText('이미 쓰는 아이디예요')).toBeInTheDocument()
+  expect(await screen.findByText('이미 쓰는 아이디입니다')).toBeInTheDocument()
 })
 
 test('pending_message', async () => {
@@ -73,7 +73,7 @@ test('pending_message', async () => {
 test('rejected_message', async () => {
   setAuth({ ...noHandle, handle: 'kane', status: 'rejected' })
   setup()
-  expect(await screen.findByText(/승인되지 않았어요/)).toBeInTheDocument()
+  expect(await screen.findByText(/승인되지 않았습니다/)).toBeInTheDocument()
 })
 
 test('hangul_handle_validation', async () => {

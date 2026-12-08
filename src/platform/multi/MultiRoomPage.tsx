@@ -109,7 +109,7 @@ function SelectPhase({ v, me, room, manifest }: { v: MultiRoomView; me: string |
     return (
       <section className="fm-panel" aria-label={title}>
         <h3 className="fm-panel-head">{title}</h3>
-        <p className="fm-empty">{selecting.length}명이 출발을 준비하는 중이에요. 이번 판이 끝나면 함께할 수 있어요</p>
+        <p className="fm-empty">{selecting.length}명이 출발을 준비하는 중입니다. 이번 판이 끝나면 함께할 수 있습니다</p>
       </section>
     )
   }
@@ -119,7 +119,7 @@ function SelectPhase({ v, me, room, manifest }: { v: MultiRoomView; me: string |
       <section className="fm-panel" aria-label={title}>
         <h3 className="fm-panel-head">{title}{left !== null ? ` · ${left}초` : ''}</h3>
         {Pick && <Pick options={v.room.options} value={mine.pick ?? null} locked={myReady || room.busy} onPick={onPick} />}
-        <p className="page-note">모두 준비하면 바로 출발해요. 시간이 지나면 준비한 사람만 출발해요</p>
+        <p className="page-note">모두 준비하면 바로 출발합니다. 시간이 지나면 준비한 사람만 출발합니다</p>
       </section>
       <section className="fm-panel" aria-label="참가자">
         <h3 className="fm-panel-head">참가자 {selecting.filter((m) => m.ready).length}/{selecting.length} 준비</h3>
@@ -181,7 +181,7 @@ function Settings({ v, busy, onSave }: { v: MultiRoomView; busy: boolean; onSave
       <div className="fm-form">
         <OptionSelects manifest={manifest} value={options} onChange={changeOptions} rowClass="fm-form-row" />
         {stakeOn && <StakePicker text={stakeText} onText={(t) => changeStake(t, false)} onPick={(t) => changeStake(t, true)} balance={balance} />}
-        <p className="page-note">고르면 바로 바뀌어요</p>
+        <p className="page-note">고르면 바로 바뀝니다</p>
       </div>
     </section>
   )
@@ -254,7 +254,7 @@ export function MultiRoomPage() {
       {racing && (
         <section className="fm-panel" aria-label="경기 중">
           <h3 className="fm-panel-head">경기 중</h3>
-          <p className="fm-empty">{round?.players.length ?? 0}명이 달리는 중이에요. 끝나면 다음 판을 준비할 수 있어요</p>
+          <p className="fm-empty">{round?.players.length ?? 0}명이 달리는 중입니다. 끝나면 다음 판을 준비할 수 있습니다</p>
           {iAmIn && round?.status === 'active' && (
             <button type="button" className="btn btn-primary" onClick={() => { setClosedRound(null); setSeenRound(round.id) }}>레이스로 돌아가기</button>
           )}
@@ -278,7 +278,7 @@ export function MultiRoomPage() {
           {round ? '재대결 시작' : '시작'} ({members.length}명)
         </button>
       ) : (
-        <p className="page-note">방장이 시작하면 {pickLabel ? `각자 ${pickLabel}${objectJosa(pickLabel)} 고르고 ` : ''}준비해요</p>
+        <p className="page-note">방장이 시작하면 {pickLabel ? `각자 ${pickLabel}${objectJosa(pickLabel)} 고르고 ` : ''}준비합니다</p>
       ))}
       {v.room.status === 'lobby' && v.member && host && <Settings v={v} busy={room.busy} onSave={room.settings} />}
       {inviteUrl && (

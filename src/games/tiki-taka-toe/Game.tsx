@@ -80,8 +80,8 @@ function SearchSheet({ title, busy, onPick, onClose }: SheetProps) {
         />
         <div className="ttt-hits" aria-live="polite">
           {status === 'loading' && <p className="muted ttt-note">찾는 중…</p>}
-          {status === 'failed' && <p className="form-error ttt-note">검색하지 못했어요</p>}
-          {status === 'done' && hits.length === 0 && <p className="muted ttt-note">찾는 선수가 없어요</p>}
+          {status === 'failed' && <p className="form-error ttt-note">검색하지 못했습니다</p>}
+          {status === 'done' && hits.length === 0 && <p className="muted ttt-note">찾는 선수가 없습니다</p>}
           {status === 'done' && hits.map((h) => (
             <button key={h.id} type="button" className="ttt-hit" disabled={busy} onClick={() => onPick(h)}>
               <span className="ttt-hit-name">{h.name}</span>
@@ -184,11 +184,11 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
         <div className="ttt-controls">
           {offeredToMe && (
             <div className="ttt-offer" role="status">
-              <p>{names[other!]}님이 무승부를 제안했어요. 수락하지 않고 두면 거절돼요.</p>
+              <p>{names[other!]}님이 무승부를 제안했습니다. 수락하지 않고 두면 거절됩니다.</p>
               <button type="button" className="btn btn-primary" disabled={busy} onClick={() => send({ type: 'acceptDraw' })}>무승부 수락</button>
             </div>
           )}
-          {!mine && mySeat !== null && v.drawOffer === mySeat && <p className="muted ttt-note">무승부를 제안했어요</p>}
+          {!mine && mySeat !== null && v.drawOffer === mySeat && <p className="muted ttt-note">무승부를 제안했습니다</p>}
           <div className="ttt-row-actions">
             <button type="button" className="btn btn-ghost" disabled={!mine || busy} onClick={() => send(withOffer({ type: 'pass' }))}>턴 넘기기</button>
             <label className={`ttt-check${canOffer ? '' : ' ttt-check-off'}`}>

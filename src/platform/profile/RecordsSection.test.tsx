@@ -59,7 +59,7 @@ test('records_error_and_retry', async () => {
   rpcMock.mockRejectedValueOnce(new Error('boom'))
   rpcMock.mockResolvedValueOnce([{ game_id: 'test-world', key: 'n', value: 3, detail: null }])
   render(<RecordsSection handle="kane" />)
-  expect(await screen.findByText(/기록을 불러오지 못했어요/)).toBeTruthy()
+  expect(await screen.findByText(/기록을 불러오지 못했습니다/)).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
   expect(await screen.findByText('3')).toBeTruthy()
   expect(rpcMock).toHaveBeenCalledTimes(2)
@@ -69,7 +69,7 @@ test('records_hidden_game_only_for_admin', async () => {
   hiddenRef.hidden = true
   rpcMock.mockResolvedValue([{ game_id: 'test-world', key: 'n', value: 9, detail: null }])
   const first = render(<RecordsSection handle="kane" />)
-  expect(await screen.findByText('아직 기록이 없어요')).toBeTruthy()
+  expect(await screen.findByText('아직 기록이 없습니다')).toBeTruthy()
   expect(screen.queryByText('테스트 월드')).toBeNull()
   first.unmount()
   auth.admin = true

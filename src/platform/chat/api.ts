@@ -63,7 +63,7 @@ export async function deleteChat(id: string): Promise<void> {
   try {
     await removeChatImage(path)
   } catch (e) {
-    console.warn('chat: 사진 파일을 지우지 못했어요', path, e)
+    console.warn('chat: 사진 파일을 지우지 못했습니다', path, e)
   }
 }
 
@@ -105,13 +105,13 @@ export async function signedChatImageUrl(path: string): Promise<string> {
 }
 
 const CHAT_MESSAGES: Record<string, string> = {
-  forbidden: '문제를 끝낸 사람만 쓸 수 있어요',
+  forbidden: '문제를 끝낸 사람만 쓸 수 있습니다',
   invalid_message: '1~300자로 써 주세요',
   too_fast: '조금 천천히 보내 주세요',
   too_many: '잠시 뒤에 다시 보내 주세요',
-  image_unsupported: '지원하지 않는 형식이에요',
-  image_too_large: '사진이 너무 커요',
-  upload_failed: '사진을 올리지 못했어요. 다시 시도해 주세요',
+  image_unsupported: '지원하지 않는 형식입니다',
+  image_too_large: '사진이 너무 큽니다',
+  upload_failed: '사진을 올리지 못했습니다. 다시 시도해 주세요',
 }
 
 export function chatErrorMessage(code: string): string {

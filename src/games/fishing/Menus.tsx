@@ -87,7 +87,7 @@ function BuffList({ buffs }: { buffs: readonly BuffId[] }) {
               <span className="fish-buff-lock" aria-hidden="true" />
               <div className="fish-rod-info">
                 <strong className="muted">???</strong>
-                <span className="muted">신화를 잡으면 얻어요</span>
+                <span className="muted">신화를 잡으면 얻습니다</span>
               </div>
             </li>
           ),
@@ -180,8 +180,8 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
       {(owned.length > 0 || slots > 0) && (
         <div className="fish-gear" role="group" aria-label="장비">
           <h3 className="fish-panel-sub">장비</h3>
-          {fishing && <p className="fish-shop-note">낚시 중에는 바꿀 수 없어요</p>}
-          {slots === 0 && <p className="muted">카본 낚싯대부터 낄 수 있어요</p>}
+          {fishing && <p className="fish-shop-note">낚시 중에는 바꿀 수 없습니다</p>}
+          {slots === 0 && <p className="muted">카본 낚싯대부터 낄 수 있습니다</p>}
           <ul className="fish-slots" aria-label="낀 찌">
             {Array.from({ length: slots }, (_, i) => {
               const id = equipped[i]
@@ -225,7 +225,7 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
     <>
       <p className="fish-bag-count">
         <span className="muted">{view.bag.length}/{bagSize(view.bagTier)}칸</span>
-        {!atShop && <span className="fish-shop-note">마을회관 상점에서 팔 수 있어요</span>}
+        {!atShop && <span className="fish-shop-note">마을회관 상점에서 팔 수 있습니다</span>}
       </p>
       {(onBrag || onDiscard || onGrind || onDonate || onExtract) && view.bag.length > 0 && (
         <div className="fish-bag-modes" role="group" aria-label="물고기를 누르면">
@@ -247,7 +247,7 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
       )}
       {view.bag.length > 0 && (
         <p className="muted">
-          {mode === 'lock' ? '물고기를 누르면 잠가서 팔리지 않게 해요' : mode === 'brag' ? '들어 올릴 물고기를 골라요' : mode === 'grind' ? '어분으로 만들 물고기를 골라요 · 잠긴 물고기·전설·신화는 안 돼요' : mode === 'extract' ? '재료로 바꿀 물고기를 골라요 · 그 지역 재료가 흔함 1·드묾 2·희귀 3개 나와요' : mode === 'donate' ? '연구로 다시 잡은 물고기를 눌러 전시에 기증해요(되팔 수 없어요)' : '버릴 물고기를 골라요 · 잠긴 물고기는 못 버려요'}
+          {mode === 'lock' ? '물고기를 누르면 잠가서 팔리지 않게 합니다' : mode === 'brag' ? '들어 올릴 물고기를 고릅니다' : mode === 'grind' ? '어분으로 만들 물고기를 고릅니다 · 잠긴 물고기·전설·신화는 안 됩니다' : mode === 'extract' ? '재료로 바꿀 물고기를 고릅니다 · 그 지역 재료가 흔함 1·드묾 2·희귀 3개 나옵니다' : mode === 'donate' ? '연구로 다시 잡은 물고기를 눌러 전시에 기증합니다(되팔 수 없습니다)' : '버릴 물고기를 고릅니다 · 잠긴 물고기는 못 버립니다'}
         </p>
       )}
       {MULTI.includes(mode) && pickable.length > 0 && (
@@ -368,23 +368,23 @@ function BagMats({ mats, meal }: { mats: Mats | undefined; meal: number }) {
         <li>{`어분 ${meal}`}</li>
         {mats && MAT_KEYS.map((k) => <li key={k}>{`${MAT_LABEL[k]} ${mats[k]}`}</li>)}
       </ul>
-      {!mats && <p className="muted">내 섬을 고르면 섬 재료가 생겨요</p>}
+      {!mats && <p className="muted">내 섬을 고르면 섬 재료가 생깁니다</p>}
     </>
   )
 }
 
 /** 농산물 탭: 농장 창고 품목과 개당 판매가 */
 function BagProduce({ farm }: { farm: FarmState | null | undefined }) {
-  if (!farm) return <p className="muted">농장을 시작하면 생겨요</p>
+  if (!farm) return <p className="muted">농장을 시작하면 생깁니다</p>
   const items = stockList(farm)
   return (
     <>
-      {items.length === 0 ? <p className="muted">창고가 비었어요</p> : (
+      {items.length === 0 ? <p className="muted">창고가 비었습니다</p> : (
         <ul className="fish-workbench-list" aria-label="농산물">
           {items.map(([id, n]) => <li key={id}>{`${itemLabel(id)} ${n}개 · 개당 ${jwdText(itemSale(id))}`}</li>)}
         </ul>
       )}
-      <p className="fish-shop-note">마을회관 상점에서 팔 수 있어요 (오늘 농장 이익 한도를 넘으면 씨앗값)</p>
+      <p className="fish-shop-note">마을회관 상점에서 팔 수 있습니다 (오늘 농장 이익 한도를 넘으면 씨앗값)</p>
     </>
   )
 }
@@ -392,7 +392,7 @@ function BagProduce({ farm }: { farm: FarmState | null | undefined }) {
 /** 보석 탭: 폐광 보석 개수와 개당 값 */
 function BagGems({ gems }: { gems: MineState['gems'] | undefined }) {
   const rows = GEM_IDS.map((id) => ({ id, n: gems?.[id] ?? 0 })).filter((r) => r.n > 0)
-  if (rows.length === 0) return <p className="muted">폐광에서 캐면 생겨요</p>
+  if (rows.length === 0) return <p className="muted">폐광에서 캐면 생깁니다</p>
   return (
     <ul className="fish-workbench-list" aria-label="보석">
       {rows.map((r) => <li key={r.id}>{`${GEMS[r.id].name} ${r.n}개 · 개당 ${jwdText(GEMS[r.id].price)}`}</li>)}
@@ -433,7 +433,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
       {/* 농장 농산물: 창고에 팔 품목이 있을 때만 */}
       {farm && now && onSellProduce && <ProduceSell farm={farm} now={now} econRate={farmRate ?? econRate(0)} busy={busy} onSell={onSellProduce} />}
       <h3 className="fish-panel-sub">낚싯대</h3>
-      {view.rodTier >= top && <p className="fish-shop-note">최고 단계예요</p>}
+      {view.rodTier >= top && <p className="fish-shop-note">최고 단계입니다</p>}
       <ul className="fish-rods" aria-label="낚싯대 목록">
         {RODS.map((rod) => {
           const owned = rod.tier <= view.rodTier
@@ -445,11 +445,11 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
               <div className="fish-rod-info">
                 <strong>{rod.name}</strong>
                 <span className="muted">{rod.price === 0 ? '기본' : gold(rod.price)}</span>
-                {!owned && areasNeeding(rod.tier).length > 0 && <span className="muted">{areasNeeding(rod.tier).map((a) => `${a.name}(${UNLOCKS[a.id]?.name ?? '해금'})`).join('·') + '를 열 수 있어요'}</span>}
-                {rod.tier > PREMIUM_ROD && !owned && areasNeeding(rod.tier).length === 0 && <span className="muted">고급 장비 · 신화 말고는 없어도 모든 물고기를 낚아요</span>}
+                {!owned && areasNeeding(rod.tier).length > 0 && <span className="muted">{areasNeeding(rod.tier).map((a) => `${a.name}(${UNLOCKS[a.id]?.name ?? '해금'})`).join('·') + '를 열 수 있습니다'}</span>}
+                {rod.tier > PREMIUM_ROD && !owned && areasNeeding(rod.tier).length === 0 && <span className="muted">고급 장비 · 신화 말고는 없어도 모든 물고기를 낚습니다</span>}
                 {owned && <span className="fish-rod-state">{rod.tier === view.rodTier ? '사용 중' : '보유'}</span>}
-                {next && short && <span className="fish-shop-note">JWD가 부족해요</span>}
-                {!owned && !next && <span className="muted">이전 단계를 먼저 사야 해요</span>}
+                {next && short && <span className="fish-shop-note">JWD가 부족합니다</span>}
+                {!owned && !next && <span className="muted">이전 단계를 먼저 사야 합니다</span>}
               </div>
               {next && (
                 <button
@@ -466,7 +466,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
         })}
       </ul>
       <h3 className="fish-panel-sub">가방</h3>
-      {view.bagTier >= topBag && <p className="fish-shop-note">최고 단계예요</p>}
+      {view.bagTier >= topBag && <p className="fish-shop-note">최고 단계입니다</p>}
       <ul className="fish-rods" aria-label="가방 목록">
         {BAGS.map((bag) => {
           const owned = bag.tier <= view.bagTier
@@ -479,8 +479,8 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
                 <strong>{name}</strong>
                 <span className="muted">{bag.price === 0 ? '기본' : gold(bag.price)}</span>
                 {owned && <span className="fish-rod-state">{bag.tier === view.bagTier ? '사용 중' : '보유'}</span>}
-                {next && short && <span className="fish-shop-note">JWD가 부족해요</span>}
-                {!owned && !next && <span className="muted">이전 단계를 먼저 사야 해요</span>}
+                {next && short && <span className="fish-shop-note">JWD가 부족합니다</span>}
+                {!owned && !next && <span className="muted">이전 단계를 먼저 사야 합니다</span>}
               </div>
               {next && (
                 <button
@@ -498,7 +498,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
         })}
       </ul>
       <h3 className="fish-panel-sub">신발</h3>
-      {shoesTier >= topShoes && <p className="fish-shop-note">신발은 최고 단계예요</p>}
+      {shoesTier >= topShoes && <p className="fish-shop-note">신발은 최고 단계입니다</p>}
       <ul className="fish-rods" aria-label="신발 목록">
         {SHOES.map((sh) => {
           const owned = sh.tier <= shoesTier
@@ -511,8 +511,8 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
                 <span className="muted">{sh.price === 0 ? '기본' : gold(sh.price)}</span>
                 <span className="muted">{`걷기 ×${sh.speed}`}</span>
                 {owned && <span className="fish-rod-state">{sh.tier === shoesTier ? '사용 중' : '보유'}</span>}
-                {next && short && <span className="fish-shop-note">JWD가 부족해요</span>}
-                {!owned && !next && <span className="muted">이전 단계를 먼저 사야 해요</span>}
+                {next && short && <span className="fish-shop-note">JWD가 부족합니다</span>}
+                {!owned && !next && <span className="muted">이전 단계를 먼저 사야 합니다</span>}
               </div>
               {next && (
                 <button
@@ -530,7 +530,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
         })}
       </ul>
       <h3 className="fish-panel-sub">찌</h3>
-      {slots === 0 && <p className="fish-shop-note">사 둘 수 있고, 카본 낚싯대부터 낄 수 있어요</p>}
+      {slots === 0 && <p className="fish-shop-note">사 둘 수 있고, 카본 낚싯대부터 낄 수 있습니다</p>}
       <ul className="fish-rods" aria-label="찌 목록">
         {TACKLES.map((t) => {
           const owned = ownedTackles.includes(t.id)
@@ -544,7 +544,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
                 <span className="muted">{gold(t.price)}</span>
               </div>
               {owned ? (
-                <span className="fish-rod-state">{on ? '장착 중' : '보유 중 · 가방에서 낄 수 있어요'}</span>
+                <span className="fish-rod-state">{on ? '장착 중' : '보유 중 · 가방에서 낄 수 있습니다'}</span>
               ) : (
                 <button
                   type="button"
@@ -560,7 +560,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
           )
         })}
       </ul>
-      <p className="muted">옷은 마을회관 9번 방 옷 가게에서 사요</p>
+      <p className="muted">옷은 마을회관 9번 방 옷 가게에서 삽니다</p>
     </section>
   )
 }
@@ -580,13 +580,13 @@ export function UnlockPanel({ view, area, busy, onUnlock }: UnlockProps) {
       <div className="fish-rod">
         <div className="fish-rod-info">
           <strong>{unlock.name}</strong>
-          <span className="muted">{areaName}에 갈 수 있어요</span>
+          <span className="muted">{areaName}에 갈 수 있습니다</span>
           <span className="fish-unlock-price">{gold(unlock.price)}</span>
           <span className="muted">보유 {gold(view.gold)}</span>
           {unlock.minRod !== undefined && (
-            <span className={rodShort ? 'fish-shop-note' : 'muted'}>{`${rodAtLeast(unlock.minRod)}이 있어야 나갈 수 있어요`}</span>
+            <span className={rodShort ? 'fish-shop-note' : 'muted'}>{`${rodAtLeast(unlock.minRod)}이 있어야 나갈 수 있습니다`}</span>
           )}
-          {short && <span className="fish-shop-note">JWD가 모자라요</span>}
+          {short && <span className="fish-shop-note">JWD가 모자랍니다</span>}
         </div>
         <button type="button" className="btn btn-primary btn-sm" disabled={busy || short || rodShort} onClick={onUnlock}>
           열기
@@ -609,7 +609,7 @@ export function ChallengePanel({ view }: { view: View }) {
   return (
     <section className="fish-panel-body" aria-label="지역 과제">
       <p className="muted">{`깬 과제 ${done}/${CHALLENGES.length}`}</p>
-      <p className="muted">과제를 깨면 그 지역 순간이동기가 켜지고, 밸리 진행에 반영돼요</p>
+      <p className="muted">과제를 깨면 그 지역 순간이동기가 켜지고, 밸리 진행에 반영됩니다</p>
       <ul className="fish-rods" aria-label="도전과제 목록">
         {CHALLENGES.map((c) => {
           const finished = progress[c.id]?.done === true
@@ -618,7 +618,7 @@ export function ChallengePanel({ view }: { view: View }) {
               <div className="fish-rod-info">
                 <strong>{`${areaName(c.area)} · ${c.title}`}</strong>
                 <span className="muted">{c.desc}</span>
-                <span className="muted">밸리 진행에 반영돼요</span>
+                <span className="muted">밸리 진행에 반영됩니다</span>
                 {finished
                   ? <span className="fish-rod-state">완료 · 순간이동기 켜짐</span>
                   : <span className="muted">{progressLabel(view, c.id, c.count)}</span>}
@@ -643,8 +643,8 @@ export function TeleportPanel({ view, area, busy, onTeleport }: TeleportProps) {
   if (!teleporterOpen(state, area)) {
     return (
       <section className="fish-panel-body" aria-label="순간이동기">
-        <p className="fish-shop-note">아직 꺼져 있어요</p>
-        <p className="muted">도전과제를 깨면 켜져요</p>
+        <p className="fish-shop-note">아직 꺼져 있습니다</p>
+        <p className="muted">도전과제를 깨면 켜집니다</p>
         {challenge && (
           <div className="fish-rod">
             <div className="fish-rod-info">
@@ -662,7 +662,7 @@ export function TeleportPanel({ view, area, busy, onTeleport }: TeleportProps) {
     <section className="fish-panel-body" aria-label="순간이동기">
       <p className="muted">{`보유 ${gold(view.gold)}`}</p>
       {others.length === 0 ? (
-        <p className="fish-shop-note">다른 지역의 순간이동기를 켜면 오갈 수 있어요</p>
+        <p className="fish-shop-note">다른 지역의 순간이동기를 켜면 오갈 수 있습니다</p>
       ) : (
         <ul className="fish-rods" aria-label="갈 수 있는 순간이동기">
           {others.map((a) => {
@@ -673,7 +673,7 @@ export function TeleportPanel({ view, area, busy, onTeleport }: TeleportProps) {
                 <div className="fish-rod-info">
                   <strong>{a.name}</strong>
                   <span className="fish-unlock-price">{gold(fee)}</span>
-                  {short && <span className="fish-shop-note">JWD가 모자라요</span>}
+                  {short && <span className="fish-shop-note">JWD가 모자랍니다</span>}
                 </div>
                 <button
                   type="button"
@@ -764,7 +764,7 @@ export function DexPanel({ view, currentArea }: { view: View; currentArea?: Area
                       {RARITY_NAMES[s.rarity]} · {entry.count}마리 · 최대 {entry.maxCm}cm
                     </span>
                     <span className="muted">{conditionLabel(s)}</span>
-                    {s.legend && <span className="muted">세이브당 한 마리 · 잡았어요</span>}
+                    {s.legend && <span className="muted">세이브당 한 마리 · 잡았습니다</span>}
                     {line && <span className="fish-dex-buff">{line}</span>}
                   </span>
                 </>

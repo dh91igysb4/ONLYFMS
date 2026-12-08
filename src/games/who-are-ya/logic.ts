@@ -126,26 +126,26 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
   },
 
   apply(puzzle, state, action: Action | PlatformAction, _ctx: Ctx) {
-    if (finished(state)) return { error: '이미 끝난 게임이에요' }
+    if (finished(state)) return { error: '이미 끝난 게임입니다' }
     switch (action.type) {
       case 'give_up':
         return { state: { ...state, gaveUp: true } }
       case 'hint':
-        if (state.initials !== null) return { error: '힌트는 한 번만 쓸 수 있어요' }
-        if (state.guesses.length < HINT_AFTER) return { error: `힌트는 ${HINT_AFTER}번 틀린 뒤에 쓸 수 있어요` }
+        if (state.initials !== null) return { error: '힌트는 한 번만 쓸 수 있습니다' }
+        if (state.guesses.length < HINT_AFTER) return { error: `힌트는 ${HINT_AFTER}번 틀린 뒤에 쓸 수 있습니다` }
         return { state: { ...state, initials: initialsOf(puzzle.answer.name) } }
       case 'guess': {
         const id = action.id
         if (typeof id !== 'number' || !Number.isInteger(id)) return { error: '선수를 목록에서 골라 주세요' }
-        if (state.guesses.some((g) => g.id === id)) return { error: '이미 고른 선수예요' }
+        if (state.guesses.some((g) => g.id === id)) return { error: '이미 고른 선수입니다' }
         // 정답 선수는 출제 당시 스냅숏으로 비교한다 (그사이 이적·생일로 정답 줄이 회색이 되지 않게).
         const g = id === puzzle.answer.id ? puzzle.answer : snapshotOf(id)
-        if (!g) return { error: '없는 선수예요' }
+        if (!g) return { error: '없는 선수입니다' }
         const row: GuessRow = { ...g, fb: compare(g, puzzle.answer) }
         return { state: { ...state, guesses: [...state.guesses, row], won: id === puzzle.answer.id } }
       }
       default:
-        return { error: '알 수 없는 행동이에요' }
+        return { error: '알 수 없는 행동입니다' }
     }
   },
 

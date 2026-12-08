@@ -60,7 +60,7 @@ describe('tiki-taka-toe logic', () => {
 
   test('reuse_rejected', () => {
     let s = step(fresh(), 0, guess(0, 'X'))
-    expect(err(s, 1, guess(1, 'X'))).toBe('이미 쓴 선수예요')
+    expect(err(s, 1, guess(1, 'X'))).toBe('이미 쓴 선수입니다')
     expect(logic.toMove(s)).toBe(1)
     // 틀린 답으로 낸 선수는 다시 낼 수 있다
     s = step(fresh(), 0, guess(0, 'P5'))
@@ -89,16 +89,16 @@ describe('tiki-taka-toe logic', () => {
     s.steals = [0, 0]
     s = step(s, 0, guess(0, 'P0'))
     const before = JSON.stringify(s)
-    expect(err(s, 1, guess(0, 'S0'))).toBe('스틸을 다 썼어요')
-    expect(err(s, 1, guess(9, 'P0'))).toBe('이 칸은 고를 수 없어요')
-    expect(err(s, 1, guess(-1, 'P0'))).toBe('이 칸은 고를 수 없어요')
+    expect(err(s, 1, guess(0, 'S0'))).toBe('스틸을 다 썼습니다')
+    expect(err(s, 1, guess(9, 'P0'))).toBe('이 칸은 고를 수 없습니다')
+    expect(err(s, 1, guess(-1, 'P0'))).toBe('이 칸은 고를 수 없습니다')
     expect(err(s, 1, guess(1, ''))).toBe('선수를 목록에서 골라 주세요')
-    expect(err(s, 1, { type: 'nope' } as unknown as Action)).toBe('할 수 없는 행동이에요')
-    expect(err(s, 1, null as unknown as Action)).toBe('할 수 없는 행동이에요')
+    expect(err(s, 1, { type: 'nope' } as unknown as Action)).toBe('할 수 없는 행동입니다')
+    expect(err(s, 1, null as unknown as Action)).toBe('할 수 없는 행동입니다')
     let t = step(fresh(), 0, guess(0, 'P0'))
     t = step(t, 1, pass)
-    expect(err(t, 0, guess(0, 'S0'))).toBe('이미 내 칸이에요')
-    expect(err(t, 1, guess(1, 'P1'))).toBe('상대 차례예요')
+    expect(err(t, 0, guess(0, 'S0'))).toBe('이미 내 칸입니다')
+    expect(err(t, 1, guess(1, 'P1'))).toBe('상대 차례입니다')
     expect(JSON.stringify(s)).toBe(before)
   })
 
@@ -117,7 +117,7 @@ describe('tiki-taka-toe logic', () => {
     expect(r).toMatchObject({ over: true, winner: 0 })
     expect(logic.result(play([2, 4, 6]))).toMatchObject({ over: true, winner: 0 })
     expect(logic.result(play([0, 1]))).toEqual({ over: false })
-    expect(err(play([0, 1, 2]), 1, pass)).toBe('이미 끝난 대국이에요')
+    expect(err(play([0, 1, 2]), 1, pass)).toBe('이미 끝난 대국입니다')
   })
 
   test('full_board_draw', () => {
@@ -157,15 +157,15 @@ describe('tiki-taka-toe logic', () => {
     let s = step(fresh(), 0, { type: 'pass', offerDraw: true })
     expect(logic.view(s, 1).drawOffer).toBe(0)
     expect(logic.result(step(s, 1, { type: 'acceptDraw' }))).toEqual({ over: true, winner: null })
-    expect(err(fresh(), 0, { type: 'acceptDraw' })).toBe('받을 무승부 제안이 없어요')
+    expect(err(fresh(), 0, { type: 'acceptDraw' })).toBe('받을 무승부 제안이 없습니다')
     // 내 자신 제안은 수락 못 함: 좌석 0 제안 뒤는 좌석 1 차례라 not_your_turn
     // 거절
     s = step(s, 1, pass)
     expect(logic.view(s, 0).drawOffer).toBeNull()
     expect(logic.view(s, 0).canOffer).toEqual([false, true])
-    expect(err(s, 0, { type: 'pass', offerDraw: true })).toBe('이번 차례엔 무승부를 다시 제안할 수 없어요')
-    expect(err(s, 0, guess(0, 'P0', { offerDraw: true }))).toBe('이번 차례엔 무승부를 다시 제안할 수 없어요')
-    expect(err(s, 0, { type: 'acceptDraw' })).toBe('받을 무승부 제안이 없어요')
+    expect(err(s, 0, { type: 'pass', offerDraw: true })).toBe('이번 차례엔 무승부를 다시 제안할 수 없습니다')
+    expect(err(s, 0, guess(0, 'P0', { offerDraw: true }))).toBe('이번 차례엔 무승부를 다시 제안할 수 없습니다')
+    expect(err(s, 0, { type: 'acceptDraw' })).toBe('받을 무승부 제안이 없습니다')
     s = step(s, 0, pass)
     expect(logic.view(s, 0).canOffer).toEqual([true, true])
     s = step(s, 1, pass)

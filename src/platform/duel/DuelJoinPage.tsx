@@ -14,7 +14,7 @@ function mismatchStake(e: unknown): number | null {
 
 /**
  * 초대 링크 참가. 판돈 0으로 먼저 들어가 보고, 판돈 대국이면 서버가 stake_mismatch로 실제 판돈을 알려 주므로
- * 확인 화면("판돈 N G를 걸고 참가할까요?")을 한 번 거친다(지갑 설계 §9). 판돈 0 대국은 지금처럼 바로 들어간다.
+ * 확인 화면("판돈 N G를 걸고 참가하시겠습니까?")을 한 번 거친다(지갑 설계 §9). 판돈 0 대국은 지금처럼 바로 들어간다.
  */
 export function DuelJoinPage() {
   const { code = '' } = useParams()
@@ -68,12 +68,12 @@ export function DuelJoinPage() {
     const short = balance !== null && balance < confirmStake
     return (
       <section className="fm-panel fm-panel-body stake-confirm" aria-label="판돈 확인">
-        <p className="card-title">판돈 {formatGold(confirmStake)}를 걸고 참가할까요?</p>
+        <p className="card-title">판돈 {formatGold(confirmStake)}를 걸고 참가하시겠습니까?</p>
         <p className="muted">
-          이기면 {formatGold(confirmStake * 2)}를 받아요 · 비기거나 무효면 돌려받아요
+          이기면 {formatGold(confirmStake * 2)}를 받습니다 · 비기거나 무효면 돌려받습니다
           {balance !== null && ` · 보유 ${formatGold(balance)}`}
         </p>
-        {short && <p className="form-error">JWD가 부족해요</p>}
+        {short && <p className="form-error">JWD가 부족합니다</p>}
         {confirmError && <p className="form-error" role="alert">{confirmError}</p>}
         <div className="card-actions">
           <button

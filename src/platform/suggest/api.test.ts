@@ -14,13 +14,13 @@ beforeEach(() => { vi.clearAllMocks() })
 
 test('listSuggestions는 target 없이 null로 부르고 snake_case 행을 바꾼다', async () => {
   rpcMock.mockResolvedValue([{
-    id: 's1', target: 'site', handle: 'kane', body: '본문입니다', status: 'planned', public_reason: '좋아요',
+    id: 's1', target: 'site', handle: 'kane', body: '본문입니다', status: 'planned', public_reason: '좋습니다',
     duplicate_of: 's0', pr_url: 'https://x/pr/1', created_at: '2026-11-01T00:00:00Z', votes: 3, voted: true, mine: false, can_delete: true,
   }])
   const out = await listSuggestions()
   expect(rpcMock).toHaveBeenCalledWith('suggestion_list', { p_target: null })
   expect(out).toEqual([{
-    id: 's1', target: 'site', handle: 'kane', body: '본문입니다', status: 'planned', publicReason: '좋아요',
+    id: 's1', target: 'site', handle: 'kane', body: '본문입니다', status: 'planned', publicReason: '좋습니다',
     duplicateOf: 's0', prUrl: 'https://x/pr/1', createdAt: '2026-11-01T00:00:00Z', votes: 3, voted: true, mine: false, canDelete: true,
   }])
 })
@@ -54,7 +54,7 @@ test('STATUS_LABEL', () => {
 })
 
 test('suggestErrorMessage는 제안 코드를 풀고 나머지는 errorMessage로 넘긴다', () => {
-  expect(suggestErrorMessage('too_many')).toBe('제안은 하루 5개까지 올릴 수 있어요')
-  expect(suggestErrorMessage('not_deletable')).toBe('검토가 시작된 제안은 지울 수 없어요')
+  expect(suggestErrorMessage('too_many')).toBe('제안은 하루 5개까지 올릴 수 있습니다')
+  expect(suggestErrorMessage('not_deletable')).toBe('검토가 시작된 제안은 지울 수 없습니다')
   expect(suggestErrorMessage('zzz_unknown')).toBe(errorMessage('zzz_unknown'))
 })

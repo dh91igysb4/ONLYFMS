@@ -176,7 +176,7 @@ describe('MapPanel', () => {
     mount()
     fireEvent.click(tab(/산 호수/))
     expect(screen.queryByTestId('fish-map')).not.toBeInTheDocument()
-    expect(within(panel()).getByText('산 호수는 아직 못 가요')).toBeInTheDocument()
+    expect(within(panel()).getByText('산 호수는 아직 못 갑니다')).toBeInTheDocument()
     expect(within(panel()).getByText('5,000 JWD')).toBeInTheDocument()
     expect(within(panel()).getByText(/마을 강의 잠긴 문 앞에서/)).toBeInTheDocument()
     expect(within(panel()).getAllByAltText('미발견 물고기')).toHaveLength(SPECIES.filter((s) => s.area === 'lake').length)
@@ -190,7 +190,7 @@ describe('MapPanel', () => {
     fireEvent.click(tab(/산 호수/))
     const p = panel()
     expect(within(p).queryByText('지금')).not.toBeInTheDocument()
-    expect(within(p).queryByText(/지금은 안 나와요/)).not.toBeInTheDocument()
+    expect(within(p).queryByText(/지금은 안 나옵니다/)).not.toBeInTheDocument()
     const lake = SPECIES.filter((s) => s.area === 'lake')
     const text = p.textContent ?? ''
     const attrs = [...p.querySelectorAll('*')].flatMap((el) => ['alt', 'aria-label', 'title', 'src'].map((a) => el.getAttribute(a) ?? ''))
@@ -204,7 +204,7 @@ describe('MapPanel', () => {
     }
     fireEvent.click(within(p).getByRole('button', { name: '지금 잡히는' }))
     expect(within(p).queryAllByAltText('미발견 물고기')).toHaveLength(0)
-    expect(within(p).getByText('조건에 맞는 물고기가 없어요')).toBeInTheDocument()
+    expect(within(p).getByText('조건에 맞는 물고기가 없습니다')).toBeInTheDocument()
   })
 
   it('레이어를 끄면 그 레이어에서 고른 표시의 상세가 사라진다', () => {
@@ -309,10 +309,10 @@ describe('MapPanel', () => {
       expect(within(detail()).queryByText(/이동기에서 오면/)).not.toBeInTheDocument()
     })
 
-    it('가는 길: 두 이동기 모두 켜짐이면 "순간이동기로도 갈 수 있어요"', () => {
+    it('가는 길: 두 이동기 모두 켜짐이면 "순간이동기로도 갈 수 있습니다"', () => {
       const { unmount } = mount(makeView({ challenges: { 'pier-perfect': DONE, 'forest-variety': DONE } }))
       fireEvent.click(tab(/^숲/))
-      expect(within(panel()).getByText(/순간이동기로도 갈 수 있어요/)).toBeInTheDocument()
+      expect(within(panel()).getByText(/순간이동기로도 갈 수 있습니다/)).toBeInTheDocument()
       unmount()
       mount(makeView({ challenges: { 'forest-variety': DONE } }))
       fireEvent.click(tab(/^숲/))
@@ -324,7 +324,7 @@ describe('MapPanel', () => {
     mount(makeView({ areas: ['village', 'river', 'forest', 'tideflat'] }))
     fireEvent.click(tab(/갯벌/))
     fireEvent.click(spotMarker('갯골'))
-    expect(screen.getByText('썰물(2~6시·14~18시)에만 걸어 들어가요')).toBeInTheDocument()
+    expect(screen.getByText('썰물(2~6시·14~18시)에만 걸어 들어갑니다')).toBeInTheDocument()
     fireEvent.click(spotMarker('하구'))
     expect(screen.queryByText(/썰물\(/)).not.toBeInTheDocument()
   })
@@ -332,19 +332,19 @@ describe('MapPanel', () => {
   it('잠긴 난파선 탭: 원양 어선 · 330,000 G(v15), 섬의 선착장, 백골 낚싯대 이상', () => {
     mount(makeView({ areas: ['village', 'river', 'forest', 'island'] }))
     fireEvent.click(tab(/난파선/))
-    expect(within(panel()).getByText('난파선 앞바다는 아직 못 가요')).toBeInTheDocument()
+    expect(within(panel()).getByText('난파선 앞바다는 아직 못 갑니다')).toBeInTheDocument()
     expect(within(panel()).getByText('330,000 JWD')).toBeInTheDocument()
     expect(within(panel()).getByText(/섬의 선착장 앞에서/)).toBeInTheDocument()
-    expect(within(panel()).getByText('백골 낚싯대 이상이 있어야 해요')).toBeInTheDocument()
+    expect(within(panel()).getByText('백골 낚싯대 이상이 있어야 합니다')).toBeInTheDocument()
   })
 
   it('산정 호수 탭: 얼음 구멍 상세에 구멍 뚫기 안내, 온천에는 없다', () => {
     mount(makeView({ areas: ['village', 'river', 'forest', 'lake', 'summit'] }))
     fireEvent.click(tab(/산정 호수/))
     fireEvent.click(spotMarker('얼음 구멍'))
-    expect(screen.getByText('얼음에 구멍을 뚫고 낚아요')).toBeInTheDocument()
+    expect(screen.getByText('얼음에 구멍을 뚫고 낚습니다')).toBeInTheDocument()
     fireEvent.click(spotMarker('온천'))
-    expect(screen.queryByText('얼음에 구멍을 뚫고 낚아요')).not.toBeInTheDocument()
+    expect(screen.queryByText('얼음에 구멍을 뚫고 낚습니다')).not.toBeInTheDocument()
   })
 
   it('늪지 탭: 늪·수렁 낚시 자리', () => {

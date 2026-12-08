@@ -35,9 +35,9 @@ export const MAX_SAMPLES = 30
 
 const TOTAL = ZONE_TOTAL.reduce((a, b) => a + b, 0)
 
-const ERR_INPUT = '잘못된 입력이에요'
-const ERR_ZONE = '옮길 수 없는 구역이에요'
-const ERR_DONE = '이미 끝났어요'
+const ERR_INPUT = '잘못된 입력입니다'
+const ERR_ZONE = '옮길 수 없는 구역입니다'
+const ERR_DONE = '이미 끝났습니다'
 const ERR_NOT_STARTED = '먼저 닦기 시작하세요'
 
 /** 칫솔 범위: dx² + dy² ≤ R²인 칸 오프셋 (R = 3이면 29개) */

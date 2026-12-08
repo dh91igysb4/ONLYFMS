@@ -202,8 +202,8 @@ function ServerRunner({
         />
       ) : (
         <>
-          {view.score !== null && <p role="status">{view.score}점으로 마무리됐어요</p>}
-          {view.score === null && view.finished && <p className="muted" role="status">이 문제는 풀지 않고 끝났어요</p>}
+          {view.score !== null && <p role="status">{view.score}점으로 마무리됐습니다</p>}
+          {view.score === null && view.finished && <p className="muted" role="status">이 문제는 풀지 않고 끝났습니다</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
         </>
       )}
@@ -357,9 +357,9 @@ function NextRoundButton({ onNext }: { onNext: () => void }) {
 /** 자유 플레이 결과의 번 골드 한 줄 (설계 §7.4). 게임 id를 모른다: manifest gold로만 정해진다 */
 function FreeGoldLine({ asked, got, reason, saved, rate }: { asked: number; got: number; reason: 'tooFast' | 'spent' | null; saved: boolean | null; rate: number }) {
   let text: string | null = null
-  if (reason === 'tooFast') text = '직전 판과 3초 안에 낸 판은 JWD가 없어요'
-  else if (reason === 'spent') text = '활동 한도를 다 써서 이번 판은 JWD가 없어요'
-  else if (got > 0 && saved === false) text = `+${got.toLocaleString('ko-KR')} JWD · 늦게 저장되면 JWD가 없을 수 있어요`
+  if (reason === 'tooFast') text = '직전 판과 3초 안에 낸 판은 JWD가 없습니다'
+  else if (reason === 'spent') text = '활동 한도를 다 써서 이번 판은 JWD가 없습니다'
+  else if (got > 0 && saved === false) text = `+${got.toLocaleString('ko-KR')} JWD · 늦게 저장되면 JWD가 없을 수 있습니다`
   else if (got > 0 && got < asked) text = `+${got.toLocaleString('ko-KR')} JWD · 활동 한도가 모자라 일부만`
   else if (got > 0) text = `+${got.toLocaleString('ko-KR')} JWD`
   if (!text) return null

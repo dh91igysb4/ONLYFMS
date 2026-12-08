@@ -116,23 +116,23 @@ afterEach(() => {
 })
 
 describe('물때', () => {
-  test('썰물에 진흙으로 걸어 들어가고, 썰물 끝 30분 전 "곧 밀물이에요", 밀물이 들면 가장 가까운 땅으로 옮겨지고 알림', async () => {
+  test('썰물에 진흙으로 걸어 들어가고, 썰물 끝 30분 전 "곧 밀물입니다", 밀물이 들면 가장 가까운 땅으로 옮겨지고 알림', async () => {
     vi.setSystemTime(atMinute(5 * 60 + 25))
     await mount({ area: 'river', pos: tileCenter(3, 5), facing: 'right' })
     expect(lastScene().dyn?.tide).toBe('low')
     await walk('ArrowRight', 450)
     const onMud = tileOf(lastScene().player.pos)
     expect(tileAt(flat, onMud.tx, onMud.ty)).toBe('mud')
-    expect(screen.queryByText('곧 밀물이에요')).toBeNull()
+    expect(screen.queryByText('곧 밀물입니다')).toBeNull()
     await advance(6_000) // 5:31 → 썰물 끝 29분 전
-    expect(screen.getByText('곧 밀물이에요')).toBeInTheDocument()
+    expect(screen.getByText('곧 밀물입니다')).toBeInTheDocument()
     await advance(28_000) // 5:59.5
     expect(tileOf(lastScene().player.pos)).toEqual(onMud)
     await advance(1_000) // 6:00.5 밀물 → 페이드(300ms) 뒤 옮김
     await advance(400)
     expect(lastScene().dyn?.tide).toBe('high')
     expect(tileOf(lastScene().player.pos)).toEqual(nearestDryTile(flat, onMud, ALL_AREAS_OPEN))
-    expect(screen.getByText('밀물이 들어와 물가로 나왔어요')).toBeInTheDocument()
+    expect(screen.getByText('밀물이 들어와 물가로 나왔습니다')).toBeInTheDocument()
   })
 
   test('낚시 중에는 밀물이 들어도 옮기지 않고, 끝난 뒤에 옮긴다', async () => {
@@ -249,15 +249,15 @@ describe('얼음 구멍', () => {
       await advance(1300)
     }
     expect(lastScene().dyn!.holes.size).toBe(3)
-    expect(screen.getByText('구멍이 다시 얼었어요')).toBeInTheDocument()
+    expect(screen.getByText('구멍이 다시 얼었습니다')).toBeInTheDocument()
   })
 })
 
 describe('새 오류 문구', () => {
   const PIER_END = pierEnd(VILLAGE)!
   test.each([
-    ['need_rod', '백골 낚싯대 이상이 있어야 해요'],
-    ['spot_closed', '물이 들어와 갯골에 갈 수 없어요'],
+    ['need_rod', '백골 낚싯대 이상이 있어야 합니다'],
+    ['spot_closed', '물이 들어와 갯골에 갈 수 없습니다'],
   ])('cast %s → %s', async (code, text) => {
     vi.setSystemTime(atMinute(12 * 60))
     await mount({ area: 'village', pos: tileCenter(PIER_END.tx, PIER_END.ty), facing: 'down' })
@@ -297,7 +297,7 @@ describe('신화 잡기 알림', () => {
     await advance(2200)
     await flush()
     expect(screen.getByText('신화의 물고기!')).toBeInTheDocument()
-    expect(screen.getByText('새 힘: 이무기의 비늘 — 입질이 15% 빨라져요')).toBeInTheDocument()
+    expect(screen.getByText('새 힘: 이무기의 비늘 — 입질이 15% 빨라집니다')).toBeInTheDocument()
     await advance(100)
     const ms = lastScene().mythicFlashMs
     expect(ms).not.toBeNull()

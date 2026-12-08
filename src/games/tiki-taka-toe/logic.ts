@@ -81,16 +81,16 @@ const LINES = [
 
 /** 거절 이유는 화면에 그대로 보이는 한국어 문장이다(플랫폼이 invalid_action의 message로 띄운다) */
 export const ERR = {
-  gameOver: '이미 끝난 대국이에요',
-  notYourTurn: '상대 차례예요',
-  invalid: '할 수 없는 행동이에요',
-  noDrawOffer: '받을 무승부 제안이 없어요',
-  offerCooldown: '이번 차례엔 무승부를 다시 제안할 수 없어요',
-  badCell: '이 칸은 고를 수 없어요',
+  gameOver: '이미 끝난 대국입니다',
+  notYourTurn: '상대 차례입니다',
+  invalid: '할 수 없는 행동입니다',
+  noDrawOffer: '받을 무승부 제안이 없습니다',
+  offerCooldown: '이번 차례엔 무승부를 다시 제안할 수 없습니다',
+  badCell: '이 칸은 고를 수 없습니다',
   badPlayer: '선수를 목록에서 골라 주세요',
-  ownCell: '이미 내 칸이에요',
-  noSteals: '스틸을 다 썼어요',
-  used: '이미 쓴 선수예요',
+  ownCell: '이미 내 칸입니다',
+  noSteals: '스틸을 다 썼습니다',
+  used: '이미 쓴 선수입니다',
 } as const
 
 const isHeaders = (h: unknown): h is Header[] =>

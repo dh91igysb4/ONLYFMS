@@ -47,7 +47,7 @@ describe('FarmBedPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: '칸 5 빈 칸' }))
     expect(screen.getByText('씨앗 2개 구매 420 JWD')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '고른 칸 심기 (2칸)' })).toBeDisabled()
-    expect(screen.getByText('JWD가 부족해요')).toBeInTheDocument()
+    expect(screen.getByText('JWD가 부족합니다')).toBeInTheDocument()
     rerender(<FarmBedPanel farm={farm} bed={0} now={now} gold={420} busy={false} onHarvest={vi.fn()} onPlant={onPlant} />)
     fireEvent.click(screen.getByRole('button', { name: '고른 칸 심기 (2칸)' }))
     expect(onPlant).toHaveBeenCalledWith(0, 'wheat', [1, 4])
@@ -122,11 +122,11 @@ describe('FarmMachinePanel', () => {
     expect(onRun).toHaveBeenCalledWith('stove', ['soup'])
   })
 
-  test('빈 칸이 없으면 넣기가 모두 꺼지고 "빈 칸이 없어요", 다 된 칸은 꺼내며 비므로 넣을 수 있다', () => {
+  test('빈 칸이 없으면 넣기가 모두 꺼지고 "빈 칸이 없습니다", 다 된 칸은 꺼내며 비므로 넣을 수 있다', () => {
     const busyQ = { stove: [job('soup', NOW, NOW + 40 * MIN), job('soup', NOW + 40 * MIN, NOW + 80 * MIN)] }
     const { rerender } = render(<FarmMachinePanel farm={stove({ stock: { potato: 9 }, queues: busyQ })} facility="stove" now={now} gold={9999} busy={false} onRun={vi.fn()} />)
     expect(screen.getByRole('button', { name: '감자수프 넣기' })).toBeDisabled()
-    expect(screen.getByRole('status')).toHaveTextContent('빈 칸이 없어요')
+    expect(screen.getByRole('status')).toHaveTextContent('빈 칸이 없습니다')
     const oneDone = { stove: [job('soup', NOW - 80 * MIN, NOW - 40 * MIN), job('soup', NOW - 40 * MIN, NOW + 5 * MIN)] }
     rerender(<FarmMachinePanel farm={stove({ stock: { potato: 9 }, queues: oneDone })} facility="stove" now={now} gold={9999} busy={false} onRun={vi.fn()} />)
     expect(screen.getByRole('button', { name: '감자수프 넣기' })).toBeEnabled()
@@ -148,33 +148,33 @@ describe('FarmSitePanel', () => {
   const site = (farm: FarmState, id: Parameters<typeof FarmSitePanel>[0]['id'], gold = 999_999, m = mats, onBuild = vi.fn()) =>
     render(<FarmSitePanel farm={farm} mats={m} id={id} gold={gold} busy={false} onBuild={onBuild} />)
 
-  test('비용·재료·조건을 보이고, 수확한 날이 모자라면 "수확한 날이 n일 더 필요해요"·짓기 꺼짐', () => {
+  test('비용·재료·조건을 보이고, 수확한 날이 모자라면 "수확한 날이 n일 더 필요합니다"·짓기 꺼짐', () => {
     site(farmWith({ harvestDays: 0 }), 'stove')
     expect(screen.getByText('18,000 JWD')).toBeInTheDocument()
     expect(screen.getByText('나무 8개 (가진 것 100)')).toBeInTheDocument()
     expect(screen.getByText('돌 6개 (가진 것 100)')).toBeInTheDocument()
     expect(screen.queryByText(/^철/)).not.toBeInTheDocument()
     expect(screen.getByText('수확한 날 0/1일')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('수확한 날이 1일 더 필요해요')
+    expect(screen.getByRole('status')).toHaveTextContent('수확한 날이 1일 더 필요합니다')
     expect(screen.getByRole('button', { name: '짓기 (18,000 JWD)' })).toBeDisabled()
   })
 
-  test('앞 시설이 없으면 "{시설}을 먼저 지어야 해요"', () => {
+  test('앞 시설이 없으면 "{시설}을 먼저 지어야 합니다"', () => {
     site(farmWith({ built: ['field12'] }), 'pen')
-    expect(screen.getByRole('status')).toHaveTextContent('밭 18칸을 먼저 지어야 해요')
+    expect(screen.getByRole('status')).toHaveTextContent('밭 18칸을 먼저 지어야 합니다')
     expect(screen.getByRole('button', { name: /^짓기/ })).toBeDisabled()
     cleanup()
     site(farmWith({ built: [] }), 'coop')
-    expect(screen.getByRole('status')).toHaveTextContent('조리대를 먼저 지어야 해요')
+    expect(screen.getByRole('status')).toHaveTextContent('조리대를 먼저 지어야 합니다')
   })
 
-  test('재료가 모자라면 "재료가 부족해요", JWD가 모자라면 "JWD가 부족해요"', () => {
+  test('재료가 모자라면 "재료가 부족합니다", JWD가 모자라면 "JWD가 부족합니다"', () => {
     site(farmWith({ harvestDays: 1 }), 'stove', 999_999, { wood: 7, stone: 6, iron: 0, crystal: 0, goldOre: 0 })
-    expect(screen.getByRole('status')).toHaveTextContent('재료가 부족해요')
+    expect(screen.getByRole('status')).toHaveTextContent('재료가 부족합니다')
     expect(screen.getByRole('button', { name: /^짓기/ })).toBeDisabled()
     cleanup()
     site(farmWith({ harvestDays: 1 }), 'stove', 17_999)
-    expect(screen.getByRole('status')).toHaveTextContent('JWD가 부족해요')
+    expect(screen.getByRole('status')).toHaveTextContent('JWD가 부족합니다')
     expect(screen.getByRole('button', { name: /^짓기/ })).toBeDisabled()
   })
 
@@ -192,30 +192,30 @@ describe('FarmPenPanel', () => {
   const hen = (over: Partial<AnimalSlot>): AnimalSlot => ({ id: 1, kind: 'chicken', fedAt: null, cycles: 0, ready: 0, ...over })
   const coop = (animals: AnimalSlot[], over: Partial<FarmState> = {}) => farmWith({ built: ['stove', 'coop'], animals, ...over })
 
-  test('마리별 상태: 먹는 중(남은 시간)·달걀 수거 대기·배고파요, 사료 재고 줄', () => {
+  test('마리별 상태: 먹는 중(남은 시간)·달걀 수거 대기·배고픕니다, 사료 재고 줄', () => {
     const farm = coop([hen({ id: 1, fedAt: NOW - 1 * H }), hen({ id: 2, fedAt: NOW - 6 * H }), hen({ id: 3 })], { feed: { chicken: 2 } })
     render(<FarmPenPanel farm={farm} facility="coop" now={now} gold={0} busy={false} onTend={vi.fn()} onBuy={vi.fn()} />)
     const list = screen.getByRole('list', { name: '닭' })
     expect(within(list).getByText('먹는 중 · 5시간')).toBeInTheDocument()
     expect(within(list).getByText('달걀 1개 수거 대기')).toBeInTheDocument()
-    expect(within(list).getByText('배고파요')).toBeInTheDocument()
+    expect(within(list).getByText('배고픕니다')).toBeInTheDocument()
     expect(screen.getByText('닭 사료 2개 · 없으면 한 마리 160 JWD')).toBeInTheDocument()
   })
 
-  test('돼지: 첫 주기 중이면 "먹는 중 · 1/2번째", 둘째가 끝나면 "다 자랐어요"', () => {
+  test('돼지: 첫 주기 중이면 "먹는 중 · 1/2번째", 둘째가 끝나면 "다 자랐습니다"', () => {
     const farm = farmWith({
       built: ['pen'],
       animals: [{ id: 1, kind: 'pig', fedAt: NOW - H, cycles: 0, ready: 0 }, { id: 2, kind: 'pig', fedAt: NOW - 24 * H, cycles: 1, ready: 0 }],
     })
     render(<FarmPenPanel farm={farm} facility="pen" now={now} gold={0} busy={false} onTend={vi.fn()} onBuy={vi.fn()} />)
     expect(screen.getByText('먹는 중 · 23시간 (1/2번째)')).toBeInTheDocument()
-    expect(screen.getByText('다 자랐어요 (돼지고기 4개)')).toBeInTheDocument()
+    expect(screen.getByText('다 자랐습니다 (돼지고기 4개)')).toBeInTheDocument()
   })
 
   test('"모두 수거하고 먹이 주기" → onTend(시설), 가축이 없으면 꺼짐', () => {
     const onTend = vi.fn()
     const { rerender } = render(<FarmPenPanel farm={coop([])} facility="coop" now={now} gold={0} busy={false} onTend={onTend} onBuy={vi.fn()} />)
-    expect(screen.getByText('아직 가축이 없어요')).toBeInTheDocument()
+    expect(screen.getByText('아직 가축이 없습니다')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '모두 수거하고 먹이 주기' })).toBeDisabled()
     rerender(<FarmPenPanel farm={coop([hen({})])} facility="coop" now={now} gold={0} busy={false} onTend={onTend} onBuy={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: '모두 수거하고 먹이 주기' }))
@@ -233,7 +233,7 @@ describe('FarmPenPanel', () => {
     const full = coop([hen({ id: 1 }), hen({ id: 2 }), hen({ id: 3 })])
     rerender(<FarmPenPanel farm={full} facility="coop" now={now} gold={99999} busy={false} onTend={vi.fn()} onBuy={onBuy} />)
     expect(screen.getByRole('button', { name: '닭 사기 (2,000 JWD)' })).toBeDisabled()
-    expect(screen.getByText('우리가 가득 찼어요')).toBeInTheDocument()
+    expect(screen.getByText('우리가 가득 찼습니다')).toBeInTheDocument()
   })
 })
 
@@ -281,21 +281,21 @@ describe('farmArrivalNote·farmMessage', () => {
     expect(farmArrivalNote(farm, NOW)).toBe('다 된 요리 2개, 다 된 사료 3개')
   })
   test('설비 오류 문구', () => {
-    expect(farmMessage('no_inputs')).toBe('재료가 부족해요')
-    expect(farmMessage('queue_full')).toBe('빈 칸이 없어요')
+    expect(farmMessage('no_inputs')).toBe('재료가 부족합니다')
+    expect(farmMessage('queue_full')).toBe('빈 칸이 없습니다')
     expect(farmMessage('bad_recipe')).toMatch(/새로고침/)
   })
   test('가축·시설 오류 문구', () => {
-    expect(farmMessage('no_animals')).toBe('가축이 없어요')
-    expect(farmMessage('full')).toBe('우리가 가득 찼어요')
-    expect(farmMessage('no_facility')).toBe('시설을 먼저 지어야 해요')
-    expect(farmMessage('not_enough_mats')).toBe('재료가 부족해요')
+    expect(farmMessage('no_animals')).toBe('가축이 없습니다')
+    expect(farmMessage('full')).toBe('우리가 가득 찼습니다')
+    expect(farmMessage('no_facility')).toBe('시설을 먼저 지어야 합니다')
+    expect(farmMessage('not_enough_mats')).toBe('재료가 부족합니다')
     expect(farmMessage('harvest_days')).toMatch(/수확한 날/)
   })
   test('농장 오류 문구(창고가 가득), 모르는 코드는 null', () => {
-    expect(farmMessage('stock_full')).toBe('창고가 가득 찼어요')
-    expect(farmMessage('nothing_ready')).toBe('다 자란 작물이 없어요')
-    expect(farmMessage('price_mismatch')).toMatch(/금액이 바뀌었어요/)
+    expect(farmMessage('stock_full')).toBe('창고가 가득 찼습니다')
+    expect(farmMessage('nothing_ready')).toBe('다 자란 작물이 없습니다')
+    expect(farmMessage('price_mismatch')).toMatch(/금액이 바뀌었습니다/)
     expect(farmMessage('whatever')).toBeNull()
   })
 })

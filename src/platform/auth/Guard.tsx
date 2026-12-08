@@ -11,7 +11,7 @@ export function ProfileRetry() {
   const { error, refresh } = useAuth()
   return (
     <div className="page-note" role="alert">
-      <p>불러오지 못했어요{error ? ` — ${errorMessage(error)}` : ''}</p>
+      <p>불러오지 못했습니다{error ? ` — ${errorMessage(error)}` : ''}</p>
       <button className="btn btn-primary" onClick={() => void refresh()}>다시 시도</button>
     </div>
   )
