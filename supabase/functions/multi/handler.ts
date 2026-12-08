@@ -1,7 +1,8 @@
 // 멀티 방(2~6명) 핸들러 (멀티 설계 docs/superpowers/specs/2026-11-29-racer-multiplayer-design.md §2.2).
 // 시각은 모두 deps.now()(서버 시계). 모든 변경은 방 행을 `for update`로 잠근 트랜잭션 안에서 하고(잠금 순서: 방 → 판 → 지갑),
 // 커밋 뒤에 "바뀜" 신호만 보낸다. 판 상태(state)는 응답에 넣지 않고 logic.view 결과만 보낸다.
-// 판돈: start에서 준비한 사람마다 _gold_move(−stake, 'multi_stake'), 지급·환불은 DB 트리거 _multi_settle_stakes.
+// 흐름(차 고르기 설계 2026-12-08): 대기실 → 방장 start → 고르기(select: 각자 pick·ready) → 모두 준비하면 판(racing) → 대기실.
+// 판돈: 판을 열 때 출발하는 사람마다 _gold_move(−stake, 'multi_stake'), 지급·환불은 DB 트리거 _multi_settle_stakes.
 import type { Sql, Tx } from '../_shared/db.ts'
 import { txOn } from '../_shared/db.ts'
 import { getMulti, walletEnabled } from '../../../src/games/index.ts'
@@ -23,7 +24,7 @@ type Registry = { getMulti(id: string): MultiModule | undefined; walletEnabled?(
 // deno-lint-ignore no-explicit-any
 type Logic = MultiLogic<any, any>
 type Me = { id: string; admin: boolean }
-type RoomStatus = 'lobby' | 'racing' | 'closed'
+type RoomStatus = 'lobby' | 'select' | 'racing' | 'closed'
 
 type RoomRow = {
   id: string
@@ -35,8 +36,10 @@ type RoomRow = {
   stake: number
   status: RoomStatus
   round_no: number
+  pick_deadline: Date | null
 }
-type MemberRow = { user_id: string; handle: string | null; seat_order: number; ready: boolean }
+/** selecting: 이번 고르기 단계에 든 사람(시작할 때 방에 있던 사람). ready: 고르기 단계에서 준비함. pick: 고른 값 */
+type MemberRow = { user_id: string; handle: string | null; seat_order: number; ready: boolean; selecting: boolean; pick: string | null }
 /** state: { logic: 로직 상태, reported: 보고한 좌석 } */
 type RoundRow = {
   id: string
@@ -119,6 +122,11 @@ async function route(req: Request, deps: MultiDeps): Promise<Out> {
       if (!roomId) return bad('room_id가 잘못됐어요')
       return await run(deps, (tx) => settings(tx, deps, reg, me, roomId, b))
     }
+    case 'pick': {
+      if (!roomId) return bad('room_id가 잘못됐어요')
+      if (typeof b.pick !== 'string') return bad('pick이 잘못됐어요')
+      return await run(deps, (tx) => pick(tx, deps, reg, me, roomId, b.pick as string))
+    }
     case 'ready': {
       if (!roomId) return bad('room_id가 잘못됐어요')
       if (typeof b.ready !== 'boolean') return bad('ready가 잘못됐어요')
@@ -156,7 +164,7 @@ async function isHidden(tx: Tx | Sql, gameId: string): Promise<boolean> {
   return h.hidden
 }
 
-const ROOM_COLS = 'id, game_id, code, host, visibility, options, stake, status, round_no'
+const ROOM_COLS = 'id, game_id, code, host, visibility, options, stake, status, round_no, pick_deadline'
 async function lockRoom(tx: Tx, where: { id: string } | { code: string }): Promise<RoomRow | undefined> {
   const [r] = 'id' in where
     ? await tx.unsafe<RoomRow[]>(`select ${ROOM_COLS} from public.multi_rooms where id = $1 for update`, [where.id])
@@ -166,7 +174,7 @@ async function lockRoom(tx: Tx, where: { id: string } | { code: string }): Promi
 
 async function members(tx: Tx, roomId: string): Promise<MemberRow[]> {
   return await tx<MemberRow[]>`
-    select m.user_id, p.handle::text as handle, m.seat_order, m.ready
+    select m.user_id, p.handle::text as handle, m.seat_order, m.ready, m.selecting, m.pick
       from public.multi_members m left join public.profiles p on p.id = m.user_id
      where m.room_id = ${roomId} order by m.seat_order`
 }
@@ -203,13 +211,16 @@ function randomCode(): string {
 }
 
 /** 다른 방에 있으면 뺀다(한 사람 한 방). 그 방 행을 잠그는 순서: 지금 방 다음 옛 방이 될 수 있어 skip locked 없이 id만 본다 */
-async function leaveOtherRooms(tx: Tx, me: Me, keep: string | null): Promise<string[]> {
+async function leaveOtherRooms(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, keep: string | null): Promise<string[]> {
   const rows = await tx<{ room_id: string }[]>`select room_id from public.multi_members where user_id = ${me.id}`
   const left: string[] = []
   for (const { room_id } of rows) {
     if (room_id === keep) continue
     const room = await lockRoom(tx, { id: room_id })
-    if (room) await removeMember(tx, room, me.id)
+    if (room) {
+      await removeMember(tx, room, me.id)
+      await afterSelectChange(tx, deps, reg, room, deps.now())
+    }
     left.push(room_id)
   }
   return left
@@ -322,8 +333,11 @@ async function buildView(tx: Tx, room: RoomRow, me: Me, game: MultiModule | unde
       status: room.status,
       round_no: room.round_no,
       max_players: game?.manifest.multi?.maxPlayers ?? 6,
+      pick_deadline: room.status === 'select' && room.pick_deadline ? room.pick_deadline.getTime() : null,
     },
-    members: ms.map((m) => ({ id: m.user_id, handle: m.handle, ready: m.ready, host: m.user_id === room.host })),
+    members: ms.map((m) => ({
+      id: m.user_id, handle: m.handle, ready: m.ready, host: m.user_id === room.host, selecting: m.selecting, pick: m.pick,
+    })),
     member: mine,
     round: roundView,
     server_now: now,
@@ -331,7 +345,7 @@ async function buildView(tx: Tx, room: RoomRow, me: Me, game: MultiModule | unde
 }
 
 /** 방을 잠그고 마감 정리까지 한 뒤의 공통 준비 */
-async function loadRoom(tx: Tx, reg: Registry, me: Me, where: { id: string } | { code: string }, now: number) {
+async function loadRoom(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, where: { id: string } | { code: string }, now: number) {
   const room = await lockRoom(tx, where)
   if (!room) return { error: err(404, 'room_not_found') }
   const game = reg.getMulti(room.game_id)
@@ -339,7 +353,9 @@ async function loadRoom(tx: Tx, reg: Registry, me: Me, where: { id: string } | {
   const round = await lockLatestRound(tx, room.id)
   const before = round?.status
   await runDeadline(tx, room, round, game, now)
-  return { room, game, round, ended: before === 'active' && round?.status !== 'active' }
+  const picked = await runPickDeadline(tx, deps, room, game, now)
+  const latest = picked ? await lockLatestRound(tx, room.id) : round
+  return { room, game, round: latest, ended: (before === 'active' && round?.status !== 'active') || picked }
 }
 
 const signalOf = (room: RoomRow) => ({ roomId: room.id, round_no: room.round_no, status: room.status })
@@ -349,6 +365,8 @@ const signalOf = (room: RoomRow) => ({ roomId: room.id, round_no: room.round_no,
 const SWEEP_LIMIT = 5
 /** 대기실에서 이만큼 레이스가 없으면(마지막 판이 끝나거나 방을 만든 뒤) 방을 닫는다(2026-12-03) */
 export const ROOM_IDLE_MS = 10 * 60 * 1000
+/** 고르기 설정이 없는 게임의 준비 제한 시간(초) */
+const DEFAULT_PICK_SECONDS = 45
 
 /**
  * 마감이 지났는데 아무도 방을 보지 않은 판(모두 나간 방 등)을 정리한다. 판돈이 묶이지 않게 목록을 열 때마다 몇 개씩.
@@ -357,7 +375,10 @@ export const ROOM_IDLE_MS = 10 * 60 * 1000
 async function sweep(deps: MultiDeps, reg: Registry): Promise<void> {
   const now = deps.now()
   const due = await deps.sql<{ room_id: string }[]>`
-    select room_id from public.multi_rounds where status = 'active' and deadline <= ${new Date(now)} order by deadline limit ${SWEEP_LIMIT}`
+    (select room_id from public.multi_rounds where status = 'active' and deadline <= ${new Date(now)} order by deadline limit ${SWEEP_LIMIT})
+    union
+    (select id as room_id from public.multi_rooms where status = 'select' and pick_deadline <= ${new Date(now)}
+      order by pick_deadline limit ${SWEEP_LIMIT})`
   for (const { room_id } of due) {
     try {
       await run(deps, async (tx) => {
@@ -365,6 +386,7 @@ async function sweep(deps: MultiDeps, reg: Registry): Promise<void> {
         if (!room) return { out: out(200, {}) }
         const round = await lockLatestRound(tx, room.id)
         await runDeadline(tx, room, round, reg.getMulti(room.game_id), now)
+        await runPickDeadline(tx, deps, room, reg.getMulti(room.game_id), now)
         return { out: out(200, {}), signal: room.status !== 'closed' ? signalOf(room) : undefined }
       })
     } catch (e) {
@@ -432,7 +454,7 @@ async function create(deps: MultiDeps, reg: Registry, me: Me, b: Record<string, 
     const hidden = await isHidden(tx, game.manifest.id)
     if (hidden && !me.admin) return { out: err(404, 'unknown_game') }
     if (hidden && stake > 0) return { out: err(400, 'invalid_stake') }
-    for (const id of await leaveOtherRooms(tx, me, null)) void id
+    for (const id of await leaveOtherRooms(tx, deps, reg, me, null)) void id
     const [room] = await tx.unsafe<RoomRow[]>(
       `insert into public.multi_rooms (game_id, code, host, visibility, options, stake)
        values ($1, $2, $3, $4, $5::jsonb, $6) returning ${ROOM_COLS}`,
@@ -444,7 +466,7 @@ async function create(deps: MultiDeps, reg: Registry, me: Me, b: Record<string, 
 
 async function join(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, where: { id: string } | { code: string }): Promise<TxResult> {
   const now = deps.now()
-  const l = await loadRoom(tx, reg, me, where, now)
+  const l = await loadRoom(tx, deps, reg, me, where, now)
   if ('error' in l) return { out: l.error! }
   const { room, game, round } = l
   if (room.status === 'closed' || !game) return { out: err(404, 'room_not_found') }
@@ -456,7 +478,7 @@ async function join(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, where: { id:
   const ms = await members(tx, room.id)
   if (!ms.some((m) => m.user_id === me.id)) {
     if (ms.length >= (game.manifest.multi?.maxPlayers ?? 6)) return { out: err(409, 'room_full') }
-    await leaveOtherRooms(tx, me, room.id)
+    await leaveOtherRooms(tx, deps, reg, me, room.id)
     const seat = Math.max(0, ...ms.map((m) => m.seat_order)) + 1
     await tx`insert into public.multi_members (room_id, user_id, seat_order) values (${room.id}, ${me.id}, ${seat})`
     await tx`update public.multi_rooms set updated_at = now() where id = ${room.id}`
@@ -467,7 +489,7 @@ async function join(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, where: { id:
 
 async function view(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string): Promise<TxResult> {
   const now = deps.now()
-  const l = await loadRoom(tx, reg, me, { id }, now)
+  const l = await loadRoom(tx, deps, reg, me, { id }, now)
   if ('error' in l) return { out: l.error! }
   const v = await buildView(tx, l.room, me, l.game, l.round, now)
   if (!v.member && l.room.visibility === 'invite') return { out: err(404, 'room_not_found') }
@@ -476,16 +498,17 @@ async function view(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string):
 
 async function leave(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string): Promise<TxResult> {
   const now = deps.now()
-  const l = await loadRoom(tx, reg, me, { id }, now)
+  const l = await loadRoom(tx, deps, reg, me, { id }, now)
   if ('error' in l) return { out: l.error! }
-  // 진행 중 판에서 나가면 그 판은 마감 때 미완주로 처리된다(설계 §2.2)
+  // 진행 중 판에서 나가면 그 판은 마감 때 미완주로 처리된다(설계 §2.2). 고르는 중이면 남은 사람으로 다시 본다
   await removeMember(tx, l.room, me.id)
+  await afterSelectChange(tx, deps, reg, l.room, now)
   return { out: out(200, { left: true }), signal: signalOf(l.room) }
 }
 
 async function settings(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string, b: Record<string, unknown>): Promise<TxResult> {
   const now = deps.now()
-  const l = await loadRoom(tx, reg, me, { id }, now)
+  const l = await loadRoom(tx, deps, reg, me, { id }, now)
   if ('error' in l) return { out: l.error! }
   const { room, game, round } = l
   if (!game) return { out: err(404, 'unknown_game') }
@@ -507,54 +530,83 @@ async function settings(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: stri
   return { out: out(200, await buildView(tx, room, me, game, round, now)), signal: changed || l.ended ? signalOf(room) : undefined }
 }
 
-async function ready(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string, value: boolean, seenStake: number): Promise<TxResult> {
-  const now = deps.now()
-  const l = await loadRoom(tx, reg, me, { id }, now)
-  if ('error' in l) return { out: l.error! }
-  const { room, game, round } = l
-  if (room.status !== 'lobby') return { out: err(409, 'bad_state') }
-  if (value && seenStake !== room.stake) return { out: err(409, 'stake_mismatch', { stake: room.stake }) }
-  const r = await tx`update public.multi_members set ready = ${value} where room_id = ${room.id} and user_id = ${me.id} returning 1`
-  if (r.length === 0) return { out: err(403, 'not_member') }
-  return { out: out(200, await buildView(tx, room, me, game, round, now)), signal: signalOf(room) }
+// ---------------------------------------------------------------- 고르기 단계 (차 고르기 설계 2026-12-08)
+type PickConf = { option: string; free: string; seconds: number }
+const pickConf = (game: MultiModule | undefined): PickConf | null => game?.manifest.multi?.pick ?? null
+/** 방 설정이 "각자 고름"이 아니면 모두 그 값(고정). 고르기 없는 게임·각자 고름이면 null */
+function forcedPick(room: RoomRow, conf: PickConf | null): string | null {
+  if (!conf) return null
+  const v = room.options[conf.option]
+  return v !== undefined && v !== conf.free ? v : null
+}
+/** 고를 수 있는 값: 그 옵션의 선택지에서 "각자 고름"을 뺀 것 */
+function pickChoices(game: MultiModule, conf: PickConf): string[] {
+  const opt = game.manifest.options.find((o) => o.key === conf.option)
+  return (opt?.choices ?? []).map((c) => c.value).filter((v) => v !== conf.free)
+}
+/** 준비를 마친 사람: 준비했고 고를 값이 정해졌다 */
+function confirmed(m: MemberRow, room: RoomRow, conf: PickConf | null): boolean {
+  return m.selecting && m.ready && (!conf || forcedPick(room, conf) !== null || m.pick !== null)
 }
 
-async function start(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string): Promise<TxResult> {
-  const now = deps.now()
-  const l = await loadRoom(tx, reg, me, { id }, now)
-  if ('error' in l) return { out: l.error! }
-  const { room, game } = l
-  if (!game || !game.manifest.multi) return { out: err(404, 'unknown_game') }
-  if (room.host !== me.id) return { out: err(403, 'not_host') }
-  if (room.status !== 'lobby') return { out: err(409, 'bad_state') }
-  const ms = await members(tx, room.id)
-  const ready = ms.filter((m) => m.ready)
-  if (ready.length < 2 || !ready.some((m) => m.user_id === me.id)) return { out: err(409, 'not_ready') }
+async function backToLobby(tx: Tx, room: RoomRow) {
+  await tx`update public.multi_members set selecting = false, ready = false, pick = null where room_id = ${room.id}`
+  await tx`update public.multi_rooms set status = 'lobby', pick_deadline = null, updated_at = now() where id = ${room.id}`
+  room.status = 'lobby'
+  room.pick_deadline = null
+}
 
-  // 잔액 검사: 지갑을 user_id 순서로 잠그고, 모자란 사람은 준비를 풀고 알린다(아무 돈도 빼지 않는다)
-  if (room.stake > 0) {
-    const ids = ready.map((m) => m.user_id).sort()
+/**
+ * 고르기 단계를 다시 본다. 모두(고르는 사람 전부) 준비했으면 판을 연다. timeout(마감 지남)이면 준비한 사람만으로 연다.
+ * 출발할 사람이 2명 미만이면 대기실로 돌아간다. 판을 열었거나 대기실로 갔으면 true
+ */
+async function settleSelect(tx: Tx, deps: MultiDeps, room: RoomRow, game: MultiModule | undefined, now: number, timeout: boolean): Promise<boolean> {
+  if (room.status !== 'select') return false
+  const conf = pickConf(game)
+  const sel = (await members(tx, room.id)).filter((m) => m.selecting)
+  let go = sel.filter((m) => confirmed(m, room, conf))
+  if (!timeout && go.length < sel.length) {
+    if (sel.length >= 2) return false
+    await backToLobby(tx, room) // 고르는 사람이 1명 이하로 줄었다
+    return true
+  }
+  if (!game || !game.manifest.multi) {
+    await backToLobby(tx, room)
+    return true
+  }
+  // 잔액 검사: 지갑을 user_id 순서로 잠그고, 모자란 사람은 이번 판에서 뺀다(아무 돈도 빼지 않는다)
+  if (room.stake > 0 && go.length >= 2) {
+    const ids = go.map((m) => m.user_id).sort()
     const bal = await tx<{ user_id: string; balance: number }[]>`
       select user_id, balance::bigint as balance from public.wallets where user_id = any (${ids}::uuid[]) order by user_id for update`
     const short = ids.filter((uid) => Number(bal.find((x) => x.user_id === uid)?.balance ?? 0) < room.stake)
-    if (short.length > 0) {
-      await tx`update public.multi_members set ready = false where room_id = ${room.id} and user_id = any (${short}::uuid[])`
-      const handles = ready.filter((m) => short.includes(m.user_id)).map((m) => m.handle)
-      return { out: err(409, 'not_enough_gold', { short: handles }), signal: signalOf(room) }
-    }
+    go = go.filter((m) => !short.includes(m.user_id))
   }
+  if (go.length < 2) {
+    await backToLobby(tx, room)
+    return true
+  }
+  const ok = await launch(tx, deps, room, game, go, now)
+  if (!ok) await backToLobby(tx, room)
+  return true
+}
 
-  const players = ready.map((m) => m.user_id) // 좌석 = 들어온 순서
+/** 판을 연다: 좌석 = 들어온 순서, picks = 좌석별 고른 값(고정이면 그 값). init이 실패하면 false */
+async function launch(tx: Tx, deps: MultiDeps, room: RoomRow, game: MultiModule, go: MemberRow[], now: number): Promise<boolean> {
+  const conf = pickConf(game)
+  const forced = forcedPick(room, conf)
+  const players = go.map((m) => m.user_id)
+  const picks = conf ? go.map((m) => forced ?? m.pick ?? '') : undefined
   const [{ id: roundId }] = await tx<{ id: string }[]>`select gen_random_uuid() as id`
   const rng = rngFromSeed(await hmacSeed(deps.secret, `multi:${roundId}`))
   let st: unknown
   try {
-    st = game.logic.init(rng, room.options, players.length)
+    st = game.logic.init(rng, room.options, players.length, picks)
   } catch (e) {
     console.error('multi: init failed', room.id, e)
-    return { out: err(409, 'init_failed') }
+    return false
   }
-  const m = game.manifest.multi
+  const m = game.manifest.multi!
   const roundNo = room.round_no + 1
   await tx`insert into public.multi_rounds
              (id, room_id, round_no, game_id, logic_version, options, stake, players, start_at, deadline, state)
@@ -564,17 +616,92 @@ async function start(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string)
   for (const uid of [...players].sort()) {
     if (room.stake > 0) await tx`select public._gold_move(${uid}, ${-room.stake}, 'multi_stake', ${roundId}, ${room.game_id})`
   }
-  await tx`update public.multi_rooms set status = 'racing', round_no = ${roundNo}, updated_at = now() where id = ${room.id}`
-  await tx`update public.multi_members set ready = false where room_id = ${room.id}`
+  await tx`update public.multi_rooms set status = 'racing', round_no = ${roundNo}, pick_deadline = null, updated_at = now() where id = ${room.id}`
+  await tx`update public.multi_members set selecting = false, ready = false, pick = null where room_id = ${room.id}`
   room.status = 'racing'
   room.round_no = roundNo
+  room.pick_deadline = null
+  return true
+}
+
+/** 고르기 마감이 지났으면 준비한 사람만으로 정리한다. 바뀌었으면 true */
+async function runPickDeadline(tx: Tx, deps: MultiDeps, room: RoomRow, game: MultiModule | undefined, now: number): Promise<boolean> {
+  if (room.status !== 'select' || !room.pick_deadline || room.pick_deadline.getTime() > now) return false
+  return await settleSelect(tx, deps, room, game, now, true)
+}
+
+/** 멤버가 빠진 뒤(나가기·다른 방 입장): 고르는 중이면 남은 사람으로 다시 본다 */
+async function afterSelectChange(tx: Tx, deps: MultiDeps, reg: Registry, room: RoomRow, now: number) {
+  if (room.status === 'select') await settleSelect(tx, deps, room, reg.getMulti(room.game_id), now, false)
+}
+
+/** 방장이 시작: 지금 방에 있는 사람 모두가 고르기 단계에 든다(대기실 준비는 없다) */
+async function start(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string): Promise<TxResult> {
+  const now = deps.now()
+  const l = await loadRoom(tx, deps, reg, me, { id }, now)
+  if ('error' in l) return { out: l.error! }
+  const { room, game, round } = l
+  if (!game || !game.manifest.multi) return { out: err(404, 'unknown_game') }
+  if (room.host !== me.id) return { out: err(403, 'not_host') }
+  if (room.status !== 'lobby') return { out: err(409, 'bad_state') }
+  const ms = await members(tx, room.id)
+  if (ms.length < 2) return { out: err(409, 'not_enough_players') }
+  const conf = pickConf(game)
+  const seconds = conf?.seconds ?? DEFAULT_PICK_SECONDS
+  await tx`update public.multi_members set selecting = true, ready = false, pick = ${forcedPick(room, conf)} where room_id = ${room.id}`
+  await tx`update public.multi_rooms set status = 'select', pick_deadline = ${new Date(now + seconds * 1000)}, updated_at = now()
+            where id = ${room.id}`
+  room.status = 'select'
+  room.pick_deadline = new Date(now + seconds * 1000)
+  return { out: out(200, await buildView(tx, room, me, game, round, now)), signal: signalOf(room) }
+}
+
+async function pick(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string, value: string): Promise<TxResult> {
+  const now = deps.now()
+  const l = await loadRoom(tx, deps, reg, me, { id }, now)
+  if ('error' in l) return { out: l.error! }
+  const { room, game, round } = l
+  const conf = pickConf(game)
+  if (room.status !== 'select' || !game || !conf) return { out: err(409, 'bad_state'), signal: l.ended ? signalOf(room) : undefined }
+  const mine = (await members(tx, room.id)).find((m) => m.user_id === me.id)
+  if (!mine) return { out: err(403, 'not_member') }
+  if (!mine.selecting) return { out: err(409, 'not_selecting') }
+  if (forcedPick(room, conf) !== null) return { out: err(409, 'pick_fixed') }
+  if (mine.ready) return { out: err(409, 'already_ready') }
+  if (!pickChoices(game, conf).includes(value)) return { out: bad('고를 수 없는 값이에요') }
+  if (mine.pick === value) return { out: out(200, await buildView(tx, room, me, game, round, now)) }
+  await tx`update public.multi_members set pick = ${value} where room_id = ${room.id} and user_id = ${me.id}`
+  return { out: out(200, await buildView(tx, room, me, game, round, now)), signal: signalOf(room) }
+}
+
+/** 고르기 단계의 준비. 모두 준비하면 같은 트랜잭션에서 판을 연다 */
+async function ready(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string, value: boolean, seenStake: number): Promise<TxResult> {
+  const now = deps.now()
+  const l = await loadRoom(tx, deps, reg, me, { id }, now)
+  if ('error' in l) return { out: l.error! }
+  const { room, game } = l
+  if (room.status !== 'select') return { out: err(409, 'bad_state'), signal: l.ended ? signalOf(room) : undefined }
+  const conf = pickConf(game)
+  const mine = (await members(tx, room.id)).find((m) => m.user_id === me.id)
+  if (!mine) return { out: err(403, 'not_member') }
+  if (!mine.selecting) return { out: err(409, 'not_selecting') }
+  if (value) {
+    if (seenStake !== room.stake) return { out: err(409, 'stake_mismatch', { stake: room.stake }) }
+    if (conf && forcedPick(room, conf) === null && mine.pick === null) return { out: err(409, 'no_pick') }
+    if (room.stake > 0) {
+      const [w] = await tx<{ balance: number }[]>`select balance::bigint as balance from public.wallets where user_id = ${me.id}`
+      if (Number(w?.balance ?? 0) < room.stake) return { out: err(409, 'not_enough_gold', { short: [mine.handle] }) }
+    }
+  }
+  await tx`update public.multi_members set ready = ${value} where room_id = ${room.id} and user_id = ${me.id}`
+  if (value) await settleSelect(tx, deps, room, game, now, false)
   const round = await lockLatestRound(tx, room.id)
   return { out: out(200, await buildView(tx, room, me, game, round, now)), signal: signalOf(room) }
 }
 
 async function report(tx: Tx, deps: MultiDeps, reg: Registry, me: Me, id: string, roundId: string, payload: unknown): Promise<TxResult> {
   const now = deps.now()
-  const l = await loadRoom(tx, reg, me, { id }, now)
+  const l = await loadRoom(tx, deps, reg, me, { id }, now)
   if ('error' in l) return { out: l.error! }
   const { room, game, round } = l
   if (!round || round.id !== roundId) return { out: err(409, 'bad_state') }

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { getMulti } from '../../games/index.ts'
-import { getMultiComponent, type MultiLink, type MultiResult } from '../../games/ui.ts'
+import { getMultiComponent, getMultiPickComponent, type MultiLink, type MultiResult } from '../../games/ui.ts'
 import type { MultiRoomView, MultiRoundView } from '../../lib/api.ts'
+import type { Manifest } from '../../games/types.ts'
 import { supabase } from '../../lib/supabase.ts'
 import { now as serverNow } from '../../lib/serverTime.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
@@ -65,6 +66,80 @@ function RoundScreen({ v, round, report, onExit }: { v: MultiRoomView; round: Mu
   )
 }
 
+/** 남은 초(서버 시각 기준). 1초마다 다시 그린다 */
+function useSecondsLeft(deadline: number | null | undefined): number | null {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!deadline) return
+    const t = setInterval(() => tick((n) => n + 1), 1000)
+    return () => clearInterval(t)
+  }, [deadline])
+  return deadline ? Math.max(0, Math.ceil((deadline - serverNow()) / 1000)) : null
+}
+
+/** 목적격 조사(을/를): 마지막 글자에 받침이 있으면 을 */
+function objectJosa(word: string): string {
+  const c = word.charCodeAt(word.length - 1)
+  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0 ? '을' : '를'
+}
+
+/** 고르는 값의 이름표(manifest 옵션 선택지 이름). 고르기 없는 게임이면 null */
+function pickInfo(manifest: Manifest | undefined) {
+  const conf = manifest?.multi?.pick
+  const opt = conf ? manifest!.options.find((o) => o.key === conf.option) : undefined
+  if (!conf || !opt) return null
+  return { label: opt.label, nameOf: (v: string | null | undefined) => opt.choices.find((c) => c.value === v)?.label ?? null }
+}
+
+/**
+ * 고르기 단계(차 고르기 설계 2026-12-08): 방장이 시작하면 그때 방에 있던 사람이 각자 고르고(레이싱은 차와 성능) 준비한다.
+ * 모두 준비하면 서버가 판을 연다. 마감이 지나면 준비한 사람만 출발한다
+ */
+function SelectPhase({ v, me, room, manifest }: { v: MultiRoomView; me: string | null; room: ReturnType<typeof useMultiRoom>; manifest: Manifest | undefined }) {
+  const left = useSecondsLeft(v.room.pick_deadline)
+  const info = pickInfo(manifest)
+  const Pick = info ? getMultiPickComponent(v.room.game_id) : undefined
+  const selecting = v.members.filter((m) => m.selecting)
+  const mine = v.members.find((m) => m.id === me)
+  const myReady = !!mine?.ready
+  const fixed = !!info && !!manifest?.multi?.pick && v.room.options[manifest.multi.pick.option] !== manifest.multi.pick.free
+  const title = info ? `${info.label} 고르기` : '출발 준비'
+  const onPick = room.pick
+  if (!mine?.selecting) {
+    return (
+      <section className="fm-panel" aria-label={title}>
+        <h3 className="fm-panel-head">{title}</h3>
+        <p className="fm-empty">{selecting.length}명이 출발을 준비하는 중이에요. 이번 판이 끝나면 함께할 수 있어요</p>
+      </section>
+    )
+  }
+  const canReady = !info || fixed || !!mine.pick
+  return (
+    <>
+      <section className="fm-panel" aria-label={title}>
+        <h3 className="fm-panel-head">{title}{left !== null ? ` · ${left}초` : ''}</h3>
+        {Pick && <Pick options={v.room.options} value={mine.pick ?? null} locked={myReady || room.busy} onPick={onPick} />}
+        <p className="page-note">모두 준비하면 바로 출발해요. 시간이 지나면 준비한 사람만 출발해요</p>
+      </section>
+      <section className="fm-panel" aria-label="참가자">
+        <h3 className="fm-panel-head">참가자 {selecting.filter((m) => m.ready).length}/{selecting.length} 준비</h3>
+        {selecting.map((m) => (
+          <div key={m.id} className="fm-row">
+            <span className="fm-row-main">
+              <span className="fm-row-title">{m.handle ?? '?'}{m.host ? ' (방장)' : ''}{m.id === me ? ' · 나' : ''}</span>
+              {info && <span className="fm-row-sub">{info.nameOf(m.pick) ?? '고르는 중'}</span>}
+            </span>
+            <span className={m.ready ? 'fm-chip is-win' : 'fm-chip'}>{m.ready ? '준비' : '대기'}</span>
+          </div>
+        ))}
+      </section>
+      <button type="button" className={myReady ? 'btn btn-ghost' : 'btn btn-primary'} disabled={room.busy || (!myReady && !canReady)} onClick={() => room.ready(!myReady)}>
+        {myReady ? '준비 풀기' : v.room.stake > 0 ? `준비 (${formatGold(v.room.stake)})` : '준비'}
+      </button>
+    </>
+  )
+}
+
 /** 판돈 입력은 이만큼 멈추면 보낸다(빠른 선택 칩·옵션은 바로) */
 const STAKE_PAUSE_MS = 600
 
@@ -106,7 +181,7 @@ function Settings({ v, busy, onSave }: { v: MultiRoomView; busy: boolean; onSave
       <div className="fm-form">
         <OptionSelects manifest={manifest} value={options} onChange={changeOptions} rowClass="fm-form-row" />
         {stakeOn && <StakePicker text={stakeText} onText={(t) => changeStake(t, false)} onPick={(t) => changeStake(t, true)} balance={balance} />}
-        <p className="page-note">고르면 바로 바뀌어요. 바뀌면 모두 다시 준비해야 해요</p>
+        <p className="page-note">고르면 바로 바뀌어요</p>
       </div>
     </section>
   )
@@ -136,8 +211,6 @@ export function MultiRoomPage() {
 
   const members = v?.members ?? []
   const host = !!me && v?.room.host === me
-  const myReady = members.find((m) => m.id === me)?.ready ?? false
-  const readyCount = members.filter((m) => m.ready).length
   const manifest = v ? getMulti(v.room.game_id)?.manifest : undefined
   const inviteUrl = useMemo(() => (v?.room.code ? `${window.location.origin}/multi/join/${v.room.code}` : null), [v?.room.code])
 
@@ -156,6 +229,8 @@ export function MultiRoomPage() {
   }
 
   const racing = v.room.status === 'racing'
+  const selecting = v.room.status === 'select'
+  const pickLabel = pickInfo(manifest)?.label
   return (
     <div className="stack">
       <h2 className="page-title">{manifest?.name ?? v.room.game_id} 방</h2>
@@ -172,10 +247,10 @@ export function MultiRoomPage() {
             <span className="fm-row-main">
               <span className="fm-row-title">{m.handle ?? '?'}{m.host ? ' (방장)' : ''}{m.id === me ? ' · 나' : ''}</span>
             </span>
-            <span className={m.ready ? 'fm-chip is-win' : 'fm-chip'}>{m.ready ? '준비' : '대기'}</span>
           </div>
         ))}
       </section>
+      {selecting && v.member && <SelectPhase v={v} me={me} room={room} manifest={manifest} />}
       {racing && (
         <section className="fm-panel" aria-label="경기 중">
           <h3 className="fm-panel-head">경기 중</h3>
@@ -198,19 +273,14 @@ export function MultiRoomPage() {
             ))}
         </section>
       )}
-      {!racing && v.member && (
-        <div className="split">
-          <button type="button" className={myReady ? 'btn btn-ghost' : 'btn btn-primary'} disabled={room.busy} onClick={() => room.ready(!myReady)}>
-            {myReady ? '준비 풀기' : v.room.stake > 0 ? `준비 (${formatGold(v.room.stake)})` : '준비'}
-          </button>
-          {host && (
-            <button type="button" className="btn btn-primary" disabled={room.busy || readyCount < 2 || !myReady} onClick={() => room.start()}>
-              {round ? '재대결 시작' : '시작'} ({readyCount}명)
-            </button>
-          )}
-        </div>
-      )}
-      {!racing && v.member && host && <Settings v={v} busy={room.busy} onSave={room.settings} />}
+      {v.room.status === 'lobby' && v.member && (host ? (
+        <button type="button" className="btn btn-primary" disabled={room.busy || members.length < 2} onClick={() => room.start()}>
+          {round ? '재대결 시작' : '시작'} ({members.length}명)
+        </button>
+      ) : (
+        <p className="page-note">방장이 시작하면 {pickLabel ? `각자 ${pickLabel}${objectJosa(pickLabel)} 고르고 ` : ''}준비해요</p>
+      ))}
+      {v.room.status === 'lobby' && v.member && host && <Settings v={v} busy={room.busy} onSave={room.settings} />}
       {inviteUrl && (
         <section className="fm-panel" aria-label="초대">
           <h3 className="fm-panel-head">초대</h3>

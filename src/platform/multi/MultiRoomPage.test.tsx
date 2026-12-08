@@ -1,5 +1,5 @@
-// 멀티 방 화면(멀티 설계 §2.3): 로비(준비·시작·설정), 판 화면, 결과 뒤 재대결.
-import { act, fireEvent, render, screen } from '@testing-library/react'
+// 멀티 방 화면(멀티 설계 §2.3, 차 고르기 2026-12-08): 로비(시작·설정), 고르기 단계(차·준비), 판 화면, 결과 뒤 재대결.
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -85,22 +85,80 @@ test('entering a room fetches TURN credentials ahead of the race', async () => {
   expect(currentIce()[0].urls).toEqual(['turn:t:3478'])
 })
 
-test('lobby: members with ready chips, map and car settings, start needs the host ready', async () => {
-  multiMock.mockResolvedValue(viewOf())
+test('lobby: no ready step; the host starts once 2+ are in the room', async () => {
+  multiMock.mockResolvedValue(viewOf({ members: [{ id: 'u1', handle: 'kane', ready: false, host: true }] }))
   renderRoom()
   await flush()
   expect(screen.getByText('kane (방장) · 나')).toBeTruthy()
   expect(screen.getByText('해안 산길 · 자유', { exact: false })).toBeTruthy()
-  const start = screen.getByRole('button', { name: /시작/ }) as HTMLButtonElement
-  expect(start.disabled).toBe(true)
-  multiMock.mockResolvedValue(viewOf({ members: [{ id: 'u1', handle: 'kane', ready: true, host: true }, { id: 'u2', handle: 'son', ready: true, host: false }] }))
-  fireEvent.click(screen.getByRole('button', { name: '준비' }))
-  await flush()
-  expect(multiMock).toHaveBeenCalledWith({ action: 'ready', ready: true, stake: 0, room_id: 'room1' })
-  expect((screen.getByRole('button', { name: /시작 \(2명\)/ }) as HTMLButtonElement).disabled).toBe(false)
+  expect(screen.queryByRole('button', { name: '준비' })).toBeNull()
+  expect((screen.getByRole('button', { name: /시작 \(1명\)/ }) as HTMLButtonElement).disabled).toBe(true)
+  multiMock.mockResolvedValue(viewOf())
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
   fireEvent.click(screen.getByRole('button', { name: /시작 \(2명\)/ }))
   await flush()
   expect(multiMock).toHaveBeenCalledWith({ action: 'start', room_id: 'room1' })
+})
+
+test('lobby (not host): told that the host starts and then everyone picks a car', async () => {
+  multiMock.mockResolvedValue(viewOf({}, { host: 'u2' }))
+  renderRoom()
+  await flush()
+  expect(screen.queryByRole('button', { name: /시작/ })).toBeNull()
+  expect(screen.getByText('방장이 시작하면 각자 차를 고르고 준비해요')).toBeTruthy()
+})
+
+const selecting = (me: Partial<MultiRoomView['members'][number]> = {}, other: Partial<MultiRoomView['members'][number]> = {}) => viewOf({
+  members: [
+    { id: 'u1', handle: 'kane', ready: false, host: true, selecting: true, pick: null, ...me },
+    { id: 'u2', handle: 'son', ready: false, host: false, selecting: true, pick: 'm5', ...other },
+  ],
+}, { status: 'select', pick_deadline: 1_045_000 })
+
+test('select phase: car stats shown, last car picked by default, pick then ready; countdown; others\' cars listed', async () => {
+  localStorage.setItem('racer.car', 'p993')
+  multiMock.mockResolvedValue(selecting())
+  renderRoom()
+  await flush()
+  expect(screen.getByTestId('racer-car-pick')).toBeTruthy()
+  expect(screen.getAllByTestId('racer-stat-rating')).toHaveLength(4)
+  expect(screen.getByText(/차 고르기 · \d+초/)).toBeTruthy()
+  const players = within(screen.getByRole('region', { name: '참가자' }))
+  expect(players.getByText('BMW M5')).toBeTruthy()
+  expect(players.getByText('고르는 중')).toBeTruthy()
+  // 아직 안 골랐으면 지난번 차를 보낸다
+  expect(multiMock).toHaveBeenCalledWith({ action: 'pick', pick: 'p993', room_id: 'room1' })
+  multiMock.mockResolvedValue(selecting({ pick: 'p993' }))
+  fireEvent.click(screen.getByRole('button', { name: '차 에메리 아벤투스' }))
+  await flush()
+  expect(multiMock).toHaveBeenCalledWith({ action: 'pick', pick: 'aventus', room_id: 'room1' })
+  multiMock.mockResolvedValue(selecting({ pick: 'aventus', ready: true }))
+  fireEvent.click(screen.getByRole('button', { name: '준비' }))
+  await flush()
+  expect(multiMock).toHaveBeenCalledWith({ action: 'ready', ready: true, stake: 0, room_id: 'room1' })
+  // 준비하면 차를 바꿀 수 없다
+  expect(screen.getByRole('button', { name: '차 BMW M5' }).matches(':disabled')).toBe(true)
+  expect(screen.getByRole('button', { name: '준비 풀기' })).toBeTruthy()
+  expect(screen.getByText('참가자 1/2 준비')).toBeTruthy()
+})
+
+test('select phase: a fixed-car room shows that car and only asks for ready', async () => {
+  multiMock.mockResolvedValue(viewOf({
+    members: [{ id: 'u1', handle: 'kane', ready: false, host: true, selecting: true, pick: 'm5' }, { id: 'u2', handle: 'son', ready: false, host: false, selecting: true, pick: 'm5' }],
+  }, { status: 'select', pick_deadline: 1_045_000, options: { course: 'coast', car: 'm5' } }))
+  renderRoom()
+  await flush()
+  expect(screen.getByText('이 방은 BMW M5 고정이에요')).toBeTruthy()
+  expect(multiMock.mock.calls.some((c) => (c[0] as { action: string }).action === 'pick')).toBe(false)
+  expect((screen.getByRole('button', { name: '준비' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+test('select phase: someone who joined late waits for the next round', async () => {
+  multiMock.mockResolvedValue(selecting({ selecting: false }))
+  renderRoom()
+  await flush()
+  expect(screen.queryByTestId('racer-car-pick')).toBeNull()
+  expect(screen.getByText('1명이 출발을 준비하는 중이에요. 이번 판이 끝나면 함께할 수 있어요')).toBeTruthy()
 })
 
 test('host changes settings → each choice is sent at once (no save button)', async () => {
@@ -138,14 +196,15 @@ test('typed stake is sent after a short pause; a stake chip at once; bad input n
 })
 
 test('not enough gold names who is short', async () => {
-  multiMock.mockResolvedValueOnce(viewOf({ members: [{ id: 'u1', handle: 'kane', ready: true, host: true }, { id: 'u2', handle: 'son', ready: true, host: false }] }))
+  const v = selecting({ pick: 'm5' })
+  v.room.stake = 500
+  multiMock.mockResolvedValue(v)
   renderRoom()
   await flush()
-  multiMock.mockRejectedValueOnce(new ApiError('not_enough_gold', 409, { error: 'not_enough_gold', short: ['son'] }))
-  multiMock.mockResolvedValue(viewOf())
-  fireEvent.click(screen.getByRole('button', { name: /시작/ }))
+  multiMock.mockRejectedValueOnce(new ApiError('not_enough_gold', 409, { error: 'not_enough_gold', short: ['kane'] }))
+  fireEvent.click(screen.getByRole('button', { name: /준비 \(/ }))
   await flush()
-  expect(screen.getByRole('alert').textContent).toBe('JWD가 부족한 사람이 있어요: son')
+  expect(screen.getByRole('alert').textContent).toBe('JWD가 부족한 사람이 있어요: kane')
 })
 
 test('active round: the race screen gets the seat names and reports go to the server; result then back to the lobby for a rematch', async () => {

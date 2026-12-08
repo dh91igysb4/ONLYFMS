@@ -5,6 +5,7 @@ import { Game as WhoAreYaGame } from './who-are-ya/Game.tsx'
 import { Game as ToothbrushGame } from './toothbrush/Game.tsx'
 import { Game as YachtGame } from './yacht/Game.tsx'
 import { RacerGame } from './duel-racer/RacerGame.tsx'
+import { RacerCarPick } from './duel-racer/RacerCarPick.tsx'
 import { Game as TikiTakaToeGame } from './tiki-taka-toe/Game.tsx'
 import { Game as BallRunGame } from './ball-run/Game.tsx'
 import { Game as SneakExamGame } from './sneak-exam/Game.tsx'
@@ -171,6 +172,19 @@ const multiComponents: Record<string, ComponentType<MultiGameProps>> = {
 
 export function getMultiComponent(id: string): ComponentType<MultiGameProps> | undefined {
   return multiComponents[id]
+}
+
+/**
+ * 멀티 고르기 단계 화면(manifest `multi.pick`, 차 고르기 설계 2026-12-08). 방 화면이 고르기 단계에서 띄운다.
+ * options: 방 설정. value: 내가 고른 값(아직 없으면 null). locked: 준비했거나 고정이라 바꿀 수 없다.
+ * onPick: 고르면 부른다(서버에 보낸다). 값이 null이면 게임이 기본값(예: 지난번 차)을 골라 onPick해도 된다
+ */
+export type MultiPickProps = { options: Record<string, string>; value: string | null; locked: boolean; onPick(value: string): void }
+const multiPickComponents: Record<string, ComponentType<MultiPickProps>> = {
+  'duel-racer': RacerCarPick,
+}
+export function getMultiPickComponent(id: string): ComponentType<MultiPickProps> | undefined {
+  return multiPickComponents[id]
 }
 
 /**

@@ -10,10 +10,10 @@ const sql = postgres(url, { max: 20, onnotice: () => {} })
 
 // ---------------------------------------------------------------- fake game
 // mrace: 좌석마다 { my: 틱|null, bad?: true } 보고. bad가 하나라도 있으면 무효.
-type S = { r: ({ my: number | null; bad?: boolean } | null)[]; opt: string }
-const mlogic = (version: number): MultiLogic<S, { opt: string; seats: number }> => ({
+type S = { r: ({ my: number | null; bad?: boolean } | null)[]; opt: string; picks?: string[] }
+const mlogic = (version: number): MultiLogic<S, { opt: string; seats: number; picks?: string[] }> => ({
   version,
-  init: (_rng, options, seats) => ({ r: Array.from({ length: seats }, () => null), opt: options.mode }),
+  init: (_rng, options, seats, picks) => ({ r: Array.from({ length: seats }, () => null), opt: options.mode, ...(picks ? { picks } : {}) }),
   report(s, seat, p) {
     if (s.r[seat] !== null) return { error: 'already_reported' }
     const q = p as { my?: unknown; bad?: unknown }
@@ -28,7 +28,7 @@ const mlogic = (version: number): MultiLogic<S, { opt: string; seats: number }> 
     if (s.r.some((x) => x!.bad) || s.r.every((x) => x!.my === null)) return { over: true, void: true }
     return { over: true, ticks: s.r.map((x) => x!.my) }
   },
-  view: (s) => ({ opt: s.opt, seats: s.r.length }),
+  view: (s) => ({ opt: s.opt, seats: s.r.length, ...(s.picks ? { picks: s.picks } : {}) }),
 })
 const manifest = (id: string, hidden = false, maxPlayers = 6): Manifest => ({
   id,
@@ -42,10 +42,18 @@ const manifest = (id: string, hidden = false, maxPlayers = 6): Manifest => ({
   options: [{ key: 'mode', label: '모드', choices: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }], default: 'a' }],
   multi: { maxPlayers, startDelaySec: 8, raceSeconds: 60, matchSeconds: 120 },
 })
+/** mpick: 각자 차(car)를 고르는 게임(고르기 30초) */
+const pickManifest = (): Manifest => {
+  const m = manifest('mpick')
+  m.options = [...m.options, { key: 'car', label: '차', choices: [{ value: 'free', label: '자유' }, { value: 'x', label: 'X' }, { value: 'y', label: 'Y' }], default: 'free' }]
+  m.multi = { ...m.multi!, pick: { option: 'car', free: 'free', seconds: 30 } }
+  return m
+}
 const mods = new Map<string, MultiModule>([
   ['mrace', { manifest: manifest('mrace'), logic: mlogic(1) }],
   ['mrace3', { manifest: manifest('mrace3', false, 3), logic: mlogic(1) }],
   ['mrace-hidden', { manifest: manifest('mrace-hidden', true), logic: mlogic(1) }],
+  ['mpick', { manifest: pickManifest(), logic: mlogic(1) }],
 ])
 let version = 1
 const registry = {
@@ -98,13 +106,13 @@ function t(name: string, fn: () => Promise<void>) {
   Deno.test({ name, fn, sanitizeOps: false, sanitizeResources: false })
 }
 
-await sql`insert into public.game_modes (game_id, daily, contest, free) values ('mrace', false, false, false), ('mrace3', false, false, false), ('mrace-hidden', false, false, false) on conflict do nothing`
+await sql`insert into public.game_modes (game_id, daily, contest, free) values ('mrace', false, false, false), ('mrace3', false, false, false), ('mrace-hidden', false, false, false), ('mpick', false, false, false) on conflict do nothing`
 await sql`insert into public.hidden_games (game_id) values ('mrace-hidden') on conflict do nothing`
 
 /** 방장 + n-1명이 들어온 방 */
-async function room(n: number, o: { stake?: number; game?: string; gold?: number } = {}) {
+async function room(n: number, o: { stake?: number; game?: string; gold?: number; options?: Record<string, string> } = {}) {
   const ids = [await user(o.gold)]
-  const c = await call(ids[0], { action: 'create', game_id: o.game ?? 'mrace', options: { mode: 'b' }, stake: o.stake ?? 0, visibility: 'invite' })
+  const c = await call(ids[0], { action: 'create', game_id: o.game ?? 'mrace', options: o.options ?? { mode: 'b' }, stake: o.stake ?? 0, visibility: 'invite' })
   assert.equal(c.status, 200, JSON.stringify(c.body))
   const roomId = c.body.room.id as string
   const code = c.body.room.code as string
@@ -116,8 +124,22 @@ async function room(n: number, o: { stake?: number; game?: string; gold?: number
   }
   return { ids, roomId, code }
 }
-async function readyAll(ids: string[], roomId: string, stake = 0) {
-  for (const u of ids) assert.equal((await call(u, { action: 'ready', room_id: roomId, ready: true, stake })).status, 200)
+async function readyAll(ids: string[], roomId: string, stake = 0, now = T0): Promise<Res> {
+  let last: Res | null = null
+  for (const u of ids) {
+    last = await call(u, { action: 'ready', room_id: roomId, ready: true, stake }, now)
+    assert.equal(last.status, 200, JSON.stringify(last.body))
+  }
+  return last!
+}
+/** 방장이 시작하고(고르기 단계) 모두 준비해 판을 연다. 마지막 준비 응답(판이 열린 화면)을 돌려준다 */
+async function begin(ids: string[], roomId: string, stake = 0, now = T0): Promise<Res> {
+  const s = await call(ids[0], { action: 'start', room_id: roomId }, now)
+  assert.equal(s.status, 200, JSON.stringify(s.body))
+  assert.equal(s.body.room.status, 'select')
+  const last = await readyAll(ids, roomId, stake, now)
+  assert.equal(last.body.room.status, 'racing', JSON.stringify(last.body))
+  return last
 }
 
 // ---------------------------------------------------------------- tests
@@ -163,18 +185,20 @@ t('join: by code, full room refused, joining another room leaves the old one', a
   assert.equal(v.body.members.length, 2)
 })
 
-t('settings: host only, lobby only, change unreadies everybody', async () => {
+t('settings: host only, lobby only', async () => {
   const { ids, roomId } = await room(2)
-  await readyAll(ids, roomId)
   assert.equal((await call(ids[1], { action: 'settings', room_id: roomId, stake: 100 })).body.error, 'not_host')
   const s = await call(ids[0], { action: 'settings', room_id: roomId, stake: 100, options: { mode: 'a' } })
   assert.equal(s.status, 200)
   assert.equal(s.body.room.stake, 100)
-  assert.ok(s.body.members.every((m: { ready: boolean }) => !m.ready))
+  await call(ids[0], { action: 'start', room_id: roomId })
+  assert.equal((await call(ids[0], { action: 'settings', room_id: roomId, stake: 0 })).body.error, 'bad_state')
 })
 
-t('ready: stake must match what the screen saw', async () => {
+t('ready: only in the select phase, stake must match what the screen saw', async () => {
   const { ids, roomId } = await room(2, { stake: 300 })
+  assert.equal((await call(ids[1], { action: 'ready', room_id: roomId, ready: true, stake: 300 })).body.error, 'bad_state')
+  await call(ids[0], { action: 'start', room_id: roomId })
   const r = await call(ids[1], { action: 'ready', room_id: roomId, ready: true, stake: 200 })
   assert.equal(r.status, 409)
   assert.equal(r.body.error, 'stake_mismatch')
@@ -182,44 +206,141 @@ t('ready: stake must match what the screen saw', async () => {
   assert.equal((await call(ids[1], { action: 'ready', room_id: roomId, ready: true, stake: 300 })).status, 200)
 })
 
-t('start: host must be ready and 2+ ready; seats are the ready members in join order; stakes taken', async () => {
-  const { ids, roomId } = await room(4, { stake: 1000 })
-  assert.equal((await call(ids[0], { action: 'start', room_id: roomId })).body.error, 'not_ready')
-  await readyAll([ids[0], ids[2], ids[3]], roomId, 1000)
+t('start: host only, 2+ members, everybody in the room enters the select phase', async () => {
+  const solo = await room(1)
+  assert.equal((await call(solo.ids[0], { action: 'start', room_id: solo.roomId })).body.error, 'not_enough_players')
+  const { ids, roomId } = await room(3, { stake: 1000 })
   assert.equal((await call(ids[2], { action: 'start', room_id: roomId })).body.error, 'not_host')
   const s = await call(ids[0], { action: 'start', room_id: roomId }, T0 + SEC)
   assert.equal(s.status, 200, JSON.stringify(s.body))
-  assert.equal(s.body.room.status, 'racing')
-  assert.deepEqual(s.body.round.players.map((p: { id: string }) => p.id), [ids[0], ids[2], ids[3]])
-  assert.equal(s.body.round.my_seat, 0)
-  assert.equal(s.body.round.start_at, T0 + SEC + 8 * SEC)
-  assert.deepEqual(s.body.round.view, { opt: 'b', seats: 3 })
-  assert.equal(await balance(ids[0]), 99000)
-  assert.equal(await balance(ids[1]), 100000)
-  assert.ok(s.body.members.every((m: { ready: boolean }) => !m.ready))
-  assert.ok(!('state' in s.body.round))
+  assert.equal(s.body.room.status, 'select')
+  assert.equal(s.body.room.pick_deadline, T0 + SEC + 45 * SEC)
+  assert.ok(s.body.members.every((m: { selecting: boolean; ready: boolean }) => m.selecting && !m.ready))
+  assert.equal(await balance(ids[0]), 100000)
   assert.equal((await call(ids[0], { action: 'start', room_id: roomId })).body.error, 'bad_state')
+  // 늦게 온 사람은 이번 고르기에 들지 않는다
+  const late = await user()
+  const j = await call(late, { action: 'join', code: (await call(ids[0], { action: 'view', room_id: roomId })).body.room.code })
+  assert.equal(j.body.members.find((m: { id: string }) => m.id === late).selecting, false)
+  assert.equal((await call(late, { action: 'ready', room_id: roomId, ready: true, stake: 1000 })).body.error, 'not_selecting')
 })
 
-t('start: someone short of gold → nobody pays, that person is unready (Review Focus 2)', async () => {
+t('select: the round opens when the last one is ready; seats in join order; stakes taken then', async () => {
   const { ids, roomId } = await room(3, { stake: 1000 })
-  await readyAll(ids, roomId, 1000)
-  await sql`select public._gold_move(${ids[2]}, ${-99500}, 'admin', ${'drain-' + ids[2]})`
-  const s = await call(ids[0], { action: 'start', room_id: roomId })
-  assert.equal(s.status, 409)
-  assert.equal(s.body.error, 'not_enough_gold')
-  assert.equal(s.body.short.length, 1)
+  await call(ids[0], { action: 'start', room_id: roomId })
+  await readyAll([ids[0], ids[2]], roomId, 1000)
+  // 준비를 풀었다가 다시
+  assert.equal((await call(ids[2], { action: 'ready', room_id: roomId, ready: false, stake: 1000 })).status, 200)
+  await readyAll([ids[2]], roomId, 1000)
   assert.equal(await balance(ids[0]), 100000)
-  const v = await call(ids[0], { action: 'view', room_id: roomId })
-  assert.equal(v.body.room.status, 'lobby')
-  assert.deepEqual(v.body.members.map((m: { ready: boolean }) => m.ready), [true, true, false])
-  assert.equal((await call(ids[0], { action: 'start', room_id: roomId })).status, 200)
+  const s = await readyAll([ids[1]], roomId, 1000, T0 + 2 * SEC)
+  assert.equal(s.body.room.status, 'racing')
+  assert.deepEqual(s.body.round.players.map((p: { id: string }) => p.id), ids)
+  assert.equal(s.body.round.my_seat, 1)
+  assert.equal(s.body.round.start_at, T0 + 2 * SEC + 8 * SEC)
+  assert.deepEqual(s.body.round.view, { opt: 'b', seats: 3 })
+  assert.equal(await balance(ids[0]), 99000)
+  assert.ok(s.body.members.every((m: { ready: boolean; selecting: boolean }) => !m.ready && !m.selecting))
+  assert.equal(s.body.room.pick_deadline, null)
+  assert.ok(!('state' in s.body.round))
+})
+
+t('select: ready needs enough gold; short players are told and nobody pays', async () => {
+  const { ids, roomId } = await room(3, { stake: 1000 })
+  await sql`select public._gold_move(${ids[2]}, ${-99500}, 'admin', ${'drain-' + ids[2]})`
+  await call(ids[0], { action: 'start', room_id: roomId })
+  const r = await call(ids[2], { action: 'ready', room_id: roomId, ready: true, stake: 1000 })
+  assert.equal(r.status, 409)
+  assert.equal(r.body.error, 'not_enough_gold')
+  assert.equal(await balance(ids[0]), 100000)
+})
+
+t('select timeout: only the ready ones race; with fewer than 2 ready the room goes back to the lobby', async () => {
+  const a = await room(3, { stake: 500 })
+  await call(a.ids[0], { action: 'start', room_id: a.roomId })
+  await readyAll([a.ids[0], a.ids[1]], a.roomId, 500)
+  // 준비하지 않은 사람은 출발에서 빠지고 돈도 나가지 않는다
+  const v = await call(a.ids[2], { action: 'view', room_id: a.roomId }, T0 + 46 * SEC)
+  assert.equal(v.body.room.status, 'racing')
+  assert.deepEqual(v.body.round.players.map((p: { id: string }) => p.id), [a.ids[0], a.ids[1]])
+  assert.equal(v.body.round.my_seat, null)
+  assert.equal(await balance(a.ids[2]), 100000)
+
+  const b = await room(3)
+  await call(b.ids[0], { action: 'start', room_id: b.roomId })
+  await readyAll([b.ids[1]], b.roomId)
+  const w = await call(b.ids[0], { action: 'view', room_id: b.roomId }, T0 + 46 * SEC)
+  assert.equal(w.body.room.status, 'lobby')
+  assert.equal(w.body.round, null)
+  assert.ok(w.body.members.every((m: { ready: boolean; selecting: boolean }) => !m.ready && !m.selecting))
+
+  // 아무도 방을 보지 않아도 목록이 정리한다
+  const c = await room(2)
+  await call(c.ids[0], { action: 'start', room_id: c.roomId })
+  await readyAll([c.ids[0]], c.roomId)
+  for (let i = 0; i < 6; i++) await call(await user(), { action: 'list' }, T0 + 46 * SEC)
+  assert.equal((await sql`select status from public.multi_rooms where id = ${c.roomId}`)[0].status, 'lobby')
+})
+
+t('select: someone leaving — the rest start if all ready, or back to the lobby if one is left', async () => {
+  const a = await room(3)
+  await call(a.ids[0], { action: 'start', room_id: a.roomId })
+  await readyAll([a.ids[0], a.ids[1]], a.roomId)
+  assert.equal((await call(a.ids[2], { action: 'leave', room_id: a.roomId })).status, 200)
+  const v = await call(a.ids[0], { action: 'view', room_id: a.roomId })
+  assert.equal(v.body.room.status, 'racing')
+  assert.equal(v.body.round.players.length, 2)
+
+  const b = await room(2)
+  await call(b.ids[0], { action: 'start', room_id: b.roomId })
+  await readyAll([b.ids[1]], b.roomId)
+  // 방장이 나가면 남은 사람이 방장이 되고, 혼자라 대기실로
+  await call(b.ids[0], { action: 'leave', room_id: b.roomId })
+  const w = await call(b.ids[1], { action: 'view', room_id: b.roomId })
+  assert.equal(w.body.room.status, 'lobby')
+  assert.equal(w.body.room.host, b.ids[1])
+
+  // 다른 방에 들어가며 빠져도 같다
+  const c = await room(3)
+  await call(c.ids[0], { action: 'start', room_id: c.roomId })
+  await readyAll([c.ids[0], c.ids[1]], c.roomId)
+  const other = await call(await user(), { action: 'create', game_id: 'mrace' })
+  await call(c.ids[2], { action: 'join', code: other.body.room.code })
+  assert.equal((await call(c.ids[0], { action: 'view', room_id: c.roomId })).body.room.status, 'racing')
+})
+
+t('pick: each picks a car (shown to everybody), ready needs a pick, picks reach logic.init in seat order', async () => {
+  const { ids, roomId } = await room(2, { game: 'mpick', options: { mode: 'a', car: 'free' } })
+  assert.equal((await call(ids[0], { action: 'pick', room_id: roomId, pick: 'x' })).body.error, 'bad_state')
+  await call(ids[0], { action: 'start', room_id: roomId })
+  assert.equal((await call(ids[0], { action: 'ready', room_id: roomId, ready: true, stake: 0 })).body.error, 'no_pick')
+  assert.equal((await call(ids[0], { action: 'pick', room_id: roomId, pick: 'free' })).status, 400)
+  assert.equal((await call(ids[0], { action: 'pick', room_id: roomId, pick: 'zz' })).status, 400)
+  const p = await call(ids[0], { action: 'pick', room_id: roomId, pick: 'y' })
+  assert.equal(p.status, 200)
+  assert.equal(p.body.members[0].pick, 'y')
+  await call(ids[0], { action: 'pick', room_id: roomId, pick: 'x' })
+  await readyAll([ids[0]], roomId)
+  // 준비한 뒤에는 바꿀 수 없다
+  assert.equal((await call(ids[0], { action: 'pick', room_id: roomId, pick: 'y' })).body.error, 'already_ready')
+  await call(ids[1], { action: 'pick', room_id: roomId, pick: 'y' })
+  const s = await readyAll([ids[1]], roomId)
+  assert.equal(s.body.room.status, 'racing')
+  assert.deepEqual(s.body.round.view, { opt: 'a', seats: 2, picks: ['x', 'y'] })
+})
+
+t('pick: a fixed-car room needs no pick; everybody gets that car', async () => {
+  const { ids, roomId } = await room(2, { game: 'mpick', options: { mode: 'a', car: 'y' } })
+  const st = await call(ids[0], { action: 'start', room_id: roomId })
+  assert.deepEqual(st.body.members.map((m: { pick: string }) => m.pick), ['y', 'y'])
+  assert.equal((await call(ids[1], { action: 'pick', room_id: roomId, pick: 'x' })).body.error, 'pick_fixed')
+  const s = await readyAll(ids, roomId)
+  assert.deepEqual(s.body.round.view, { opt: 'a', seats: 2, picks: ['y', 'y'] })
 })
 
 t('full round: reports → 60/30/10 → lobby, then rematch with new settings', async () => {
   const { ids, roomId } = await room(3, { stake: 1000 })
-  await readyAll(ids, roomId, 1000)
-  const s = await call(ids[0], { action: 'start', room_id: roomId })
+  const s = await begin(ids, roomId, 1000)
   const rid = s.body.round.id
   assert.equal((await call(ids[0], { action: 'report', room_id: roomId, round_id: rid, payload: { my: 900 } })).status, 200)
   // 같은 보고를 다시 보내도 한 번만 (Review Focus 3)
@@ -234,17 +355,14 @@ t('full round: reports → 60/30/10 → lobby, then rematch with new settings', 
   assert.equal(await balance(ids[1]), 100800)
   // 재대결: 판돈을 바꾸고 다시 준비
   await call(ids[0], { action: 'settings', room_id: roomId, stake: 0, options: { mode: 'a' } })
-  await readyAll([ids[0], ids[1]], roomId, 0)
-  const s2 = await call(ids[0], { action: 'start', room_id: roomId })
-  assert.equal(s2.status, 200)
+  const s2 = await begin(ids, roomId, 0)
   assert.equal(s2.body.round.round_no, 2)
-  assert.deepEqual(s2.body.round.view, { opt: 'a', seats: 2 })
+  assert.deepEqual(s2.body.round.view, { opt: 'a', seats: 3 })
 })
 
 t('deadline: unreported seats become DNF on the next view (Review Focus 4)', async () => {
   const { ids, roomId } = await room(3, { stake: 1000 })
-  await readyAll(ids, roomId, 1000)
-  const s = await call(ids[0], { action: 'start', room_id: roomId })
+  const s = await begin(ids, roomId, 1000)
   await call(ids[1], { action: 'report', room_id: roomId, round_id: s.body.round.id, payload: { my: 700 } })
   bcasts = []
   const v = await call(ids[2], { action: 'view', room_id: roomId }, T0 + 121 * SEC)
@@ -257,8 +375,7 @@ t('deadline: unreported seats become DNF on the next view (Review Focus 4)', asy
 
 t('void round refunds everybody', async () => {
   const { ids, roomId } = await room(2, { stake: 500 })
-  await readyAll(ids, roomId, 500)
-  const s = await call(ids[0], { action: 'start', room_id: roomId })
+  const s = await begin(ids, roomId, 500)
   await call(ids[0], { action: 'report', room_id: roomId, round_id: s.body.round.id, payload: { my: 700, bad: true } })
   const r = await call(ids[1], { action: 'report', room_id: roomId, round_id: s.body.round.id, payload: { my: 600 } })
   assert.equal(r.body.round.status, 'void')
@@ -268,8 +385,7 @@ t('void round refunds everybody', async () => {
 
 t('host leaves mid-race: next member becomes host, race goes on (Review Focus 1)', async () => {
   const { ids, roomId } = await room(3)
-  await readyAll(ids, roomId)
-  const s = await call(ids[0], { action: 'start', room_id: roomId })
+  const s = await begin(ids, roomId)
   assert.equal((await call(ids[0], { action: 'leave', room_id: roomId })).status, 200)
   const v = await call(ids[1], { action: 'view', room_id: roomId })
   assert.equal(v.body.room.host, ids[1])
@@ -288,8 +404,7 @@ t('host leaves mid-race: next member becomes host, race goes on (Review Focus 1)
 
 t('logic version change voids the round on report', async () => {
   const { ids, roomId } = await room(2, { stake: 200 })
-  await readyAll(ids, roomId, 200)
-  const s = await call(ids[0], { action: 'start', room_id: roomId })
+  const s = await begin(ids, roomId, 200)
   version = 2
   try {
     const r = await call(ids[0], { action: 'report', room_id: roomId, round_id: s.body.round.id, payload: { my: 700 } })
@@ -310,8 +425,7 @@ t('hidden game: admin only, no stake', async () => {
 
 t('everybody leaves mid-race: opening the room list settles the overdue round (no stuck stakes)', async () => {
   const { ids, roomId } = await room(2, { stake: 700 })
-  await readyAll(ids, roomId, 700)
-  const s = await call(ids[0], { action: 'start', room_id: roomId })
+  const s = await begin(ids, roomId, 700)
   await call(ids[0], { action: 'report', room_id: roomId, round_id: s.body.round.id, payload: { my: 700 } })
   await call(ids[0], { action: 'leave', room_id: roomId })
   await call(ids[1], { action: 'leave', room_id: roomId })

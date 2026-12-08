@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import type { MultiGameProps, MultiResult, TimeAttackBoard, TimeAttackResult } from '../ui.ts'
 import { CAR_IDS, CARS, COURSE_NAMES, COURSE_REV, PRACTICE_COURSE_IDS, RANKED_CAR, TICK_HZ, type CarId, type PracticeCourseId } from './constants.ts'
 import { PAINTS, type PaintId } from './render/paint.ts'
-import { courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse, loadGhostChoice, saveGhostChoice, loadSound, saveSound, type GhostChoice, type SoundPrefs } from './prefs.ts'
+import { carsOfView, courseOfView, fixedCarOfView, modeOfView, seedOfView, loadCar, loadPaint, savePaint, loadPracticeCourse, saveCar, saveDriftTune, savePracticeCourse, loadGhostChoice, saveGhostChoice, loadSound, saveSound, type GhostChoice, type SoundPrefs } from './prefs.ts'
 import { GHOST_MAX_CHARS, createGhostRecorder, decodeGhost, ghostPose, type Ghost } from './ghost.ts'
 import { resetDriftTune } from './physics/tune.ts'
 import { controlsFrom, touchCode } from './input.ts'
@@ -653,7 +653,7 @@ function PaintPicker({ value, onChange, floating = false }: { value: PaintId; on
   )
 }
 
-function CarPicker({ value, onChange, credit = false }: { value: CarId; onChange(id: CarId): void; credit?: boolean }) {
+export function CarPicker({ value, onChange, credit = false }: { value: CarId; onChange(id: CarId): void; credit?: boolean }) {
   const c = CARS[value]
   return (
     <div className="dr-cars">
@@ -942,8 +942,10 @@ function MatchGame(props: MatchProps) {
   const sceneRef = useRef<Scene3D | null>(null)
   // 이름표(2026-11-30): 프레임마다 장면이 알려 준 자리로 직접 옮긴다(React 갱신 없이)
   const tagRefs = useRef<(HTMLSpanElement | null)[]>([])
-  // 방 설정이 자유면 내가 고른 차, 고정이면 모두 그 차(사용자 요청 2026-11-29)
-  const fixed = fixedCarOfView(props.view)
+  // 방 설정이 고정이면 모두 그 차(사용자 요청 2026-11-29). 고르기 단계(2026-12-08)부터는 좌석마다 방에서 고른 차로 정해져 온다
+  const roomCar = fixedCarOfView(props.view)
+  const seatCars = carsOfView(props.view)
+  const fixed = seatCars[mySeat] ?? roomCar
   // 대국은 늘 기본 드리프트(연습 조정값을 쓰지 않는다)
   useState(() => {
     resetDriftTune()
@@ -1050,7 +1052,7 @@ function MatchGame(props: MatchProps) {
         for (let i = 0; i < OPP_SLOTS; i++) {
           const o = view.opponents[i]
           if (!o) { scene?.setOpponent(i, null, view.alpha); continue }
-          const oc = fixed ?? o.car ?? RANKED_CAR
+          const oc = seatCars[o.seat] ?? roomCar ?? o.car ?? RANKED_CAR
           const look = `${oc}:${o.paint ?? 'stock'}`
           if (look !== lastOppCar[i]) {
             lastOppCar[i] = look
@@ -1150,7 +1152,7 @@ function MatchGame(props: MatchProps) {
                 <p className="dr-wait" role="status">다른 사람 기다리는 중</p>
               )}
               {(view.phase === 'waiting' || view.phase === 'countdown') && (fixed
-                ? <p className="dr-ranked-car">이 방은 {CARS[fixed].name} 고정</p>
+                ? <p className="dr-ranked-car">{roomCar ? `이 방은 ${CARS[fixed].name} 고정` : `내 차 ${CARS[fixed].name}`}</p>
                 : <CarPicker value={car} onChange={chooseCar} />)}
               {(view.phase === 'waiting' || view.phase === 'countdown') && <PaintPicker value={paint} onChange={choosePaint} floating />}
               {done && <MatchResult view={view} result={result} mySeat={mySeat} names={names} onExit={onExit} />}

@@ -24,7 +24,7 @@ function agreed(my: (number | null)[]): RacerReport[] {
 }
 
 test('init: chosen course and car, empty reports per seat', () => {
-  expect(fresh(4, { course: 'canyon', car: 'm5' })).toEqual({ course: 'canyon', car: 'm5', mode: 'speed', seed: 0, reports: [null, null, null, null] })
+  expect(fresh(4, { course: 'canyon', car: 'm5' })).toEqual({ course: 'canyon', car: 'm5', mode: 'speed', seed: 0, cars: ['m5', 'm5', 'm5', 'm5'], reports: [null, null, null, null] })
   expect(fresh(2, { course: 'canyon' }).car).toBe('free')
   expect(fresh(2, { course: 'canyon', car: 'tank' }).car).toBe('free')
 })
@@ -36,7 +36,7 @@ test('init: item mode and a 32-bit seed from the server rng', () => {
   expect(st.seed).toBe(Math.floor(0.5 * 2 ** 32))
   expect(logic.init(() => 0.999999999, { course: 'canyon', mode: 'turbo' }, 2)).toMatchObject({ mode: 'speed' })
   expect(logic.init(() => 0.999999999, { course: 'canyon' }, 2).seed).toBeLessThan(2 ** 32)
-  expect(logic.view(st)).toEqual({ course: 'canyon', car: 'free', mode: 'item', seed: st.seed, seats: 2 })
+  expect(logic.view(st)).toEqual({ course: 'canyon', car: 'free', mode: 'item', seed: st.seed, seats: 2, cars: ['free', 'free'] })
 })
 
 test('init picks a random course for random or unknown', () => {
@@ -55,7 +55,8 @@ test('manifest: multi category, course and car options, 6 players, start delay',
   const car = manifest.options.find((o) => o.key === 'car')!
   expect(car.choices.map((c) => c.value)).toEqual(['free', ...CAR_IDS])
   expect(car.default).toBe('free')
-  expect(logic.version).toBe(25)
+  expect(logic.version).toBe(26)
+  expect(manifest.multi!.pick).toEqual({ option: 'car', free: 'free', seconds: 45 })
   const mode = manifest.options.find((o) => o.key === 'mode')!
   expect(mode.choices.map((c) => c.value)).toEqual(['speed', 'item'])
   expect(mode.default).toBe('speed')
@@ -127,5 +128,29 @@ test('reportTimeout is a DNF that saw nobody', () => {
 })
 
 test('view exposes course, car, mode, seed and seat count only', () => {
-  expect(logic.view(fresh(5, { course: 'touge', car: 'p993' }))).toEqual({ course: 'touge', car: 'p993', mode: 'speed', seed: 0, seats: 5 })
+  expect(logic.view(fresh(2, { course: 'touge', car: 'p993' }))).toEqual({ course: 'touge', car: 'p993', mode: 'speed', seed: 0, seats: 2, cars: ['p993', 'p993'] })
+})
+
+test('init: picked cars per seat on a free room, fixed room ignores picks, bad picks are unknown', () => {
+  expect(logic.init(() => 0, { course: 'coast', car: 'free' }, 3, ['m5', 'aventus', 'tank']).cars).toEqual(['m5', 'aventus', 'free'])
+  expect(logic.init(() => 0, { course: 'coast', car: 'rmx' }, 2, ['m5', 'aventus']).cars).toEqual(['rmx', 'rmx'])
+  expect(logic.init(() => 0, { course: 'coast', car: 'free' }, 2).cars).toEqual(['free', 'free'])
+})
+
+test('picked cars: a seat seen in a different car → void; unknown seats are not checked', () => {
+  const st = (picks: string[]) => logic.init(() => 0, { course: 'coast', car: 'free' }, 2, picks)
+  const run = (s0: RacerState, reports: RacerReport[]) => reports.reduce((s, r, seat) => {
+    const o = logic.report(s, seat, r)
+    if ('error' in o) throw new Error(o.error)
+    return o.state
+  }, s0)
+  const r = agreed([900, 700]).map((x) => ({ ...x, cars: { 0: 'm5', 1: 'aventus' } }))
+  expect(logic.result(run(st(['m5', 'aventus']), r))).toEqual({ over: true, ticks: [900, 700] })
+  expect(logic.result(run(st(['m5', 'rmx']), r))).toEqual({ over: true, void: true })
+  expect(logic.result(run(st(['m5', 'tank']), r))).toEqual({ over: true, ticks: [900, 700] })
+})
+
+test('view of an old state without cars falls back to the room car', () => {
+  const old = { course: 'coast', car: 'm5', mode: 'speed' as const, seed: 0, reports: [null, null] }
+  expect(logic.view(old).cars).toEqual(['m5', 'm5'])
 })
