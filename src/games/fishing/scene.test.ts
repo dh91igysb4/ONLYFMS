@@ -142,7 +142,8 @@ describe('new tile kinds', () => {
     expect(at(3, 2)).toEqual(expect.arrayContaining(['bridge-plank']))
     expect(at(3, 2)).toContainEqual(expect.stringMatching(/^river-[01]$/)) // 다리 아래 강물
     expect(at(2, 3)).toContainEqual(expect.stringMatching(/^falls-[01]$/))
-    expect(at(3, 3)).toEqual(['tile-cliff'])
+    // 바위 벽(rockArt.ts): 이어지는 앞면 조각 + 윗턱·밑동 같은 덧그림
+    expect(at(3, 3)[0]).toMatch(/^rock-cliff-[0-7]-[01]$/)
   })
 })
 
@@ -870,11 +871,12 @@ describe('산 호수·동굴·섬 타일', () => {
 
     test('각 칸을 자기 스프라이트로 그린다', () => {
       const { at, rectsIn } = draw()
-      expect(at(0, 0)).toEqual(['tile-cave-wall'])
-      expect(at(1, 1)).toEqual(['tile-cave-floor'])
-      expect(at(2, 1)).toEqual([expect.stringMatching(/^cave-pool-[01]$/)])
-      expect(at(3, 1)).toEqual([expect.stringMatching(/^crystal-[01]$/)])
-      expect(at(4, 1)).toEqual([expect.stringMatching(/^lava-[01]$/)])
+      expect(at(0, 0)).toEqual([expect.stringMatching(/^rocktop-cave-[0-7]-[01]$/)])
+      // 바로 위가 벽인 칸에는 벽 그림자(rock-shadow)를 덧그린다(입구 칸은 벽의 일부라 그림자 없음)
+      expect(at(1, 1)).toEqual(['tile-cave-floor', 'rock-shadow'])
+      expect(at(2, 1)).toEqual([expect.stringMatching(/^cave-pool-[01]$/), 'rock-shadow'])
+      expect(at(3, 1)).toEqual([expect.stringMatching(/^crystal-[01]$/), 'rock-shadow'])
+      expect(at(4, 1)).toEqual([expect.stringMatching(/^lava-[01]$/), 'rock-shadow'])
       expect(at(5, 1)).toEqual(['tile-cave-mouth'])
       expect(at(1, 2)).toEqual([expect.stringMatching(/^lake-[01]$/)])
       expect(at(2, 2)).toEqual([expect.stringMatching(/^lagoon-[01]$/)])
@@ -1402,9 +1404,9 @@ describe('낚시 5부 M3 타일: 산정 호수·난파선', () => {
     expect(names(0, 0)).toContainEqual(expect.stringMatching(/^water-[01]$/))
     expect(names(3, 0)).toContainEqual(expect.stringMatching(/^deep-[01]$/))
     expect(names(2, 2)).toContainEqual(expect.stringMatching(/^hotspring-[01]$/))
-    expect(names(1, 1)).toContain('deck-plank')
+    expect(names(1, 1)).toContainEqual(expect.stringMatching(/^deck-plank(-b)?$/))
     expect(names(0, 1)).toContain('tile-hull-v')
-    expect(names(2, 1)).toContain('deck-plank')
+    expect(names(2, 1)).toContainEqual(expect.stringMatching(/^deck-plank(-b)?$/))
   })
 
   test('선체: 옆이 갑판이면 세로 옆판(tile-hull-v), 위·아래만 갑판이면(뱃머리·선미) 가로 그림', () => {
@@ -1856,17 +1858,20 @@ describe('광산 그림', () => {
   })
   const SAMPLE = [1, 4, 5, 9, 10, 12, 17, 25, 26, 33, 40]
   test('폐광 층은 동굴 그림 대신 폐광 바닥·벽과 장식으로 그린다(동굴은 그대로)', () => {
-    for (const s2 of ['mine-floor', 'mine-floor-alt', 'mine-wall', 'mine-beam', 'mine-rail', 'mine-rail-broken', 'mine-rubble', 'mine-cart', 'mine-lantern']) {
+    for (const s2 of ['mine-floor', 'mine-floor-alt', 'mine-beam', 'mine-rail', 'mine-rail-broken', 'mine-rubble', 'mine-cart', 'mine-lantern']) {
       expect([SPRITES[s2]?.w, SPRITES[s2]?.h], s2).toEqual([16, 16])
     }
     const all = new Set<string>()
     for (const f of SAMPLE) for (const n of drawMap(mineOf(f))) all.add(n)
     expect(all.has('tile-cave-floor')).toBe(false)
-    expect(all.has('tile-cave-wall')).toBe(false)
-    for (const n of ['mine-floor', 'mine-wall', 'mine-beam', 'mine-rail']) expect(all.has(n), n).toBe(true)
+    const has = (set: Set<string>, re: RegExp) => [...set].some((n) => re.test(n))
+    expect(has(all, /^rock(top)?-cave-/)).toBe(false)
+    for (const n of ['mine-floor', 'mine-beam', 'mine-rail']) expect(all.has(n), n).toBe(true)
+    expect(has(all, /^rock-mine-[0-7]-[01]$/)).toBe(true)
+    expect(has(all, /^rocktop-mine-/)).toBe(true)
     const cave = drawMap(CAVE)
-    expect(cave.has('tile-cave-wall')).toBe(true)
-    expect(cave.has('mine-wall')).toBe(false)
+    expect(has(cave, /^rock-cave-[0-7]-[01]$/)).toBe(true)
+    expect(has(cave, /^rock(top)?-mine-/)).toBe(false)
   })
   test('폐광 큰 장식은 바닥 칸 바로 위 벽 칸에만, 사다리·엘리베이터 자리는 피한다', () => {
     for (const f of SAMPLE) {
