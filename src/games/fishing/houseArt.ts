@@ -513,7 +513,108 @@ const FURN_CHEST = furn(paint(16, 16)
   .fill(4, 4, 1, 10, 'm').fill(11, 4, 1, 10, 'm').dots([[4, 4], [11, 4]], 'l')
   .fill(7, 7, 2, 3, 'y').box(6, 7, 4, 4, 'k').fill(7, 8, 2, 2, 'y').dots([[7, 9]], 'Y').dots([[8, 9]], 'k'))
 
-/** 집 외관(isle.ts HOUSE_SPRITES의 1~4단계)·집 안 타일·가구 10종 */
+// ── 바깥 꾸미기(16×16, 풀밭 위): 가구와 같은 입체 칠(윗면 밝게, 앞면 중간, 그늘), 바깥 테 k.
+// 걷기를 막는 발밑은 그림 아래 8줄의 불투명 범위다(shore.ts decoFootprint). 옛 그림과 같은 범위를 지킨다:
+// 울타리·분수 0~15열, 벤치 1~14, 가로등·등불 5~10, 우체통 7~8, 큰 화분 3~12, 깃발 2~4, 석상 4~11.
+const DECO: Pal = {
+  ...FURN,
+  i: '#4a4c56', // 쇠
+  I: '#30313a', // 쇠 그늘
+  j: '#7d808c', // 쇠 빛
+  C: '#fff6d0', // 불빛 가운데
+  o: '#ffd970', // 불빛
+  O: '#f2a93b', // 불빛 가장자리
+  s: '#c9ccd0', // 돌
+  S: '#959ba3', // 돌 그늘
+  Z: '#6b717a', // 돌 깊은 그늘
+  x: '#e6e8ea', // 돌 빛
+  c: '#dff6ff', // 물 빛
+  n: '#6cc4ec', // 물
+  N: '#3d8fc4', // 물 그늘
+  v: '#9a78e0', // 수정 보라
+  p: '#6fd9ec', // 수정 하늘
+  P: '#e2fcff', // 수정 빛
+  h: '#00000030', // 땅 그림자
+}
+const deco = (b: Brush): Art => art(DECO, b.done())
+
+/** 울타리: 기둥 둘(뾰족 머리)과 가로대 둘. 가로대가 칸 끝까지 가서 옆 칸 울타리와 이어진다 */
+const DECO_FENCE = deco(paint(16, 16)
+  .fill(0, 7, 16, 2, 'T').fill(0, 9, 16, 1, 'W').fill(0, 6, 16, 1, 'k').fill(0, 10, 16, 1, 'k')
+  .fill(0, 12, 16, 1, 'T').fill(0, 13, 16, 1, 'W').fill(0, 11, 16, 1, 'k').fill(0, 14, 16, 1, 'k')
+  .fill(2, 4, 3, 12, 'w').fill(4, 4, 1, 12, 'W').fill(2, 4, 1, 12, 'T').box(1, 3, 5, 13, 'k').dots([[1, 3], [5, 3]], '.').fill(2, 2, 3, 1, 'k').dots([[3, 3]], 'h')
+  .fill(11, 4, 3, 12, 'w').fill(13, 4, 1, 12, 'W').fill(11, 4, 1, 12, 'T').box(10, 3, 5, 13, 'k').dots([[10, 3], [14, 3]], '.').fill(11, 2, 3, 1, 'k').dots([[12, 3]], 'h')
+  .fill(1, 15, 5, 1, 'h').fill(10, 15, 5, 1, 'h'))
+
+/** 벤치: 등받이 판자 둘, 앉는 판(윗면), 쇠 팔걸이·다리 */
+const DECO_BENCH = deco(paint(16, 16)
+  .fill(2, 3, 12, 2, 'T').fill(2, 3, 12, 1, 'h').fill(2, 6, 12, 2, 'T').fill(2, 7, 12, 1, 'w').box(1, 2, 14, 4, 'k').box(1, 5, 14, 4, 'k')
+  .fill(2, 9, 12, 3, 'T').fill(2, 9, 12, 1, 'h').fill(2, 11, 12, 1, 'w').box(1, 8, 14, 5, 'k').fill(2, 12, 12, 1, 'W')
+  .fill(1, 2, 1, 13, 'i').fill(14, 2, 1, 13, 'i').fill(1, 8, 1, 1, 'k').fill(14, 8, 1, 1, 'k').dots([[1, 9], [14, 9]], 'j')
+  .fill(2, 13, 2, 2, 'I').fill(12, 13, 2, 2, 'I').fill(1, 15, 14, 1, 'h').dots([[1, 15], [14, 15], [3, 15], [12, 15]], 'k'))
+
+/** 가로등: 지붕 꼭지 → 유리 등롱(안 불빛, 가운데 창살) → 가는 쇠 기둥 → 받침 */
+function streetLamp(b: Brush, glass: string, glow: string, rim: string, cap: string): Brush {
+  b.fill(7, 0, 2, 1, cap).fill(6, 1, 4, 1, cap).fill(5, 2, 6, 1, cap).dots([[7, 1]], 'h').fill(7, -1, 2, 1, 'k')
+  b.dots([[6, 0], [9, 0], [5, 1], [10, 1], [4, 2], [11, 2]], 'k').fill(4, 3, 8, 1, 'k')
+  b.fill(5, 4, 6, 4, glass).fill(6, 4, 2, 2, glow).fill(5, 7, 6, 1, rim).fill(7, 4, 1, 4, 'k').fill(8, 4, 1, 4, glass).dots([[9, 5]], glow)
+  b.fill(4, 4, 1, 4, 'k').fill(11, 4, 1, 4, 'k').fill(5, 8, 6, 1, 'k').fill(6, 9, 4, 1, 'i').dots([[5, 9], [10, 9]], 'k')
+  b.fill(7, 10, 2, 4, 'i').fill(8, 10, 1, 4, 'I').dots([[6, 10], [6, 11], [6, 12], [9, 10], [9, 11], [9, 12]], 'k')
+  b.fill(6, 13, 4, 1, 'j').fill(6, 14, 4, 1, 'i').box(5, 12, 6, 4, 'k').fill(6, 15, 4, 1, 'h').dots([[5, 12], [10, 12]], '.').dots([[6, 12], [9, 12]], 'k')
+  return b
+}
+const DECO_LAMP = deco(streetLamp(paint(16, 16), 'o', 'C', 'O', 'i'))
+
+/** 우체통: 둥근 지붕 붉은 통(앞에 투입구), 놋쇠 깃발, 나무 기둥 */
+const DECO_MAILBOX = deco(paint(16, 16)
+  .fill(4, 3, 8, 6, 'r').fill(5, 2, 6, 1, 'r').fill(5, 3, 6, 1, 'h').dots([[5, 3]], 'l').fill(10, 3, 2, 6, 'R').fill(4, 8, 8, 1, 'R')
+  .fill(5, 1, 6, 1, 'k').dots([[4, 2], [11, 2]], 'k').fill(3, 3, 1, 6, 'k').fill(12, 3, 1, 6, 'k').fill(3, 9, 10, 1, 'k')
+  .fill(5, 5, 5, 1, 'k').fill(5, 6, 5, 1, 'R')
+  .fill(13, 2, 2, 2, 'y').box(12, 1, 3, 4, 'k').fill(13, 4, 1, 3, 'k')
+  .fill(7, 10, 1, 6, 'w').fill(8, 10, 1, 6, 'D').fill(7, 15, 2, 1, 'k'))
+
+/** 큰 화분: 돌 화분(테두리 윗면 → 몸통), 둥근 덤불과 노란 꽃 */
+const DECO_POT = deco(paint(16, 16)
+  .disc(7.5, 4.5, 4.9, 'k').disc(7.5, 4.5, 4.1, 'G').disc(7, 4, 3.4, 'g')
+  .dots([[5, 2], [6, 2], [4, 3], [9, 2], [7, 3], [10, 4], [5, 5]], 'q').dots([[6, 1], [9, 3], [4, 5], [10, 6], [7, 6]], 'O').dots([[6, 4], [11, 3]], 'o')
+  .fill(4, 9, 8, 2, 's').fill(4, 9, 8, 1, 'x').box(3, 8, 10, 4, 'k').fill(4, 10, 8, 1, 'S').fill(5, 8, 6, 1, 'a')
+  .fill(4, 12, 8, 3, 's').fill(9, 12, 3, 3, 'S').fill(4, 14, 8, 1, 'S').dots([[3, 12], [3, 13], [3, 14], [12, 12], [12, 13], [12, 14]], 'k').fill(3, 15, 10, 1, 'k'))
+
+/** 깃발: 나무 깃대(금빛 꼭지), 펄럭이는 붉은 깃발에 노란 띠, 돌 받침 */
+const DECO_FLAG = deco(paint(16, 16)
+  .fill(3, 0, 1, 1, 'y').dots([[2, 0], [4, 0]], 'k')
+  .fill(4, 1, 9, 2, 'r').fill(5, 3, 9, 1, 'y').fill(4, 4, 10, 2, 'r').fill(4, 6, 8, 1, 'R').dots([[13, 1], [14, 4]], 'R')
+  .fill(4, 0, 9, 1, 'k').dots([[13, 0], [13, 3], [14, 3], [14, 6], [12, 7], [13, 7]], 'k').fill(4, 7, 8, 1, 'k').dots([[14, 1], [14, 2]], 'k').dots([[15, 4], [15, 5]], 'k')
+  .fill(3, 1, 1, 14, 'T').dots([[2, 1], [2, 2], [2, 3], [2, 4], [2, 5], [2, 6], [2, 7], [2, 8], [2, 9], [2, 10], [2, 11], [2, 12], [2, 13]], 'k').fill(4, 7, 1, 7, 'k')
+  .fill(2, 14, 3, 1, 'S').fill(2, 15, 3, 1, 'k'))
+
+/** 석상: 받침돌 위에 낚싯대를 든 사람 석상(머리·어깨·옷자락, 왼쪽 빛·오른쪽 그늘) */
+const DECO_STATUE = deco(paint(16, 16)
+  .disc(7.5, 2, 2.2, 'k').disc(7.5, 2, 1.5, 's').dots([[7, 1]], 'x').dots([[8, 2], [8, 3]], 'S')
+  .fill(5, 4, 6, 6, 's').fill(9, 4, 2, 6, 'S').fill(5, 4, 1, 6, 'x').box(4, 4, 8, 6, 'k').dots([[4, 4], [11, 4]], '.')
+  .fill(6, 7, 4, 1, 'S').fill(7, 5, 1, 2, 'S')
+  .fill(12, 0, 1, 8, 'Z').dots([[13, 0], [13, 1], [11, 0]], 'k').fill(11, 6, 2, 1, 'S').dots([[13, 2], [13, 3], [13, 4], [13, 5], [13, 6], [13, 7]], 'k')
+  .fill(5, 10, 6, 1, 'x').fill(5, 11, 6, 3, 's').fill(9, 11, 2, 3, 'S').box(4, 9, 8, 6, 'k').fill(5, 9, 6, 1, 'k')
+  .fill(5, 14, 6, 1, 'Z').fill(4, 15, 8, 1, 'k').dots([[6, 12], [7, 12]], 'S'))
+
+/** 분수: 둥근 돌 수반(물결), 가운데 기둥, 물 뿜는 윗접시와 물줄기 */
+const DECO_FOUNTAIN = deco(paint(16, 16)
+  // 물줄기·윗접시
+  .dots([[7, 0], [8, 0], [6, 1], [9, 1], [5, 2], [10, 2]], 'n').dots([[7, 1], [8, 1]], 'c')
+  .fill(4, 3, 8, 2, 'n').fill(4, 3, 8, 1, 'c').box(3, 2, 10, 4, 'k').fill(4, 5, 8, 1, 'S').dots([[3, 2], [12, 2]], '.')
+  .dots([[3, 6], [12, 7], [4, 8]], 'n')
+  .fill(7, 6, 2, 4, 's').fill(8, 6, 1, 4, 'S').dots([[6, 6], [6, 7], [6, 8], [9, 6], [9, 7], [9, 8]], 'k')
+  // 수반: 돌 테(윗면) → 물 → 앞면
+  .fill(1, 9, 14, 4, 'n').fill(2, 10, 12, 1, 'c').fill(1, 12, 14, 1, 'N').dots([[4, 11], [10, 11], [12, 10]], 'c')
+  .fill(7, 9, 2, 2, 's').fill(0, 8, 16, 1, 'k').fill(0, 9, 1, 4, 'x').fill(15, 9, 1, 4, 'S').fill(1, 8, 14, 1, 'x').fill(0, 8, 1, 1, '.').fill(15, 8, 1, 1, '.').dots([[1, 7], [14, 7]], 'k').fill(2, 7, 12, 1, 'k')
+  .fill(0, 13, 16, 2, 's').fill(0, 14, 16, 1, 'S').fill(0, 15, 16, 1, 'k').dots([[4, 13], [9, 13], [13, 14]], 'Z'))
+
+/** 기념 등불: 붉은 지붕과 받침 사이 따뜻한 등롱 */
+const DECO_MEMORIAL_LAMP = deco(streetLamp(paint(16, 16), 'o', 'C', 'O', 'r'))
+/** 수정 등: 보라 지붕과 하늘빛 수정 등롱 */
+const DECO_CRYSTAL_LAMP = deco(streetLamp(paint(16, 16), 'p', 'P', 'v', 'v'))
+
+/** 집 외관(isle.ts HOUSE_SPRITES의 1~4단계)·집 안 타일·가구 10종·바깥 꾸미기 10종 */
 export const HOUSE_ART: Record<string, Art> = {
   hut: hut(),
   cottage: cottage(),
@@ -529,6 +630,16 @@ export const HOUSE_ART: Record<string, Art> = {
   'furn-wardrobe': FURN_WARDROBE,
   'furn-clock': FURN_CLOCK,
   'furn-chest': FURN_CHEST,
+  'deco-fence': DECO_FENCE,
+  'deco-bench': DECO_BENCH,
+  'deco-lamp': DECO_LAMP,
+  'deco-crystalLamp': DECO_CRYSTAL_LAMP,
+  'deco-memorialLamp': DECO_MEMORIAL_LAMP,
+  'deco-mailbox': DECO_MAILBOX,
+  'deco-pot': DECO_POT,
+  'deco-flag': DECO_FLAG,
+  'deco-statue': DECO_STATUE,
+  'deco-fountain': DECO_FOUNTAIN,
   'home-floor': HOME_FLOOR,
   'home-wall-upper': HOME_WALL_UPPER,
   'home-wall-lower': HOME_WALL_LOWER,
