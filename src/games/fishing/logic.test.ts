@@ -3,7 +3,7 @@ import { rngFromSeed } from '../../shared/rng.ts'
 import { teleportFee, teleporterWorld } from './teleport.ts'
 import { DEFAULT_OUTFIT, isShopItem, newlyEarned, ownsWear, unlockMet, WEAR, wearKey } from './wardrobe.ts'
 import { SEASON_ANCHOR_MS, conditionsAt, type Conditions, type Season, type Weather } from './clock.ts'
-import { AREAS, FISHING_AREAS, FRIDGE_SIZE, TP_BASE, TP_PER_10, BAGS, bagSize, BUFF_FX, CHALLENGES, DEFAULT_AREAS, HOOK_GRACE_MS, HOOK_WINDOW_MS, LEGEND_CHANCE, MIN_FIGHT_MS, MYTHIC_CHANCE, PIER_POWER_BONUS, ISLE_LAYOUTS, RODS, SPECIES, speciesAvailable, TACKLE_FX, TACKLES, UNLOCKS, type AreaId, type Species, type TackleId } from './data.ts'
+import { AREAS, FISHING_AREAS, FRIDGE_SIZE, FRIDGES, fridgeSize, TP_BASE, TP_PER_10, BAGS, bagSize, BUFF_FX, CHALLENGES, DEFAULT_AREAS, HOOK_GRACE_MS, HOOK_WINDOW_MS, LEGEND_CHANCE, MIN_FIGHT_MS, MYTHIC_CHANCE, PIER_POWER_BONUS, ISLE_LAYOUTS, RODS, SPECIES, speciesAvailable, TACKLE_FX, TACKLES, UNLOCKS, type AreaId, type Species, type TackleId } from './data.ts'
 import { canDecorate, isleArrival, isleMap, isleZoneTiles } from './isle.ts'
 import { ALL_AREAS_OPEN, isWalkable, reachableTiles, tileAt } from './map.ts'
 import { migrateStats, newStats } from './stats.ts'
@@ -406,7 +406,7 @@ function asOldFish(raw: unknown, m: State): State {
 // + v20 신발(옛 세이브는 기본 장화)
 /** v31 통계·데일리·업적을 뺀 모양(옛 migrate 시험이 v30 모양으로 비교할 때) */
 const noGoals = (x: object) => { const { stats: _s, daily: _d, achv: _a, ...rest } = x as Record<string, unknown>; return rest }
-const W0 = { wardrobe: [] as string[], outfit: { ...DEFAULT_OUTFIT }, sold: { day: '', n: 0 }, fridge: [] as Fish[], shoesTier: 1, isle: null, farm: null, mine: null }
+const W0 = { wardrobe: [] as string[], outfit: { ...DEFAULT_OUTFIT }, sold: { day: '', n: 0 }, fridge: [] as Fish[], fridgeTier: 1, shoesTier: 1, isle: null, farm: null, mine: null }
 const ok = (r: Played) => {
   if ('error' in r) throw new Error(`unexpected error ${r.error}`)
   return r
@@ -423,7 +423,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(42)
+    expect(logic.version).toBe(43)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -1693,7 +1693,7 @@ describe('migrate 버프 (v11)', () => {
   })
   it('v10(옷장) 세이브: 산 옷·업적 옷·입은 옷이 그대로 남고 buffs []', () => {
     const v10 = { ...v9, wardrobe: ['hat:straw', 'top:marine', 'hat:crown'], outfit: { ...DEFAULT_OUTFIT, hat: 'straw', top: 'marine' } }
-    expect(migrateW(v10, 10)).toEqual({ ...v10, buffs: [], sold: { day: '', n: 0 }, fridge: [], shoesTier: 1, isle: null, farm: null, mine: null })
+    expect(migrateW(v10, 10)).toEqual({ ...v10, buffs: [], sold: { day: '', n: 0 }, fridge: [], fridgeTier: 1, shoesTier: 1, isle: null, farm: null, mine: null })
     // 옷장 행동은 v11에서도 그대로
     const s = migrateW(v10, 10)
     const r = play(s, { type: 'wear', slot: 'hat', id: 'crown' }, { now: T0, rng: fixedRng })
@@ -2086,7 +2086,7 @@ describe('v14 지갑 계약', () => {
     const { gold: _g, ...rest } = v13
     expect(m).not.toHaveProperty('gold')
     const legacyBag = rest.bag.map((f, i) => ({ ...f, id: i + 1, origin: 'legacy' }))
-    expect(m).toEqual({ ...rest, bag: legacyBag, nextFishId: 3, sold: { day: '', n: 0 }, fridge: [], shoesTier: 1, isle: null, econ: newEcon(), gallery: newGallery(), stats: migrateStats(undefined, rest.dex, newGallery()), daily: newDaily(), achv: newAchv(), farm: null, mine: null })
+    expect(m).toEqual({ ...rest, bag: legacyBag, nextFishId: 3, sold: { day: '', n: 0 }, fridge: [], fridgeTier: 1, shoesTier: 1, isle: null, econ: newEcon(), gallery: newGallery(), stats: migrateStats(undefined, rest.dex, newGallery()), daily: newDaily(), achv: newAchv(), farm: null, mine: null })
     expect(logic.legacyGold!(v13, 13)).toBe(123_456)
     // 이전 뒤(v14) 세이브를 다시 읽어도 같고, 골드는 다시 나오지 않는다
     expect(logic.migrate(JSON.parse(JSON.stringify(m)), 14)).toEqual(m)
@@ -2278,7 +2278,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(42)
+    expect(logic.version).toBe(43)
   })
 })
 
@@ -2384,6 +2384,46 @@ describe('냉장고 (logic.version 18)', () => {
     const m = migrateW({ ...logic.init(), fridge: saved }, 18)
     expect(m.fridge).toHaveLength(15)
     expect(m.fridge[0]).toEqual(f(10, { locked: true }))
+  })
+})
+
+
+describe('냉장고 늘리기 (logic.version 43)', () => {
+  const f = (sizeCm: number): Fish => ({ id: 960, origin: 'normal' as const, species: 'mackerel', sizeCm, perfect: false })
+  const buy = (tier: number, price: number) => ({ type: 'buyFridge', tier, price })
+  it('단계표: 15 → 25 → 35 → 50칸, 1단계는 무료 기본, 모르는 단계는 15칸', () => {
+    expect(FRIDGES.map((x) => [x.tier, x.size, x.price])).toEqual([[1, 15, 0], [2, 25, 3000], [3, 35, 12000], [4, 50, 40000]])
+    expect(fridgeSize(9)).toBe(FRIDGE_SIZE)
+    expect(logic.init().fridgeTier).toBe(1)
+  })
+  it('다음 단계를 사면 JWD를 내고 칸이 늘어 16번째를 넣을 수 있다', () => {
+    const full = Array.from({ length: 15 }, (_, i) => f(10 + i))
+    const r = ok(play(fresh({ gold: 3000, bag: [f(99)], fridge: full }), buy(2, 3000), ctx()))
+    expect(r.state).toMatchObject({ gold: 0, fridgeTier: 2 })
+    const s = ok(play(r.state, { type: 'store', index: 0, species: 'mackerel', sizeCm: 99 }, ctx())).state
+    expect(s.fridge).toHaveLength(16)
+    const full25 = Array.from({ length: 25 }, (_, i) => f(10 + i))
+    expect(err(play(fresh({ fridgeTier: 2, bag: [f(99)], fridge: full25 }), { type: 'store', index: 0, species: 'mackerel', sizeCm: 99 }, ctx()))).toBe('fridge_full')
+  })
+  it('거절: 단계 건너뛰기·마지막 단계 뒤·가격 다름·JWD 부족', () => {
+    expect(err(play(fresh({ gold: 10 ** 6 }), buy(3, 12000), ctx()))).toBe('bad_tier')
+    expect(err(play(fresh({ gold: 10 ** 6, fridgeTier: 4 }), buy(5, 0), ctx()))).toBe('bad_tier')
+    expect(err(play(fresh({ gold: 10 ** 6 }), buy(2, 2999), ctx()))).toBe('price_changed')
+    expect(err(play(fresh({ gold: 2999 }), buy(2, 3000), ctx()))).toBe('not_enough_gold')
+  })
+  it('투자액에 산 단계 가격이 더해진다', () => {
+    const base = logic.econInvest!(fresh())
+    expect(logic.econInvest!(fresh({ fridgeTier: 3 }))).toBe(base + 3000 + 12000)
+  })
+  it('migrate: v42 세이브는 1단계(15칸까지), 저장된 단계는 그 칸 수까지 살린다', () => {
+    const many = Array.from({ length: 30 }, (_, i) => f(10 + i))
+    const old = logic.migrate({ ...logic.init(), fridgeTier: undefined, fridge: many }, 42)
+    expect(old.fridgeTier).toBe(1)
+    expect(old.fridge).toHaveLength(15)
+    const m = migrateW({ ...logic.init(), fridgeTier: 3, fridge: many }, 43)
+    expect(m.fridgeTier).toBe(3)
+    expect(m.fridge).toHaveLength(30)
+    expect(migrateW({ ...logic.init(), fridgeTier: 7 }, 43).fridgeTier).toBe(1)
   })
 })
 
@@ -2813,7 +2853,7 @@ describe('광산 철광석 1개 (v38)', () => {
   it('v37 세이브는 그대로 옮겨진다', () => {
     const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
     expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
-    expect(logic.version).toBe(42)
+    expect(logic.version).toBe(43)
   })
 })
 
@@ -2821,6 +2861,6 @@ describe('마을 금고 후원 (v39)', () => {
   it('v38 세이브는 그대로 옮겨진다', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 38)).toEqual(raw)
-    expect(logic.version).toBe(42)
+    expect(logic.version).toBe(43)
   })
 })

@@ -71,8 +71,20 @@ export const AREAS: readonly AreaDef[] = [
   // 광산(광산 설계 2026-12-04): 화면 전용 지역이라 낚시 자리가 없고 서버 areas에도 넣지 않는다. 호수 층(10·20·30)의 낚시는 `cast`의 area `cave`로 보낸다
   { id: 'mine', name: '폐광', spots: [] },
 ]
-/** 마을회관 냉장고: 1인당 보관 칸(고정, 마을회관 설계 §5) */
+/** 마을회관 냉장고: 1인당 기본 보관 칸(마을회관 설계 §5). 늘리기는 FRIDGES(v43) */
 export const FRIDGE_SIZE = 15
+export type FridgeTier = 1 | 2 | 3 | 4
+/** 냉장고 늘리기(v43, 제안 게시판): 한 단계씩 JWD로 산다. 1단계는 기본 15칸. 지출은 투자액(invest.ts)에 든다 */
+export const FRIDGES: readonly { tier: FridgeTier; size: number; price: number }[] = [
+  { tier: 1, size: FRIDGE_SIZE, price: 0 },
+  { tier: 2, size: 25, price: 3000 },
+  { tier: 3, size: 35, price: 12000 },
+  { tier: 4, size: 50, price: 40000 },
+]
+/** 모르는 tier(옛 서버 응답 등)는 기본 15칸 */
+export function fridgeSize(tier: number): number {
+  return FRIDGES.find((f) => f.tier === tier)?.size ?? FRIDGE_SIZE
+}
 
 /** 낚시 자리가 있는 지역(물고기 목록·도전과제·경제 계산 대상). 마을회관처럼 자리가 빈 지역은 빠진다 */
 export const FISHING_AREAS: readonly AreaDef[] = AREAS.filter((a) => a.spots.length > 0)

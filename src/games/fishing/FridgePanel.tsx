@@ -1,5 +1,6 @@
 // 마을회관 1번 방 냉장고 창(마을회관 설계 §5): 가방 물고기를 넣고, 냉장고 물고기를 꺼낸다. 보관만 한다(팔기·버리기는 가방에서).
-import { bagSize, FRIDGE_SIZE, SPECIES, type BuffId } from './data.ts'
+// 냉장고 늘리기(v43): 다음 단계 칸 수와 가격을 보여 주고 JWD로 산다.
+import { bagSize, FRIDGES, fridgeSize, SPECIES, type BuffId } from './data.ts'
 import { sellPrice, type Fish, type View } from './logic.ts'
 import { spriteDataUrl } from './sprites.ts'
 
@@ -9,7 +10,7 @@ const known = (id: string) => SPECIES.some((s) => s.id === id)
 /** 판매 예상가(가방 상점 표시와 같은 sellPrice, 버프 포함). 모르는 어종이면 null(sellPrice는 모르는 id에 throw한다) */
 const fishPrice = (f: Fish, buffs: readonly BuffId[]): number | null => (known(f.species) ? sellPrice(f, buffs) : null)
 
-type Props = { view: View; busy: boolean; onStore(index: number): void; onTakeOut(index: number): void }
+type Props = { view: View; busy: boolean; onStore(index: number): void; onTakeOut(index: number): void; onUpgrade?(tier: number): void }
 
 function FishRow({ f, buffs, verb, disabled, onClick }: { f: Fish; buffs: readonly BuffId[]; verb: '넣기' | '꺼내기'; disabled: boolean; onClick(): void }) {
   const price = fishPrice(f, buffs)
@@ -32,17 +33,36 @@ function FishRow({ f, buffs, verb, disabled, onClick }: { f: Fish; buffs: readon
   )
 }
 
-export function FridgePanel({ view, busy, onStore, onTakeOut }: Props) {
+export function FridgePanel({ view, busy, onStore, onTakeOut, onUpgrade }: Props) {
   // 옛 서버 응답(v17 이하)에는 냉장고가 없다
   const fridge = view.fridge ?? []
   // 옛 서버 응답(buffs 없음)은 빈 목록
   const buffs = view.buffs ?? []
   const off = busy || view.pending !== null
-  const fridgeFull = fridge.length >= FRIDGE_SIZE
+  // 옛 서버 응답(v42 이하)에는 냉장고 단계가 없다: 기본 15칸
+  const tier = view.fridgeTier ?? 1
+  const size = fridgeSize(tier)
+  const fridgeFull = fridge.length >= size
+  const next = FRIDGES.find((f) => f.tier === tier + 1)
   const bagFull = view.bag.length >= bagSize(view.bagTier)
   return (
     <section className="fish-panel-body fish-fridge" aria-label="냉장고">
-      <h3 className="fish-panel-sub">{`냉장고 ${fridge.length}/${FRIDGE_SIZE}`}</h3>
+      <h3 className="fish-panel-sub">{`냉장고 ${fridge.length}/${size}`}</h3>
+      {onUpgrade && view.fridgeTier !== undefined && (next ? (
+        <div className="fish-fridge-up">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={busy || view.gold < next.price}
+            onClick={() => onUpgrade(next.tier)}
+          >
+            {`냉장고 늘리기 · ${next.size}칸 · ${next.price.toLocaleString('ko-KR')} JWD`}
+          </button>
+          {view.gold < next.price && <p className="fish-shop-note">JWD가 부족해요</p>}
+        </div>
+      ) : (
+        <p className="fish-shop-note">냉장고를 가장 크게 늘렸어요</p>
+      ))}
       {view.pending !== null && <p className="fish-shop-note">낚시를 마친 뒤에 쓸 수 있어요</p>}
       {fridgeFull && <p className="fish-shop-note">냉장고가 가득 찼어요</p>}
       {fridge.length === 0 ? (

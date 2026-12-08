@@ -60,4 +60,37 @@ describe('FridgePanel', () => {
     const b = screen.getByRole('button', { name: 'no-such-fish 30cm 넣기' })
     expect(b).not.toHaveTextContent('G')
   })
+  describe('냉장고 늘리기 (v43)', () => {
+    const up = (over: Partial<View>, busy = false) => {
+      const onUpgrade = vi.fn()
+      render(<FridgePanel view={makeView(over)} busy={busy} onStore={vi.fn()} onTakeOut={vi.fn()} onUpgrade={onUpgrade} />)
+      return onUpgrade
+    }
+    test('다음 단계 칸 수·가격을 보여 주고 누르면 그 단계로', () => {
+      const onUpgrade = up({ fridgeTier: 1, gold: 3000, fridge: [mk(50)] })
+      expect(screen.getByText('냉장고 1/15')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '냉장고 늘리기 · 25칸 · 3,000 JWD' }))
+      expect(onUpgrade).toHaveBeenCalledWith(2)
+    })
+    test('늘린 단계의 칸 수로 표시하고 가득 판정한다', () => {
+      up({ fridgeTier: 2, gold: 0, bag: [mk(30)], fridge: Array.from({ length: 15 }, (_, i) => mk(40 + i)) })
+      expect(screen.getByText('냉장고 15/25')).toBeInTheDocument()
+      expect(screen.queryByText('냉장고가 가득 찼어요')).toBeNull()
+      expect(screen.getByRole('button', { name: /^고등어 30cm 넣기/ })).toBeEnabled()
+    })
+    test('JWD가 모자라면 꺼지고 안내, 마지막 단계면 버튼 대신 안내', () => {
+      up({ fridgeTier: 2, gold: 11999 })
+      expect(screen.getByRole('button', { name: /냉장고 늘리기 · 35칸/ })).toBeDisabled()
+      expect(screen.getByText('JWD가 부족해요')).toBeInTheDocument()
+    })
+    test('마지막 단계', () => {
+      up({ fridgeTier: 4, gold: 10 ** 6 })
+      expect(screen.queryByRole('button', { name: /냉장고 늘리기/ })).toBeNull()
+      expect(screen.getByText('냉장고를 가장 크게 늘렸어요')).toBeInTheDocument()
+    })
+    test('옛 서버 응답(fridgeTier 없음)이면 늘리기 버튼을 숨긴다', () => {
+      up({ gold: 10 ** 6 })
+      expect(screen.queryByRole('button', { name: /냉장고 늘리기/ })).toBeNull()
+    })
+  })
 })
