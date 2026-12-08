@@ -128,14 +128,14 @@ describe('weapons', () => {
     expect(sim.units[1][1].hp).toBe(100)
   })
 
-  test('머리에 맞으면 헤드샷 한 방', () => {
+  test('머리에 맞으면 헤드샷 50', () => {
     // 손 높이(발 위 30)에서 쏘아 300u 앞 상대의 머리(발 위 32~44)를 맞힌다
     const sim = new TurnSim(flat, [[u(100)], [u(400)]], 0, 0)
     sim.fire({ walk: [], weapon: 'rifle', aim: [1000, -27] })
     const shot = sim.events.find((e) => e.t === 'shot')
     expect(shot && shot.t === 'shot' && shot.head).toBe(true)
     while (sim.phase === 'settle') sim.stepSettle()
-    expect(sim.units[1][0].hp).toBe(0)
+    expect(sim.units[1][0].hp).toBe(50)
     // 몸통은 35
     const body = replay(flat, [[u(100)], [u(400)]], 0, 0, { walk: [], weapon: 'rifle', aim: [1000, 20] })
     expect(body.units[1][0].hp).toBe(65)

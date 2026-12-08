@@ -30,8 +30,8 @@ export const GRENADE_RADIUS = 80
 const GRENADE_DMG_MAX = 50
 const GRENADE_DMG_MIN = 10
 export const RIFLE_DMG = 35
-/** 총알이 머리(발에서 HEAD_Y 위보다 높은 곳)에 맞으면 한 방 */
-export const RIFLE_HEAD_DMG = 100
+/** 총알이 머리(발에서 HEAD_Y 위보다 높은 곳)에 맞은 피해 */
+export const RIFLE_HEAD_DMG = 50
 export const HEAD_Y = 32
 export const KICK_DMG = 15
 export const KICK_REACH = 28
