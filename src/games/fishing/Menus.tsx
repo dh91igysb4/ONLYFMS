@@ -169,7 +169,8 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
   const equipped = view.equipped ?? []
   const full = equipped.length >= slots
   const toggle = (id: TackleId) => onEquip(equipped.includes(id) ? equipped.filter((x) => x !== id) : [...equipped, id])
-  const fishBody = (
+  // 도구·장비 탭: 옷장·찌·신화의 힘(물고기 탭에는 물고기만 둔다, 밸리 UI 2026-12-08)
+  const gearBody = (
     <>
       {onWardrobe && (
         <button type="button" className="btn btn-ghost btn-sm fish-wear-open" disabled={busy} onClick={onWardrobe}>
@@ -218,10 +219,14 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
         </div>
       )}
       <BuffList buffs={buffsOf(view)} />
-      <p className="muted">
-        {view.bag.length}/{bagSize(view.bagTier)}칸
+    </>
+  )
+  const fishBody = (
+    <>
+      <p className="fish-bag-count">
+        <span className="muted">{view.bag.length}/{bagSize(view.bagTier)}칸</span>
+        {!atShop && <span className="fish-shop-note">마을회관 상점에서 팔 수 있어요</span>}
       </p>
-      {!atShop && <p className="fish-shop-note">마을회관 상점에서 팔 수 있어요</p>}
       {(onBrag || onDiscard || onGrind || onDonate || onExtract) && view.bag.length > 0 && (
         <div className="fish-bag-modes" role="group" aria-label="물고기를 누르면">
           {BAG_MODES.filter((m) => m.mode === 'lock' || ({ brag: onBrag, grind: onGrind, extract: onExtract, donate: onDonate, discard: onDiscard }[m.mode as Exclude<BagMode, 'lock'>])).map((m) => (
@@ -340,6 +345,7 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
       {tab === 'tools' && (
         <>
           {held && tiers && onPickTool && <ToolBar held={held} tiers={tiers} locked={toolsLocked ?? false} onPick={onPickTool} />}
+          {gearBody}
           {econ}
         </>
       )}
@@ -351,7 +357,7 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
   )
 }
 
-const BAG_TABS: readonly (readonly [BagTab, string])[] = [['tools', '도구'], ['fish', '물고기'], ['mats', '재료'], ['produce', '농산물'], ['gems', '보석']]
+const BAG_TABS: readonly (readonly [BagTab, string])[] = [['fish', '물고기'], ['tools', '도구·장비'], ['mats', '재료'], ['produce', '농산물'], ['gems', '보석']]
 const jwdText = (n: number) => `${n.toLocaleString('ko-KR')} JWD`
 
 /** 재료 탭: 어분과 섬 재료 다섯 가지(0개도 보인다). 섬이 없으면 안내 */

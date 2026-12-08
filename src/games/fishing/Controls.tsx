@@ -8,8 +8,9 @@ import { joystickVector, type MoveInput } from './walk.ts'
 const STICK_RADIUS = 36
 const STOP: MoveInput = { x: 0, y: 0 }
 
-export type ActionLabel = '낚시' | '상점' | '살펴보기' | '배 타기' | '순간이동' | '구멍 뚫기' | '옷 가게' | '노트북' | '엘리베이터' | '보기' | '냉장고' | '쓰레기통' | '베기' | '캐기' | '작업대' | '놓기' | '치우기' | '전시관' | '밭' | '창고' | '공사' | '우리' | '설비' | '들어가기' | '올라가기' | '내려가기'
-export type ActionState = { label: ActionLabel; enabled: true } | { label: '낚시'; enabled: false }
+export type ActionLabel = '낚시' | '상점' | '살펴보기' | '배 타기' | '순간이동' | '구멍 뚫기' | '옷 가게' | '노트북' | '엘리베이터' | '보기' | '냉장고' | '쓰레기통' | '베기' | '캐기' | '작업대' | '놓기' | '치우기' | '전시관' | '밭' | '창고' | '공사' | '우리' | '설비' | '들어가기' | '올라가기' | '내려가기' | '파기'
+/** 할 일이 없으면 든 도구의 일(낚시·베기·캐기·파기)을 흐리게 보인다 */
+export type ActionState = { label: ActionLabel; enabled: true } | { label: '낚시' | '베기' | '캐기' | '파기'; enabled: false }
 
 type Props = {
   /** 조이스틱 입력(길이 ≤ 1). 놓으면 {0,0} */

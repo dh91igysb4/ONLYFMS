@@ -6,6 +6,9 @@ export type PaletteId = (typeof PALETTE_IDS)[number];
 export const SKIN_IDS = ['fm23', 'fm24', 'fm27'] as const satisfies readonly PaletteId[];
 export type SkinId = (typeof SKIN_IDS)[number];
 
+/** 저장값이 없거나 모르는 값일 때 쓰는 팔레트(설계 2026-12-08-fm24-default). DB `profiles.palette` 기본값·theme.css `:root`와 같다 */
+export const DEFAULT_PALETTE: PaletteId = 'fm24';
+
 export const APPEARANCES = ['dark', 'light', 'system'] as const;
 export type Appearance = (typeof APPEARANCES)[number];
 export type Mode = 'dark' | 'light';
@@ -159,5 +162,5 @@ export function isAppearance(x: unknown): x is Appearance {
 }
 
 export function resolveTokens(id: string, mode: Mode): Tokens {
-  return PALETTES[isPaletteId(id) ? id : 'classic'][mode];
+  return PALETTES[isPaletteId(id) ? id : DEFAULT_PALETTE][mode];
 }

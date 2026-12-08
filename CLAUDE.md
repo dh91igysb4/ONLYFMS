@@ -9,6 +9,7 @@
 - `src/app/` 라우팅·레이아웃·공통 스타일 토큰(`theme.css`)
 - `src/lib/supabase.ts` supabase 클라이언트
 - `src/platform/{auth,games,contests,duel,leaderboard,profile,admin,chat}/` 플랫폼 화면. 게임별 코드는 두지 않는다.
+- 앱 껍데기 `src/platform/layout/Layout.tsx`(설계 `docs/superpowers/specs/2026-12-08-fm24-default-design.md`): PC는 왼쪽 세로 메뉴 + 위 막대(지금 화면 이름), 폰은 위 막대 + 아래 탭 막대(앞 4개 + 「더보기」 판), 게임 화면(`html.game-screen`)은 아래 탭을 숨긴다. 색은 `theme.css` "앱 껍데기" 변수(`--side-bg` 등)로만 받는다. 기본 팔레트는 `fm24`(`palettes.ts` `DEFAULT_PALETTE` = `theme.css` `:root` = DB `profiles.palette` 기본값)
 - `src/platform/home/` 메인(`/`): 정사각형 밸리 미리보기(manifest `preview`가 있는 지속형 게임을 `getWorldPreview`로 찾는다) + 이름만 있는 바로가기 버튼(`shortcuts.ts`가 등록부로 목록을 만든다). 메인은 `world` 함수를 부르지 않는다. 설계 `docs/superpowers/specs/2026-11-24-home-valley-design.md`
 - `src/games/index.ts` 게임 등록부(Deno Edge Function이 import하므로 React 등 화면 코드를 import하지 않는다). `src/games/ui.ts` 화면 컴포넌트 등록(`getGameComponent`). `src/games/<game-id>/` 에 `manifest.ts`, `logic.ts`, `logic.test.ts`, `Game.tsx`
 - `src/test-fixtures/` 테스트 전용 게임(`test-guess`, 숫자 맞히기)과 등록부 래퍼. 운영 등록부에 넣지 않는다. 플랫폼 테스트는 `vi.mock`으로 `withTestGame`/`withTestGameUi`를 끼워 쓴다
@@ -158,7 +159,7 @@ FM 스킨(`fm23`·`fm24`·`fm27`, 설계 `docs/superpowers/specs/2026-11-29-fm-s
 - 플랫폼 코드에 게임별 분기 금지. 게임마다 다른 점은 manifest·등록부로 푼다.
 - 골드는 `_gold_move`로만 바꾼다. `wallets`·`gold_ledger`를 직접 update/insert하지 않는다(테스트 픽스처 제외).
 - 화면에 보이는 화폐 단위는 `JWD`다("1,234 JWD", "JWD가 부족해요"). 코드·DB·장부의 이름(gold, wallet)은 그대로 둔다.
-- 모든 화면 문구는 한국어, 모바일 우선. 색은 theme.css·src/app/palettes.ts 토큰만 쓴다 (후알야 카드 내부·킷 색, 양치 캔버스 내부 색, 볼 런·몰래 수능 3D 장면 내부 색, 레이싱 3D 장면 내부 색과 차 색 고르기 단추 색(`CAR_COLORS`), 네온 라이더 캔버스 내부 색, 낚시 캔버스 내부 색, Missing 11 유니폼 색(데이터 킷 hex, `src/games/missing-11/pitch.ts`의 GK 후보·등번호 색), 낚시 캔버스 위 게임 안 글상자(안내 줄·알림·잡은 결과·이름표·말풍선·터치 행동 버튼)의 `--px-*` 어두운 나무 상자 팔레트와 픽셀 글꼴 갈무리(`src/games/fishing/fonts/`, SIL OFL 1.1) 예외). 문구 예외는 네온 라이더 착지 감탄 문구(영어 소문자) 하나뿐이다.
+- 모든 화면 문구는 한국어, 모바일 우선. 색은 theme.css·src/app/palettes.ts 토큰만 쓴다 (후알야 카드 내부·킷 색, 양치 캔버스 내부 색, 볼 런·몰래 수능 3D 장면 내부 색, 레이싱 3D 장면 내부 색과 차 색 고르기 단추 색(`CAR_COLORS`), 네온 라이더 캔버스 내부 색, 낚시 캔버스 내부 색, Missing 11 유니폼 색(데이터 킷 hex, `src/games/missing-11/pitch.ts`의 GK 후보·등번호 색), 낚시 캔버스 위 게임 안 글상자(안내 줄·알림·잡은 결과·이름표·말풍선·터치 행동 버튼)와 게임 창(`.fish-panel`)·위 상태 줄·아래 메뉴 줄의 `--px-*` 어두운 나무 상자 팔레트(창·줄 안에서는 `fishing.css` "밸리 UI"가 토큰 이름을 `--px-*` 값으로 다시 묶는다)와 픽셀 글꼴 갈무리(`src/games/fishing/fonts/`, SIL OFL 1.1) 예외). 문구 예외는 네온 라이더 착지 감탄 문구(영어 소문자) 하나뿐이다.
 
 ## 비밀값 위치
 - Vercel: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (공개용 키)

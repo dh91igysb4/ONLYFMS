@@ -301,3 +301,26 @@ test('밸리 버튼: 미리보기가 있는 지속형 게임으로 가는 짧은
   expect(btn.textContent).toContain('밸리')
   expect(btn.getAttribute('href')).toBe('/world/fishing')
 })
+
+test('폰 아래 탭의 「더보기」는 나머지 메뉴 판을 열고 닫고, 그 메뉴 화면이면 고른 상태다', () => {
+  mount() // /leaderboard는 더보기 쪽 메뉴
+  const more = screen.getByRole('button', { name: '더보기' })
+  expect(more.className).toContain('active')
+  expect(more.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(more)
+  expect(more.getAttribute('aria-expanded')).toBe('true')
+  expect(screen.getByRole('navigation', { name: '주 메뉴' }).className).toContain('is-more-open')
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(more.getAttribute('aria-expanded')).toBe('false')
+  fireEvent.click(more)
+  fireEvent.click(screen.getByRole('link', { name: '제안' }))
+  expect(more.getAttribute('aria-expanded')).toBe('false')
+})
+
+test('로고는 홈으로 가는 링크', () => {
+  const { container } = mount()
+  const logo = container.querySelector('a.app-brand')
+  expect(logo?.getAttribute('href')).toBe('/')
+  fireEvent.click(logo!)
+  expect(where()).toBe('/')
+})
