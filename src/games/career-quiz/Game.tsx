@@ -56,6 +56,12 @@ const DEBOUNCE_MS = 120
 const SUGGEST_MAX = 12
 const FETCH_MAX = 16
 
+/** 마우스 같은 정밀 포인터 기기인가. 폰(거친 포인터)에서 입력칸에 바로 포커스하면 키보드가 저절로 떠서 가린다 */
+function finePointer(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia('(pointer: fine)').matches
+}
+
 function Search({ guessed, n, busy, onPick }: {
   guessed: ReadonlySet<string>
   n: number
@@ -69,6 +75,12 @@ function Search({ guessed, n, busy, onPick }: {
   const [sel, setSel] = useState(0)
   const listId = useId()
   const seq = useRef(0)
+  const input = useRef<HTMLInputElement>(null)
+
+  // 새 판(스페이스로 "한 판 더" 포함)이 열리면 마우스 없이 바로 이름을 칠 수 있게 입력칸에 커서를 둔다
+  useEffect(() => {
+    if (finePointer()) input.current?.focus()
+  }, [])
 
   useEffect(() => {
     const my = ++seq.current
@@ -100,6 +112,7 @@ function Search({ guessed, n, busy, onPick }: {
   return (
     <div className="cq-search">
       <input
+        ref={input}
         type="text"
         role="combobox"
         aria-label="선수 이름 (영문·한글로 검색)"

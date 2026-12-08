@@ -113,4 +113,30 @@ describe('career-quiz Game', () => {
     expect(within(screen.getByRole('list', { name: '정답 선수의 경력' })).getByText('Paris Saint-Germain FC')).toBeInTheDocument()
     expect(screen.queryByRole('combobox')).toBeNull()
   })
+  describe('새 판 입력칸 자동 포커스', () => {
+    function pointer(fine: boolean) {
+      vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: fine)' ? fine : false, media: q, addEventListener() {}, removeEventListener() {} }))
+    }
+    afterEach(() => vi.unstubAllGlobals())
+
+    test('마우스(정밀 포인터)에서는 새 판이 열리면 입력칸에 커서가 간다', () => {
+      pointer(true)
+      render(<Game {...props({})} />)
+      expect(screen.getByRole('combobox')).toHaveFocus()
+    })
+
+    test('끝난 판에서 다음 판으로 넘어가도 입력칸에 커서가 간다', () => {
+      pointer(true)
+      const { rerender } = render(<Game {...props({ finished: true, score: 0 })} />)
+      expect(screen.queryByRole('combobox')).toBeNull()
+      rerender(<Game {...props({})} />)
+      expect(screen.getByRole('combobox')).toHaveFocus()
+    })
+
+    test('폰(거친 포인터)에서는 키보드가 뜨지 않게 포커스하지 않는다', () => {
+      pointer(false)
+      render(<Game {...props({})} />)
+      expect(screen.getByRole('combobox')).not.toHaveFocus()
+    })
+  })
 })
