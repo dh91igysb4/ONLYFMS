@@ -2669,7 +2669,7 @@ const BOAT = sprite(BOAT_PALETTE, [
 // 순간이동기(teleporter, 32×48): 둥근 돌 받침 위에 선 흰·붉은 줄무늬 등대 신호기. 철제 등롱과 회랑, 붉은 지붕과 금빛 꼭지.
 // 아래 32줄이 구조물 2×2 칸, 위 16줄은 한 칸 위로 솟는다. 꺼진 상태는 유리가 어둡고,
 // 켜지면 teleporter-glow-0/1(32×16, 위 16줄에 겹침)이 등롱에 불을 밝히고 빛살이 번갈아 뻗는다.
-// 내 섬 텐트(내 섬 설계 §5.2): 48×40, 건물 3×2칸 왼쪽 아래에 맞춰 그린다. 가운데 열린 문이 문 칸(D) 위에 온다
+// 내 섬 텐트(내 섬 설계 §5.2): 48×40, SPRITES.tent는 둘레를 채워 건물 5×3칸(v46)에 맞춘다. 가운데 열린 문이 문 칸(D) 위에 온다
 const TENT_PALETTE: Record<string, string> = {
   o: '#5a3a22', // 테두리
   c: '#d9b77a', // 햇빛 받는 천
@@ -5913,7 +5913,9 @@ export const SPRITES: Record<string, Sprite> = {
   'tile-fence-v': TILE_FENCE_V,
   'tile-tree': TILE_TREE,
   'hall-exterior': HALL_EXTERIOR,
-  tent: TENT,
+  // 내 섬 건물 칸은 5×3칸(80×48픽셀)이라 48×40 텐트를 아래 가운데에 둔다. 둘레는 보이지 않지만 막는 픽셀(x)이라 집터 안에는 들어가지 못한다
+  // (건물 칸은 걷는 칸이 아니어서 그 안에 서면 안 된다. 텐트 삼각형 바깥 '.'은 옛 3×2칸 때처럼 걸을 수 있다)
+  tent: sprite({ ...TENT_PALETTE, x: '#00000000' }, [...Array<string>(8).fill('x'.repeat(80)), ...TENT.rows.map((r) => `${'x'.repeat(16)}${r}${'x'.repeat(16)}`)]),
   workbench: WORKBENCH,
   'node-stump': NODE_STUMP,
   'node-stone': NODE_STONE,

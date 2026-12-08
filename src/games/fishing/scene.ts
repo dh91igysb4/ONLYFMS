@@ -1776,6 +1776,16 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
     if (!rectInView({ tx: p.tx, ty: p.ty + h - up, w, h: up }, tx0, ty0, tx1, ty1)) continue
     tall.push({ key: bottom, draw: () => drawSprite(ctx, p.sprite, p.tx * TILE + Math.floor((w * TILE - sp.w) / 2), bottom - sp.h, 1) })
   }
+  // 건물 외관은 땅과 함께 미리 그려 두지만 지붕이 사각형 위로 솟으므로, 건물 뒤(위쪽)에 선 캐릭터는 지붕에 가려지게 한 번 더 그린다
+  const bd = s.map.building
+  const bart = bd ? SPRITES[s.map.buildingSprite] : undefined
+  if (bd && bart) {
+    const up = Math.ceil(bart.h / TILE)
+    const bottom = (bd.ty + bd.h) * TILE
+    if (rectInView({ tx: bd.tx, ty: bd.ty + bd.h - up, w: bd.w, h: up }, tx0, ty0, tx1, ty1)) {
+      tall.push({ key: bottom, draw: () => drawSprite(ctx, s.map.buildingSprite, bd.tx * TILE, bottom - bart.h, 1) })
+    }
+  }
   const tp = s.map.teleporter
   // 탑 끝이 한 칸 위로 솟으므로 그 줄까지 화면에 걸치면 그린다. 기준선은 구조물 칸 아래 끝(캐릭터는 그 칸에 설 수 없다)
   if (tp && rectInView({ ...tp.tiles, ty: tp.tiles.ty - 1, h: tp.tiles.h + 1 }, tx0, ty0, tx1, ty1)) {

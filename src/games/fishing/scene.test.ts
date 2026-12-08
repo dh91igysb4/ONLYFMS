@@ -252,7 +252,7 @@ describe('drawWorld without an offscreen canvas (direct drawing)', () => {
     expect(names(777)).toEqual(a)
   })
 
-  test('the hall exterior is drawn once, bottom-aligned on its building rect, and vertical fence runs use tile-fence-v', () => {
+  test('the hall exterior is drawn bottom-aligned on its building rect (ground pass + depth pass over people behind it), and vertical fence runs use tile-fence-v', () => {
     const size = { w: 320, h: 480 }
     const p = player(SPAWN.pos)
     const s = scene('idle', p, size)
@@ -260,7 +260,8 @@ describe('drawWorld without an offscreen canvas (direct drawing)', () => {
     drawWorld(asCtx(ctx), s, size)
     expect(ctx.sprites.some((c) => c.name === 'shop')).toBe(false)
     const halls = ctx.sprites.filter((c) => c.name === 'hall-exterior')
-    expect(halls).toHaveLength(1)
+    expect(halls).toHaveLength(2)
+    expect([halls[1].x, halls[1].y]).toEqual([halls[0].x, halls[0].y])
     expect([halls[0].x, halls[0].y]).toEqual([7 * 16 - s.camera.x, 8 * 16 - SPRITES['hall-exterior'].h - s.camera.y])
     // 맵 (3, 10)은 위아래에만 울타리가 있다
     const v = ctx.sprites.find((c) => c.name === 'tile-fence-v' && c.x === 3 * 16 - s.camera.x && c.y === 10 * 16 - s.camera.y)

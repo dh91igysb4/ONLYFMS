@@ -31,6 +31,12 @@ for (const layout of ['crescent', 'twin'] as const) {
     const map = isleMap(layout, c)
     cases.push({ name: `isle-${layout}-${c}`, map, extra: [isleArrival(layout), ...map.docks.map((d) => d.front), ...map.fixtures.map((f) => f.front)] })
   }
+  // 집 1~4단계(v46 5×3칸): 집터 안 빈 곳에 서지 못하고, 문 앞·작업대 앞에는 선다
+  for (let h = 1; h <= HOUSE_MAX; h++) {
+    const map = isleMap(layout, 0, h)
+    const b = map.building!
+    cases.push({ name: `isle-${layout}-house${h}`, map, extra: [isleArrival(layout), { tx: b.doorTx, ty: b.ty + b.h }, ...map.fixtures.map((f) => f.front)] })
+  }
   for (let h = 1; h <= HOUSE_MAX; h++) {
     const map = homeMap(layout, h)
     if (map) cases.push({ name: `home-${layout}-${h}`, map, extra: [homeArrival(h)] })

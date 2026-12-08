@@ -1427,7 +1427,8 @@ export const logic: WorldLogic<State, Action, View> = {
   // 43: 판매 마릿수 감쇠 첫 구간 150 → 200마리(SELL_DECAY 200·350·500). 세이브 형식 변화 없음
   // 44: 폐광 층 입장(mineEnter, 입구·엘리베이터)에 체력 1(ENTER_ENERGY). 사다리·구멍·이어 하기·나가기는 공짜. 세이브 형식 변화 없음
   // 45: 여러 칸 가구·꾸미기(침대 1×2·탁자 2×1·벤치 2×1·분수 2×2, home FURN_SPAN·deco DECO_SPAN). 놓기·치우기는 덮은 칸 어디서나, migrate는 옛 1칸 자리를 덮는 첫 놓을 자리로 옮기고 안 되면 보관함으로
-  version: 45,
+  // 46: 내 섬 집 칸을 3×2에서 5×3으로 키움(문 18×28픽셀, 작업대 한 칸 오른쪽). 새 집 칸에 놓였던 꾸미기는 migrate(replayDeco)가 보관함으로
+  version: 46,
   wallet: true,
   init,
   migrate,

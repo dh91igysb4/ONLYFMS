@@ -24,9 +24,9 @@ export const ISLE_CRESCENT_ROWS: readonly string[] = [
   '~~~~~~~~.o..TTToTTTToo,..~~~~~~~~~~~~~~~~~~~~~~~',
   '~~~~~~~~.o....TToTTTTo,,.~~~~~~~~~~~~~~~~~~~~~~~',
   '~~~~~~~~.,..oTTToTooT,,f..~~~~~~~~~~~~~~~~~~~~~~',
-  '~~~~~~~~.,,.ToTTTTT,,,,,,..~~~~~~~~~~~~~~~~~~~~~',
-  '~~~~~~~~.,,..ToTTTT,BBB,,,..~~~~~~~~~~~~~~~~~~~~',
-  '~~~~~~~~...,,,,T,,,,BDBjf,,...~~~~~~~..~~~~~~~~~',
+  '~~~~~~~~.,,.ToTTTTTBBBBB,..~~~~~~~~~~~~~~~~~~~~~',
+  '~~~~~~~~.,,..ToTTTTBBBBB,,..~~~~~~~~~~~~~~~~~~~~',
+  '~~~~~~~~...,,,,T,,,BBDBBjf,...~~~~~~~..~~~~~~~~~',
   '~~~~~~~~~.,,,,,,,,,,,=,,,,,,T.........~~~~~~~~~~',
   '~~~~~~~~~..,,,,,,,,,,=,,,,,TT..TT.T...~~~~~~~~~~',
   '~~~~~~~~~~...,,,,,,,,=,,,,,TooTTT....~~~~~~~~~~~',
@@ -49,7 +49,7 @@ export const ISLE_CRESCENT_OPTS: MapOpts = {
   docks: [{ front: { tx: 24, ty: 33, facing: 'down' }, target: 'village', entry: { tx: 42, ty: 28, facing: 'up' }, boat: { tx: 24, ty: 34 } }],
   fixtures: [{ front: { tx: 21, ty: 21, facing: 'up' }, act: { kind: 'notice', text: '텐트 안은 아직 들어갈 수 없어요' } },
     // 작업대(B단계): 텐트 오른쪽 옆 칸(j). 아래 칸에서 위를 보면 연다
-    { front: { tx: 23, ty: 21, facing: 'up' }, act: { kind: 'workbench' } }],
+    { front: { tx: 24, ty: 21, facing: 'up' }, act: { kind: 'workbench' } }],
   onWorldMap: false,
   buildingSprite: 'tent',
 }
