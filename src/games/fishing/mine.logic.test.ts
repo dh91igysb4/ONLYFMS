@@ -1,4 +1,5 @@
-// 광산 행동(광산 설계 2026-12-04, 계획 작업 3). 운영 플래그는 꺼져 있으므로 research.ts의 mineOn을 바꿔 끼워(h.on) 켠 경로와 꺼진 경로를 본다.
+// 폐광 탐험 행동의 logic 연결(탐험 개편 설계 2026-12-08-mine-explore-design.md, v42). research.ts의 mineOn을 바꿔 끼워(h.on) 켠 경로와 꺼진 경로를 본다.
+// 규칙 세부는 mine/actions.test.ts.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({ on: true }))
 vi.mock('./research.ts', async (orig) => {
@@ -7,14 +8,13 @@ vi.mock('./research.ts', async (orig) => {
 })
 import { DEFAULT_AREAS } from './data.ts'
 import { econInvest } from './invest.ts'
-import { logic, newIsle, type State } from './logic.ts'
-import type { Mats } from './isleEcon.ts'
-import { floorRocks } from './mine/floors.ts'
-import { migrateMine, newMine, type MineState } from './mine/state.ts'
-import type { GemId } from './mine/data.ts'
-import { descendAction, ladderDown } from './mine/nav.ts'
+import { logic, newIsle, type State, type View } from './logic.ts'
+import { MAT_CAP, type Mats } from './isleEcon.ts'
+import { BOMB_COST, BOMB_DAILY, ENERGY_DAY, type GemId } from './mine/data.ts'
+import { ENERGY_UNSET_AT, type MineView } from './mine/actions.ts'
+import { newMine, type MineFloor, type MineObj } from './mine/state.ts'
 
-const NOW = Date.UTC(2026, 11, 4, 3, 0, 0)
+const NOW = Date.UTC(2026, 11, 8, 3, 0, 0)
 type Opt = { now?: number; rng?: () => number; gold?: number }
 const mats = (m: Partial<Mats> = {}): Mats => ({ wood: 0, stone: 0, iron: 0, crystal: 0, goldOre: 0, ...m })
 const save = (o: { isle?: null; areas?: State['areas']; mats?: Partial<Mats> } = {}): State => {
@@ -22,159 +22,266 @@ const save = (o: { isle?: null; areas?: State['areas']; mats?: Partial<Mats> } =
   const isle = 'isle' in o && o.isle === null ? null : { ...newIsle('crescent'), mats: mats(o.mats) }
   return { ...base, isle, areas: o.areas ?? [...DEFAULT_AREAS] }
 }
-const mined = (o: { deepest: number; pick: number; mats?: Partial<Mats>; gems?: Partial<Record<GemId, number>> }): State => {
+const ROWS = ['WWWWWWW', 'W_____W', 'W_____W', 'W_____W', 'W_____W', 'W_____W', 'WWWWWWW']
+const room = (objs: MineObj[], over: Partial<MineFloor> = {}): MineFloor => ({
+  floor: 3, tpl: 0, rows: ROWS, up: { tx: 1, ty: 1, facing: 'up' }, lift: null, objs, hidden: null, exit: null, ...over,
+})
+const FILL: MineObj[] = [[1, 5, 'rock', 1], [2, 5, 'rock', 1], [3, 5, 'rock', 1], [4, 5, 'rock', 1], [5, 5, 'rock', 1]]
+const mined = (o: { deepest?: number; pick?: number; mats?: Partial<Mats>; gems?: Partial<Record<GemId, number>>; here?: MineFloor | null; bombs?: number; energy?: number }): State => {
   const s = save({ areas: [...DEFAULT_AREAS, 'cave'], mats: o.mats })
-  return { ...s, isle: { ...s.isle!, tools: { axe: 1, pick: o.pick, shovel: 1 } }, mine: { ...newMine(), deepest: o.deepest, gems: o.gems ?? {} } }
+  return {
+    ...s,
+    isle: { ...s.isle!, tools: { axe: 1, pick: o.pick ?? 1, shovel: 1 } },
+    mine: { ...newMine(NOW), deepest: o.deepest ?? 1, gems: o.gems ?? {}, here: o.here ?? null, bombs: o.bombs ?? 0, energy: { v: o.energy ?? ENERGY_DAY, at: NOW } },
+  }
 }
 const withPending = (s: State): State => ({ ...s, pending: { area: 'village' } as never })
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const apply = (s: State, a: any, o: Opt = {}): any => logic.apply(s, a, { now: o.now ?? NOW, rng: o.rng ?? (() => 0.5), gold: o.gold ?? 0 })
+const view = (s: State, now = NOW): View => logic.view(s, { now, rng: () => 0.5, gold: 0 } as never)
+const mv = (s: State, now = NOW): MineView => view(s, now).mine!
+/** 시드 난수(mulberry32) */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
 
 beforeEach(() => {
   h.on = true
 })
 
-describe('광산 행동', () => {
-  it('보수: 나무 20을 쓰고 1층이 열린다. 두 번은 안 된다', () => {
+describe('폐광 탐험 행동(v42)', () => {
+  it('logic.version 42', () => {
+    expect(logic.version).toBe(42)
+  })
+  it('보수: 나무 20을 쓰고 체력 하루치로 연다. 두 번은 안 된다', () => {
     const s = save({ areas: [...DEFAULT_AREAS, 'cave'], mats: { wood: 20 } })
     const r = apply(s, { type: 'mineRepair' })
     expect(r.state.isle.mats.wood).toBe(0)
-    expect(r.state.mine).toEqual(newMine())
+    expect(r.state.mine).toEqual(newMine(NOW))
     expect(apply(r.state, { type: 'mineRepair' })).toEqual({ error: 'already_repaired' })
     expect(apply(save({ areas: [...DEFAULT_AREAS], mats: { wood: 20 } }), { type: 'mineRepair' })).toEqual({ error: 'need_cave' })
     expect(apply(save({ areas: [...DEFAULT_AREAS, 'cave'], mats: { wood: 19 } }), { type: 'mineRepair' })).toEqual({ error: 'not_enough_wood' })
   })
-  it('내려가기: deepest를 한 층씩, 곡괭이 단계가 모자라면 막힌다', () => {
-    const s = mined({ deepest: 5, pick: 1 })
-    expect(apply(s, { type: 'mineDescend', floor: 4 }).state.mine.deepest).toBe(5)
-    expect(apply(s, { type: 'mineDescend', floor: 5 })).toEqual({ error: 'need_pick' })
-    expect(apply(mined({ deepest: 5, pick: 2 }), { type: 'mineDescend', floor: 5 }).state.mine.deepest).toBe(6)
-    expect(apply(mined({ deepest: 10, pick: 2 }), { type: 'mineDescend', floor: 10 })).toEqual({ error: 'need_pick' })
-    expect(apply(s, { type: 'mineDescend', floor: 6 })).toEqual({ error: 'bad_floor' })
-    expect(apply(mined({ deepest: 15, pick: 3 }), { type: 'mineDescend', floor: 15 })).toEqual({ error: 'bad_floor' })
-    expect(apply(s, { type: 'mineDescend', floor: 4 }).result).toEqual({ deepest: 5 })
+  it('mineEnter 1: view에 층이 있고 숨은 칸은 드러나지 않는다', () => {
+    const r = apply(mined({}), { type: 'mineEnter', floor: 1 }, { rng: mulberry32(7) })
+    expect(r.result).toEqual({ floor: 1 })
+    const here = r.state.mine.here as MineFloor
+    expect(here.hidden).not.toBeNull()
+    const v = mv(r.state)
+    expect(v.here).not.toBeNull()
+    expect(Object.keys(v.here!).sort()).toEqual(['exit', 'floor', 'lift', 'objs', 'rows', 'up'])
+    expect(JSON.stringify(v)).not.toContain('hidden')
+    expect(JSON.stringify(v)).not.toContain('tpl')
+    // 숨은 칸 물체도 다른 물체와 같은 모양([x, y, 종류, 내구도])
+    const [hx, hy] = here.hidden!
+    const o = v.here!.objs.find((x) => x[0] === hx && x[1] === hy)!
+    expect(o).toHaveLength(4)
+    expect(v.here!.exit).toBeNull()
+    expect(v).toMatchObject({ deepest: 1, bombs: 0, energy: ENERGY_DAY, energyDay: ENERGY_DAY, energyMax: ENERGY_DAY * 3 })
   })
-  it('화면이 만든 내려가기 행동을 그대로 넣으면 받아들여지고 deepest가 한 층 늘어난다', () => {
-    const s = mined({ deepest: 1, pick: 1 })
-    const r = ladderDown(1, s.mine!, 1)
-    if ('blocked' in r || !r.descend) throw new Error('descend expected')
-    const out = apply(s, descendAction(r))
-    expect(out.error).toBeUndefined()
-    expect(out.state.mine.deepest).toBe(2)
-    // 한 번 더: 2층 사다리에서 3층으로
-    const r2 = ladderDown(2, out.state.mine, 1)
-    if ('blocked' in r2 || !r2.descend) throw new Error('descend expected')
-    expect(apply(out.state, descendAction(r2)).state.mine.deepest).toBe(3)
+  it('mineEnter: 엘리베이터 층만, 곡괭이 구간, 언제나 새 층', () => {
+    expect(apply(mined({ deepest: 1 }), { type: 'mineEnter', floor: 5 })).toEqual({ error: 'bad_floor' })
+    expect(apply(mined({ deepest: 15, pick: 1 }), { type: 'mineEnter', floor: 15 })).toEqual({ error: 'need_pick' })
+    const s = mined({ deepest: 15, pick: 2, here: room([[3, 3, 'rock', 1]]) })
+    const r = apply(s, { type: 'mineEnter', floor: 10 }, { rng: mulberry32(3) })
+    expect(r.state.mine.here.floor).toBe(10)
+    expect(r.state.mine.deepest).toBe(15)
   })
-  it('캐기: 철광석 바위는 곡괭이 단계와 상관없이 1개, 같은 날 두 번은 안 된다 (2026-12-05 결정)', () => {
-    const rock = floorRocks(3).find((r) => r.kind === 'iron')!
-    const s = mined({ deepest: 3, pick: 2 })
-    const r = apply(s, { type: 'mineDig', floor: 3, id: rock.id })
-    expect(r.result).toEqual({ mat: 'iron', n: 1 })
-    expect(r.state.isle.mats.iron).toBe(1)
-    expect(apply(r.state, { type: 'mineDig', floor: 3, id: rock.id })).toEqual({ error: 'gathered' })
-  })
-  it('캐기: 돌바위는 곡괭이 단계와 상관없이 1개, 폐광에서는 나무가 나오지 않는다', () => {
-    const rock = floorRocks(3).find((r) => r.kind === 'rock')!
-    const r = apply(mined({ deepest: 3, pick: 4 }), { type: 'mineDig', floor: 3, id: rock.id })
-    expect(r.result).toEqual({ mat: 'stone', n: 1 })
+  it('mineHit: 돌바위는 곡괭이 1로 한 번, 체력 −1, 물체 사라짐', () => {
+    const s = mined({ here: room([[3, 3, 'rock', 1], ...FILL]) })
+    const r = apply(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { rng: () => 0.4 })
+    expect(r.result).toMatchObject({ broke: true, hp: 0, got: [{ mat: 'stone', n: 1 }], exit: null })
     expect(r.state.isle.mats.stone).toBe(1)
-    let s = mined({ deepest: 1, pick: 1 })
-    for (const x of floorRocks(1)) s = apply(s, { type: 'mineDig', floor: 1, id: x.id }).state
-    expect(s.isle!.mats.wood).toBe(0)
+    expect(r.state.mine.here.objs.some((o: MineObj) => o[0] === 3 && o[1] === 3)).toBe(false)
+    expect(mv(r.state).energy).toBe(ENERGY_DAY - 1)
   })
-  it('KST 날짜가 바뀌면 어제 캔 바위를 다시 캔다', () => {
-    const rock = floorRocks(1)[0]
-    const day1 = Date.parse('2026-12-08T23:59:00+09:00')
-    const day2 = Date.parse('2026-12-09T00:01:00+09:00')
-    const r1 = apply(mined({ deepest: 1, pick: 1 }), { type: 'mineDig', floor: 1, id: rock.id }, { now: day1 })
-    const r2 = apply(r1.state, { type: 'mineDig', floor: 1, id: rock.id }, { now: day2 })
-    expect('error' in r2).toBe(false)
-    expect(r2.state.mine.gathered).toEqual({ day: '2026-12-09', ids: [rock.id] })
+  it('mineHit: 철(hp 2)은 곡괭이 1로 두 번, 곡괭이 2로 한 번', () => {
+    const s = mined({ here: room([[3, 3, 'iron', 2], ...FILL]) })
+    // rng 0.5: 철광석 확률(1구간 YIELDS)에 들고 무작위 출구는 안 나온다
+    const hitIt = (st: State) => apply(st, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 2, ty: 3 } }, { rng: () => 0.5 })
+    const a = hitIt(s)
+    expect(a.result).toMatchObject({ broke: false, hp: 1 })
+    const b = hitIt(a.state)
+    expect(b.result).toMatchObject({ broke: true, got: [{ mat: 'iron', n: 1 }] })
+    expect(mv(b.state).energy).toBe(ENERGY_DAY - 2)
+    const c = hitIt({ ...s, isle: { ...s.isle!, tools: { ...s.isle!.tools, pick: 2 } } })
+    expect(c.result).toMatchObject({ broke: true })
   })
-  it('보석 바위는 보석 1개, 종류는 서버 난수', () => {
-    const gem = floorRocks(3).find((r) => r.kind === 'gem')!
-    const r = apply(mined({ deepest: 3, pick: 1 }), { type: 'mineDig', floor: 3, id: gem.id }, { rng: () => 0 })
-    expect(r.result).toEqual({ gem: 'amethyst' })
-    expect(r.state.mine.gems).toEqual({ amethyst: 1 })
+  it('잡초는 체력 0에서도 깨진다. 체력 0이면 돌바위는 no_energy', () => {
+    const s = mined({ energy: 0, here: room([[3, 3, 'weed', 1], [4, 4, 'rock', 1], ...FILL]) })
+    const r = apply(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } })
+    expect(r.result).toMatchObject({ broke: true, got: [] })
+    expect(apply(s, { type: 'mineHit', tx: 4, ty: 4, at: { tx: 4, ty: 3 } })).toEqual({ error: 'no_energy' })
   })
-  it('가득 차면 캐지 못하고 바위도 남는다', () => {
-    const rock = floorRocks(1).find((r) => r.kind === 'rock')!
-    const s = mined({ deepest: 1, pick: 1, mats: { stone: 999 } })
-    expect(apply(s, { type: 'mineDig', floor: 1, id: rock.id })).toEqual({ error: 'mats_full' })
-    const gem = floorRocks(3).find((r) => r.kind === 'gem')!
-    const g = mined({ deepest: 3, pick: 1, gems: { amethyst: 999 } })
-    expect(apply(g, { type: 'mineDig', floor: 3, id: gem.id }, { rng: () => 0 })).toEqual({ error: 'gems_full' })
-    // 거절된 바위는 캔 것으로 남지 않는다: 자리를 비우면 같은 날 같은 바위를 다시 캘 수 있다
-    const freed = apply({ ...s, isle: { ...s.isle!, mats: mats({ stone: 0 }) } }, { type: 'mineDig', floor: 1, id: rock.id })
-    expect('error' in freed).toBe(false)
-    const gFreed = apply({ ...g, mine: { ...g.mine!, gems: { amethyst: 998 } } }, { type: 'mineDig', floor: 3, id: gem.id }, { rng: () => 0 })
-    expect(gFreed.result).toEqual({ gem: 'amethyst' })
+  it('자리: 대각·두 칸 떨어짐·물체 칸은 bad_spot, 빈 대상은 bad_rock, 층 없음은 no_floor', () => {
+    const s = mined({ here: room([[3, 3, 'rock', 1], [4, 3, 'rock', 1], ...FILL]) })
+    for (const at of [{ tx: 2, ty: 2 }, { tx: 3, ty: 1 }, { tx: 4, ty: 3 }]) expect(apply(s, { type: 'mineHit', tx: 3, ty: 3, at })).toEqual({ error: 'bad_spot' })
+    expect(apply(s, { type: 'mineHit', tx: 2, ty: 2, at: { tx: 2, ty: 3 } })).toEqual({ error: 'bad_rock' })
+    expect(apply(mined({}), { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } })).toEqual({ error: 'no_floor' })
   })
-  it('보석: 그 층에서 나올 종류 중 하나라도 가득이면 뽑기 전에 거절(난수와 무관)', () => {
-    const floor = 9
-    const id = floorRocks(floor).find((r) => r.kind === 'gem')!.id
-    const s = mined({ deepest: floor, pick: 2, gems: { ruby: 999 } })
-    for (const v of [0, 0.5, 0.99]) expect(apply(s, { type: 'mineDig', floor, id }, { rng: () => v })).toEqual({ error: 'gems_full' })
+  it('돌이 MAT_CAP − 1이어도 깨지는 단단한 바위는 깨진다: 들어가는 만큼만, lost, 체력 −1', () => {
+    // 12층 단단한 바위(곡괭이 2로 한 번), rng 0.99: 돌 최대 개수, 덤·보석 덤 없음
+    const s = mined({ pick: 2, deepest: 15, mats: { stone: MAT_CAP - 1 }, here: room([[3, 3, 'hard', 2], ...FILL], { floor: 12 }) })
+    const r = apply(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { rng: () => 0.99 })
+    expect(r.result).toMatchObject({ broke: true, lost: true, got: [{ mat: 'stone', n: 1 }] })
+    expect(r.state.isle.mats.stone).toBe(MAT_CAP)
+    expect(mv(r.state).energy).toBe(ENERGY_DAY - 1)
   })
-  it('조작된 층·바위는 거절', () => {
-    const s = mined({ deepest: 5, pick: 1 })
-    for (const floor of [0, 6, 31, 2.5, '3']) expect(apply(s, { type: 'mineDig', floor, id: floorRocks(1)[0].id })).toEqual({ error: 'bad_floor' })
-    expect(apply(s, { type: 'mineDig', floor: 2, id: floorRocks(1)[0].id })).toEqual({ error: 'bad_rock' })
-    expect(apply(s, { type: 'mineDig', floor: 1, id: 7 })).toEqual({ error: 'bad_rock' })
-    expect(apply(mined({ deepest: 6, pick: 1 }), { type: 'mineDig', floor: 6, id: floorRocks(6)[0].id })).toEqual({ error: 'need_pick' })
+  it('숨은 칸 물체를 깨면 사다리(to 4), view에도 같은 exit', () => {
+    const s = mined({ here: room([[3, 3, 'rock', 1], ...FILL], { hidden: [3, 3] }) })
+    const r = apply(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { rng: () => 0.99 })
+    expect(r.result.exit).toEqual({ tx: 3, ty: 3, kind: 'ladder', to: 4 })
+    expect(mv(r.state).here!.exit).toEqual(r.result.exit)
+  })
+  it('1층에서 숨은 칸 → mineDown → 2층, deepest 2', () => {
+    const s = mined({ here: room([[3, 3, 'rock', 1], ...FILL], { floor: 1, hidden: [3, 3] }) })
+    const r = apply(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { rng: () => 0.99 })
+    expect(r.result.exit).toMatchObject({ kind: 'ladder', to: 2 })
+    expect(apply(r.state, { type: 'mineDown', at: { tx: 2, ty: 2 } })).toEqual({ error: 'bad_spot' })
+    const d = apply(r.state, { type: 'mineDown', at: { tx: 3, ty: 4 } }, { rng: mulberry32(9) })
+    expect(d.result).toEqual({ floor: 2 })
+    expect(d.state.mine.here.floor).toBe(2)
+    expect(d.state.mine.deepest).toBe(2)
+    expect(apply(s, { type: 'mineDown', at: { tx: 3, ty: 4 } })).toEqual({ error: 'no_exit' })
+    // 10층 사다리(to 11)는 곡괭이 2단계부터
+    const ten = mined({ deepest: 10, here: room([], { floor: 10, exit: { tx: 3, ty: 3, kind: 'ladder', to: 11 } }) })
+    expect(apply(ten, { type: 'mineDown', at: { tx: 3, ty: 4 } })).toEqual({ error: 'need_pick' })
+  })
+  it('mineBomb: 범위 안 물체는 모두 사라지고 범위 밖은 그대로, 체력은 그대로, 폭탄 −1', () => {
+    // 대상 (3,3)은 빈 바닥(서 있는 칸 (3,4)의 옆 칸)
+    const objs: MineObj[] = [[3, 2, 'iron', 2], [4, 3, 'rock', 1], [5, 3, 'crystal', 3], [1, 1, 'rock', 1], [5, 5, 'iron', 2]]
+    const s = mined({ bombs: 1, energy: 7, here: room(objs) })
+    const r = apply(s, { type: 'mineBomb', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { rng: () => 0.99 })
+    expect(r.state.mine.here.objs).toEqual([[1, 1, 'rock', 1], [5, 5, 'iron', 2]])
+    expect(r.state.mine.bombs).toBe(0)
+    expect(mv(r.state).energy).toBe(7)
+    expect(r.result).toMatchObject({ broke: 3, lost: false })
+    expect(apply(r.state, { type: 'mineBomb', tx: 3, ty: 3, at: { tx: 3, ty: 4 } })).toEqual({ error: 'no_bombs' })
+    expect(mv(r.state).bombsLeftToday).toBe(BOMB_DAILY - 1)
+    // 물체 칸에는 못 놓는다
+    expect(apply(s, { type: 'mineBomb', tx: 4, ty: 3, at: { tx: 4, ty: 4 } })).toEqual({ error: 'bad_spot' })
+  })
+  it(`mineBomb: 하루 ${BOMB_DAILY}개까지, 넘으면 bombs_daily(폭탄·층·재료 그대로), 다음 날 다시`, () => {
+    const objs: MineObj[] = [[3, 2, 'iron', 2], [1, 1, 'rock', 1]]
+    const bombIt = (st: State, now = NOW) => apply({ ...st, mine: { ...st.mine!, here: room(objs) } }, { type: 'mineBomb', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }, { now, rng: () => 0.99 })
+    let s = mined({ bombs: BOMB_DAILY + 2, here: room(objs) })
+    for (let i = 0; i < BOMB_DAILY; i++) s = bombIt(s).state
+    expect(mv(s).bombsLeftToday).toBe(0)
+    const before = { ...s, mine: { ...s.mine!, here: room(objs) } }
+    const mats0 = before.isle!.mats
+    expect(bombIt(before)).toEqual({ error: 'bombs_daily' })
+    expect(before.mine!.bombs).toBe(2)
+    expect(before.mine!.here!.objs).toEqual(objs)
+    expect(before.isle!.mats).toBe(mats0)
+    const next = Date.UTC(2026, 11, 8, 15, 0, 1) // KST 12-09 00:00:01
+    const r = bombIt(before, next)
+    expect(r.error).toBeUndefined()
+    expect(r.state.mine.bombs).toBe(1)
+    expect(mv(r.state, next).bombsLeftToday).toBe(BOMB_DAILY - 1)
+  })
+  it('mineCraftBomb: BOMB_COST씩, 재료 부족, 99개 상한', () => {
+    const two = { stone: 2 * BOMB_COST.stone, iron: 2 * BOMB_COST.iron }
+    const r = apply(mined({ mats: two }), { type: 'mineCraftBomb', n: 2 })
+    expect(r.state.isle.mats).toEqual(mats())
+    expect(r.state.mine.bombs).toBe(2)
+    expect(apply(mined({ mats: { ...two, stone: two.stone - 1 } }), { type: 'mineCraftBomb', n: 2 })).toEqual({ error: 'not_enough_mats' })
+    expect(apply(mined({ bombs: 98, mats: { stone: 99, iron: 99 } }), { type: 'mineCraftBomb', n: 2 })).toEqual({ error: 'bombs_full' })
+    expect(apply(save({ areas: [...DEFAULT_AREAS, 'cave'], mats: { stone: 10, iron: 2 } }), { type: 'mineCraftBomb', n: 2 })).toEqual({ error: 'no_mine' })
+  })
+  it('mineLeave: 층이 사라진다. 체력 0이어도, 층이 없어도', () => {
+    const r = apply(mined({ energy: 0, here: room([[3, 3, 'rock', 1]]) }), { type: 'mineLeave' })
+    expect(r.state.mine.here).toBeNull()
+    expect(mv(r.state).here).toBeNull()
+    expect(apply(mined({}), { type: 'mineLeave' }).state.mine.here).toBeNull()
+  })
+  it('같은 난수·같은 행동이면 같은 결과', () => {
+    const run = () => {
+      let s = apply(mined({ deepest: 5 }), { type: 'mineEnter', floor: 5 }, { rng: mulberry32(42) }).state as State
+      const here = s.mine!.here!
+      // 물체 옆 빈 바닥 칸 하나(층의 절반쯤이 물체라 늘 있다)
+      const occupied = new Set(here.objs.map((o) => `${o[0]},${o[1]}`))
+      let t: { tx: number; ty: number } | undefined
+      let target: MineObj | undefined
+      here.rows.forEach((r, ty) => [...r].forEach((ch, tx) => {
+        if (t || ch !== '_' || occupied.has(`${tx},${ty}`)) return
+        const o = here.objs.find((x) => Math.abs(x[0] - tx) + Math.abs(x[1] - ty) === 1)
+        if (o) { t = { tx, ty }; target = o }
+      }))
+      expect(target).toBeDefined()
+      const r = apply(s, { type: 'mineHit', tx: target![0], ty: target![1], at: t }, { rng: mulberry32(43) })
+      expect(r.error).toBeUndefined()
+      s = r.state
+      return { mine: s.mine, result: r.result }
+    }
+    expect(run()).toEqual(run())
+  })
+  it('옛 행동(mineDescend·mineDig)은 없다', () => {
+    expect(apply(mined({}), { type: 'mineDescend', floor: 1 })).toEqual({ error: 'bad_action' })
+    expect(apply(mined({}), { type: 'mineDig', floor: 1, id: 'f1r0' })).toEqual({ error: 'bad_action' })
   })
   it('보석 팔기: 화면이 본 값이 맞아야 하고 수입은 world 골드·판매 누계', () => {
-    const s = mined({ deepest: 1, pick: 1, gems: { amethyst: 2, ruby: 1 } })
+    const s = mined({ gems: { amethyst: 2, ruby: 1 } })
     const r = apply(s, { type: 'mineSellGems', items: { amethyst: 2, ruby: 1 }, seen: 7000 })
     expect(r.gold).toBe(7000)
     expect(r.baseGold).toBeUndefined()
     expect(r.state.mine.gems).toEqual({})
     expect(r.state.totalEarned).toBe(s.totalEarned + 7000)
     expect(apply(s, { type: 'mineSellGems', items: { amethyst: 2 }, seen: 2999 })).toEqual({ error: 'price_mismatch' })
-    expect(apply(s, { type: 'mineSellGems', items: { amethyst: 3 }, seen: 4500 })).toEqual({ error: 'not_enough_gems' })
-    for (const items of [{ amethyst: 0 }, { amethyst: -1 }, { amethyst: 1.5 }, { topaz: 1 }, {}, null, [1]]) {
-      expect(apply(s, { type: 'mineSellGems', items, seen: 0 })).toEqual({ error: 'bad_action' })
-    }
   })
   it('낚싯줄을 던진 채로는 광산 행동을 못 한다', () => {
-    expect(apply(withPending(mined({ deepest: 1, pick: 1 })), { type: 'mineDig', floor: 1, id: floorRocks(1)[0].id })).toEqual({ error: 'busy' })
+    for (const a of [{ type: 'mineEnter', floor: 1 }, { type: 'mineLeave' }, { type: 'mineCraftBomb', n: 1 }]) {
+      expect(apply(withPending(mined({})), a)).toEqual({ error: 'busy' })
+    }
   })
   it('섬·보수 없음·플래그 꺼짐', () => {
     expect(apply(save({ isle: null }), { type: 'mineRepair' })).toEqual({ error: 'no_isle' })
-    expect(apply(save({}), { type: 'mineDig', floor: 1, id: 'f1r0' })).toEqual({ error: 'no_mine' })
+    for (const a of [{ type: 'mineEnter', floor: 1 }, { type: 'mineHit', tx: 1, ty: 1, at: { tx: 1, ty: 2 } }, { type: 'mineBomb', tx: 1, ty: 1, at: { tx: 1, ty: 1 } }, { type: 'mineDown', at: { tx: 1, ty: 1 } }, { type: 'mineLeave' }]) {
+      expect(apply(save({}), a)).toEqual({ error: 'no_mine' })
+    }
     h.on = false
     expect(apply(save({}), { type: 'mineRepair' })).toEqual({ error: 'feature_off' })
-    expect(apply(mined({ deepest: 1, pick: 1 }), { type: 'mineDig', floor: 1, id: floorRocks(1)[0].id })).toEqual({ error: 'feature_off' })
+    expect(apply(mined({}), { type: 'mineEnter', floor: 1 })).toEqual({ error: 'feature_off' })
   })
-  it('v36 세이브는 mine null, 망가진 mine은 고쳐 읽는다', () => {
+  it('v41 세이브: deepest 15 → 40, 보석 보존, 층 없음, 체력은 하루치(첫 행동 때 시각을 잰다), v42로 다시 읽어도 같다', () => {
+    const v41 = { ...structuredClone(save({ areas: [...DEFAULT_AREAS, 'cave'], mats: { stone: 7 } })), mine: { deepest: 15, gathered: { day: '2026-12-08', ids: ['f9r0'] }, gems: { ruby: 2 } } }
+    const m = logic.migrate(structuredClone(v41), 41)
+    expect(m.mine).toEqual({ deepest: 40, gems: { ruby: 2 }, bombs: 0, bombsUsed: { day: '', n: 0 }, energy: { v: ENERGY_DAY, at: ENERGY_UNSET_AT }, here: null })
+    expect(m.isle!.mats.stone).toBe(7)
+    expect(logic.migrate(structuredClone(m), 42)).toEqual(m)
+    // 며칠이 지나도 첫 행동 전에는 하루치로 보이고, 행동 하나(무엇이든)에 그 시각부터 잰다
+    expect(mv(m, NOW + 5 * 86_400_000).energy).toBe(ENERGY_DAY)
+    const r = apply(m, { type: 'mineLeave' })
+    expect(r.state.mine.energy).toEqual({ v: ENERGY_DAY, at: NOW })
+    expect(apply(m, { type: 'setAutoMeal', price: null }).state.mine.energy).toEqual({ v: ENERGY_DAY, at: NOW })
+  })
+  it('v40 세이브(30층 기준): deepest는 15층 기준을 거쳐 40층 기준으로, 재료·도구는 그대로', () => {
+    const at = (deepest: number) => {
+      const s = mined({ deepest, pick: 3, mats: { stone: 7, iron: 4, wood: 9 } })
+      return { ...structuredClone(s), mine: { deepest, gathered: { day: '2026-12-07', ids: ['f12r3'] }, gems: { ruby: 2 } } }
+    }
+    for (const [d, want] of [[30, 40], [10, 10], [20, 25], [1, 2]] as const) {
+      const m = logic.migrate(at(d), 40)
+      expect(m.mine).toEqual({ deepest: want, gems: { ruby: 2 }, bombs: 0, bombsUsed: { day: '', n: 0 }, energy: { v: ENERGY_DAY, at: ENERGY_UNSET_AT }, here: null })
+      expect(m.isle!.mats).toEqual(mats({ stone: 7, iron: 4, wood: 9 }))
+      expect(m.isle!.tools.pick).toBe(3)
+    }
+  })
+  it('v36 세이브는 mine null, 망가진 mine은 null', () => {
     const v36 = structuredClone(save({ mats: { wood: 3 } })) as Partial<State>
     delete v36.mine
     expect(logic.migrate(v36, 36).mine).toBeNull()
     expect(logic.migrate({ ...structuredClone(save({})), mine: 'x' }, 37).mine).toBeNull()
-    expect(migrateMine({ deepest: 99, gathered: { day: 3, ids: [1, 'f1r0'] }, gems: { ruby: 5000, topaz: 1, amethyst: -2 } }))
-      .toEqual({ deepest: 15, gathered: { day: '', ids: ['f1r0'] }, gems: { ruby: 999 } })
   })
-  it('v40 세이브(30층): deepest는 반으로 올림(최대 15), 그날 캔 기록은 비우고 보석·재료·도구는 그대로', () => {
-    const at = (deepest: number) => {
-      const s = mined({ deepest, pick: 3, mats: { stone: 7, iron: 4, wood: 9 }, gems: { ruby: 2 } })
-      return { ...s, mine: { ...s.mine!, gathered: { day: '2026-12-07', ids: ['f12r3', 'f25r0'] } } }
-    }
-    for (const [d, want] of [[1, 1], [2, 1], [3, 2], [10, 5], [11, 6], [29, 15], [30, 15]] as const) {
-      const m = logic.migrate(structuredClone(at(d)), 40)
-      expect(m.mine).toEqual({ deepest: want, gathered: { day: '', ids: [] }, gems: { ruby: 2 } })
-      expect(m.isle!.mats).toEqual(mats({ stone: 7, iron: 4, wood: 9 }))
-      expect(m.isle!.tools.pick).toBe(3)
-    }
-    // v41 세이브는 그대로 읽는다
-    const v41 = { ...at(9), mine: { deepest: 9, gathered: { day: '2026-12-08', ids: ['f9r0'] }, gems: {} } }
-    expect(logic.migrate(structuredClone(v41), 41).mine).toEqual(v41.mine)
-  })
-  it('투자액: 보수한 세이브는 나무 20 × 100 = 2,000 더', () => {
-    expect(econInvest(mined({ deepest: 1, pick: 1 })) - econInvest(save({ areas: [...DEFAULT_AREAS, 'cave'] }))).toBe(2000)
-  })
-  it('view는 mine을 그대로 내보낸다', () => {
-    const s = mined({ deepest: 4, pick: 1 })
-    expect((logic.view(s, { now: NOW, rng: () => 0.5, gold: 0 } as never) as { mine: MineState | null }).mine).toEqual(s.mine)
+  it('투자액: 보수한 세이브는 나무 20 × 100 = 2,000 더(층·체력·폭탄과 무관)', () => {
+    const base = econInvest(save({ areas: [...DEFAULT_AREAS, 'cave'] }))
+    expect(econInvest(mined({})) - base).toBe(2000)
+    expect(econInvest(mined({ deepest: 30, bombs: 50, here: room([[3, 3, 'rock', 1]]) })) - base).toBe(2000)
   })
 })

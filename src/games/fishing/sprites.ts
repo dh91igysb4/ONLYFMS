@@ -3609,6 +3609,125 @@ const NODE_GEM = sprite({ k: '#1e1f28', l: '#8d91a3', m: '#636779', d: '#454858'
   '.....kkkkkk.....',
   '.xxxxxxxxxxxxxx.',
 ])
+// 단단한 바위: 짙은 청회색 바위에 쇠빛 줄무늬(돌바위보다 어둡다)
+const NODE_HARD = sprite({ k: '#1c1b24', l: '#8a8fa3', m: '#5f6479', d: '#3f4357', c: '#2c2f40', s: '#b9bfd3', x: '#00000033' }, [
+  '................',
+  '................',
+  '.....kkkkkk.....',
+  '...kkllsmmckk...',
+  '..klllsllmmcmk..',
+  '.kllsllllmmmcmk.',
+  '.klllllmmmmcmmk.',
+  '.kmllmmmmcmmddk.',
+  '.kmmmmcmmmmddck.',
+  '.kmmmmmmcdddddk.',
+  '.kkmmcmdddddddk.',
+  '..kmmmdddcdddk..',
+  '..kkdddddddddk..',
+  '...kkddddddkk...',
+  '.....kkkkkk.....',
+  '.xxxxxxxxxxxxxx.',
+])
+// 잡초: 바닥에 난 풀 덤불(곡괭이 없이 쳐 낸다)
+const NODE_WEED = sprite({ k: '#1d3a1c', g: '#4c9a3a', G: '#7ccf55', d: '#2f6b2a', y: '#d9e36a', x: '#00000033' }, [
+  '................',
+  '................',
+  '................',
+  '......G.........',
+  '..G...Gg...G....',
+  '..gG..gG..Gg....',
+  '..gG.GgG..gG.G..',
+  '...gGgdgGGgdgg..',
+  '..GgdgdgdgdgdG..',
+  '..gdgddgdgdgdg..',
+  '...gddkdgddkdg..',
+  '...kdddkdddkdk..',
+  '....kkdkkdkkk...',
+  '.....kkkkkkk....',
+  '.xxxxxxxxxxxxxx.',
+  '................',
+])
+// 금: 물체 위에 덧그리는 갈라진 틈(남은 내구도가 최대보다 작을 때)
+const NODE_CRACK = sprite({ k: '#1a1612', h: '#f5efe0aa' }, [
+  '................',
+  '................',
+  '................',
+  '......k.........',
+  '......kh........',
+  '.......k.k......',
+  '.......kkk......',
+  '......kk.k......',
+  '.....kk..kk.....',
+  '....kh....k.....',
+  '....k...kkk.....',
+  '........k.......',
+  '................',
+  '................',
+  '................',
+  '................',
+])
+// 구멍: 바닥에 뚫린 어두운 구멍(떨어지면 아래층)
+const MINE_HOLE = sprite({ k: '#08060c', K: '#1b1722', M: '#4a4c5a', m: '#6e7080', s: '#9a9ca8', r: '#2b2733' }, [
+  '................',
+  '................',
+  '....mmmmmmmm....',
+  '..mmsmMMMMmsmm..',
+  '.msmMKKKKKKMmsm.',
+  '.mMKKkkkkkkKKMm.',
+  '.mMKkkkkkkkkKMm.',
+  '.MKkkkkkkkkkkKM.',
+  '.MKkkkkkkkkkkKM.',
+  '.mMKkkkkkkkkKMm.',
+  '.mMKKkkkkkkKKMm.',
+  '.msmMKKrrKKMmsm.',
+  '..mmsmMMMMmsmm..',
+  '....mmmmmmmm....',
+  '................',
+  '................',
+])
+// 폭탄: 둥근 검은 폭탄과 불붙은 심지
+const BOMB = sprite({ k: '#0f0e14', b: '#2c2d3a', B: '#4a4d60', w: '#8a8fa3', f: '#ff9a2e', F: '#ffe27a', r: '#d94a2b', n: '#a58a5a', x: '#00000033' }, [
+  '................',
+  '..........F.....',
+  '.........fFf....',
+  '..........f.....',
+  '.........nn.....',
+  '.....kkkknkk....',
+  '....kbbbbbbbk...',
+  '...kbBBbbbbbbk..',
+  '...kBwwbbbbbbk..',
+  '...kBwbbbbbbbk..',
+  '...kbbbbbbbbbk..',
+  '...kbbbbbbbbrk..',
+  '....kbbbbbbbk...',
+  '.....kkkkkkk....',
+  '.xxxxxxxxxxxxxx.',
+  '................',
+])
+/** 폭발 연출: 5×5칸(80px) 정사각 그림, 가운데가 터진 칸. 3프레임(불씨 → 큰 불꽃 → 연기). 반지름은 폭탄 범위 2칸 */
+function blastFrame(frame: 0 | 1 | 2): Sprite {
+  const N = 80
+  const c = (N - 1) / 2
+  const rows: string[] = []
+  for (let y = 0; y < N; y++) {
+    let row = ''
+    for (let x = 0; x < N; x++) {
+      const d = Math.hypot(x - c, y - c)
+      const a = Math.atan2(y - c, x - c)
+      const jag = 1 + 0.12 * Math.sin(a * 7 + frame * 1.7)
+      let ch = '.'
+      if (frame === 0) ch = d < 9 * jag ? 'F' : d < 16 * jag ? 'f' : d < 22 * jag ? 'r' : '.'
+      else if (frame === 1) ch = d < 14 * jag ? 'F' : d < 26 * jag ? 'f' : d < 34 * jag ? 'r' : d < 38 * jag ? 'k' : '.'
+      else {
+        const ring = d > 22 * jag && d < 38 * jag
+        ch = ring && (x * 3 + y * 5) % 4 !== 0 ? 's' : d < 22 * jag && (x + y * 3) % 5 === 0 ? 'g' : '.'
+      }
+      row += ch
+    }
+    rows.push(row)
+  }
+  return sprite({ F: '#fff3a8', f: '#ffa532', r: '#e0501f', k: '#4a2a1a99', s: '#8a8a94aa', g: '#c8c8d0aa' }, rows)
+}
 const MINE_PAL: Record<string, string> = { k: '#14121a', K: '#2b2733', w: '#b07a45', W: '#8b5a2b', o: '#3b2a1e', m: '#6e7080', M: '#4a4c5a', s: '#9a9ca8', i: '#a7b0b8', I: '#6b7480', y: '#f2d35a', r: '#6b4a2b', q: '#6fd9ec' }
 /** 아래로 내려가는 사다리: 바위 테두리 구멍 안으로 사다리가 내려간다 */
 const MINE_LADDER_DOWN = sprite(MINE_PAL, [
@@ -6431,6 +6550,14 @@ export const SPRITES: Record<string, Sprite> = {
   'node-crystal': NODE_CRYSTAL,
   'node-gold': NODE_GOLD,
   'node-gem': NODE_GEM,
+  'node-hard': NODE_HARD,
+  'node-weed': NODE_WEED,
+  'node-crack': NODE_CRACK,
+  'mine-hole': MINE_HOLE,
+  bomb: BOMB,
+  'bomb-blast-0': blastFrame(0),
+  'bomb-blast-1': blastFrame(1),
+  'bomb-blast-2': blastFrame(2),
   'mine-floor': MINE_FLOOR,
   'mine-floor-alt': MINE_FLOOR_ALT,
   'mine-wall': MINE_WALL,

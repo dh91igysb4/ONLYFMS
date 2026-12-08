@@ -63,7 +63,7 @@ export function ValleyPanel({ view, now, farmOn }: Props) {
           {v.mine ? (
             <ul className="fish-valley-list">
               <li>{`가장 깊이 ${v.mine.deepest}/${v.mine.floors}층`}</li>
-              <li>{`오늘 캔 바위 ${v.mine.dugToday}개 · 가진 보석 ${v.mine.gems}개`}</li>
+              <li>{`체력 ${v.mine.energy}/${v.mine.energyMax} · 폭탄 ${v.mine.bombs}개 · 가진 보석 ${v.mine.gems}개`}</li>
             </ul>
           ) : (
             <p className="muted">숲 동굴 안쪽 갱도 입구에서 내 섬 나무로 갱도를 보수하면 들어갈 수 있어요</p>

@@ -18,19 +18,19 @@
 // - 시작: 신규 0 JWD·재료 0·개간 0, 기존 200,000 JWD·개간 2·나무 20·돌 15·철 4. 둘 다 낚시 장비는 처음(대나무)부터다
 //   (기존 유저의 낚시 진도는 정해진 값이 없어 낮은 쪽으로 둔다). 섬 모양은 시드 짝홀(초승달·쌍둥이 만).
 // - 광산(광산 설계 2026-12-04-mine-design.md §7, 옵션 mine 기본 true): 동굴(cave)을 해금했고 섬 나무 ≥ REPAIR_WOOD면 갱도 보수
-//   (나무 차감, 투자액 REPAIR_WOOD × MAT_VALUE.wood). 방문은 숲 벌목 다음·시설 짓기 전, KST 하루 한 번(바위 재생). 폐광은 15층
-//   (곡괭이 구간 1~5·6~10·11~15). 시작 층은 min(deepest, 곡괭이로 캘 수 있는 가장 깊은 층 − 9) 이하의 가장 깊은 엘리베이터 층(없으면 1층)이고
-//   거기서 최대 10층을 층마다 1분(낚시 시간에서 뺀다) 돈다: 곡괭이 1단계 1~5층, 2단계 1~10층. 그 층 바위를 floorRocks대로 모두 캐고
-//   (재료 바위 = rockYield(돌·철 1, 수정·금광석 곡괭이 단계만큼), 보석 바위 = 1개를 gemWeights 가중 평균 가격으로 바로 팔아 applyAllowance 'world'),
-//   다음 층 곡괭이 조건이 되면 deepest를 늘린다. 섬 계획에 곡괭이 3단계는 더하지 않는다(2단계까지).
+//   (나무 차감, 투자액 REPAIR_WOOD × MAT_VALUE.wood). 방문은 숲 벌목 다음·시설 짓기 전, KST 하루 한 번. 폐광 탐험 개편
+//   (2026-12-08-mine-explore-design.md §4.6) 뒤로는 층을 돌지 않고 체력 하루치의 평균 수급 dailyFor(곡괭이 단계)(mine/data.ts MINE_DAILY,
+//   mine/supply.test.ts가 시뮬레이션으로 ±15%를 지킨다)를 그대로 더한다: 재료(돌·철·수정·금광석)는 MAT_CAP까지, 보석 값은 바로 팔아
+//   applyAllowance 'world'. 시간은 예전과 같은 10분(낚시 시간에서 뺀다). 깊이(mineDeepest, 기록용)는 곡괭이로 갈 수 있는 맨 아래 층(reachOf).
+//   섬 계획에 곡괭이 3단계는 더하지 않는다(2단계까지).
 // - ironBlocked: 방문 끝에 시설(돈·나무·돌·앞 시설·수확 일수는 되는데 철만 모자람)이나 섬 계획 다음 단계(도구·돈·나무·돌은
 //   되는데 철만 모자람)가 하나라도 있으면 그 방문을 센다.
 import { ECON_CALIBRATION, allowanceNow, applyAllowance, econRate, rateWithFloor } from '../../economy.ts'
 import { BUY_ORDER, applyPurchase, bestSpot, newFishingGear, purchasePrice, stepIncome } from '../econSim.ts'
 import { MAT_VALUE } from '../invest.ts'
 import { CHOP_TREES } from '../chop.ts'
-import { GEMS, LIFT_EVERY, MINE_FLOORS, REPAIR_WOOD, ROCK_MAT, gemWeights, pickNeeded, rockYield, type GemId } from '../mine/data.ts'
-import { floorRocks } from '../mine/floors.ts'
+import { REPAIR_WOOD, dailyFor } from '../mine/data.ts'
+import { reachOf } from '../mine/sim.ts'
 import { MAT_CAP, clearCost, toolCost, zoneNeeds, type Cost, type Mats } from '../isleEcon.ts'
 import type { IsleLayoutId } from '../data.ts'
 import { kstDate } from '../../../shared/kst.ts'
@@ -127,16 +127,6 @@ const ISLE_PLAN: readonly IsleStep[] = [
 const worth = (c: Cost) =>
   c.gold + c.wood * MAT_VALUE.wood + c.stone * MAT_VALUE.stone + c.iron * MAT_VALUE.iron +
   (c.crystal ?? 0) * MAT_VALUE.crystal + (c.goldOre ?? 0) * MAT_VALUE.goldOre
-/** 그 층 보석 하나의 기대 판매가(gemWeights 가중 평균) */
-function gemValue(floor: number): number {
-  const w = gemWeights(floor)
-  const ids = Object.keys(w) as GemId[]
-  const total = ids.reduce((a, id) => a + w[id]!, 0)
-  return total === 0 ? GEMS.amethyst.price : ids.reduce((a, id) => a + w[id]! * GEMS[id].price, 0) / total
-}
-/** 곡괭이 단계로 캘 수 있는 가장 깊은 층 */
-const pickCap = (pick: number) => (pick >= 3 ? 15 : pick === 2 ? 10 : 5)
-
 export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
   const rand = rng(opts.seed)
   const floor = opts.floor ?? 0
@@ -322,7 +312,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       for (let i = 0; i < CHOP_TREES.length; i++) if (isle.mats.wood + isle.axe <= MAT_CAP) isle.mats.wood += isle.axe
       seconds += 40 + CHOP_TREES.length * 6
     }
-    // 7b. 광산: 보수(동굴 해금·나무 REPAIR_WOOD) → 하루 한 번 최대 10층
+    // 7b. 광산: 보수(동굴 해금·나무 REPAIR_WOOD) → 하루 한 번 체력 하루치의 평균 수급(dailyFor)
     if (useMine && mineDeepest === 0 && gear.areas.includes('cave') && isle.mats.wood >= REPAIR_WOOD) {
       isle.mats = { ...isle.mats, wood: isle.mats.wood - REPAIR_WOOD }
       isleInvest += REPAIR_WOOD * MAT_VALUE.wood
@@ -334,23 +324,19 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       mineDay = today
       allowance = allowanceNow(allowance, allowanceAt, now, invest(), floor)
       allowanceAt = now
-      const reach = Math.max(1, Math.min(mineDeepest, pickCap(isle.pick) - 9))
-      let f = Math.max(1, Math.floor(reach / LIFT_EVERY) * LIFT_EVERY)
-      for (let visited = 0; visited < 10 && f <= MINE_FLOORS && pickNeeded(f) <= isle.pick; visited++, f++) {
-        for (const r of floorRocks(f)) {
-          if (r.kind === 'gem') {
-            const g = applyAllowance(Math.round(gemValue(f)), allowance, 'world')
-            gold += g.got
-            gemGold += g.got
-            allowance = g.allowance
-          } else {
-            const mat = ROCK_MAT[r.kind]
-            isle.mats = { ...isle.mats, [mat]: Math.min(MAT_CAP, isle.mats[mat] + rockYield(r.kind, isle.pick)) }
-          }
-        }
-        seconds += 60
-        if (f + 1 <= MINE_FLOORS && pickNeeded(f + 1) <= isle.pick) mineDeepest = Math.max(mineDeepest, f + 1)
+      const d = dailyFor(isle.pick)
+      const g = applyAllowance(d.gemValue, allowance, 'world')
+      gold += g.got
+      gemGold += g.got
+      allowance = g.allowance
+      const m = isle.mats
+      isle.mats = {
+        ...m,
+        stone: Math.min(MAT_CAP, m.stone + d.stone), iron: Math.min(MAT_CAP, m.iron + d.iron),
+        crystal: Math.min(MAT_CAP, m.crystal + d.crystal), goldOre: Math.min(MAT_CAP, m.goldOre + d.goldOre),
       }
+      seconds += 600
+      mineDeepest = Math.max(mineDeepest, reachOf(isle.pick))
     }
     // 8. 짓기 → 9. 섬 개간·도구(계획 순서, 남겨 둘 돈을 넘을 때)
     buildAll()

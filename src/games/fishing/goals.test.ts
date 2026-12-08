@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { conditionsAt } from './clock.ts'
 import { DEFAULT_AREAS, MIN_FIGHT_MS, RODS, SPECIES, type AreaId } from './data.ts'
 import { logic, newIsle, type State } from './logic.ts'
-import { floorRocks } from './mine/floors.ts'
-import { newMine } from './mine/state.ts'
+import { newMine, type MineFloor, type MineObj } from './mine/state.ts'
 import { applyStats, migrateStats, newStats, type GoalEvent } from './stats.ts'
 import { goalEvents } from './goalEvents.ts'
 import {
@@ -84,19 +83,37 @@ describe('사건(goalEvents.ts)', () => {
   })
 })
 
-describe('숲 벌목·폐광 캐기 사건(자원 역할 나누기 2026-12-07 §4.3)', () => {
-  const withIsle = (): State => base({ isle: { ...newIsle('crescent') }, areas: [...DEFAULT_AREAS, 'cave'], mine: { ...newMine(), deepest: 1 } })
-  it('chop은 chop, mineDig는 dig 사건, 업적 자원 캐기(gathers)는 둘 다 세고 옛 횟수에 이어 센다', () => {
-    const s0 = withIsle()
-    const c = ok(logic.apply(s0, { type: 'chop', id: 't0' }, { now: T, rng: () => 0.5, gold: 0 }))
+describe('숲 벌목·폐광 캐기 사건(자원 역할 나누기 2026-12-07 §4.3, 폐광 탐험 2026-12-08 §5)', () => {
+  const ROWS = ['WWWWWWW', 'W_____W', 'W_____W', 'W_____W', 'W_____W', 'W_____W', 'WWWWWWW']
+  const FILL: MineObj[] = [[1, 5, 'rock', 1], [2, 5, 'rock', 1], [4, 5, 'rock', 1], [5, 5, 'rock', 1], [5, 1, 'rock', 1]]
+  const room = (objs: MineObj[]): MineFloor => ({ floor: 3, tpl: 0, rows: ROWS, up: { tx: 1, ty: 1, facing: 'up' }, lift: null, objs: [...objs, ...FILL], hidden: null, exit: null })
+  const withIsle = (objs: MineObj[] = [], bombs = 0): State =>
+    base({ isle: { ...newIsle('crescent') }, areas: [...DEFAULT_AREAS, 'cave'], mine: { ...newMine(T), deepest: 3, bombs, here: room(objs) } })
+  const act = (s: State, a: Record<string, unknown>) => ok(logic.apply(s, a as never, { now: T, rng: () => 0.99, gold: 0 }))
+  it('chop은 chop, 곡괭이로 물체를 깨면 dig 사건, 업적 자원 캐기(gathers)는 둘 다 세고 옛 횟수에 이어 센다', () => {
+    const s0 = withIsle([[3, 3, 'rock', 1]])
+    const c = act(s0, { type: 'chop', id: 't0' })
     expect(goalEvents(s0, c.state, { type: 'chop', id: 't0' }, c.result, T)).toEqual([{ k: 'chop' }])
-    const rock = floorRocks(1)[0]
-    const d = ok(logic.apply(c.state, { type: 'mineDig', floor: 1, id: rock.id }, { now: T, rng: () => 0.5, gold: 0 }))
-    expect(goalEvents(c.state, d.state, { type: 'mineDig', floor: 1, id: rock.id }, d.result, T)).toEqual([{ k: 'dig' }])
+    const hit = { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }
+    const d = act(c.state, hit)
+    expect(goalEvents(c.state, d.state, hit, d.result, T)).toEqual([{ k: 'dig' }])
     expect(applyStats({ ...newStats(), gathers: 40 }, [{ k: 'chop' }, { k: 'dig' }, { k: 'chop' }], T).gathers).toBe(43)
     expect(achvValue({ ...d.state, stats: applyStats(newStats(), [{ k: 'chop' }, { k: 'dig' }], T) }, 'a-gather')).toBe(2)
     expect(c.state.stats.gathers - s0.stats.gathers).toBe(1)
     expect(d.state.stats.gathers - c.state.stats.gathers).toBe(1)
+  })
+  it('깨지지 않은 곡괭이질·잡초는 세지 않고, 폭탄은 깬 잡초 아닌 물체 수만큼', () => {
+    const s = withIsle([[3, 3, 'iron', 2], [2, 3, 'weed', 1]])
+    const half = act(s, { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } })
+    expect(half.state.stats.gathers - s.stats.gathers).toBe(0)
+    const weed = act(s, { type: 'mineHit', tx: 2, ty: 3, at: { tx: 2, ty: 4 } })
+    expect(weed.state.stats.gathers - s.stats.gathers).toBe(0)
+    // 폭탄 대상 (3,3)은 빈 바닥, 범위 안에 잡초 아닌 물체 3개 + 잡초 1개
+    const b0 = withIsle([[3, 1, 'rock', 1], [3, 2, 'iron', 2], [4, 3, 'crystal', 3], [2, 3, 'weed', 1]], 1)
+    const bomb = { type: 'mineBomb', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }
+    const b = act(b0, bomb)
+    expect(goalEvents(b0, b.state, bomb, b.result, T)).toEqual([{ k: 'dig' }, { k: 'dig' }, { k: 'dig' }])
+    expect(b.state.stats.gathers - b0.stats.gathers).toBe(3)
   })
   it('d-gather는 숲에서 나무 베기: chop만 센다, 섬을 고른 사람에게만 나온다', () => {
     const mk = (): State => base({ isle: newIsle('crescent'), daily: { ...newDaily(), day: '2026-11-28', tasks: [{ id: 'd-gather', tier: 'easy', target: 2, progress: 0, done: false, reward: { meal: 3 } }] } })

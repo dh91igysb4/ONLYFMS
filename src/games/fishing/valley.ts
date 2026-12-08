@@ -37,7 +37,7 @@ export type FarmSummary = {
   built: number
   facilities: number
 }
-export type MineSummary = { deepest: number; floors: number; dugToday: number; gems: number }
+export type MineSummary = { deepest: number; floors: number; energy: number; energyMax: number; bombs: number; gems: number }
 export type ValleySummary = { isle: IsleSummary | null; farm: FarmSummary | null; mine: MineSummary | null }
 
 export function valleySummary(view: Pick<View, 'isle' | 'farm' | 'mine'>, now: number): ValleySummary {
@@ -77,7 +77,9 @@ export function valleySummary(view: Pick<View, 'isle' | 'farm' | 'mine'>, now: n
   const mine: MineSummary | null = m && {
     deepest: m.deepest,
     floors: MINE_FLOORS,
-    dugToday: m.gathered?.day === today ? m.gathered.ids.length : 0,
+    energy: m.energy,
+    energyMax: m.energyMax,
+    bombs: m.bombs,
     gems: GEM_IDS.reduce((a, id) => a + (m.gems?.[id] ?? 0), 0),
   }
   return { isle, farm, mine }

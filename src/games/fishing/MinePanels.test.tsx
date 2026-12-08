@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { GemSellSection, MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
+import { EnergyBar, GemSellSection, MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
 
 describe('MineRepairPanel', () => {
   it('보수 패널: 나무가 모자라면 버튼이 꺼지고 지금 개수를 보여 준다', () => {
@@ -55,5 +55,33 @@ describe('GemSellSection', () => {
   it('busy면 버튼이 꺼진다', () => {
     render(<GemSellSection gems={{ diamond: 1 }} busy onSell={vi.fn()} />)
     expect(screen.getByRole('button', { name: /모두 팔기/ })).toBeDisabled()
+  })
+})
+
+describe('MineFloorPanel 이어 하기', () => {
+  it('머무는 층이 있으면 맨 앞에 "n층 이어 하기", 누르면 resume', () => {
+    const onGo = vi.fn()
+    render(<MineFloorPanel deepest={17} here="door" resume={7} onGo={onGo} />)
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['7층 이어 하기', '1층', '5층', '10층', '15층'])
+    fireEvent.click(screen.getByText('7층 이어 하기'))
+    expect(onGo).toHaveBeenCalledWith('resume')
+  })
+  it('resume이 null이면 버튼이 없다', () => {
+    render(<MineFloorPanel deepest={5} here="door" resume={null} onGo={vi.fn()} />)
+    expect(screen.queryByText(/이어 하기/)).not.toBeInTheDocument()
+  })
+})
+
+describe('EnergyBar', () => {
+  it('meter 역할·라벨·값·글', () => {
+    render(<EnergyBar energy={87.6} max={300} />)
+    const m = screen.getByRole('meter', { name: '체력' })
+    expect(m).toHaveAttribute('aria-valuenow', '87')
+    expect(m).toHaveAttribute('aria-valuemax', '300')
+    expect(m).toHaveTextContent('체력 87/300')
+  })
+  it('범위를 넘는 값은 줄인다', () => {
+    render(<EnergyBar energy={999} max={300} />)
+    expect(screen.getByRole('meter')).toHaveTextContent('체력 300/300')
   })
 })

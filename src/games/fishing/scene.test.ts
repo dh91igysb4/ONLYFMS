@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { SPRITES, drawSprite, drawSpriteData } from './sprites.ts'
 import { decodeOutfit, playerSprites } from './outfit.ts'
-import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, drawWorld, hudLayout, hudSide, mineFloorDecor, mineWallDecor, releaseSceneCache, statuePlateAt, type Box, type Phase, type WorldScene } from './scene.ts'
+import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, blastSprite, drawWorld, hudLayout, hudSide, mineFloorDecor, mineWallDecor, releaseSceneCache, statuePlateAt, type Box, type Phase, type WorldScene } from './scene.ts'
 import type { BarParams } from './minigame.ts'
 import { TILE, castTarget, defineMap, pierEnd, tileAt, type Facing, type Opened, type Vec } from './map.ts'
 import { DEFAULT_AREAS, type AreaId } from './data.ts'
 import { STATUE_TILE, VAULT_FRONT, VAULT_TILES, VILLAGE } from './maps/village.ts'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { CAVE } from './maps/cave.ts'
-import { floorRocks, mineMap } from './mine/floors.ts'
+import { mineMapOf, type FloorView } from './mine/floors.ts'
+import { genFloor } from './mine/gen.ts'
 import { HALL } from './maps/hall.ts'
 import { cameraFor, type Player } from './walk.ts'
 import type { Conditions } from './clock.ts'
@@ -1766,40 +1767,99 @@ describe('광산 그림', () => {
   beforeEach(() => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
   })
-  const drawMap = (map: typeof VILLAGE, extra: Partial<WorldScene> = {}) => {
+  const drawCalls = (map: typeof VILLAGE, extra: Partial<WorldScene> = {}) => {
     const ctx = new RecordingCtx()
     const big = { w: 60 * TILE, h: 60 * TILE }
     const p: Player = { pos: { x: 8 * TILE, y: 8 * TILE }, facing: 'down', moving: false, walkMs: 0 }
     drawWorld(asCtx(ctx), { ...scene('idle', p, big, extra), map, camera: { x: 0, y: 0 } }, big)
-    return new Set(ctx.sprites.map((s) => s.name))
+    return ctx.sprites
   }
+  const drawMap = (map: typeof VILLAGE, extra: Partial<WorldScene> = {}) => new Set(drawCalls(map, extra).map((s) => s.name))
+  test('바위 그림 표가 모든 물체 종류를 덮고 새 그림이 모두 있다', () => {
+    expect(Object.keys(ROCK_SPRITE).sort()).toEqual(['crystal', 'gem', 'goldOre', 'hard', 'iron', 'rock', 'weed'])
+    expect(ROCK_SPRITE.hard).toBe('node-hard')
+    expect(ROCK_SPRITE.weed).toBe('node-weed')
+    for (const s of ['node-hard', 'node-weed', 'node-crack', 'mine-hole', 'bomb', 'bomb-blast-0', 'bomb-blast-1']) expect(SPRITES[s], s).toBeDefined()
+  })
   test('바위·고정물·수정 등 그림이 모두 있다', () => {
     for (const s of Object.values(ROCK_SPRITE)) expect(SPRITES[s]).toBeDefined()
     for (const s of ['mine-ladder-down', 'mine-ladder-up', 'mine-lift', 'mine-door-broken', 'mine-door-open', 'deco-crystalLamp', 'deco-memorialLamp']) expect(SPRITES[s], s).toBeDefined()
   })
-  test('12층·10층(호수 층)·15층이 오류 없이 그려지고 사다리를 덧그린다', () => {
-    for (const f of [12, 10, 15]) {
-      const names = drawMap(mineMap(f))
-      expect(names.has('mine-ladder-up'), `${f}`).toBe(true)
-      expect(names.has('mine-ladder-down'), `${f}`).toBe(f < 15)
+  // 서버가 만드는 층과 같은 생성기로 만든 층(시드 고정). withExit이면 가운데 물체 자리에 나온 사다리
+  const floorOf = (f: number, seed = f, withExit = false): FloorView => {
+    let st = seed * 7919 + 13
+    const mf = genFloor(f, () => ((st = (Math.imul(st, 1103515245) + 12345) >>> 0) / 4294967296))
+    if (!withExit) return mf
+    const [tx, ty] = mf.objs[mf.objs.length >> 1]
+    return { ...mf, objs: mf.objs.filter(([x, y]) => x !== tx || y !== ty), exit: { tx, ty, kind: 'ladder', to: f + 1 } }
+  }
+  const mineOf = (f: number, seed = f, withExit = false) => mineMapOf(floorOf(f, seed, withExit))
+  test('12층·10층(호수 층)·40층이 오류 없이 그려지고 올라가는 사다리를 덧그린다, 나온 사다리가 있으면 내려가는 사다리도', () => {
+    for (const f of [12, 10, 40]) {
+      expect(drawMap(mineOf(f)).has('mine-ladder-up'), `${f}`).toBe(true)
+      expect(drawMap(mineOf(f)).has('mine-ladder-down'), `${f}`).toBe(false)
     }
+    const fv = floorOf(12, 12, true)
+    const calls = drawCalls(mineMapOf(fv))
+    const at = calls.filter((c) => c.x === fv.exit!.tx * TILE && c.y === fv.exit!.ty * TILE).map((c) => c.name)
+    expect(at).toContain('mine-ladder-down')
+    // 나온 사다리 칸에는 바위 그림을 그리지 않는다(틀의 장식 바위 'o'는 그대로 바위 그림)
+    expect(at).not.toContain('tile-rock')
+    expect(calls.some((c) => c.name === 'tile-rock')).toBe(fv.rows.some((r) => r.includes('o')))
   })
-  test('광산 바위는 종류별 그림으로 그려진다(12층: 수정·금광석·보석 포함)', () => {
-    const map = mineMap(12)
+  test('깎인 물체(hp < 최대)만 금을 덧그린다', () => {
+    const fv = floorOf(30)
+    const full = fv.objs.find(([, , k]) => k === 'goldOre')!
+    const [tx, ty] = full
+    const hurt: FloorView = { ...fv, objs: fv.objs.map((o) => (o[0] === tx && o[1] === ty ? [tx, ty, 'goldOre', 1] : o)) as FloorView['objs'] }
+    const intact: FloorView = { ...fv, objs: fv.objs.map((o) => (o[0] === tx && o[1] === ty ? [tx, ty, 'goldOre', 4] : o)) as FloorView['objs'] }
+    const crackAt = (v: FloorView) => drawCalls(mineMapOf(v)).filter((c) => c.name === 'node-crack' && c.x === tx * TILE && c.y === ty * TILE).length
+    expect(crackAt(hurt)).toBe(1)
+    expect(crackAt(intact)).toBe(0)
+  })
+  test('구멍 출구는 mine-hole을 출구 칸에 한 번, 이웃 고정물 수와 무관하게(사다리는 mine-ladder-down)', () => {
+    const fv = floorOf(12, 12, true)
+    const hole: FloorView = { ...fv, exit: { ...fv.exit!, kind: 'hole', to: 14 } }
+    const calls = drawCalls(mineMapOf(hole)).filter((c) => c.x === hole.exit!.tx * TILE && c.y === hole.exit!.ty * TILE).map((c) => c.name)
+    expect(calls.filter((n) => n === 'mine-hole')).toHaveLength(1)
+    expect(calls).not.toContain('mine-ladder-down')
+    // 사방이 물체로 막힌 출구(걷는 이웃 없음 = 고정물 0개)도 그린다
+    const [ex, ey] = [hole.exit!.tx, hole.exit!.ty]
+    const ring = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [ex + dx, ey + dy, 'rock', 1] as const)
+    const walled: FloorView = { ...fv, objs: [...fv.objs.filter(([x, y]) => !ring.some(([rx, ry]) => rx === x && ry === y)), ...ring.filter(([x, y]) => fv.rows[y]?.[x] === '_')] as FloorView['objs'] }
+    const wm = mineMapOf(walled)
+    expect(wm.fixtures.some((f) => f.act.kind === 'ladder' && f.act.dir === 'down')).toBe(false)
+    const at = drawCalls(wm).filter((c) => c.x === ex * TILE && c.y === ey * TILE).map((c) => c.name)
+    expect(at.filter((n) => n === 'mine-ladder-down')).toHaveLength(1)
+  })
+  test('놓인 폭탄과 터지는 연출(진행에 따라 프레임이 바뀐다)', () => {
+    const map = mineOf(12)
+    const base = drawCalls(map)
+    expect(base.some((c) => c.name === 'bomb' || c.name.startsWith('bomb-blast'))).toBe(false)
+    expect(drawCalls(map, { bombAt: { tx: 5, ty: 5 } }).filter((c) => c.name === 'bomb')).toHaveLength(1)
+    const frames = [0, 0.4, 0.99].map((t) => drawCalls(map, { blast: { tx: 8, ty: 8, t } }).find((c) => c.name.startsWith('bomb-blast'))?.name)
+    expect(frames).toEqual(['bomb-blast-0', 'bomb-blast-1', 'bomb-blast-2'])
+    expect(blastSprite(5)).toBe('bomb-blast-2')
+    expect(blastSprite(-1)).toBe('bomb-blast-0')
+  })
+  test('광산 물체는 종류별 그림으로 그려진다(30층: 수정·금광석·보석 포함)', () => {
+    const map = mineOf(30)
     const kinds = new Set(map.nodes.map((n) => n.kind))
+    for (const kd of ['crystal', 'goldOre', 'iron', 'rock']) expect(kinds.has(kd as never), kd).toBe(true)
     const names = drawMap(map)
     for (const kd of kinds) expect(names.has(ROCK_SPRITE[kd as keyof typeof ROCK_SPRITE]), kd).toBe(true)
   })
   test('엘리베이터는 5의 배수 층에만', () => {
-    expect(drawMap(mineMap(5)).has('mine-lift')).toBe(true)
-    expect(drawMap(mineMap(6)).has('mine-lift')).toBe(false)
+    expect(drawMap(mineOf(5)).has('mine-lift')).toBe(true)
+    expect(drawMap(mineOf(6)).has('mine-lift')).toBe(false)
   })
+  const SAMPLE = [1, 4, 5, 9, 10, 12, 17, 25, 26, 33, 40]
   test('폐광 층은 동굴 그림 대신 폐광 바닥·벽과 장식으로 그린다(동굴은 그대로)', () => {
     for (const s2 of ['mine-floor', 'mine-floor-alt', 'mine-wall', 'mine-beam', 'mine-rail', 'mine-rail-broken', 'mine-rubble', 'mine-cart', 'mine-lantern']) {
       expect([SPRITES[s2]?.w, SPRITES[s2]?.h], s2).toEqual([16, 16])
     }
     const all = new Set<string>()
-    for (let f = 1; f <= 15; f++) for (const n of drawMap(mineMap(f))) all.add(n)
+    for (const f of SAMPLE) for (const n of drawMap(mineOf(f))) all.add(n)
     expect(all.has('tile-cave-floor')).toBe(false)
     expect(all.has('tile-cave-wall')).toBe(false)
     for (const n of ['mine-floor', 'mine-wall', 'mine-beam', 'mine-rail']) expect(all.has(n), n).toBe(true)
@@ -1808,8 +1868,8 @@ describe('광산 그림', () => {
     expect(cave.has('mine-wall')).toBe(false)
   })
   test('폐광 큰 장식은 바닥 칸 바로 위 벽 칸에만, 사다리·엘리베이터 자리는 피한다', () => {
-    for (let f = 1; f <= 15; f++) {
-      const map = mineMap(f)
+    for (const f of SAMPLE) {
+      const map = mineOf(f, f, true)
       const targets = map.fixtures.filter((x) => x.act.kind === 'ladder' || x.act.kind === 'mineLift').map((x) => {
         const d = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[x.front.facing]
         return `${x.front.tx + d[0]},${x.front.ty + d[1]}`
@@ -1822,18 +1882,19 @@ describe('광산 그림', () => {
       }
     }
   })
-  test('장식은 그날 캔 바위와 상관없이 같다', () => {
-    for (const f of [1, 12, 15]) {
-      const fresh = mineMap(f)
-      const dug = mineMap(f, floorRocks(f).map((r) => r.id))
+  test('장식은 물체·나온 사다리와 상관없이 같다', () => {
+    for (const f of [1, 12, 40]) {
+      const full = floorOf(f, f, true)
+      const fresh = mineMapOf(full)
+      const bare = mineMapOf({ ...full, objs: [], exit: null })
       for (let y = 0; y < fresh.h; y++) for (let x = 0; x < fresh.w; x++) {
-        if (tileAt(fresh, x, y) === 'cave-wall') expect(mineWallDecor(dug, x, y), `${f}:${x},${y}`).toBe(mineWallDecor(fresh, x, y))
-        if (tileAt(fresh, x, y) === 'cave-floor') expect(mineFloorDecor(dug, x, y), `${f}:${x},${y}`).toBe(mineFloorDecor(fresh, x, y))
+        if (tileAt(fresh, x, y) === 'cave-wall') expect(mineWallDecor(bare, x, y), `${f}:${x},${y}`).toBe(mineWallDecor(fresh, x, y))
+        if (tileAt(bare, x, y) === 'cave-floor') expect(mineFloorDecor(bare, x, y), `${f}:${x},${y}`).toBe(mineFloorDecor(fresh, x, y))
       }
     }
   })
   test('레일은 레일 줄의 바닥 칸에만 깔린다', () => {
-    const map = mineMap(1)
+    const map = mineOf(1)
     for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
       const d = tileAt(map, x, y) === 'cave-floor' ? mineFloorDecor(map, x, y) : null
       if (d === 'mine-rail' || d === 'mine-rail-broken') expect(y % 7).toBe(3)

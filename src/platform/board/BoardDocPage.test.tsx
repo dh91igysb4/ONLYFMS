@@ -29,7 +29,7 @@ function withScroll(run: (scrolled: string[]) => void) {
 test('가이드북: 제목·최근 수정·분류·목차가 뜨고 고치기·추천 같은 버튼은 없다', () => {
   renderDoc('fishing-guide')
   expect(screen.getByRole('heading', { level: 2, name: '펨타듀 밸리 가이드북' })).toBeTruthy()
-  expect(screen.getByText('최근 수정 시각: 2026. 12. 7.')).toBeTruthy()
+  expect(screen.getByText('최근 수정 시각: 2026. 12. 8.')).toBeTruthy()
   expect(document.querySelector('.board-cat-name')?.textContent).toBe('펨타듀 밸리')
   const toc = screen.getByRole('navigation', { name: '목차' })
   const items = Array.from(toc.querySelectorAll('li')).map((li) => li.textContent)

@@ -1,53 +1,46 @@
 import { describe, expect, it } from 'vitest'
-import { templateOf } from './floors.ts'
-import { MINE_DOOR_FRONT, arrival, castArea, digNote, dugToday, floorLabel, floorHeader, descendAction, ladderDown, ladderUp } from './nav.ts'
-import { newMine } from './state.ts'
+import { MINE_DOOR_FRONT, bombNote, castArea, energyText, exitNote, floorHeader, floorLabel, hitNote, hitResultNote } from './nav.ts'
 
 describe('광산 화면 도우미', () => {
-  it('사다리 내려가기: 처음 가는 층은 서버에 먼저 알린다', () => {
-    expect(ladderDown(3, { ...newMine(), deepest: 3 }, 1)).toEqual({ go: 4, descend: true })
-    expect(ladderDown(3, { ...newMine(), deepest: 5 }, 1)).toEqual({ go: 4, descend: false })
-    expect(ladderDown(5, { ...newMine(), deepest: 5 }, 1)).toEqual({ blocked: '곡괭이 2단계가 필요해요' })
-    expect(ladderDown(10, { ...newMine(), deepest: 10 }, 2)).toEqual({ blocked: '곡괭이 3단계가 필요해요' })
-    expect(ladderDown(15, { ...newMine(), deepest: 15 }, 3)).toEqual({ blocked: '더 내려갈 수 없어요' })
-  })
   it('호수 낚시는 cave로 보낸다', () => {
     expect(castArea('mine')).toBe('cave')
     expect(castArea('lake')).toBe('lake')
   })
-  it('도착 자리', () => {
-    expect(arrival(7, 'down')).toEqual(templateOf(7).up)
-    expect(arrival(7, 'up')).toEqual(templateOf(7).down)
-    expect(arrival(10, 'lift')).toEqual(templateOf(10).lift)
-    expect(arrival(1, 'lift')).toEqual(templateOf(1).up)
-  })
-  it('층 이름', () => {
+  it('층 이름·머리글(광산 층에서만)', () => {
     expect(floorLabel(12)).toBe('폐광 12층')
-  })
-  it('사다리 올라가기: 1층은 동굴 갱도 입구 앞, 아니면 위층 아래 사다리 앞', () => {
-    expect(ladderUp(1)).toEqual({ area: 'cave', entry: MINE_DOOR_FRONT })
-    expect(ladderUp(8)).toEqual({ area: 'mine', floor: 7, entry: templateOf(7).down })
-  })
-  it('오늘 캔 바위: 날짜가 오늘(KST)일 때만', () => {
-    // 2026-12-04 15:30 UTC = 2026-12-05 00:30 KST
-    const now = Date.UTC(2026, 11, 4, 15, 30)
-    expect(dugToday({ ...newMine(), gathered: { day: '2026-12-05', ids: ['f1r0'] } }, now)).toEqual(['f1r0'])
-    expect(dugToday({ ...newMine(), gathered: { day: '2026-12-04', ids: ['f1r0'] } }, now)).toEqual([])
-    expect(dugToday(null, now)).toEqual([])
-  })
-  it('캐기 알림', () => {
-    expect(digNote({ mat: 'iron', n: 3 })).toBe('철 +3')
-    expect(digNote({ gem: 'amethyst' })).toBe('자수정!')
-  })
-  it('머리글 층 이름: 광산 층에서만', () => {
     expect(floorHeader('mine', 12)).toBe('폐광 12층')
     expect(floorHeader('cave', 12)).toBeNull()
   })
-})
-
-describe('descendAction', () => {
-  it('서버 mineDescend는 내려가는 출발 층을 받는다(목적지보다 1 작다)', () => {
-    expect(descendAction({ go: 5 })).toEqual({ type: 'mineDescend', floor: 4 })
-    expect(descendAction({ go: 2 })).toEqual({ type: 'mineDescend', floor: 1 })
+  it('입구 앞 칸', () => {
+    expect(MINE_DOOR_FRONT).toEqual({ tx: 20, ty: 2, facing: 'up' })
+  })
+  it('곡괭이질 알림: 재료·보석·없음', () => {
+    expect(hitNote([{ mat: 'iron', n: 2 }])).toBe('철 +2')
+    expect(hitNote([{ gem: 'amethyst' }])).toBe('자수정!')
+    expect(hitNote([{ mat: 'stone', n: 2 }, { mat: 'iron', n: 1 }])).toBe('돌 +2 · 철 +1')
+    expect(hitNote([{ mat: 'stone', n: 1 }, { gem: 'ruby' }])).toBe('돌 +1 · 루비!')
+    expect(hitNote([])).toBeNull()
+  })
+  it('깨진 곡괭이질 알림: 가방이 넘치면 버렸다는 안내를 붙인다', () => {
+    expect(hitResultNote({ got: [{ mat: 'stone', n: 1 }], lost: false })).toBe('돌 +1')
+    expect(hitResultNote({ got: [], lost: false })).toBeNull()
+    expect(hitResultNote({ got: [{ mat: 'iron', n: 1 }], lost: true })).toBe('철 +1 (가방이 가득 차서 일부를 버렸어요)')
+    expect(hitResultNote({ got: [], lost: true })).toBe('가방이 가득 차서 버렸어요')
+  })
+  it('폭탄 알림: 재료 합계·빈손·버림', () => {
+    expect(bombNote({ got: { mats: { stone: 7, iron: 3 }, gems: {} }, lost: false })).toBe('돌 +7 · 철 +3')
+    expect(bombNote({ got: { mats: { stone: 2 }, gems: { ruby: 1, amethyst: 2 } }, lost: false })).toBe('돌 +2 · 자수정 +2 · 루비 +1')
+    expect(bombNote({ got: { mats: {}, gems: {} }, lost: false })).toBe('아무것도 없었어요')
+    expect(bombNote({ got: { mats: { stone: 1 }, gems: {} }, lost: true })).toBe('돌 +1 (가방이 가득 차서 일부를 버렸어요)')
+    expect(bombNote({ got: { mats: {}, gems: {} }, lost: true })).toBe('아무것도 없었어요 (가방이 가득 차서 일부를 버렸어요)')
+  })
+  it('출구 알림', () => {
+    expect(exitNote({ tx: 1, ty: 1, kind: 'ladder', to: 4 }, 3)).toBe('사다리가 나왔어요')
+    // 구멍은 떨어지는 층 수(도착 층 7 − 지금 층 4)
+    expect(exitNote({ tx: 1, ty: 1, kind: 'hole', to: 7 }, 4)).toBe('구멍이 나왔어요! 3층 아래로 떨어져요')
+  })
+  it('체력 글', () => {
+    expect(energyText(87.6, 300)).toBe('체력 87/300')
+    expect(energyText(0, 360)).toBe('체력 0/360')
   })
 })

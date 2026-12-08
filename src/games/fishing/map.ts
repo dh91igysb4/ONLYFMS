@@ -142,9 +142,10 @@ export type Teleporter = { tiles: Rect; front: TileFacing }
 
 /** 명예의 전당 액자 칸: 이 게임 기록 하나(record) 또는 사이트 게시판 순번(site) */
 export type FameSlot = { group: 'record'; key: string } | { group: 'site'; index: number }
-/** 자원 칸: 숲 벌목 나무(도끼 → 나무, chop.ts), 폐광 바위(곡괭이 → 돌·철·수정·금광석·보석, mine/data.ts RockKind) */
-export type NodeKind = 'tree' | 'rock' | 'iron' | 'crystal' | 'goldOre' | 'gem'
-export type MapNode = { id: string; tx: number; ty: number; kind: NodeKind }
+/** 자원 칸: 숲 벌목 나무(도끼 → 나무, chop.ts), 폐광 물체(곡괭이 → 돌·철·수정·금광석·보석, 잡초는 없음, mine/data.ts ObjKind) */
+export type NodeKind = 'tree' | 'rock' | 'hard' | 'iron' | 'crystal' | 'goldOre' | 'gem' | 'weed'
+/** hp: 폐광 물체의 남은 내구도(깎인 만큼 금 그림). 없으면 온전 */
+export type MapNode = { id: string; tx: number; ty: number; kind: NodeKind; hp?: number }
 /** 칸 위 물건 그림. id는 상호작용에 돌려줄 값(가구 id) */
 export type MapProp = { tx: number; ty: number; sprite: string; id?: string }
 /** 고정물(자판기·행거·노트북 등) 앞에서 할 수 있는 일 */
@@ -163,9 +164,9 @@ export type FixtureAct =
   | { kind: 'gallery' }
   // 내 농장(maps/farm.ts): 이랑 bed-0..2, 시설 자리 site-<시설 id>, 창고 storage. 무엇을 열지는 화면이 농장 상태로 정한다
   | { kind: 'farm'; id: string }
-  // 광산(mine/floors.ts): 동굴의 갱도 입구, 층의 위·아래 사다리, 엘리베이터(층 고르기). 어디로 갈지는 화면이 정한다
+  // 광산(mine/floors.ts): 동굴의 갱도 입구, 층의 올라가는 사다리(입구로 나가기)·나온 사다리/구멍(hole), 엘리베이터(층 고르기). 어디로 갈지는 화면이 정한다
   | { kind: 'mineDoor' }
-  | { kind: 'ladder'; dir: 'up' | 'down' }
+  | { kind: 'ladder'; dir: 'up' | 'down'; hole?: boolean }
   | { kind: 'mineLift' }
   // 마을 등대(maps/village.ts VAULT_FRONT): 마을 금고 패널. 금고 값·기부는 플랫폼 RPC, 여는 자리만 게임이 정한다
   | { kind: 'vault' }
@@ -222,6 +223,8 @@ export type MapDef = {
   backdrop: string | null
   /** 자원 칸(폐광 바위·숲 벌목 나무): 그 칸을 보면 { kind: 'node' }. 오늘 캘 수 있는 칸만 */
   nodes: readonly MapNode[]
+  /** 폐광 층에 나온 출구(사다리·구멍) 칸. 그림은 이 칸에 직접 그린다(걷는 이웃 칸이 몇이든) */
+  mineExit?: { tx: number; ty: number; hole: boolean }
   /** 그루터기로 그릴 나무 칸(숲에서 오늘 벤 벌목 나무, chop.ts forestMap만 채운다). 걷기와 무관 */
   stumps?: readonly { tx: number; ty: number }[]
   /** 칸 위에 그리는 물건(집 안 가구). 그 칸은 rows에서 이미 못 걷는 칸이다 */
@@ -347,7 +350,7 @@ export type MapOpts = {
   spots?: MapDef['spots']; exits?: Exit[]; gates?: Gate[]; docks?: Dock[]; indoor?: boolean
   world?: MapDef['world']; teleporter?: Teleporter
   tidal?: boolean; fog?: boolean; snowy?: boolean
-  walls?: WallSpec; fixtures?: Fixture[]; onWorldMap?: boolean; backdrop?: string; buildingSprite?: string; nodes?: MapNode[]; props?: MapProp[]; placeable?: boolean
+  walls?: WallSpec; fixtures?: Fixture[]; onWorldMap?: boolean; backdrop?: string; buildingSprite?: string; nodes?: MapNode[]; props?: MapProp[]; placeable?: boolean; mineExit?: MapDef['mineExit']
 }
 
 const rectInside = (map: MapDef, r: Rect): boolean =>
@@ -402,6 +405,7 @@ export function defineMap(id: AreaId, rows: readonly string[], opts: MapOpts = {
     walls: wallKeys(opts.walls), fixtures: opts.fixtures ?? [], onWorldMap: opts.onWorldMap ?? true, backdrop: opts.backdrop ?? null,
     buildingSprite: opts.buildingSprite ?? 'hall-exterior',
     nodes: opts.nodes ?? [],
+    ...(opts.mineExit ? { mineExit: opts.mineExit } : {}),
     props: opts.props ?? [],
     placeable: opts.placeable ?? false,
   }
@@ -566,6 +570,27 @@ export function interactionAt(map: MapDef, pos: Vec, facing: Facing, opened: Ope
   }
   const spot = spotFor(map, tileAt(map, here.tx, here.ty), front)
   return spot === null ? null : { kind: 'fish', spot }
+}
+
+const CLOCKWISE: readonly Facing[] = ['up', 'right', 'down', 'left']
+
+/**
+ * 자동 방향 전환: 앞 칸 대상을 먼저 보고(interactionAt 그대로), 없으면 바라보는 방향에서 시계 방향으로 나머지 세 칸을 본다.
+ * 낚시(fish)·얼음 뚫기(drill)·가구 놓을 자리(furnSpot)는 앞 칸에서만 쳐 준다. accept는 옆 칸 후보에만 걸린다(앞 칸은 그대로). 대상이 없으면 facing은 입력 그대로.
+ */
+export function interactionNear(
+  map: MapDef, pos: Vec, facing: Facing, opened: Opened, dyn: MapDynamic = STATIC_DYNAMIC,
+  accept: (i: NonNullable<Interaction>) => boolean = () => true,
+): { at: Interaction; facing: Facing } {
+  const front = interactionAt(map, pos, facing, opened, dyn)
+  if (front) return { at: front, facing }
+  const i = CLOCKWISE.indexOf(facing)
+  for (let k = 1; k < 4; k++) {
+    const f = CLOCKWISE[(i + k) % 4]
+    const at = interactionAt(map, pos, f, opened, dyn)
+    if (at && at.kind !== 'fish' && at.kind !== 'drill' && at.kind !== 'furnSpot' && accept(at)) return { at, facing: f }
+  }
+  return { at: null, facing }
 }
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v))

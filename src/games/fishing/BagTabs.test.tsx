@@ -7,6 +7,7 @@ import { newFarm } from './farm/state.ts'
 
 import { newIsle, type View } from './logic.ts'
 import { BagPanel, type BagTab } from './Menus.tsx'
+import { mineView } from './mine/actions.ts'
 import { newMine } from './mine/state.ts'
 import type { ToolTiers } from './ToolBar.tsx'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
@@ -80,7 +81,7 @@ describe('BagPanel 탭', () => {
   })
 
   test('보석 탭: 개수·개당 값. 없으면 안내', () => {
-    const mine = { ...newMine(), gems: { ruby: 2 } }
+    const mine = { ...mineView(newMine(0), 0), gems: { ruby: 2 } }
     const { unmount } = render(<BagPanel view={makeView({ mine })} {...base} tab="gems" />)
     expect(screen.getByRole('list', { name: '보석' }).textContent).toMatch(/2개 · 개당 [\d,]+ JWD/)
     unmount()

@@ -5,7 +5,8 @@ import { newFarm } from './farm/state.ts'
 import { newMine } from './mine/state.ts'
 import { CHOP_TREES } from './chop.ts'
 import { FACILITIES } from './farm/data.ts'
-import { MINE_FLOORS } from './mine/data.ts'
+import { MINE_FLOORS, ENERGY_DAY, energyMax } from './mine/data.ts'
+import { mineView } from './mine/actions.ts'
 
 const NOW = 1_800_000_000_000
 
@@ -31,8 +32,8 @@ describe('valleySummary (내 밸리 창)', () => {
     expect(s).toEqual({ ready: 1, growing: 1, empty: 4, plots: 6, animals: 0, animalsReady: 0, jobsDone: 1, jobsRunning: 1, built: 1, facilities: FACILITIES.length })
   })
 
-  test('폐광: 가장 깊은 층, 오늘 캔 바위, 보석 합', () => {
-    const mine = { ...newMine(), deepest: 7, gathered: { day: kstDay(NOW), ids: ['a', 'b', 'c'] }, gems: { ruby: 2, diamond: 1 } }
-    expect(valleySummary({ isle: null, farm: null, mine }, NOW).mine).toEqual({ deepest: 7, floors: MINE_FLOORS, dugToday: 3, gems: 3 })
+  test('폐광: 가장 깊은 층, 체력, 폭탄, 보석 합', () => {
+    const mine = mineView({ ...newMine(NOW), deepest: 7, bombs: 4, gems: { ruby: 2, diamond: 1 } }, NOW)
+    expect(valleySummary({ isle: null, farm: null, mine }, NOW).mine).toEqual({ deepest: 7, floors: MINE_FLOORS, energy: ENERGY_DAY, energyMax: energyMax(), bombs: 4, gems: 3 })
   })
 })

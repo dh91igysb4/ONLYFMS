@@ -1,68 +1,110 @@
-import { expect, it } from 'vitest'
-import { MINE_FLOORS, drawGem, gemWeights, liftFloors, pickNeeded, rockMix, rockYield, type RockKind } from './data.ts'
-import { floorRocks } from './floors.ts'
+import { describe, expect, it } from 'vitest'
+import { BOMB_COST, BOMB_DAILY, MINE_DAILY, type DailyTarget } from './data.ts'
+import { bestRational, mulberry32, simAvg, simAvgRational, simBomb, sweepOpts, type RationalOpts, type SimDay } from './sim.ts'
 
-// 폐광 15층(자원 역할 나누기 설계 2026-12-07-resource-roles-design.md §4.2): 구간(5층)별 하루 합계를 이 숫자로 맞춘다.
-const kindIn = (from: number, to: number, kind: RockKind) => {
-  let n = 0
-  for (let f = from; f <= to; f++) n += floorRocks(f).filter((r) => r.kind === kind).length
-  return n
+// 폐광 하루 수급(탐험 개편 설계 2026-12-08-mine-explore-design.md §4.6·§8). (조정) 상수를 바꾸면 이 시험이 지킨다.
+//
+// 기준은 똑똑한 사람(sim.ts simDayRational, 최종 검토 결정 2026-12-08): mineEnter는 체력이 안 들고 언제나 새 층이며 광석 종류가 보이므로
+// 갈 수 있는 맨 아래 구간의 엘리베이터 층으로 다시 들어가며 광석까지 가장 싼 길을 판다. 엘리베이터 층 × 문턱(길 값) 후보 가운데
+// 목표 대비 몫(haulOf)이 가장 큰 설정을 고르고 그 평균이 MINE_DAILY의 ±15% 안이어야 한다. 단순한 사람(simDay, 무작위 엘리베이터 층에서
+// 광석 먼저·사다리 따라 내려감)은 위쪽 한도(각 목표 +15% 이하)만 본다. 다 깨는 사람(sweep)은 보석 값 위쪽 한도(+15%)만 본다.
+//
+// 조정 결과(2026-12-08 최종 수정). 옛 값(체력 120, 광석 위주)은 똑똑한 사람이 목표의 2~3배를 가져갔다(곡괭이 3단계 보석 값 46.6k).
+// - 체력 하루치 ENERGY_DAY 120 → 80. 1구간 철광석은 곡괭이질 두 번에 철 하나라 언제나 주면 철만 골라 캐는 길이 목표의 두 배가 된다 → 60%.
+// - 바위가 광석보다 곡괭이질당 값이 조금 높게(목표 대비, 문턱 0의 몫보다 10~25% 높게): 광석은 적고 수확을 줄이고(YIELDS),
+//   바위 덤 재료(ROCK_DROPS 철 10/40/70%, 수정 -/17/80%, 금광석 -/-/4%)를 더했다.
+// - 보석: 재료가 나오는 모든 물체가 곡괭이질 한 번마다 GEM_PER_HIT(2.2/6.4/10.4%)의 보석 덤(실제 곡괭이 단계 기준)이라
+//   어떻게 캐도(광석만·다 깨기·곡괭이 4단계) 보석 수입이 같다. 보석 바위는 약 40층에 하나로 드물다.
+//   보석 종류: 자수정만 6~25층, 26~36층 70/30, 37~40층 74/21/5(똑똑한 사람의 층 평균 값이 목표의 보석 하나 값과 맞게).
+// - EXIT_BASE 0 → 0.2(사다리가 자주 나와 단순한 사람이 바위만 오래 깨지 않는다). BOMB_COST 돌 3·철 1, BOMB_DAILY 2.
+// 측정(DAYS 600, 고르기 100일, SEED 아래, 목표 대비):
+//   곡괭이 1(10층·문턱 10): 돌 29.3(−2%) 철 15.3(+2%) 보석 2.1(+6%) 값 3,168(+6%) | 문턱 0 몫 2.77 vs 최선 3.05
+//   곡괭이 2(25층·문턱 4): 돌 57.4(+4%) 철 30.8(+3%) 수정 19.3(−4%) 보석 5.1(+2%) 값 7,660(−7%) | 문턱 0 몫 3.13 vs 3.96
+//   곡괭이 3(40층·문턱 4): 돌 82.6(+3%) 철 39.5(−1%) 수정 59.1(−2%) 금광석 29.8(−1%) 보석 8.4(−6%) 값 20,256(+3%) | 4.23 vs 5.02
+//   곡괭이 4(40층·문턱 10): 3단계 대비 재료 +17%, 보석 값 −0.3%
+//   단순한 사람: 1단계 돌 −11% 철 +7% 값 −47% / 2단계 돌 −71% 철 −8% 수정 −8% 값 −17% / 3단계 돌 −79% 철 −19% 수정 −37% 금광석 −33% 값 −40%
+//   다 깨는 사람(기록, 보석 값만 시험): 1단계 돌 +84% 철 −46% 값 −9% / 2단계 돌 +127% 철 +10% 수정 −32% 값 −4% /
+//     3단계 돌 +131% 철 +39% 수정 +11% 금광석 −88% 값 −1%
+//   폭탄 하루 2개: 순재료 +1%/+16%/+17%, 보석 값 +14%/+9%/+16%. 폭탄 하나 1~25층 재료 ÷ 값 4개 = 1.94
+// 다른 시드 4개(문턱 고정)에서도 똑똑한 사람의 목표마다 ±8% 안이었다.
+const DAYS = 600
+const PICK_DAYS = 100
+const SEED = 20261208
+const KEYS = ['stone', 'iron', 'crystal', 'goldOre', 'gems', 'gemValue'] as const
+const memo = new Map<string, unknown>()
+const once = <T,>(key: string, f: () => T): T => {
+  if (!memo.has(key)) memo.set(key, f())
+  return memo.get(key) as T
 }
-const band = (from: number, to: number) => (['rock', 'iron', 'crystal', 'goldOre', 'gem'] as const).map((k) => kindIn(from, to, k))
+/** 곡괭이 단계의 똑똑한 사람(가장 많이 가져가는 설정과 그 평균) */
+const rational = (pick: number) => once(`r${pick}`, () => bestRational(pick, PICK_DAYS, DAYS, SEED + pick))
+const total = (d: SimDay | DailyTarget) => d.stone + d.iron + d.crystal + d.goldOre
+const pct = (a: number, b: number) => `${Math.round((a / b - 1) * 100)}%`
+const T = 180_000
 
-it('15층, 구간별 바위 수(돌·철·수정·금광석·보석)가 설계 표와 같다', () => {
-  expect(MINE_FLOORS).toBe(15)
-  expect(band(1, 5)).toEqual([30, 15, 0, 0, 2])
-  expect(band(6, 10)).toEqual([25, 15, 10, 0, 3])
-  expect(band(11, 15)).toEqual([25, 10, 10, 10, 4])
-  expect(band(1, 15)).toEqual([80, 40, 20, 10, 9])
+describe('폐광 하루 수급: 똑똑한 사람이 기준', () => {
+  for (const pick of [1, 2, 3] as const) {
+    it(`곡괭이 ${pick}단계: 똑똑한 사람의 평균이 MINE_DAILY의 ±15%, 바로 옆 광석만 캐고 다시 들어가기(문턱 0)는 최선이 아니다`, () => {
+      const { opts, avg } = rational(pick)
+      const want = MINE_DAILY[pick]
+      expect(opts.threshold, JSON.stringify(opts)).toBeGreaterThan(0)
+      for (const k of KEYS) {
+        if (want[k] === 0) expect(avg[k], k).toBe(0)
+        else {
+          expect(avg[k], `${k} ${pct(avg[k], want[k])}`).toBeGreaterThanOrEqual(want[k] * 0.85)
+          expect(avg[k], `${k} ${pct(avg[k], want[k])}`).toBeLessThanOrEqual(want[k] * 1.15)
+        }
+      }
+    }, T)
+  }
+
+  it('곡괭이 4단계(똑똑한 사람)의 3단계 대비 이득(재료 합·보석 값)이 30% 이하', () => {
+    const a3 = rational(3).avg
+    const a4 = rational(4).avg
+    expect(total(a4) / total(a3)).toBeLessThanOrEqual(1.3)
+    expect(a4.gemValue / a3.gemValue).toBeLessThanOrEqual(1.3)
+  }, T)
+
+  for (const pick of [1, 2, 3] as const) {
+    it(`곡괭이 ${pick}단계: 단순한 사람은 각 목표의 +15% 이하(위쪽 한도)`, () => {
+      const a = simAvg(pick, DAYS, SEED + pick)
+      const want = MINE_DAILY[pick]
+      for (const k of KEYS) expect(a[k], `${k} ${pct(a[k], want[k] || 1)}`).toBeLessThanOrEqual(want[k] * 1.15)
+    }, T)
+
+    it(`곡괭이 ${pick}단계: 다 깨는 사람(똑똑한 사람의 층)도 보석 값은 +15% 이하(어떻게 캐도 보석 수입이 몰리지 않는다)`, () => {
+      const lift = rational(pick).opts.lift
+      const a = simAvgRational(pick, DAYS, SEED + 10 + pick, sweepOpts(lift))
+      const want = MINE_DAILY[pick]
+      expect(a.gemValue, pct(a.gemValue, want.gemValue)).toBeLessThanOrEqual(want.gemValue * 1.15)
+    }, T)
+  }
 })
 
-it('버팀목 더미(나무)는 없다', () => {
-  for (let f = 1; f <= MINE_FLOORS; f++) expect(floorRocks(f).map((r) => r.kind)).not.toContain('timber')
-})
+describe('폭탄', () => {
+  it('폭탄 하나의 평균 재료(1~25층 고르게, 돌·철·수정·금광석) ÷ BOMB_COST 개수가 1.0~2.5, 값은 2개 이상·철 1개 이상, 하루 2개 이상', () => {
+    const cost = BOMB_COST.stone + BOMB_COST.iron
+    expect(cost).toBeGreaterThanOrEqual(2)
+    expect(BOMB_COST.iron).toBeGreaterThanOrEqual(1)
+    expect(BOMB_DAILY).toBeGreaterThanOrEqual(2)
+    const rng = mulberry32(SEED)
+    const N = 2000
+    let items = 0
+    for (let i = 0; i < N; i++) items += simBomb(1 + Math.floor(rng() * 25), rng).items
+    const ratio = items / N / cost
+    expect(ratio).toBeGreaterThanOrEqual(1)
+    expect(ratio).toBeLessThanOrEqual(2.5)
+  })
 
-it('수확량: 돌·철 1개, 수정·금광석은 곡괭이 단계만큼', () => {
-  expect([1, 2, 3, 4].map((t) => rockYield('iron', t))).toEqual([1, 1, 1, 1])
-  expect([1, 2, 3, 4].map((t) => rockYield('rock', t))).toEqual([1, 1, 1, 1])
-  expect(rockYield('crystal', 3)).toBe(3)
-  expect(rockYield('goldOre', 2)).toBe(2)
-})
-
-it('보석 구성은 30층 때와 같다: 자수정만 4·자수정과 루비 3·셋 다 2', () => {
-  const gems = Array.from({ length: MINE_FLOORS }, (_, i) => i + 1).flatMap((f) => Array(rockMix(f).gem).fill(f) as number[])
-  const shape = (f: number) => Object.keys(gemWeights(f)).sort().join(',')
-  const count = (s: string) => gems.filter((f) => shape(f) === s).length
-  expect(gems.length).toBe(9)
-  expect(count('amethyst')).toBe(4)
-  expect(count('amethyst,ruby')).toBe(3)
-  expect(count('amethyst,diamond,ruby')).toBe(2)
-  // 새 층 f는 옛 층 2f의 가중치
-  expect(gemWeights(3)).toEqual({ amethyst: 100 })
-  expect(gemWeights(8)).toEqual({ amethyst: 70, ruby: 30 })
-  expect(gemWeights(13)).toEqual({ amethyst: 50, ruby: 35, diamond: 15 })
-  expect(gemWeights(2)).toEqual({})
-})
-
-it('바위 자리 고정 스냅숏(바뀌면 그날 캔 기록·갇히는 칸에 닿는다)', () => {
-  const at = (f: number) => floorRocks(f).map((r) => [r.tx, r.ty])
-  expect(at(1)).toEqual([[18, 7], [16, 18], [9, 18], [28, 5], [27, 13], [6, 13], [30, 10], [4, 6], [26, 17]])
-  expect(at(8)).toEqual([[5, 3], [19, 6], [31, 7], [35, 4], [14, 15], [7, 7], [32, 9], [30, 13], [11, 9], [15, 17]])
-  expect(at(15)).toEqual([[26, 17], [5, 9], [12, 16], [14, 3], [12, 4], [5, 12], [14, 19], [31, 11], [12, 18], [22, 15], [20, 17], [18, 16]])
-})
-
-it('보석 뽑기는 층 범위를 지킨다', () => {
-  const seq = (xs: number[]) => { let i = 0; return () => xs[i++ % xs.length] }
-  expect(drawGem(5, seq([0.99]))).toBe('amethyst')
-  expect(drawGem(8, seq([0.99]))).toBe('ruby')
-  expect(drawGem(13, seq([0.99]))).toBe('diamond')
-  expect(drawGem(12, seq([0.99]))).not.toBe('diamond')
-  expect(drawGem(13, seq([0]))).toBe('amethyst')
-})
-
-it('엘리베이터 층 목록·곡괭이 구간', () => {
-  expect(liftFloors(1)).toEqual([1])
-  expect(liftFloors(9)).toEqual([1, 5])
-  expect(liftFloors(15)).toEqual([1, 5, 10, 15])
-  expect([1, 5, 6, 10, 11, 15].map(pickNeeded)).toEqual([1, 1, 2, 2, 3, 3])
+  for (const pick of [1, 2, 3] as const) {
+    it(`폭탄을 넣은 하루(곡괭이 ${pick}단계, 똑똑한 사람, BOMB_DAILY개를 새 층마다): (재료 − 폭탄 값)과 보석 값이 MINE_DAILY의 +25% 이하`, () => {
+      const opts: RationalOpts = rational(pick).opts
+      const a = simAvgRational(pick, DAYS, SEED + 20 + pick, opts, BOMB_DAILY)
+      const want = MINE_DAILY[pick]
+      expect(a.bombs).toBeGreaterThan(BOMB_DAILY - 0.1) // 실제로 거의 다 터뜨렸다(안 쓰면 공허하게 통과)
+      const net = total(a) - a.bombs * (BOMB_COST.stone + BOMB_COST.iron)
+      expect(net, pct(net, total(want))).toBeLessThanOrEqual(total(want) * 1.25)
+      expect(a.gemValue, pct(a.gemValue, want.gemValue)).toBeLessThanOrEqual(want.gemValue * 1.25)
+    }, T)
+  }
 })

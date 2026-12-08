@@ -1,21 +1,18 @@
-// 광산 층 틀·바위 배치·층 맵(광산 설계 docs/superpowers/specs/2026-12-04-mine-design.md, 계획 2026-12-04-mine.md 작업 2). 순수 모듈.
+// 폐광 층 틀과 화면용 층 맵(탐험 개편 설계 docs/superpowers/specs/2026-12-08-mine-explore-design.md §4.1·§4.4·§4.7). 순수 모듈.
 // 층 틀 7개(일반 6 + 호수 1)를 동굴 칸 글자로 손으로 그렸다: W 벽, _ 바닥, o 장식 바위, u 호수 물(층에 맞게 q·L로 바뀐다).
-// 틀 안 표시 글자(틀을 읽을 때 지운다): * 바위 후보 칸(바닥), 1 위 사다리, 2 아래 사다리, 3 엘리베이터.
+// 틀 안 표시 글자(틀을 읽을 때 지운다): * 옛 바위 후보 칸(바닥), 1 올라가는 사다리, 2 옛 아래 사다리(이제 고정물 아님, 벽), 3 엘리베이터.
 // 사다리·엘리베이터 칸은 못 걷는 벽 칸이고 그 칸에 붙은 바닥 칸(아래 칸 우선)이 고정물 앞 칸이다(그림은 화면이 덧그린다).
-// 바위 위치·종류는 층 번호로만 정해진다(누구에게나 같음). 캔 바위는 nodes에서 빠지고 그 칸은 바닥이 된다.
+// 층은 서버가 틀 하나를 골라 바닥 칸에 물체를 뿌려 만든다(gen.ts genFloor). 화면은 view의 층(FloorView)으로 mineMapOf 맵을 만든다.
 import { defineMap, type Facing, type Fixture, type MapDef, type TileFacing } from '../map.ts'
-import { LAKE_FLOORS, MINE_FLOORS, isLiftFloor, rockCount, rockMix, type RockKind } from './data.ts'
+import { LAKE_FLOORS } from './data.ts'
+import type { MineExit, MineObj } from './state.ts'
 
-export type MineRock = { id: string; tx: number; ty: number; kind: RockKind }
 export type FloorTemplate = {
   rows: readonly string[]
-  /** 위 사다리 앞 칸과 사다리를 보는 방향(내려오면 여기 선다) */
+  /** 올라가는 사다리 앞 칸과 사다리를 보는 방향(층에 도착하면 여기 선다) */
   up: TileFacing
-  /** 아래 사다리 앞 칸(맨 아래 15층에는 고정물이 없다) */
-  down: TileFacing
   /** 엘리베이터 앞 칸(엘리베이터 층에만 고정물) */
   lift: TileFacing
-  rockSpots: readonly { tx: number; ty: number }[]
   lake: boolean
 }
 
@@ -222,90 +219,67 @@ function frontOf(raw: readonly string[], mark: string): TileFacing {
 }
 
 function parse(raw: readonly string[], lake: boolean): FloorTemplate {
-  const rockSpots: { tx: number; ty: number }[] = []
-  raw.forEach((r, ty) => [...r].forEach((ch, tx) => { if (ch === '*') rockSpots.push({ tx, ty }) }))
   const rows = raw.map((r) => r.replace(/\*/g, '_').replace(/[123]/g, 'W'))
-  // '*' 자리가 바닥으로 바뀐 뒤 고정물 앞 칸을 찾는다(앞 칸이 후보 칸이면 안 된다: 시험이 막는다)
+  // '*' 자리가 바닥으로 바뀐 뒤 고정물 앞 칸을 찾는다
   const clean = raw.map((r) => r.replace(/\*/g, '_'))
-  return { rows, up: frontOf(clean, '1'), down: frontOf(clean, '2'), lift: frontOf(clean, '3'), rockSpots, lake }
+  return { rows, up: frontOf(clean, '1'), lift: frontOf(clean, '3'), lake }
 }
 
 const PLAIN: readonly FloorTemplate[] = [RAW_P0, RAW_P1, RAW_P2, RAW_P3, RAW_P4, RAW_P5].map((r) => parse(r, false))
 const LAKE: FloorTemplate = parse(RAW_LAKE, true)
-/** 틀 7개(시험용): 일반 6개 + 호수 */
+/** 틀 7개: 0~5 일반, 6 호수(MineFloor.tpl은 이 번호) */
 export const TEMPLATES: readonly FloorTemplate[] = [...PLAIN, LAKE]
+export const PLAIN_TEMPLATES = PLAIN.length
+export const LAKE_TEMPLATE = TEMPLATES.length - 1
 
-const lakeChar = (floor: number): 'u' | 'q' | 'L' | null => (LAKE_FLOORS as Partial<Record<number, 'u' | 'q' | 'L'>>)[floor] ?? null
+/** 층의 호수 물 글자(호수 층 10·25·40), 아니면 null */
+export const lakeChar = (floor: number): 'u' | 'q' | 'L' | null => (LAKE_FLOORS as Partial<Record<number, 'u' | 'q' | 'L'>>)[floor] ?? null
 
-/** 층의 틀: 호수 층(5·10·15)은 호수 틀, 나머지는 PLAIN[(f × 5) % 6](호수 아닌 12층이 일반 틀 6개를 모두 쓴다) */
-export function templateOf(floor: number): FloorTemplate {
-  return lakeChar(floor) ? LAKE : PLAIN[(floor * 5) % PLAIN.length]
+/** 화면이 받는 층(서버 view): 숨은 사다리·틀 번호는 없다 */
+export type FloorView = {
+  floor: number
+  rows: readonly string[]
+  up: TileFacing
+  lift: TileFacing | null
+  objs: readonly MineObj[]
+  exit: MineExit | null
 }
 
-/** 시드 난수(mulberry32), [0,1) */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-const ROCKS = new Map<number, readonly MineRock[]>()
-/**
- * 층의 바위(같은 층은 늘 같은 배열, 층 밖은 빈 배열). 틀의 후보 칸을 시드 f × 7919로 섞어 앞 rockCount(f)개를 고르고,
- * 그 순서대로 철·보석·수정·금광석을 rockMix 개수만큼 매기고 나머지는 돌바위(15층 개편 2026-12-07, 버팀목 더미 없음). id는 f<층>r<번호>.
- */
-export function floorRocks(floor: number): readonly MineRock[] {
-  const hit = ROCKS.get(floor)
-  if (hit) return hit
-  if (!Number.isInteger(floor) || floor < 1 || floor > MINE_FLOORS) return []
-  const spots = [...templateOf(floor).rockSpots]
-  const rng = mulberry32(floor * 7919)
-  for (let i = spots.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
-    ;[spots[i], spots[j]] = [spots[j], spots[i]]
-  }
-  const mix = rockMix(floor)
-  const kinds: RockKind[] = [
-    ...Array<RockKind>(mix.iron).fill('iron'), ...Array<RockKind>(mix.gem).fill('gem'),
-    ...Array<RockKind>(mix.crystal).fill('crystal'), ...Array<RockKind>(mix.goldOre).fill('goldOre'),
-  ]
-  const rocks = spots.slice(0, rockCount(floor)).map(({ tx, ty }, i): MineRock => ({ id: `f${floor}r${i}`, tx, ty, kind: kinds[i] ?? 'rock' }))
-  ROCKS.set(floor, rocks)
-  return rocks
-}
+const SPOTS: Readonly<Record<'u' | 'q' | 'L', MapDef['spots']>> = { u: { 'cave-pool': 'cave1' }, q: { crystal: 'cave2' }, L: { lava: 'cave3' } }
 
 const MAPS = new Map<string, MapDef>()
 /**
- * 층 맵(id 'mine', 실내, 세계 지도 밖). 캐지 않은 바위는 'o' 칸 + nodes, 캔 바위(dug의 id)는 바닥.
- * 고정물: 위 사다리(1층도 — 화면이 동굴로 보낸다), 맨 아래층이 아니면 아래 사다리, 엘리베이터 층이면 엘리베이터.
- * 호수 층은 물 글자를 층에 맞게 바꾸고 그 물만 기존 동굴 낚시 자리로 잇는다. 같은 값이면 같은 객체.
+ * 층 맵(id 'mine', 실내, 세계 지도 밖). 물체 칸은 'o'(못 걷는 칸) + nodes(id "tx,ty", kind = 물체 종류).
+ * 나온 사다리·구멍(exit) 칸도 'o'(못 걷는다)이고, 그 칸의 걷는 4이웃마다 그 칸을 보는 { ladder, down, hole? } 고정물.
+ * 고정물: 올라가는 사다리(up, 입구로 나가기), 엘리베이터 층이면 엘리베이터(lift). 호수 층은 물을 동굴 낚시 자리로 잇는다.
+ * 같은 값이면 같은 객체(크기 제한 메모).
  */
-export function mineMap(floor: number, dug: readonly string[] = []): MapDef {
-  const rocks = floorRocks(floor)
-  const gone = new Set(dug)
-  const left = rocks.filter((r) => !gone.has(r.id))
-  const k = `${floor}:${left.map((r) => r.id).join(',')}`
+export function mineMapOf(fv: FloorView): MapDef {
+  const k = JSON.stringify([fv.floor, fv.rows, fv.up, fv.lift, fv.objs, fv.exit])
   const hit = MAPS.get(k)
   if (hit) return hit
-  const t = templateOf(floor)
-  const water = lakeChar(floor)
-  const at = new Set(left.map((r) => `${r.tx},${r.ty}`))
-  const rows = t.rows.map((row, ty) => [...row].map((ch, tx) => (at.has(`${tx},${ty}`) ? 'o' : ch === 'u' && water ? water : ch)).join(''))
-  const fixtures: Fixture[] = [{ front: t.up, act: { kind: 'ladder', dir: 'up' } }]
-  if (floor < MINE_FLOORS) fixtures.push({ front: t.down, act: { kind: 'ladder', dir: 'down' } })
-  if (isLiftFloor(floor)) fixtures.push({ front: t.lift, act: { kind: 'mineLift' } })
-  const spots: MapDef['spots'] = water === 'u' ? { 'cave-pool': 'cave1' } : water === 'q' ? { crystal: 'cave2' } : water === 'L' ? { lava: 'cave3' } : {}
+  const solid = new Set(fv.objs.map(([tx, ty]) => `${tx},${ty}`))
+  const e = fv.exit
+  if (e) solid.add(`${e.tx},${e.ty}`)
+  const rows = fv.rows.map((row, ty) => [...row].map((ch, tx) => (solid.has(`${tx},${ty}`) ? 'o' : ch)).join(''))
+  const fixtures: Fixture[] = [{ front: fv.up, act: { kind: 'ladder', dir: 'up' } }]
+  if (fv.lift) fixtures.push({ front: fv.lift, act: { kind: 'mineLift' } })
+  if (e) {
+    for (const [dx, dy, facing] of D4) {
+      const tx = e.tx + dx
+      const ty = e.ty + dy
+      if (rows[ty]?.[tx] !== '_') continue
+      fixtures.push({ front: { tx, ty, facing }, act: e.kind === 'hole' ? { kind: 'ladder', dir: 'down', hole: true } : { kind: 'ladder', dir: 'down' } })
+    }
+  }
+  const water = lakeChar(fv.floor)
   const map = defineMap('mine', rows, {
     indoor: true,
     onWorldMap: false,
-    spots,
+    spots: water ? SPOTS[water] : {},
     fixtures,
-    nodes: left.map(({ id, tx, ty, kind }) => ({ id, tx, ty, kind })),
+    nodes: fv.objs.map(([tx, ty, kind, hp]) => ({ id: `${tx},${ty}`, tx, ty, kind, hp })),
+    mineExit: e ? { tx: e.tx, ty: e.ty, hole: e.kind === 'hole' } : undefined,
   })
   if (MAPS.size > 256) MAPS.clear()
   MAPS.set(k, map)

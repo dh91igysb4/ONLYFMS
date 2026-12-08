@@ -38,13 +38,20 @@ export function goalEvents(prev: State, next: State, action: unknown, result: un
       if (n > 0) out.push({ k: 'sell', n, income, soldBefore })
       break
     }
-    // 숲 벌목(v41)과 폐광 바위 캐기: 업적 a-gather(자원 캐기)는 둘 다, 데일리 d-gather는 벌목만 센다
+    // 숲 벌목(v41)과 폐광 물체 깨기(v42): 업적 a-gather(자원 캐기)는 둘 다, 데일리 d-gather는 벌목만 센다
     case 'chop':
       out.push({ k: 'chop' })
       break
-    case 'mineDig':
-      out.push({ k: 'dig' })
+    // 곡괭이질·폭탄으로 깬 물체 가운데 잡초가 아닌 것마다 dig(같은 층의 전후 물체 차이로 센다)
+    case 'mineHit':
+    case 'mineBomb': {
+      const before = prev.mine?.here
+      const after = next.mine?.here
+      if (!before || !after || before.floor !== after.floor) break
+      const left = new Set(after.objs.map((o) => `${o[0]},${o[1]}`))
+      for (const o of before.objs) if (o[2] !== 'weed' && !left.has(`${o[0]},${o[1]}`)) out.push({ k: 'dig' })
       break
+    }
     case 'teleport':
       out.push({ k: 'teleport' })
       break
