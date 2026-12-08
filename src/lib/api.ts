@@ -217,7 +217,8 @@ export async function duel<T = DuelView>(body: Record<string, unknown>): Promise
 }
 
 /** 멀티 방 응답 (supabase/functions/multi/handler.ts buildView). 판 상태는 로직 view만 온다 */
-export type MultiMember = { id: string; handle: string | null; ready: boolean; host: boolean }
+/** ready: 고르기 단계에서 준비함. selecting: 이번 고르기 단계에 든 사람. pick: 고른 값(레이싱은 차 id) */
+export type MultiMember = { id: string; handle: string | null; ready: boolean; host: boolean; selecting?: boolean; pick?: string | null }
 export type MultiRoundView = {
   id: string
   round_no: number
@@ -244,9 +245,11 @@ export type MultiRoomView = {
     visibility: 'public' | 'invite'
     options: Record<string, string>
     stake: number
-    status: 'lobby' | 'racing' | 'closed'
+    status: 'lobby' | 'select' | 'racing' | 'closed'
     round_no: number
     max_players: number
+    /** 고르기 마감(서버 시각 ms, 고르기 단계에서만) */
+    pick_deadline?: number | null
   }
   members: MultiMember[]
   member: boolean
@@ -273,6 +276,12 @@ const MULTI_MESSAGES: Record<string, string> = {
   room_full: '방이 꽉 찼어요',
   not_host: '방장만 할 수 있어요',
   not_ready: '방장을 포함해 2명 이상 준비해야 시작할 수 있어요',
+  not_enough_players: '2명 이상 모여야 시작할 수 있어요',
+  not_selecting: '이번 판에는 참가하지 않아요. 다음 판을 기다려 주세요',
+  no_pick: '먼저 차를 골라 주세요',
+  pick_fixed: '이 방은 차가 정해져 있어요',
+  already_ready: '준비를 풀어야 바꿀 수 있어요',
+  not_enough_gold: 'JWD가 부족해요',
   bad_state: '지금은 할 수 없어요',
   not_member: '방에 들어와 있지 않아요',
   not_player: '이 판에 참가하지 않았어요',

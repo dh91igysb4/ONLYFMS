@@ -1,4 +1,4 @@
-// 레이싱 멀티 판정(로직 v9, 멀티 설계 §4). 레이스는 브라우저에서 실시간으로 돌고, 서버는 2~6명 결과 보고만 맞춘다.
+// 레이싱 멀티 판정(로직 v9~, v26 좌석별 차 cars, 멀티 설계 §4). 레이스는 브라우저에서 실시간으로 돌고, 서버는 2~6명 결과 보고만 맞춘다.
 // 순수 함수만, 외부 의존 없음 (Deno 호환). three·rapier·physics/·render/·net/를 import하지 않는다.
 import type { MultiLogic, MultiResult } from '../types.ts'
 import { CAR_IDS, COURSE_IDS, RACE_SECONDS, TICK_HZ } from './constants.ts'
@@ -16,9 +16,12 @@ export type RacerReport = {
   abort?: boolean
 }
 export type RacerMode = 'speed' | 'item'
-/** car: 'free'(각자 고름) 또는 모두가 탈 차 id. mode: 스피드전·아이템전(아이템전 설계 §3). seed: 아이템 뽑기 씨앗(u32) */
-export type RacerState = { course: string; car: string; mode: RacerMode; seed: number; reports: (RacerReport | null)[] }
-export type RacerView = { course: string; car: string; mode: RacerMode; seed: number; seats: number }
+/**
+ * car: 'free'(각자 고름) 또는 모두가 탈 차 id. mode: 스피드전·아이템전(아이템전 설계 §3). seed: 아이템 뽑기 씨앗(u32).
+ * cars: 좌석별 차(고르기 단계에서 정함, v26). 'free'는 모르는 좌석(옛 판)
+ */
+export type RacerState = { course: string; car: string; mode: RacerMode; seed: number; cars?: string[]; reports: (RacerReport | null)[] }
+export type RacerView = { course: string; car: string; mode: RacerMode; seed: number; seats: number; cars: string[] }
 
 const MAX_TICKS = RACE_SECONDS * TICK_HZ
 const validTicks = (v: unknown): v is number | null =>
@@ -26,15 +29,17 @@ const validTicks = (v: unknown): v is number | null =>
 const isCar = (v: unknown): v is string => typeof v === 'string' && (CAR_IDS as readonly string[]).includes(v)
 
 export const logic: MultiLogic<RacerState, RacerView> = {
-  version: 25,
-  init(rng, options, seats) {
+  version: 26,
+  init(rng, options, seats, picks) {
     // 방장이 고른 맵, 무작위(또는 모르는 값)면 서버 난수로
     const chosen = (COURSE_IDS as readonly string[]).includes(options.course) ? options.course : null
     const course = chosen ?? COURSE_IDS[Math.min(COURSE_IDS.length - 1, Math.floor(rng() * COURSE_IDS.length))]
     const car = isCar(options.car) ? options.car : 'free'
     const mode: RacerMode = options.mode === 'item' ? 'item' : 'speed'
     const seed = Math.min(2 ** 32 - 1, Math.floor(rng() * 2 ** 32))
-    return { course, car, mode, seed, reports: Array.from({ length: seats }, () => null) }
+    // 좌석별 차: 고정 차 방이면 모두 그 차, 아니면 고르기 단계에서 고른 차(없거나 틀리면 'free' = 모름)
+    const cars = Array.from({ length: seats }, (_, i) => (car !== 'free' ? car : isCar(picks?.[i]) ? picks![i] : 'free'))
+    return { course, car, mode, seed, cars, reports: Array.from({ length: seats }, () => null) }
   },
   report(state, seat, payload) {
     const n = state.reports.length
@@ -83,12 +88,14 @@ export const logic: MultiLogic<RacerState, RacerView> = {
         if (j !== i && v !== null && v !== rs[j].my) return VOID
       }
     }
-    // 고정 차 방: 누구든 다른 차로 보였으면 무효
-    if (state.car !== 'free' && rs.some((r) => Object.values(r.cars ?? {}).some((c) => c !== state.car))) return VOID
+    // 정해진 차(고정 차 방·고르기 단계)와 다른 차로 보인 좌석이 있으면 무효
+    const expected = (k: string) => state.cars?.[Number(k)] ?? state.car
+    if (rs.some((r) => Object.entries(r.cars ?? {}).some(([k, c]) => expected(k) !== 'free' && c !== expected(k)))) return VOID
     if (rs.every((r) => r.my === null)) return VOID
     return { over: true, ticks: rs.map((r) => r.my) }
   },
   view(state) {
-    return { course: state.course, car: state.car, mode: state.mode ?? 'speed', seed: state.seed ?? 0, seats: state.reports.length }
+    const cars = state.cars ?? state.reports.map(() => state.car)
+    return { course: state.course, car: state.car, mode: state.mode ?? 'speed', seed: state.seed ?? 0, seats: state.reports.length, cars }
   },
 }

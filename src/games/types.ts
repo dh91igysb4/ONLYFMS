@@ -99,6 +99,13 @@ export type Manifest = {
     startDelaySec: number
     raceSeconds: number
     matchSeconds: number
+    /**
+     * 판 전 고르기 단계(차 고르기 설계 docs/superpowers/specs/2026-12-08-multi-car-select-design.md): 방장이 시작하면
+     * 모두가 option의 값을 하나씩 고르고 준비한다. option: manifest options의 key, free: 그 옵션에서 "각자 고름" 값
+     * (방 설정이 다른 값이면 모두 그 값으로 고정), seconds: 고르기 제한 시간. 고른 값은 `MultiLogic.init`의 picks.
+     * 고르는 화면은 `getMultiPickComponent`
+     */
+    pick?: { option: string; free: string; seconds: number }
     /** 타임어택 기록(설계 §2.4): 틱 단위(초당)와 기록을 받는 코스. 명예의 전당이 코스마다 게시판을 그린다 */
     timeAttack?: { tickHz: number; courses: { key: string; label: string }[] }
   }
@@ -245,8 +252,11 @@ export type MultiResult = { over: false } | { over: true; void: true } | { over:
 export interface MultiLogic<State, View> {
   /** 규칙을 바꿀 때마다 1씩 올린다 */
   version: number
-  /** seats: 출발 인원(좌석 0..seats-1) */
-  init(rng: () => number, options: Record<string, string>, seats: number): State
+  /**
+   * seats: 출발 인원(좌석 0..seats-1). picks: 좌석별로 고른 값(manifest `multi.pick`이 있을 때, 고르기 단계에서 정함).
+   * 없으면(옛 판·고르기 없는 게임) undefined
+   */
+  init(rng: () => number, options: Record<string, string>, seats: number, picks?: string[]): State
   /** 좌석의 결과 보고. 같은 좌석의 두 번째 보고는 거절한다 */
   report(state: State, seat: number, payload: unknown): { state: State } | { error: string }
   /** 마감까지 보고하지 않은 좌석 대신 넣을 보고 */

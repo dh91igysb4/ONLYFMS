@@ -74,6 +74,13 @@ export function fixedCarOfView(view: unknown): CarId | null {
   return typeof c === 'string' && (CAR_IDS as readonly string[]).includes(c) ? (c as CarId) : null
 }
 
+/** 좌석별 차(로직 view.cars, v26 고르기 단계에서 정함). 모르는 좌석(옛 판·'free')은 null */
+export function carsOfView(view: unknown): (CarId | null)[] {
+  const cs = (view as { cars?: unknown } | null)?.cars
+  if (!Array.isArray(cs)) return []
+  return cs.map((c) => (typeof c === 'string' && (CAR_IDS as readonly string[]).includes(c) ? (c as CarId) : null))
+}
+
 /** 방 모드(로직 view.mode): 아이템전이면 'item', 그 밖은 스피드전 */
 export function modeOfView(view: unknown): 'speed' | 'item' {
   return (view as { mode?: unknown } | null)?.mode === 'item' ? 'item' : 'speed'

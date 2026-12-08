@@ -57,6 +57,8 @@ export const COURSE_NAMES: Record<PracticeCourseId, string> = {
 // ---- 온라인 대국(2단계, 설계 §6·§7)
 /** 대국 시작(참가) 뒤 출발까지(초): 연결 3초 + 카운트다운 5초 */
 export const START_DELAY_SEC = 8
+/** 멀티 방 차 고르기 제한 시간(초, 2026-12-08). 지나면 준비한 사람만 출발한다 */
+export const PICK_SECONDS = 45
 /** 경주 끝 뒤 결과 보고를 기다리는 시간(초) */
 export const REPORT_GRACE_SEC = 60
 /** 대국 마감(초) = 출발 지연 + 경주 + 보고 유예. manifest turnSeconds의 하나뿐인 선택지 */

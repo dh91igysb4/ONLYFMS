@@ -17,6 +17,8 @@ export type MultiRoom = {
   busy: boolean
   join(): void
   ready(value: boolean): void
+  /** 고르기 단계에서 값(레이싱은 차)을 고른다 */
+  pick(value: string): void
   start(): void
   settings(options: Record<string, string>, stake: number): void
   leave(): Promise<boolean>
@@ -97,6 +99,7 @@ export function useMultiRoom(roomId: string): MultiRoom {
   }, [apply, refresh, roomId])
 
   const ready = useCallback((value: boolean) => { void send({ action: 'ready', ready: value, stake: viewRef.current?.room.stake ?? 0 }) }, [send])
+  const pick = useCallback((value: string) => { void send({ action: 'pick', pick: value }) }, [send])
   const start = useCallback(() => { void send({ action: 'start' }) }, [send])
   const join = useCallback(() => { void send({ action: 'join' }) }, [send])
   const settings = useCallback((options: Record<string, string>, stake: number) => { void send({ action: 'settings', options, stake }) }, [send])
@@ -125,5 +128,5 @@ export function useMultiRoom(roomId: string): MultiRoom {
     attempt(REPORT_RETRY_MS)
   }, [apply, refresh, roomId])
 
-  return { view, error, fatal, busy, join, ready, start, settings, leave, report }
+  return { view, error, fatal, busy, join, ready, pick, start, settings, leave, report }
 }
