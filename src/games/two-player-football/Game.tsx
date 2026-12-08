@@ -12,7 +12,7 @@ const GOAL_BANNER_MS = 1500
 const TICK_MS = 16
 
 type Anim = { frames: Frame[]; t0: number; conceded: Seat | null }
-type Pending = { piece: number; dx: number; dy: number; moves: number }
+type Pending = { piece: number; dx: number; dy: number; moves: number; sawBusy: boolean }
 
 function useBoxSize(ref: React.RefObject<HTMLDivElement | null>): [number, number] {
   const measure = useCallback((): [number, number] => {
@@ -96,7 +96,15 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     setAnim({ frames, t0: Date.now(), conceded })
   }, [])
 
-  // 새 행동이 들어오면: 내가 방금 쏜 슛이면 그대로 두고, 아니면 상대 슛을 다시 돌린다
+  const cancelMine = useCallback(() => {
+    pending.current = null
+    setHold(null)
+    setAnim(null)
+    setGoal(false)
+  }, [])
+
+  // 새 행동이 들어오면: 내가 방금 쏜 슛이 받아들여졌으면 재생을 그대로 두고,
+  // 아니면(마감이 먼저 지나 시간 초과가 들어감 등) 내 재생을 멈추고 들어온 슛을 다시 돌린다
   useEffect(() => {
     if (v.moves === seenMoves.current) return
     seenMoves.current = v.moves
@@ -104,18 +112,21 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     const mine = pending.current
     pending.current = null
     setHold(null)
-    if (!last || last.kind !== 'shot') return
-    if (mine && last.seat === mySeat && last.piece === mine.piece && last.dx === mine.dx && last.dy === mine.dy) return
-    startAnim(replayFrames(last), last.conceded)
-  }, [v.moves, v.last, mySeat, startAnim])
+    const accepted =
+      mine !== null && last?.kind === 'shot' && v.moves === mine.moves + 1 &&
+      last.piece === mine.piece && last.dx === mine.dx && last.dy === mine.dy
+    if (accepted) return
+    if (mine) cancelMine()
+    if (last?.kind === 'shot') startAnim(replayFrames(last), last.conceded)
+  }, [v.moves, v.last, startAnim, cancelMine])
 
-  // 서버가 내 슛을 거절했으면(busy가 풀렸는데 진행이 그대로) 서버 자리로 돌아간다
+  // 서버가 내 슛을 거절했으면(요청이 끝났는데 진행이 그대로, 또는 오류) 바로 서버 자리로 돌아간다
   useEffect(() => {
-    if (!busy && pending.current && v.moves === pending.current.moves && !anim) {
-      pending.current = null
-      setHold(null)
-    }
-  }, [busy, v.moves, anim, error])
+    const mine = pending.current
+    if (!mine || v.moves !== mine.moves) return
+    if (busy) mine.sawBusy = true
+    else if (mine.sawBusy || error) cancelMine()
+  }, [busy, error, v.moves, cancelMine])
 
   // 재생 시계
   useEffect(() => {
@@ -190,7 +201,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     // 서버 응답을 기다리지 않고 바로 재생한다(같은 물리라 결과가 같다)
     const frames: Frame[] = []
     const out = simulate(v.world, { index: mySeat * 5 + a.piece, dx: shot.dx, dy: shot.dy }, (f) => frames.push(f))
-    pending.current = { piece: a.piece, dx: shot.dx, dy: shot.dy, moves: v.moves }
+    pending.current = { piece: a.piece, dx: shot.dx, dy: shot.dy, moves: v.moves, sawBusy: false }
     startAnim(frames, out.conceded)
     onAction({ piece: a.piece, dx: shot.dx, dy: shot.dy })
   }

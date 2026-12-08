@@ -63,9 +63,10 @@ function collide(a: Body, b: Body): void {
   let d2 = dx * dx + dy * dy
   if (d2 >= rr * rr) return
   if (d2 === 0) {
+    // 같은 자리: x축 방향으로 정해 밀어낸다(d = 1, 법선은 단위 벡터)
     dx = 1
     dy = 0
-    d2 = 1e-12
+    d2 = 1
   }
   const d = Math.sqrt(d2)
   const nx = dx / d

@@ -155,6 +155,42 @@ describe('two-player-football Game', () => {
     }
   })
 
+  test('late_shot_cancels_animation_and_goal', () => {
+    vi.useFakeTimers()
+    try {
+      const s0 = playing()
+      const w = JSON.parse(JSON.stringify(s0.world))
+      w.ball = [970, 320]
+      w.discs[4] = [910, 320]
+      w.discs[5] = [940, 120]
+      const s: State = { ...s0, world: w }
+      const p = props(logic.view(s, 0))
+      const { rerender } = render(<Game {...p} />)
+      drag(w.discs[4], [w.discs[4][0] - 100, w.discs[4][1]])
+      expect(p.onAction).toHaveBeenCalledTimes(1)
+      // 마감이 먼저 지나 서버가 시간 초과 쉬기를 넣었다(409 stale + 새 view)
+      const late = must(logic.apply(s, 0, { pass: true }, rng0))
+      rerender(<Game {...p} view={logic.view(late, 0)} toMove={1} />)
+      act(() => { vi.advanceTimersByTime(25_000) })
+      act(() => { vi.advanceTimersByTime(100) })
+      expect(screen.queryByRole('status')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('rejected_shot_frees_input_immediately', () => {
+    const s = playing()
+    const p = props(logic.view(s, 0))
+    const { rerender } = render(<Game {...p} />)
+    const gk = s.world!.discs[0]
+    drag(gk, [gk[0] - 100, gk[1]])
+    rerender(<Game {...p} busy={true} />)
+    rerender(<Game {...p} busy={false} error="잘못된 행동이에요" />)
+    drag(gk, [gk[0] - 100, gk[1]])
+    expect(p.onAction).toHaveBeenCalledTimes(2)
+  })
+
   test('ui_registered', () => {
     expect(getDuelComponent('two-player-football')).toBe(Game)
   })

@@ -218,6 +218,20 @@ describe('simulate', () => {
     expect(out.steps).toBeLessThan(MAX_STEPS)
   })
 
+  test('coincident_bodies_separate_locally', () => {
+    const w = baseWorld()
+    w.discs[1] = [300, 560]
+    w.discs[2] = [300, 560] // 같은 자리
+    w.ball = [700, 560]
+    w.discs[8] = [700, 560] // 공과 원판도 같은 자리
+    const { frames, out } = framesOf(w, { index: 4, dx: -10, dy: 0 })
+    expect(out.conceded).toBeNull()
+    const f1 = frames[1]
+    expect(Math.abs(f1.discs[1][0] - 300)).toBeLessThan(60)
+    expect(Math.abs(f1.discs[2][0] - 300)).toBeLessThan(60)
+    expect(Math.abs(f1.ball[0] - 700)).toBeLessThan(60)
+  })
+
   test('goal_left_and_right', () => {
     const w = baseWorld()
     w.ball = [30, 320]
