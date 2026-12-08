@@ -6,6 +6,7 @@ import { Game as ToothbrushGame } from './toothbrush/Game.tsx'
 import { Game as YachtGame } from './yacht/Game.tsx'
 import { Game as StickmanGame } from './stickman-battle/Game.tsx'
 import { RacerGame } from './duel-racer/RacerGame.tsx'
+import { FemTrapGame } from './fem-trap/Game.tsx'
 import { RacerCarPick } from './duel-racer/RacerCarPick.tsx'
 import { Game as TikiTakaToeGame } from './tiki-taka-toe/Game.tsx'
 import { Game as TwoPlayerFootballGame } from './two-player-football/Game.tsx'
@@ -174,6 +175,7 @@ export type MultiGameProps =
 /** 멀티 게임 화면 등록부. 화면 코드는 레이스 화면에서만 무거운 모듈(물리·3D)을 불러온다. */
 const multiComponents: Record<string, ComponentType<MultiGameProps>> = {
   'duel-racer': RacerGame,
+  'fem-trap': FemTrapGame,
 }
 
 export function getMultiComponent(id: string): ComponentType<MultiGameProps> | undefined {

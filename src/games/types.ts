@@ -107,6 +107,11 @@ export type Manifest = {
      * 고르는 화면은 `getMultiPickComponent`
      */
     pick?: { option: string; free: string; seconds: number }
+    /**
+     * 혼자 연습(펨트랩 설계 §8): 게임 탭에 「혼자 연습」 줄을 두고 `/play/:game/practice`가 `getMultiComponent`를
+     * `mode: 'practice'`로 띄운다(기록·골드 없음)
+     */
+    practice?: boolean
     /** 타임어택 기록(설계 §2.4): 틱 단위(초당)와 기록을 받는 코스. 명예의 전당이 코스마다 게시판을 그린다 */
     timeAttack?: { tickHz: number; courses: { key: string; label: string }[] }
   }

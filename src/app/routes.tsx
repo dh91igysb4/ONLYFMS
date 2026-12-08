@@ -24,6 +24,7 @@ import { DuelLocalPage } from '../platform/duel/DuelLocalPage.tsx'
 import { MultiHomePage } from '../platform/multi/MultiHomePage.tsx'
 import { MultiRoomPage } from '../platform/multi/MultiRoomPage.tsx'
 import { MultiJoinPage } from '../platform/multi/MultiJoinPage.tsx'
+import { MultiPracticePage } from '../platform/multi/MultiPracticePage.tsx'
 import { TimeAttackPage } from '../platform/multi/TimeAttackPage.tsx'
 import { Navigate, useParams } from 'react-router-dom'
 import { DuelPracticePage } from '../platform/duel/DuelPracticePage.tsx'
@@ -55,6 +56,7 @@ export function AppRoutes() {
         <Route path="/play/:game/daily" element={<DailyPage />} />
         <Route path="/play/:game/free" element={<FreePage />} />
         <Route path="/play/:game/time-attack" element={<TimeAttackPage />} />
+        <Route path="/play/:game/practice" element={<MultiPracticePage />} />
         <Route path="/contests" element={<ContestListPage />} />
         <Route path="/contests/new" element={<ContestNewPage />} />
         <Route path="/contests/:id" element={<ContestPage />} />

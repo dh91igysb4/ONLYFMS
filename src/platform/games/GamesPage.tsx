@@ -8,7 +8,7 @@ import type { Manifest } from '../../games/types.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { UpcomingContests } from './UpcomingContests.tsx'
 import { gameSections } from './sections.ts'
-import { TIME_ATTACK_NAME } from '../multi/names.ts'
+import { PRACTICE_NAME, TIME_ATTACK_NAME } from '../multi/names.ts'
 
 type DailyRow = { user_id: string; score: number }
 type Status = { kind: 'loading' } | { kind: 'done'; score: number } | { kind: 'todo' } | { kind: 'error' }
@@ -24,8 +24,8 @@ export function GamesPage() {
   const { profile } = useAuth()
   const visible = games.filter((g) => !g.manifest.hidden || profile?.is_admin)
   const [status, setStatus] = useState<Record<string, Status>>({})
-  // 멀티 게임은 혼자 기록 겨루기(manifest multi.timeAttack)가 있을 때만 게임 탭에 (방은 멀티 탭)
-  const visibleSolo = multis.filter((x) => x.manifest.multi?.timeAttack && (!x.manifest.hidden || profile?.is_admin))
+  // 멀티 게임은 혼자 기록 겨루기(manifest multi.timeAttack)나 혼자 연습(multi.practice)이 있을 때만 게임 탭에 (방은 멀티 탭)
+  const visibleSolo = multis.filter((x) => (x.manifest.multi?.timeAttack || x.manifest.multi?.practice) && (!x.manifest.hidden || profile?.is_admin))
   // 지속형 게임(펨타듀 밸리)은 게임 탭에 두지 않는다. 들어가는 길은 위 막대 「밸리」 버튼과 메인 미리보기
   const sections = gameSections(visible.map((g) => g.manifest), [], visibleSolo.map((x) => x.manifest))
 
@@ -75,10 +75,12 @@ export function GamesPage() {
 /** 게임 한 줄(이름만, 설명 없음): 자유 플레이만 있는 게임은 줄 전체가 링크, 데일리 게임은 오른쪽에 데일리·자유 버튼 */
 function GameRow({ m, status }: { m: Manifest; status: Status | undefined }) {
   if (m.category === 'multi') {
+    const ta = !!m.multi?.timeAttack
+    const label = `${m.name} ${ta ? TIME_ATTACK_NAME : PRACTICE_NAME}`
     return (
-      <Link to={`/play/${m.id}/time-attack`} className="fm-row" aria-label={`${m.name} ${TIME_ATTACK_NAME}`}>
+      <Link to={`/play/${m.id}/${ta ? 'time-attack' : 'practice'}`} className="fm-row" aria-label={label}>
         <span className="fm-row-main">
-          <span className="fm-row-title">{m.name} {TIME_ATTACK_NAME}</span>
+          <span className="fm-row-title">{label}</span>
         </span>
         <span className="fm-row-go" aria-hidden="true">›</span>
       </Link>

@@ -30,6 +30,7 @@ vi.mock('../chat/DailyChat.tsx', () => ({
 
 import { ApiError } from '../../lib/api.ts'
 import { GamesPage } from './GamesPage.tsx'
+import { manifest as femTrapManifest } from '../../games/fem-trap/manifest.ts'
 import { DailyPage } from './DailyPage.tsx'
 import { FreePage } from './FreePage.tsx'
 import { resetServerTime, syncFromView } from '../../lib/serverTime.ts'
@@ -100,6 +101,18 @@ test('기록 겨루기가 있는 멀티 게임은 스피드 개인전 줄(/play/
   render(<MemoryRouter><GamesPage /></MemoryRouter>)
   const row = await screen.findByRole('link', { name: '레이싱 스피드 개인전' })
   expect(row).toHaveAttribute('href', '/play/duel-racer/time-attack')
+})
+
+test('혼자 연습이 있는 멀티 게임은 혼자 연습 줄(/play/:id/practice), 숨김이면 관리자만', async () => {
+  rpcMock.mockResolvedValue([])
+  const { unmount } = render(<MemoryRouter><GamesPage /></MemoryRouter>)
+  const row = await screen.findByRole('link', { name: `${femTrapManifest.name} 혼자 연습` })
+  expect(row).toHaveAttribute('href', '/play/fem-trap/practice')
+  unmount()
+  admin = false
+  render(<MemoryRouter><GamesPage /></MemoryRouter>)
+  await screen.findByRole('link', { name: '레이싱 스피드 개인전' })
+  expect(screen.queryByRole('link', { name: `${femTrapManifest.name} 혼자 연습` })).toBeNull()
 })
 
 test('페이지 제목 "게임 목록"은 보이지 않게 남는다', () => {
