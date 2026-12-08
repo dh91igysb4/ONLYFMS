@@ -11,7 +11,7 @@ import { syncTags, type Tag } from './peerTags.ts'
 import { BRAG_MS, bragCard, CHAT_GAP_MS, CHAT_MAX, CHAT_MS, cleanChat, EMOTE_MS, EMOTES, encodeBrag, encodeChat, encodeEmote, parseShow, type EmoteId, type Show } from './show.ts'
 import { SPRITES } from './sprites.ts'
 import { AREAS, BAGS, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
-import { canDecorate, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape } from './isle.ts'
+import { HOUSE_MOVE_COST, HOUSE_SPAN, canDecorate, canMoveTo, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape, type TilePos } from './isle.ts'
 import { choppedToday, forestMap } from './chop.ts'
 import { canPlace, furnSpan, type FurnId, type Placed } from './home.ts'
 import { anchorFor } from './span.ts'
@@ -242,9 +242,9 @@ type Source = 'action' | 'canvas'
 /** 렌더와 무관하게 프레임·타이머가 읽고 쓰는 진행 상태 */
 /** 섬으로 가는 전환: 모양·치운 구역 수·주인(내 섬이면 null) */
 type IsleGo = IsleShape & { owner: string | null }
-type IsleLike = { layout: IsleLayoutId; cleared?: number; house?: number; placed?: readonly Placed[]; deco?: readonly DecoPlaced[] } | null | undefined
+type IsleLike = { layout: IsleLayoutId; cleared?: number; house?: number; placed?: readonly Placed[]; deco?: readonly DecoPlaced[]; housePos?: TilePos | null; benchPos?: TilePos | null } | null | undefined
 /** 서버 섬 값(내 view.isle 또는 남의 publicView.isle) → 맵을 정하는 값. 옛 응답의 빠진 값은 0·없음 */
-const shapeOf = (i: IsleLike): IsleShape | null => (i ? { layout: i.layout, cleared: i.cleared ?? 0, house: i.house ?? 0, placed: i.placed ?? [], deco: i.deco ?? [] } : null)
+const shapeOf = (i: IsleLike): IsleShape | null => (i ? { layout: i.layout, cleared: i.cleared ?? 0, house: i.house ?? 0, placed: i.placed ?? [], deco: i.deco ?? [], housePos: i.housePos ?? null, benchPos: i.benchPos ?? null } : null)
 /** 내 섬(내 서버 상태)의 맵 값: 기능 플래그 farm이 켜졌으면 선착장에 농장행 배(개인 농장 §4.1). 남의 섬은 shapeOf */
 const ownShapeOf = (i: IsleLike): IsleShape | null => {
   const sh = shapeOf(i)
@@ -817,7 +817,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const fx = tx + dx
       const fy = ty + dy
       if (sh?.deco && decoAt(sh.deco, fx, fy)) return { kind: 'decoHere', tx: fx, ty: fy }
-      // 길 칸에는 돌길이, 꽃 칸에는 꽃밭이 안 되므로 둘 중 하나라도 되면 놓을 칸이다(나머지 꾸미기는 보관함 창이 칸마다 가린다)
+      // 길 칸에는 흙길이, 꽃 칸에는 꽃밭이 안 되므로 둘 중 하나라도 되면 놓을 칸이다(나머지 꾸미기는 보관함 창이 칸마다 가린다)
       if (sh && (canDecorate(sh, fx, fy, 'path') || canDecorate(sh, fx, fy, 'flowers'))) return { kind: 'decoSpot', tx: fx, ty: fy }
     }
     // 내 섬의 개간 구역 나무·바위: 왜 못 캐는지 알려 준다
@@ -1905,6 +1905,29 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       decoModeRef.current = false
       setDecoMode(false)
     }
+  }
+  /**
+   * 집·작업대 옮기기(v47): 앞 칸(꾸미기 놓을 칸)이 집 문 자리 / 작업대 자리가 된다. 옮긴 뒤 내가 선 칸이 집·작업대에 덮이면 안 된다.
+   * 옮길 자리(집은 왼쪽 위 칸). 못 옮기면 null
+   */
+  const moveSpot = (what: 'house' | 'bench'): TilePos | null => {
+    const spot = furnSpotRef.current
+    const sh = ownShapeOf(viewRef.current?.isle)
+    if (!spot || !sh) return null
+    const me = standTile(rt.map, rt.player.pos)
+    if (what === 'bench') return canMoveTo(sh, { bench: spot }) ? { tx: spot.tx, ty: spot.ty } : null
+    const at = { tx: spot.tx - 2, ty: spot.ty - (HOUSE_SPAN[1] - 1) }
+    const inside = me.tx >= at.tx && me.tx < at.tx + HOUSE_SPAN[0] && me.ty >= at.ty && me.ty < at.ty + HOUSE_SPAN[1]
+    return !inside && canMoveTo(sh, { house: at }) ? at : null
+  }
+  const moveStructure = (what: 'house' | 'bench') => {
+    const at = moveSpot(what)
+    if (!at) return
+    void ownAct(what === 'house' ? { type: 'moveHouse', tx: at.tx, ty: at.ty, price: HOUSE_MOVE_COST } : { type: 'moveBench', tx: at.tx, ty: at.ty }, () => {
+      snapToTile()
+      if (menuRef.current === 'deco') closeMenu()
+      setNotice({ kind: 'info', text: what === 'house' ? '집을 옮겼어요' : '작업대를 옮겼어요' })
+    })
   }
   const placeDeco = (id: DecoId) => {
     const spot = decoAnchor(id)
@@ -3112,6 +3135,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   allowed={(id) => decoAnchor(id) !== null}
                   hint={sameGroundHint(view.isle?.decoBox ?? {}, furnSpotRef.current ? tileAt(rt.map, furnSpotRef.current.tx, furnSpotRef.current.ty) : null)}
                   onPick={placeDeco}
+                  move={{ house: moveSpot('house') !== null, bench: moveSpot('bench') !== null, gold: view.gold, onMove: moveStructure }}
                 />
               )}
               {menu === 'furn' && <FurnPanel furniture={view.isle?.furniture ?? {}} busy={busy} allowed={(id) => furnAnchor(id) !== null} onPick={placeFurn} />}

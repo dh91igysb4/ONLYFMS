@@ -8,7 +8,7 @@ import {
   type AreaId, type BagTier, type BuffId, type Challenge, type Rod, type RodTier, type Species, type TackleId, SHOES, type ShoeTier } from './data.ts'
 import { teleportFee, teleporterWorld } from './teleport.ts'
 import { DEFAULT_OUTFIT, isShopItem, isWearSlot, newlyEarned, ownsWear, WEAR, WEAR_SLOTS, wearItem, wearKey, type Outfit } from './wardrobe.ts'
-import { canDecorate } from './isle.ts'
+import { HOUSE_MOVE_COST, canDecorate, canMoveTo, type TilePos } from './isle.ts'
 import { CHOP_TREES, chopTree } from './chop.ts'
 import { ownedFacilities } from './facility.ts'
 import { applyStats, migrateStats, newStats, type Stats } from './stats.ts'
@@ -377,6 +377,8 @@ export type Action =
   | { type: 'makeDeco'; id: string; price: number }
   | { type: 'decorate'; id: string; tx: number; ty: number }
   | { type: 'undecorate'; tx: number; ty: number }
+  | { type: 'moveHouse'; tx: number; ty: number; price: number }
+  | { type: 'moveBench'; tx: number; ty: number }
   // 개인 농장(v33, 기능 플래그 farm): 시작·이랑 심기·거두기·출하(seen은 화면이 본 금액)·씨앗 사기
   | { type: 'farmStart' }
   | { type: 'farmPlant'; bed: number; crop: CropId; plots?: number[] }
@@ -426,6 +428,10 @@ export type IsleState = {
   decoBox: Partial<Record<DecoId, number>>
   /** 섬에 놓인 바깥 꾸미기 */
   deco: DecoPlaced[]
+  /** 옮긴 집 자리(5×3칸의 왼쪽 위 칸, v47). 없으면 섬 모양의 처음 자리 */
+  housePos?: TilePos
+  /** 옮긴 작업대 칸(v47). 없으면 처음 자리 */
+  benchPos?: TilePos
 }
 export const newIsle = (layout: IsleLayoutId): IsleState => ({
   layout, cleared: 0, tools: { axe: 1, pick: 1, shovel: 1 }, mats: newMats(), gathered: { day: '', ids: [] },
@@ -1078,7 +1084,7 @@ function numberFish(bag: Fish[], fridge: Fish[], savedNext: unknown): { bag: Fis
  * migrate와 개간(clear) 뒤에 쓴다: 개간으로 새로 생긴 땅·자원 칸을 막는 꾸미기가 남지 않게.
  * legacy(v44 이하 세이브): 1칸이던 분수·벤치가 여러 칸이 되므로 옛 칸을 덮는 자리 중 놓을 수 있는 첫 자리로 옮긴다
  */
-function replayDeco(shape: { layout: IsleLayoutId; cleared: number; house: number }, list: readonly DecoPlaced[], box: Partial<Record<DecoId, number>>, legacy = false) {
+function replayDeco(shape: { layout: IsleLayoutId; cleared: number; house: number; housePos?: TilePos; benchPos?: TilePos }, list: readonly DecoPlaced[], box: Partial<Record<DecoId, number>>, legacy = false) {
   const decoBox = { ...box }
   const deco: DecoPlaced[] = []
   for (const d of list) {
@@ -1127,7 +1133,15 @@ function migrateIsle(raw: unknown, fromVersion: number): IsleState | null {
   const listed: DecoPlaced[] = Array.isArray(raw.deco)
     ? raw.deco.filter((d): d is DecoPlaced => isObj(d) && isDecoId(d.id) && Number.isInteger(d.tx) && Number.isInteger(d.ty))
     : []
-  const { deco, decoBox } = replayDeco({ layout: base.layout, cleared, house }, listed, box, fromVersion < 45)
+  // 옮긴 집·작업대 자리(v47): 꾸미기 없는 섬에서 옮길 수 있는 자리가 아니면 처음 자리로
+  const pos = (v: unknown): TilePos | undefined => (isObj(v) && Number.isInteger(v.tx) && Number.isInteger(v.ty) ? { tx: v.tx as number, ty: v.ty as number } : undefined)
+  const bare = { layout: base.layout, cleared, house }
+  const hp = pos(raw.housePos)
+  const housePos = hp && canMoveTo(bare, { house: hp }) ? hp : undefined
+  const bp = pos(raw.benchPos)
+  const benchPos = bp && canMoveTo({ ...bare, housePos }, { bench: bp }) ? bp : undefined
+  const moved = { ...(housePos ? { housePos } : {}), ...(benchPos ? { benchPos } : {}) }
+  const { deco, decoBox } = replayDeco({ ...bare, ...moved }, listed, box, fromVersion < 45)
   return {
     layout: base.layout,
     cleared,
@@ -1142,6 +1156,7 @@ function migrateIsle(raw: unknown, fromVersion: number): IsleState | null {
     placed,
     decoBox,
     deco,
+    ...moved,
   }
 }
 
@@ -1427,8 +1442,9 @@ export const logic: WorldLogic<State, Action, View> = {
   // 43: 판매 마릿수 감쇠 첫 구간 150 → 200마리(SELL_DECAY 200·350·500). 세이브 형식 변화 없음
   // 44: 폐광 층 입장(mineEnter, 입구·엘리베이터)에 체력 1(ENTER_ENERGY). 사다리·구멍·이어 하기·나가기는 공짜. 세이브 형식 변화 없음
   // 45: 여러 칸 가구·꾸미기(침대 1×2·탁자 2×1·벤치 2×1·분수 2×2, home FURN_SPAN·deco DECO_SPAN). 놓기·치우기는 덮은 칸 어디서나, migrate는 옛 1칸 자리를 덮는 첫 놓을 자리로 옮기고 안 되면 보관함으로
+  // 47: 집·작업대 옮기기(moveHouse 5,000 JWD·moveBench, 세이브 isle.housePos·benchPos), 꾸미기 잔디밭(lawn)·돌길(stonePath) 추가, 옛 돌길(path)은 이름이 흙길
   // 46: 내 섬 집 칸을 3×2에서 5×3으로 키움(문 18×28픽셀, 작업대 한 칸 오른쪽). 새 집 칸에 놓였던 꾸미기는 migrate(replayDeco)가 보관함으로
-  version: 46,
+  version: 47,
   wallet: true,
   init,
   migrate,
@@ -1461,7 +1477,7 @@ export const logic: WorldLogic<State, Action, View> = {
   // 남의 섬 구경(world visit): 섬 모양과 옷차림만
   // 재료·도구·오늘 캔 칸은 남에게 보이지 않는다
   publicView: (state) => ({
-    isle: state.isle && { layout: state.isle.layout, cleared: state.isle.cleared, house: state.isle.house, placed: state.isle.placed, deco: state.isle.deco },
+    isle: state.isle && { layout: state.isle.layout, cleared: state.isle.cleared, house: state.isle.house, placed: state.isle.placed, deco: state.isle.deco, ...(state.isle.housePos ? { housePos: state.isle.housePos } : {}), ...(state.isle.benchPos ? { benchPos: state.isle.benchPos } : {}) },
     outfit: state.outfit,
     // 섬 시설 외형(facility.ts). 남의 섬에서도 보이게
     facilities: ownedFacilities(state.gallery.projects),
@@ -1514,7 +1530,7 @@ function clearZone(state: State, a: Record<string, unknown>, gold: number): Out 
   if (!hasMats(isle.mats, cost)) return { error: 'not_enough_mats' }
   if (gold < cost.gold) return { error: 'not_enough_gold' }
   // 새로 드러난 땅·자원 칸을 막는 꾸미기는 보관함으로(D)
-  const { deco, decoBox } = replayDeco({ layout: isle.layout, cleared: k, house: isle.house }, isle.deco, isle.decoBox)
+  const { deco, decoBox } = replayDeco({ layout: isle.layout, cleared: k, house: isle.house, housePos: isle.housePos, benchPos: isle.benchPos }, isle.deco, isle.decoBox)
   return { state: { ...state, isle: { ...isle, cleared: k, mats: minusMats(isle.mats, cost), deco, decoBox } }, gold: -cost.gold, result: { cleared: k } }
 }
 
@@ -1607,6 +1623,29 @@ function decorate(state: State, a: Record<string, unknown>): Out {
   const decoBox = { ...isle.decoBox, [id]: (isle.decoBox[id] ?? 0) - 1 }
   if (decoBox[id] === 0) delete decoBox[id]
   return { state: { ...state, isle: { ...isle, decoBox, deco: [...isle.deco, { id, tx: a.tx as number, ty: a.ty as number }] } } }
+}
+
+/** 집을 옮긴다(v47): (tx, ty)는 집 5×3칸의 왼쪽 위 칸. HOUSE_MOVE_COST JWD */
+function moveHouse(state: State, a: Record<string, unknown>, gold: number): Out {
+  if (state.pending) return { error: 'busy' }
+  const isle = state.isle
+  if (!isle) return { error: 'no_isle' }
+  if (a.price !== HOUSE_MOVE_COST) return { error: 'price_changed' }
+  if (!Number.isInteger(a.tx) || !Number.isInteger(a.ty)) return { error: 'bad_spot' }
+  const housePos = { tx: a.tx as number, ty: a.ty as number }
+  if (!canMoveTo(isle, { house: housePos })) return { error: 'bad_spot' }
+  if (gold < HOUSE_MOVE_COST) return { error: 'not_enough_gold' }
+  return { state: { ...state, isle: { ...isle, housePos } }, gold: -HOUSE_MOVE_COST }
+}
+
+/** 작업대를 옮긴다(v47, 공짜) */
+function moveBench(state: State, a: Record<string, unknown>): Out {
+  const isle = state.isle
+  if (!isle) return { error: 'no_isle' }
+  if (!Number.isInteger(a.tx) || !Number.isInteger(a.ty)) return { error: 'bad_spot' }
+  const benchPos = { tx: a.tx as number, ty: a.ty as number }
+  if (!canMoveTo(isle, { bench: benchPos })) return { error: 'bad_spot' }
+  return { state: { ...state, isle: { ...isle, benchPos } } }
 }
 
 /** 섬 칸의 꾸미기를 보관함으로 */
@@ -1883,6 +1922,10 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
       return makeDeco(state, action, ctx.gold, ctx.donated ?? 0)
     case 'decorate':
       return decorate(state, action)
+    case 'moveHouse':
+      return moveHouse(state, action, ctx.gold)
+    case 'moveBench':
+      return moveBench(state, action)
     case 'undecorate':
       return undecorate(state, action)
     case 'grind':

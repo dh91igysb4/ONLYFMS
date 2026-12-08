@@ -1,7 +1,7 @@
 // 지역 → 맵 등록부. 순수 모듈. 모든 지역에 맵이 있다(안 연 지역은 문·선착장이 막는다).
 // 내 섬(isle)·집 안(home)은 주인 상태마다 맵이 달라 여기 없고 mapFor가 상태로 고른다. 내 농장(farm)은 모두 같은 맵이다.
 import type { AreaId } from '../data.ts'
-import { isleMap, type IsleShape } from '../isle.ts'
+import { isleDoorFront, isleMap, type IsleShape } from '../isle.ts'
 import { homeMap } from '../home.ts'
 import { mineMapOf, type FloorView } from '../mine/floors.ts'
 import type { MapDef } from '../map.ts'
@@ -26,7 +26,7 @@ export const MAPS: Readonly<Partial<Record<AreaId, MapDef>>> = {
 /** 지역의 맵. 광산(mine)은 서버가 만든 층(mineFloor, view의 here)이 있을 때만 그 맵. 내 섬·집 안은 섬 상태(shape)가 있을 때만 그 맵(집 0단계면 집 안 없음), 다른 지역은 shape를 무시한다. 맵이 없으면 null. */
 export function mapFor(area: AreaId, shape?: IsleShape | null, mineFloor?: FloorView | null): MapDef | null {
   if (area === 'mine') return mineFloor ? mineMapOf(mineFloor) : null
-  if (area === 'isle') return shape ? isleMap(shape.layout, shape.cleared, shape.house, shape.deco, shape.farmDock) : null
-  if (area === 'home') return shape ? homeMap(shape.layout, shape.house ?? 0, shape.placed) : null
+  if (area === 'isle') return shape ? isleMap(shape.layout, shape.cleared, shape.house, shape.deco, shape.farmDock, { house: shape.housePos, bench: shape.benchPos }) : null
+  if (area === 'home') return shape ? homeMap(shape.layout, shape.house ?? 0, shape.placed, isleDoorFront(shape)) : null
   return MAPS[area] ?? null
 }

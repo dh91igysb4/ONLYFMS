@@ -42,7 +42,7 @@ describe('IsleChoosePanel', () => {
 describe('DecoPanel', () => {
   test('그 칸에 못 놓는 꾸미기(막는 것)는 버튼이 꺼진다', () => {
     render(<DecoPanel box={{ path: 1, fence: 2 }} busy={false} allowed={(id) => id === 'path'} onPick={() => {}} />)
-    expect(screen.getByRole('button', { name: '돌길 1개' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '흙길 1개' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '울타리 2개' })).toBeDisabled()
   })
 })
@@ -70,17 +70,17 @@ describe('WorkbenchPanel 기념 등불', () => {
 })
 
 describe('같은 바닥 꾸미기 안내', () => {
-  test('길 칸에 돌길, 꽃 칸에 꽃밭을 가졌을 때만 문구', () => {
-    expect(sameGroundHint({ path: 1 }, 'path')).toBe('이미 길인 칸이라 돌길은 놓을 수 없어요')
+  test('길 칸에 흙길, 꽃 칸에 꽃밭을 가졌을 때만 문구', () => {
+    expect(sameGroundHint({ path: 1 }, 'path')).toBe('이미 길인 칸이라 흙길은 놓을 수 없어요')
     expect(sameGroundHint({ bench: 1 }, 'path')).toBeNull()
     expect(sameGroundHint({ flowers: 2 }, 'flower')).toBe('이미 꽃밭인 칸이라 꽃밭은 놓을 수 없어요')
     expect(sameGroundHint({ path: 1, flowers: 1 }, 'grass')).toBeNull()
     expect(sameGroundHint({ path: 1 }, null)).toBeNull()
   })
   test('DecoPanel은 안내 문구를 보여 주고 막힌 품목은 꺼진다', () => {
-    render(<DecoPanel box={{ path: 1, bench: 1 }} busy={false} allowed={(id) => id !== 'path'} hint="이미 길인 칸이라 돌길은 놓을 수 없어요" onPick={() => {}} />)
-    expect(screen.getByText('이미 길인 칸이라 돌길은 놓을 수 없어요')).toBeTruthy()
-    expect((screen.getByRole('button', { name: '돌길 1개' }) as HTMLButtonElement).disabled).toBe(true)
+    render(<DecoPanel box={{ path: 1, bench: 1 }} busy={false} allowed={(id) => id !== 'path'} hint="이미 길인 칸이라 흙길은 놓을 수 없어요" onPick={() => {}} />)
+    expect(screen.getByText('이미 길인 칸이라 흙길은 놓을 수 없어요')).toBeTruthy()
+    expect((screen.getByRole('button', { name: '흙길 1개' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: '벤치 1개' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })
