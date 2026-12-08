@@ -26,8 +26,9 @@ export type Band = 1 | 2 | 3
 export const bandOf = (floor: number): Band => pickNeeded(floor)
 
 /**
- * 구간별 물체 종류 가중치(조정, 수급 시뮬레이션 supply.test.ts). 종류가 나오는 층은 고정이다:
- * hard·crystal 11층~, goldOre 26층~, gem 6층~, rock·iron·weed 전 층. 철은 깊은 구간일수록 많다. 보석 바위는 드물고(보석은 주로 바위의 덤),
+ * 구간별 물체 종류 가중치(조정, 수급 시뮬레이션 supply.gate.test.ts). 종류가 나오는 층은 고정이다:
+ * hard·crystal 11층~, goldOre 26층~, gem 6층~, rock·iron·weed 전 층. 철광석 바위 비중은 2구간이 가장 높지만(3구간은 단단한 바위가 많다)
+ * 철 수급은 바위 덤(ROCK_DROPS)과 수확(YIELDS) 덕에 깊을수록 많다. 보석 바위는 드물고(보석은 주로 바위의 덤),
  * 광석은 바위보다 적다: 광석만 골라 캐고 다시 들어가는 길보다 바위를 깨며 나아가는 길이 낫게(설계 §8)
  */
 export const KIND_WEIGHTS: Readonly<Record<Band, Readonly<Partial<Record<ObjKind, number>>>>> = {
@@ -48,9 +49,9 @@ export type MatKind = 'rock' | 'hard' | 'iron' | 'crystal' | 'goldOre'
 /** 수확 규칙: pct(%) 확률로 min~max개(고르게). pct가 100이면 언제나 */
 export type YieldSpec = { pct: number; min: number; max: number }
 /**
- * 구간별 수확(조정, 수급 시뮬레이션 supply.test.ts). 같은 종류는 깊은 구간이 얕은 구간보다 가난하지 않다(pct·min·max 모두).
+ * 구간별 수확(조정, 수급 시뮬레이션 supply.gate.test.ts). 같은 종류는 깊은 구간이 얕은 구간보다 가난하지 않다(pct·min·max 모두).
  * 돌바위·단단한 바위는 돌, 철광석·수정·금광석은 그 재료. 그 구간에 나오지 않는 종류(1구간 hard·crystal, 1·2구간 goldOre)는
- * 다음 구간 값을 그대로 둔다(생성되지 않으므로 쓰이지 않는다). 1구간 철광석이 77%인 까닭: 곡괭이 1단계는 철광석에 두 번이 들고
+ * 다음 구간 값을 그대로 둔다(생성되지 않으므로 쓰이지 않는다). 1구간 철광석이 60%인 까닭: 곡괭이 1단계는 철광석에 두 번이 들고
  * 바위를 지나는 길이 짧아, 철을 언제나 주면 철만 골라 캐는 길이 하루 목표의 두 배 가까이 된다
  */
 export const YIELDS: Readonly<Record<Band, Readonly<Record<MatKind, YieldSpec>>>> = {
@@ -196,8 +197,13 @@ export function liftFloors(deepest: number): number[] {
 export const MINE_CAST_AREA: AreaId = 'cave'
 
 /** 폐광 체력 하루치(조정). 하루(24시간)에 걸쳐 시간에 비례해 차고 최대 ENERGY_BANK_DAYS일치 */
-export const ENERGY_DAY = 80
+export const ENERGY_DAY = 84
 export const ENERGY_BANK_DAYS = 3
+/**
+ * 입구·엘리베이터에서 층에 들어갈 때(mineEnter) 드는 체력(사용자 결정 2026-12-08, v44). 사다리·구멍으로 내려가기·이어 하기·나가기는 공짜.
+ * 입장이 공짜면 광석 하나만 노리고 새 층을 계속 다시 뽑는 길이 그 광석을 목표의 3~6배 가져간다(supply.gate.test.ts 측정)
+ */
+export const ENTER_ENERGY = 1
 const DAY_MS = 86_400_000
 export const energyMax = (): number => ENERGY_DAY * ENERGY_BANK_DAYS
 

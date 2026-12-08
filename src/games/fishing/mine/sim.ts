@@ -1,9 +1,10 @@
 // 폐광 하루 수급 시뮬레이션(탐험 개편 설계 docs/superpowers/specs/2026-12-08-mine-explore-design.md §4.6). 순수 모듈.
-// 시험(supply.test.ts)만 쓴다. 서버·화면은 import하지 않는다. 층·내용물·출구는 실제 genFloor·rollYield·rollExit로 만들고
+// 시험(supply.gate.test.ts)만 쓴다. 서버·화면은 import하지 않는다. 층·내용물·출구는 실제 genFloor·rollYield·rollExit로 만들고
 // 곡괭이질은 actions.ts hit과 같은 규칙(한 번에 내구도 −곡괭이 단계, 체력 1, 잡초는 깨지 않는다)으로 센다.
 //
 // 흉내 내는 사람(고정 규칙):
 // - 갈 수 있는 맨 아래 층 reach = 1단계 10, 2단계 25, 3·4단계 40. 하루 시작에 liftFloors(reach) 중 무작위 층으로 들어간다.
+//   엘리베이터로 들어갈 때마다 체력 ENTER_ENERGY(v44), 사다리·구멍으로 내려가기는 공짜.
 // - 한 층에서 광석(철·수정·금광석·보석)을 도착 칸에서 맨해튼 거리 가까운 순으로 모두 먼저 깨고, 그다음 나머지(돌·단단한 바위)를
 //   같은 순서로 깬다. 잡초는 깨지 않는다.
 // - 사다리·구멍이 나오면(reach 이하로 가는 것만) 그 층 광석을 다 깬 뒤 내려간다. reach 층(그리고 나온 출구가 reach를 넘는 층)에서는
@@ -13,7 +14,7 @@
 //   없는 바닥, actions.ts bomb과 같은 조건) 가운데 범위(dx²+dy² ≤ BOMB_R2) 안 잡초 아닌 물체가 가장 많은 칸에(같으면 도착 칸에서
 //   맨해튼 거리가 가까운 칸, 그다음 ty·tx가 작은 칸). 범위 안 물체는 잡초까지 모두 깨지고 내용물·출구는 평소처럼 굴린다. 층은 옮기지 않는다.
 import {
-  BOMB_R2, DROP_KINDS, ENERGY_DAY, GEMS, GEM_IDS, MINE_FLOORS, YIELDS, bandOf, dailyFor, gemDropPct, gemWeights, liftFloors, rockDrops, rollYield,
+  BOMB_R2, DROP_KINDS, ENERGY_DAY, ENTER_ENERGY, GEMS, GEM_IDS, MINE_FLOORS, YIELDS, bandOf, dailyFor, gemDropPct, gemWeights, liftFloors, rockDrops, rollYield,
   type DailyTarget, type ObjKind, type Yield,
 } from './data.ts'
 import { genFloor, rollExit } from './gen.ts'
@@ -97,7 +98,12 @@ export function simDay(pick: number, rng: () => number, bombs = 0, energyDay = E
   let energy = energyDay
   let next = liftPick()
   let mf: MineFloor | null = null
+  let entered = true // 엘리베이터로 들어가는 층은 체력 ENTER_ENERGY, 사다리·구멍은 공짜
   while (energy > 0) {
+    if (entered) {
+      if (energy < ENTER_ENERGY) break
+      energy -= ENTER_ENERGY
+    }
     mf = genFloor(next, rng)
     out.floors++
     const { up } = mf
@@ -126,6 +132,7 @@ export function simDay(pick: number, rng: () => number, bombs = 0, energyDay = E
       if (tired) break
     }
     if (tired) break
+    entered = !usable()
     next = usable() ? mf.exit!.to : liftPick()
   }
   for (let b = 0; b < bombs && mf; b++) {
@@ -172,9 +179,10 @@ export function simBomb(floor: number, rng: () => number): { items: number; brok
 }
 
 // ---------------------------------------------------------------- 똑똑한 사람(최종 검토 결정 2026-12-08, 설계 §8)
-// mineEnter는 체력이 안 들고 언제나 새 층이며 광석 종류가 보이므로, 광석만 골라 캐고 바로 다시 들어가는 사람이 가장 많이 가져간다.
+// mineEnter는 체력이 1만 들고(ENTER_ENERGY, v44) 언제나 새 층이며 광석 종류가 보이므로, 광석만 골라 캐고 바로 다시 들어가는 사람이 가장 많이 가져간다.
 // 수급 시험은 이 사람을 기준으로 맞춘다(위의 단순한 사람은 위쪽 한도만 본다). 노리는 것(targets)이 광석(ore)일 때 규칙:
-// - 하루 내내 갈 수 있는 맨 아래 구간의 엘리베이터 층 opts.lift(시험이 가장 많이 가져가는 층을 고른다)로 들어간다(체력 안 듦).
+// - 하루 내내 갈 수 있는 맨 아래 구간의 엘리베이터 층 opts.lift(시험이 가장 많이 가져가는 층을 고른다)로 들어간다(들어갈 때마다 체력
+//   opts.enterCost, 기본 ENTER_ENERGY. 사다리·구멍으로 내려가기는 공짜).
 // - 한 층에서: 걸어 다닐 수 있는 빈 칸(도착 칸에서 이어진 빈 바닥) 어디서든, 물체 칸을 지나가는 값 = 그 물체를 깨는 곡괭이질 수
 //   (ceil(내구도/곡괭이), 잡초 0, 빈 칸 0)로 광석(철·수정·금광석·보석)까지의 가장 싼 길(데이크스트라)을 찾는다. 길 값(광석 자체 제외)이
 //   opts.threshold 이하인 광석 가운데 총값(길 + 광석)이 가장 싼 것을 길의 물체부터 차례로 깬다(내용물·출구는 actions.ts hit과 같은 순서).
@@ -185,7 +193,8 @@ export function simBomb(floor: number, rng: () => number): { items: number; brok
 // - 폭탄(bombs): 체력을 다 쓴 뒤 폭탄마다 opts.lift에 새로 들어가(체력 안 듦) 걸어 다닐 수 있는 빈 칸 가운데 범위 안 물체의 기대 값
 //   (expectedValue, 목표 대비)이 가장 큰 칸에 터뜨린다.
 /** targets: 'ore'는 광석만 노린다(바위는 길에 있을 때만 깬다), 'all'은 잡초가 아닌 물체를 모두 노린다(가장 싼 것부터 다 깬다) */
-export type RationalOpts = { targets: 'ore' | 'all'; threshold: number; lift: number; energy?: number }
+/** targets에 물체 종류 하나를 주면 그 종류만 노린다(한 광석 몰이). enterCost는 엘리베이터 입장 체력(기본 ENTER_ENERGY, 비교 측정용) */
+export type RationalOpts = { targets: 'ore' | 'all' | ObjKind; threshold: number; lift: number; energy?: number; enterCost?: number }
 
 const ORE_KINDS: ReadonlySet<ObjKind> = ORE
 
@@ -312,7 +321,7 @@ function mineRational(mf0: MineFloor, pick: number, energy: number, opts: Ration
   let mf: MineFloor = mf0
   let exitCell = -1
   const hits = (c: number) => (g.kind[c] === null || g.kind[c] === 'weed' ? 0 : Math.ceil(g.hp[c] / pick))
-  const wanted = (k: ObjKind | null) => k !== null && (opts.targets === 'all' ? k !== 'weed' : ORE_KINDS.has(k))
+  const wanted = (k: ObjKind | null) => k !== null && (opts.targets === 'all' ? k !== 'weed' : opts.targets === 'ore' ? ORE_KINDS.has(k) : k === opts.targets)
   const threshold = opts.threshold
   const dist = new Float64Array(N)
   const prev = new Int32Array(N)
@@ -395,13 +404,21 @@ export function simDayRational(pick: number, rng: () => number, opts: RationalOp
   const out = empty()
   let energy = opts.energy ?? ENERGY_DAY
   let next = opts.lift
+  let entered = true // 하루 첫 층은 엘리베이터로 들어간다
   for (let guard = 0; energy > 0 && guard < 20_000; guard++) {
+    if (entered) {
+      const c = opts.enterCost ?? ENTER_ENERGY
+      if (energy < c) break
+      energy -= c
+    }
     const mf = genFloor(next, rng)
     out.floors++
     const r = mineRational(mf, pick, energy, opts, rng, out)
     energy = r.energy
     if (r.tired) break
-    next = r.exit && r.exit.to <= reach && r.exit.to >= opts.lift ? r.exit.to : opts.lift
+    const follow = !!r.exit && r.exit.to <= reach && r.exit.to >= opts.lift
+    next = follow ? r.exit!.to : opts.lift
+    entered = !follow
   }
   for (let b = 0; b < bombs; b++) {
     let mf = genFloor(opts.lift, rng)

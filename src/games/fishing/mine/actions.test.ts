@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { newIsle, type IsleState } from '../logic.ts'
 import { MAT_CAP, type Mats } from '../isleEcon.ts'
-import { BOMB_CAP, BOMB_DAILY, BOMB_COST, ENERGY_DAY, GEMS, GEM_CAP, GEM_RUBY_TO, YIELDS, energyMax } from './data.ts'
+import { BOMB_CAP, BOMB_DAILY, BOMB_COST, ENERGY_DAY, ENTER_ENERGY, GEMS, GEM_CAP, GEM_RUBY_TO, YIELDS, energyMax } from './data.ts'
 import { ENERGY_UNSET_AT, bomb, craftBomb, down, energyAt, enter, gemsQuote, hit, leave, mineView, sellGems, settleEnergy } from './actions.ts'
 import { newMine, type MineFloor, type MineObj, type MineState } from './state.ts'
 
@@ -53,14 +53,26 @@ describe('mineView', () => {
 
 describe('enter·down·leave', () => {
   it('enter: liftFloors 안의 층만, 곡괭이 구간, 언제나 새 층', () => {
-    expect(enter(at({ deepest: 3 }, null), isle(1), 5, () => 0.5)).toEqual({ error: 'bad_floor' })
+    expect(enter(at({ deepest: 3 }, null), isle(1), 5, () => 0.5, NOW)).toEqual({ error: 'bad_floor' })
     const m = at({ deepest: 12 }, room([]))
-    for (const f of [0, 2, 15, 1.5, '1', null]) expect(enter(m, isle(2), f, () => 0.5)).toEqual({ error: 'bad_floor' })
-    const r = ok(enter(m, isle(1), 1, () => 0.5))
+    for (const f of [0, 2, 15, 1.5, '1', null]) expect(enter(m, isle(2), f, () => 0.5, NOW)).toEqual({ error: 'bad_floor' })
+    const r = ok(enter(m, isle(1), 1, () => 0.5, NOW))
     expect(r.mine.here!.floor).toBe(1)
     expect(r.mine.here).not.toBe(m.here)
-    expect(enter(at({ deepest: 15 }, null), isle(1), 15, () => 0.5)).toEqual({ error: 'need_pick' })
-    expect(ok(enter(at({ deepest: 15 }, null), isle(2), 15, () => 0.5)).mine.here!.floor).toBe(15)
+    expect(enter(at({ deepest: 15 }, null), isle(1), 15, () => 0.5, NOW)).toEqual({ error: 'need_pick' })
+    expect(ok(enter(at({ deepest: 15 }, null), isle(2), 15, () => 0.5, NOW)).mine.here!.floor).toBe(15)
+  })
+  it('enter: 체력 ENTER_ENERGY(1)를 쓰고, 모자라면 no_energy(층은 그대로)', () => {
+    expect(ENTER_ENERGY).toBe(1)
+    const m = at({ deepest: 12, energy: { v: 5, at: NOW } }, room([]))
+    const r = ok(enter(m, isle(1), 10, () => 0.5, NOW))
+    expect(r.mine.energy).toEqual({ v: 4, at: NOW })
+    // 값이 없는 표시(옛 세이브)는 하루치에서 뺀다
+    expect(ok(enter({ ...m, energy: { v: 0, at: ENERGY_UNSET_AT } }, isle(1), 1, () => 0.5, NOW)).mine.energy).toEqual({ v: ENERGY_DAY - 1, at: NOW })
+    const tired = { ...m, energy: { v: 0.5, at: NOW } }
+    expect(enter(tired, isle(1), 1, () => 0.5, NOW)).toEqual({ error: 'no_energy' })
+    // 시간이 지나 1이 차면 들어간다
+    expect(ok(enter(tired, isle(1), 1, () => 0.5, NOW + DAY / ENERGY_DAY)).mine.here!.floor).toBe(1)
   })
   it('down: 나온 출구 옆 빈 바닥에서, 깊이 기록은 도착한 층으로', () => {
     const exit = { tx: 3, ty: 3, kind: 'hole' as const, to: 6 }

@@ -5,7 +5,7 @@ import type { AreaId } from '../data.ts'
 import type { IsleState } from '../logic.ts'
 import { MAT_CAP, hasMats, minusMats, type Mats } from '../isleEcon.ts'
 import {
-  BOMB_CAP, BOMB_COST, BOMB_DAILY, BOMB_R2, ENERGY_DAY, GEMS, GEM_CAP, GEM_IDS, REPAIR_WOOD,
+  BOMB_CAP, BOMB_COST, BOMB_DAILY, BOMB_R2, ENERGY_DAY, ENTER_ENERGY, GEMS, GEM_CAP, GEM_IDS, REPAIR_WOOD,
   energyMax, energyNow, liftFloors, pickNeeded, rollYield, type GemId, type Yield,
 } from './data.ts'
 import type { FloorView } from './floors.ts'
@@ -76,11 +76,13 @@ export function repair(isle: IsleState, mine: MineState | null, areas: readonly 
   return { isle: { ...isle, mats: minusMats(isle.mats, cost) }, mine: newMine(now) }
 }
 
-/** 입구·엘리베이터에서 층 고르기: liftFloors(deepest) 안의 층만. 머물던 층은 버리고 언제나 새 층 */
-export function enter(mine: MineState, isle: IsleState, floor: unknown, rng: () => number): { mine: MineState } | Err {
+/** 입구·엘리베이터에서 층 고르기: liftFloors(deepest) 안의 층만, 체력 ENTER_ENERGY(모자라면 no_energy). 머물던 층은 버리고 언제나 새 층 */
+export function enter(mine: MineState, isle: IsleState, floor: unknown, rng: () => number, now: number): { mine: MineState } | Err {
   if (!isInt(floor) || !liftFloors(mine.deepest).includes(floor)) return { error: 'bad_floor' }
   if (isle.tools.pick < pickNeeded(floor)) return { error: 'need_pick' }
-  return { mine: { ...mine, here: genFloor(floor, rng) } }
+  const e = energyAt(mine.energy, now)
+  if (e < ENTER_ENERGY) return { error: 'no_energy' }
+  return { mine: { ...mine, energy: { v: e - ENTER_ENERGY, at: now }, here: genFloor(floor, rng) } }
 }
 
 /** 칸 (tx,ty)가 그 층의 빈 바닥 칸인가: 바닥 글자 '_'이고 물체·나온 출구가 없다 */

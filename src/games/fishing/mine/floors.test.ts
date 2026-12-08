@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_AREAS_OPEN, defineMap, interactionAt, isWalkable, reachableTiles, TILE, type Facing } from '../map.ts'
+import { ALL_AREAS_OPEN, defineMap, interactionAt, interactionNear, isWalkable, reachableTiles, TILE, type Facing } from '../map.ts'
 import { mapFor } from '../maps/index.ts'
 import { genFloor } from './gen.ts'
 import { mineMapOf, TEMPLATES, type FloorView } from './floors.ts'
@@ -85,6 +85,27 @@ describe('mineMapOf', () => {
       expect(downs).toEqual(want)
       expect(m.mineExit).toEqual({ tx, ty, hole: kind === 'hole' })
       for (const d of downs) expect(interactionAt(m, center(d.front), d.front.facing, ALL_AREAS_OPEN)).toEqual(d.act)
+    }
+  })
+
+  it('자동 방향 전환: 사다리·구멍·위 사다리·엘리베이터 앞 칸에서 다른 쪽을 보고 있어도 그쪽으로 돌아선다(interactionNear)', () => {
+    const FACINGS: readonly Facing[] = ['up', 'right', 'down', 'left']
+    for (const kind of ['ladder', 'hole'] as const) {
+      const fv = view(15) // 엘리베이터 층, 호수 아님
+      const [tx, ty] = fv.objs[Math.floor(fv.objs.length / 2)]
+      // 물체를 모두 치워 옆 칸 대상이 고정물뿐이게 한다
+      const m = mineMapOf({ ...fv, objs: [], exit: { tx, ty, kind, to: 11 } })
+      const fronts = m.fixtures.filter((x) => x.act.kind === 'ladder' || x.act.kind === 'mineLift')
+      expect(fronts.length).toBeGreaterThanOrEqual(3) // 위 사다리 + 엘리베이터 + 아래 출구 하나 이상
+      for (const d of fronts) {
+        if (fronts.some((o) => o !== d && key(o.front) === key(d.front))) continue // 앞 칸이 겹치면 건너뛴다
+        for (const f of FACINGS) {
+          // 앞 칸에 다른 대상(다른 출구 고정물 등)이 있으면 앞이 먼저다
+          const ahead = interactionAt(m, center(d.front), f, ALL_AREAS_OPEN)
+          const want = ahead ? { at: ahead, facing: f } : { at: d.act, facing: d.front.facing }
+          expect(interactionNear(m, center(d.front), f, ALL_AREAS_OPEN), `${JSON.stringify(d)} ${f}`).toEqual(want)
+        }
+      }
     }
   })
 
