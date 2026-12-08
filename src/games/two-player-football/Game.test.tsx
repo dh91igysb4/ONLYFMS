@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { Game } from './Game.tsx'
+import { Game, GOAL_HOLD_MS } from './Game.tsx'
 import { logic, type Action, type State, type View } from './logic.ts'
 import { boardSize, fieldToScreen, PULL_GAIN } from './board.ts'
 import { FORMATIONS } from './formations.ts'
@@ -229,6 +229,58 @@ describe('two-player-football Game', () => {
       act(() => { vi.advanceTimersByTime(25_000) })
       act(() => { vi.advanceTimersByTime(100) })
       expect(screen.queryByRole('status')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('goal_banner_names_scorer_then_kickoff', () => {
+    vi.useFakeTimers()
+    try {
+      const s0 = must(logic.apply(playing(), 0, { pass: true }, rng0))
+      const w = JSON.parse(JSON.stringify(s0.world))
+      w.ball = [60, 320]
+      w.discs[0] = [60, 120]
+      w.discs[9] = [120, 320]
+      const before: State = { ...s0, world: w }
+      const p = props(logic.view(before, 0), { toMove: 1 })
+      const { rerender } = render(<Game {...p} />)
+      const after = must(logic.apply(before, 1, { piece: 4, dx: 120, dy: 0 }, rng0))
+      expect(after.score).toEqual([0, 1])
+      rerender(<Game {...p} view={logic.view(after, 0)} toMove={0} />)
+      act(() => { vi.advanceTimersByTime(25_000) })
+      act(() => { vi.advanceTimersByTime(100) })
+      expect(screen.getByRole('status').textContent).toContain('나나 득점!')
+      // 득점 문구가 떠 있는 동안은 쏠 수 없다
+      const gk = after.world!.discs[0]
+      drag(gk, [gk[0] - 40, gk[1]])
+      expect(p.onAction).not.toHaveBeenCalled()
+      act(() => { vi.advanceTimersByTime(GOAL_HOLD_MS + 50) })
+      expect(screen.queryByRole('status')).toBeNull()
+      drag(gk, [gk[0] - 40, gk[1]])
+      expect(p.onAction).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test('own_goal_banner', () => {
+    vi.useFakeTimers()
+    try {
+      const s0 = must(logic.apply(playing(), 0, { pass: true }, rng0))
+      const w = JSON.parse(JSON.stringify(s0.world))
+      w.ball = [940, 320]
+      w.discs[9] = [880, 320]
+      w.discs[5] = [940, 120]
+      const before: State = { ...s0, world: w }
+      const p = props(logic.view(before, 0), { toMove: 1 })
+      const { rerender } = render(<Game {...p} />)
+      const after = must(logic.apply(before, 1, { piece: 4, dx: -120, dy: 0 }, rng0))
+      expect(after.score).toEqual([1, 0])
+      rerender(<Game {...p} view={logic.view(after, 0)} toMove={1} />)
+      act(() => { vi.advanceTimersByTime(25_000) })
+      act(() => { vi.advanceTimersByTime(100) })
+      expect(screen.getByRole('status').textContent).toContain('가가 득점 (자책골)!')
     } finally {
       vi.useRealTimers()
     }

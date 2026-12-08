@@ -8,10 +8,13 @@ import type { Seat, View } from './logic.ts'
 import { DT, simulate, type Frame, type Vec } from './physics.ts'
 import './tpf.css'
 
-const GOAL_BANNER_MS = 1500
+/** 골이 들어간 뒤 공이 그물에 있는 장면과 득점 문구를 보여 주고 킥오프 배치로 넘어가기까지(2026-12-08 사용자: 1초쯤) */
+export const GOAL_HOLD_MS = 1000
 const TICK_MS = 16
 
-type Anim = { frames: Frame[]; t0: number; conceded: Seat | null }
+type Anim = { frames: Frame[]; t0: number; conceded: Seat | null; shooter: Seat }
+/** 득점 연출: 득점한 좌석, 자책골인지, 그물에 들어간 마지막 장면 */
+type Goal = { scorer: Seat; own: boolean; frame: Frame }
 type Pending = { piece: number; dx: number; dy: number; moves: number; sawBusy: boolean }
 
 function useBoxSize(ref: React.RefObject<HTMLDivElement | null>): [number, number] {
@@ -53,22 +56,23 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
   const [anim, setAnim] = useState<Anim | null>(null)
   const [, setTick] = useState(0)
   const [hold, setHold] = useState<Frame | null>(null)
-  const [goal, setGoal] = useState(false)
+  const [goal, setGoal] = useState<Goal | null>(null)
   /** disc: 원판 중심, start: 누른 자리, to: 지금 손가락 자리 */
   const [aim, setAim] = useState<{ piece: number; disc: Vec; start: Vec; to: Vec } | null>(null)
   const pending = useRef<Pending | null>(null)
   const seenMoves = useRef(v.moves)
 
-  const startAnim = useCallback((frames: Frame[], conceded: Seat | null) => {
+  const startAnim = useCallback((frames: Frame[], conceded: Seat | null, shooter: Seat) => {
     if (frames.length === 0) return
-    setAnim({ frames, t0: Date.now(), conceded })
+    setGoal(null)
+    setAnim({ frames, t0: Date.now(), conceded, shooter })
   }, [])
 
   const cancelMine = useCallback(() => {
     pending.current = null
     setHold(null)
     setAnim(null)
-    setGoal(false)
+    setGoal(null)
   }, [])
 
   // 새 행동이 들어오면: 내가 방금 쏜 슛이 받아들여졌으면 재생을 그대로 두고,
@@ -85,7 +89,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
       last.piece === mine.piece && last.dx === mine.dx && last.dy === mine.dy
     if (accepted) return
     if (mine) cancelMine()
-    if (last?.kind === 'shot') startAnim(replayFrames(last), last.conceded)
+    if (last?.kind === 'shot') startAnim(replayFrames(last), last.conceded, last.seat)
   }, [v.moves, v.last, startAnim, cancelMine])
 
   // 서버가 내 슛을 거절했으면(요청이 끝났는데 진행이 그대로, 또는 오류) 바로 서버 자리로 돌아간다
@@ -105,7 +109,10 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
         const lastFrame = anim.frames[anim.frames.length - 1]
         setAnim(null)
         if (pending.current) setHold(lastFrame)
-        if (anim.conceded !== null) setGoal(true)
+        if (anim.conceded !== null) {
+          const c = anim.conceded
+          setGoal({ scorer: (1 - c) as Seat, own: anim.shooter === c, frame: lastFrame })
+        }
       } else setTick((n) => n + 1)
     }, TICK_MS)
     return () => clearTimeout(t)
@@ -113,7 +120,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
 
   useEffect(() => {
     if (!goal) return
-    const t = setTimeout(() => setGoal(false), GOAL_BANNER_MS)
+    const t = setTimeout(() => setGoal(null), GOAL_HOLD_MS)
     return () => clearTimeout(t)
   }, [goal])
 
@@ -121,10 +128,11 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
   if (anim) {
     const i = Math.min(anim.frames.length - 1, Math.floor((Date.now() - anim.t0) / (DT * 1000)))
     frame = anim.frames[i]
-  } else if (hold) frame = hold
+  } else if (goal) frame = goal.frame
+  else if (hold) frame = hold
 
   const canShoot =
-    v.phase === 'play' && mySeat !== null && toMove === mySeat && !busy && !finished && !anim && !pending.current && !hold
+    v.phase === 'play' && mySeat !== null && toMove === mySeat && !busy && !finished && !anim && !goal && !pending.current && !hold
 
   // 그리기
   useEffect(() => {
@@ -176,7 +184,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     const frames: Frame[] = []
     const out = simulate(v.world, { index: mySeat * 5 + a.piece, dx: shot.dx, dy: shot.dy }, (f) => frames.push(f))
     pending.current = { piece: a.piece, dx: shot.dx, dy: shot.dy, moves: v.moves, sawBusy: false }
-    startAnim(frames, out.conceded)
+    startAnim(frames, out.conceded, mySeat)
     onAction({ piece: a.piece, dx: shot.dx, dy: shot.dy })
   }
   const onCancel = () => setAim(null)
@@ -229,7 +237,12 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
               style={{ width: lw * scale, height: lh * scale }}
               onPointerDown={onDown}
             />
-            {goal && <div className="tpf-goal" role="status">골!</div>}
+            {goal && (
+              <div className="tpf-goal" role="status">
+                <span className="tpf-goal-big">골!</span>
+                <span className="tpf-goal-who">{names[goal.scorer]} 득점{goal.own ? ' (자책골)' : ''}!</span>
+              </div>
+            )}
           </div>
         </div>
       )}
