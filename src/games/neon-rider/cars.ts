@@ -12,15 +12,34 @@ export type CarDef = { id: string; label: string; price: number; headOffset: num
 
 export const DEFAULT_CAR = 'coupe'
 
+const BASES: Record<string, Pick<CarDef, 'headOffset' | 'headR' | 'headHalf' | 'bodyDY' | 'bodyR'>> = {
+  coupe: { headOffset: HEAD_OFFSET, headR: HEAD_R, headHalf: HEAD_HALF, bodyDY: BODY_DY, bodyR: BODY_R }, // 지붕 580 mm
+  pickup: { headOffset: 570 * MM, headR: 130 * MM, headHalf: 200 * MM, bodyDY: 210 * MM, bodyR: 190 * MM }, // 지붕 700 mm
+  buggy: { headOffset: 410 * MM, headR: 110 * MM, headHalf: 200 * MM, bodyDY: 130 * MM, bodyR: 170 * MM }, // 지붕 520 mm
+  sports: { headOffset: 380 * MM, headR: 100 * MM, headHalf: 190 * MM, bodyDY: 150 * MM, bodyR: 150 * MM }, // 지붕 480 mm
+  f1: { headOffset: 320 * MM, headR: 45 * MM, headHalf: 60 * MM, bodyDY: 70 * MM, bodyR: 130 * MM }, // 지붕 365 mm
+}
+
 export const CARS: readonly CarDef[] = [
   // v8(2026-11-28): 바퀴 220 mm. 지붕 판정은 A~C 필러를 덮는 캡슐(축 방향 ±headHalf)이고, 그 아래(차 바닥)는 지형에 닿아도 죽지 않는다.
   // 지붕 캡슐 아래 끝은 바퀴를 길에 붙인 어떤 자세에서도 쿠페가 안 닿는 지형에 안 닿게 잡는다(cars.test 쿠페 기준 비교). 스케이트보드는 지붕이 없어 보드 위 빈 자리(서 있는 사람 높이)에 둔다.
-  { id: 'coupe', label: '쿠페', price: 0, headOffset: HEAD_OFFSET, headR: HEAD_R, headHalf: HEAD_HALF, bodyDY: BODY_DY, bodyR: BODY_R }, // 지붕 580 mm
-  { id: 'pickup', label: '픽업', price: 5000, headOffset: 570 * MM, headR: 130 * MM, headHalf: 200 * MM, bodyDY: 210 * MM, bodyR: 190 * MM }, // 지붕 700 mm
-  { id: 'buggy', label: '버기', price: 15000, headOffset: 410 * MM, headR: 110 * MM, headHalf: 200 * MM, bodyDY: 130 * MM, bodyR: 170 * MM }, // 지붕 520 mm
-  { id: 'sports', label: '스포츠카', price: 30000, headOffset: 380 * MM, headR: 100 * MM, headHalf: 190 * MM, bodyDY: 150 * MM, bodyR: 150 * MM }, // 지붕 480 mm
-  { id: 'f1', label: 'F1', price: 60000, headOffset: 320 * MM, headR: 45 * MM, headHalf: 60 * MM, bodyDY: 70 * MM, bodyR: 130 * MM }, // 지붕 365 mm
+  { id: 'coupe', label: '머슬', price: 0, ...BASES.coupe }, // 지붕 580 mm
+  { id: 'pickup', label: 'SUV', price: 5000, ...BASES.pickup }, // 지붕 700 mm
+  { id: 'buggy', label: '셸', price: 15000, ...BASES.buggy }, // 지붕 520 mm
+  { id: 'sports', label: '블리츠', price: 30000, ...BASES.sports }, // 지붕 480 mm
+  { id: 'f1', label: '드리프트', price: 60000, ...BASES.f1 }, // 지붕 365 mm
   { id: 'skate', label: '스케이트보드', price: 100000, headOffset: 340 * MM, headR: 40 * MM, headHalf: 0, bodyDY: 40 * MM, bodyR: 120 * MM }, // 판정 380 mm
+  // 2026-12-08 위 다섯 대는 id·판정·가격을 그대로 두고 이름·그림만 바꿨다(쿠페→머슬, 픽업→SUV, 버기→셸, 스포츠카→블리츠, F1→드리프트). 산 품목은 그대로 남는다.
+  // 아래 8대는 그림만 다른 차. 판정 치수는 바탕 차(BASES)를 그대로 쓴다: 같은 바탕의 차는 시뮬 결과가 같고, 그림은 그 판정에서 40 mm 안(render.test).
+  // 가격은 바탕 차 등급을 따른 첫 안(쿠페형 8,000·버기형 20,000·스포츠형 40,000·F1형 80,000).
+  { id: 'rocket', label: '로켓', price: 40000, ...BASES.sports },
+  { id: 'spitfire', label: '스핏파이어', price: 80000, ...BASES.f1 },
+  { id: 'spoily', label: '스포일리', price: 40000, ...BASES.sports },
+  { id: 'batt', label: '배트', price: 40000, ...BASES.sports },
+  { id: 'hawk', label: '호크', price: 8000, ...BASES.coupe },
+  { id: 'robin', label: '로빈', price: 20000, ...BASES.buggy },
+  { id: 'decall', label: '데칼', price: 8000, ...BASES.coupe },
+  { id: 'bullet', label: '불릿', price: 40000, ...BASES.sports },
 ]
 
 /** id의 차. 모르는 id·undefined는 기본 차(쿠페). */
