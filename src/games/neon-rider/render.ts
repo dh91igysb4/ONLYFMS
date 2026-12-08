@@ -485,9 +485,18 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: { reduceMotion?:
     c.strokeStyle = YELLOW
     c.lineWidth = Math.max(1.5, carPx * 0.035)
     c.beginPath()
+    // 휘어 오르는 부스터(짧은 선분 여러 개)도 화살표 간격이 이어지게, 이어진 부스터 선분 사이에서 다음 화살표까지 남은 거리를 넘긴다.
+    const step = carPx * 0.42
+    let next = step * 0.6 // 이 선분 시작에서 다음 화살표까지
+    let prev: { x1: number; y1: number } | null = null
     for (let i = lo; i <= hi; i++) {
       const g = course.seg(i)
-      if (!g.boost) continue
+      if (!g.boost) {
+        prev = null
+        continue
+      }
+      if (prev === null || prev.x1 !== g.x0 || prev.y1 !== g.y0) next = step * 0.6
+      prev = g
       const a = toScreen(view, w, h, g.x0, g.y0)
       const b = toScreen(view, w, h, g.x1, g.y1)
       const len = Math.hypot(b.x - a.x, b.y - a.y)
@@ -496,8 +505,10 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: { reduceMotion?:
       const uy = (b.y - a.y) / len
       const nx = uy // 화면에서 길의 윗방향
       const ny = -ux
-      const step = carPx * 0.42
-      for (let d = step * 0.6; d < len - s; d += step) {
+      const nx2 = i < hi ? course.seg(i + 1) : null
+      const runEnds = !(nx2 && nx2.boost && nx2.x0 === g.x1 && nx2.y0 === g.y1)
+      let d = next
+      for (; d < (runEnds ? len - s : len); d += step) {
         for (const off of [0, s * 1.1]) {
           const tx = a.x + ux * (d + off) + nx * s * 1.4
           const ty = a.y + uy * (d + off) + ny * s * 1.4
@@ -506,6 +517,7 @@ export function createRenderer(canvas: HTMLCanvasElement, opts: { reduceMotion?:
           c.lineTo(tx - ux * s - nx * s, ty - uy * s - ny * s)
         }
       }
+      next = d - len
     }
     c.stroke()
   }

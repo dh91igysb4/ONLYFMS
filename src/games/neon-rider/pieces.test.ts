@@ -209,6 +209,7 @@ describe('TEMPLATES', () => {
   const SHARP: Record<string, number> = {
     spikes: 12, valley: 2, rampflat: 2, roofs: 3, stairs: 7, vplat: 2, curl: 5, spiral: 5,
     spikepit: 4, barrel: 1, pacman: 1, curve: 1, sawfield: 1, onetime: 4, onetime2: 8, greenring: 1,
+    zigzag: 11, // 지그재그: 디딤판 ↔ 턱 꺾임(턱 6개의 아래·위, 마지막 턱 위는 공중)
   }
   for (const t of TEMPLATES) {
     it(`${t.id}: 이음 꺾임 < 15°, 일부러 만든 모서리 ${SHARP[t.id] ?? 0}개`, () => {
@@ -222,14 +223,14 @@ describe('TEMPLATES', () => {
       expect(sharp).toBe(SHARP[t.id] ?? 0)
     })
   }
-  it('템플릿 47종(영상 장애물 목록의 정적 지형 + 위험물·굽은 길·스마일 + 움직이는 길·블록, 설계 §9), 티어별 목록', () => {
+  it('템플릿 49종(영상 장애물 목록의 정적 지형 + 위험물·굽은 길·스마일 + 움직이는 길·블록, 설계 §9), 티어별 목록', () => {
     expect(TEMPLATES.map((t) => t.id).sort()).toEqual(
       [
-        'arcs', 'barrel', 'bigdrop', 'blocks', 'boostflat', 'boostjump', 'bowl', 'bowldrop', 'cliff', 'crestgap', 'cup',
+        'arcs', 'barrel', 'bigdrop', 'blocks', 'boostflat', 'boostjump', 'boostkick', 'bowl', 'bowldrop', 'cliff', 'crestgap', 'cup',
         'curl', 'curve', 'fans', 'greenring', 'hill', 'hook', 'humps', 'ledge', 'loop', 'loop2', 'monkeytail', 'omega',
         'onetime', 'onetime2', 'pacman', 'quarter', 'ramp', 'rampflat', 'ringbarrel', 'roofs', 'sawfield', 'sawswing',
         'sinuous', 'smile', 'spears', 'spikefloor', 'spikepit', 'spikes', 'spiral', 'stairs', 'stepup', 'switchroad',
-        'valley', 'vplat', 'waves', 'yellowflat',
+        'valley', 'vplat', 'waves', 'yellowflat', 'zigzag',
       ],
     )
     const byTier = (k: number): string[] => TEMPLATES.filter((t) => t.tier === k).map((t) => t.id).sort()
@@ -237,8 +238,8 @@ describe('TEMPLATES', () => {
     // 환풍기·오메가 점프·넘어지는 블록 4, 스마일·노란 평지 1. 톱니·연결 조각을 더한 기존 템플릿은 tier 그대로
     expect(byTier(1)).toEqual(['bigdrop', 'boostflat', 'bowl', 'cliff', 'hill', 'ledge', 'ramp', 'rampflat', 'smile', 'spikes', 'valley', 'waves', 'yellowflat'])
     expect(byTier(2)).toEqual([
-      'barrel', 'boostjump', 'bowldrop', 'crestgap', 'cup', 'curve', 'monkeytail', 'onetime', 'onetime2', 'pacman', 'quarter', 'roofs', 'sawfield', 'sawswing',
-      'spikepit', 'stairs', 'stepup', 'switchroad',
+      'barrel', 'boostjump', 'boostkick', 'bowldrop', 'crestgap', 'cup', 'curve', 'monkeytail', 'onetime', 'onetime2', 'pacman', 'quarter', 'roofs', 'sawfield', 'sawswing',
+      'spikepit', 'stairs', 'stepup', 'switchroad', 'zigzag',
     ])
     expect(byTier(3)).toEqual(['curl', 'greenring', 'hook', 'humps', 'loop', 'ringbarrel', 'sinuous', 'spears', 'spikefloor', 'vplat'])
     expect(byTier(4)).toEqual(['arcs', 'blocks', 'fans', 'loop2', 'omega', 'spiral'])
@@ -445,8 +446,17 @@ describe('TEMPLATES', () => {
       expect(pairs).toBeGreaterThan(0) // 루프는 실제로 겹친다
     }
   })
+  it('boostkick: 휘어 오르는 킥커 전체가 부스터(0° → 60°)이고, 그 밖에는 부스터가 없다', () => {
+    const b = buildTemplate(TEMPLATES.find((t) => t.id === 'boostkick')!)
+    const boosted = b.segs.filter((g) => g.boost)
+    expect(boosted.length).toBeGreaterThan(3)
+    const dir = (g: Seg): number => atan2T(g.y1 - g.y0, g.x1 - g.x0)
+    expect(dir(boosted[0])).toBeLessThan(Math.floor(TURN / 24))
+    expect(Math.abs(dir(boosted[boosted.length - 1]) - Math.floor(TURN / 6))).toBeLessThan(Math.floor(TURN / 24))
+    for (let i = 1; i < boosted.length; i++) expect(boosted[i].x0 === boosted[i - 1].x1 && boosted[i].y0 === boosted[i - 1].y1).toBe(true)
+  })
   it('보석 수: 녹화에서 보석이 있던 곳(그릇 5, 컵 4, 루프 6, 역삼각 윗변 4, 급경사 궤적 5, 낭떠러지 아래 줄 4)', () => {
-    const want: Record<string, number> = { bowl: 5, bowldrop: 5, cup: 4, loop: 6, vplat: 4, bigdrop: 5, ledge: 4, boostjump: 4, waves: 3, valley: 2, curl: 5, spiral: 5, hook: 5 }
+    const want: Record<string, number> = { bowl: 5, bowldrop: 5, cup: 4, loop: 6, vplat: 4, bigdrop: 5, ledge: 4, boostjump: 4, waves: 3, valley: 2, curl: 5, spiral: 5, hook: 5, boostkick: 3, zigzag: 2 }
     for (const t of TEMPLATES) expect(buildTemplate(t).gems.length, t.id).toBe(want[t.id] ?? 0)
   })
   it('ramp·boostjump·quarter·spikefloor: 점프대 턱(틈 앞 선분 끝)보다 끝 평지가 낮다', () => {
