@@ -223,7 +223,7 @@ describe('SPRITES', () => {
     for (const tile of TILES) expect([SPRITES[tile].w, SPRITES[tile].h], tile).toEqual([16, 16])
     expect([SPRITES['tile-tree'].w, SPRITES['tile-tree'].h]).toEqual([16, 32])
     // 마을회관 외관은 건물 사각형(B·D 칸) 폭 안에 들어가고 바닥에 맞춰 그린다(위로는 넘쳐도 된다)
-    expect(SPRITES['hall-exterior'].w).toBe(168)
+    expect(SPRITES['hall-exterior'].w).toBe(224)
     expect(SPRITES['hall-exterior'].w).toBeLessThanOrEqual(VILLAGE.building!.w * TILE)
     expect(SPRITES.shop).toBeUndefined()
   })

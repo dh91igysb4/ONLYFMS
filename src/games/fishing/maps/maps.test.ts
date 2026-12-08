@@ -259,7 +259,7 @@ describe('마을', () => {
   const village = MAPS.village!
 
   it('회관 건물·SPAWN 불변, 부두 끝→회관 문 앞 최단 경로 34칸', () => {
-    expect(village.building).toEqual({ tx: 7, ty: 1, w: 11, h: 7, doorTx: 13 })
+    expect(village.building).toEqual({ tx: 4, ty: 1, w: 14, h: 7, doorTx: 13 })
     expect(village.spawn).toEqual({ pos: center(13, 8), facing: 'down' })
     const end = pierEnd(village)!
     expect(bfs(village, doorSpot(village)!).get(key(end))).toBe(34)

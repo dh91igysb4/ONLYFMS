@@ -147,8 +147,8 @@ describe('map grid', () => {
 })
 
 describe('shop', () => {
-  it('마을회관 건물은 11x7(tx7~17, ty1~7), 문은 맨 아래 줄 (13,7)', () => {
-    expect(SHOP).toEqual({ tx: 7, ty: 1, w: 11, h: 7, doorTx: 13 })
+  it('마을회관 건물은 14x7(tx4~17, ty1~7), 문은 맨 아래 줄 (13,7)', () => {
+    expect(SHOP).toEqual({ tx: 4, ty: 1, w: 14, h: 7, doorTx: 13 })
     expect(SHOP.doorTx).toBeGreaterThan(SHOP.tx)
     expect(SHOP.doorTx).toBeLessThan(SHOP.tx + SHOP.w - 1)
     const doorTy = SHOP.ty + SHOP.h - 1

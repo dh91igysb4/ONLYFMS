@@ -262,7 +262,7 @@ describe('drawWorld without an offscreen canvas (direct drawing)', () => {
     const halls = ctx.sprites.filter((c) => c.name === 'hall-exterior')
     expect(halls).toHaveLength(2)
     expect([halls[1].x, halls[1].y]).toEqual([halls[0].x, halls[0].y])
-    expect([halls[0].x, halls[0].y]).toEqual([7 * 16 - s.camera.x, 8 * 16 - SPRITES['hall-exterior'].h - s.camera.y])
+    expect([halls[0].x, halls[0].y]).toEqual([4 * 16 - s.camera.x, 8 * 16 - SPRITES['hall-exterior'].h - s.camera.y])
     // 맵 (3, 10)은 위아래에만 울타리가 있다
     const v = ctx.sprites.find((c) => c.name === 'tile-fence-v' && c.x === 3 * 16 - s.camera.x && c.y === 10 * 16 - s.camera.y)
     expect(v).toBeDefined()
@@ -528,13 +528,13 @@ describe('drawWorld with an offscreen canvas', () => {
 
   test('tree tops cover the player standing above the trunk, not the player below it', () => {
     const size = { w: 195, h: 280 }
-    // 맵 (6, 3)은 나무, (6, 2)·(6, 4)는 풀
+    // 맵 (12, 12)는 나무, (12, 11)·(12, 13)은 풀
     const TREE_COLOR = '#3f8a4f'
     const treeTop = (c: RecordingCtx, cam: Vec) =>
       c.rects.map((r, i) => ({ r, i })).filter(({ r }) =>
-        r.color === TREE_COLOR && r.x >= 6 * 16 - cam.x && r.x < 7 * 16 - cam.x && r.y >= 2 * 16 - cam.y && r.y < 3 * 16 - cam.y)
+        r.color === TREE_COLOR && r.x >= 12 * 16 - cam.x && r.x < 13 * 16 - cam.x && r.y >= 11 * 16 - cam.y && r.y < 12 * 16 - cam.y)
 
-    const above = scene('idle', player(tileCentre(6, 2), 'down'), size)
+    const above = scene('idle', player(tileCentre(12, 11), 'down'), size)
     const a = new RecordingCtx()
     drawWorld(asCtx(a), above, size)
     const pa = players(a)[0]
@@ -542,7 +542,7 @@ describe('drawWorld with an offscreen canvas', () => {
     expect(ta.length).toBeGreaterThan(0)
     expect(ta.every(({ i }) => i >= pa.at)).toBe(true)
 
-    const below = scene('idle', player({ x: 6 * 16 + 8, y: 4 * 16 + 8 }, 'up'), size)
+    const below = scene('idle', player({ x: 12 * 16 + 8, y: 13 * 16 + 8 }, 'up'), size)
     const b = new RecordingCtx()
     drawWorld(asCtx(b), below, size)
     const pb = players(b)[0]
