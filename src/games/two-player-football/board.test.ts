@@ -82,6 +82,13 @@ describe('input', () => {
     }
   })
 
+  test('pull_gain_scales_and_still_clamps', () => {
+    expect(pullToShot([100, 100], [130, 110], 2)).toEqual({ dx: 60, dy: 20 })
+    const t = pullToShot([100, 100], [100, 400], 2) as { dx: number; dy: number }
+    expect(t).toEqual({ dx: 0, dy: PULL_MAX })
+    expect(pullToShot([100, 100], [104, 100], 2)).toBeNull()
+  })
+
   test('replay_ends_at_simulate_end', () => {
     const from = world()
     const frames = replayFrames({ seat: 1, kind: 'shot', piece: 3, dx: 120, dy: -30, from, conceded: null })

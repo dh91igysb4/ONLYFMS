@@ -12,6 +12,8 @@ const BW = FIELD.w + 2 * PAD_X
 const BH = FIELD.h + 2 * PAD_Y
 const TAP_R = 1.6 * DISC_R
 const MIN_PULL = 10
+/** 손가락을 움직인 거리의 몇 배를 당긴 거리로 칠지. 가장자리 원판도 화면 안에서 최대 힘까지 당길 수 있게 2.5배 */
+export const PULL_GAIN = 2.5
 
 export function orientFor(widthPx: number, heightPx: number, mySeat: 0 | 1 | null, local: boolean): Orient {
   return { rotate: heightPx > widthPx, flip: !local && mySeat === 1 }
@@ -67,9 +69,10 @@ export function pickDisc(p: Vec, discs: Vec[], seat: 0 | 1): number | null {
 }
 
 /** 원판에서 손가락까지의 당긴 벡터를 PULL_MAX로 자르고 정수로. 너무 짧으면 취소(null) */
-export function pullToShot(disc: Vec, pointer: Vec): { dx: number; dy: number } | null {
-  let vx = pointer[0] - disc[0]
-  let vy = pointer[1] - disc[1]
+/** 누른 자리 start에서 pointer까지 움직인 만큼(× gain) 당긴다. 원판 중심이 아니라 누른 자리 기준이라 원판 어디를 잡아도 같다 */
+export function pullToShot(start: Vec, pointer: Vec, gain = 1): { dx: number; dy: number } | null {
+  let vx = (pointer[0] - start[0]) * gain
+  let vy = (pointer[1] - start[1]) * gain
   const len = Math.sqrt(vx * vx + vy * vy)
   if (len < MIN_PULL) return null
   if (len > PULL_MAX) {

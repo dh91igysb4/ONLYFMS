@@ -1,9 +1,9 @@
 // Two player football 화면 (설계 §7). 판정은 서버 logic이 하고, 화면은 같은 물리로 다시 돌려 보여 준다.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { DuelGameProps } from '../ui.ts'
-import { boardSize, orientFor, pickDisc, pullToShot, replayFrames, scaleFor, screenToField, type Orient } from './board.ts'
+import { boardSize, orientFor, pickDisc, PULL_GAIN, pullToShot, replayFrames, scaleFor, screenToField, type Orient } from './board.ts'
 import { drawScene } from './draw.ts'
-import { FORMATIONS, placeFormation, type FormationId } from './formations.ts'
+import { LineupEditor } from './LineupEditor.tsx'
 import type { Seat, View } from './logic.ts'
 import { DT, simulate, type Frame, type Vec } from './physics.ts'
 import './tpf.css'
@@ -41,39 +41,6 @@ function useBoxSize(ref: React.RefObject<HTMLDivElement | null>): [number, numbe
   return size
 }
 
-function FormationPicker({ seatName, onPick, busy }: { seatName: string; onPick(id: FormationId): void; busy: boolean }) {
-  const [chosen, setChosen] = useState<FormationId | null>(null)
-  return (
-    <div className="stack tpf-pick">
-      <p className="tpf-pick-title">{seatName}의 진형을 골라 주세요</p>
-      <div className="tpf-pick-grid">
-        {FORMATIONS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            className={`tpf-pick-card${chosen === f.id ? ' tpf-chosen' : ''}`}
-            aria-pressed={chosen === f.id}
-            aria-label={`${f.label} (${f.id})`}
-            onClick={() => setChosen(f.id)}
-          >
-            <svg viewBox="0 0 520 640" className="tpf-mini" aria-hidden="true">
-              <rect x="2" y="2" width="516" height="636" rx="20" className="tpf-mini-field" />
-              {placeFormation(f.id, 0).map(([x, y], i) => (
-                <circle key={i} cx={x} cy={y} r="30" className={i === 0 ? 'tpf-mini-gk' : 'tpf-mini-disc'} />
-              ))}
-            </svg>
-            <span>{f.label}</span>
-            <span className="muted">{f.id}</span>
-          </button>
-        ))}
-      </div>
-      <button type="button" className="btn btn-primary" disabled={!chosen || busy} onClick={() => chosen && onPick(chosen)}>
-        이 진형으로
-      </button>
-    </div>
-  )
-}
-
 export function Game({ view, mySeat, toMove, finished, busy, error, onAction, names, header, footer, local = false }: DuelGameProps) {
   const v = view as View
   const boxRef = useRef<HTMLDivElement | null>(null)
@@ -87,7 +54,8 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
   const [, setTick] = useState(0)
   const [hold, setHold] = useState<Frame | null>(null)
   const [goal, setGoal] = useState(false)
-  const [aim, setAim] = useState<{ piece: number; from: Vec; to: Vec } | null>(null)
+  /** disc: 원판 중심, start: 누른 자리, to: 지금 손가락 자리 */
+  const [aim, setAim] = useState<{ piece: number; disc: Vec; start: Vec; to: Vec } | null>(null)
   const pending = useRef<Pending | null>(null)
   const seenMoves = useRef(v.moves)
 
@@ -170,33 +138,39 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     const ctx = c.getContext?.('2d')
     if (!ctx) return
     const selectable = canShoot && mySeat !== null ? [0, 1, 2, 3, 4].map((i) => mySeat * 5 + i) : null
-    drawScene(ctx, frame, o, scale * dpr, { aim: aim ? { from: aim.from, to: aim.to } : null, selectable })
+    drawScene(ctx, frame, o, scale * dpr, { aim: aim ? { from: aim.disc, shot: pullToShot(aim.start, aim.to, PULL_GAIN) } : null, selectable })
   })
 
-  const toField = (e: ReactPointerEvent<HTMLCanvasElement>): Vec => {
-    const r = e.currentTarget.getBoundingClientRect()
+  const toField = (e: { clientX: number; clientY: number }): Vec | null => {
+    const c = canvasRef.current
+    if (!c) return null
+    const r = c.getBoundingClientRect()
     const s = r.width / lw
+    if (!s) return null
     return screenToField([e.clientX - r.left, e.clientY - r.top], o, s)
   }
 
   const onDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!canShoot || !v.world || mySeat === null) return
     const p = toField(e)
+    if (!p) return
     const piece = pickDisc(p, v.world.discs, mySeat)
     if (piece === null) return
+    e.preventDefault()
     try { e.currentTarget.setPointerCapture?.(e.pointerId) } catch { /* jsdom 등 */ }
-    setAim({ piece, from: v.world.discs[mySeat * 5 + piece], to: p })
+    setAim({ piece, disc: v.world.discs[mySeat * 5 + piece], start: p, to: p })
   }
-  const onMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+  const onMove = (e: PointerEvent) => {
     if (!aim) return
-    setAim({ ...aim, to: toField(e) })
+    const p = toField(e)
+    if (p) setAim({ ...aim, to: p })
   }
-  const onUp = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+  const onUp = (e: PointerEvent) => {
     if (!aim) return
-    const a = { ...aim, to: toField(e) }
+    const a = { ...aim, to: toField(e) ?? aim.to }
     setAim(null)
     if (!canShoot || !v.world || mySeat === null) return
-    const shot = pullToShot(a.from, a.to)
+    const shot = pullToShot(a.start, a.to, PULL_GAIN)
     if (!shot) return
     // 서버 응답을 기다리지 않고 바로 재생한다(같은 물리라 결과가 같다)
     const frames: Frame[] = []
@@ -206,6 +180,25 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
     onAction({ piece: a.piece, dx: shot.dx, dy: shot.dy })
   }
   const onCancel = () => setAim(null)
+
+  // 당기는 동안은 창 전체에서 손가락을 따라간다(경기장 밖으로 나가도 끊기지 않게)
+  const handlers = useRef({ onMove, onUp, onCancel })
+  handlers.current = { onMove, onUp, onCancel }
+  const aiming = aim !== null
+  useEffect(() => {
+    if (!aiming) return
+    const mv = (e: PointerEvent) => handlers.current.onMove(e)
+    const up = (e: PointerEvent) => handlers.current.onUp(e)
+    const cc = () => handlers.current.onCancel()
+    window.addEventListener('pointermove', mv)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cc)
+    return () => {
+      window.removeEventListener('pointermove', mv)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cc)
+    }
+  }, [aiming])
 
   const last = v.last
   const pickTurn = v.phase === 'pick' && mySeat !== null && toMove === mySeat && !finished
@@ -222,7 +215,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
 
       {v.phase === 'pick' ? (
         pickTurn ? (
-          <FormationPicker key={mySeat} seatName={names[mySeat as Seat]} busy={busy} onPick={(id) => onAction({ formation: id })} />
+          <LineupEditor key={mySeat} seatName={names[mySeat as Seat]} mirror={mySeat === 1} busy={busy} onPick={(spots) => onAction({ formation: spots })} />
         ) : (
           <p className="tpf-wait">{finished ? '진형을 고르기 전에 끝났어요' : '상대가 진형을 고르는 중이에요'}</p>
         )
@@ -235,9 +228,6 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
               className="tpf-canvas"
               style={{ width: lw * scale, height: lh * scale }}
               onPointerDown={onDown}
-              onPointerMove={onMove}
-              onPointerUp={onUp}
-              onPointerCancel={onCancel}
             />
             {goal && <div className="tpf-goal" role="status">골!</div>}
           </div>

@@ -9,7 +9,8 @@ export const FIELD = { w: 1000, h: 640, goalW: 180, goalD: 40, postR: 4, cornerR
 
 export const DISC_R = 26
 export const DISC_M = 1
-export const BALL_R = 13
+/** 공 반지름 = 원판의 0.66배 (2026-12-08 사용자 결정) */
+export const BALL_R = DISC_R * 0.66
 export const BALL_M = 0.4
 /** 당긴 벡터 최대 길이(u) */
 export const PULL_MAX = 160

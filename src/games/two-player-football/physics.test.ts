@@ -114,8 +114,8 @@ describe('simulate', () => {
         ],
         "w": {
           "ball": [
-            829.79,
-            612.89,
+            897.16,
+            333.54,
           ],
           "discs": [
             [
@@ -131,27 +131,27 @@ describe('simulate', () => {
               440,
             ],
             [
-              456.98,
-              396.8,
+              450.81,
+              393.23,
             ],
             [
-              527.12,
-              243.14,
+              533.23,
+              244,
             ],
             [
-              940,
-              320,
+              943.29,
+              318.86,
             ],
             [
-              643.84,
-              327.75,
+              630.03,
+              360.34,
             ],
             [
-              808.61,
-              435.83,
+              806.85,
+              466.14,
             ],
             [
-              806.39,
+              808.59,
               320,
             ],
             [
@@ -188,8 +188,8 @@ describe('simulate', () => {
       const { frames, out } = framesOf(w, shot)
       expect(out.steps).toBeLessThanOrEqual(MAX_STEPS)
       if (out.conceded === null && out.steps < MAX_STEPS && frames.length > 2) {
-        // 멈춘 마지막 걸음은 직전 속력(REST + 한 걸음 마찰 5u/s 미만)으로만 움직인다
-        expect(maxMove(frames[frames.length - 2], frames[frames.length - 1])).toBeLessThan((REST + 5) * DT + EPS)
+        // 멈춘 마지막 걸음은 직전 속력(REST/(1−감쇠) + 한 걸음 마찰 5u/s 미만)으로만 움직인다
+        expect(maxMove(frames[frames.length - 2], frames[frames.length - 1])).toBeLessThan((REST / (1 - DT) + 5) * DT + EPS)
       }
       w = out.conceded === null ? out.end : baseWorld()
     }
@@ -295,6 +295,6 @@ describe('simulate', () => {
   test('safe_math_only', () => {
     const src = readFileSync(join(__dirname, 'physics.ts'), 'utf8')
     expect(src).not.toMatch(/Math\.(sin|cos|tan|atan2?|pow|exp|log|hypot)\b|[\w)\]]\s*\*\*\s*[\w(]/)
-    expect(BALL_R).toBe(13)
+    expect(BALL_R).toBeCloseTo(26 * 0.66, 10)
   })
 })

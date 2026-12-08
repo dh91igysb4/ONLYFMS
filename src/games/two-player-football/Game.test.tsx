@@ -2,11 +2,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Game } from './Game.tsx'
 import { logic, type Action, type State, type View } from './logic.ts'
-import { boardSize, fieldToScreen } from './board.ts'
+import { boardSize, fieldToScreen, PULL_GAIN } from './board.ts'
+import { FORMATIONS } from './formations.ts'
+import { toView } from './LineupEditor.tsx'
 import { PULL_MAX, type Vec } from './physics.ts'
 import { getDuelComponent, type DuelGameProps } from '../ui.ts'
 
 const rng0 = () => 0.1
+const F = (id: string) => (FORMATIONS.find((f) => f.id === id) as (typeof FORMATIONS)[number]).spots
 
 function must(r: { state: State } | { error: string }): State {
   if ('error' in r) throw new Error(r.error)
@@ -14,8 +17,8 @@ function must(r: { state: State } | { error: string }): State {
 }
 function playing(): State {
   let s = logic.init(rng0, { goals: '3' })
-  s = must(logic.apply(s, 0, { formation: '2-1-1' }, rng0))
-  return must(logic.apply(s, 1, { formation: '2-1-1' }, rng0))
+  s = must(logic.apply(s, 0, { formation: F('2-1-1') }, rng0))
+  return must(logic.apply(s, 1, { formation: F('2-1-1') }, rng0))
 }
 
 function props(view: View, over: Partial<DuelGameProps> = {}): DuelGameProps {
@@ -51,19 +54,71 @@ function drag(from: Vec, to: Vec, cancel = false) {
 }
 
 describe('two-player-football Game', () => {
-  test('pick_phase_sends_formation', () => {
+  test('pull_keeps_tracking_outside_canvas', () => {
+    const s = playing()
+    const p = props(logic.view(s, 0))
+    render(<Game {...p} />)
+    const gk = s.world!.discs[0]
+    const [ax, ay] = fieldToScreen(gk, L, 1)
+    fireEvent.pointerDown(canvas(), { clientX: ax, clientY: ay, pointerId: 1 })
+    // 캔버스 밖(왼쪽 바깥)에서 움직이고 놓아도 슛이 나간다
+    fireEvent.pointerMove(window, { clientX: -30, clientY: ay, pointerId: 1 })
+    fireEvent.pointerUp(window, { clientX: -30, clientY: ay, pointerId: 1 })
+    expect(p.onAction).toHaveBeenCalledTimes(1)
+    const a = (p.onAction as ReturnType<typeof vi.fn>).mock.calls[0][0] as { dx: number; dy: number }
+    expect(a.dx).toBeLessThan(-100)
+  })
+
+
+  test('pick_phase_sends_preset_lineup', () => {
     const p = props(logic.view(logic.init(rng0, {}), 0))
     render(<Game {...p} />)
-    fireEvent.click(screen.getByRole('button', { name: /수비/ }))
-    fireEvent.click(screen.getByRole('button', { name: '이 진형으로' }))
-    expect(p.onAction).toHaveBeenCalledWith({ formation: '2-2' })
+    fireEvent.click(screen.getByRole('button', { name: '수비' }))
+    fireEvent.click(screen.getByRole('button', { name: '이 배치로' }))
+    expect(p.onAction).toHaveBeenCalledWith({ formation: F('2-2') })
+  })
+
+  test('drag_disc_moves_lineup', () => {
+    const p = props(logic.view(logic.init(rng0, {}), 0))
+    render(<Game {...p} />)
+    const svg = screen.getByRole('group', { name: '배치판' })
+    const vb = svg.getAttribute('viewBox')!.split(' ').map(Number)
+    // 화면 크기 = viewBox 크기(배율 1)
+    vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: vb[2], height: vb[3], right: vb[2], bottom: vb[3], x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect)
+    const [tx, ty] = toView([400, 520], false)
+    fireEvent.pointerDown(screen.getByRole('button', { name: '5번 원판' }), { clientX: 0, clientY: 0, pointerId: 1 })
+    fireEvent.pointerMove(svg, { clientX: tx, clientY: ty, pointerId: 1 })
+    fireEvent.pointerUp(svg, { clientX: tx, clientY: ty, pointerId: 1 })
+    fireEvent.click(screen.getByRole('button', { name: '이 배치로' }))
+    const want = F('2-1-1').map((q, i) => (i === 4 ? [400, 520] : q))
+    expect(p.onAction).toHaveBeenCalledWith({ formation: want })
+  })
+
+  test('overlap_disables_confirm', () => {
+    const p = props(logic.view(logic.init(rng0, {}), 1), { mySeat: 1, toMove: 0 })
+    const s = must(logic.apply(logic.init(rng0, {}), 0, { formation: F('2-2') }, rng0))
+    render(<Game {...props(logic.view(s, 1), { mySeat: 1, toMove: 1, onAction: p.onAction })} />)
+    const svg = screen.getByRole('group', { name: '배치판' })
+    const vb = svg.getAttribute('viewBox')!.split(' ').map(Number)
+    vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: vb[2], height: vb[3], right: vb[2], bottom: vb[3], x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect)
+    // 좌석 1(좌우 반전) 화면에서 2번 원판을 3번 원판 위로
+    const [tx, ty] = toView(F('2-1-1')[2], true)
+    fireEvent.pointerDown(screen.getByRole('button', { name: '2번 원판' }), { clientX: 0, clientY: 0, pointerId: 1 })
+    fireEvent.pointerMove(svg, { clientX: tx, clientY: ty, pointerId: 1 })
+    fireEvent.pointerUp(svg, { clientX: tx, clientY: ty, pointerId: 1 })
+    expect((screen.getByRole('button', { name: '이 배치로' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/놓을 수 없는 자리/)).toBeTruthy()
   })
 
   test('waiting_for_opponent_pick', () => {
-    const s = must(logic.apply(logic.init(rng0, {}), 0, { formation: '2-2' }, rng0))
+    const s = must(logic.apply(logic.init(rng0, {}), 0, { formation: F('2-2') }, rng0))
     render(<Game {...props(logic.view(s, 0), { toMove: 1 })} />)
     expect(screen.getByText('상대가 진형을 고르는 중이에요')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: '이 진형으로' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '이 배치로' })).toBeNull()
   })
 
   test('header_shows_score_and_target', () => {
@@ -78,7 +133,7 @@ describe('two-player-football Game', () => {
     const p = props(logic.view(s, 0))
     render(<Game {...p} />)
     const gk = s.world!.discs[0]
-    drag(gk, [gk[0] - 100, gk[1] + 30])
+    drag(gk, [gk[0] - 100 / PULL_GAIN, gk[1] + 30 / PULL_GAIN])
     expect(p.onAction).toHaveBeenCalledTimes(1)
     const a = (p.onAction as ReturnType<typeof vi.fn>).mock.calls[0][0] as Action & { piece: number; dx: number; dy: number }
     expect(a.piece).toBe(0)
@@ -130,7 +185,7 @@ describe('two-player-football Game', () => {
     const p = props(logic.view(s, 0))
     render(<Game {...p} />)
     const gk = s.world!.discs[0]
-    drag(gk, [gk[0] - 5, gk[1]])
+    drag(gk, [gk[0] - 3, gk[1]])
     expect(p.onAction).not.toHaveBeenCalled()
   })
 
