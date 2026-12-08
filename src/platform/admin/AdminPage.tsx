@@ -91,7 +91,7 @@ function UsersSection() {
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {!rows && !error && <p className="page-note" role="status">불러오는 중…</p>}
-      {rows && rows.length === 0 && <p className="muted">해당하는 사용자가 없어요</p>}
+      {rows && rows.length === 0 && <p className="muted">해당하는 사용자가 없습니다</p>}
       {rows && rows.length > 0 && (
         <ul className="list">
           {rows.map((u) => {
@@ -181,7 +181,7 @@ function ContestsSection() {
       <h3 className="section-title">대회 관리</h3>
       {error && <p className="form-error" role="alert">{error}</p>}
       {!rows && !error && <p className="page-note" role="status">불러오는 중…</p>}
-      {rows && rows.length === 0 && <p className="muted">진행 중이거나 예정된 대회가 없어요</p>}
+      {rows && rows.length === 0 && <p className="muted">진행 중이거나 예정된 대회가 없습니다</p>}
       {rows && rows.length > 0 && (
         <ul className="list">
           {rows.map((c) => (
@@ -216,14 +216,14 @@ function parsePuzzles(text: string): PuzzleItem[] {
   try {
     data = JSON.parse(text)
   } catch {
-    throw new Error('JSON 형식이 올바르지 않아요')
+    throw new Error('JSON 형식이 올바르지 않습니다')
   }
-  if (!Array.isArray(data) || data.length === 0) throw new Error('문제 배열(JSON) 형식이 올바르지 않아요')
+  if (!Array.isArray(data) || data.length === 0) throw new Error('문제 배열(JSON) 형식이 올바르지 않습니다')
   data.forEach((it, i) => {
     const o = it as { puzzle_key?: unknown; puzzle?: unknown } | null
     const ok = o && typeof o === 'object' && typeof o.puzzle_key === 'string' && o.puzzle_key.trim() !== '' &&
       typeof o.puzzle === 'object' && o.puzzle !== null && !Array.isArray(o.puzzle)
-    if (!ok) throw new Error(`${i + 1}번째 문제의 형식이 올바르지 않아요`)
+    if (!ok) throw new Error(`${i + 1}번째 문제의 형식이 올바르지 않습니다`)
   })
   return data as PuzzleItem[]
 }
@@ -259,7 +259,7 @@ function BankSection() {
       setResult(`추가 ${row.added}개, 건너뜀 ${row.skipped}개`)
       await load()
     } catch (e) {
-      setError(e instanceof ApiError ? (e.code === 'items_invalid' ? '문제 파일의 형식이 올바르지 않아요' : msg(e)) : e instanceof Error && e.message ? e.message : msg(e))
+      setError(e instanceof ApiError ? (e.code === 'items_invalid' ? '문제 파일의 형식이 올바르지 않습니다' : msg(e)) : e instanceof Error && e.message ? e.message : msg(e))
     } finally {
       setBusy(false)
       try { input.value = '' } catch { /* 무시 */ }
@@ -269,7 +269,7 @@ function BankSection() {
   return (
     <section className="stack" aria-label="문제 은행">
       <h3 className="section-title">문제 은행</h3>
-      {!hasBank && <p className="muted">문제 은행을 쓰는 게임이 없어요</p>}
+      {!hasBank && <p className="muted">문제 은행을 쓰는 게임이 없습니다</p>}
       {hasBank && (
         <>
           <ul className="list">
@@ -280,7 +280,7 @@ function BankSection() {
                   <strong>{g.manifest.name}</strong>
                   <span className="muted">{n === undefined ? '불러오는 중…' : `남은 문제 ${n}개`}</span>
                   {n !== undefined && n < BANK_WARN_BELOW && (
-                    <p className="form-error" role="status">문제가 얼마 남지 않았어요. 새 문제를 올려 주세요</p>
+                    <p className="form-error" role="status">문제가 얼마 남지 않았습니다. 새 문제를 올려 주세요</p>
                   )}
                 </li>
               )

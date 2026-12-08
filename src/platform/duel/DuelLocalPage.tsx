@@ -88,7 +88,7 @@ function LocalGame({ game, rng }: { game: string; rng?: () => number }) {
   if (!mod || !Board || !playable) {
     return (
       <div className="stack">
-        <p className="muted">없는 게임이에요</p>
+        <p className="muted">없는 게임입니다</p>
         <Link to="/duel">대전으로</Link>
       </div>
     )
@@ -114,10 +114,10 @@ function LocalGame({ game, rng }: { game: string; rng?: () => number }) {
       <div className="stack">
         <h2 className="page-title">{mod.manifest.name} · 같은 화면</h2>
         {phase === 'loading' ? (
-          <p className="muted" aria-live="polite">판을 준비하고 있어요</p>
+          <p className="muted" aria-live="polite">판을 준비하고 있습니다</p>
         ) : (
           <section className="fm-panel fm-panel-body">
-            <p className="card-title" role="alert">판을 불러오지 못했어요</p>
+            <p className="card-title" role="alert">판을 불러오지 못했습니다</p>
             <div className="card-actions">
               <button type="button" className="btn btn-primary" onClick={() => void load(options)}>다시 시도</button>
               {hasOptions && <button type="button" className="btn btn-ghost" onClick={() => setPhase('setup')}>설정 바꾸기</button>}

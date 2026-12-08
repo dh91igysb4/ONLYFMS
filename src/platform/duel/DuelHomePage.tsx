@@ -62,7 +62,7 @@ function CreateForm({ visible }: { visible: Manifest[] }) {
     }
   }
 
-  if (!manifest) return <p className="muted">아직 열린 대전 게임이 없어요</p>
+  if (!manifest) return <p className="muted">아직 열린 대전 게임이 없습니다</p>
 
   return (
     <form className="fm-panel" onSubmit={submit} noValidate aria-label="대국 만들기">
@@ -229,7 +229,7 @@ export function DuelHomePage() {
           {practice.length > 0 && (
             <section className="fm-panel" aria-label="혼자 연습">
               <h3 className="fm-panel-head">혼자 연습</h3>
-              <p className="fm-empty">혼자 달려 보는 연습이에요. 기록은 남지 않아요</p>
+              <p className="fm-empty">혼자 달려 보는 연습입니다. 기록은 남지 않습니다</p>
               {practice.map((m) => (
                 <Link key={m.id} className="fm-row" to={`/duel/practice/${m.id}`}>
                   <span className="fm-row-main"><span className="fm-row-title">{m.name} 연습</span></span>
@@ -242,7 +242,7 @@ export function DuelHomePage() {
           {visible.some((m) => m.duel?.sameScreen) && (
             <section className="fm-panel" aria-label="같은 화면">
               <h3 className="fm-panel-head">같은 화면으로 둘이서</h3>
-              <p className="fm-empty">한 기기를 번갈아 쓰는 대결이에요. 기록과 레이팅은 남지 않아요</p>
+              <p className="fm-empty">한 기기를 번갈아 쓰는 대결입니다. 기록과 레이팅은 남지 않습니다</p>
               {visible.filter((m) => m.duel?.sameScreen).map((m) => (
                 <Link key={m.id} className="fm-row" to={`/duel/local/${m.id}`}>
                   <span className="fm-row-main"><span className="fm-row-title">{m.name} 시작</span></span>
@@ -260,7 +260,7 @@ export function DuelHomePage() {
               <section className="fm-panel" aria-label="대기실">
                 <h3 className="fm-panel-head">대기실</h3>
                 {joinError && <p className="form-error" role="alert">{joinError}</p>}
-                {list.lobby.length === 0 && <p className="fm-empty">기다리는 공개 대국이 없어요</p>}
+                {list.lobby.length === 0 && <p className="fm-empty">기다리는 공개 대국이 없습니다</p>}
                 {list.lobby.map((m) => (
                   <div key={m.id} className="fm-row">
                     <span className="fm-row-main">
@@ -276,7 +276,7 @@ export function DuelHomePage() {
 
               <section className="fm-panel" aria-label="내 대국">
                 <h3 className="fm-panel-head">내 대국</h3>
-                {list.mine.length === 0 && <p className="fm-empty">진행 중인 대국이 없어요</p>}
+                {list.mine.length === 0 && <p className="fm-empty">진행 중인 대국이 없습니다</p>}
                 {list.mine.map((m) => {
                   const opp = m.players.find((p) => p.id !== myId)
                   const label = m.status === 'waiting' ? '상대를 기다리는 중' : `vs ${opp?.handle ?? '알 수 없음'}`
@@ -294,7 +294,7 @@ export function DuelHomePage() {
 
               <section className="fm-panel" aria-label="최근 결과">
                 <h3 className="fm-panel-head">최근 결과</h3>
-                {list.recent.length === 0 ? <p className="fm-empty">아직 끝난 대국이 없어요</p> : (
+                {list.recent.length === 0 ? <p className="fm-empty">아직 끝난 대국이 없습니다</p> : (
                   <table className="fm-table">
                     <thead><tr><th>결과</th><th>상대</th><th className="num">점수</th></tr></thead>
                     <tbody>{list.recent.map((m) => <ResultRow key={m.id} m={m} myId={myId ?? ''} />)}</tbody>

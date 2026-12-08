@@ -95,7 +95,7 @@ function box(w: number, h: number, d: number, x: number, y: number, z: number, c
 function merge(parts: BufferGeometry[]): BufferGeometry {
   const g = mergeGeometries(parts, false)
   for (const p of parts) p.dispose()
-  if (!g) throw new Error('장면 도형을 합치지 못했어요')
+  if (!g) throw new Error('장면 도형을 합치지 못했습니다')
   return g
 }
 
@@ -460,7 +460,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneHandle {
   try {
     renderer = new WebGLRenderer({ canvas, antialias: true })
   } catch (e) {
-    throw new Error(`WebGL을 만들 수 없어요: ${e instanceof Error ? e.message : String(e)}`)
+    throw new Error(`WebGL을 만들 수 없습니다: ${e instanceof Error ? e.message : String(e)}`)
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR))
   renderer.setClearColor(BG)

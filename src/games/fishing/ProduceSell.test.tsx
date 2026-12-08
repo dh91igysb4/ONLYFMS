@@ -51,7 +51,7 @@ describe('ProduceSell', () => {
   test('한도를 넘으면 씨앗값만 준다는 안내', () => {
     const farm = farmWith({ stock: { pumpkin: 50 } })
     render(<ProduceSell farm={farm} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)
-    expect(screen.getByText('한도를 넘은 작물(요리 재료 포함)은 씨앗값만 쳐 줘요')).toBeInTheDocument()
+    expect(screen.getByText('한도를 넘은 작물(요리 재료 포함)은 씨앗값만 쳐 줍니다')).toBeInTheDocument()
   })
 
   test('창고가 비면 아무것도 그리지 않는다', () => {
@@ -67,7 +67,7 @@ describe('ProduceSell', () => {
     const pay = sellQuote(farm, { soup: 1 }, NOW, rate).pay
     expect(pay).toBeLessThan(4900)
     expect(screen.getByText('감자수프 1개')).toBeInTheDocument()
-    expect(screen.getByText('한도를 넘은 작물(요리 재료 포함)은 씨앗값만 쳐 줘요')).toBeInTheDocument()
+    expect(screen.getByText('한도를 넘은 작물(요리 재료 포함)은 씨앗값만 쳐 줍니다')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: `감자수프 1개 팔기 ${pay.toLocaleString('ko-KR')} JWD` })).toBeInTheDocument()
   })
 })

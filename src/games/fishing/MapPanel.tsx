@@ -35,14 +35,14 @@ const spotName = (s: string) => SPOT_NAMES[s] ?? s
 const LOW_TIDE_TEXT = LOW_TIDE_HOURS.map(([a, b]) => `${a}~${b}시`).join('·')
 /** 자리 상세의 한 줄 안내: 물때 자리(갯골)는 썰물에만 들어가고, 얼음 구멍 자리는 구멍을 뚫는다 */
 function spotNote(area: AreaId, spot: string): string | null {
-  if (AREAS.find((a) => a.id === area)?.tideSpots?.includes(spot)) return `썰물(${LOW_TIDE_TEXT})에만 걸어 들어가요`
-  if (mapFor(area)?.spots.hole === spot) return '얼음에 구멍을 뚫고 낚아요'
+  if (AREAS.find((a) => a.id === area)?.tideSpots?.includes(spot)) return `썰물(${LOW_TIDE_TEXT})에만 걸어 들어갑니다`
+  if (mapFor(area)?.spots.hole === spot) return '얼음에 구멍을 뚫고 낚습니다'
   return null
 }
-/** 해금에 필요한 낚싯대 문구("백골 낚싯대 이상이 있어야 해요"). 요구가 없으면 null */
+/** 해금에 필요한 낚싯대 문구("백골 낚싯대 이상이 있어야 합니다"). 요구가 없으면 null */
 function rodNeed(area: AreaId): string | null {
   const tier = UNLOCKS[area]?.minRod
-  return tier ? `${rodAtLeast(tier)}이 있어야 해요` : null
+  return tier ? `${rodAtLeast(tier)}이 있어야 합니다` : null
 }
 
 /** 받침 있는 글자인가(ㄹ 받침은 따로) */
@@ -404,17 +404,17 @@ function AreaSummary({ rows, route, tpFee }: { rows: FishRow[]; route: ReturnTyp
   return (
     <>
       {route && (
-        <p className="fish-map-route">{route.path ? `가는 길: ${routeText(route.path)}` : '지금은 가는 길이 없어요'}</p>
+        <p className="fish-map-route">{route.path ? `가는 길: ${routeText(route.path)}` : '지금은 가는 길이 없습니다'}</p>
       )}
-      {tpFee !== null && <p className="muted">{`순간이동기로도 갈 수 있어요 · ${gold(tpFee)}`}</p>}
+      {tpFee !== null && <p className="muted">{`순간이동기로도 갈 수 있습니다 · ${gold(tpFee)}`}</p>}
       <p className="muted">{`물고기 ${rows.length}종 중 ${found}종 찾음 · 지금 잡히는 ${now}종`}</p>
-      <p className="muted">낚시 자리를 누르면 그 자리 물고기를 볼 수 있어요</p>
+      <p className="muted">낚시 자리를 누르면 그 자리 물고기를 볼 수 있습니다</p>
     </>
   )
 }
 
 export function FishList({ rows, view }: { rows: FishRow[]; view: View }) {
-  if (rows.length === 0) return <p className="muted">조건에 맞는 물고기가 없어요</p>
+  if (rows.length === 0) return <p className="muted">조건에 맞는 물고기가 없습니다</p>
   return (
     <ul className="fish-dex" aria-label="물고기 목록">
       {rows.map((r) => {
@@ -441,9 +441,9 @@ export function FishList({ rows, view }: { rows: FishRow[]; view: View }) {
               {r.now ? (
                 <span className="fish-map-now-chip">지금</span>
               ) : r.found && r.legendDone ? (
-                <span className="muted">세이브당 한 마리, 이미 잡았어요</span>
+                <span className="muted">세이브당 한 마리, 이미 잡았습니다</span>
               ) : r.found && r.reason && r.reason !== 'legend-done' ? (
-                <span className="fish-shop-note">{`지금은 안 나와요 · ${REASONS[r.reason]}`}</span>
+                <span className="fish-shop-note">{`지금은 안 나옵니다 · ${REASONS[r.reason]}`}</span>
               ) : null}
             </span>
           </li>
@@ -471,8 +471,8 @@ function MarkDetail({ mark, area, view, here, onTab }: { mark: PlaceMarker; area
       return (
         <>
           {u && <p className="fish-unlock-price">{gold(u.price)}</p>}
-          <p className="muted">{`보유 ${gold(view.gold)} · 문 앞에서 열 수 있어요`}</p>
-          <p className="muted">{`열면 ${ro(areaName(mark.area))} 갈 수 있어요`}</p>
+          <p className="muted">{`보유 ${gold(view.gold)} · 문 앞에서 열 수 있습니다`}</p>
+          <p className="muted">{`열면 ${ro(areaName(mark.area))} 갈 수 있습니다`}</p>
           {goto(mark.area)}
         </>
       )
@@ -485,7 +485,7 @@ function MarkDetail({ mark, area, view, here, onTab }: { mark: PlaceMarker; area
           {open || !u ? null : (
             <>
               <p className="fish-unlock-price">{gold(u.price)}</p>
-              <p className="muted">{`보유 ${gold(view.gold)} · 선착장에서 살 수 있어요`}</p>
+              <p className="muted">{`보유 ${gold(view.gold)} · 선착장에서 살 수 있습니다`}</p>
               {rodNeed(mark.target) && <p className="muted">{rodNeed(mark.target)}</p>}
             </>
           )}
@@ -503,7 +503,7 @@ function MarkDetail({ mark, area, view, here, onTab }: { mark: PlaceMarker; area
         return (
           <>
             {info.feeFromHere !== null && here && <p className="muted">{`${areaName(here)} 이동기에서 오면 ${gold(info.feeFromHere)}`}</p>}
-            <p className="muted">켜진 다른 순간이동기와 오갈 수 있어요</p>
+            <p className="muted">켜진 다른 순간이동기와 오갈 수 있습니다</p>
           </>
         )
       }
@@ -514,10 +514,10 @@ function MarkDetail({ mark, area, view, here, onTab }: { mark: PlaceMarker; area
               <p>{info.challenge.title}</p>
               <p className="muted">{info.challenge.desc}</p>
               <p className="muted">{`진행 ${info.challenge.progress}/${info.challenge.count}`}</p>
-              {!view.areas.includes(area) && <p className="muted">지역을 열어야 켤 수 있어요</p>}
+              {!view.areas.includes(area) && <p className="muted">지역을 열어야 켤 수 있습니다</p>}
             </>
           ) : (
-            <p className="muted">아직 꺼져 있어요</p>
+            <p className="muted">아직 꺼져 있습니다</p>
           )}
         </>
       )
@@ -532,11 +532,11 @@ function LockedArea({ area, rows, view, onTab }: { area: AreaId; rows: FishRow[]
     <>
       <div className="fish-rod fish-map-locked">
         <div className="fish-rod-info">
-          <strong>{`${eun(areaName(area))} 아직 못 가요`}</strong>
+          <strong>{`${eun(areaName(area))} 아직 못 갑니다`}</strong>
           {u && <span>{`${u.name} · `}<span className="fish-unlock-price">{gold(u.price)}</span></span>}
           {rodNeed(area) && <span className="muted">{rodNeed(area)}</span>}
           {place && (
-            <span className="muted">{`${areaName(place.area)}의 ${place.kind === 'gate' ? '잠긴 문' : '선착장'} 앞에서 열 수 있어요`}</span>
+            <span className="muted">{`${areaName(place.area)}의 ${place.kind === 'gate' ? '잠긴 문' : '선착장'} 앞에서 열 수 있습니다`}</span>
           )}
           <span className="muted">{`보유 ${gold(view.gold)}`}</span>
         </div>

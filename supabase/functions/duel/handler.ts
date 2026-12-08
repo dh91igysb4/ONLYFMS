@@ -123,9 +123,9 @@ async function route(req: Request, deps: DuelDeps): Promise<Out> {
   try {
     body = await req.json()
   } catch {
-    return bad('요청 형식이 잘못됐어요')
+    return bad('요청 형식이 잘못됐습니다')
   }
-  if (!isPlainObject(body)) return bad('요청 형식이 잘못됐어요')
+  if (!isPlainObject(body)) return bad('요청 형식이 잘못됐습니다')
   const b = body
 
   const [p] = await deps.sql<{ status: string; is_admin: boolean }[]>`
@@ -144,7 +144,7 @@ async function route(req: Request, deps: DuelDeps): Promise<Out> {
       const id = matchId()
       const rawCode = typeof b.code === 'string' ? b.code.trim().toLowerCase() : null
       const code = rawCode !== null && CODE_RE.test(rawCode) ? rawCode : null
-      if (!id && !code) return bad('match_id 또는 code가 필요해요')
+      if (!id && !code) return bad('match_id 또는 code가 필요합니다')
       // 화면이 본 판돈. 없으면 0(옛 화면). 숫자가 아니면 어떤 판돈과도 맞지 않는다
       const seen = b.stake === undefined ? 0 : typeof b.stake === 'number' ? b.stake : NaN
       return await run(deps, (tx) => join(tx, deps, reg, me, id ? { id } : { code: code! }, seen))
@@ -154,31 +154,31 @@ async function route(req: Request, deps: DuelDeps): Promise<Out> {
     case 'tick':
     case 'resign': {
       const id = matchId()
-      if (!id) return bad('match_id가 잘못됐어요')
+      if (!id) return bad('match_id가 잘못됐습니다')
       const fn = { cancel, view: viewAction, tick, resign }[b.action as 'cancel' | 'view' | 'tick' | 'resign']
       return await run(deps, (tx) => fn(tx, deps, reg, me, id))
     }
     case 'move': {
       const id = matchId()
-      if (!id) return bad('match_id가 잘못됐어요')
+      if (!id) return bad('match_id가 잘못됐습니다')
       const ec = b.expected_action_no
-      if (typeof ec !== 'number' || !Number.isInteger(ec) || ec < 0) return bad('expected_action_no가 잘못됐어요')
+      if (typeof ec !== 'number' || !Number.isInteger(ec) || ec < 0) return bad('expected_action_no가 잘못됐습니다')
       const payload = b.payload
-      if (!isPlainObject(payload)) return bad('행동 형식이 잘못됐어요')
+      if (!isPlainObject(payload)) return bad('행동 형식이 잘못됐습니다')
       const size = JSON.stringify(payload).length
-      if (size > MAX_PAYLOAD_CHARS) return bad('행동이 너무 커요')
+      if (size > MAX_PAYLOAD_CHARS) return bad('행동이 너무 큽니다')
       return await run(deps, (tx) => move(tx, deps, reg, me, id, ec, payload))
     }
     case 'report': {
       const id = matchId()
-      if (!id) return bad('match_id가 잘못됐어요')
+      if (!id) return bad('match_id가 잘못됐습니다')
       const payload = b.payload
-      if (!isPlainObject(payload)) return bad('보고 형식이 잘못됐어요')
-      if (JSON.stringify(payload).length > MAX_PAYLOAD_CHARS) return bad('보고가 너무 커요')
+      if (!isPlainObject(payload)) return bad('보고 형식이 잘못됐습니다')
+      if (JSON.stringify(payload).length > MAX_PAYLOAD_CHARS) return bad('보고가 너무 큽니다')
       return await run(deps, (tx) => report(tx, deps, reg, me, id, payload))
     }
     default:
-      return bad('알 수 없는 요청이에요')
+      return bad('알 수 없는 요청입니다')
   }
 }
 
@@ -566,16 +566,16 @@ function parseOptions(manifest: Manifest, raw: unknown): Record<string, string> 
 }
 
 async function create(deps: DuelDeps, reg: Registry, me: Me, b: Record<string, unknown>): Promise<Out> {
-  if (typeof b.game_id !== 'string') return bad('game_id가 필요해요')
+  if (typeof b.game_id !== 'string') return bad('game_id가 필요합니다')
   const game = reg.getDuel(b.game_id)
   if (!game) return err(404, 'unknown_game')
   const options = parseOptions(game.manifest, b.options)
-  if (!options) return bad('설정이 잘못됐어요')
-  if (typeof b.rated !== 'boolean') return bad('rated가 잘못됐어요')
-  if (b.visibility !== 'public' && b.visibility !== 'invite') return bad('visibility가 잘못됐어요')
+  if (!options) return bad('설정이 잘못됐습니다')
+  if (typeof b.rated !== 'boolean') return bad('rated가 잘못됐습니다')
+  if (b.visibility !== 'public' && b.visibility !== 'invite') return bad('visibility가 잘못됐습니다')
   const turn = game.manifest.duel?.turnSeconds ?? DEFAULT_TURN
   const ts = b.turn_seconds === undefined ? turn.default : b.turn_seconds
-  if (typeof ts !== 'number' || !turn.choices.includes(ts)) return bad('턴 시간이 잘못됐어요')
+  if (typeof ts !== 'number' || !turn.choices.includes(ts)) return bad('턴 시간이 잘못됐습니다')
   const stake = b.stake === undefined ? 0 : b.stake
   if (typeof stake !== 'number' || !Number.isInteger(stake) || stake < 0 || stake > STAKE_MAX) {
     return err(400, 'invalid_stake')
@@ -775,7 +775,7 @@ async function move(
     res = logic.apply(m.state, seat, payload, await rngFor(deps.secret, m.id, m.action_no), now)
   } catch (e) {
     console.error('duel: logic.apply threw', m.id, e)
-    return { out: bad('잘못된 행동이에요') }
+    return { out: bad('잘못된 행동입니다') }
   }
   if ('error' in res) return { out: err(400, 'invalid_action', { message: res.error }) }
 
@@ -852,7 +852,7 @@ async function report(
     res = logic.report(m.state, seat, payload)
   } catch (e) {
     console.error('duel: logic.report threw', m.id, e)
-    return { out: bad('잘못된 보고예요') }
+    return { out: bad('잘못된 보고입니다') }
   }
   if ('error' in res) return { out: err(409, res.error, { view: await buildView(tx, m, me, logic, now) }) }
 

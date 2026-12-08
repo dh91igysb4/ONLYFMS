@@ -53,7 +53,7 @@ test('데일리 게임 줄에 데일리·자유 링크와 오늘 상태', async 
   rpcMock.mockResolvedValue([])
   render(<MemoryRouter><GamesPage /></MemoryRouter>)
   const card = await ngCard()
-  expect(await card.findByText(/아직 안 풀었어요/)).toBeInTheDocument()
+  expect(await card.findByText(/아직 안 풀었습니다/)).toBeInTheDocument()
   const daily = card.getByRole('link', { name: '테스트 숫자 맞히기 데일리' })
   expect(daily).toHaveAttribute('href', '/play/test-guess/daily')
   expect(daily.className).toContain('btn-primary')
@@ -75,7 +75,7 @@ test('자유 플레이만 있는 게임은 줄 전체가 링크(이름으로 찾
 test('home says not played yet, and hides hidden games from non-admins', async () => {
   rpcMock.mockResolvedValue([])
   const r = render(<MemoryRouter><GamesPage /></MemoryRouter>)
-  expect(await (await ngCard()).findByText(/아직 안 풀었어요/)).toBeInTheDocument()
+  expect(await (await ngCard()).findByText(/아직 안 풀었습니다/)).toBeInTheDocument()
   r.unmount()
   admin = false
   render(<MemoryRouter><GamesPage /></MemoryRouter>)
@@ -116,7 +116,7 @@ test('daily page with unknown game', () => {
       <Routes><Route path="/play/:game/daily" element={<DailyPage />} /></Routes>
     </MemoryRouter>,
   )
-  expect(screen.getByText('없는 게임이에요')).toBeInTheDocument()
+  expect(screen.getByText('없는 게임입니다')).toBeInTheDocument()
   expect(playMock).not.toHaveBeenCalled()
 })
 
@@ -197,7 +197,7 @@ test('daily page shows day-changed notice on ended and reopens a new daily', asy
   }))
   fireEvent.change(screen.getByRole('textbox'), { target: { value: '5' } })
   fireEvent.click(screen.getByRole('button', { name: '추측' }))
-  expect(await screen.findByText('날짜가 바뀌었어요')).toBeInTheDocument()
+  expect(await screen.findByText('날짜가 바뀌었습니다')).toBeInTheDocument()
   expect(screen.getByText(/정답은 33/)).toBeInTheDocument()
   playMock.mockResolvedValueOnce({ contest_id: 'c2', item_id: 'it2' })
   playMock.mockResolvedValueOnce({ ...base, contest_id: 'c2', item_id: 'it2' })
@@ -205,7 +205,7 @@ test('daily page shows day-changed notice on ended and reopens a new daily', asy
   await screen.findByText('남은 기회 8')
   expect(playMock).toHaveBeenNthCalledWith(4, { action: 'daily', game_id: 'test-guess' })
   expect(playMock).toHaveBeenNthCalledWith(5, { action: 'open', item_id: 'it2' })
-  expect(screen.queryByText('날짜가 바뀌었어요')).toBeNull()
+  expect(screen.queryByText('날짜가 바뀌었습니다')).toBeNull()
 })
 
 test('home uses server-synced time for the KST day', async () => {
@@ -213,7 +213,7 @@ test('home uses server-synced time for the KST day', async () => {
   // 서버 시각 2030-01-01 00:30 KST (브라우저 시계와 무관)
   syncFromView(Date.parse('2029-12-31T15:30:00Z'))
   render(<MemoryRouter><GamesPage /></MemoryRouter>)
-  await (await ngCard()).findByText('아직 안 풀었어요')
+  await (await ngCard()).findByText('아직 안 풀었습니다')
   expect(rpcMock).toHaveBeenCalledWith('lb_daily', { p_day: '2030-01-01', p_game: 'test-guess' })
 })
 
@@ -225,7 +225,7 @@ test('free page hides hidden games from non-admins like unknown games', () => {
     </MemoryRouter>
   )
   const r = render(page())
-  expect(screen.getByText('없는 게임이에요')).toBeInTheDocument()
+  expect(screen.getByText('없는 게임입니다')).toBeInTheDocument()
   expect(screen.queryByText('남은 기회 8')).toBeNull()
   r.unmount()
   admin = true

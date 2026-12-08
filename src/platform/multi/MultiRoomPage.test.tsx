@@ -105,7 +105,7 @@ test('lobby (not host): told that the host starts and then everyone picks a car'
   renderRoom()
   await flush()
   expect(screen.queryByRole('button', { name: /시작/ })).toBeNull()
-  expect(screen.getByText('방장이 시작하면 각자 차를 고르고 준비해요')).toBeTruthy()
+  expect(screen.getByText('방장이 시작하면 각자 차를 고르고 준비합니다')).toBeTruthy()
 })
 
 const selecting = (me: Partial<MultiRoomView['members'][number]> = {}, other: Partial<MultiRoomView['members'][number]> = {}) => viewOf({
@@ -148,7 +148,7 @@ test('select phase: a fixed-car room shows that car and only asks for ready', as
   }, { status: 'select', pick_deadline: 1_045_000, options: { course: 'coast', car: 'm5' } }))
   renderRoom()
   await flush()
-  expect(screen.getByText('이 방은 BMW M5 고정이에요')).toBeTruthy()
+  expect(screen.getByText('이 방은 BMW M5 고정입니다')).toBeTruthy()
   expect(multiMock.mock.calls.some((c) => (c[0] as { action: string }).action === 'pick')).toBe(false)
   expect((screen.getByRole('button', { name: '준비' }) as HTMLButtonElement).disabled).toBe(false)
 })
@@ -158,7 +158,7 @@ test('select phase: someone who joined late waits for the next round', async () 
   renderRoom()
   await flush()
   expect(screen.queryByTestId('racer-car-pick')).toBeNull()
-  expect(screen.getByText('1명이 출발을 준비하는 중이에요. 이번 판이 끝나면 함께할 수 있어요')).toBeTruthy()
+  expect(screen.getByText('1명이 출발을 준비하는 중입니다. 이번 판이 끝나면 함께할 수 있습니다')).toBeTruthy()
 })
 
 test('host changes settings → each choice is sent at once (no save button)', async () => {
@@ -204,7 +204,7 @@ test('not enough gold names who is short', async () => {
   multiMock.mockRejectedValueOnce(new ApiError('not_enough_gold', 409, { error: 'not_enough_gold', short: ['kane'] }))
   fireEvent.click(screen.getByRole('button', { name: /준비 \(/ }))
   await flush()
-  expect(screen.getByRole('alert').textContent).toBe('JWD가 부족한 사람이 있어요: kane')
+  expect(screen.getByRole('alert').textContent).toBe('JWD가 부족한 사람이 있습니다: kane')
 })
 
 test('active round: the race screen gets the seat names and reports go to the server; result then back to the lobby for a rematch', async () => {
@@ -239,5 +239,5 @@ test('missing room shows a message', async () => {
   multiMock.mockRejectedValue(new ApiError('room_not_found', 404, { error: 'room_not_found' }))
   renderRoom()
   await flush()
-  expect(screen.getByText('없거나 닫힌 방이에요. 10분 동안 레이스가 없으면 방이 닫혀요')).toBeTruthy()
+  expect(screen.getByText('없거나 닫힌 방입니다. 10분 동안 레이스가 없으면 방이 닫힙니다')).toBeTruthy()
 })

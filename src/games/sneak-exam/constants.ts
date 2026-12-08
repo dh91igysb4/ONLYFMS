@@ -51,9 +51,9 @@ export type ProctorSpec = {
   relookOf: number // look이 끝났을 때 1/relookOf 확률로 같은 통로의 다른 줄을 한 번 더 본다. 0이면 안 함
 }
 export const PROCTORS: readonly ProctorSpec[] = [
-  { name: '순찰형', hint: '쉬지 않고 통로를 돈다', speed: 25, farMul: 1, glassesFar: 0, wWatch: 1, wDoze: 0, wPatrol: 6, watchT: [60, 120], dozeT: [0, 0], lookT: [60, 120], relookOf: 3 },
-  { name: '매의 눈', hint: '멀리서도 잘 본다', speed: 20, farMul: 2, glassesFar: 6, wWatch: 6, wDoze: 0, wPatrol: 2, watchT: [180, 360], dozeT: [0, 0], lookT: [90, 180], relookOf: 0 },
-  { name: '졸음형', hint: '자주 졸지만 언제 깰지 모른다', speed: 15, farMul: 1, glassesFar: 0, wWatch: 3, wDoze: 4, wPatrol: 2, watchT: [60, 180], dozeT: [60, 180], lookT: [60, 120], relookOf: 0 },
+  { name: '순찰형', hint: '쉬지 않고 통로를 돕니다', speed: 25, farMul: 1, glassesFar: 0, wWatch: 1, wDoze: 0, wPatrol: 6, watchT: [60, 120], dozeT: [0, 0], lookT: [60, 120], relookOf: 3 },
+  { name: '매의 눈', hint: '멀리서도 잘 봅니다', speed: 20, farMul: 2, glassesFar: 6, wWatch: 6, wDoze: 0, wPatrol: 2, watchT: [180, 360], dozeT: [0, 0], lookT: [90, 180], relookOf: 0 },
+  { name: '졸음형', hint: '자주 졸지만 언제 깰지 모릅니다', speed: 15, farMul: 1, glassesFar: 0, wWatch: 3, wDoze: 4, wPatrol: 2, watchT: [60, 180], dozeT: [60, 180], lookT: [60, 120], relookOf: 0 },
 ]
 
 export const START_GRACE = 120 // 시작 직후 감독관이 앞에 서 있는 틱

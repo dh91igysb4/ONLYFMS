@@ -121,7 +121,7 @@ export function AdminSuggestSection() {
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
       {items === null && !loadError && <p className="muted">불러오는 중…</p>}
       {pending > 0 && <p className="muted">분류 대기 {pending}건</p>}
-      {empty && <p className="muted">검토할 제안이 없어요</p>}
+      {empty && <p className="muted">검토할 제안이 없습니다</p>}
 
       {byTarget.map(([target, g]) => (
         <section key={target} className="stack" aria-label={targetName(target)}>

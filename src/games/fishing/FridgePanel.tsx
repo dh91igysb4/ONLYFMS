@@ -43,19 +43,19 @@ export function FridgePanel({ view, busy, onStore, onTakeOut }: Props) {
   return (
     <section className="fish-panel-body fish-fridge" aria-label="냉장고">
       <h3 className="fish-panel-sub">{`냉장고 ${fridge.length}/${FRIDGE_SIZE}`}</h3>
-      {view.pending !== null && <p className="fish-shop-note">낚시를 마친 뒤에 쓸 수 있어요</p>}
-      {fridgeFull && <p className="fish-shop-note">냉장고가 가득 찼어요</p>}
+      {view.pending !== null && <p className="fish-shop-note">낚시를 마친 뒤에 쓸 수 있습니다</p>}
+      {fridgeFull && <p className="fish-shop-note">냉장고가 가득 찼습니다</p>}
       {fridge.length === 0 ? (
-        <p className="muted">냉장고가 비어 있어요</p>
+        <p className="muted">냉장고가 비어 있습니다</p>
       ) : (
         <ul className="fish-bag">
           {fridge.map((f, i) => <FishRow key={i} f={f} buffs={buffs} verb="꺼내기" disabled={off || bagFull} onClick={() => onTakeOut(i)} />)}
         </ul>
       )}
-      {bagFull && fridge.length > 0 && <p className="fish-shop-note">가방이 가득 차서 꺼낼 수 없어요</p>}
+      {bagFull && fridge.length > 0 && <p className="fish-shop-note">가방이 가득 차서 꺼낼 수 없습니다</p>}
       <h3 className="fish-panel-sub">{`가방 ${view.bag.length}/${bagSize(view.bagTier)}`}</h3>
       {view.bag.length === 0 ? (
-        <p className="muted">가방이 비어 있어요</p>
+        <p className="muted">가방이 비어 있습니다</p>
       ) : (
         <ul className="fish-bag">
           {view.bag.map((f, i) => <FishRow key={i} f={f} buffs={buffs} verb="넣기" disabled={off || fridgeFull} onClick={() => onStore(i)} />)}

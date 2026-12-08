@@ -36,12 +36,12 @@ export function RecordsSection({ handle }: { handle: string }) {
       <h3 className="section-title">기록</h3>
       {error && (
         <div className="stack" role="alert">
-          <p className="form-error">기록을 불러오지 못했어요 ({error})</p>
+          <p className="form-error">기록을 불러오지 못했습니다 ({error})</p>
           <button className="btn btn-primary" onClick={() => setAttempt((n) => n + 1)}>다시 시도</button>
         </div>
       )}
       {!error && rows === undefined && <p className="page-note" role="status">불러오는 중…</p>}
-      {!error && rows && declared.length === 0 && <p className="muted">아직 기록이 없어요</p>}
+      {!error && rows && declared.length === 0 && <p className="muted">아직 기록이 없습니다</p>}
       {!error && rows && declared.map((g) => (
         <section key={g.id} className="fm-panel">
           <h4 className="fm-panel-head">{g.name}</h4>

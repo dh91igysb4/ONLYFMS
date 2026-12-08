@@ -37,7 +37,7 @@ describe('내 섬 맵(내 섬 설계 §5.2)', () => {
         expect(reach.has(`${a.tx},${a.ty}`)).toBe(true)
         expect(m.fixtures).toHaveLength(2)
         const f = m.fixtures[0]
-        expect(f.act).toEqual({ kind: 'notice', text: '텐트 안은 아직 들어갈 수 없어요' })
+        expect(f.act).toEqual({ kind: 'notice', text: '텐트 안은 아직 들어갈 수 없습니다' })
         expect(reach.has(`${f.front.tx},${f.front.ty}`)).toBe(true)
         expect(interactionAt(m, center(f.front.tx, f.front.ty), f.front.facing, ALL_AREAS_OPEN)).toEqual(f.act)
         expect(f.front.tx).toBe(m.building!.doorTx)

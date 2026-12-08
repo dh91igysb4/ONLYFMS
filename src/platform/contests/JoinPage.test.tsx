@@ -43,7 +43,7 @@ test('참가비 대회는 fee_mismatch로 금액을 알고 확인 화면을 거�
     return { balance: 99300, today: {}, earned_today: 0, prizes: [] }
   })
   renderAt()
-  expect(await screen.findByText('참가비가 있는 대회예요')).toBeInTheDocument()
+  expect(await screen.findByText('참가비가 있는 대회입니다')).toBeInTheDocument()
   expect(screen.getByText(/보유 100,000 JWD/)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '참가비 700 JWD 내고 참가' }))
   expect(await screen.findByText('대회 화면')).toBeInTheDocument()
@@ -55,7 +55,7 @@ test('잔액이 모자라면 확인 화면의 참가 버튼이 막힌다', async
   rpcMock.mockRejectedValue(new ApiError('fee_mismatch', 400, { details: '700' }))
   renderAt()
   expect(await screen.findByRole('button', { name: '참가비 700 JWD 내고 참가' })).toBeDisabled()
-  expect(screen.getByRole('alert')).toHaveTextContent('JWD가 부족해요')
+  expect(screen.getByRole('alert')).toHaveTextContent('JWD가 부족합니다')
 })
 
 test('확인 화면에서 서버가 not_enough_gold면 그 화면에 문구', async () => {
@@ -65,14 +65,14 @@ test('확인 화면에서 서버가 not_enough_gold면 그 화면에 문구', as
   })
   renderAt()
   fireEvent.click(await screen.findByRole('button', { name: '참가비 700 JWD 내고 참가' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent('JWD가 부족해요')
-  expect(screen.getByText('참가비가 있는 대회예요')).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent('JWD가 부족합니다')
+  expect(screen.getByText('참가비가 있는 대회입니다')).toBeInTheDocument()
 })
 
 test('다른 오류는 지금처럼 문구와 다시 시도', async () => {
   rpcMock.mockRejectedValue(new ApiError('contest_closed', 400))
   renderAt()
-  expect(await screen.findByText('이미 끝났거나 취소된 대회예요')).toBeInTheDocument()
+  expect(await screen.findByText('이미 끝났거나 취소된 대회입니다')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument()
 })
 
@@ -81,5 +81,5 @@ test('지갑이 보이기 전에는 확인 화면 대신 오류 문구', async (
   rpcMock.mockRejectedValue(new ApiError('fee_mismatch', 400, { details: '700' }))
   renderAt()
   expect(await screen.findByText('참가비를 확인하고 대회 페이지에서 다시 참가해 주세요')).toBeInTheDocument()
-  expect(screen.queryByText('참가비가 있는 대회예요')).toBeNull()
+  expect(screen.queryByText('참가비가 있는 대회입니다')).toBeNull()
 })

@@ -5,7 +5,7 @@ import { TOOLS, type HeldTool } from './tools.ts'
 
 export type ToolTiers = { rod: string; axe: number | null; pick: number | null; shovel: number | null }
 
-const LOCKED_HINT = '내 섬을 고르면 생겨요'
+const LOCKED_HINT = '내 섬을 고르면 생깁니다'
 /** 칸 그림 배율(16px 그림 → 24px 안팎) */
 const ICON_SCALE = 2
 /** 낚싯대 칸은 기존 낚싯대 그림, 섬 도구는 세운 도구 그림(toolArt.ts TOOL_ICONS) */

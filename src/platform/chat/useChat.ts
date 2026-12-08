@@ -218,7 +218,7 @@ export function useChat(itemId: string): UseChat {
         // 올린 파일이 남지 않게 지운다. 지우기 실패는 원래 오류를 가리지 않는다.
         if (path) {
           const p = path
-          await removeChatImage(p).catch((err) => console.warn('chat: 올린 사진을 지우지 못했어요', p, err))
+          await removeChatImage(p).catch((err) => console.warn('chat: 올린 사진을 지우지 못했습니다', p, err))
         }
         throw e
       }

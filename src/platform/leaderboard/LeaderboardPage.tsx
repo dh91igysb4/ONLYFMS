@@ -130,7 +130,7 @@ export function LeaderboardPage() {
       )}
       {tab !== 'duel' && tab !== 'time' && !error && !ready && <p className="page-note" role="status">불러오는 중…</p>}
       {tab !== 'duel' && tab !== 'time' && !error && ready && (tab === 'daily' || tab === 'week' || tab === 'all') && (
-        (ready as ScoreRow[]).length === 0 ? <p className="muted">아직 기록이 없어요</p> : (
+        (ready as ScoreRow[]).length === 0 ? <p className="muted">아직 기록이 없습니다</p> : (
           <LbPanel title={panelTitle} count={(ready as ScoreRow[]).length}>
             <LbTable
               cols={[{ label: '순위', rank: true }, { label: '아이디' }, { label: '점수', num: true, sorted: true }, { label: '행동', num: true }]}
@@ -144,7 +144,7 @@ export function LeaderboardPage() {
       )}
       {!error && ready && tab === 'contests' && <ContestsView data={ready as ContestsData} myId={myId} />}
       {!error && ready && tab === 'free' && (
-        freeRows.length === 0 ? <p className="muted">아직 기록이 없어요</p> : (
+        freeRows.length === 0 ? <p className="muted">아직 기록이 없습니다</p> : (
           <LbPanel title={panelTitle} count={freeRows.length}>
             {isScoreGame(game) && getGame(game)?.manifest.freeBestOnly ? (
               <LbTable
@@ -187,7 +187,7 @@ export function LeaderboardPage() {
 }
 
 function ContestsView({ data, myId }: { data: ContestsData; myId?: string }) {
-  if (data.contests.length === 0 && data.totals.length === 0) return <p className="muted">아직 공식 대회 기록이 없어요</p>
+  if (data.contests.length === 0 && data.totals.length === 0) return <p className="muted">아직 공식 대회 기록이 없습니다</p>
   return (
     <>
       <h3 className="section-title">공식 대회 시상대</h3>

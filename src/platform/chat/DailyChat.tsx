@@ -203,7 +203,7 @@ export function DailyChat({ itemId }: { itemId: string }) {
               </li>
             )}
             {messages.length === 0 && !error && (
-              <li className="chat-empty muted" role="none">아직 대화가 없어요. 첫 마디를 남겨 보세요</li>
+              <li className="chat-empty muted" role="none">아직 대화가 없습니다. 첫 마디를 남겨 보세요</li>
             )}
             {messages.map((m) => (
               <Message
@@ -248,7 +248,7 @@ export function DailyChat({ itemId }: { itemId: string }) {
           <textarea
             className="input chat-input"
             aria-label="메시지"
-            placeholder="오늘 문제 어땠나요?"
+            placeholder="오늘 문제 어땠습니까?"
             rows={2}
             value={text}
             onChange={(e) => { setText(e.target.value); setFailed(false) }}
@@ -313,7 +313,7 @@ function Message(props: {
         <>
           {m.imagePath && (
             url === 'failed' ? (
-              <p className="chat-deleted">사진을 불러오지 못했어요</p>
+              <p className="chat-deleted">사진을 불러오지 못했습니다</p>
             ) : url ? (
               <button className="chat-thumb" aria-label="사진 크게 보기" onClick={props.onOpen}>
                 <img src={url} alt={`${name}의 사진`} onError={props.onImageError} onLoad={props.onImageLoad} />

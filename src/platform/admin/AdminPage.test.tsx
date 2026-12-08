@@ -61,7 +61,7 @@ const rowOf = (text: string) => screen.getByText(text).closest('li') as HTMLElem
 
 test('제안 검토 구역이 함께 뜬다', async () => {
   renderPage()
-  expect(await screen.findByText('검토할 제안이 없어요')).toBeTruthy()
+  expect(await screen.findByText('검토할 제안이 없습니다')).toBeTruthy()
   expect(screen.getByRole('region', { name: '제안 검토' })).toBeTruthy()
   expect(rpcMock).toHaveBeenCalledWith('admin_suggestion_list')
 })
@@ -109,7 +109,7 @@ test('handle_edit_shows_server_error', async () => {
   fireEvent.change(screen.getByLabelText('새 아이디'), { target: { value: 'bob' } })
   fireEvent.click(screen.getByRole('button', { name: '저장' }))
   await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('admin_set_handle', { p_user: 'a', p_handle: 'bob' }))
-  expect((await screen.findByRole('alert')).textContent).toContain('이미 쓰는 아이디예요')
+  expect((await screen.findByRole('alert')).textContent).toContain('이미 쓰는 아이디입니다')
 })
 
 const upload = (content: string) => {
@@ -137,9 +137,9 @@ test('invalid_json_shows_error_without_calling_rpc', async () => {
   renderPage()
   await screen.findByText('alice')
   const cases: [string, string][] = [
-    ['{ not json', 'JSON 형식이 올바르지 않아요'],
-    [JSON.stringify([{ puzzle: {} }]), '1번째 문제의 형식이 올바르지 않아요'],
-    [JSON.stringify([{ puzzle_key: 'ok', puzzle: {} }, { puzzle_key: 'x', puzzle: 5 }]), '2번째 문제의 형식이 올바르지 않아요'],
+    ['{ not json', 'JSON 형식이 올바르지 않습니다'],
+    [JSON.stringify([{ puzzle: {} }]), '1번째 문제의 형식이 올바르지 않습니다'],
+    [JSON.stringify([{ puzzle_key: 'ok', puzzle: {} }, { puzzle_key: 'x', puzzle: 5 }]), '2번째 문제의 형식이 올바르지 않습니다'],
   ]
   for (const [content, message] of cases) {
     upload(content)
@@ -153,14 +153,14 @@ test('invalid_json_shows_error_without_calling_rpc', async () => {
 test('bank_under_30_shows_warning', async () => {
   bank = [{ game_id: 'players', remaining: 29 }]
   renderPage()
-  expect((await screen.findByText(/문제가 얼마 남지 않았어요/)).getAttribute('role')).toBe('status')
+  expect((await screen.findByText(/문제가 얼마 남지 않았습니다/)).getAttribute('role')).toBe('status')
 })
 
 test('bank_30_or_more_has_no_warning', async () => {
   renderPage()
   await screen.findByText('alice')
   await screen.findByText(/남은 문제 100개/)
-  expect(screen.queryByText(/문제가 얼마 남지 않았어요/)).toBeNull()
+  expect(screen.queryByText(/문제가 얼마 남지 않았습니다/)).toBeNull()
 })
 
 test('cancel_live_contest_requires_confirm', async () => {

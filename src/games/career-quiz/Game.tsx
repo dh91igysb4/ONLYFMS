@@ -143,7 +143,7 @@ function Search({ guessed, n, busy, onPick }: {
           }
         }}
       />
-      {failed && <p className="form-error" role="alert">검색이 안 돼요. 잠시 뒤 다시 입력해 주세요</p>}
+      {failed && <p className="form-error" role="alert">검색이 안 됩니다. 잠시 뒤 다시 입력해 주세요</p>}
       {shown && (
         <ul className="cq-sugg" id={listId} role="listbox" aria-label="선수 후보">
           {list.map((h, i) => (
@@ -239,7 +239,7 @@ export function Game({ publicState, finished, score, reveal, busy, error, onActi
           {finished && (
             <div className="cq-result" role="status">
               <p className={s.won ? 'cq-win' : 'cq-lose'}>
-                {s.won ? (challenge ? `${s.opened}줄 보고 정답` : `${s.guesses.length}번 만에 정답`) : '정답을 못 맞혔어요'}
+                {s.won ? (challenge ? `${s.opened}줄 보고 정답` : `${s.guesses.length}번 만에 정답`) : '정답을 못 맞혔습니다'}
               </p>
               {score !== null && <p className="cq-score">{score}점</p>}
             </div>
@@ -304,10 +304,10 @@ export function Game({ publicState, finished, score, reveal, busy, error, onActi
               ))}
             </ol>
           ) : (
-            <p className="cq-histempty muted">아직 답한 선수가 없어요</p>
+            <p className="cq-histempty muted">아직 답한 선수가 없습니다</p>
           )}
 
-          <p className="cq-foot muted">경력: 위키데이터(CC0) · 1군 클럽만, 연도는 시즌 기준이 아닐 수 있어요</p>
+          <p className="cq-foot muted">경력: 위키데이터(CC0) · 1군 클럽만, 연도는 시즌 기준이 아닐 수 있습니다</p>
         </div>
       </div>
     </section>

@@ -9,7 +9,7 @@ const kinds = (body: string) => parseBoardBody(body).blocks.map((b) => {
 })
 
 test('문단 제목이 없으면 본문 하나, 목차 없음', () => {
-  expect(kinds('안녕\n\n반가워요')).toEqual(['t:안녕\n\n반가워요'])
+  expect(kinds('안녕\n\n반갑습니다')).toEqual(['t:안녕\n\n반갑습니다'])
   expect(parseBoardBody('안녕').headings).toEqual([])
 })
 

@@ -51,7 +51,7 @@ test('배지를 누르면 한도 설명이 열리고 다시 누르면 닫힌다'
   render(<WalletBadge />)
   expect(screen.queryByRole('note')).toBeNull()
   fireEvent.click(screen.getByLabelText('지갑 1,000 JWD'))
-  expect(screen.getByRole('note').textContent).toBe('활동 한도는 하루치씩 계속 충전되고 최대 3일치까지 쌓여요. 미니게임은 한도까지, 낚시는 넘은 뒤에도 절반이 들어와요.')
+  expect(screen.getByRole('note').textContent).toBe('활동 한도는 하루치씩 계속 충전되고 최대 3일치까지 쌓입니다. 미니게임은 한도까지, 낚시는 넘은 뒤에도 절반이 들어옵니다.')
   fireEvent.click(screen.getByLabelText('지갑 1,000 JWD'))
   expect(screen.queryByRole('note')).toBeNull()
 })

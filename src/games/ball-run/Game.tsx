@@ -44,9 +44,9 @@ function sameSim(a: SimState, b: SimState): boolean {
 }
 
 const DEATH_TEXT: Record<'hit' | 'fall' | 'give_up', string> = {
-  hit: '장애물에 부딪혔어요',
-  fall: '떨어졌어요',
-  give_up: '포기했어요',
+  hit: '장애물에 부딪혔습니다',
+  fall: '떨어졌습니다',
+  give_up: '포기했습니다',
 }
 
 /** 끝난 판의 결과. 캔버스 위에 반투명으로 얹어 사망 연출이 비친다. */
@@ -317,7 +317,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
           <Result score={finalScore ?? score} reason={ps.sim.dead} />
         ) : (
           <>
-            <p>이 기기에서는 3D 화면을 지원하지 않아요</p>
+            <p>이 기기에서는 3D 화면을 지원하지 않습니다</p>
             <button type="button" className="btn" onClick={() => onAction({ type: 'give_up' })}>포기</button>
           </>
         )}
@@ -328,7 +328,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
   if (phase === 'load-failed') {
     return (
       <section className="br br-fallback">
-        <p role="alert">게임을 불러오지 못했어요. 새로고침해 주세요.</p>
+        <p role="alert">게임을 불러오지 못했습니다. 새로고침해 주세요.</p>
       </section>
     )
   }

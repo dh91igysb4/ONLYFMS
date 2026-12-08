@@ -51,7 +51,7 @@ export function step(
     action === null || typeof action !== 'object' || Array.isArray(action) ||
     typeof (action as { type?: unknown }).type !== 'string'
   ) {
-    return { ok: false, status: 400, error: '알 수 없는 행동이에요' }
+    return { ok: false, status: 400, error: '알 수 없는 행동입니다' }
   }
   // logic이 실수로 입력을 바꾸지 않게 복사본을 넘긴다
   const copy = structuredClone(state)

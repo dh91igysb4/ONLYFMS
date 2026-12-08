@@ -174,7 +174,7 @@ export function ProfilePage() {
     )
   }
   if (stats === undefined) return <p className="page-note" role="status">불러오는 중…</p>
-  if (stats === null) return <p className="page-note">없는 사용자예요</p>
+  if (stats === null) return <p className="page-note">없는 사용자입니다</p>
 
   const playedDuels = (duelStats ?? []).filter((g) => g.all.w + g.all.d + g.all.l > 0)
   const chips: { label: string; value: string }[] = [
@@ -244,7 +244,7 @@ export function ProfilePage() {
         {tab === 'summary' && (
           <section className="fm-panel">
             <h3 className="fm-panel-head">최근 기록</h3>
-            {summary.length === 0 ? <p className="fm-empty">아직 기록이 없어요</p> : (
+            {summary.length === 0 ? <p className="fm-empty">아직 기록이 없습니다</p> : (
               <div className="pf-scroll">
                 <table className="fm-table pf-recent" aria-label="최근 기록">
                   <thead><tr><th scope="col">구분</th><th scope="col">게임</th><th scope="col">점수</th><th scope="col">날짜</th></tr></thead>
@@ -265,7 +265,7 @@ export function ProfilePage() {
           <>
             <section className="fm-panel">
               <h3 className="fm-panel-head">데일리</h3>
-              {stats.daily_by_game.length === 0 ? <p className="fm-empty">아직 기록이 없어요</p> : (
+              {stats.daily_by_game.length === 0 ? <p className="fm-empty">아직 기록이 없습니다</p> : (
                 <table className="fm-table">
                   <thead><tr><th scope="col">게임</th><th scope="col" className="num">참여일</th><th scope="col" className="num">평균 점수</th></tr></thead>
                   <tbody>
@@ -279,7 +279,7 @@ export function ProfilePage() {
 
             <section className="fm-panel">
               <h3 className="fm-panel-head">대회</h3>
-              {stats.contests.length === 0 ? <p className="fm-empty">참가한 대회가 없어요</p> : (
+              {stats.contests.length === 0 ? <p className="fm-empty">참가한 대회가 없습니다</p> : (
                 <table className="fm-table">
                   <thead><tr><th scope="col">대회</th><th scope="col">구분</th><th scope="col" className="num">순위</th><th scope="col" className="num">점수</th></tr></thead>
                   <tbody>
@@ -297,7 +297,7 @@ export function ProfilePage() {
 
             <section className="fm-panel">
               <h3 className="fm-panel-head">자유 플레이</h3>
-              {stats.free_by_game.length === 0 ? <p className="fm-empty">아직 기록이 없어요</p> : (
+              {stats.free_by_game.length === 0 ? <p className="fm-empty">아직 기록이 없습니다</p> : (
                 <table className="fm-table">
                   <thead><tr><th scope="col">게임</th><th scope="col" className="num">플레이</th><th scope="col" className="num">정답</th><th scope="col" className="num">정답률</th><th scope="col" className="num">최고 연속</th></tr></thead>
                   <tbody>

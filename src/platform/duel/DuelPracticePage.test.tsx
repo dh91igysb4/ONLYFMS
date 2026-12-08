@@ -45,17 +45,17 @@ test('admin on a PC sees the realtime game in practice mode', () => {
 test('hidden realtime game is not found for non-admins', () => {
   admin = false
   renderAt('realtime-duel')
-  expect(screen.getByText('없는 게임이에요')).toBeTruthy()
+  expect(screen.getByText('없는 게임입니다')).toBeTruthy()
   expect(screen.queryByTestId('race')).toBeNull()
 })
 
 test('practice opens on touch devices too (no PC-only notice)', () => {
   renderAt('realtime-duel')
-  expect(screen.queryByText('PC에서만 할 수 있어요')).toBeNull()
+  expect(screen.queryByText('PC에서만 할 수 있습니다')).toBeNull()
   expect(screen.getByTestId('race')).toBeTruthy()
 })
 
 test('turn-based duel has no practice page', () => {
   renderAt('yacht')
-  expect(screen.getByText('없는 게임이에요')).toBeTruthy()
+  expect(screen.getByText('없는 게임입니다')).toBeTruthy()
 })

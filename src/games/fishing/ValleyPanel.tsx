@@ -29,7 +29,7 @@ export function ValleyPanel({ view, now, farmOn }: Props) {
         {todo.length > 0 ? (
           <ul className="fish-valley-list">{todo.map((t) => <li key={t}>{t}</li>)}</ul>
         ) : (
-          <p className="muted">{v.isle ? '지금 거둘 것이 없어요' : '내 섬을 고르면 밸리 생활이 시작돼요'}</p>
+          <p className="muted">{v.isle ? '지금 거둘 것이 없습니다' : '내 섬을 고르면 밸리 생활이 시작됩니다'}</p>
         )}
       </Card>
       <Card title="내 섬">
@@ -41,7 +41,7 @@ export function ValleyPanel({ view, now, farmOn }: Props) {
             <li>{`오늘 벌목 ${v.isle.chopped}/${v.isle.trees}그루 (숲)`}</li>
           </ul>
         ) : (
-          <p className="muted">아직 내 섬이 없어요. 마을 선착장에서 배를 타고 섬을 골라요</p>
+          <p className="muted">아직 내 섬이 없습니다. 마을 선착장에서 배를 타고 섬을 고릅니다</p>
         )}
       </Card>
       {farmOn && (
@@ -49,12 +49,12 @@ export function ValleyPanel({ view, now, farmOn }: Props) {
           {v.farm ? (
             <ul className="fish-valley-list">
               <li>{`밭 ${v.farm.plots}칸 · 다 자람 ${v.farm.ready} · 자라는 중 ${v.farm.growing} · 빈 칸 ${v.farm.empty}`}</li>
-              <li>{v.farm.animals > 0 ? `가축 ${v.farm.animals}마리 · 거둘 것 ${v.farm.animalsReady}마리` : '가축이 아직 없어요'}</li>
+              <li>{v.farm.animals > 0 ? `가축 ${v.farm.animals}마리 · 거둘 것 ${v.farm.animalsReady}마리` : '가축이 아직 없습니다'}</li>
               {(v.farm.jobsDone > 0 || v.farm.jobsRunning > 0) && <li>{`설비 일 다 됨 ${v.farm.jobsDone} · 돌아가는 중 ${v.farm.jobsRunning}`}</li>}
               <li>{`시설 ${v.farm.built}/${v.farm.facilities}`}</li>
             </ul>
           ) : (
-            <p className="muted">{v.isle ? '내 섬 선착장에서 농장행 배를 타면 농장이 시작돼요' : '내 섬을 고른 뒤 섬 선착장에서 농장으로 갈 수 있어요'}</p>
+            <p className="muted">{v.isle ? '내 섬 선착장에서 농장행 배를 타면 농장이 시작됩니다' : '내 섬을 고른 뒤 섬 선착장에서 농장으로 갈 수 있습니다'}</p>
           )}
         </Card>
       )}
@@ -66,7 +66,7 @@ export function ValleyPanel({ view, now, farmOn }: Props) {
               <li>{`체력 ${v.mine.energy}/${v.mine.energyMax} · 폭탄 ${v.mine.bombs}개 · 가진 보석 ${v.mine.gems}개`}</li>
             </ul>
           ) : (
-            <p className="muted">숲 동굴 안쪽 갱도 입구에서 내 섬 나무로 갱도를 보수하면 들어갈 수 있어요</p>
+            <p className="muted">숲 동굴 안쪽 갱도 입구에서 내 섬 나무로 갱도를 보수하면 들어갈 수 있습니다</p>
           )}
         </Card>
       )}

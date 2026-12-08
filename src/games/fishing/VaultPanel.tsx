@@ -7,8 +7,8 @@ import { LAMP_NEED, PATRON_TITLES, VEST_NEED } from './patron.ts'
 
 const num = (n: number) => n.toLocaleString('ko-KR')
 const jwd = (n: number) => `${num(n)} JWD`
-const MIN_TEXT = `${num(VAULT_MIN_GIFT)} JWD부터 기부할 수 있어요`
-const SHORT_TEXT = 'JWD가 부족해요'
+const MIN_TEXT = `${num(VAULT_MIN_GIFT)} JWD부터 기부할 수 있습니다`
+const SHORT_TEXT = 'JWD가 부족합니다'
 
 /** 직접 기부 누계 문턱 보상(칭호 3·한정 꾸미기 2), 금액 순 */
 const REWARDS: readonly { need: number; name: string }[] = [
@@ -27,13 +27,13 @@ export function nextReward(gift: number): { need: number; name: string; left: nu
 const CLEAN_REJECTS: ReadonlySet<string> = new Set(['not_enough_gold', 'bad_amount', 'bad_ref', 'forbidden'])
 export const vaultDonateUnclear = (code: string): boolean => !CLEAN_REJECTS.has(code)
 /** 결과를 모르는 기부 실패 안내: 다시 누르면 새 기부가 되므로 "다시 시도"라고 하지 않는다 */
-export const UNCLEAR_TEXT = '확인 중이에요. 잔액을 확인해 주세요'
+export const UNCLEAR_TEXT = '확인 중입니다. 잔액을 확인해 주세요'
 
 /** 기부 오류 코드 → 화면 문구 */
 export function vaultDonateError(code: string): string {
   if (code === 'not_enough_gold') return SHORT_TEXT
   if (code === 'bad_amount') return MIN_TEXT
-  if (code === 'forbidden') return '승인된 사용자만 기부할 수 있어요'
+  if (code === 'forbidden') return '승인된 사용자만 기부할 수 있습니다'
   if (code === 'bad_ref') return '다시 시도해 주세요'
   return UNCLEAR_TEXT
 }
@@ -53,7 +53,7 @@ export function VaultPanel({ view, balance, busy, onDonate, onRetry }: Props) {
   if (!view) {
     return (
       <section className="fish-panel-body fish-vault" aria-label="마을 금고">
-        <p className="fish-shop-note">금고를 불러오지 못했어요</p>
+        <p className="fish-shop-note">금고를 불러오지 못했습니다</p>
         <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={onRetry}>다시 시도</button>
       </section>
     )
@@ -75,7 +75,7 @@ export function VaultPanel({ view, balance, busy, onDonate, onRetry }: Props) {
           <progress className="fish-goal-bar" max={Math.max(1, view.next.need - prevNeed)} value={Math.max(0, view.total - prevNeed)} aria-label="다음 단계 진행" />
           <p className="muted">{`${view.next.stage}단계까지 ${jwd(view.next.left)} 남음`}</p>
         </>
-      ) : view.stage >= VAULT_STAGES.length ? <p className="muted">등대가 완성됐어요</p> : null}
+      ) : view.stage >= VAULT_STAGES.length ? <p className="muted">등대가 완성됐습니다</p> : null}
       {view.stage > 0 && <p>{`지금 모두의 하루 충전량 최소 ${jwd(view.floor)}`}</p>}
 
       <h3 className="fish-panel-sub">기부</h3>
@@ -100,7 +100,7 @@ export function VaultPanel({ view, balance, busy, onDonate, onRetry }: Props) {
         </>
       ) : (
         <div className="fish-discard-confirm" role="group" aria-label="기부 확인">
-          <span>{`${jwd(confirm)}를 기부할까요? 되돌릴 수 없어요`}</span>
+          <span>{`${jwd(confirm)}를 기부하시겠습니까? 되돌릴 수 없습니다`}</span>
           <button
             type="button"
             className="btn btn-primary btn-sm"
@@ -119,12 +119,12 @@ export function VaultPanel({ view, balance, busy, onDonate, onRetry }: Props) {
 
       <h3 className="fish-panel-sub">내 기여</h3>
       <p>{`직접 기부 ${jwd(view.me.gift)} · 자동 적립 ${jwd(view.me.auto)}`}</p>
-      <p className="muted">{reward ? `다음 보상: ${reward.name}까지 ${jwd(reward.left)}` : '후원 보상을 모두 받았어요'}</p>
-      <p className="muted">보상은 직접 기부 누계로 정해져요. 활동 한도를 넘은 몫은 자동으로 적립돼요</p>
+      <p className="muted">{reward ? `다음 보상: ${reward.name}까지 ${jwd(reward.left)}` : '후원 보상을 모두 받았습니다'}</p>
+      <p className="muted">보상은 직접 기부 누계로 정해집니다. 활동 한도를 넘은 몫은 자동으로 적립됩니다</p>
 
       <h3 className="fish-panel-sub">기여 순위</h3>
       {view.ranks.length === 0 ? (
-        <p className="muted">아직 기여한 사람이 없어요</p>
+        <p className="muted">아직 기여한 사람이 없습니다</p>
       ) : (
         <ul className="fish-workbench-list" aria-label="기여 순위">
           {view.ranks.map((r, i) => (
@@ -138,7 +138,7 @@ export function VaultPanel({ view, balance, busy, onDonate, onRetry }: Props) {
 
       <h3 className="fish-panel-sub">새긴 이름</h3>
       {view.stages.length === 0 ? (
-        <p className="muted">단계가 완성되면 그때까지 기여한 사람의 이름이 새겨져요</p>
+        <p className="muted">단계가 완성되면 그때까지 기여한 사람의 이름이 새겨집니다</p>
       ) : (
         <ul className="fish-workbench-list" aria-label="새긴 이름">
           {view.stages.map((s) => (

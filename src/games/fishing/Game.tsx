@@ -317,7 +317,7 @@ type Runtime = {
   holeSet: ReadonlySet<string>
   /** 얼음 구멍을 뚫는 중(칸과 지난 시간) */
   drill: { tx: number; ty: number; ms: number } | null
-  /** "곧 밀물이에요"를 이미 알린 썰물(게임 날짜-끝 분) */
+  /** "곧 밀물입니다"를 이미 알린 썰물(게임 날짜-끝 분) */
   tideWarnKey: string | null
   /** 신화를 잡은 시각(performance.now). 장면이 캐릭터 둘레에 빛고리를 그린다 */
   mythicAt: number | null
@@ -334,11 +334,11 @@ const TRANSITION_STEP_MAX_MS = 34
 const AREA_NOTICE_MS = 1500
 /** 얼음 구멍 하나를 뚫는 시간 */
 export const DRILL_MS = 1200
-/** 썰물이 끝나기 이만큼(게임 분) 전에 "곧 밀물이에요" */
+/** 썰물이 끝나기 이만큼(게임 분) 전에 "곧 밀물입니다" */
 const TIDE_WARN_MIN = 30
-const TIDE_WARN_TEXT = '곧 밀물이에요'
-const TIDE_IN_TEXT = '밀물이 들어와 물가로 나왔어요'
-const REFROZE_TEXT = '구멍이 다시 얼었어요'
+const TIDE_WARN_TEXT = '곧 밀물입니다'
+const TIDE_IN_TEXT = '밀물이 들어와 물가로 나왔습니다'
+const REFROZE_TEXT = '구멍이 다시 얼었습니다'
 const TIDE_NOTICE_MS = 3000
 /** 폭탄 연출: 심지가 타는 시간과 터지는 시간(합 2초, 설계 §4.3). 요청은 놓는 순간 보내고 연출과 응답이 둘 다 끝나면 맵을 바꾼다 */
 const BOMB_FUSE_MS = 1600
@@ -371,47 +371,47 @@ const SILENT_CODES = new Set(['network', 'no_pending'])
 
 const RETRY = '다시 시도해 주세요'
 /** 보석 판매 금액이 서버와 어긋났다(보석 개수가 바뀜) */
-const GEMS_CHANGED = '보석이 바뀌었어요. 다시 확인해 주세요'
+const GEMS_CHANGED = '보석이 바뀌었습니다. 다시 확인해 주세요'
 // 낚시 로직의 오류 코드 문구. 플랫폼 공통 문구(MESSAGES)에 넣지 않고 여기서만 쓴다.
-/** need_rod: 낚싯대 요구가 있는 해금(난파선 앞바다)의 가장 낮은 단계 이름으로 만든다("백골 낚싯대 이상이 있어야 해요") */
+/** need_rod: 낚싯대 요구가 있는 해금(난파선 앞바다)의 가장 낮은 단계 이름으로 만든다("백골 낚싯대 이상이 있어야 합니다") */
 const NEED_ROD_TIER = Math.min(...Object.values(UNLOCKS).flatMap((u) => (u?.minRod ? [u.minRod] : [])), ...AREAS.flatMap((a) => (a.minRod ? [a.minRod] : [])))
-const NEED_ROD = `${rodAtLeast(NEED_ROD_TIER)}이 있어야 해요`
+const NEED_ROD = `${rodAtLeast(NEED_ROD_TIER)}이 있어야 합니다`
 const FISHING_MESSAGES: Record<string, string> = {
-  bag_empty: '팔 물고기가 없어요',
-  not_enough_gold: 'JWD가 부족해요',
-  price_changed: '가격이 바뀌었어요. 새로고침한 뒤 다시 해 주세요',
-  bag_changed: '가방이 바뀌었어요. 다시 골라 주세요',
-  fridge_full: '냉장고가 가득 찼어요',
-  bag_full: '가방이 가득 찼어요',
-  gathered: '오늘은 다 캤어요',
-  chopped: '오늘은 이미 벤 나무예요',
-  bad_tree: '벨 수 없는 나무예요. 새로고침해 주세요',
-  already_repaired: '갱도는 이미 보수했어요',
-  mats_full: '재료가 가득 찼어요(최대 999)',
-  not_enough_mats: '재료가 모자라요',
-  need_tool: '도구 단계가 모자라요',
-  node_locked: '아직 갈 수 없는 곳이에요',
+  bag_empty: '팔 물고기가 없습니다',
+  not_enough_gold: 'JWD가 부족합니다',
+  price_changed: '가격이 바뀌었습니다. 새로고침한 뒤 다시 해 주세요',
+  bag_changed: '가방이 바뀌었습니다. 다시 골라 주세요',
+  fridge_full: '냉장고가 가득 찼습니다',
+  bag_full: '가방이 가득 찼습니다',
+  gathered: '오늘은 다 캤습니다',
+  chopped: '오늘은 이미 벤 나무입니다',
+  bad_tree: '벨 수 없는 나무입니다. 새로고침해 주세요',
+  already_repaired: '갱도는 이미 보수했습니다',
+  mats_full: '재료가 가득 찼습니다(최대 999)',
+  not_enough_mats: '재료가 모자랍니다',
+  need_tool: '도구 단계가 모자랍니다',
+  node_locked: '아직 갈 수 없는 곳입니다',
   no_isle: '먼저 내 섬을 골라 주세요',
-  bad_node: '캘 수 없는 곳이에요. 새로고침해 주세요',
-  bad_zone: '개간 순서가 바뀌었어요. 새로고침해 주세요',
-  bad_tool: '없는 도구예요. 새로고침해 주세요',
-  bad_level: '집 단계가 바뀌었어요. 새로고침해 주세요',
-  need_clear: '개간을 더 해야 지을 수 있어요',
+  bad_node: '캘 수 없는 곳입니다. 새로고침해 주세요',
+  bad_zone: '개간 순서가 바뀌었습니다. 새로고침해 주세요',
+  bad_tool: '없는 도구입니다. 새로고침해 주세요',
+  bad_level: '집 단계가 바뀌었습니다. 새로고침해 주세요',
+  need_clear: '개간을 더 해야 지을 수 있습니다',
   no_house: '집을 먼저 지어 주세요',
-  no_furn: '보관함에 그 가구가 없어요',
-  bad_spot: '거기는 놓을 수 없어요',
-  room_full: '방에 더 놓을 수 없어요',
-  no_furn_here: '거기에 가구가 없어요',
-  furn_full: '보관함이 가득 찼어요(종류마다 최대 99)',
-  bad_furn: '없는 가구예요. 새로고침해 주세요',
-  bad_deco: '없는 꾸미기예요. 새로고침해 주세요',
-  deco_full: '보관함이 가득 찼어요(종류마다 최대 99)',
-  no_deco: '보관함에 그 꾸미기가 없어요',
-  isle_full: '섬에 더 놓을 수 없어요(최대 150개)',
-  no_deco_here: '거기에 꾸미기가 없어요',
-  fridge_changed: '냉장고가 바뀌었어요. 다시 골라 주세요',
-  locked: '잠긴 물고기는 버릴 수 없어요',
-  bad_tier: '이전 단계를 먼저 사야 해요',
+  no_furn: '보관함에 그 가구가 없습니다',
+  bad_spot: '거기는 놓을 수 없습니다',
+  room_full: '방에 더 놓을 수 없습니다',
+  no_furn_here: '거기에 가구가 없습니다',
+  furn_full: '보관함이 가득 찼습니다(종류마다 최대 99)',
+  bad_furn: '없는 가구입니다. 새로고침해 주세요',
+  bad_deco: '없는 꾸미기입니다. 새로고침해 주세요',
+  deco_full: '보관함이 가득 찼습니다(종류마다 최대 99)',
+  no_deco: '보관함에 그 꾸미기가 없습니다',
+  isle_full: '섬에 더 놓을 수 없습니다(최대 150개)',
+  no_deco_here: '거기에 꾸미기가 없습니다',
+  fridge_changed: '냉장고가 바뀌었습니다. 다시 골라 주세요',
+  locked: '잠긴 물고기는 버릴 수 없습니다',
+  bad_tier: '이전 단계를 먼저 사야 합니다',
   too_early: RETRY,
   too_late: RETRY,
   not_hooked: RETRY,
@@ -419,60 +419,60 @@ const FISHING_MESSAGES: Record<string, string> = {
   bad_area: RETRY,
   bad_power: RETRY,
   bad_tackle: RETRY,
-  already_owned: '이미 가지고 있어요',
+  already_owned: '이미 가지고 있습니다',
   not_owned: RETRY,
-  too_many: '칸이 모자라요',
-  already_open: '이미 열려 있어요',
-  busy: '낚시 중에는 바꿀 수 없어요',
+  too_many: '칸이 모자랍니다',
+  already_open: '이미 열려 있습니다',
+  busy: '낚시 중에는 바꿀 수 없습니다',
   bad_teleporter: RETRY,
   same: RETRY,
-  not_open: '아직 켜지지 않은 순간이동기예요',
+  not_open: '아직 켜지지 않은 순간이동기입니다',
   bad_wear: RETRY,
-  no_mine: '갱도를 먼저 보수해야 해요',
-  no_floor: '층 정보가 없어요. 입구로 다시 들어가 주세요',
-  no_energy: '체력이 바닥났어요. 시간이 지나면 다시 차요',
-  no_bombs: '폭탄이 없어요',
-  bombs_daily: `오늘은 폭탄을 더 쓸 수 없어요 (하루 ${BOMB_DAILY}개)`,
-  bombs_full: '폭탄은 99개까지 가질 수 있어요',
-  no_exit: '아직 내려갈 길이 없어요',
-  need_cave: '동굴을 먼저 열어야 해요',
-  need_vault_gift: '마을 금고에 더 기부해야 해요',
-  not_enough_wood: '나무가 모자라요',
-  need_pick: '곡괭이 단계가 모자라요',
-  not_enough_gems: '보석이 모자라요',
+  no_mine: '갱도를 먼저 보수해야 합니다',
+  no_floor: '층 정보가 없습니다. 입구로 다시 들어가 주세요',
+  no_energy: '체력이 바닥났습니다. 시간이 지나면 다시 찹니다',
+  no_bombs: '폭탄이 없습니다',
+  bombs_daily: `오늘은 폭탄을 더 쓸 수 없습니다 (하루 ${BOMB_DAILY}개)`,
+  bombs_full: '폭탄은 99개까지 가질 수 있습니다',
+  no_exit: '아직 내려갈 길이 없습니다',
+  need_cave: '동굴을 먼저 열어야 합니다',
+  need_vault_gift: '마을 금고에 더 기부해야 합니다',
+  not_enough_wood: '나무가 모자랍니다',
+  need_pick: '곡괭이 단계가 모자랍니다',
+  not_enough_gems: '보석이 모자랍니다',
   bad_floor: RETRY,
   bad_rock: RETRY,
-  not_for_sale: '업적으로만 얻을 수 있어요',
+  not_for_sale: '업적으로만 얻을 수 있습니다',
   need_rod: NEED_ROD,
-  spot_closed: '물이 들어와 갯골에 갈 수 없어요',
+  spot_closed: '물이 들어와 갯골에 갈 수 없습니다',
   // 경제 P1(v27)
-  feature_off: '아직 열리지 않은 기능이에요',
-  no_bait: '미끼가 없어요',
-  no_meal: '어분이 모자라요',
-  no_license: '연구 해금이 필요해요',
-  owned: '이미 해금했어요',
-  need_legend: '전설을 하나 이상 발견해야 해요',
-  not_discovered: '아직 발견하지 않은 물고기예요',
-  not_ordinary: '전설·신화는 어분으로 만들 수 없어요',
+  feature_off: '아직 열리지 않은 기능입니다',
+  no_bait: '미끼가 없습니다',
+  no_meal: '어분이 모자랍니다',
+  no_license: '연구 해금이 필요합니다',
+  owned: '이미 해금했습니다',
+  need_legend: '전설을 하나 이상 발견해야 합니다',
+  not_discovered: '아직 발견하지 않은 물고기입니다',
+  not_ordinary: '전설·신화는 어분으로 만들 수 없습니다',
   wrong_place: '그 물고기가 사는 지역·자리에서 던져 주세요',
-  need_power: '더 세게 던져야 해요',
+  need_power: '더 세게 던져야 합니다',
   bad_target: RETRY,
   // 경제 P2~P4(v27)
-  not_recatch: '연구로 다시 잡은 물고기만 기증할 수 있어요',
-  exhibited: '이미 전시했어요',
-  donated_full: '이미 2마리를 기증했어요',
-  need_donation: '같은 물고기를 2마리 기증해야 전시할 수 있어요',
-  need_mythic_exhibit: '첫 신화를 전시하면 열려요',
-  need_all_exhibits: '13종을 모두 전시하면 열려요',
-  potion_full: '포션 시간이 가득 찼어요',
-  no_potion: '보관한 포션이 없어요',
-  stock_full: '보관함이 가득 찼어요',
+  not_recatch: '연구로 다시 잡은 물고기만 기증할 수 있습니다',
+  exhibited: '이미 전시했습니다',
+  donated_full: '이미 2마리를 기증했습니다',
+  need_donation: '같은 물고기를 2마리 기증해야 전시할 수 있습니다',
+  need_mythic_exhibit: '첫 신화를 전시하면 열립니다',
+  need_all_exhibits: '13종을 모두 전시하면 열립니다',
+  potion_full: '포션 시간이 가득 찼습니다',
+  no_potion: '보관한 포션이 없습니다',
+  stock_full: '보관함이 가득 찼습니다',
 }
 const fishingMessage = (code: string) => FISHING_MESSAGES[code] ?? errorMessage(code)
 /** 서버에 낚시(pending)가 남아 있어 지역을 못 열 때. 다시 던졌다 거두면 풀린다 */
-const UNLOCK_BUSY = '낚시를 마친 뒤에 열 수 있어요'
+const UNLOCK_BUSY = '낚시를 마친 뒤에 열 수 있습니다'
 /** 서버에 낚시(pending)가 남아 있어 순간이동을 못 할 때 */
-const TELEPORT_BUSY = '낚시를 마친 뒤에 이동할 수 있어요'
+const TELEPORT_BUSY = '낚시를 마친 뒤에 이동할 수 있습니다'
 const areaNameOf = (id: AreaId) => AREAS.find((a) => a.id === id)?.name ?? id
 
 /** 잠긴 문·선착장 앞에서 행동이 하는 일(행동 버튼 글자, 데스크톱 안내) */
@@ -484,19 +484,19 @@ const TELEPORT_ACTION = '순간이동'
 const DRILL_ACTION = '구멍 뚫기'
 /** 지역을 연 뒤 알림 */
 const UNLOCK_NOTICES: Partial<Record<AreaId, string>> = {
-  lake: '산 호수 가는 다리를 고쳤어요',
-  cave: '동굴 입구를 치웠어요',
-  island: '배를 샀어요 — 선착장에서 섬으로 갈 수 있어요',
-  tideflat: '통나무 더미를 치웠어요 — 서쪽 갯벌로 갈 수 있어요',
-  swamp: '덩굴을 걷어 냈어요 — 서쪽 늪지로 갈 수 있어요',
-  summit: '눈더미를 치웠어요 — 북쪽 산정 호수로 갈 수 있어요',
-  wreck: '원양 어선을 샀어요 — 섬 남쪽 선착장에서 난파선 앞바다로 갈 수 있어요',
+  lake: '산 호수 가는 다리를 고쳤습니다',
+  cave: '동굴 입구를 치웠습니다',
+  island: '배를 샀습니다 — 선착장에서 섬으로 갈 수 있습니다',
+  tideflat: '통나무 더미를 치웠습니다 — 서쪽 갯벌로 갈 수 있습니다',
+  swamp: '덩굴을 걷어 냈습니다 — 서쪽 늪지로 갈 수 있습니다',
+  summit: '눈더미를 치웠습니다 — 북쪽 산정 호수로 갈 수 있습니다',
+  wreck: '원양 어선을 샀습니다 — 섬 남쪽 선착장에서 난파선 앞바다로 갈 수 있습니다',
 }
 const HINTS: Partial<Record<Phase, string>> = {
-  charging: '떼면 던져요',
+  charging: '떼면 던집니다',
   waiting: '입질을 기다리는 중…',
-  bite: '지금 눌러요!',
-  fighting: '누르고 있으면 막대가 올라가요',
+  bite: '지금 누릅니다!',
+  fighting: '누르고 있으면 막대가 올라갑니다',
 }
 
 const STOP: MoveInput = { x: 0, y: 0 }
@@ -546,7 +546,7 @@ const FIXTURE_ACTION: Readonly<Partial<Record<NonNullable<Interaction>['kind'], 
   wardrobe: '옷 가게', laptop: '노트북', elevator: '엘리베이터', fame: '보기', notice: '살펴보기', fridge: '냉장고', trash: '쓰레기통', workbench: '작업대', gallery: '전시관', mineDoor: '들어가기', mineLift: '엘리베이터', vault: '살펴보기',
 }
 /** 개간 구역 나무·바위 앞 안내 */
-const ZONE_TREE_NOTICE = '작업대에서 개간하면 치울 수 있어요. 나무는 숲에서 베고 돌·철은 폐광에서 캐 주세요'
+const ZONE_TREE_NOTICE = '작업대에서 개간하면 치울 수 있습니다. 나무는 숲에서 베고 돌·철은 폐광에서 캐 주세요'
 /** 재료 이름(캐기 안내) */
 /** 지역 순간이동기가 켜져 있는가. 옛 서버 응답(challenges 없음)은 꺼진 것으로 본다 */
 const tpOpen = (view: View | null, area: AreaId): boolean =>
@@ -1070,7 +1070,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     else showOutcome({ kind: 'lost', early: false })
     // 이번 잡이로 깬 과제(서버가 정한다): 첫 과제를 알린다. 나머지는 과제 목록에서 보인다
     const done = CHALLENGES.find((c) => res.result?.completed?.includes(c.id))
-    if (done) setNotice({ kind: 'info', text: `도전과제 완료! ${done.title} — ${areaNameOf(done.area)} 순간이동기가 켜졌어요` })
+    if (done) setNotice({ kind: 'info', text: `도전과제 완료! ${done.title} — ${areaNameOf(done.area)} 순간이동기가 켜졌습니다` })
   }
 
   // ------------------------------------------------------------ 입력
@@ -1247,7 +1247,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
 
   /**
    * 물때 맵: 썰물이 끝나 진흙이 물이 되면, 낚시 중이 아닐 때 페이드와 함께 가장 가까운 늘 걷는 칸으로 옮긴다
-   * (낚시 중이면 끝난 뒤에). 썰물 끝 TIDE_WARN_MIN분 전에 한 번 "곧 밀물이에요".
+   * (낚시 중이면 끝난 뒤에). 썰물 끝 TIDE_WARN_MIN분 전에 한 번 "곧 밀물입니다".
    */
   function stepTide(cond: Conditions, dyn: MapDynamic) {
     if (!rt.map.tidal || rt.trans) return
@@ -1347,7 +1347,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       setIslePlayers(list)
       setBoatFriends(list)
     } catch {
-      if (alive.current) setBoatNote('친구 목록을 불러오지 못했어요')
+      if (alive.current) setBoatNote('친구 목록을 불러오지 못했습니다')
     }
   }
   async function visitFriend(p: WorldPlayer) {
@@ -1359,7 +1359,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (!alive.current) return
       const shape = shapeOf(res.view?.isle)
       if (!shape) {
-        setBoatNote('섬에 갈 수 없어요')
+        setBoatNote('섬에 갈 수 없습니다')
         return
       }
       // 기다리는 동안 창을 닫았거나 다른 곳으로 가는 중이면 출발하지 않는다
@@ -1367,7 +1367,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       rt.isleView = res.view
       goIsle(shape, p.id, res.owner?.handle || p.handle)
     } catch {
-      if (alive.current) setBoatNote('섬에 갈 수 없어요')
+      if (alive.current) setBoatNote('섬에 갈 수 없습니다')
     } finally {
       rt.busy = false
       if (alive.current) setBusy(false)
@@ -1457,25 +1457,25 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
   const harvestBed = (bed: number) => void farmAct<{ got?: Partial<Record<CropId, number>> }>({ type: 'farmHarvest', bed }, (r) => {
     const got = Object.entries(r?.got ?? {}).map(([c, n]) => `${CROPS[c as CropId].label} ${n}`)
-    return got.length ? `거뒀어요: ${got.join(', ')}` : null
+    return got.length ? `거뒀습니다: ${got.join(', ')}` : null
   })
   const plantBed = (bed: number, crop: CropId, plots?: number[]) =>
-    farmAct({ type: 'farmPlant', bed, crop, ...(plots ? { plots } : {}) }, () => `${withObject(CROPS[crop].label)} 심었어요`)
+    farmAct({ type: 'farmPlant', bed, crop, ...(plots ? { plots } : {}) }, () => `${withObject(CROPS[crop].label)} 심었습니다`)
   const buildFarm = (id: FacilityId, seen: number) =>
     void farmAct({ type: 'farmBuild', id, seen }, () => {
       // 지은 시설 자리는 이제 공사 예정지가 아니다: 우리·설비면 그 창을 바로 열고(farmSite는 이미 그 시설), 밭 확장은 창을 닫는다
       setMenu(isPenFacility(id) ? 'farmPen' : isMachine(id) ? 'farmMachine' : null)
-      return `${withObject(FACILITY_LABEL[id])} 지었어요`
+      return `${withObject(FACILITY_LABEL[id])} 지었습니다`
     })
   const buyFarmAnimal = (kind: AnimalId, seen: number) =>
-    void farmAct({ type: 'farmBuyAnimal', kind, seen }, () => `${withObject(ANIMAL_LABELS[kind])} 들였어요`)
+    void farmAct({ type: 'farmBuyAnimal', kind, seen }, () => `${withObject(ANIMAL_LABELS[kind])} 들였습니다`)
   const tendPen = (facility: FacilityId) =>
     void farmAct<{ got?: Partial<Record<GoodsId, number>>; feedCost?: number; unfed?: number }>({ type: 'farmTend', facility }, (r) => {
       const got = Object.entries(r?.got ?? {}).map(([g, n]) => `${GOODS[g as GoodsId].label} ${n}`)
-      const parts = [got.length ? `거뒀어요: ${got.join(', ')}` : '', r?.feedCost ? `먹이값 ${r.feedCost.toLocaleString('ko-KR')} JWD` : '']
-      if (r?.unfed) parts.push(`JWD가 부족해 ${r.unfed}마리는 못 먹였어요`)
+      const parts = [got.length ? `거뒀습니다: ${got.join(', ')}` : '', r?.feedCost ? `먹이값 ${r.feedCost.toLocaleString('ko-KR')} JWD` : '']
+      if (r?.unfed) parts.push(`JWD가 부족해 ${r.unfed}마리는 못 먹였습니다`)
       const text = parts.filter(Boolean).join(' · ')
-      return text || '돌봤어요'
+      return text || '돌봤습니다'
     })
   /** 설비: 다 된 것 꺼내기(load 없음) 또는 꺼내고 빈 칸에 넣기. 사료는 결과 got에 없으니 사료 재고 차이로 센다 */
   const runFarmMachine = (facility: FacilityId, load: RecipeId[]) => {
@@ -1487,12 +1487,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         const d = (n ?? 0) - (feedBefore[k as AnimalId] ?? 0)
         if (d > 0) got.push(`${ANIMAL_LABELS[k as AnimalId]} 사료 ${d}`)
       }
-      const parts = [got.length ? `꺼냈어요: ${got.join(', ')}` : '']
+      const parts = [got.length ? `꺼냈습니다: ${got.join(', ')}` : '']
       if (load.length) {
         const fee = r?.fees ? ` (수수료 ${r.fees.toLocaleString('ko-KR')} JWD)` : ''
-        parts.push(`${load.map((x) => RECIPES[x].label).join(', ')} 넣었어요${fee}`)
+        parts.push(`${load.map((x) => RECIPES[x].label).join(', ')} 넣었습니다${fee}`)
       }
-      return parts.filter(Boolean).join(' · ') || '꺼낼 것이 없어요'
+      return parts.filter(Boolean).join(' · ') || '꺼낼 것이 없습니다'
     })
   }
   /** 잔액을 화면 view.gold에 옮긴다(기부는 world 행동이 아니라 world 응답이 잔액을 바꿔 주지 않는다) */
@@ -1530,7 +1530,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       applyVault(keepAvatars(r.view, vaultRef.current), ++vaultSeq.current)
       setBalance(r.balance)
       setViewGold(r.balance)
-      setNotice({ kind: 'info', text: `${amount.toLocaleString('ko-KR')} JWD를 기부했어요` })
+      setNotice({ kind: 'info', text: `${amount.toLocaleString('ko-KR')} JWD를 기부했습니다` })
       void refreshWallet()
       refreshVault(true)
       return true
@@ -1540,7 +1540,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     }
   }
   const sellFarm = (items: Partial<Record<ItemId, number>>, seen: number) =>
-    void farmAct<{ pay?: number }>({ type: 'farmSell', items, seen }, (r) => `${(r?.pay ?? seen).toLocaleString('ko-KR')} JWD를 받았어요`)
+    void farmAct<{ pay?: number }>({ type: 'farmSell', items, seen }, (r) => `${(r?.pay ?? seen).toLocaleString('ko-KR')} JWD를 받았습니다`)
   /** 지금 내 하루 충전량(my_wallet daily_charge = 서버 econRate). 모르면 서버 기본값과 같은 econRate(0) */
   const wallet = useSyncExternalStore(subscribeWallet, getWallet, getWallet)
   const farmRate = wallet.dailyCharge > 0 ? wallet.dailyCharge : econRate(0)
@@ -1560,7 +1560,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   async function chopForest(id: string) {
     setNotice(null)
     if (!viewRef.current?.isle) {
-      flashInfo('내 섬을 고르면 나무를 벨 수 있어요', TIDE_NOTICE_MS)
+      flashInfo('내 섬을 고르면 나무를 벨 수 있습니다', TIDE_NOTICE_MS)
       return
     }
     try {
@@ -1746,7 +1746,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const h = res.view.mine?.here
       // 기다리는 동안 다른 곳으로 갔으면 옮기지 않는다
       if (!alive.current || !h || rt.map.id !== 'mine' || rt.floor !== from || rt.trans) return
-      goFloor(h, h.floor - from > 1 ? `${h.floor - from}층 아래로 떨어졌어요` : undefined)
+      goFloor(h, h.floor - from > 1 ? `${h.floor - from}층 아래로 떨어졌습니다` : undefined)
     })
   }
   /** 폐광 입구로 나가기(올라가는 사다리·창의 "폐광 입구로"): mineLeave를 보내고 응답을 기다리지 않고 동굴 입구 앞으로 */
@@ -1765,7 +1765,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (!alive.current || !res.view.mine) return
       // 보수한 뒤 같은 창 자리에서 층 고르기로 바로 이어 간다
       if (menuRef.current === 'mineRepair') setMenu('mineFloor')
-      flashInfo('갱도를 보수했어요', TIDE_NOTICE_MS)
+      flashInfo('갱도를 보수했습니다', TIDE_NOTICE_MS)
     } catch (e) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
     }
@@ -1808,7 +1808,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     setNotice(null)
     try {
       await act({ type: 'mineCraftBomb', n })
-      if (alive.current) flashInfo(`폭탄 ${n}개를 만들었어요`, TIDE_NOTICE_MS)
+      if (alive.current) flashInfo(`폭탄 ${n}개를 만들었습니다`, TIDE_NOTICE_MS)
     } catch (e) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
     }
@@ -1817,7 +1817,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     setNotice(null)
     try {
       const res = await act<{ pay: number }>({ type: 'mineSellGems', items, seen })
-      if (alive.current && res.result) flashInfo(`보석을 팔았어요 (+${gold(res.result.pay)})`, TIDE_NOTICE_MS)
+      if (alive.current && res.result) flashInfo(`보석을 팔았습니다 (+${gold(res.result.pay)})`, TIDE_NOTICE_MS)
     } catch (e) {
       if (!alive.current) return
       const code = codeOf(e)
@@ -1845,7 +1845,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (menuRef.current === 'workbench') closeMenu()
       if (rt.map.id !== 'isle' || rt.owner !== null || rt.trans) return
       const { tx, ty } = standTile(rt.map, rt.player.pos)
-      startTransition('isle', { tx, ty, facing: rt.player.facing }, `개간했어요 (${isle.cleared}/${ISLE_ZONES})`, { ...ownShapeOf(isle)!, owner: null })
+      startTransition('isle', { tx, ty, facing: rt.player.facing }, `개간했습니다 (${isle.cleared}/${ISLE_ZONES})`, { ...ownShapeOf(isle)!, owner: null })
     } catch (e) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
     }
@@ -1926,7 +1926,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     void ownAct(what === 'house' ? { type: 'moveHouse', tx: at.tx, ty: at.ty, price: HOUSE_MOVE_COST } : { type: 'moveBench', tx: at.tx, ty: at.ty }, () => {
       snapToTile()
       if (menuRef.current === 'deco') closeMenu()
-      setNotice({ kind: 'info', text: what === 'house' ? '집을 옮겼어요' : '작업대를 옮겼어요' })
+      setNotice({ kind: 'info', text: what === 'house' ? '집을 옮겼습니다' : '작업대를 옮겼습니다' })
     })
   }
   const placeDeco = (id: DecoId) => {
@@ -2504,8 +2504,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       // 플랫폼 필드 gold_capped가 오고, 들어온 양을 함께 적는다(HUD·헤더는 응답의 지갑 잔액을 쓴다)
       if (alive.current && res.result) {
         const c = res.gold_capped
-        const got = c ? ` · 활동 한도를 넘어 ${gold(c.got)}만 들어왔어요` : ''
-        setNotice({ kind: 'info', text: `${gold(res.result.earned)}어치를 팔았어요${got}` })
+        const got = c ? ` · 활동 한도를 넘어 ${gold(c.got)}만 들어왔습니다` : ''
+        setNotice({ kind: 'info', text: `${gold(res.result.earned)}어치를 팔았습니다${got}` })
       }
     } catch (e) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
@@ -2543,7 +2543,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     }
     const now = Date.now()
     if (now - lastChatAt.current < CHAT_GAP_MS) {
-      setChatHint('잠시 뒤에 다시 말할 수 있어요')
+      setChatHint('잠시 뒤에 다시 말할 수 있습니다')
       return
     }
     const code = encodeChat(text)
@@ -2565,7 +2565,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const res = await act<{ fee: number; n?: number }>({ type: 'discardMany', items, fee, at })
       if (alive.current && res.result) {
         const n = res.result.n ?? items.length
-        setNotice({ kind: 'info', text: `${n > 1 ? `${n}마리 ` : ''}버렸어요 · 환경부담금 ${gold(res.result.fee)}` })
+        setNotice({ kind: 'info', text: `${n > 1 ? `${n}마리 ` : ''}버렸습니다 · 환경부담금 ${gold(res.result.fee)}` })
       }
     } catch (e) {
       await failMove(codeOf(e))
@@ -2580,7 +2580,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (items.length === 0 || items.length !== indices.length) return
     try {
       const res = await act<{ meal: number }>({ type: 'grind', items })
-      if (alive.current && res.result) setNotice({ kind: 'info', text: `어분 ${res.result.meal}개를 만들었어요` })
+      if (alive.current && res.result) setNotice({ kind: 'info', text: `어분 ${res.result.meal}개를 만들었습니다` })
     } catch (e) {
       await failMove(codeOf(e))
     }
@@ -2616,7 +2616,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (items.length === 0 || items.length !== indices.length) return
     try {
       await act({ type: 'extract', items })
-      if (alive.current) setNotice({ kind: 'info', text: `${items.length}마리를 재료로 바꿨어요` })
+      if (alive.current) setNotice({ kind: 'info', text: `${items.length}마리를 재료로 바꿨습니다` })
     } catch (e) {
       await failMove(codeOf(e))
     }
@@ -2624,12 +2624,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   // 1개는 count를 보내지 않는다(옛 서버와 같은 행동)
   const makeBait = (kind: BaitKind, count = 1) => void econAct(
     { type: 'makeBait', kind, price: BAIT_RECIPES[kind].gold, ...(count > 1 ? { count } : {}) },
-    count > 1 ? `미끼 ${count}개를 만들었어요` : '미끼를 만들었어요',
+    count > 1 ? `미끼 ${count}개를 만들었습니다` : '미끼를 만들었습니다',
   )
-  const buyLicense = () => void econAct({ type: 'buyLicense', price: LICENSE_PRICE }, '연구를 해금했어요')
+  const buyLicense = () => void econAct({ type: 'buyLicense', price: LICENSE_PRICE }, '연구를 해금했습니다')
   const setAutoMeal = (price: number | null) => void econAct(
     { type: 'setAutoMeal', price },
-    price === null ? '자동 어분을 껐어요' : `판매가 ${gold(price)} 이하는 잡자마자 어분이 돼요`,
+    price === null ? '자동 어분을 껐습니다' : `판매가 ${gold(price)} 이하는 잡자마자 어분이 됩니다`,
   )
 
   /** 마을회관 냉장고: 가방 칸 넣기(store)·냉장고 칸 꺼내기(takeOut) */
@@ -2726,7 +2726,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       }
       // 열렸다: 창을 닫는다. 문은 다음 프레임부터 열린 지역으로 그려지고 걸을 수 있다
       if (menuRef.current === 'unlock') closeMenu()
-      setNotice({ kind: 'info', text: UNLOCK_NOTICES[area] ?? '새 지역을 열었어요' })
+      setNotice({ kind: 'info', text: UNLOCK_NOTICES[area] ?? '새 지역을 열었습니다' })
     } catch (e) {
       if (!alive.current) return
       const code = codeOf(e)
@@ -2868,7 +2868,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     <>
       {goalNote && <p className="fish-info fish-goal" role="status">{goalNote}</p>}
       {notice?.kind === 'bag_full' && (
-        <p className="notice" role="alert">가방이 가득 찼어요. 상점에 가서 팔아 주세요</p>
+        <p className="notice" role="alert">가방이 가득 찼습니다. 상점에 가서 팔아 주세요</p>
       )}
       {notice?.kind === 'error' && <p className="notice" role="alert">{notice.text}</p>}
       {notice?.kind === 'info' && <p className="fish-info">{notice.text}</p>}
@@ -2975,7 +2975,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                     {speciesName(outcome.fish.species)} {outcome.fish.sizeCm}cm
                     {outcome.fish.perfect ? ' · 완벽!' : ''}
                   </span>
-                  {isLegend(outcome.fish.species) && <span className="muted">세이브당 한 마리 · 가방에 잠가 뒀어요</span>}
+                  {isLegend(outcome.fish.species) && <span className="muted">세이브당 한 마리 · 가방에 잠가 뒀습니다</span>}
                   {outcome.buff && (() => {
                     const b = BUFFS.find((x) => x.id === outcome.buff)!
                     return <span className="fish-toast-buff">{`새 힘: ${b.name} — ${b.desc}`}</span>
@@ -2985,7 +2985,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   ) : safePrice(outcome.fish, view.buffs ?? []) !== null && <span className="fish-toast-price">{gold(safePrice(outcome.fish, view.buffs ?? [])!)}</span>}
                 </>
               ) : (
-                <span>{outcome.early ? '너무 일찍 챘어요' : '놓쳤어요'}</span>
+                <span>{outcome.early ? '너무 일찍 챘습니다' : '놓쳤습니다'}</span>
               )}
             </div>
           )}
@@ -3111,7 +3111,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                 />
               )}
               {menu === 'vault' && (vault === null && vaultLoading ? (
-                <p className="muted">금고를 불러오는 중이에요</p>
+                <p className="muted">금고를 불러오는 중입니다</p>
               ) : (
                 <VaultPanel view={vault} balance={view.gold} busy={busy || vaultBusy} onDonate={donateVault} onRetry={() => refreshVault()} />
               ))}
@@ -3140,7 +3140,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               )}
               {menu === 'furn' && <FurnPanel furniture={view.isle?.furniture ?? {}} busy={busy} allowed={(id) => furnAnchor(id) !== null} onPick={placeFurn} />}
               {menu === 'workbench' && view.isle && !(view.isle.tools && view.isle.mats && view.isle.furniture && view.isle.decoBox && typeof view.isle.house === 'number') && (
-                <p className="muted">게임이 새 버전으로 바뀌는 중이에요. 잠시 뒤 새로고침해 주세요</p>
+                <p className="muted">게임이 새 버전으로 바뀌는 중입니다. 잠시 뒤 새로고침해 주세요</p>
               )}
               {menu === 'workbench' && view.isle?.tools && view.isle.mats && view.isle.furniture && view.isle.decoBox && typeof view.isle.house === 'number' && (
                 <WorkbenchPanel
@@ -3161,7 +3161,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               )}
               {menu === 'valley' && <ValleyPanel view={view} now={serverNow()} farmOn={farmOn()} />}
               {menu === 'dex' && <DexPanel view={view} currentArea={rt.map.id} />}
-              {menu === 'challenges' && <GoalsPanel view={view} busy={busy} now={Date.now() + rt.offset} donated={vault?.me.gift ?? 0} onReroll={(i) => void goalAct({ type: 'dailyReroll', index: i }, '과제를 바꿨어요')} onTitle={(id) => void goalAct({ type: 'setTitle', id }, id ? '칭호를 바꿨어요' : '칭호를 숨겼어요')} />}
+              {menu === 'challenges' && <GoalsPanel view={view} busy={busy} now={Date.now() + rt.offset} donated={vault?.me.gift ?? 0} onReroll={(i) => void goalAct({ type: 'dailyReroll', index: i }, '과제를 바꿨습니다')} onTitle={(id) => void goalAct({ type: 'setTitle', id }, id ? '칭호를 바꿨습니다' : '칭호를 숨겼습니다')} />}
               {menu === 'map' && (
                 <MapPanel
                   view={view}
@@ -3201,7 +3201,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               className="input"
               type="text"
               aria-label="할 말"
-              placeholder="같은 지역 친구에게 5초 동안 보여요"
+              placeholder="같은 지역 친구에게 5초 동안 보입니다"
               maxLength={CHAT_MAX}
               value={chatText}
               enterKeyHint="send"

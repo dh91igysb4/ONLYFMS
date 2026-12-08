@@ -128,7 +128,7 @@ describe('tiki-taka-toe Game', () => {
     // 상대 제안
     const q = props(base({ drawOffer: 1 }))
     const b = render(<Game {...q} />)
-    expect(screen.getByText(/나나님이 무승부를 제안했어요/)).toBeTruthy()
+    expect(screen.getByText(/나나님이 무승부를 제안했습니다/)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '무승부 수락' }))
     expect(q.onAction).toHaveBeenCalledWith({ type: 'acceptDraw' })
     b.unmount()

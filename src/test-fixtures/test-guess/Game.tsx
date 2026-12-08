@@ -3,8 +3,8 @@ import type { GameProps } from '../../games/ui.ts'
 import { MAX_GUESSES, type State } from './logic.ts'
 
 const FEEDBACK = {
-  up: '↑ 더 큰 수예요',
-  down: '↓ 더 작은 수예요',
+  up: '↑ 더 큰 수입니다',
+  down: '↓ 더 작은 수입니다',
   hit: '정답!',
 } as const
 
@@ -35,7 +35,7 @@ export function Game({ publicState, finished, score, reveal, busy, error, onActi
       </div>
 
       {s.parity && (
-        <p className="ng-hint" role="status">힌트: 정답은 {s.parity === 'even' ? '짝수' : '홀수'}예요</p>
+        <p className="ng-hint" role="status">힌트: 정답은 {s.parity === 'even' ? '짝수' : '홀수'}입니다</p>
       )}
 
       <ol className="ng-list" aria-label="추측 기록">
@@ -49,7 +49,7 @@ export function Game({ publicState, finished, score, reveal, busy, error, onActi
 
       {finished ? (
         <div className="ng-result" role="status">
-          {answer !== undefined && <p>정답은 {answer}였어요</p>}
+          {answer !== undefined && <p>정답은 {answer}였습니다</p>}
           {score !== null && <p className="ng-score">{score}점</p>}
         </div>
       ) : (
@@ -79,7 +79,7 @@ export function Game({ publicState, finished, score, reveal, busy, error, onActi
                 disabled={busy}
                 onClick={() => { setConfirmGiveUp(false); onAction({ type: 'give_up' }) }}
               >
-                정말 포기할까요?
+                정말 포기하시겠습니까?
               </button>
             ) : (
               <button className="btn btn-ghost" disabled={busy} onClick={() => setConfirmGiveUp(true)}>포기</button>

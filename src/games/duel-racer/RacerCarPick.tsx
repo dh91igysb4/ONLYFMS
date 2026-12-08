@@ -21,7 +21,7 @@ export function RacerCarPick({ options, value, locked, onPick }: MultiPickProps)
   }, [fixed, locked, value, onPick])
   return (
     <div className="dr dr-pick" data-testid="racer-car-pick">
-      {fixed && <p className="page-note">이 방은 {CARS[fixed].name} 고정이에요</p>}
+      {fixed && <p className="page-note">이 방은 {CARS[fixed].name} 고정입니다</p>}
       <fieldset disabled={locked || !!fixed} style={FIELDSET}>
         <CarPicker value={shown} onChange={(id) => { saveCar(id); onPick(id) }} credit />
       </fieldset>

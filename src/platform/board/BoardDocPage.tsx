@@ -156,7 +156,7 @@ export function BoardDocPage() {
   if (!doc) {
     return (
       <div className="stack">
-        <p className="form-error" role="alert">없는 문서예요</p>
+        <p className="form-error" role="alert">없는 문서입니다</p>
         <div><Link className="btn btn-ghost btn-link" to="/board">목록으로</Link></div>
       </div>
     )

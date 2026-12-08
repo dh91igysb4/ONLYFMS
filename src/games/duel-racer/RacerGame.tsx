@@ -500,7 +500,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
           <TouchPad press={press} release={release} onReset={reset} />
         </>
       )}
-      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기 · 키는 메뉴의 조작 설정에서 바꿀 수 있어요</p>}
+      {!touch && <p className="dr-help">방향키·WASD 운전 · Space 드리프트(오래 버티면 터보) · Shift 니트로 · 공중에서 A/D 옆으로, W/S 빠르게·느리게(차는 스스로 수평) · R 복귀 · Esc 나가기 · 키는 메뉴의 조작 설정에서 바꿀 수 있습니다</p>}
       {padOn && <p className="dr-help">{padHelp('speed', true)}</p>}
     </div>
   )
@@ -780,7 +780,7 @@ function RaceHud({ snap, course = null, opps = [], noNitro = false }: {
       {snap.countdown !== null && <p key={snap.countdown} className={`dr-countdown dr-count-${Math.min(3, snap.countdown)}`} data-testid="racer-countdown">{snap.countdown}</p>}
       {snap.countdown === null && snap.finishTicks === null && snap.tick >= 0 && snap.tick < TICK_HZ * GO_SEC && <p key="go" className="dr-countdown dr-go" data-testid="racer-go">출발!</p>}
       {level > 0 && <p className={`dr-turbo dr-turbo-${level}`} data-testid="racer-turbo">터보 {level}</p>}
-      {snap.offCourse && !snap.respawn && <p className="dr-offcourse" role="status">코스로 돌아가요</p>}
+      {snap.offCourse && !snap.respawn && <p className="dr-offcourse" role="status">코스로 돌아갑니다</p>}
       {snap.respawn ? <p className="dr-offcourse" role="status" data-testid="racer-respawn">복귀 중 {snap.respawn.toFixed(1)}</p> : null}
     </>
   )
@@ -789,8 +789,8 @@ function RaceHud({ snap, course = null, opps = [], noNitro = false }: {
 /** 타임어택 결과 한 줄 */
 function recordText(r: 'sending' | TimeAttackResult | 'error' | 'car'): string {
   if (r === 'sending') return '기록 올리는 중…'
-  if (r === 'error') return '기록을 올리지 못했어요'
-  if (r === 'car') return `기록은 ${CARS[RANKED_CAR].name}로 달릴 때만 남아요`
+  if (r === 'error') return '기록을 올리지 못했습니다'
+  if (r === 'car') return `기록은 ${CARS[RANKED_CAR].name}로 달릴 때만 남습니다`
   return r.improved ? '신기록!' : `내 최고 ${formatTicks(r.best)}`
 }
 
@@ -822,14 +822,14 @@ function GhostPicker({ value, onChange, avail }: { value: GhostChoice; onChange(
           )
         })}
       </div>
-      {none && <p className="dr-board">이 맵은 아직 고스트가 없어요. 기록을 세우면 생겨요</p>}
+      {none && <p className="dr-board">이 맵은 아직 고스트가 없습니다. 기록을 세우면 생깁니다</p>}
     </>
   )
 }
 
 /** 메뉴의 고른 코스 기록: 1위와 내 기록 */
 function BoardLine({ course, board }: { course: string; board?: TimeAttackBoard }) {
-  if (!COURSE_REV[course]) return <p className="dr-board" data-testid="racer-board">이 맵은 기록이 없어요</p>
+  if (!COURSE_REV[course]) return <p className="dr-board" data-testid="racer-board">이 맵은 기록이 없습니다</p>
   const b = board?.find((x) => x.course === course)
   const top = b?.top ? `1위 ${b.top.handle} ${formatTicks(b.top.ticks)}` : '아직 기록 없음'
   const mine = b?.mine ? ` · 내 기록 ${formatTicks(b.mine)}` : ''
@@ -842,7 +842,7 @@ function padHelp(mode: string, practice: boolean): string {
   return `패드: RT·A 가속 · LT·B 브레이크 · 스틱·십자키 조향 · RB·LB 드리프트 · ${x} · Back 복귀${practice ? ' · Start 시작·다시 달리기' : ''}`
 }
 
-const LOAD_ERROR = '이 브라우저에서는 레이스를 열 수 없어요'
+const LOAD_ERROR = '이 브라우저에서는 레이스를 열 수 없습니다'
 /** 그릴 상대 차 칸 수(render/scene.ts OPP_MAX와 같다. scene은 레이스 화면에서만 불러오므로 값을 따로 둔다) */
 const OPP_SLOTS = 5
 /** 추격 부스트 가득일 때 최고 속도 증가(km/h, physics/car.ts DRAFT_SPEED 4m/s) */
@@ -937,7 +937,7 @@ function MatchResult({ view, result, mySeat, names, onExit }: {
     .sort((a, b) => (a.ticks ?? Infinity) - (b.ticks ?? Infinity) || a.seat - b.seat)
   return (
     <div className="dr-overlay dr-result" role="status">
-      <p className="dr-result-title">{result.void ? '무효가 된 판이에요' : '결과'}</p>
+      <p className="dr-result-title">{result.void ? '무효가 된 판입니다' : '결과'}</p>
       {!result.void && (
         <ol className="dr-result-list" data-testid="racer-results">
           {rows.map((r) => (
@@ -1160,11 +1160,11 @@ function MatchGame(props: MatchProps) {
             <div className="dr-overlay" role="alert">
               {view.stale ? (
                 <>
-                  <p>게임이 새로 바뀌었어요. 새로고침해 주세요</p>
+                  <p>게임이 새로 바뀌었습니다. 새로고침해 주세요</p>
                   <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>새로고침</button>
                 </>
               ) : (
-                <p>상대 화면이 옛 버전이라 이 대국은 무효가 돼요</p>
+                <p>상대 화면이 옛 버전이라 이 대국은 무효가 됩니다</p>
               )}
             </div>
           ) : (
@@ -1180,7 +1180,7 @@ function MatchGame(props: MatchProps) {
                 {view.rank !== null && <strong data-testid="racer-rank">{view.rank}/{view.field}위</strong>}
                 <span>{`${view.field}명`}</span>
                 <span className="dr-map">{COURSE_NAMES[course]}{mode === 'item' ? ' · 아이템전' : ''}</span>
-                {hud?.link === 'relay' && <span className="dr-warn">연결이 느려요</span>}
+                {hud?.link === 'relay' && <span className="dr-warn">연결이 느립니다</span>}
               </div>
               {view.draft > 0.1 && view.phase === 'racing' && <p className="dr-draft" data-testid="racer-draft">추격 부스트 +{Math.round(view.draft * DRAFT_KMH)}km/h</p>}
               {!view.heard && (view.phase === 'waiting' || view.phase === 'countdown') && (

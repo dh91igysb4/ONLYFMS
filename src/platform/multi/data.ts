@@ -89,7 +89,7 @@ export function useMultiRoom(roomId: string): MultiRoom {
     } catch (e) {
       if (e instanceof ApiError) {
         const who = e.code === 'not_enough_gold' ? (e.body as { short?: unknown } | undefined)?.short : undefined
-        setError(Array.isArray(who) && who.length > 0 ? `JWD가 부족한 사람이 있어요: ${who.join(', ')}` : multiErrorMessage(e.code))
+        setError(Array.isArray(who) && who.length > 0 ? `JWD가 부족한 사람이 있습니다: ${who.join(', ')}` : multiErrorMessage(e.code))
       } else setError(multiErrorMessage('network'))
       void refresh()
       return false

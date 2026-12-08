@@ -29,7 +29,7 @@ function withScroll(run: (scrolled: string[]) => void) {
 test('가이드북: 제목·최근 수정·분류·목차가 뜨고 고치기·추천 같은 버튼은 없다', () => {
   renderDoc('fishing-guide')
   expect(screen.getByRole('heading', { level: 2, name: '펨타듀 밸리 가이드북' })).toBeTruthy()
-  expect(screen.getByText('최근 수정 시각: 2026. 12. 8.')).toBeTruthy()
+  expect(screen.getByText('최근 수정 시각: 2026. 12. 9.')).toBeTruthy()
   expect(document.querySelector('.board-cat-name')?.textContent).toBe('펨타듀 밸리')
   const toc = screen.getByRole('navigation', { name: '목차' })
   const items = Array.from(toc.querySelectorAll('li')).map((li) => li.textContent)
@@ -57,7 +57,7 @@ test('가이드북 부록은 어종 169종이고 화폐는 JWD로 적는다', ()
 
 test('없는 문서면 안내와 목록 링크', () => {
   renderDoc('nope')
-  expect(screen.getByRole('alert').textContent).toBe('없는 문서예요')
+  expect(screen.getByRole('alert').textContent).toBe('없는 문서입니다')
   expect(screen.getByRole('link', { name: '목록으로' }).getAttribute('href')).toBe('/board')
 })
 
@@ -124,11 +124,11 @@ test('표: 첫 줄은 머리칸, 나머지는 칸. 늘린 칸·굵게·링크도
 })
 
 test("굵게: '''글자'''는 strong, 태그처럼 보이는 글자는 그대로", () => {
-  render(<BoardBody text={"'''비 오는 날'''에만 <b>나와요</b>\n'''닫지 않음"} />)
+  render(<BoardBody text={"'''비 오는 날'''에만 <b>나옵니다</b>\n'''닫지 않음"} />)
   const body = document.querySelector('.board-body')
   expect(body?.querySelector('strong')?.textContent).toBe('비 오는 날')
   expect(body?.querySelector('b')).toBeNull()
-  expect(body?.textContent).toBe("비 오는 날에만 <b>나와요</b>\n'''닫지 않음")
+  expect(body?.textContent).toBe("비 오는 날에만 <b>나옵니다</b>\n'''닫지 않음")
 })
 
 test('한 줄 여러 칸 표는 머리줄 없이 칸만, 한 줄 한 칸 표는 안내 상자', () => {

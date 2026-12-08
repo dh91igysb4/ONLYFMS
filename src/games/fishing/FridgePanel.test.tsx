@@ -32,14 +32,14 @@ describe('FridgePanel', () => {
   })
   test('냉장고가 가득이면 넣기가 꺼지고 안내, 가방이 가득이면 꺼내기가 꺼진다', () => {
     setup({ bag: Array.from({ length: bagSize(1) }, (_, i) => mk(10 + i)), fridge: Array.from({ length: 15 }, (_, i) => mk(40 + i)) })
-    expect(screen.getByText('냉장고가 가득 찼어요')).toBeInTheDocument()
+    expect(screen.getByText('냉장고가 가득 찼습니다')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^고등어 10cm 넣기/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: /^고등어 40cm 꺼내기/ })).toBeDisabled()
   })
   test('옛 서버 응답(fridge 없음)이면 빈 냉장고', () => {
     setup({ bag: [mk(30)] })
     expect(screen.getByText('냉장고 0/15')).toBeInTheDocument()
-    expect(screen.getByText('냉장고가 비어 있어요')).toBeInTheDocument()
+    expect(screen.getByText('냉장고가 비어 있습니다')).toBeInTheDocument()
   })
   test('낚는 중·요청 중에는 버튼이 꺼진다', () => {
     setup({ bag: [mk(30)], fridge: [mk(50)] }, true)

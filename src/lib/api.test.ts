@@ -97,25 +97,25 @@ test('duel posts to /functions/v1/duel and passes 409 view as body', async () =>
 })
 
 test('duel messages', () => {
-  expect(duelErrorMessage('not_your_turn')).toBe('상대 차례예요')
-  expect(duelErrorMessage('stale')).toBe('화면을 새로 맞췄어요')
-  expect(duelErrorMessage('full')).toBe('이미 시작된 대국이에요')
-  expect(duelErrorMessage('own_match')).toBe('내가 만든 대국이에요')
-  expect(duelErrorMessage('too_many_waiting')).toBe('기다리는 대국은 3개까지 만들 수 있어요')
+  expect(duelErrorMessage('not_your_turn')).toBe('상대 차례입니다')
+  expect(duelErrorMessage('stale')).toBe('화면을 새로 맞췄습니다')
+  expect(duelErrorMessage('full')).toBe('이미 시작된 대국입니다')
+  expect(duelErrorMessage('own_match')).toBe('내가 만든 대국입니다')
+  expect(duelErrorMessage('too_many_waiting')).toBe('기다리는 대국은 3개까지 만들 수 있습니다')
   expect(duelErrorMessage('not_due')).toBe('')
-  expect(duelErrorMessage('version_changed')).toBe('규칙이 바뀌어 이 대국은 무효가 됐어요')
-  expect(errorMessage('stale')).toBe('다른 화면에서 진행된 내용으로 갱신했어요') // 대회 문구는 그대로
-  expect(duelErrorMessage('prepare_failed')).toBe('판을 준비하지 못했어요. 잠시 뒤 다시 해 주세요')
+  expect(duelErrorMessage('version_changed')).toBe('규칙이 바뀌어 이 대국은 무효가 됐습니다')
+  expect(errorMessage('stale')).toBe('다른 화면에서 진행된 내용으로 갱신했습니다') // 대회 문구는 그대로
+  expect(duelErrorMessage('prepare_failed')).toBe('판을 준비하지 못했습니다. 잠시 뒤 다시 해 주세요')
 })
 
 test('duel action messages: logic sentences shown, codes hidden', () => {
-  expect(duelActionMessage('이미 쓴 선수예요')).toBe('이미 쓴 선수예요')
-  expect(duelActionMessage('bad_pick')).toBe('할 수 없는 행동이에요')
-  expect(duelActionMessage('no_rolls_left2')).toBe('할 수 없는 행동이에요')
-  expect(duelActionMessage(undefined)).toBe('할 수 없는 행동이에요')
-  expect(duelActionMessage('')).toBe('할 수 없는 행동이에요')
-  expect(duelActionMessage(42)).toBe('할 수 없는 행동이에요')
-  expect(duelActionMessage('x'.repeat(201))).toBe('할 수 없는 행동이에요')
+  expect(duelActionMessage('이미 쓴 선수입니다')).toBe('이미 쓴 선수입니다')
+  expect(duelActionMessage('bad_pick')).toBe('할 수 없는 행동입니다')
+  expect(duelActionMessage('no_rolls_left2')).toBe('할 수 없는 행동입니다')
+  expect(duelActionMessage(undefined)).toBe('할 수 없는 행동입니다')
+  expect(duelActionMessage('')).toBe('할 수 없는 행동입니다')
+  expect(duelActionMessage(42)).toBe('할 수 없는 행동입니다')
+  expect(duelActionMessage('x'.repeat(201))).toBe('할 수 없는 행동입니다')
 })
 
 test('world act: action_id를 붙이고, 응답을 못 받으면 같은 id로 다시 보낸다(4xx는 다시 보내지 않는다)', async () => {

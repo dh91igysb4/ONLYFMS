@@ -38,30 +38,30 @@ export function useTicking(now: () => number): number {
 }
 
 const FARM_MESSAGES: Readonly<Record<string, string>> = {
-  stock_full: '창고가 가득 찼어요',
-  nothing_ready: '다 자란 작물이 없어요',
-  bed_full: '빈 칸이 없어요',
-  plot_busy: '이미 심은 칸이에요. 다시 골라 주세요',
-  crop_locked: '밭을 넓혀야 심을 수 있어요',
-  seed_full: '씨앗이 가득 찼어요(최대 999)',
-  price_mismatch: '금액이 바뀌었어요. 다시 확인해 주세요',
-  bad_items: '창고가 바뀌었어요. 다시 골라 주세요',
+  stock_full: '창고가 가득 찼습니다',
+  nothing_ready: '다 자란 작물이 없습니다',
+  bed_full: '빈 칸이 없습니다',
+  plot_busy: '이미 심은 칸입니다. 다시 골라 주세요',
+  crop_locked: '밭을 넓혀야 심을 수 있습니다',
+  seed_full: '씨앗이 가득 찼습니다(최대 999)',
+  price_mismatch: '금액이 바뀌었습니다. 다시 확인해 주세요',
+  bad_items: '창고가 바뀌었습니다. 다시 골라 주세요',
   no_farm: '농장을 먼저 시작해 주세요',
-  already_started: '이미 농장이 있어요',
-  bad_bed: '이랑이 바뀌었어요. 새로고침해 주세요',
-  bad_plots: '칸이 바뀌었어요. 다시 골라 주세요',
-  bad_facility: '시설이 바뀌었어요. 새로고침해 주세요',
-  built: '이미 지은 시설이에요',
-  needs: '먼저 지어야 할 시설이 있어요',
-  harvest_days: '수확한 날이 더 필요해요',
-  not_enough_mats: '재료가 부족해요',
-  no_facility: '시설을 먼저 지어야 해요',
-  full: '우리가 가득 찼어요',
-  no_animals: '가축이 없어요',
-  bad_animal: '가축이 바뀌었어요. 새로고침해 주세요',
-  bad_recipe: '요리가 바뀌었어요. 새로고침해 주세요',
-  queue_full: '빈 칸이 없어요',
-  no_inputs: '재료가 부족해요',
+  already_started: '이미 농장이 있습니다',
+  bad_bed: '이랑이 바뀌었습니다. 새로고침해 주세요',
+  bad_plots: '칸이 바뀌었습니다. 다시 골라 주세요',
+  bad_facility: '시설이 바뀌었습니다. 새로고침해 주세요',
+  built: '이미 지은 시설입니다',
+  needs: '먼저 지어야 할 시설이 있습니다',
+  harvest_days: '수확한 날이 더 필요합니다',
+  not_enough_mats: '재료가 부족합니다',
+  no_facility: '시설을 먼저 지어야 합니다',
+  full: '우리가 가득 찼습니다',
+  no_animals: '가축이 없습니다',
+  bad_animal: '가축이 바뀌었습니다. 새로고침해 주세요',
+  bad_recipe: '요리가 바뀌었습니다. 새로고침해 주세요',
+  queue_full: '빈 칸이 없습니다',
+  no_inputs: '재료가 부족합니다',
 }
 /** 농장 행동 오류의 화면 문구. 농장 고유 코드가 아니면 null(낚시 공통 문구를 쓴다) */
 export function farmMessage(code: string): string | null {
@@ -168,7 +168,7 @@ export function FarmBedPanel({ farm, bed, now, gold, busy, onHarvest, onPlant }:
       {crop && targets > 0 && (
         <p className="muted">{[use > 0 ? `씨앗 ${use}개 사용` : '', cost > 0 ? `씨앗 ${targets - use}개 구매 ${jwd(cost)}` : ''].filter(Boolean).join(' · ')}</p>
       )}
-      {crop && short && targets > 0 && <p className="fish-shop-note" role="status">JWD가 부족해요</p>}
+      {crop && short && targets > 0 && <p className="fish-shop-note" role="status">JWD가 부족합니다</p>}
       <button type="button" className="btn btn-primary btn-sm" disabled={busy || !crop || targets === 0 || short} onClick={() => void plant()}>
         {chosen.length > 0 ? `고른 칸 심기 (${chosen.length}칸)` : '빈 칸 모두 심기'}
       </button>
@@ -185,7 +185,7 @@ export function FarmStoragePanel({ farm }: { farm: FarmState }) {
   return (
     <section className="fish-panel-body fish-farm" aria-label="창고">
       <p className="muted">품목마다 최대 999개</p>
-      {items.length === 0 ? <p className="muted">창고가 비었어요</p> : (
+      {items.length === 0 ? <p className="muted">창고가 비었습니다</p> : (
         <ul className="fish-workbench-list">
           {items.map(([id, n]) => <li key={id}>{`${itemLabel(id)} ${n}개`}</li>)}
         </ul>
@@ -206,15 +206,15 @@ export function siteReason(farm: FarmState, mats: Mats, id: FacilityId, gold: nu
   if (!f) return null
   const c = canBuild(farm, { mats }, id)
   if ('error' in c) {
-    if (c.error === 'built') return '이미 지었어요'
+    if (c.error === 'built') return '이미 지었습니다'
     if (c.error === 'needs') {
       const miss = f.needs.find((n) => !farm.built.includes(n))
-      return `${withObject(facilityOf(miss!)!.label)} 먼저 지어야 해요`
+      return `${withObject(facilityOf(miss!)!.label)} 먼저 지어야 합니다`
     }
-    if (c.error === 'harvest_days') return `수확한 날이 ${f.harvestDays - farm.harvestDays}일 더 필요해요`
-    return '재료가 부족해요'
+    if (c.error === 'harvest_days') return `수확한 날이 ${f.harvestDays - farm.harvestDays}일 더 필요합니다`
+    return '재료가 부족합니다'
   }
-  return gold < f.gold ? 'JWD가 부족해요' : null
+  return gold < f.gold ? 'JWD가 부족합니다' : null
 }
 
 type SiteProps = {
@@ -257,17 +257,17 @@ export function FarmSitePanel({ farm, mats, id, gold, busy, onBuild }: SiteProps
   )
 }
 
-/** 우리 안 한 마리 상태: 거둘 것 → 먹는 중(남은 시간) → 배고파요 */
+/** 우리 안 한 마리 상태: 거둘 것 → 먹는 중(남은 시간) → 배고픕니다 */
 function animalStatus(a: AnimalSlot, t: number): { text: string; ready: boolean } {
   const def = ANIMALS[a.kind]
   const ships = def.cycles > 1
   const r = animalReady(a, t)
-  if (r > 0) return { text: ships ? `다 자랐어요 (${GOODS[def.goods].label} ${r}개)` : `${GOODS[def.goods].label} ${r}개 수거 대기`, ready: true }
+  if (r > 0) return { text: ships ? `다 자랐습니다 (${GOODS[def.goods].label} ${r}개)` : `${GOODS[def.goods].label} ${r}개 수거 대기`, ready: true }
   if (a.fedAt !== null) {
     const end = a.fedAt + def.minutes * 60_000
     if (t < end) return { text: `먹는 중 · ${leftText(end - t)}${ships ? ` (${a.cycles + 1}/${def.cycles}번째)` : ''}`, ready: false }
   }
-  return { text: '배고파요', ready: false }
+  return { text: '배고픕니다', ready: false }
 }
 
 type PenProps = {
@@ -293,7 +293,7 @@ export function FarmPenPanel({ farm, facility, now, gold, busy, onTend, onBuy }:
   const full = mine.length >= def.limit
   return (
     <section className="fish-panel-body fish-farm" aria-label="우리">
-      {mine.length === 0 ? <p className="muted">아직 가축이 없어요</p> : (
+      {mine.length === 0 ? <p className="muted">아직 가축이 없습니다</p> : (
         <ul className="fish-workbench-list" aria-label={label}>
           {mine.map((a, i) => {
             const st = animalStatus(a, t)
@@ -309,7 +309,7 @@ export function FarmPenPanel({ farm, facility, now, gold, busy, onTend, onBuy }:
       <p className="muted">{`${label} 사료 ${farm.feed[kind] ?? 0}개 · 없으면 한 마리 ${jwd(def.feedPrice)}`}</p>
       <button type="button" className="btn btn-primary btn-sm" disabled={busy || mine.length === 0} onClick={() => onTend(facility)}>모두 수거하고 먹이 주기</button>
       <p className="muted">{`${label} ${mine.length}/${def.limit}마리`}</p>
-      {full ? <p className="fish-shop-note">우리가 가득 찼어요</p> : gold < def.price && <p className="fish-shop-note">JWD가 부족해요</p>}
+      {full ? <p className="fish-shop-note">우리가 가득 찼습니다</p> : gold < def.price && <p className="fish-shop-note">JWD가 부족합니다</p>}
       <button type="button" className="btn btn-ghost btn-sm" disabled={busy || full || gold < def.price} onClick={() => onBuy(kind, def.price)}>
         {`${label} 사기 (${jwd(def.price)})`}
       </button>
@@ -322,7 +322,7 @@ const recipeOut = (r: RecipeId): string => {
   const def = RECIPES[r]
   return def.feed ? `${def.label} ${def.qty}개` : `판매가 ${jwd(def.sale)}`
 }
-const MACHINE_REASONS: Readonly<Record<string, string>> = { queue_full: '빈 칸이 없어요', no_inputs: '재료가 부족해요', not_enough_gold: 'JWD가 부족해요' }
+const MACHINE_REASONS: Readonly<Record<string, string>> = { queue_full: '빈 칸이 없습니다', no_inputs: '재료가 부족합니다', not_enough_gold: 'JWD가 부족합니다' }
 
 type MachineProps = {
   farm: FarmState
@@ -366,7 +366,7 @@ export function FarmMachinePanel({ farm, facility, now, gold, busy, onRun }: Mac
       <button type="button" className="btn btn-primary btn-sm" disabled={busy || takes === 0} onClick={() => onRun(facility, [])}>
         {`다 된 것 꺼내기 (${takes}개)`}
       </button>
-      {full && <p className="fish-shop-note" role="status">빈 칸이 없어요</p>}
+      {full && <p className="fish-shop-note" role="status">빈 칸이 없습니다</p>}
       <ul className="fish-workbench-list" aria-label="품목">
         {recipes.map((r, i) => {
           const def = RECIPES[r]

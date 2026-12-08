@@ -121,7 +121,7 @@ test('renders_messages', async () => {
 test('send_text', async () => {
   postChat.mockResolvedValue({ id: 'n1', createdAt: '2026-11-02T06:00:00.000Z' })
   render(<DailyChat itemId={ITEM} />)
-  await screen.findByText(/아직 대화가 없어요/)
+  await screen.findByText(/아직 대화가 없습니다/)
   fireEvent.change(textbox(), { target: { value: '안녕' } })
   fireEvent.keyDown(textbox(), { key: 'Enter', shiftKey: true })
   expect(postChat).not.toHaveBeenCalled()
@@ -134,7 +134,7 @@ test('send_text', async () => {
 
 test('send_ignores_enter_while_composing', async () => {
   render(<DailyChat itemId={ITEM} />)
-  await screen.findByText(/아직 대화가 없어요/)
+  await screen.findByText(/아직 대화가 없습니다/)
   fireEvent.change(textbox(), { target: { value: '안녕' } })
   fireEvent.keyDown(textbox(), { key: 'Enter', isComposing: true })
   expect(postChat).not.toHaveBeenCalled()
@@ -142,7 +142,7 @@ test('send_ignores_enter_while_composing', async () => {
 
 test('send_ignores_enter_keycode_229', async () => {
   render(<DailyChat itemId={ITEM} />)
-  await screen.findByText(/아직 대화가 없어요/)
+  await screen.findByText(/아직 대화가 없습니다/)
   fireEvent.change(textbox(), { target: { value: '안녕' } })
   fireEvent.keyDown(textbox(), { key: 'Enter', keyCode: 229 })
   expect(postChat).not.toHaveBeenCalled()
@@ -154,7 +154,7 @@ test('coarse_pointer_enter_is_newline', async () => {
   try {
     postChat.mockResolvedValue({ id: 'n1', createdAt: '2026-11-02T06:00:00.000Z' })
     render(<DailyChat itemId={ITEM} />)
-    await screen.findByText(/아직 대화가 없어요/)
+    await screen.findByText(/아직 대화가 없습니다/)
     fireEvent.change(textbox(), { target: { value: '안녕' } })
     const ev = fireEvent.keyDown(textbox(), { key: 'Enter' })
     // 기본 동작(줄바꿈)을 막지 않는다
@@ -170,7 +170,7 @@ test('coarse_pointer_enter_is_newline', async () => {
 
 test('send_button_states', async () => {
   render(<DailyChat itemId={ITEM} />)
-  await screen.findByText(/아직 대화가 없어요/)
+  await screen.findByText(/아직 대화가 없습니다/)
   const send = screen.getByRole('button', { name: '보내기' })
   expect(send).toBeDisabled()
   fireEvent.change(textbox(), { target: { value: '   ' } })
@@ -200,7 +200,7 @@ test('send_image_only', async () => {
   postChat.mockResolvedValue({ id: 'n1', createdAt: '2026-11-02T06:00:00.000Z' })
   signedChatImageUrl.mockResolvedValue('https://signed/mine')
   render(<DailyChat itemId={ITEM} />)
-  await screen.findByText(/아직 대화가 없어요/)
+  await screen.findByText(/아직 대화가 없습니다/)
   const file = pickFile()
   fireEvent.click(screen.getByRole('button', { name: '보내기' }))
   await screen.findByRole('img', { name: 'kane의 사진' })
@@ -215,10 +215,10 @@ test('send_image_only', async () => {
 test('image_unsupported_shows_message', async () => {
   prepareChatImage.mockRejectedValue(new ApiError('image_unsupported', 0))
   render(<DailyChat itemId={ITEM} />)
-  await screen.findByText(/아직 대화가 없어요/)
+  await screen.findByText(/아직 대화가 없습니다/)
   pickFile()
   fireEvent.click(screen.getByRole('button', { name: '보내기' }))
-  expect(await screen.findByText('지원하지 않는 형식이에요')).toBeInTheDocument()
+  expect(await screen.findByText('지원하지 않는 형식입니다')).toBeInTheDocument()
   expect(uploadChatImage).not.toHaveBeenCalled()
   expect(postChat).not.toHaveBeenCalled()
 })
@@ -228,7 +228,7 @@ test('upload_then_post_fails_cleans_up', async () => {
   uploadChatImage.mockResolvedValue('it1/u1/1700000000002.jpg')
   postChat.mockRejectedValueOnce(new ApiError('too_fast', 400))
   render(<DailyChat itemId={ITEM} />)
-  await screen.findByText(/아직 대화가 없어요/)
+  await screen.findByText(/아직 대화가 없습니다/)
   pickFile()
   fireEvent.change(textbox(), { target: { value: '사진과 글' } })
   fireEvent.click(screen.getByRole('button', { name: '보내기' }))
@@ -278,7 +278,7 @@ test('realtime_insert_appends', async () => {
 
 test('dedupe_realtime_and_poll', async () => {
   render(<DailyChat itemId={ITEM} />)
-  await screen.findByText(/아직 대화가 없어요/)
+  await screen.findByText(/아직 대화가 없습니다/)
   act(() => rtCallback!({ eventType: 'INSERT', new: row('n1', { user_id: 'u9' }) }))
   await screen.findByText('실시간 n1')
   listChat.mockResolvedValue([msg('n1', { userId: 'u9', handle: 'salah', body: '실시간 n1', createdAt: '2026-11-02T06:00:00.000Z' })])
@@ -307,7 +307,7 @@ test('poll_when_realtime_fails', async () => {
   channelThrows = true
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   render(<DailyChat itemId={ITEM} />)
-  await screen.findByText(/아직 대화가 없어요/)
+  await screen.findByText(/아직 대화가 없습니다/)
   expect(warn).toHaveBeenCalled()
   listChat.mockResolvedValue([msg('p1', { body: '폴링으로 온 글' })])
   await tick()
@@ -332,7 +332,7 @@ test('poll_is_single_flight', async () => {
 
 test('unmount_cleans_up', async () => {
   const r = render(<DailyChat itemId={ITEM} />)
-  await screen.findByText(/아직 대화가 없어요/)
+  await screen.findByText(/아직 대화가 없습니다/)
   r.unmount()
   expect(removeChannel).toHaveBeenCalledWith(channelMock.mock.results[0].value)
   await tick(20000)
@@ -369,7 +369,7 @@ test('signed_url_retry_once', async () => {
   await vi.waitFor(() => expect(screen.getByRole('img', { name: 'son의 사진' })).toHaveAttribute('src', 'https://signed/new'))
   expect(signedChatImageUrl).toHaveBeenCalledTimes(2)
   fireEvent.error(screen.getByRole('img', { name: 'son의 사진' }))
-  expect(await screen.findByText('사진을 불러오지 못했어요')).toBeInTheDocument()
+  expect(await screen.findByText('사진을 불러오지 못했습니다')).toBeInTheDocument()
   expect(signedChatImageUrl).toHaveBeenCalledTimes(2)
 })
 
@@ -389,7 +389,7 @@ test('signed_url_retry_resets_after_load', async () => {
   fireEvent.error(screen.getByRole('img', { name: 'son의 사진' }))
   await vi.waitFor(() => expect(screen.getByRole('img', { name: 'son의 사진' })).toHaveAttribute('src', 'https://signed/3'))
   expect(signedChatImageUrl).toHaveBeenCalledTimes(3)
-  expect(screen.queryByText('사진을 불러오지 못했어요')).toBeNull()
+  expect(screen.queryByText('사진을 불러오지 못했습니다')).toBeNull()
 })
 
 test('image_opens_large_view', async () => {
@@ -449,7 +449,7 @@ test('no_older_button_when_first_page_short', async () => {
 test('forbidden_shows_message', async () => {
   listChat.mockRejectedValue(new ApiError('forbidden', 403))
   render(<DailyChat itemId={ITEM} />)
-  expect(await screen.findByText('문제를 끝낸 사람만 쓸 수 있어요')).toBeInTheDocument()
+  expect(await screen.findByText('문제를 끝낸 사람만 쓸 수 있습니다')).toBeInTheDocument()
   // 거부되면 폴링을 멈춘다(매번 프로필을 다시 읽게 하지 않도록)
   await tick(15000)
   expect(listChat).toHaveBeenCalledTimes(1)

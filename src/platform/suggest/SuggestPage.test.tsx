@@ -168,7 +168,7 @@ test('올리기 실패는 alert로 보인다', async () => {
   await screen.findByText('힌트를 늘려줘')
   fireEvent.change(screen.getByLabelText('제안 내용'), { target: { value: 'abcde' } })
   fireEvent.click(screen.getByRole('button', { name: '올리기' }))
-  expect((await screen.findByRole('alert')).textContent).toContain('제안은 하루 5개까지 올릴 수 있어요')
+  expect((await screen.findByRole('alert')).textContent).toContain('제안은 하루 5개까지 올릴 수 있습니다')
 })
 
 test('공감을 누르면 수와 pressed가 바뀐다', async () => {
@@ -196,9 +196,9 @@ test('삭제는 canDelete 항목에만 있고 두 번 눌러야 지운다', asyn
 })
 
 test('이유와 PR 링크가 보인다', async () => {
-  listMock.mockResolvedValue([sg({ publicReason: '다음 달에 해요', prUrl: 'https://github.com/x/y/pull/1' })])
+  listMock.mockResolvedValue([sg({ publicReason: '다음 달에 합니다', prUrl: 'https://github.com/x/y/pull/1' })])
   renderPage()
-  expect(await screen.findByText(/다음 달에 해요/)).toBeTruthy()
+  expect(await screen.findByText(/다음 달에 합니다/)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'PR' }).getAttribute('href')).toBe('https://github.com/x/y/pull/1')
 })
 
@@ -217,7 +217,7 @@ test('원 제안 보기는 목록에 있을 때만 나온다', async () => {
 test('빈 목록', async () => {
   listMock.mockResolvedValue([])
   renderPage()
-  expect(await screen.findByText('아직 제안이 없어요')).toBeTruthy()
+  expect(await screen.findByText('아직 제안이 없습니다')).toBeTruthy()
 })
 
 test('목록 읽기 실패는 오류와 다시 시도', async () => {

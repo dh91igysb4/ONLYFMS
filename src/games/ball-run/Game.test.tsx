@@ -369,7 +369,7 @@ describe('ball-run Game', () => {
     vi.mocked(createScene).mockImplementationOnce(() => { throw new Error('no webgl') })
     const onAction = vi.fn()
     await mount(props({ onAction }))
-    expect(screen.getByText('이 기기에서는 3D 화면을 지원하지 않아요')).toBeInTheDocument()
+    expect(screen.getByText('이 기기에서는 3D 화면을 지원하지 않습니다')).toBeInTheDocument()
     expect(screen.queryByText('화면을 눌러 시작')).not.toBeInTheDocument()
     advance(1000)
     expect(onAction).not.toHaveBeenCalled()
@@ -487,9 +487,9 @@ describe('ball-run Game', () => {
   })
 
   test.each([
-    ['hit', '장애물에 부딪혔어요'],
-    ['fall', '떨어졌어요'],
-    ['give_up', '포기했어요'],
+    ['hit', '장애물에 부딪혔습니다'],
+    ['fall', '떨어졌습니다'],
+    ['give_up', '포기했습니다'],
   ] as const)('shows the result overlay when finished (%s)', async (dead, reason) => {
     const state: State = { ...INITIAL, sim: { ...INITIAL.sim, dead } }
     const p = props()

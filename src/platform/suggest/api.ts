@@ -74,15 +74,15 @@ export async function voteSuggestion(id: string, on: boolean): Promise<number> {
 }
 
 const SUGGEST_MESSAGES: Record<string, string> = {
-  forbidden: '권한이 없어요',
-  invalid_target: '없는 게임이에요',
+  forbidden: '권한이 없습니다',
+  invalid_target: '없는 게임입니다',
   invalid_body: '제안은 5~500자로 적어 주세요',
-  too_many: '제안은 하루 5개까지 올릴 수 있어요',
-  not_found: '없는 제안이에요',
-  not_deletable: '검토가 시작된 제안은 지울 수 없어요',
-  not_triaged: '아직 분류되지 않은 제안이에요',
-  not_editable: '지금은 바꿀 수 없어요',
-  invalid_reason: '이유는 200자까지 적을 수 있어요',
+  too_many: '제안은 하루 5개까지 올릴 수 있습니다',
+  not_found: '없는 제안입니다',
+  not_deletable: '검토가 시작된 제안은 지울 수 없습니다',
+  not_triaged: '아직 분류되지 않은 제안입니다',
+  not_editable: '지금은 바꿀 수 없습니다',
+  invalid_reason: '이유는 200자까지 적을 수 있습니다',
 }
 
 export function suggestErrorMessage(code: string): string {

@@ -29,18 +29,18 @@ function sameSim(a: SimState, b: SimState): boolean {
 }
 
 const DEATH_TEXT: Record<'crash' | 'fall' | 'give_up', string> = {
-  crash: '넘어졌어요',
-  fall: '떨어졌어요',
-  give_up: '포기했어요',
+  crash: '넘어졌습니다',
+  fall: '떨어졌습니다',
+  give_up: '포기했습니다',
 }
 
 // 플랫폼이 넘겨주는 오류 코드(logic.apply의 error)를 화면 문구로. 모르는 코드도 원문 대신 한국어로 보여 준다.
 const ERROR_TEXT: Record<string, string> = {
-  invalid_input: '입력을 처리하지 못했어요',
-  finished: '이미 끝난 판이에요',
+  invalid_input: '입력을 처리하지 못했습니다',
+  finished: '이미 끝난 판입니다',
 }
 function errorText(code: string): string {
-  return ERROR_TEXT[code] ?? '문제가 생겼어요. 다시 시도해 주세요'
+  return ERROR_TEXT[code] ?? '문제가 생겼습니다. 다시 시도해 주세요'
 }
 
 // 마우스로 누른 버튼이 초점을 가져가면 그 뒤의 스페이스가 차를 누르지 않고 버튼을 누른다. 마우스 누름의 초점 이동을 막는다.

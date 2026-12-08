@@ -182,7 +182,7 @@ test('board placeholder when the game screen is not ready', async () => {
   boardMissing = true
   renderAt()
   await flush()
-  expect(screen.getByText('준비 중인 게임이에요')).toBeInTheDocument()
+  expect(screen.getByText('준비 중인 게임입니다')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '기권' })).toBeInTheDocument()
 })
 
@@ -235,7 +235,7 @@ test('move: invalid_action shows the Korean message, never the raw logic code', 
   })
   fireEvent.click(screen.getByRole('button', { name: '둔다' }))
   await flush()
-  expect(screen.getByRole('alert').textContent).toBe('할 수 없는 행동이에요')
+  expect(screen.getByRole('alert').textContent).toBe('할 수 없는 행동입니다')
   expect(screen.queryByText(/bad_pick/)).toBeNull()
 })
 
@@ -243,11 +243,11 @@ test('move: invalid_action shows a logic sentence as is', async () => {
   renderAt()
   await flush()
   duelMock.mockImplementationOnce(async () => {
-    throw new ApiError('invalid_action', 400, { error: 'invalid_action', message: '이미 쓴 선수예요' })
+    throw new ApiError('invalid_action', 400, { error: 'invalid_action', message: '이미 쓴 선수입니다' })
   })
   fireEvent.click(screen.getByRole('button', { name: '둔다' }))
   await flush()
-  expect(screen.getByRole('alert').textContent).toBe('이미 쓴 선수예요')
+  expect(screen.getByRole('alert').textContent).toBe('이미 쓴 선수입니다')
 })
 
 test('match_polls_without_realtime', async () => {
@@ -307,7 +307,7 @@ test('match_resign_two_step', async () => {
   fireEvent.click(screen.getByRole('button', { name: '한 번 더 누르면 기권' }))
   await flush()
   expect(calls('resign')).toEqual([[{ action: 'resign', match_id: 'm1' }]])
-  expect(screen.getByText('졌어요')).toBeInTheDocument()
+  expect(screen.getByText('졌습니다')).toBeInTheDocument()
 })
 
 test('match_result', async () => {
@@ -318,7 +318,7 @@ test('match_result', async () => {
   })
   renderAt()
   await flush()
-  expect(screen.getByText('이겼어요')).toBeInTheDocument()
+  expect(screen.getByText('이겼습니다')).toBeInTheDocument()
   expect(screen.getByText('200 : 150')).toBeInTheDocument()
   expect(screen.getByText(/1000 → 1020/)).toBeInTheDocument()
 
@@ -355,7 +355,7 @@ test('match_waiting_invite', async () => {
   fireEvent.click(screen.getByRole('button', { name: '대국 취소' }))
   await flush()
   expect(calls('cancel')).toEqual([[{ action: 'cancel', match_id: 'm1' }]])
-  expect(screen.getByText('무효가 된 대국이에요')).toBeInTheDocument()
+  expect(screen.getByText('무효가 된 대국입니다')).toBeInTheDocument()
 })
 
 test('409 with a view re-renders silently; version_changed shows its message', async () => {
@@ -376,14 +376,14 @@ test('409 with a view re-renders silently; version_changed shows its message', a
   })
   fireEvent.click(screen.getByRole('button', { name: '둔다' }))
   await flush()
-  expect(screen.getByText('규칙이 바뀌어 이 대국은 무효가 됐어요')).toBeInTheDocument()
+  expect(screen.getByText('규칙이 바뀌어 이 대국은 무효가 됐습니다')).toBeInTheDocument()
 })
 
 test('not a participant shows an error with a link to the duel tab', async () => {
   duelMock.mockImplementation(async () => { throw new ApiError('not_player', 403, { error: 'not_player' }) })
   renderAt()
   await flush()
-  expect(screen.getByText('참가한 대국이 아니에요')).toBeInTheDocument()
+  expect(screen.getByText('참가한 대국이 아닙니다')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: '대전 탭으로' })).toHaveAttribute('href', '/duel')
 })
 
@@ -487,7 +487,7 @@ test('match_stake_badge_and_waiting_note', async () => {
   renderAt()
   await flush()
   expect(screen.getByText('판돈 1,000 JWD')).toBeInTheDocument()
-  expect(screen.getByText(/판돈 1,000 JWD를 맡겼어요/)).toBeInTheDocument()
+  expect(screen.getByText(/판돈 1,000 JWD를 맡겼습니다/)).toBeInTheDocument()
 })
 
 test('match_stake_result: win shows +2,000 JWD and refreshes wallet', async () => {
@@ -509,12 +509,12 @@ test('match_stake_result: draw and void refund', async () => {
   current = ended({ winner: null, end_reason: 'normal' })
   const r = renderAt()
   await flush()
-  expect(screen.getByText('판돈을 돌려받았어요')).toBeInTheDocument()
+  expect(screen.getByText('판돈을 돌려받았습니다')).toBeInTheDocument()
   r.unmount()
   current = ended({ status: 'void', winner: null, end_reason: 'void' })
   renderAt()
   await flush()
-  expect(screen.getByText('판돈을 돌려받았어요')).toBeInTheDocument()
+  expect(screen.getByText('판돈을 돌려받았습니다')).toBeInTheDocument()
 })
 
 test('match_stake_rematch_keeps_stake', async () => {
@@ -536,7 +536,7 @@ test('match_stake_result: uses server ledger amounts when present', async () => 
   current = ended({ winner: 1, end_reason: 'normal', stake_settled: { staked: 1000, payout: 0, refund: 1000 } })
   renderAt()
   await flush()
-  expect(screen.getByText('판돈을 돌려받았어요')).toBeInTheDocument()
+  expect(screen.getByText('판돈을 돌려받았습니다')).toBeInTheDocument()
   expect(screen.queryByText('−1,000 JWD')).toBeNull()
 })
 
@@ -592,7 +592,7 @@ test('report() calls duel report and the finished view reaches the component as 
   expect(rtProps!.result).toEqual({ winner: 0, void: false, scores: [4300, 4500] })
   expect(screen.getByText(/실시간 화면 승자 0/)).toBeInTheDocument()
   // 플랫폼 결과 카드(레이팅·판돈·재대결)도 나온다
-  expect(screen.getByText('이겼어요')).toBeInTheDocument()
+  expect(screen.getByText('이겼습니다')).toBeInTheDocument()
   // 대국이 끝나면 연결을 닫는다
   expect(links[0].close).toHaveBeenCalled()
 })
@@ -611,7 +611,7 @@ test('spectators and waiting matches do not open a link', async () => {
   await flush()
   expect(openLinkMock).not.toHaveBeenCalled()
   expect(rtProps).toBeNull()
-  expect(screen.getByText('실시간 대국은 관전할 수 없어요')).toBeInTheDocument()
+  expect(screen.getByText('실시간 대국은 관전할 수 없습니다')).toBeInTheDocument()
   r.unmount()
   rpcMock.mockResolvedValue('abcde12345')
   current = rt({ status: 'waiting', turn_deadline: null })

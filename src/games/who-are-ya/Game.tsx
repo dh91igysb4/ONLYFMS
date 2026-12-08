@@ -248,7 +248,7 @@ export function Game({ publicState, finished, score, reveal, busy, error, onActi
 
           {finished && (
             <div className="wya-result" role="status">
-              <p className={`wya-msg ${s.won ? 'wya-win' : 'wya-lose'}`}>{s.won ? `${n}번 만에 정답` : '정답을 못 맞혔어요'}</p>
+              <p className={`wya-msg ${s.won ? 'wya-win' : 'wya-lose'}`}>{s.won ? `${n}번 만에 정답` : '정답을 못 맞혔습니다'}</p>
               {score !== null && <p className="wya-score">{score}점</p>}
             </div>
           )}

@@ -92,7 +92,7 @@ export function DuelSection({ handle }: { handle: string }) {
         </div>
       )}
       {!error && stats === undefined && <p className="page-note" role="status">불러오는 중…</p>}
-      {!error && stats && stats.length === 0 && <p className="muted">아직 대전 기록이 없어요</p>}
+      {!error && stats && stats.length === 0 && <p className="muted">아직 대전 기록이 없습니다</p>}
       {!error && stats && stats.length > 0 && (
         <>
           {/* 넓은 화면: 왼쪽 레이팅·전적, 오른쪽 최근 대국 */}
@@ -128,7 +128,7 @@ export function DuelSection({ handle }: { handle: string }) {
             </div>
             <section className="fm-panel">
               <h3 className="fm-panel-head">최근 대국</h3>
-              {recent.length === 0 ? <p className="fm-empty">아직 대국이 없어요</p> : (
+              {recent.length === 0 ? <p className="fm-empty">아직 대국이 없습니다</p> : (
                 <ul className="pf-rows" aria-label="최근 대국">
                   {recent.map((r) => (
                     <li key={r.id} className="fm-row">
@@ -156,7 +156,7 @@ export function DuelSection({ handle }: { handle: string }) {
           {h2hError && <p className="form-error" role="alert">{h2hError}</p>}
           {!h2hError && pair && !h2hData && <p className="fm-empty" role="status">불러오는 중…</p>}
           {!h2hError && h2hData && (
-            h2hData.games.length === 0 ? <p className="fm-empty">{a} vs {b} 대국 기록이 없어요</p> : (
+            h2hData.games.length === 0 ? <p className="fm-empty">{a} vs {b} 대국 기록이 없습니다</p> : (
               <>
                 <table className="fm-table">
                   <thead><tr><th scope="col">게임</th><th scope="col">{a} 기준 전적</th></tr></thead>

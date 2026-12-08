@@ -264,7 +264,7 @@ describe('neon-rider Game', () => {
     expect(lastCur().tick).toBe(tick)
     expect(screen.getByText('게임 끝')).toBeInTheDocument()
     expect(screen.getByText('12점')).toBeInTheDocument()
-    expect(screen.getByText('포기했어요')).toBeInTheDocument()
+    expect(screen.getByText('포기했습니다')).toBeInTheDocument()
   })
 
   test('keeps rendering after finish for the death burst, then stops the loop', () => {

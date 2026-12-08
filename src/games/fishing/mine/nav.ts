@@ -7,7 +7,7 @@ import { GEMS, GEM_IDS, MINE_CAST_AREA, type GemId, type Yield } from './data.ts
 import type { MineExit } from './state.ts'
 
 /** 폐광에서 bad_spot(자리가 멀다) 문구. 화면 오류 표의 bad_spot은 가구·꾸미기 문구라 폐광 응답에서만 이 값을 쓴다 */
-export const MINE_BAD_SPOT = '조금 더 가까이 가야 해요'
+export const MINE_BAD_SPOT = '조금 더 가까이 가야 합니다'
 
 /** 곡괭이질을 보낸 뒤와 출구가 나온 응답 뒤 내려가기를 무시하는 시간(ms). 바위를 연타하다 막 나온 사다리로 떨어지지 않게 */
 export const MINE_DOWN_GUARD_MS = 500
@@ -34,18 +34,18 @@ export function hitNote(got: Yield): string | null {
 }
 
 /** 가방이 넘쳐 버렸을 때 알림 뒤에 붙는 안내 */
-const LOST_NOTE = '(가방이 가득 차서 일부를 버렸어요)'
+const LOST_NOTE = '(가방이 가득 차서 일부를 버렸습니다)'
 
 /** 깬 곡괭이질의 알림: hitNote에 가방이 넘쳐 버린 안내를 붙인다. 아무것도 없으면 null */
 export function hitResultNote(r: { got: Yield; lost: boolean }): string | null {
   const base = hitNote(r.got)
   if (!r.lost) return base
-  return base ? `${base} ${LOST_NOTE}` : '가방이 가득 차서 버렸어요'
+  return base ? `${base} ${LOST_NOTE}` : '가방이 가득 차서 버렸습니다'
 }
 
 const MAT_ORDER: readonly (keyof Mats)[] = ['stone', 'iron', 'crystal', 'goldOre', 'wood']
 
-/** 폭탄 결과 알림: "돌 +7 · 철 +3", 비면 "아무것도 없었어요", 가방이 넘쳤으면 뒤에 안내 */
+/** 폭탄 결과 알림: "돌 +7 · 철 +3", 비면 "아무것도 없었습니다", 가방이 넘쳤으면 뒤에 안내 */
 export function bombNote(r: { got: { mats: Partial<Mats>; gems: Partial<Record<GemId, number>> }; lost: boolean }): string {
   const parts: string[] = []
   for (const m of MAT_ORDER) {
@@ -56,13 +56,13 @@ export function bombNote(r: { got: { mats: Partial<Mats>; gems: Partial<Record<G
     const n = r.got.gems[g] ?? 0
     if (n > 0) parts.push(`${GEMS[g].name} +${n}`)
   }
-  const base = parts.length ? parts.join(' · ') : '아무것도 없었어요'
+  const base = parts.length ? parts.join(' · ') : '아무것도 없었습니다'
   return r.lost ? `${base} ${LOST_NOTE}` : base
 }
 
 /** 나온 출구 알림. 구멍은 지금 층(floor)에서 몇 층 떨어지는지(e.to − floor) */
 export function exitNote(e: MineExit, floor: number): string {
-  return e.kind === 'hole' ? `구멍이 나왔어요! ${e.to - floor}층 아래로 떨어져요` : '사다리가 나왔어요'
+  return e.kind === 'hole' ? `구멍이 나왔습니다! ${e.to - floor}층 아래로 떨어집니다` : '사다리가 나왔습니다'
 }
 
 /** 체력 글: "체력 87/300"(소수는 버린다) */

@@ -351,7 +351,7 @@ describe('fishing Game', () => {
     worldMock.mockRejectedValueOnce(new ApiError('network', 0))
     render(<Game gameId="fishing" />)
     await flush()
-    expect(screen.getByText('연결이 불안정해요. 다시 시도해 주세요')).toBeInTheDocument()
+    expect(screen.getByText('연결이 불안정합니다. 다시 시도해 주세요')).toBeInTheDocument()
     route({ load: () => ok(makeView({ gold: 7 })) })
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     await flush()
@@ -433,7 +433,7 @@ describe('fishing Game', () => {
     expect(screen.queryByText('새로운 물고기!')).not.toBeInTheDocument()
   })
 
-  test('전설을 잡으면 알림에 "전설의 물고기!"와 "세이브당 한 마리 · 가방에 잠가 뒀어요"', async () => {
+  test('전설을 잡으면 알림에 "전설의 물고기!"와 "세이브당 한 마리 · 가방에 잠가 뒀습니다"', async () => {
     const view = makeView({ rodTier: 3 })
     await castAndWait(view, 3000)
     const fish = { id: 903, origin: 'normal' as const, species: 'grouper', sizeCm: 100, perfect: false, locked: true as const }
@@ -449,7 +449,7 @@ describe('fishing Game', () => {
     await advance(200 + MIN_FIGHT_MS)
     expect(screen.getByText('전설의 물고기!')).toBeInTheDocument()
     expect(screen.queryByText('새로운 물고기!')).not.toBeInTheDocument()
-    expect(screen.getByText('세이브당 한 마리 · 가방에 잠가 뒀어요')).toBeInTheDocument()
+    expect(screen.getByText('세이브당 한 마리 · 가방에 잠가 뒀습니다')).toBeInTheDocument()
     // 보통 물고기(1.2초)보다 오래, 2.5초 보이고 좁은 화면에서 줄을 바꾼다
     expect(document.querySelector('.fish-toast')).toHaveClass('fish-toast-wrap')
     await advance(2000)
@@ -485,7 +485,7 @@ describe('fishing Game', () => {
     await flush()
     expect(calls('sell')).toEqual([{ game: 'fishing', action: 'act', payload: { type: 'sell' } }])
     expect(screen.getByText('1,600 JWD')).toBeInTheDocument()
-    expect(screen.getByText('1,500 JWD어치를 팔았어요')).toBeInTheDocument()
+    expect(screen.getByText('1,500 JWD어치를 팔았습니다')).toBeInTheDocument()
     expectBagTab('물고기 0/20')
   })
 
@@ -497,9 +497,9 @@ describe('fishing Game', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: '전부 팔기' }))
     await flush()
-    expect(screen.getByText('40,000 JWD어치를 팔았어요 · 활동 한도를 넘어 1,600 JWD만 들어왔어요')).toBeInTheDocument()
+    expect(screen.getByText('40,000 JWD어치를 팔았습니다 · 활동 한도를 넘어 1,600 JWD만 들어왔습니다')).toBeInTheDocument()
     expect(screen.getByText('1,700 JWD')).toBeInTheDocument()
-    expect(screen.queryByText(/벌었어요/)).toBeNull()
+    expect(screen.queryByText(/벌었습니다/)).toBeNull()
   })
 
   test('가방: 물고기 칸을 누르면 lock을 보내고, 응답 뒤 잠금 표시가 바뀐다', async () => {
@@ -551,11 +551,11 @@ describe('fishing Game', () => {
     const { unmount } = await mountAtShop(makeView({ gold: 1000 }))
     const rods = screen.getByRole('list', { name: '낚싯대 목록' })
     expect(within(rods).getByRole('button', { name: '구매' })).toBeDisabled()
-    expect(within(rods).getByText('JWD가 부족해요')).toBeInTheDocument()
-    expect(within(rods).getAllByText('이전 단계를 먼저 사야 해요')).toHaveLength(4)
+    expect(within(rods).getByText('JWD가 부족합니다')).toBeInTheDocument()
+    expect(within(rods).getAllByText('이전 단계를 먼저 사야 합니다')).toHaveLength(4)
     // 5단계(백골)는 난파선 앞바다를 연다, 6단계(용왕)는 고급 장비: 신화 말고는 없어도 모든 물고기를 낚는다
-    expect(within(rods).getAllByText('난파선 앞바다(원양 어선)를 열 수 있어요')).toHaveLength(1)
-    expect(within(rods).getAllByText('고급 장비 · 신화 말고는 없어도 모든 물고기를 낚아요')).toHaveLength(1)
+    expect(within(rods).getAllByText('난파선 앞바다(원양 어선)를 열 수 있습니다')).toHaveLength(1)
+    expect(within(rods).getAllByText('고급 장비 · 신화 말고는 없어도 모든 물고기를 낚습니다')).toHaveLength(1)
     unmount()
 
     const rich = makeView({ gold: 2000 })
@@ -575,12 +575,12 @@ describe('fishing Game', () => {
     route({ buyRod: () => Promise.reject(new ApiError('not_enough_gold', 400)), load: () => ok(rich) })
     fireEvent.click(screen.getByRole('button', { name: '구매' }))
     await flush()
-    expect(screen.getByRole('alert')).toHaveTextContent('JWD가 부족해요')
+    expect(screen.getByRole('alert')).toHaveTextContent('JWD가 부족합니다')
   })
 
   test('shop shows the top-tier message when the best rod is owned', async () => {
     await mountAtShop(makeView({ rodTier: 6 }))
-    expect(screen.getByText('최고 단계예요')).toBeInTheDocument()
+    expect(screen.getByText('최고 단계입니다')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '구매' })).not.toBeInTheDocument()
   })
 
@@ -656,7 +656,7 @@ describe('fishing Game', () => {
     expect(dex.querySelectorAll('.fish-dex-item-legend')[0]).toHaveTextContent('???')
   })
 
-  test('도감 전설: 잡았든 아니든 테두리, 안 잡으면 "세이브당 한 마리", 잡으면 "세이브당 한 마리 · 잡았어요"', async () => {
+  test('도감 전설: 잡았든 아니든 테두리, 안 잡으면 "세이브당 한 마리", 잡으면 "세이브당 한 마리 · 잡았습니다"', async () => {
     const { unmount } = await mount(makeView())
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     let dex = screen.getByRole('region', { name: '도감' })
@@ -669,7 +669,7 @@ describe('fishing Game', () => {
     const items = dex.querySelectorAll('.fish-dex-item-legend')
     expect(items).toHaveLength(1)
     expect(items[0]).toHaveTextContent('다금바리')
-    expect(items[0]).toHaveTextContent('세이브당 한 마리 · 잡았어요')
+    expect(items[0]).toHaveTextContent('세이브당 한 마리 · 잡았습니다')
   })
 
   test('가방 전설 칸은 테두리 표시와 이름에 "전설"', async () => {
@@ -1319,14 +1319,14 @@ describe('fishing Game: walking and interaction', () => {
     expect(menu.querySelector('.fish-bag-num')).toBeNull()
     expect(screen.queryByRole('button', { name: '상점' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '가방' }))
-    expect(within(screen.getByRole('region', { name: '가방' })).getByText('마을회관 상점에서 팔 수 있어요')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '가방' })).getByText('마을회관 상점에서 팔 수 있습니다')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: '물고기 0/20' })).toBeInTheDocument()
   })
 
   test('the bag panel has no sell hint when standing at the shop', async () => {
     await mount(makeView(), VENDING)
     fireEvent.click(screen.getByRole('button', { name: '가방' }))
-    expect(screen.queryByText('마을회관 상점에서 팔 수 있어요')).not.toBeInTheDocument()
+    expect(screen.queryByText('마을회관 상점에서 팔 수 있습니다')).not.toBeInTheDocument()
   })
 
   test('터치에서는 시계를 안내 줄 아래(hudTopFor)에, 데스크톱은 맨 위(0)에 그린다', async () => {
@@ -1510,7 +1510,7 @@ describe('fishing Game: walking and interaction', () => {
     pointer('up', stick(), 1, 100, 140)
     await advance(200)
     expect(calls('cast')).toHaveLength(0)
-    expect(screen.getByText('떼면 던져요')).toBeInTheDocument()
+    expect(screen.getByText('떼면 던집니다')).toBeInTheDocument()
     pointer('up', actionButton(), 2)
     await flush()
     const sent = calls('cast') as unknown as { payload: { power: number; spot: string } }[]
@@ -1544,7 +1544,7 @@ describe('fishing Game: walking and interaction', () => {
       const p = pending()
       route({ cast: () => ok({ ...view, pending: p }, p) })
       pointer('down', actionButton(), 3)
-      expect(screen.getByText('떼면 던져요')).toBeInTheDocument()
+      expect(screen.getByText('떼면 던집니다')).toBeInTheDocument()
       await advance(200)
       pointer('up', actionButton(), 3)
       await flush()
@@ -1579,10 +1579,10 @@ describe('fishing Game: walking and interaction', () => {
     route({ cast: () => ok({ ...view, pending: p }, p) })
     press()
     await advance(300)
-    expect(screen.getByText('떼면 던져요')).toBeInTheDocument()
+    expect(screen.getByText('떼면 던집니다')).toBeInTheDocument()
     act(() => { window.dispatchEvent(new Event('blur')) })
     await advance(50)
-    expect(screen.queryByText('떼면 던져요')).not.toBeInTheDocument()
+    expect(screen.queryByText('떼면 던집니다')).not.toBeInTheDocument()
     expect(vi.mocked(drawWorld).mock.calls.at(-1)?.[1].phase).toBe('idle')
     release()
     await flush()
@@ -1594,10 +1594,10 @@ describe('fishing Game: walking and interaction', () => {
     route({ cast: () => ok({ ...view, pending: p }, p) })
     pointer('down', actionButton(), 2)
     await advance(300)
-    expect(screen.getByText('떼면 던져요')).toBeInTheDocument()
+    expect(screen.getByText('떼면 던집니다')).toBeInTheDocument()
     act(() => { window.dispatchEvent(new Event('blur')) })
     await flush()
-    expect(screen.queryByText('떼면 던져요')).not.toBeInTheDocument()
+    expect(screen.queryByText('떼면 던집니다')).not.toBeInTheDocument()
     expect(actionButton()).not.toHaveClass('fish-action-on')
     pointer('up', actionButton(), 2)
     await flush()
@@ -1818,20 +1818,20 @@ describe('fishing Game: walking and interaction', () => {
     expect(within(screen.getByRole('list', { name: '신발 목록' })).getByRole('button', { name: '운동화 구매' })).toBeDisabled()
     unmount()
     await mountAtShop(makeView({ gold: 0, shoesTier: 4 }))
-    expect(screen.getByText('신발은 최고 단계예요')).toBeInTheDocument()
+    expect(screen.getByText('신발은 최고 단계입니다')).toBeInTheDocument()
   })
 
   test('shop: a bag upgrade is disabled one gold short, and the top bag says so', async () => {
     const { unmount } = await mountAtShop(makeView({ gold: 799 }))
     const bags = screen.getByRole('list', { name: '가방 목록' })
     expect(within(bags).getByRole('button', { name: '30칸 가방 구매' })).toBeDisabled()
-    expect(within(bags).getByText('JWD가 부족해요')).toBeInTheDocument()
+    expect(within(bags).getByText('JWD가 부족합니다')).toBeInTheDocument()
     unmount()
 
     await mountAtShop(makeView({ gold: 99999, bagTier: 5, rodTier: 1 }))
     const top = screen.getByRole('list', { name: '가방 목록' })
     expect(within(top).queryByRole('button')).not.toBeInTheDocument()
-    expect(screen.getByText('최고 단계예요')).toBeInTheDocument()
+    expect(screen.getByText('최고 단계입니다')).toBeInTheDocument()
     expectBagTab('물고기 0/60')
   })
 
@@ -2193,14 +2193,14 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     expect(within(panel).getByText('5,000 JWD')).toBeInTheDocument()
     expect(within(panel).getByText('보유 4,999 JWD')).toBeInTheDocument()
     expect(within(panel).getByRole('button', { name: '열기' })).toBeDisabled()
-    expect(within(panel).getByText('JWD가 모자라요')).toBeInTheDocument()
+    expect(within(panel).getByText('JWD가 모자랍니다')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '산 호수' })).toBeInTheDocument()
     unmount()
 
     await mount(makeView({ gold: 5000, areas: BASE }), AT_BRIDGE)
     await interact()
     expect(within(unlockPanel()).getByRole('button', { name: '열기' })).toBeEnabled()
-    expect(within(unlockPanel()).queryByText('JWD가 모자라요')).not.toBeInTheDocument()
+    expect(within(unlockPanel()).queryByText('JWD가 모자랍니다')).not.toBeInTheDocument()
   })
 
   test('터치: 잠긴 다리 앞 행동 버튼은 살펴보기, 선착장 앞은 배 타기', async () => {
@@ -2229,7 +2229,7 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     await flush()
     expect(calls('unlockArea')).toEqual([{ game: 'fishing', action: 'act', payload: { type: 'unlockArea', area: 'lake', price: 5000 } }])
     expect(screen.queryByRole('region', { name: '지역 열기' })).not.toBeInTheDocument()
-    expect(screen.getByText('산 호수 가는 다리를 고쳤어요')).toBeInTheDocument()
+    expect(screen.getByText('산 호수 가는 다리를 고쳤습니다')).toBeInTheDocument()
     expect(screen.getByText('1,000 JWD')).toBeInTheDocument()
     key('ArrowUp', true)
     await advance(1200)
@@ -2262,7 +2262,7 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     fireEvent.click(within(unlockPanel()).getByRole('button', { name: '열기' }))
     await flush()
     expect(unlockPanel()).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('JWD가 부족해요')
+    expect(screen.getByRole('alert')).toHaveTextContent('JWD가 부족합니다')
   })
 
   test('already_open(다른 기기에서 이미 엶) → 창이 닫히고 알림, view를 다시 불러와 다리를 지나갈 수 있다', async () => {
@@ -2278,7 +2278,7 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     await flush()
     await flush()
     expect(screen.queryByRole('region', { name: '지역 열기' })).not.toBeInTheDocument()
-    expect(screen.getByText('이미 열려 있어요')).toBeInTheDocument()
+    expect(screen.getByText('이미 열려 있습니다')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(calls('load')).toHaveLength(loadsBefore + 1)
     expect(screen.getByText('1,000 JWD')).toBeInTheDocument()
@@ -2297,8 +2297,8 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     fireEvent.click(within(unlockPanel()).getByRole('button', { name: '열기' }))
     await flush()
     expect(unlockPanel()).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('낚시를 마친 뒤에 열 수 있어요')
-    expect(screen.getByRole('alert')).not.toHaveTextContent('낚시 중에는 바꿀 수 없어요')
+    expect(screen.getByRole('alert')).toHaveTextContent('낚시를 마친 뒤에 열 수 있습니다')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('낚시 중에는 바꿀 수 없습니다')
   })
 
   test('강 북쪽 출구 칸에 서도 산 호수가 닫혀 있으면 넘어가지 않는다(서버 상태에서 lake가 빠진 경우)', async () => {
@@ -2343,7 +2343,7 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     route({ unlockArea: () => ok({ ...view, gold: 5000, areas: [...BASE, 'cave'] }) })
     fireEvent.click(within(unlockPanel()).getByRole('button', { name: '열기' }))
     await flush()
-    expect(screen.getByText('동굴 입구를 치웠어요')).toBeInTheDocument()
+    expect(screen.getByText('동굴 입구를 치웠습니다')).toBeInTheDocument()
     key('ArrowUp', true)
     await advance(300)
     key('ArrowUp', false)
@@ -2366,7 +2366,7 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     fireEvent.click(within(unlockPanel()).getByRole('button', { name: '열기' }))
     await flush()
     expect(calls('unlockArea')).toEqual([{ game: 'fishing', action: 'act', payload: { type: 'unlockArea', area: 'tideflat', price: 30000 } }])
-    expect(screen.getByText('통나무 더미를 치웠어요 — 서쪽 갯벌로 갈 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('통나무 더미를 치웠습니다 — 서쪽 갯벌로 갈 수 있습니다')).toBeInTheDocument()
     key('ArrowLeft', true)
     await advance(600)
     key('ArrowLeft', false)
@@ -2389,7 +2389,7 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     route({ unlockArea: () => ok({ ...view, gold: 0, areas: [...BASE, 'swamp'] }) })
     fireEvent.click(within(unlockPanel()).getByRole('button', { name: '열기' }))
     await flush()
-    expect(screen.getByText('덩굴을 걷어 냈어요 — 서쪽 늪지로 갈 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('덩굴을 걷어 냈습니다 — 서쪽 늪지로 갈 수 있습니다')).toBeInTheDocument()
   })
 
   test('산 호수 북동쪽 눈더미 → 등산 장비 · 264,000 G(v15); 열면 알림, 위로 걸어 나가면 산정 호수 맵', async () => {
@@ -2405,7 +2405,7 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     fireEvent.click(within(unlockPanel()).getByRole('button', { name: '열기' }))
     await flush()
     expect(calls('unlockArea')).toEqual([{ game: 'fishing', action: 'act', payload: { type: 'unlockArea', area: 'summit', price: 264000 } }])
-    expect(screen.getByText('눈더미를 치웠어요 — 북쪽 산정 호수로 갈 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('눈더미를 치웠습니다 — 북쪽 산정 호수로 갈 수 있습니다')).toBeInTheDocument()
     key('ArrowUp', true)
     await advance(700)
     key('ArrowUp', false)
@@ -2421,18 +2421,18 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     expect(screen.getByRole('heading', { name: '난파선 앞바다' })).toBeInTheDocument()
     expect(within(unlockPanel()).getByText('원양 어선')).toBeInTheDocument()
     expect(within(unlockPanel()).getByText('330,000 JWD')).toBeInTheDocument()
-    expect(within(unlockPanel()).getByText('백골 낚싯대 이상이 있어야 나갈 수 있어요')).toBeInTheDocument()
+    expect(within(unlockPanel()).getByText('백골 낚싯대 이상이 있어야 나갈 수 있습니다')).toBeInTheDocument()
     expect(within(unlockPanel()).getByRole('button', { name: '열기' })).toBeDisabled()
     unmount()
     const view = makeView({ gold: 330000, rodTier: 5, areas: [...BASE, 'island'] })
     await mount(view, at)
     await interact()
-    expect(within(unlockPanel()).getByText('백골 낚싯대 이상이 있어야 나갈 수 있어요')).toBeInTheDocument()
+    expect(within(unlockPanel()).getByText('백골 낚싯대 이상이 있어야 나갈 수 있습니다')).toBeInTheDocument()
     route({ unlockArea: () => ok({ ...view, gold: 0, areas: [...BASE, 'island', 'wreck'] }) })
     fireEvent.click(within(unlockPanel()).getByRole('button', { name: '열기' }))
     await flush()
     expect(calls('unlockArea')[0]).toMatchObject({ payload: { type: 'unlockArea', area: 'wreck', price: 330000 } })
-    expect(screen.getByText('원양 어선을 샀어요 — 섬 남쪽 선착장에서 난파선 앞바다로 갈 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('원양 어선을 샀습니다 — 섬 남쪽 선착장에서 난파선 앞바다로 갈 수 있습니다')).toBeInTheDocument()
     await interact()
     await advance(400)
     expect(lastScene().map.id).toBe('wreck')
@@ -2445,7 +2445,7 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     route({ unlockArea: () => Promise.reject(new ApiError('need_rod', 400)) })
     fireEvent.click(within(unlockPanel()).getByRole('button', { name: '열기' }))
     await flush()
-    expect(screen.getByText('백골 낚싯대 이상이 있어야 해요')).toBeInTheDocument()
+    expect(screen.getByText('백골 낚싯대 이상이 있어야 합니다')).toBeInTheDocument()
   })
 
   test('마을 선착장, 섬 잠김 → 배 구매 창(배 · 50,000 JWD); 사면 알림, 다시 행동하면 배를 탄다', async () => {
@@ -2463,7 +2463,7 @@ describe('fishing Game: 지역 해금·배 타기', () => {
     fireEvent.click(within(unlockPanel()).getByRole('button', { name: '열기' }))
     await flush()
     expect(calls('unlockArea')[0]).toMatchObject({ payload: { type: 'unlockArea', area: 'island', price: 50000 } })
-    expect(screen.getByText('배를 샀어요 — 선착장에서 섬으로 갈 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('배를 샀습니다 — 선착장에서 섬으로 갈 수 있습니다')).toBeInTheDocument()
     await interact()
     fireEvent.click(within(boatPanel()).getByRole('button', { name: '섬' }))
     await advance(400)
@@ -2572,10 +2572,10 @@ describe('찌 상점·장비', () => {
     route({ buyTackle: () => ok({ ...view, gold: 200, tackles: ['trap', 'cork'] }) })
     const list = screen.getByRole('list', { name: '찌 목록' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(5)
-    expect(within(list).getByText('희귀·전설·신화 물고기가 더 잘 나와요')).toBeInTheDocument()
-    expect(within(list).getByText('보유 중 · 가방에서 낄 수 있어요')).toBeInTheDocument()
+    expect(within(list).getByText('희귀·전설·신화 물고기가 더 잘 나옵니다')).toBeInTheDocument()
+    expect(within(list).getByText('보유 중 · 가방에서 낄 수 있습니다')).toBeInTheDocument()
     expect(within(list).getByRole('button', { name: '가시 바늘 사기' })).toBeDisabled()
-    expect(screen.queryByText('카본 낚싯대부터 낄 수 있어요')).not.toBeInTheDocument()
+    expect(screen.queryByText('카본 낚싯대부터 낄 수 있습니다')).not.toBeInTheDocument()
     fireEvent.click(within(list).getByRole('button', { name: '코르크 찌 사기' }))
     await flush()
     expect(calls('buyTackle')).toEqual([{ game: 'fishing', action: 'act', payload: { type: 'buyTackle', id: 'cork' } }])
@@ -2584,14 +2584,14 @@ describe('찌 상점·장비', () => {
 
   test('상점: 낚싯대 단계 2면 카본 낚싯대부터 낄 수 있다는 안내', async () => {
     await mountAtShop(makeView({ rodTier: 2 }))
-    expect(screen.getByText('사 둘 수 있고, 카본 낚싯대부터 낄 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('사 둘 수 있고, 카본 낚싯대부터 낄 수 있습니다')).toBeInTheDocument()
   })
 
   test('상점: 낀 찌는 "장착 중", 안 낀 보유 찌는 가방 안내', async () => {
     await mountAtShop(makeView({ rodTier: 3, tackles: ['trap', 'cork'], equipped: ['trap'] }))
     const list = screen.getByRole('list', { name: '찌 목록' })
     expect(within(list).getByText('장착 중')).toBeInTheDocument()
-    expect(within(list).getAllByText('보유 중 · 가방에서 낄 수 있어요')).toHaveLength(1)
+    expect(within(list).getAllByText('보유 중 · 가방에서 낄 수 있습니다')).toHaveLength(1)
   })
 
   test('찌 필드 없는 옛 응답에도 상점과 가방이 그려진다', async () => {
@@ -2650,7 +2650,7 @@ describe('찌 상점·장비', () => {
     fireEvent.click(screen.getByRole('tab', { name: '도구·장비' }))
     expect(screen.getByRole('group', { name: '장비' })).toBeInTheDocument()
     expect(container.querySelector('.fish-bag')).toBeNull()
-    expect(screen.getByText('카본 낚싯대부터 낄 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('카본 낚싯대부터 낄 수 있습니다')).toBeInTheDocument()
     cleanup()
     render(<BagPanel view={makeView({ rodTier: 3 })} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} tab="tools" />)
     expect(screen.getByRole('group', { name: '장비' })).toBeInTheDocument()
@@ -2689,7 +2689,7 @@ describe('찌 상점·장비', () => {
   test('낚시 중이면 장비 구역이 비활성이고 문구가 보인다', () => {
     const view = makeView({ rodTier: 3, tackles: ['cork'], pending: pending() })
     render(<BagPanel view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} tab="tools" />)
-    expect(screen.getByText('낚시 중에는 바꿀 수 없어요')).toBeInTheDocument()
+    expect(screen.getByText('낚시 중에는 바꿀 수 없습니다')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '코르크 찌' })).toBeDisabled()
   })
 
@@ -2746,8 +2746,8 @@ describe('도전과제·순간이동기', () => {
     expect(items[2]).toHaveTextContent('0/3')
     expect(within(panel).getByText('깬 과제 1/10')).toBeInTheDocument()
     // 도전과제는 투자액에 들어가 밸리 진행(활동 한도·진행 배율)에 반영된다
-    expect(items[0]).toHaveTextContent('밸리 진행에 반영돼요')
-    expect(items[9]).toHaveTextContent('밸리 진행에 반영돼요')
+    expect(items[0]).toHaveTextContent('밸리 진행에 반영됩니다')
+    expect(items[9]).toHaveTextContent('밸리 진행에 반영됩니다')
     expect(within(panel).queryByText(/지금 미니게임 JWD/)).toBeNull()
   })
 
@@ -2768,10 +2768,10 @@ describe('도전과제·순간이동기', () => {
     vi.mocked(barResult).mockImplementation(() => 'caught')
     await advance(MIN_FIGHT_MS + 300)
     expect(calls('resolve')).toHaveLength(1)
-    expect(screen.getByText('도전과제 완료! 부두의 명수 — 바닷가 마을 순간이동기가 켜졌어요')).toBeInTheDocument()
+    expect(screen.getByText('도전과제 완료! 부두의 명수 — 바닷가 마을 순간이동기가 켜졌습니다')).toBeInTheDocument()
   })
 
-  test('꺼진 마을 이동기 앞: 안내 살펴보기, 행동 → 창(아직 꺼져 있어요, 과제와 진행), 이동 버튼 없음; 장면 teleporterOn false', async () => {
+  test('꺼진 마을 이동기 앞: 안내 살펴보기, 행동 → 창(아직 꺼져 있습니다, 과제와 진행), 이동 버튼 없음; 장면 teleporterOn false', async () => {
     await mount(makeView({ challenges: { 'pier-perfect': { progress: 2, done: false } } }), AT_VILLAGE_TP)
     await advance(50)
     expect(lastScene().teleporterOn).toBe(false)
@@ -2779,7 +2779,7 @@ describe('도전과제·순간이동기', () => {
     await interact()
     const panel = tpPanel()
     expect(screen.getByRole('heading', { name: '바닷가 마을 순간이동기' })).toBeInTheDocument()
-    expect(within(panel).getByText('아직 꺼져 있어요')).toBeInTheDocument()
+    expect(within(panel).getByText('아직 꺼져 있습니다')).toBeInTheDocument()
     expect(within(panel).getByText('부두의 명수')).toBeInTheDocument()
     expect(within(panel).getByText('2/3')).toBeInTheDocument()
     expect(within(panel).queryByRole('button', { name: /이동/ })).not.toBeInTheDocument()
@@ -2830,7 +2830,7 @@ describe('도전과제·순간이동기', () => {
     await advance(50)
     await interact()
     expect(within(tpPanel()).getByRole('button', { name: '마을 강 이동' })).toBeDisabled()
-    expect(within(tpPanel()).getByText('JWD가 모자라요')).toBeInTheDocument()
+    expect(within(tpPanel()).getByText('JWD가 모자랍니다')).toBeInTheDocument()
     unmount()
 
     await mount(makeView({ gold: 9999, areas: BASE, challenges: { 'pier-perfect': DONE, 'river-rain': DONE } }), AT_VILLAGE_TP)
@@ -2840,7 +2840,7 @@ describe('도전과제·순간이동기', () => {
     fireEvent.click(within(tpPanel()).getByRole('button', { name: '마을 강 이동' }))
     await flush()
     expect(tpPanel()).toBeInTheDocument()
-    expect(screen.getByText('낚시를 마친 뒤에 이동할 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('낚시를 마친 뒤에 이동할 수 있습니다')).toBeInTheDocument()
     expect(lastScene().map.id).toBe('village')
   })
 
@@ -2848,7 +2848,7 @@ describe('도전과제·순간이동기', () => {
     await mount(makeView({ challenges: { 'pier-perfect': DONE } }), AT_VILLAGE_TP)
     await advance(50)
     await interact()
-    expect(within(tpPanel()).getByText('다른 지역의 순간이동기를 켜면 오갈 수 있어요')).toBeInTheDocument()
+    expect(within(tpPanel()).getByText('다른 지역의 순간이동기를 켜면 오갈 수 있습니다')).toBeInTheDocument()
   })
 
   test('창이 뜬 지 300ms 안의 클릭(여는 손가락의 유령 클릭)은 이동을 누르지 않는다', async () => {
@@ -3055,7 +3055,7 @@ describe('옷장', () => {
     await flush()
     expect(screen.getByRole('heading', { name: '옷장' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '남색 야구모자 사기' })).toBeDisabled()
-    expect(screen.getByText(/옷은 마을회관 9번 방 옷 가게에서 살 수 있어요/)).toBeInTheDocument()
+    expect(screen.getByText(/옷은 마을회관 9번 방 옷 가게에서 살 수 있습니다/)).toBeInTheDocument()
   })
 })
 
@@ -3337,7 +3337,7 @@ describe('fishing Game: 자랑·이모트·버리기 (설계 2026-11-25-fishing-
     fireEvent.click(within(bagRegion()).getByRole('button', { name: '버리기 확인' }))
     await flush()
     expect(calls('discardMany')).toEqual([{ game: 'fishing', action: 'act', payload: { type: 'discardMany', items: [{ index: 0, id: 918, species: 'mackerel', sizeCm: 40 }], fee, at: 'bag' } }])
-    expect(screen.getByText(`버렸어요 · 환경부담금 ${fee.toLocaleString('ko-KR')} JWD`)).toBeInTheDocument()
+    expect(screen.getByText(`버렸습니다 · 환경부담금 ${fee.toLocaleString('ko-KR')} JWD`)).toBeInTheDocument()
   })
 })
 
@@ -3366,7 +3366,7 @@ describe('여러 마리 버리기 (v21)', () => {
     expect(calls('discardMany')).toEqual([{ game: 'fishing', action: 'act', payload: {
       type: 'discardMany', items: [{ index: 0, id: 1, species: 'mackerel', sizeCm: 40 }, { index: 3, id: 4, species: 'goby', sizeCm: 15 }], fee, at: 'bag',
     } }])
-    expect(screen.getByText(`2마리 버렸어요 · 환경부담금 ${won(fee)}`)).toBeInTheDocument()
+    expect(screen.getByText(`2마리 버렸습니다 · 환경부담금 ${won(fee)}`)).toBeInTheDocument()
   })
   test('잠기지 않은 것 모두 선택(잠긴 것 제외)·선택 해제', async () => {
     await mount(makeView({ gold: 10000, bag }), SAND)
@@ -3415,20 +3415,20 @@ describe('마을회관 냉장고·쓰레기통 (v18)', () => {
     fireEvent.click(within(screen.getByRole('region', { name: '냉장고' })).getByRole('button', { name: /^고등어 50cm 꺼내기/ }))
     await flush()
     await flush()
-    expect(screen.getByText('냉장고가 바뀌었어요. 다시 골라 주세요')).toBeInTheDocument()
+    expect(screen.getByText('냉장고가 바뀌었습니다. 다시 골라 주세요')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: '냉장고' })).getByRole('button', { name: /^고등어 60cm 꺼내기/ })).toBeInTheDocument()
     route({ takeOut: () => Promise.reject(new ApiError('bag_full', 400)), load: () => ok(fresh) })
     fireEvent.click(within(screen.getByRole('region', { name: '냉장고' })).getByRole('button', { name: /^고등어 60cm 꺼내기/ }))
     await flush()
     await flush()
-    expect(screen.getByText('가방이 가득 찼어요')).toBeInTheDocument()
+    expect(screen.getByText('가방이 가득 찼습니다')).toBeInTheDocument()
   })
 
   test('낚시가 걸려 있으면(남은 pending) 냉장고 버튼이 꺼지고 이유를 알린다', async () => {
     stubTouch()
     await mount(makeView({ bag: [mk(30)], pending: pending() }), { area: 'hall', pos: tileCenter(13, 2), facing: 'right' })
     await act1()
-    expect(within(screen.getByRole('region', { name: '냉장고' })).getByText('낚시를 마친 뒤에 쓸 수 있어요')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '냉장고' })).getByText('낚시를 마친 뒤에 쓸 수 있습니다')).toBeInTheDocument()
   })
 
   test('쓰레기통 앞: 행동 쓰레기통 → 버리기 모드, 5% 요금으로 at trash', async () => {
@@ -3497,7 +3497,7 @@ describe('fishing Game: 말풍선 (설계 2026-11-25-fishing-chat)', () => {
     say('둘')
     await advance(50)
     expect(lastTick().show).toBe('c:하나')
-    expect(screen.getByText('잠시 뒤에 다시 말할 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('잠시 뒤에 다시 말할 수 있습니다')).toBeInTheDocument()
     await advance(2100)
     say('셋')
     await advance(50)
@@ -3550,7 +3550,7 @@ describe('마을회관', () => {
     await mount(makeView(), at(11, 10, 'down'))
     expect(actionButton()).toHaveTextContent('살펴보기')
     await act1()
-    expect(screen.getByText('곤의 라면가게 · 준비 중이에요')).toBeInTheDocument()
+    expect(screen.getByText('곤의 라면가게 · 준비 중입니다')).toBeInTheDocument()
   })
 
   test('엘리베이터: 1층에서 2층을 누르면 2층 엘리베이터 앞(37,4), 3·4층은 공사 중; 2층에서는 1층으로', async () => {
@@ -3593,7 +3593,7 @@ describe('마을회관', () => {
     expect(within(panel).getByText('son')).toBeInTheDocument()
     fireEvent.click(within(panel).getByRole('button', { name: '다음' }))
     expect(within(panel).getByText('요트 다이스 · 레이팅')).toBeInTheDocument()
-    expect(within(panel).getByText('아직 기록이 없어요')).toBeInTheDocument()
+    expect(within(panel).getByText('아직 기록이 없습니다')).toBeInTheDocument()
     expect(within(panel).getByRole('button', { name: '다음' })).toBeDisabled()
   })
 
@@ -3612,7 +3612,7 @@ describe('마을회관', () => {
     await mount(makeView(), at(24, 2, 'up'))
     await act1()
     await flush()
-    expect(within(screen.getByRole('region', { name: '명예의 전당' })).getByText('불러오지 못했어요')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '명예의 전당' })).getByText('불러오지 못했습니다')).toBeInTheDocument()
   })
 
   test('회관에 있으면 장면에 액자 목록이 넘어간다', async () => {
@@ -3700,7 +3700,7 @@ describe('내 섬 A단계 (내 섬 설계 §5)', () => {
     fireEvent.click(within(boatPanel()).getByRole('button', { name: '친구 섬' }))
     await flush()
     expect(playersMock).toHaveBeenCalledWith('fishing', 'isle')
-    expect(within(boatPanel()).getByText('아직 섬이 있는 친구가 없어요')).toBeInTheDocument()
+    expect(within(boatPanel()).getByText('아직 섬이 있는 친구가 없습니다')).toBeInTheDocument()
     cleanup()
     playersMock.mockResolvedValue([{ id: FRIEND, handle: 'mj', avatar: null }])
     await openBoat(makeView())
@@ -3717,7 +3717,7 @@ describe('내 섬 A단계 (내 섬 설계 §5)', () => {
     await flush()
     fireEvent.click(within(boatPanel()).getByRole('button', { name: 'mj의 섬' }))
     await flush()
-    expect(within(boatPanel()).getByText('섬에 갈 수 없어요')).toBeInTheDocument()
+    expect(within(boatPanel()).getByText('섬에 갈 수 없습니다')).toBeInTheDocument()
     await advance(400)
     expect(lastScene().map.id).toBe('village')
   })
@@ -3757,7 +3757,7 @@ describe('내 섬 A단계 (내 섬 설계 §5)', () => {
     expect(tileOf(lastScene().player.pos)).toEqual({ tx: 20, ty: 18 })
     expect(screen.queryByText('스페이스로 살펴보기')).not.toBeInTheDocument()
     await interact()
-    expect(screen.queryByText('텐트 안은 아직 들어갈 수 없어요')).not.toBeInTheDocument()
+    expect(screen.queryByText('텐트 안은 아직 들어갈 수 없습니다')).not.toBeInTheDocument()
   })
 
   test('내 섬(아직 안 고름) → 섬 고르기 창 → isleChoose 뒤 내 섬 도착(위치 저장, 방 isle-<내 id>)', async () => {
@@ -3766,7 +3766,7 @@ describe('내 섬 A단계 (내 섬 설계 §5)', () => {
     fireEvent.click(within(boatPanel()).getByRole('button', { name: '내 섬' }))
     await advance(300)
     const panel = isleChoosePanel()
-    expect(within(panel).getByText('고르면 바꿀 수 없어요')).toBeInTheDocument()
+    expect(within(panel).getByText('고르면 바꿀 수 없습니다')).toBeInTheDocument()
     route({ isleChoose: () => ok({ ...view, isle: newIsle('crescent') }) })
     fireEvent.click(within(panel).getByRole('button', { name: '초승달 섬' }))
     await flush()
@@ -3923,7 +3923,7 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     release()
     await flush()
     expect(calls('chop')).toHaveLength(0)
-    expect(screen.getByText('내 섬을 고르면 나무를 벨 수 있어요')).toBeInTheDocument()
+    expect(screen.getByText('내 섬을 고르면 나무를 벨 수 있습니다')).toBeInTheDocument()
   })
 
   test('개간 구역 나무 앞: 살펴보기 → 작업대에서 개간하라는 안내', async () => {
@@ -3939,7 +3939,7 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     pointer('down', actionButton(), 3)
     pointer('up', actionButton(), 3)
     await advance(50)
-    expect(screen.getByText('작업대에서 개간하면 치울 수 있어요. 나무는 숲에서 베고 돌·철은 폐광에서 캐 주세요')).toBeInTheDocument()
+    expect(screen.getByText('작업대에서 개간하면 치울 수 있습니다. 나무는 숲에서 베고 돌·철은 폐광에서 캐 주세요')).toBeInTheDocument()
   })
 
   test('그루터기·폐광 바위 그림이 있다(16×16)', () => {
@@ -3968,7 +3968,7 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     press()
     release()
     await flush()
-    expect(screen.getByText('오늘은 이미 벤 나무예요')).toBeInTheDocument()
+    expect(screen.getByText('오늘은 이미 벤 나무입니다')).toBeInTheDocument()
   })
 
   test('작업대: 재료·도구·개간 탭, 도구 올리기와 개간 요청, 개간하면 넓어진 섬', async () => {
@@ -3994,7 +3994,7 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     expect(screen.queryByRole('region', { name: '작업대' })).not.toBeInTheDocument()
     await advance(400)
     expect(lastScene().map).toBe(isleMap('twin', 1))
-    expect(screen.getByText('개간했어요 (1/8)')).toBeInTheDocument()
+    expect(screen.getByText('개간했습니다 (1/8)')).toBeInTheDocument()
   })
 
   test('옛 서버(v22, isle에 재료 없음)여도 작업대 창이 죽지 않고 새로고침 안내', async () => {
@@ -4002,7 +4002,7 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     await mount(makeView({ isle: { layout: 'twin' } as unknown as View['isle'] }), { area: 'isle', pos: tileCenter(wb.tx, wb.ty), facing: wb.facing })
     await advance(50)
     await interact()
-    expect(screen.getByText('게임이 새 버전으로 바뀌는 중이에요. 잠시 뒤 새로고침해 주세요')).toBeInTheDocument()
+    expect(screen.getByText('게임이 새 버전으로 바뀌는 중입니다. 잠시 뒤 새로고침해 주세요')).toBeInTheDocument()
   })
 
   test('저장 위치가 개간한 칸이면 서버 cleared로 그 맵에서 시작', async () => {
@@ -4115,7 +4115,7 @@ describe('도구 칸: 자동 바꿔 들기·휘두르기·친구 전송 (밸리 
     for (const n of [2, 3, 4]) digit(n)
     await advance(20)
     expect(lastScene().held).toBe('rod')
-    expect(screen.getByRole('button', { name: /곡괭이/ })).toHaveAttribute('title', expect.stringContaining('내 섬을 고르면 생겨요'))
+    expect(screen.getByRole('button', { name: /곡괭이/ })).toHaveAttribute('title', expect.stringContaining('내 섬을 고르면 생깁니다'))
   })
 
   test('입력칸에 초점이 있으면 숫자 키는 도구를 바꾸지 않는다', async () => {
@@ -4292,7 +4292,7 @@ describe('내 섬 C단계: 집 (설계 2026-11-26-my-isle-c §4.5)', () => {
     press()
     release()
     await advance(300)
-    expect(screen.getByText('게임이 새 버전으로 바뀌는 중이에요. 잠시 뒤 새로고침해 주세요')).toBeInTheDocument()
+    expect(screen.getByText('게임이 새 버전으로 바뀌는 중입니다. 잠시 뒤 새로고침해 주세요')).toBeInTheDocument()
   })
 
   test('작업대 집 탭: 다음 단계 짓기, 가구 탭: 만들기', async () => {
@@ -4515,14 +4515,14 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     fireEvent.click(within(panel).getByRole('button', { name: '다 자란 칸 모두 거두기 (1칸)' }))
     await flush()
     expect(calls('farmHarvest')[0]).toMatchObject({ payload: { type: 'farmHarvest', bed: 0 } })
-    expect(screen.getByText('거뒀어요: 무 1')).toBeInTheDocument()
+    expect(screen.getByText('거뒀습니다: 무 1')).toBeInTheDocument()
     fireEvent.click(within(panel).getByRole('button', { name: /^무/ }))
     fireEvent.click(within(panel).getByRole('button', { name: '빈 칸 모두 심기' }))
     await flush()
     expect((calls('farmPlant')[0] as { payload: unknown }).payload).toEqual({ type: 'farmPlant', bed: 0, crop: 'radish' })
   })
 
-  test('창고가 가득(stock_full)이면 "창고가 가득 찼어요"', async () => {
+  test('창고가 가득(stock_full)이면 "창고가 가득 찼습니다"', async () => {
     const now = Date.now()
     const view = farmView({ plots: [{ crop: 'radish', readyAt: now - 1 }, null, null, null, null, null] })
     await mount(view, bedFront(0))
@@ -4531,7 +4531,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     route({ farmHarvest: () => Promise.reject(new ApiError('stock_full', 409)) })
     fireEvent.click(screen.getByRole('button', { name: /다 자란 칸 모두 거두기/ }))
     await flush()
-    expect(screen.getByRole('alert')).toHaveTextContent('창고가 가득 찼어요')
+    expect(screen.getByRole('alert')).toHaveTextContent('창고가 가득 찼습니다')
   })
 
   test('아직 안 간 이랑(bed-1)은 밭 12칸 공사 예정지 창(수확한 날 조건)', async () => {
@@ -4542,7 +4542,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     await interact()
     const panel = screen.getByRole('region', { name: '공사 예정지' })
     expect(screen.getByText('밭 12칸 공사 예정지')).toBeInTheDocument()
-    expect(within(panel).getByRole('status')).toHaveTextContent('수확한 날이 7일 더 필요해요')
+    expect(within(panel).getByRole('status')).toHaveTextContent('수확한 날이 7일 더 필요합니다')
     expect(within(panel).getByRole('button', { name: '짓기 (70,000 JWD)' })).toBeDisabled()
     expect(screen.queryByRole('region', { name: '이랑' })).not.toBeInTheDocument()
   })
@@ -4564,7 +4564,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     fireEvent.click(within(panel).getByRole('button', { name: '짓기 (18,000 JWD)' }))
     await flush()
     expect((calls('farmBuild')[0] as { payload: unknown }).payload).toEqual({ type: 'farmBuild', id: 'stove', seen: 18000 })
-    expect(screen.getByText('조리대를 지었어요')).toBeInTheDocument()
+    expect(screen.getByText('조리대를 지었습니다')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '공사 예정지' })).not.toBeInTheDocument()
   })
 
@@ -4581,14 +4581,14 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     fireEvent.click(within(panel).getByRole('button', { name: '모두 수거하고 먹이 주기' }))
     await flush()
     expect((calls('farmTend')[0] as { payload: unknown }).payload).toEqual({ type: 'farmTend', facility: 'coop' })
-    expect(screen.getByText('거뒀어요: 달걀 1 · 먹이값 160 JWD')).toBeInTheDocument()
+    expect(screen.getByText('거뒀습니다: 달걀 1 · 먹이값 160 JWD')).toBeInTheDocument()
     fireEvent.click(within(panel).getByRole('button', { name: '닭 사기 (2,000 JWD)' }))
     await flush()
     expect((calls('farmBuyAnimal')[0] as { payload: unknown }).payload).toEqual({ type: 'farmBuyAnimal', kind: 'chicken', seen: 2000 })
-    expect(screen.getByText('닭을 들였어요')).toBeInTheDocument()
+    expect(screen.getByText('닭을 들였습니다')).toBeInTheDocument()
   })
 
-  test('우리에 가축이 없다고 서버가 거절하면(no_animals) "가축이 없어요"', async () => {
+  test('우리에 가축이 없다고 서버가 거절하면(no_animals) "가축이 없습니다"', async () => {
     stubTouch()
     const view = farmView({ built: ['stove', 'coop'], animals: [{ id: 1, kind: 'chicken', fedAt: null, cycles: 0, ready: 0 }] })
     await mount(view, siteFront('coop'))
@@ -4597,7 +4597,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     route({ farmTend: () => Promise.reject(new ApiError('no_animals', 409)) })
     fireEvent.click(within(screen.getByRole('region', { name: '우리' })).getByRole('button', { name: '모두 수거하고 먹이 주기' }))
     await flush()
-    expect(screen.getByRole('alert')).toHaveTextContent('가축이 없어요')
+    expect(screen.getByRole('alert')).toHaveTextContent('가축이 없습니다')
   })
 
   test('행동 버튼: 안 지은 자리는 공사, 지은 우리는 우리, 지은 설비는 설비', async () => {
@@ -4624,7 +4624,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     route({ farmBuild: () => ok({ ...view, farm: { ...view.farm!, built: ['stove', 'coop'] } }, null) })
     fireEvent.click(within(screen.getByRole('region', { name: '공사 예정지' })).getByRole('button', { name: /^짓기/ }))
     await flush()
-    expect(screen.getByText('닭장을 지었어요')).toBeInTheDocument()
+    expect(screen.getByText('닭장을 지었습니다')).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '우리' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '공사 예정지' })).not.toBeInTheDocument()
   })
@@ -4647,15 +4647,15 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     fireEvent.click(within(panel).getByRole('button', { name: '다 된 것 꺼내기 (1개)' }))
     await flush()
     expect((calls('farmMachine')[0] as { payload: unknown }).payload).toEqual({ type: 'farmMachine', facility: 'stove' })
-    expect(screen.getByText('꺼냈어요: 무 피클 1')).toBeInTheDocument()
+    expect(screen.getByText('꺼냈습니다: 무 피클 1')).toBeInTheDocument()
     route({ farmMachine: () => ok(view, { got: { pickle: 1 }, fees: 200 }) })
     fireEvent.click(within(panel).getByRole('button', { name: '감자수프 넣기' }))
     await flush()
     expect((calls('farmMachine')[1] as { payload: unknown }).payload).toEqual({ type: 'farmMachine', facility: 'stove', load: ['soup'] })
-    expect(screen.getByText('꺼냈어요: 무 피클 1 · 감자수프 넣었어요 (수수료 200 JWD)')).toBeInTheDocument()
+    expect(screen.getByText('꺼냈습니다: 무 피클 1 · 감자수프 넣었습니다 (수수료 200 JWD)')).toBeInTheDocument()
   })
 
-  test('설비 칸이 가득(queue_full)이면 "빈 칸이 없어요"', async () => {
+  test('설비 칸이 가득(queue_full)이면 "빈 칸이 없습니다"', async () => {
     stubTouch()
     const view = farmView({ built: ['stove'], stock: { potato: 3 } })
     await mount(view, siteFront('stove'))
@@ -4664,7 +4664,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     route({ farmMachine: () => Promise.reject(new ApiError('queue_full', 409)) })
     fireEvent.click(within(screen.getByRole('region', { name: '설비' })).getByRole('button', { name: '감자수프 넣기' }))
     await flush()
-    expect(screen.getByRole('alert')).toHaveTextContent('빈 칸이 없어요')
+    expect(screen.getByRole('alert')).toHaveTextContent('빈 칸이 없습니다')
   })
 
   test('들어올 때 알림에 다 된 요리 n개', async () => {
@@ -4697,7 +4697,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     route({ farmSell: () => Promise.reject(new ApiError('price_mismatch', 409)) })
     fireEvent.click(within(screen.getByRole('region', { name: '상점' })).getByRole('button', { name: /^모두 팔기/ }))
     await flush()
-    expect(screen.getByRole('alert')).toHaveTextContent('금액이 바뀌었어요')
+    expect(screen.getByRole('alert')).toHaveTextContent('금액이 바뀌었습니다')
     expect(walletGate.refresh).toBe(1)
   })
 
@@ -4714,7 +4714,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     fireEvent.click(within(panel).getByRole('button', { name: `모두 팔기 ${seen.toLocaleString('ko-KR')} JWD` }))
     await flush()
     expect((calls('farmSell')[0] as { payload: unknown }).payload).toEqual({ type: 'farmSell', items: { radish: 10, wheat: 2 }, seen })
-    expect(screen.getByText(`${seen.toLocaleString('ko-KR')} JWD를 받았어요`)).toBeInTheDocument()
+    expect(screen.getByText(`${seen.toLocaleString('ko-KR')} JWD를 받았습니다`)).toBeInTheDocument()
   })
 })
 
@@ -4767,7 +4767,7 @@ describe('마을 금고(등대 앞)', () => {
     await openVault()
     expect(lastVault()).toBeUndefined()
     const panel = screen.getByRole('region', { name: '마을 금고' })
-    expect(panel).toHaveTextContent('금고를 불러오지 못했어요')
+    expect(panel).toHaveTextContent('금고를 불러오지 못했습니다')
     const before = vaultGate.loads
     vaultGate.view = VAULT
     fireEvent.click(within(panel).getByRole('button', { name: '다시 시도' }))
@@ -4793,7 +4793,7 @@ describe('마을 금고(등대 앞)', () => {
     await flush()
     await flush()
     expect(asked).toEqual([1000])
-    expect(screen.getByText('1,000 JWD를 기부했어요')).toBeInTheDocument()
+    expect(screen.getByText('1,000 JWD를 기부했습니다')).toBeInTheDocument()
     expect(screen.getByText('234 JWD')).toBeInTheDocument()
     expect(walletGate.refresh).toBe(1)
     expect(vaultGate.loads).toBe(loads + 1)
@@ -4810,7 +4810,7 @@ describe('마을 금고(등대 앞)', () => {
     fireEvent.click(screen.getByRole('button', { name: '기부' }))
     await flush()
     await flush()
-    expect(screen.getByRole('alert')).toHaveTextContent('JWD가 부족해요')
+    expect(screen.getByRole('alert')).toHaveTextContent('JWD가 부족합니다')
     expect(screen.getByText('5,000 JWD')).toBeInTheDocument()
     expect(walletGate.refresh).toBe(0)
   })
@@ -4841,14 +4841,14 @@ describe('마을 금고 — 결과를 모르는 기부 실패', () => {
     release()
     await flush()
     await advance(300)
-    expect(screen.getByText('금고를 불러오는 중이에요')).toBeInTheDocument()
+    expect(screen.getByText('금고를 불러오는 중입니다')).toBeInTheDocument()
     firstLoad(null)
     await flush()
     // 다시 시도: 이번 읽기도 늦게 온다
     fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     const secondLoad = late
     await flush()
-    expect(screen.getByText('금고를 불러오는 중이에요')).toBeInTheDocument()
+    expect(screen.getByText('금고를 불러오는 중입니다')).toBeInTheDocument()
     secondLoad(VAULT)
     await flush()
     // 새 읽기 하나를 띄워 두고(늦게 옴) 기부한다
@@ -4892,7 +4892,7 @@ describe('마을 금고 — 결과를 모르는 기부 실패', () => {
     await flush()
     expect(walletGate.refresh).toBe(1)
     expect(vaultGate.loads).toBe(loads + 1)
-    expect(screen.getByRole('alert')).toHaveTextContent('확인 중이에요. 잔액을 확인해 주세요')
+    expect(screen.getByRole('alert')).toHaveTextContent('확인 중입니다. 잔액을 확인해 주세요')
     expect(screen.queryByText('다시 시도해 주세요')).not.toBeInTheDocument()
     expect(screen.getByText('3,000 JWD')).toBeInTheDocument()
     expect(screen.getByText('금고 1,242,000 JWD')).toBeInTheDocument()

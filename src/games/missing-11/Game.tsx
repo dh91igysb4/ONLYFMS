@@ -242,7 +242,7 @@ function Wordle({ cell, slot, kit, answer, busy, finished, error, onAction, onBa
     return <Row key={i} mask={cell.mask} word={active ? draft : ''} colors={null} label={`시도 ${i + 1}`} active={active} />
   })
 
-  const status = cell.status === 'solved' ? '맞혔어요' : cell.status === 'failed' ? '기회를 다 썼어요' : `${used}/${MAX_TRIES}`
+  const status = cell.status === 'solved' ? '맞혔습니다' : cell.status === 'failed' ? '기회를 다 썼습니다' : `${used}/${MAX_TRIES}`
 
   return (
     <section className="m11-wordle" aria-label={`${cell.shirt}번 선수 맞히기`}>

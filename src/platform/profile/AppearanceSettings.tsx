@@ -103,7 +103,7 @@ export function AppearanceSettings() {
         {/* FM 스킨은 다크 전용: 다크로 보이고 잠근다. 저장된 모드는 그대로라 팔레트로 돌아가면 다시 적용된다 */}
         <Switch name="appearance" options={APPEARANCE_ORDER} labels={APPEARANCE_LABEL} value={skin ? 'dark' : appearance}
           disabled={saving || skin} onChange={(a) => change(palette, a)} />
-        {skin && <p className="muted appearance-note">FM 스킨은 다크 모드만 있어요. 팔레트로 바꾸면 고른 모드로 돌아가요.</p>}
+        {skin && <p className="muted appearance-note">FM 스킨은 다크 모드만 있습니다. 팔레트로 바꾸면 고른 모드로 돌아갑니다.</p>}
       </fieldset>
 
       <fieldset className="field">
@@ -119,7 +119,7 @@ export function AppearanceSettings() {
 
       <fieldset className="field">
         <legend style={{ fontWeight: 700 }}>FM 스킨</legend>
-        <p className="muted appearance-note">색과 함께 머리글·판·표 모양이 바뀌어요. 다크 모드 전용이에요.</p>
+        <p className="muted appearance-note">색과 함께 머리글·판·표 모양이 바뀝니다. 다크 모드 전용입니다.</p>
         <div className="choice-grid">{SKIN_IDS.map((id) => option(id, SKIN_NOTE[id]))}</div>
       </fieldset>
 

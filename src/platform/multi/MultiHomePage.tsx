@@ -47,7 +47,7 @@ function CreateForm({ visible }: { visible: Manifest[] }) {
     }
   }
 
-  if (!manifest) return <p className="muted">아직 열린 멀티 게임이 없어요</p>
+  if (!manifest) return <p className="muted">아직 열린 멀티 게임이 없습니다</p>
   return (
     <form className="fm-panel" onSubmit={submit} noValidate aria-label="방 만들기">
       <h3 className="fm-panel-head">새 방</h3>
@@ -119,7 +119,7 @@ export function MultiHomePage() {
       <section className="fm-panel" aria-label="열린 방">
         <h3 className="fm-panel-head">열린 방</h3>
         {error && <p className="form-error" role="alert">{error}</p>}
-        {list && list.rooms.length === 0 && <p className="fm-empty">열린 공개 방이 없어요</p>}
+        {list && list.rooms.length === 0 && <p className="fm-empty">열린 공개 방이 없습니다</p>}
         {list?.rooms.map((r) => (
           <Link key={r.id} className="fm-row" to={`/multi/${r.id}`}>
             <span className="fm-row-main">

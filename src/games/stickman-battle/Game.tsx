@@ -736,7 +736,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
   let hint = ''
   if (finished) hint = ''
   else if (mode === 'replay') hint = `${names[v.last?.seat ?? (v.turn === 0 ? 1 : 0)]}의 행동을 보는 중`
-  else if (!myTurn) hint = `${names[v.turn]} 차례예요`
+  else if (!myTurn) hint = `${names[v.turn]} 차례입니다`
   else if (mode === 'walk') hint = `${unitName(v, v.turn, actorIdx)} 차례: ◀ ▶로 걷고 점프(오래 누를수록 높이), 다 걸었으면 「이동 끝」`
   else if (mode === 'weapon') hint = '무기를 고르세요'
   else if (mode === 'aim') {
@@ -784,7 +784,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
               <button type="button" className="btn" aria-label="오른쪽으로 걷기" {...hold('r')}>▶</button>
               <button type="button" className="btn btn-primary" onClick={endWalk}>이동 끝</button>
             </div>
-            {walkLeft < 180 && <p className="muted stickman-hint">걸을 시간이 {Math.ceil(walkLeft / 60)}초 남았어요</p>}
+            {walkLeft < 180 && <p className="muted stickman-hint">걸을 시간이 {Math.ceil(walkLeft / 60)}초 남았습니다</p>}
           </>
         )}
         {canAct && (mode === 'weapon' || mode === 'aim') && (
@@ -887,7 +887,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
               <button type="submit" className="btn btn-primary">저장</button>
               <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>취소</button>
             </div>
-            <p className="muted stickman-hint">이름은 {NAME_MAX}글자까지예요. 다음 행동을 보낼 때 상대에게도 보여요.</p>
+            <p className="muted stickman-hint">이름은 {NAME_MAX}글자까지입니다. 다음 행동을 보낼 때 상대에게도 보입니다.</p>
           </form>
         )}
       </div>

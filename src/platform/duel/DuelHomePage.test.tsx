@@ -132,7 +132,7 @@ test('home_create_form: server error is shown', async () => {
   await flush()
   fireEvent.click(screen.getByRole('button', { name: '대국 만들기' }))
   await flush()
-  expect(screen.getByText('기다리는 대국은 3개까지 만들 수 있어요')).toBeInTheDocument()
+  expect(screen.getByText('기다리는 대국은 3개까지 만들 수 있습니다')).toBeInTheDocument()
   expect(screen.getByTestId('where')).toHaveTextContent('/duel')
 })
 
@@ -178,7 +178,7 @@ test('home_lists', async () => {
   await advance(5000)
   expect(rpcMock.mock.calls.filter((c) => c[0] === 'duel_list')).toHaveLength(2)
   expect(calls('tick')).toHaveLength(2)
-  expect(screen.getByText('기다리는 공개 대국이 없어요')).toBeInTheDocument()
+  expect(screen.getByText('기다리는 공개 대국이 없습니다')).toBeInTheDocument()
 })
 
 test('home_lists: lobby join goes to the match', async () => {
@@ -214,7 +214,7 @@ test('home_stake_picker: presets capped by balance, sends stake, refreshes walle
   renderHome()
   await flush()
   expect(screen.getByText(/보유 1,200 JWD/)).toBeInTheDocument()
-  expect(screen.getByText(/이기면 상대 판돈까지 가져가요/)).toBeInTheDocument()
+  expect(screen.getByText(/이기면 상대 판돈까지 가져갑니다/)).toBeInTheDocument()
   const presets = screen.getByRole('group', { name: '판돈 빠른 선택' })
   expect(within(presets).getAllByRole('button').map((b) => b.textContent)).toEqual(['0 JWD', '100 JWD', '500 JWD', '1,000 JWD'])
   fireEvent.click(within(presets).getByRole('button', { name: '500 JWD' }))
@@ -232,14 +232,14 @@ test('home_stake_picker: more than balance is blocked, max 41,000', async () => 
   await flush()
   const input = screen.getByLabelText('판돈')
   fireEvent.change(input, { target: { value: '2000' } })
-  expect(screen.getByText('JWD가 부족해요')).toBeInTheDocument()
+  expect(screen.getByText('JWD가 부족합니다')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '대국 만들기' })).toBeDisabled()
   fireEvent.change(input, { target: { value: '1.5' } })
   expect(screen.getByText('판돈을 다시 적어 주세요')).toBeInTheDocument()
   setWallet({ balance: 100000, today: {} })
   await flush()
   fireEvent.change(input, { target: { value: '50000' } })
-  expect(screen.getByText('판돈은 41,000 JWD까지예요')).toBeInTheDocument()
+  expect(screen.getByText('판돈은 41,000 JWD까지입니다')).toBeInTheDocument()
   fireEvent.change(input, { target: { value: '41000' } })
   expect(screen.getByRole('button', { name: '대국 만들기' })).toBeEnabled()
 })
@@ -286,7 +286,7 @@ test('home_lobby_stake: not enough gold message', async () => {
   await flush()
   fireEvent.click(screen.getByRole('button', { name: '1,000 JWD 걸고 참가' }))
   await flush()
-  expect(screen.getByText('JWD가 부족해요')).toBeInTheDocument()
+  expect(screen.getByText('JWD가 부족합니다')).toBeInTheDocument()
 })
 
 test('종류·공개 범위는 라디오(구분 버튼)로 고르고 create 요청에 rated·visibility로 간다', async () => {

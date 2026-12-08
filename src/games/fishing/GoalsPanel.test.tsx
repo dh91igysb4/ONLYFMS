@@ -43,7 +43,7 @@ describe('과제 창', () => {
   })
   test('오늘 과제가 아직 없거나 어제 것이면 불러오는 중, 리롤을 썼으면 버튼이 없다', () => {
     render(<GoalsPanel view={makeView({ daily: { ...daily, day: '2026-11-27' } })} busy={false} now={NOW} onReroll={() => {}} onTitle={() => {}} />)
-    expect(screen.getByText('오늘의 과제를 불러오는 중이에요')).toBeInTheDocument()
+    expect(screen.getByText('오늘의 과제를 불러오는 중입니다')).toBeInTheDocument()
   })
   test('업적: 점수·분야 탭·진행·숨은 업적은 ???, 칭호는 가진 것만 고른다', () => {
     const onTitle = vi.fn()

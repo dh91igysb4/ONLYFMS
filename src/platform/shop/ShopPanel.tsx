@@ -7,13 +7,13 @@ import { formatGold } from '../wallet/format.ts'
 import { buyItem } from './api.ts'
 
 const MESSAGES: Record<string, string> = {
-  not_enough_gold: 'JWD가 부족해요',
-  price_mismatch: '가격이 바뀌었어요. 페이지를 새로 고쳐 주세요',
-  already_owned: '이미 가진 품목이에요',
+  not_enough_gold: 'JWD가 부족합니다',
+  price_mismatch: '가격이 바뀌었습니다. 페이지를 새로 고쳐 주세요',
+  already_owned: '이미 가진 품목입니다',
 }
 
 export function shopErrorMessage(code: string): string {
-  return MESSAGES[code] ?? '사지 못했어요'
+  return MESSAGES[code] ?? '사지 못했습니다'
 }
 
 type Props = {
@@ -78,7 +78,7 @@ export function ShopPanel({ gameId, manifest, owned, selected, onBought, onSelec
                     : <button className="btn btn-ghost btn-sm" onClick={() => onSelect(it.id)}>고르기</button>
                 ) : confirming === it.id ? (
                   <span className="shop-confirm">
-                    <span>{formatGold(it.price)}로 살까요?</span>
+                    <span>{formatGold(it.price)}로 사시겠습니까?</span>
                     <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void buy(it.id, it.price)}>확인</button>
                     <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => setConfirming(null)}>취소</button>
                   </span>

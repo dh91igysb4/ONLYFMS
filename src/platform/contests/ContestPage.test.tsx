@@ -181,7 +181,7 @@ test('invite_contest_without_code_shows_join_required', async () => {
   dataMock.getContest.mockResolvedValue(null)
   setup({ entries: [] })
   renderAt()
-  expect(await screen.findByText('대회를 찾을 수 없거나, 초대 링크로만 참가할 수 있어요')).toBeInTheDocument()
+  expect(await screen.findByText('대회를 찾을 수 없거나, 초대 링크로만 참가할 수 있습니다')).toBeInTheDocument()
   expect(calls).not.toContain('join_contest')
 })
 
@@ -190,7 +190,7 @@ test('item page shows the same message when nothing is visible', async () => {
   setup({ entries: [] })
   dataMock.getItems.mockResolvedValue([])
   renderAt('/contests/c1/1')
-  expect(await screen.findByText('대회를 찾을 수 없거나, 초대 링크로만 참가할 수 있어요')).toBeInTheDocument()
+  expect(await screen.findByText('대회를 찾을 수 없거나, 초대 링크로만 참가할 수 있습니다')).toBeInTheDocument()
   expect(playMock).not.toHaveBeenCalled()
 })
 
@@ -210,8 +210,8 @@ test('ended ranking failure shows an error with retry', async () => {
     return null
   })
   renderAt()
-  expect(await screen.findByText('순위를 불러오지 못했어요')).toBeInTheDocument()
-  expect(screen.queryByText('아직 기록이 없어요')).toBeNull()
+  expect(await screen.findByText('순위를 불러오지 못했습니다')).toBeInTheDocument()
+  expect(screen.queryByText('아직 기록이 없습니다')).toBeNull()
   fail = false
   fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
   expect(await screen.findByText('kane')).toBeInTheDocument()
@@ -242,7 +242,7 @@ test('cancelled_shows_notice', async () => {
   dataMock.getContest.mockResolvedValue(contest({ cancelled_at: iso(sNow() - MIN) }))
   setup()
   renderAt()
-  expect(await screen.findByText('취소된 대회예요')).toBeInTheDocument()
+  expect(await screen.findByText('취소된 대회입니다')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '참가' })).toBeNull()
 })
 
@@ -262,8 +262,8 @@ test('creator can cancel with two taps and sees the invite link', async () => {
   expect(await screen.findByDisplayValue(`${location.origin}/join/abcde12345`)).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '대회 취소' }))
   expect(rpcMock).not.toHaveBeenCalledWith('cancel_contest', expect.anything())
-  fireEvent.click(screen.getByRole('button', { name: '정말 취소할까요?' }))
-  expect(await screen.findByText('취소된 대회예요')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '정말 취소하시겠습니까?' }))
+  expect(await screen.findByText('취소된 대회입니다')).toBeInTheDocument()
   expect(rpcMock).toHaveBeenCalledWith('cancel_contest', { p_id: 'c1' })
 })
 
@@ -326,9 +326,9 @@ test('ended_daily_settle_shows_pending_text_while_running', async () => {
     return base(name, ...rest)
   })
   renderAt()
-  expect(await screen.findByText('상금을 정산하는 중이에요')).toBeInTheDocument()
+  expect(await screen.findByText('상금을 정산하는 중입니다')).toBeInTheDocument()
   release()
-  await vi.waitFor(() => expect(screen.queryByText('상금을 정산하는 중이에요')).toBeNull())
+  await vi.waitFor(() => expect(screen.queryByText('상금을 정산하는 중입니다')).toBeNull())
   expect(screen.queryByRole('columnheader', { name: '상금' })).toBeNull()
 })
 
@@ -358,7 +358,7 @@ test('ended_daily_already_settled_without_prizes_does_not_show_pending_or_settle
   renderAt()
   expect(await screen.findByText('kane')).toBeInTheDocument()
   await vi.waitFor(() => expect(dataMock.getSettledAt).toHaveBeenCalled())
-  expect(screen.queryByText('상금을 정산하는 중이에요')).toBeNull()
+  expect(screen.queryByText('상금을 정산하는 중입니다')).toBeNull()
   expect(calls).not.toContain('my_wallet')
 })
 
@@ -380,7 +380,7 @@ test('참가비 대회 대기실: 참가비·모인 돈, 확인 뒤 "참가비 N
   expect(await screen.findByText(/모인 돈/)).toHaveTextContent('참가비 1,000 JWD · 모인 돈 2,000 JWD')
   fireEvent.click(screen.getByRole('button', { name: '참가비 1,000 JWD 내고 참가' }))
   // 첫 클릭은 확인 단계
-  expect(screen.getByText(/참가비 1,000 JWD를 내고 참가할까요/)).toBeInTheDocument()
+  expect(screen.getByText(/참가비 1,000 JWD를 내고 참가하시겠습니까/)).toBeInTheDocument()
   expect(calls).not.toContain('join_contest')
   fireEvent.click(screen.getByRole('button', { name: '참가비 1,000 JWD 내고 참가' }))
   await vi.waitFor(() => expect(rpcMock).toHaveBeenCalledWith('join_contest', { p_id: 'c1', p_entry_fee: 1000 }))
@@ -388,13 +388,13 @@ test('참가비 대회 대기실: 참가비·모인 돈, 확인 뒤 "참가비 N
   expect(calls).toContain('my_wallet') // 참가 뒤 잔액 다시 읽기
 })
 
-test('잔액이 참가비보다 적으면 참가 버튼이 막히고 "JWD가 부족해요"', async () => {
+test('잔액이 참가비보다 적으면 참가 버튼이 막히고 "JWD가 부족합니다"', async () => {
   setBalance(500)
   dataMock.getContest.mockResolvedValue(contest({ entry_fee: 1000 }))
   setup({ entries: ['u9'] })
   renderAt()
   expect(await screen.findByRole('button', { name: '참가비 1,000 JWD 내고 참가' })).toBeDisabled()
-  expect(screen.getByText(/JWD가 부족해요/)).toBeInTheDocument()
+  expect(screen.getByText(/JWD가 부족합니다/)).toBeInTheDocument()
 })
 
 test('진행 중인 공개 참가비 대회는 자동 참가하지 않고 버튼을 보인다', async () => {
@@ -434,11 +434,11 @@ test('참가비 0 대회는 지금처럼 "참가" 한 번', async () => {
   expect(screen.queryByText(/참가비/)).toBeNull()
 })
 
-test('취소된 참가비 대회에 참가했으면 "참가비를 돌려받았어요"이고 모인 돈은 보이지 않는다', async () => {
+test('취소된 참가비 대회에 참가했으면 "참가비를 돌려받았습니다"이고 모인 돈은 보이지 않는다', async () => {
   dataMock.getContest.mockResolvedValue(contest({ entry_fee: 1000, cancelled_at: iso(sNow() - MIN) }))
   setup({ entries: ['u1'] })
   renderAt()
-  expect(await screen.findByText('참가비를 돌려받았어요')).toBeInTheDocument()
+  expect(await screen.findByText('참가비를 돌려받았습니다')).toBeInTheDocument()
   expect(document.querySelector('.contest-fee')).toHaveTextContent('참가비 1,000 JWD')
   expect(screen.queryByText(/모인 돈/)).toBeNull()
 })
@@ -452,7 +452,7 @@ test('지갑이 보이기 전에는 참가비를 보이지 않는다', async () 
   expect(screen.queryByText(/참가비/)).toBeNull()
 })
 
-test('정산 전(끝나고 1분 유예)에는 "참가비를 돌려받았어요"를 보이지 않는다', async () => {
+test('정산 전(끝나고 1분 유예)에는 "참가비를 돌려받았습니다"를 보이지 않는다', async () => {
   dataMock.getContest.mockResolvedValue(contest({ entry_fee: 1000, starts_at: iso(sNow() - 120 * MIN), ends_at: iso(sNow() - 30_000) }))
   setupPrizes([[]], null)
   rpcMock.mockImplementation(async (name: string) => {
@@ -466,7 +466,7 @@ test('정산 전(끝나고 1분 유예)에는 "참가비를 돌려받았어요"�
   renderAt()
   await vi.waitFor(() => expect(calls).toContain('my_wallet'))
   await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
-  expect(screen.queryByText(/참가비를 돌려받았어요/)).toBeNull()
+  expect(screen.queryByText(/참가비를 돌려받았습니다/)).toBeNull()
 })
 
 test('문제 화면에서 참가비 대회에 바로 들어오면(fee_mismatch) 대회 페이지로 보낸다', async () => {
@@ -498,7 +498,7 @@ test('끝난 참가비 대회: 모인 돈·상금 열·내 상금, 정산 전이
   expect(calls.filter((c) => c === 'my_wallet')).toHaveLength(1)
 })
 
-test('끝난 참가비 대회에서 순위(행동 1번 이상)에 든 사람이 없으면 "참가비를 돌려받았어요"', async () => {
+test('끝난 참가비 대회에서 순위(행동 1번 이상)에 든 사람이 없으면 "참가비를 돌려받았습니다"', async () => {
   dataMock.getContest.mockResolvedValue(contest({ entry_fee: 1000, starts_at: iso(sNow() - 120 * MIN), ends_at: iso(sNow() - 60 * MIN) }))
   setupPrizes([[]], '2026-11-24T00:00:00Z')
   rpcMock.mockImplementation(async (name: string) => {
@@ -509,5 +509,5 @@ test('끝난 참가비 대회에서 순위(행동 1번 이상)에 든 사람이 
     return null
   })
   renderAt()
-  expect(await screen.findByText('순위에 든 사람이 없어 참가비를 돌려받았어요')).toBeInTheDocument()
+  expect(await screen.findByText('순위에 든 사람이 없어 참가비를 돌려받았습니다')).toBeInTheDocument()
 })

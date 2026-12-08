@@ -112,9 +112,9 @@ export function areaMinRod(area: AreaId): RodTier {
 /** 신화 판정 확률(r0와 비교). 자격 있는 전설이 없을 때만 후보가 된다 */
 export const MYTHIC_CHANCE = 0.02
 export const BUFFS: readonly { id: BuffId; name: string; desc: string }[] = [
-  { id: 'imugi-scale', name: '이무기의 비늘', desc: '입질이 15% 빨라져요' },
-  { id: 'dragon-breath', name: '백룡의 숨결', desc: '낚시 바가 8% 길어져요' },
-  { id: 'dragon-pearl', name: '용왕의 여의주', desc: '물고기를 8% 비싸게 팔아요' },
+  { id: 'imugi-scale', name: '이무기의 비늘', desc: '입질이 15% 빨라집니다' },
+  { id: 'dragon-breath', name: '백룡의 숨결', desc: '낚시 바가 8% 길어집니다' },
+  { id: 'dragon-pearl', name: '용왕의 여의주', desc: '물고기를 8% 비싸게 팝니다' },
 ]
 /** imugiBite: 입질 지연 배율, dragonBar: 바 크기 배율, pearlSell: 판매가 정수 백분율(반올림 오차를 피하려고 정수) */
 export const BUFF_FX = { imugiBite: 0.85, dragonBar: 1.08, pearlSell: 108 } as const
@@ -422,11 +422,11 @@ export const HOOK_GRACE_MS = 1500
 export type TackleId = 'cork' | 'trap' | 'barbed' | 'spinner' | 'curious'
 export type Tackle = { id: TackleId; name: string; price: number; desc: string }
 export const TACKLES: readonly Tackle[] = [
-  { id: 'cork', name: '코르크 찌', price: 1000, desc: '낚시 바가 20% 길어져요' },
-  { id: 'trap', name: '함정 찌', price: 1500, desc: '물고기가 바 밖일 때 진행도가 25% 덜 줄어요' },
-  { id: 'barbed', name: '가시 바늘', price: 2000, desc: '물고기가 바 안에 있으면 바가 물고기 쪽으로 끌려요' },
-  { id: 'spinner', name: '회전 찌', price: 1500, desc: '입질이 30% 빨리 와요' },
-  { id: 'curious', name: '호기심 찌', price: 5000, desc: '희귀·전설·신화 물고기가 더 잘 나와요' },
+  { id: 'cork', name: '코르크 찌', price: 1000, desc: '낚시 바가 20% 길어집니다' },
+  { id: 'trap', name: '함정 찌', price: 1500, desc: '물고기가 바 밖일 때 진행도가 25% 덜 줄어듭니다' },
+  { id: 'barbed', name: '가시 바늘', price: 2000, desc: '물고기가 바 안에 있으면 바가 물고기 쪽으로 끌립니다' },
+  { id: 'spinner', name: '회전 찌', price: 1500, desc: '입질이 30% 빨리 옵니다' },
+  { id: 'curious', name: '호기심 찌', price: 5000, desc: '희귀·전설·신화 물고기가 더 잘 나옵니다' },
 ]
 /** 낚싯대 단계별 찌 칸 수. 1·2단계 0칸, 카본 1칸, 명장·백골 2칸, 용왕 3칸 */
 export function tackleSlots(rodTier: number): number {

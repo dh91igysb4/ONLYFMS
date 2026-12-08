@@ -23,8 +23,8 @@ export function HomeRanks() {
   return (
     <section className="fm-panel" aria-label="오늘 순위">
       <h3 className="fm-panel-head">오늘 순위<Link to="/leaderboard" aria-label="전체 순위">전체 ›</Link></h3>
-      {data === 'fail' && <p className="fm-empty">불러오지 못했어요</p>}
-      {data && data !== 'fail' && rows.length === 0 && <p className="fm-empty">아직 오늘 기록이 없어요</p>}
+      {data === 'fail' && <p className="fm-empty">불러오지 못했습니다</p>}
+      {data && data !== 'fail' && rows.length === 0 && <p className="fm-empty">아직 오늘 기록이 없습니다</p>}
       {rows.length > 0 && (
         <table className="fm-table">
           <thead><tr><th className="num">#</th><th>이름</th><th className="num">점수</th></tr></thead>

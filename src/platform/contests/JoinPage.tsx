@@ -56,13 +56,13 @@ export function JoinPage() {
     const short = balance !== null && balance < confirmFee
     return (
       <div className="stack" role="group" aria-label="참가 확인">
-        <h2 className="page-title">참가비가 있는 대회예요</h2>
+        <h2 className="page-title">참가비가 있는 대회입니다</h2>
         <p>
-          참가비 <strong className="stake-amount">{formatGold(confirmFee)}</strong>를 내고 참가할까요?
+          참가비 <strong className="stake-amount">{formatGold(confirmFee)}</strong>를 내고 참가하시겠습니까?
           {balance !== null && <span className="muted"> · 보유 {formatGold(balance)}</span>}
         </p>
-        <p className="muted">모인 참가비를 1~3등이 6:3:1로 나눠 가져요. 대회가 취소되면 돌려받아요.</p>
-        {(short || confirmError) && <p className="form-error" role="alert">{confirmError ?? 'JWD가 부족해요'}</p>}
+        <p className="muted">모인 참가비를 1~3등이 6:3:1로 나눠 가집니다. 대회가 취소되면 돌려받습니다.</p>
+        {(short || confirmError) && <p className="form-error" role="alert">{confirmError ?? 'JWD가 부족합니다'}</p>}
         <button
           className="btn btn-primary"
           disabled={busy || short}

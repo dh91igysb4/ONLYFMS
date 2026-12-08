@@ -26,7 +26,7 @@ export function ContestItemPage() {
       if (!it) {
         return set({
           kind: 'error',
-          message: items.length === 0 ? '대회를 찾을 수 없거나, 초대 링크로만 참가할 수 있어요' : '없는 문제예요',
+          message: items.length === 0 ? '대회를 찾을 수 없거나, 초대 링크로만 참가할 수 있습니다' : '없는 문제입니다',
         })
       }
       // 참가 기록이 없으면 먼저 참가시킨다(멱등). open이 403 not_joined가 되지 않게 한다.

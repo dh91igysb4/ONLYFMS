@@ -62,13 +62,13 @@ test('조정 성공 → 결과 문구, 목록 다시 읽음', async () => {
   fireEvent.change(screen.getByLabelText('메모'), { target: { value: '보상' } })
   fireEvent.click(screen.getByRole('button', { name: '반영' }))
   await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('admin_gold_adjust', { p_handle: 'kane', p_delta: 100, p_note: '보상' }))
-  expect(await screen.findByText('반영했어요. kane 잔액 600 JWD')).toBeTruthy()
+  expect(await screen.findByText('반영했습니다. kane 잔액 600 JWD')).toBeTruthy()
   expect(rpcMock.mock.calls.filter((c) => c[0] === 'admin_gold_ledger')).toHaveLength(2)
 })
 
 test.each([
-  ['not_found', '없는 아이디예요'],
-  ['not_enough_gold', '잔액보다 많이 뺄 수 없어요'],
+  ['not_found', '없는 아이디입니다'],
+  ['not_enough_gold', '잔액보다 많이 뺄 수 없습니다'],
   ['note_invalid', '메모를 1~100자로 적어 주세요'],
 ])('오류 %s → %s', async (code, text) => {
   rpcMock.mockImplementation(async (name: string) => {

@@ -7,7 +7,7 @@ import { formatGold, formatMan } from './format.ts'
 import { useWallet } from './useWallet.ts'
 import './wallet.css'
 
-export const ALLOWANCE_HELP = '활동 한도는 하루치씩 계속 충전되고 최대 3일치까지 쌓여요. 미니게임은 한도까지, 낚시는 넘은 뒤에도 절반이 들어와요.'
+export const ALLOWANCE_HELP = '활동 한도는 하루치씩 계속 충전되고 최대 3일치까지 쌓입니다. 미니게임은 한도까지, 낚시는 넘은 뒤에도 절반이 들어옵니다.'
 
 export function WalletBadge() {
   const w = useWallet()

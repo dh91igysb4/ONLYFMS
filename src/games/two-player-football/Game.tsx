@@ -252,7 +252,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
 
   let target: string
   if (v.timeMs === null) target = `${v.goals}골 먼저`
-  else if (v.golden) target = '골든골! 다음 골이 이겨요'
+  else if (v.golden) target = '골든골! 다음 골이 이깁니다'
   else if (v.clockStart === null) target = `${Math.round(v.timeMs / 60000)}분 경기`
   else {
     const left = Math.max(0, v.clockStart + v.timeMs - Date.now())
@@ -283,7 +283,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
           />
         ) : (
           <p className="tpf-wait">
-            {finished ? '경기가 끝났어요' : v.phase === 'pick' ? '상대가 팀과 진형을 고르는 중이에요' : '상대가 진형을 다시 배치하는 중이에요'}
+            {finished ? '경기가 끝났습니다' : v.phase === 'pick' ? '상대가 팀과 진형을 고르는 중입니다' : '상대가 진형을 다시 배치하는 중입니다'}
           </p>
         )
       ) : (

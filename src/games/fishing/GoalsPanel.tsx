@@ -52,14 +52,14 @@ export function GoalsPanel({ view, busy, now, donated = 0, onReroll, onTitle }: 
       </div>
       {tab === 'daily' && (
         !daily || daily.day !== today || daily.tasks.length === 0 ? (
-          <p className="muted">오늘의 과제를 불러오는 중이에요</p>
+          <p className="muted">오늘의 과제를 불러오는 중입니다</p>
         ) : (
           <>
             <p className="muted">{`매일 자정(한국 시간)에 새 과제 3개 · 셋 다 하면 보너스 · 이번 주 ${daily.week.days}/${WEEK_NEED}일${daily.week.claimed ? ' (주간 보상 받음)' : ''}`}</p>
             <ul className="fish-rods" aria-label="오늘의 과제">
               {daily.tasks.map((t, i) => <TaskRow key={`${t.id}-${i}`} t={t} canReroll={!daily.rerolled} busy={busy} onReroll={() => onReroll(i)} />)}
             </ul>
-            <p className="muted">{daily.rerolled ? '오늘은 과제를 이미 한 번 바꿨어요' : '끝나지 않은 과제 하나를 하루 한 번 바꿀 수 있어요'}</p>
+            <p className="muted">{daily.rerolled ? '오늘은 과제를 이미 한 번 바꿨습니다' : '끝나지 않은 과제 하나를 하루 한 번 바꿀 수 있습니다'}</p>
           </>
         )
       )}
@@ -69,7 +69,7 @@ export function GoalsPanel({ view, busy, now, donated = 0, onReroll, onTitle }: 
           <label className="fish-goal-title">
             <span>칭호</span>
             <select value={achv.title ?? ''} disabled={busy || titles.length === 0} onChange={(e) => onTitle(e.target.value || null)} aria-label="칭호">
-              <option value="">{titles.length === 0 ? '아직 칭호가 없어요' : '보이지 않기'}</option>
+              <option value="">{titles.length === 0 ? '아직 칭호가 없습니다' : '보이지 않기'}</option>
               {titles.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
             </select>
           </label>
@@ -87,7 +87,7 @@ export function GoalsPanel({ view, busy, now, donated = 0, onReroll, onTitle }: 
                   <li key={d.id} className={`fish-rod${maxed ? ' fish-rod-owned' : ''}`}>
                     <div className="fish-rod-info">
                       <strong>{maxed ? d.name : '???'}</strong>
-                      <span className="muted">{maxed ? `${d.hint} · 칭호 "${d.title}"` : '조건을 채우면 드러나요'}</span>
+                      <span className="muted">{maxed ? `${d.hint} · 칭호 "${d.title}"` : '조건을 채우면 드러납니다'}</span>
                     </div>
                   </li>
                 )

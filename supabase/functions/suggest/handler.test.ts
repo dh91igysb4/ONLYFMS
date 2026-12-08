@@ -47,7 +47,7 @@ const row = async (id: string) => (await sql`select * from public.suggestions wh
 const triageRow = async (id: string) =>
   (await sql`select * from public.suggestion_triage where suggestion_id = ${id}`)[0]
 const ok = (id: string, over: Record<string, unknown> = {}) => ({
-  id, verdict: 'recommend', public_reason: '좋은 제안이에요', summary: '요약', ...over,
+  id, verdict: 'recommend', public_reason: '좋은 제안입니다', summary: '요약', ...over,
 })
 const PR = 'https://github.com/owner/repo/pull/12'
 
@@ -141,14 +141,14 @@ t('triage_applies_and_rejects', async () => {
   const rej = await sug(u)
   const r = await call({ action: 'triage', items: [
     ok(rec, { note: '메모' }),
-    ok(rej, { verdict: 'reject', public_reason: '범위 밖이에요' }),
+    ok(rej, { verdict: 'reject', public_reason: '범위 밖입니다' }),
   ] })
   assert.equal(r.status, 200, JSON.stringify(r.body))
   assert.equal(r.body.applied.length, 2)
   assert.deepEqual(r.body.skipped, [])
   const a = await row(rec)
   assert.equal(a.status, 'open')
-  assert.equal(a.public_reason, '좋은 제안이에요')
+  assert.equal(a.public_reason, '좋은 제안입니다')
   assert.equal((await triageRow(rec)).note, '메모')
   const b = await row(rej)
   assert.equal(b.status, 'rejected')

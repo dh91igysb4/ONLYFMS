@@ -99,7 +99,7 @@ describe('신화의 힘(버프) 화면', () => {
     const group = screen.getByRole('group', { name: '신화의 힘' })
     expect(within(group).getByText('신화의 힘 1/3')).toBeInTheDocument()
     expect(within(group).getByText('용왕의 여의주')).toBeInTheDocument()
-    expect(within(group).getByText('물고기를 8% 비싸게 팔아요')).toBeInTheDocument()
+    expect(within(group).getByText('물고기를 8% 비싸게 팝니다')).toBeInTheDocument()
     expect(within(group).getAllByText('???')).toHaveLength(2)
     expect(group.querySelector('img[src="data:buff-dragon-pearl"]')).not.toBeNull()
     expect(group.innerHTML).not.toContain('이무기의 비늘')

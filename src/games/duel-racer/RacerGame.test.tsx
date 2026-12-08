@@ -188,7 +188,7 @@ test('WebGL failure shows a Korean error with an exit button', async () => {
   h.sceneFail = true
   mount()
   await loaded()
-  expect(screen.getByText('이 브라우저에서는 레이스를 열 수 없어요')).toBeTruthy()
+  expect(screen.getByText('이 브라우저에서는 레이스를 열 수 없습니다')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '나가기' }))
   expect(onExit).toHaveBeenCalled()
 })
@@ -197,7 +197,7 @@ test('Rapier failure shows the same error', async () => {
   h.rapierFail = true
   mount()
   await loaded()
-  expect(screen.getByText('이 브라우저에서는 레이스를 열 수 없어요')).toBeTruthy()
+  expect(screen.getByText('이 브라우저에서는 레이스를 열 수 없습니다')).toBeTruthy()
 })
 
 test('window blur releases held keys', async () => {
@@ -510,11 +510,11 @@ describe('match mode', () => {
     r.unmount()
   })
 
-  test('relay link shows 연결이 느려요', async () => {
+  test('relay link shows 연결이 느립니다', async () => {
     linkStatus = 'relay'
     mountMatch()
     await loaded()
-    expect(screen.getByText('연결이 느려요')).toBeTruthy()
+    expect(screen.getByText('연결이 느립니다')).toBeTruthy()
   })
 
   test('server result lists everybody by time with JWD won; void shows 무효', async () => {
@@ -530,7 +530,7 @@ describe('match mode', () => {
     r2.unmount()
     mountMatch({ void: true, ticks: [null, null], gold: [0, 0] })
     await loaded()
-    expect(screen.getByText('무효가 된 판이에요')).toBeTruthy()
+    expect(screen.getByText('무효가 된 판입니다')).toBeTruthy()
   })
 
   test('done before the server result waits for the result', async () => {
@@ -545,13 +545,13 @@ describe('match mode', () => {
     h.view = matchViewOf({ phase: 'version_mismatch', stale: true })
     const r = mountMatch()
     await loaded()
-    expect(screen.getByText('게임이 새로 바뀌었어요. 새로고침해 주세요')).toBeTruthy()
+    expect(screen.getByText('게임이 새로 바뀌었습니다. 새로고침해 주세요')).toBeTruthy()
     expect(screen.getByRole('button', { name: '새로고침' })).toBeTruthy()
     r.unmount()
     h.view = matchViewOf({ phase: 'version_mismatch', stale: false })
     mountMatch()
     await loaded()
-    expect(screen.getByText('상대 화면이 옛 버전이라 이 대국은 무효가 돼요')).toBeTruthy()
+    expect(screen.getByText('상대 화면이 옛 버전이라 이 대국은 무효가 됩니다')).toBeTruthy()
   })
 
   test('on touch devices the full-screen layer steps aside once the server result is in (최종 리뷰 I6)', async () => {
@@ -661,7 +661,7 @@ test('HUD shows the mini-turbo level while drifting and a notice when off the co
   h.snap = { ...baseSnap(), tick: 120, countdown: null, offCourse: true }
   await frame()
   expect(screen.queryByTestId('racer-turbo')).toBeNull()
-  expect(screen.getByText('코스로 돌아가요')).toBeTruthy()
+  expect(screen.getByText('코스로 돌아갑니다')).toBeTruthy()
 })
 
 test('HUD shows the respawn hold', async () => {
@@ -805,7 +805,7 @@ describe('time attack', () => {
     h.snap = { ...baseSnap(), tick: 8900, countdown: null, finishTicks: 8900, progress: 1 }
     await frame()
     expect(submit).not.toHaveBeenCalled()
-    expect(screen.getByTestId('racer-record').textContent).toBe(`기록은 ${CARS[RANKED_CAR].name}로 달릴 때만 남아요`)
+    expect(screen.getByTestId('racer-record').textContent).toBe(`기록은 ${CARS[RANKED_CAR].name}로 달릴 때만 남습니다`)
   })
 })
 

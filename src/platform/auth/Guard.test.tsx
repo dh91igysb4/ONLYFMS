@@ -98,7 +98,7 @@ test('initial_profile_network_failure_shows_retry_not_welcome', async () => {
     fail ? { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } } : { data: approved, error: null },
   )
   setup('/')
-  expect(await screen.findByText(/불러오지 못했어요/)).toBeInTheDocument()
+  expect(await screen.findByText(/불러오지 못했습니다/)).toBeInTheDocument()
   expect(screen.getByTestId('where')).toHaveTextContent('/')
   expect(screen.queryByLabelText('아이디')).toBeNull()
   fail = false

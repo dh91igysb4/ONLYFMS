@@ -28,9 +28,9 @@ test('세 판(진행 중·예정·종료)과 빈 문구', async () => {
   view()
   const live = await screen.findByRole('region', { name: '진행 중' })
   expect(live.className).toContain('fm-panel')
-  expect(live.textContent).toContain('진행 중인 대회가 없어요')
-  expect(screen.getByRole('region', { name: '예정' }).textContent).toContain('예정된 대회가 없어요')
-  expect(screen.getByRole('region', { name: '종료' }).textContent).toContain('최근 30일 안에 끝난 대회가 없어요')
+  expect(live.textContent).toContain('진행 중인 대회가 없습니다')
+  expect(screen.getByRole('region', { name: '예정' }).textContent).toContain('예정된 대회가 없습니다')
+  expect(screen.getByRole('region', { name: '종료' }).textContent).toContain('최근 30일 안에 끝난 대회가 없습니다')
   expect(screen.getByRole('heading', { name: '대회' }).className).toContain('sr-only')
 })
 

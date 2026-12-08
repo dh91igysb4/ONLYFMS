@@ -58,7 +58,7 @@ export function TimeAttackPage() {
   if (!mod || !Race) {
     return (
       <div className="stack">
-        <p className="muted">없는 게임이에요</p>
+        <p className="muted">없는 게임입니다</p>
         <Link to="/games">게임 목록으로</Link>
       </div>
     )
