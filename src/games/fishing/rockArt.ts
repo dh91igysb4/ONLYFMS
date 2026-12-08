@@ -35,12 +35,20 @@ const grid = (w: number, h: number, c: string): string[][] => Array.from({ lengt
 const wrap = (v: number, n: number) => ((v % n) + n) % n
 
 /**
- * 앞면 무늬: 이어지는 판(128×32) 위에 씨앗 점을 뿌려 가장 가까운 점끼리 묶은 바위 덩이(가로로 넓게).
- * 덩이 경계는 틈(k), 덩이마다 위 가장자리 빛(H·h), 아래 가장자리 그늘(m·d), 왼쪽 가장자리 빛. 몇 덩이는 바탕이 어둡다.
+ * 앞면 무늬: 이어지는 판(128×32) 위에 씨앗 점을 뿌려 가장 가까운 점끼리 묶은 작은 바위 덩이(폭 8~10px, 높이 8px 안팎).
+ * 덩이 경계는 틈(k), 덩이마다 위 1px 빛(H·h), 아래 1px 그늘(m), 왼쪽 1px 빛. 몇 덩이는 바탕이 어둡다.
  */
-function faceTexture(seed: number, cells: number, stretch: number): string[][] {
+function faceTexture(seed: number, cols: number, rowsN: number, stretch: number): string[][] {
   const r = rng(seed)
-  const pts = Array.from({ length: cells }, () => ({ x: r() * TW, y: r() * TH, dark: r() < 0.25 }))
+  // 씨앗은 흔든 격자(줄마다 반 칸 어긋남): 덩이 크기가 고르게 작다
+  const pts: { x: number; y: number; dark: boolean }[] = []
+  const cw = TW / cols
+  const rh = TH / rowsN
+  for (let j = 0; j < rowsN; j++) {
+    for (let i = 0; i < cols; i++) {
+      pts.push({ x: (i + (j % 2) * 0.5 + 0.2 + r() * 0.6) * cw, y: (j + 0.25 + r() * 0.5) * rh, dark: r() < 0.25 })
+    }
+  }
   const owner: number[][] = grid(TW, TH, '').map((row, y) => row.map((_, x) => {
     let best = 0
     let bd = Infinity
@@ -63,21 +71,18 @@ function faceTexture(seed: number, cells: number, stretch: number): string[][] {
       let ch = pts[c].dark ? 'm' : 'r'
       if (!same(1, 0) || !same(0, 1)) ch = 'k'
       else if (!same(0, -1)) ch = same(-2, 0) && !pts[c].dark ? 'H' : 'h'
-      else if (!same(0, -2)) ch = 'h'
-      else if (!same(0, 2)) ch = 'd'
-      else if (!same(0, 3)) ch = 'm'
+      else if (!same(0, 2)) ch = 'm'
       else if (!same(-1, 0)) ch = 'h'
-      else if (!same(2, 0)) ch = 'm'
       g[y][x] = ch
     }
   }
   // 잔 무늬: 바위 속 점과 짧은 금
-  for (let n = 0; n < 100; n++) {
+  for (let n = 0; n < 60; n++) {
     const x = Math.floor(r() * TW)
     const y = Math.floor(r() * TH)
     if (g[y][x] === 'r' || g[y][x] === 'm') g[y][x] = r() < 0.6 ? 'm' : 'h'
   }
-  for (let n = 0; n < 12; n++) {
+  for (let n = 0; n < 4; n++) {
     const x = Math.floor(r() * TW)
     const y = Math.floor(r() * TH)
     for (let j = 0; j < 3; j++) if (g[wrap(y + j, TH)][wrap(x + (j >> 1), TW)] !== 'k') g[wrap(y + j, TH)][wrap(x + (j >> 1), TW)] = j === 2 ? 'd' : 'k'
@@ -181,7 +186,7 @@ function build(): Record<string, Sprite> {
   const seeds: Record<RockTheme, number> = { cliff: 7, snow: 7, cave: 19, mine: 31 }
   for (const theme of Object.keys(PALETTES) as RockTheme[]) {
     const p = PALETTES[theme]
-    Object.assign(out, slices(`rock-${theme}`, faceTexture(seeds[theme], theme === 'cliff' || theme === 'snow' ? 18 : 24, theme === 'cliff' || theme === 'snow' ? 0.42 : 0.6), p))
+    Object.assign(out, slices(`rock-${theme}`, faceTexture(seeds[theme], theme === 'cliff' || theme === 'snow' ? 13 : 16, 4, theme === 'cliff' || theme === 'snow' ? 0.6 : 0.75), p))
     Object.assign(out, slices(`rocktop-${theme}`, topTexture(seeds[theme] + 100), p))
     out[`rock-${theme}-cap`] = capSprite(p)
   }
