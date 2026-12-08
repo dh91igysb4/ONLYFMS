@@ -3,7 +3,7 @@
 // 0 공사 예정지(밧줄·표지판) → 1 터 닦기(돌 바닥·자재 더미) → 2 기단(돌 받침) → 3 몸통(흰·붉은 줄무늬 탑과 비계)
 // → 4 등실(회랑·유리 등실·붉은 지붕, 꺼진 유리) → 5 불이 켜짐(등실 불빛과 양옆 빛살).
 // 장면(scene.ts)이 터 왼쪽 아래에 맞춰 덧그린다. 받침대(16×22)는 칸 아래에 맞춰 그리고 위에 캐릭터, 앞에 명판을 얹는다.
-import { paint, type Brush } from './farmArt.ts'
+import { paint, type Brush } from './brush.ts'
 
 type Art = { w: number; h: number; rows: string[]; palette: Record<string, string> }
 const art = (palette: Record<string, string>, rows: string[]): Art => ({ w: rows[0].length, h: rows.length, rows, palette })
