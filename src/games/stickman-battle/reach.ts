@@ -27,12 +27,13 @@ function moves(map: MapDef, x: number, y: number): [number, number][] {
     for (const k of [5, 10, 15, 25, 40, 60, 90, 140]) plans.push(Array(k).fill(dir))
     for (let run = 0; run <= 60; run += 6) {
       for (const air of [6, 14, 24, 40, 60]) {
-        // 달리다 점프하고 air걸음 동안 같은 쪽을 누른 뒤 손을 뗀다
-        plans.push([...Array(run).fill(dir), dir | KEY_J, ...Array(air).fill(dir)])
+        // 달리다 점프하고(꼭대기까지 24걸음 점프 키를 누른다) air걸음 동안 같은 쪽을 누른 뒤 손을 뗀다
+        const jump = Array.from({ length: air }, (_, n) => (n < 24 ? dir | KEY_J : dir))
+        plans.push([...Array(run).fill(dir), dir | KEY_J, ...jump])
       }
     }
   }
-  plans.push([KEY_J])
+  plans.push(Array(24).fill(KEY_J))
   for (const plan of plans) {
     const sim = new TurnSim(map, [[{ x, y, hp: 100, f: 1 }], []], 0, 0)
     for (const b of plan) sim.stepWalk(b)
