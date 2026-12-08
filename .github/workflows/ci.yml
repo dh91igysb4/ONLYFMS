@@ -16,7 +16,8 @@ jobs:
       - run: npm test
       - run: npm run test:gate
       - run: npm run build
-  # Edge Function 통합 테스트(play·duel·suggest·world): 러너의 Postgres로 임시 DB를 띄운다(scripts/fn-test.sh).
+  # DB 테스트(pgTAP, scripts/db-test.sh)와 Edge Function 통합 테스트(play·duel·suggest·world, scripts/fn-test.sh):
+  # 둘 다 아래에서 찾은 러너의 Postgres(PGBIN)로 각자 임시 DB를 띄운다.
   # 러너 이미지마다 Postgres 버전이 다르다(Ubuntu 26.04는 18): 깔린 가장 높은 버전을 PGBIN으로 넘기고, 없으면 기본 패키지를 깐다.
   # Deno는 스크립트가 npx deno로 받는다
   fn-test:
@@ -35,8 +36,9 @@ jobs:
           fi
           bin="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)"
           ver="$(basename "$(dirname "$bin")")"
-          # supabase/tests/shim.sql이 pgtap 확장을 만든다
-          sudo apt-get update && sudo apt-get install -y "postgresql-$ver-pgtap"
+          # supabase/tests/shim.sql이 pgtap 확장을 만든다. pg_prove는 libtap-parser-sourcehandler-pgtap-perl에 있다
+          sudo apt-get update && sudo apt-get install -y "postgresql-$ver-pgtap" libtap-parser-sourcehandler-pgtap-perl
           "$bin/postgres" --version
           echo "PGBIN=$bin" >> "$GITHUB_ENV"
+      - run: npm run db:test
       - run: npm run fn:test
