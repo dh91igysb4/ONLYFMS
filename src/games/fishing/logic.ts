@@ -2,7 +2,7 @@
 import type { WorldLogic, WorldRecord } from '../types.ts'
 import { conditionsAt, isNight, type Conditions } from './clock.ts'
 import {
-  AREAS, areaHasSpecies, areaMinRod, BAGS, bagSize, BUFF_FX, BUFFS, CHALLENGES, DEFAULT_AREAS, FRIDGE_SIZE, ISLE_LAYOUTS, type IsleLayoutId, HOOK_GRACE_MS, HOOK_WINDOW_MS, isBuffId,
+  AREAS, areaHasSpecies, areaMinRod, BAGS, bagSize, BUFF_FX, BUFFS, CHALLENGES, DEFAULT_AREAS, FRIDGES, fridgeSize, type FridgeTier, ISLE_LAYOUTS, type IsleLayoutId, HOOK_GRACE_MS, HOOK_WINDOW_MS, isBuffId,
   LEGEND_CHANCE, MAX_FIGHT_MS, MIN_FIGHT_MS, MYTHIC_CHANCE, PERFECT_MAX_MS, PIER_POWER_BONUS, RODS, SELL_DECAY, SPECIES, speciesAvailable, spotOpen, TACKLE_FX, tackleSlots, TACKLES,
   TIDE_GRACE_MIN, UNLOCKS,
   type AreaId, type BagTier, type BuffId, type Challenge, type Rod, type RodTier, type Species, type TackleId, SHOES, type ShoeTier } from './data.ts'
@@ -296,8 +296,10 @@ export type State = {
   buffs: BuffId[]
   /** 오늘(KST) 판 마릿수(판매 마릿수 감쇠, v15). day가 오늘이 아니면 0으로 본다 */
   sold: Sold
-  /** 마을회관 냉장고(보관만, FRIDGE_SIZE칸, v18). 잠금 표시는 그대로 둔다 */
+  /** 마을회관 냉장고(보관만, fridgeSize(fridgeTier)칸, v18). 잠금 표시는 그대로 둔다 */
   fridge: Fish[]
+  /** 냉장고 단계(v48, buyFridge). 없으면 1단계(15칸). 기본 단계는 저장하지 않는다 */
+  fridgeTier?: FridgeTier
   /** 내 섬(v22): 고른 섬 모양. 처음 배를 타기 전엔 null */
   isle: IsleState | null
   pending: Pending | null
@@ -355,6 +357,7 @@ export type Action =
   // price: 화면이 본 가격(v15). 서버 가격과 다르면 price_changed — 배포 사이 옛 화면이 옛 가격을 보고 사지 않게
   | { type: 'buyRod'; tier: number; price: number }
   | { type: 'buyBag'; tier: number; price: number }
+  | { type: 'buyFridge'; tier: number; price: number }
   | { type: 'buyShoes'; tier: number; price: number }
   | { type: 'buyTackle'; id: string }
   | { type: 'equip'; ids: string[] }
@@ -760,7 +763,7 @@ function store(state: State, a: Record<string, unknown>): Out {
   if (!validIndex(a.index, state.bag.length)) return { error: 'bad_action' }
   const f = state.bag[a.index]
   if (a.species !== f.species || a.sizeCm !== f.sizeCm || !sameId(a.id, f)) return { error: 'bag_changed' }
-  if (state.fridge.length >= FRIDGE_SIZE) return { error: 'fridge_full' }
+  if (state.fridge.length >= fridgeSize(state.fridgeTier)) return { error: 'fridge_full' }
   const i = a.index
   return { state: { ...state, bag: state.bag.filter((_, j) => j !== i), fridge: [...state.fridge, f] } }
 }
@@ -802,6 +805,18 @@ function buyBag(state: State, a: Record<string, unknown>, gold: number): Out {
   if (a.price !== bag.price) return { error: 'price_changed' }
   if (gold < bag.price) return { error: 'not_enough_gold' }
   return { state: { ...state, bagTier: bag.tier }, gold: -bag.price }
+}
+
+/** 냉장고 늘리기(v48): 다음 단계만, 화면이 본 가격이 다르면 price_changed */
+function buyFridge(state: State, a: Record<string, unknown>, gold: number): Out {
+  if (state.pending) return { error: 'busy' }
+  const now = state.fridgeTier ?? 1
+  if (!Number.isInteger(a.tier) || a.tier !== now + 1) return { error: 'bad_tier' }
+  const fridge = FRIDGES.find((f) => f.tier === a.tier)
+  if (!fridge) return { error: 'bad_tier' }
+  if (a.price !== fridge.price) return { error: 'price_changed' }
+  if (gold < fridge.price) return { error: 'not_enough_gold' }
+  return { state: { ...state, fridgeTier: fridge.tier }, gold: -fridge.price }
 }
 
 function buyShoes(state: State, a: Record<string, unknown>, gold: number): Out {
@@ -934,8 +949,9 @@ function migrate(raw: unknown, fromVersion: number): State {
     return out
   }
   const bag = fishList(raw.bag)
-  // v17 이하에는 냉장고가 없다
-  const fridge = fishList(raw.fridge).slice(0, FRIDGE_SIZE)
+  // v17 이하에는 냉장고가 없다. v47 이하에는 냉장고 단계가 없다(1단계)
+  const fridgeTier = FRIDGES.some((f) => f.tier > 1 && f.tier === raw.fridgeTier) ? (raw.fridgeTier as FridgeTier) : undefined
+  const fridge = fishList(raw.fridge).slice(0, fridgeSize(fridgeTier))
   const dex: State['dex'] = {}
   if (isObj(raw.dex)) {
     for (const [id, e] of Object.entries(raw.dex)) {
@@ -998,6 +1014,7 @@ function migrate(raw: unknown, fromVersion: number): State {
     buffs,
     sold: parseSold(raw.sold),
     fridge: numbered.fridge,
+    ...(fridgeTier ? { fridgeTier } : {}),
     // v21 이하에는 섬이 없다. 모르는 모양도 null(다시 고른다)
     isle: migrateIsle(raw.isle, fromVersion),
     pending: migratePending(raw.pending, fromVersion),
@@ -1444,7 +1461,8 @@ export const logic: WorldLogic<State, Action, View> = {
   // 45: 여러 칸 가구·꾸미기(침대 1×2·탁자 2×1·벤치 2×1·분수 2×2, home FURN_SPAN·deco DECO_SPAN). 놓기·치우기는 덮은 칸 어디서나, migrate는 옛 1칸 자리를 덮는 첫 놓을 자리로 옮기고 안 되면 보관함으로
   // 47: 집·작업대 옮기기(moveHouse 5,000 JWD·moveBench, 세이브 isle.housePos·benchPos), 꾸미기 잔디밭(lawn)·돌길(stonePath) 추가, 옛 돌길(path)은 이름이 흙길
   // 46: 내 섬 집 칸을 3×2에서 5×3으로 키움(문 18×28픽셀, 작업대 한 칸 오른쪽). 새 집 칸에 놓였던 꾸미기는 migrate(replayDeco)가 보관함으로
-  version: 47,
+  // 48: 냉장고 늘리기(buyFridge, 세이브 fridgeTier: 1만 JWD 20칸·3만 30칸·10만 40칸). 옛 세이브는 1단계 15칸, 투자액에 더한다
+  version: 48,
   wallet: true,
   init,
   migrate,
@@ -1890,6 +1908,8 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
       return buyBag(state, action, ctx.gold)
     case 'buyShoes':
       return buyShoes(state, action, ctx.gold)
+    case 'buyFridge':
+      return buyFridge(state, action, ctx.gold)
     case 'buyTackle':
       return buyTackle(state, action, ctx.gold)
     case 'equip':
