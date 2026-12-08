@@ -1,0 +1,28 @@
+/* Two player football 화면. 색은 theme.css·palettes.ts 토큰만 쓴다(캔버스 안 색은 draw.ts, CLAUDE.md 색 예외). */
+.tpf { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tpf-score { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 20px; }
+.tpf-score strong { font-variant-numeric: tabular-nums; font-size: 24px; }
+.tpf-name { font-weight: 600; max-width: 38%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpf-target { text-align: center; margin: -6px 0 0; }
+.tpf-box { width: 100%; display: flex; justify-content: center; }
+.tpf-stage { position: relative; }
+.tpf-canvas { display: block; touch-action: none; border-radius: 10px; user-select: none; -webkit-user-select: none; }
+.tpf-goal {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 48px; font-weight: 800; color: var(--ink); text-shadow: 0 2px 8px var(--bg);
+  pointer-events: none;
+}
+.tpf-wait, .tpf-last { text-align: center; }
+.tpf-pick-title { text-align: center; font-weight: 600; margin: 0; }
+.tpf-pick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 720px) { .tpf-pick-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.tpf-pick-card {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px;
+  border: 2px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink);
+}
+.tpf-pick-card.tpf-chosen { border-color: var(--lime); }
+.tpf-mini { width: 100%; max-width: 120px; }
+.tpf-mini-field { fill: none; stroke: var(--muted); stroke-width: 6; }
+.tpf-mini-disc { fill: var(--lime); }
+.tpf-mini-gk { fill: var(--muted); }
+.tpf-color { font-size: 13px; font-weight: 400; }

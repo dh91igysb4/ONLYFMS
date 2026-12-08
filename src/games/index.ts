@@ -9,6 +9,8 @@ import { manifest as stickmanManifest } from './stickman-battle/manifest.ts'
 import { logic as stickmanLogic } from './stickman-battle/logic.ts'
 import { manifest as tttManifest } from './tiki-taka-toe/manifest.ts'
 import { logic as tttLogic } from './tiki-taka-toe/logic.ts'
+import { manifest as tpfManifest } from './two-player-football/manifest.ts'
+import { logic as tpfLogic } from './two-player-football/logic.ts'
 import { manifest as ballRunManifest } from './ball-run/manifest.ts'
 import { logic as ballRunLogic } from './ball-run/logic.ts'
 import { manifest as sneakExamManifest } from './sneak-exam/manifest.ts'
@@ -44,6 +46,7 @@ export const duels: DuelModule[] = [
   { manifest: yachtManifest, logic: yachtLogic },
   { manifest: tttManifest, logic: tttLogic },
   { manifest: stickmanManifest, logic: stickmanLogic },
+  { manifest: tpfManifest, logic: tpfLogic },
 ]
 
 export function getDuel(id: string): DuelModule | undefined {

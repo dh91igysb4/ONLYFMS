@@ -153,6 +153,7 @@ function LocalGame({ game, rng }: { game: string; rng?: () => number }) {
       <Board
         key={round}
         view={logic.view(state, seat, over)}
+        local
         mySeat={seat}
         toMove={seat}
         finished={over}

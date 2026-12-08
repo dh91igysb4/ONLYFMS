@@ -8,6 +8,7 @@ import { Game as StickmanGame } from './stickman-battle/Game.tsx'
 import { RacerGame } from './duel-racer/RacerGame.tsx'
 import { RacerCarPick } from './duel-racer/RacerCarPick.tsx'
 import { Game as TikiTakaToeGame } from './tiki-taka-toe/Game.tsx'
+import { Game as TwoPlayerFootballGame } from './two-player-football/Game.tsx'
 import { Game as BallRunGame } from './ball-run/Game.tsx'
 import { Game as SneakExamGame } from './sneak-exam/Game.tsx'
 import { Game as FishingGame } from './fishing/Game.tsx'
@@ -64,6 +65,8 @@ export type DuelGameProps = {
   header?: ReactNode
   /** 플랫폼 내용(차례 안내·기권). 화면은 맨 뒤(넓은 화면에서는 조작 열 맨 아래)에 그대로 그린다 */
   footer?: ReactNode
+  /** 같은 화면 대전(한 기기에서 번갈아)이면 true. mySeat이 차례마다 바뀌므로 좌석 기준으로 화면을 뒤집는 게임은 이 값을 본다 */
+  local?: boolean
 }
 
 /** 대전 게임 화면 등록부. 새 대전 게임 화면을 여기에 한 줄씩 등록한다. */
@@ -71,6 +74,7 @@ const duelComponents: Record<string, ComponentType<DuelGameProps>> = {
   yacht: YachtGame,
   'tiki-taka-toe': TikiTakaToeGame,
   'stickman-battle': StickmanGame,
+  'two-player-football': TwoPlayerFootballGame,
 }
 
 export function getDuelComponent(id: string): ComponentType<DuelGameProps> | undefined {

@@ -67,6 +67,8 @@
 
 스틱맨 배틀(`stickman-battle`, 설계 `docs/superpowers/specs/2026-12-08-stickman-battle-design.md`)은 턴제 대전이지만 행동 하나가 걷기 입력 기록 + 무기 + 정수 조준 벡터이고, 서버 `apply`가 `physics.ts`의 결정적 물리(1/60초, 사칙연산·`Math.sqrt`만, `sin`·`cos`·`atan2`·`pow` 금지)로 다시 돌려 판정한다. 화면은 같은 `TurnSim`으로 걷기를 기록하고 상대 행동(`view.last`)을 재생한다. 물리·맵 수치를 바꾸면 `logic.version`을 올리고 `duel` 함수를 다시 배포한다.
 
+Two player football(`two-player-football`, 설계 `docs/superpowers/specs/2026-12-08-two-player-football-design.md`): 원판을 새총처럼 튕기는 턴제 축구. 행동은 진형 `{ formation }`·슛 `{ piece, dx, dy }`(정수 당긴 벡터)·쉬기 `{ pass }`이고 서버 `apply`가 `physics.ts`(결정적: 사칙연산·`Math.sqrt`만, 1/120초 고정 걸음)를 멈출 때까지 돌려 자리를 확정한다. 화면은 `view.last`의 `from`에서 같은 물리를 다시 돌려 애니메이션한다. 물리 수치·진형을 바꾸면 `logic.version`을 올리고 `duel` 함수를 다시 배포한다. 같은 화면 대전은 `DuelGameProps.local`로 경기장을 뒤집지 않는다.
+
 실시간 대전(레이싱, 설계 `docs/superpowers/specs/2026-11-28-duel-racer-design.md`)은 다음이 더 다르다:
 - manifest `duel.realtime: { raceSeconds, startDelaySec }`가 있으면 실시간 대전이다(레이싱 `duel-racer`, 2026-11-29 공개 `20261129114314_duel_racer_public.sql`). 플랫폼은 이 값으로만 가른다(게임 id 분기 금지). `turnSeconds`의 하나뿐인 선택지가 대국 마감(출발 지연 + 경주 + 보고 유예, 레이싱 965초: 경주 시간 제한은 없고 15분은 서버 마감용 안전 상한)이고, 출발 = 대국 시작 + `startDelaySec`. `sameScreen: false`.
 - 결과는 `duel` 함수 `{ action: 'report', match_id, payload }`(로직 `DuelLogic.report`, 차례·`action_no` 검사 없음). 같은 좌석 두 번째 보고 등 로직 거절은 409 그 코드, 턴 게임이면 409 `not_realtime`, 실시간 게임에 `move`는 409 `realtime_only`. 마감이 지나면(`tick`·`report`) 보고하지 않은 좌석마다 `reportTimeout`(미완주)을 대신 보고하고 그 좌석도 moved로 친다(출발 뒤 끊김·이탈 = 미완주 패). `result()`의 `void: true`(엇갈린 기록·둘 다 미완주)면 무효(판돈 환불).
@@ -164,7 +166,7 @@ FM 스킨(`fm23`·`fm24`·`fm27`, 설계 `docs/superpowers/specs/2026-11-29-fm-s
 - 플랫폼 코드에 게임별 분기 금지. 게임마다 다른 점은 manifest·등록부로 푼다.
 - 골드는 `_gold_move`로만 바꾼다. `wallets`·`gold_ledger`를 직접 update/insert하지 않는다(테스트 픽스처 제외).
 - 화면에 보이는 화폐 단위는 `JWD`다("1,234 JWD", "JWD가 부족해요"). 코드·DB·장부의 이름(gold, wallet)은 그대로 둔다.
-- 모든 화면 문구는 한국어, 모바일 우선. 색은 theme.css·src/app/palettes.ts 토큰만 쓴다 (후알야 카드 내부·킷 색, 양치 캔버스 내부 색, 볼 런·몰래 수능 3D 장면 내부 색, 레이싱 3D 장면 내부 색과 차 색 고르기 단추 색(`CAR_COLORS`), 네온 라이더 캔버스 내부 색, 스틱맨 배틀 캔버스 내부 색(`src/games/stickman-battle/Game.tsx` 팀 색·지형·하늘·물), 낚시 캔버스 내부 색, Missing 11 유니폼 색(데이터 킷 hex, `src/games/missing-11/pitch.ts`의 GK 후보·등번호 색), 낚시 캔버스 위 게임 안 글상자(안내 줄·알림·잡은 결과·이름표·말풍선·터치 행동 버튼)와 게임 창(`.fish-panel`)·위 상태 줄·아래 메뉴 줄의 `--px-*` 어두운 나무 상자 팔레트(창·줄 안에서는 `fishing.css` "밸리 UI"가 토큰 이름을 `--px-*` 값으로 다시 묶는다)와 픽셀 글꼴 갈무리(`src/games/fishing/fonts/`, SIL OFL 1.1) 예외). 문구 예외는 네온 라이더 착지 감탄 문구(영어 소문자) 하나뿐이다.
+- 모든 화면 문구는 한국어, 모바일 우선. 색은 theme.css·src/app/palettes.ts 토큰만 쓴다 (후알야 카드 내부·킷 색, 양치 캔버스 내부 색, 볼 런·몰래 수능 3D 장면 내부 색, 레이싱 3D 장면 내부 색과 차 색 고르기 단추 색(`CAR_COLORS`), 네온 라이더 캔버스 내부 색, 스틱맨 배틀 캔버스 내부 색(`src/games/stickman-battle/Game.tsx` 팀 색·지형·하늘·물), Two player football 캔버스 내부 색(`src/games/two-player-football/draw.ts`), 낚시 캔버스 내부 색, Missing 11 유니폼 색(데이터 킷 hex, `src/games/missing-11/pitch.ts`의 GK 후보·등번호 색), 낚시 캔버스 위 게임 안 글상자(안내 줄·알림·잡은 결과·이름표·말풍선·터치 행동 버튼)와 게임 창(`.fish-panel`)·위 상태 줄·아래 메뉴 줄의 `--px-*` 어두운 나무 상자 팔레트(창·줄 안에서는 `fishing.css` "밸리 UI"가 토큰 이름을 `--px-*` 값으로 다시 묶는다)와 픽셀 글꼴 갈무리(`src/games/fishing/fonts/`, SIL OFL 1.1) 예외). 문구 예외는 네온 라이더 착지 감탄 문구(영어 소문자) 하나뿐이다.
 
 ## 비밀값 위치
 - Vercel: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (공개용 키)
