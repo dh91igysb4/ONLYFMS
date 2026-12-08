@@ -525,8 +525,8 @@ describe('fishing Game', () => {
   test('상점: 오늘 판 마릿수와 지금 판매가를 보이고, 예상 금액에 마릿수 감쇠를 넣는다(v15)', async () => {
     const anchovy = { id: 908, origin: 'normal' as const, species: 'anchovy', sizeCm: 10, perfect: false }
     const p = price('anchovy', 10, false)
-    const { unmount } = await mountAtShop(makeView({ bag: [anchovy, anchovy], sold: { day: kstDay(Date.now()), n: 149 } }))
-    expect(screen.getByText('오늘 판 물고기 149마리 · 지금 판매가 100%')).toBeInTheDocument()
+    const { unmount } = await mountAtShop(makeView({ bag: [anchovy, anchovy], sold: { day: kstDay(Date.now()), n: 199 } }))
+    expect(screen.getByText('오늘 판 물고기 199마리 · 지금 판매가 100%')).toBeInTheDocument()
     expect(screen.getByText(`팔 물고기 2마리 · 예상 ${(p + Math.round(p / 2)).toLocaleString('ko-KR')} JWD`)).toBeInTheDocument()
     unmount()
     // 어제 판 기록·옛 서버 응답(sold 없음)은 0마리
