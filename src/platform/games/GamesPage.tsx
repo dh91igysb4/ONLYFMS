@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { rpc } from '../../lib/api.ts'
 import { kstDate } from '../../shared/kst.ts'
 import { now } from '../../lib/serverTime.ts'
-import { games, multis, worlds } from '../../games/index.ts'
+import { games, multis } from '../../games/index.ts'
 import type { Manifest } from '../../games/types.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { UpcomingContests } from './UpcomingContests.tsx'
@@ -23,11 +23,11 @@ function statusText(s: Status | undefined): string {
 export function GamesPage() {
   const { profile } = useAuth()
   const visible = games.filter((g) => !g.manifest.hidden || profile?.is_admin)
-  const visibleWorlds = worlds.filter((w) => !w.manifest.hidden || profile?.is_admin)
   const [status, setStatus] = useState<Record<string, Status>>({})
   // 멀티 게임은 혼자 기록 겨루기(manifest multi.timeAttack)가 있을 때만 게임 탭에 (방은 멀티 탭)
   const visibleSolo = multis.filter((x) => x.manifest.multi?.timeAttack && (!x.manifest.hidden || profile?.is_admin))
-  const sections = gameSections(visible.map((g) => g.manifest), visibleWorlds.map((w) => w.manifest), visibleSolo.map((x) => x.manifest))
+  // 지속형 게임(펨타듀 밸리)은 게임 탭에 두지 않는다. 들어가는 길은 위 막대 「밸리」 버튼과 메인 미리보기
+  const sections = gameSections(visible.map((g) => g.manifest), [], visibleSolo.map((x) => x.manifest))
 
   useEffect(() => {
     let alive = true
@@ -72,27 +72,15 @@ export function GamesPage() {
   )
 }
 
-/** 게임 한 줄: 지속형·자유 플레이만 있는 게임은 줄 전체가 링크, 데일리 게임은 오른쪽에 데일리·자유 버튼 */
+/** 게임 한 줄(이름만, 설명 없음): 자유 플레이만 있는 게임은 줄 전체가 링크, 데일리 게임은 오른쪽에 데일리·자유 버튼 */
 function GameRow({ m, status }: { m: Manifest; status: Status | undefined }) {
   if (m.category === 'multi') {
     return (
       <Link to={`/play/${m.id}/time-attack`} className="fm-row" aria-label={`${m.name} ${TIME_ATTACK_NAME}`}>
         <span className="fm-row-main">
           <span className="fm-row-title">{m.name} {TIME_ATTACK_NAME}</span>
-          <span className="fm-row-sub">혼자 달려 맵 기록 세우기</span>
         </span>
         <span className="fm-row-go" aria-hidden="true">›</span>
-      </Link>
-    )
-  }
-  if (m.category === 'world') {
-    return (
-      <Link to={`/world/${m.id}`} className="fm-row" aria-label={`${m.name} 입장`}>
-        <span className="fm-row-main">
-          <span className="fm-row-title">{m.name}</span>
-          <span className="fm-row-sub">{m.description}</span>
-        </span>
-        <span className="fm-row-go">입장 ›</span>
       </Link>
     )
   }
@@ -101,7 +89,6 @@ function GameRow({ m, status }: { m: Manifest; status: Status | undefined }) {
       <Link to={`/play/${m.id}/free`} className="fm-row" aria-label={m.name}>
         <span className="fm-row-main">
           <span className="fm-row-title">{m.name}</span>
-          <span className="fm-row-sub">{m.description}</span>
         </span>
         <span className="fm-row-go" aria-hidden="true">›</span>
       </Link>
@@ -111,10 +98,7 @@ function GameRow({ m, status }: { m: Manifest; status: Status | undefined }) {
     <div className="fm-row" role="group" aria-label={m.name}>
       <span className="fm-row-main">
         <span className="fm-row-title">{m.name}</span>
-        <span className="fm-row-sub">
-          {m.description}
-          {m.modes.daily && <> · <span className="games-status">{statusText(status)}</span></>}
-        </span>
+        {m.modes.daily && <span className="fm-row-sub"><span className="games-status">{statusText(status)}</span></span>}
       </span>
       <span className="fm-row-actions">
         {m.modes.daily && <Link className="btn btn-primary btn-sm" to={`/play/${m.id}/daily`} aria-label={`${m.name} 데일리`}>데일리</Link>}

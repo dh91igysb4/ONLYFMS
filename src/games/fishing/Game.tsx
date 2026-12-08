@@ -10,7 +10,7 @@ import { joinWorldPresence, type OnlinePeer, type WorldPresence } from '../../pl
 import { syncTags, type Tag } from './peerTags.ts'
 import { BRAG_MS, bragCard, CHAT_GAP_MS, CHAT_MAX, CHAT_MS, cleanChat, EMOTE_MS, EMOTES, encodeBrag, encodeChat, encodeEmote, parseShow, type EmoteId, type Show } from './show.ts'
 import { SPRITES } from './sprites.ts'
-import { AREAS, BAGS, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
+import { AREAS, BAGS, FRIDGES, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
 import { HOUSE_MOVE_COST, HOUSE_SPAN, canDecorate, canMoveTo, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape, type TilePos } from './isle.ts'
 import { choppedToday, forestMap } from './chop.ts'
 import { canPlace, furnSpan, type FurnId, type Placed } from './home.ts'
@@ -2678,6 +2678,15 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     }
   }
 
+  async function buyFridge(tier: number) {
+    setNotice(null)
+    try {
+      await act({ type: 'buyFridge', tier, price: FRIDGES.find((f) => f.tier === tier)?.price ?? -1 })
+    } catch (e) {
+      if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
+    }
+  }
+
   async function buyShoes(tier: number) {
     setNotice(null)
     try {
@@ -3055,7 +3064,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                 <BagPanel view={view} atShop={false} busy={busy} discardAt="trash" onEquip={(ids) => void equip(ids)} onLock={(i, l) => void lockFish(i, l)} onDiscard={(is, fee, at) => void discard(is, fee, at)} />
               )}
               {menu === 'fridge' && (
-                <FridgePanel view={view} busy={busy} onStore={(i) => void moveFish('store', i)} onTakeOut={(i) => void moveFish('takeOut', i)} />
+                <FridgePanel view={view} busy={busy} onStore={(i) => void moveFish('store', i)} onTakeOut={(i) => void moveFish('takeOut', i)} onBuyFridge={(t) => void buyFridge(t)} />
               )}
               {menu === 'shop' && (
                 <ShopPanel

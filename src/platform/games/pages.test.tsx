@@ -83,18 +83,16 @@ test('home says not played yet, and hides hidden games from non-admins', async (
   expect(screen.queryByText('테스트 숫자 맞히기')).toBeNull()
 })
 
-test('지속형 게임 줄은 /world/:id 링크, 숨김은 관리자에게만', async () => {
+test('지속형 게임(밸리)은 게임 탭에 없고, 게임 줄에 설명이 없다', async () => {
   rpcMock.mockResolvedValue([])
-  const r = render(<MemoryRouter><GamesPage /></MemoryRouter>)
-  const row = await screen.findByRole('link', { name: '테스트 월드 입장' })
-  expect(row).toHaveAttribute('href', '/world/test-world')
-  expect(row.textContent).toContain('입장 ›')
-  expect(screen.getByRole('link', { name: '숨김 월드 입장' })).toBeInTheDocument()
-  r.unmount()
-  admin = false
   render(<MemoryRouter><GamesPage /></MemoryRouter>)
-  expect(await screen.findByRole('link', { name: '테스트 월드 입장' })).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: '숨김 월드 입장' })).toBeNull()
+  await screen.findByRole('group', { name: '후알야' })
+  expect(screen.queryByRole('link', { name: /입장/ })).toBeNull()
+  expect(screen.queryByText('펨타듀 밸리')).toBeNull()
+  const { games } = await import('../../games/index.ts')
+  for (const g of games) {
+    if (g.manifest.description) expect(screen.queryByText(g.manifest.description, { exact: false })).toBeNull()
+  }
 })
 
 test('기록 겨루기가 있는 멀티 게임은 스피드 개인전 줄(/play/:id/time-attack)', async () => {
@@ -233,7 +231,7 @@ test('free page hides hidden games from non-admins like unknown games', () => {
   expect(screen.getByText('남은 기회 8')).toBeInTheDocument()
 })
 
-test('home groups games into topic sections, world games first in each', async () => {
+test('home groups games into topic sections', async () => {
   rpcMock.mockResolvedValue([])
   render(<MemoryRouter><GamesPage /></MemoryRouter>)
   const football = await screen.findByRole('region', { name: '축구' })
@@ -243,6 +241,5 @@ test('home groups games into topic sections, world games first in each', async (
   const other = screen.getByRole('region', { name: '다른 게임' })
   expect(within(other).getByRole('heading').textContent).toBe('다른 게임')
   const rows = [...other.querySelectorAll('.fm-row')]
-  expect(rows[0].textContent).toContain('펨타듀 밸리') // 지속형 게임이 맨 위
   expect(rows.some((x) => x.textContent?.includes('테스트 숫자 맞히기'))).toBe(true)
 })

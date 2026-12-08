@@ -75,7 +75,7 @@ test('home_create_form', async () => {
   duelMock.mockResolvedValue({ match_id: 'm9', invite_code: 'abcde12345' })
   renderHome()
   await flush()
-  const game = screen.getByLabelText('게임') as HTMLSelectElement
+  const game = createSelect() as HTMLSelectElement
   // 대전 게임만 (솔로 게임·멀티 게임은 없다). 관리자라 숨김 대전(실시간 대전 포함)도 보인다
   expect(Array.from(game.options).map((o) => o.textContent)).toEqual(['요트 다이스', '티키타카토', '스틱맨 배틀', 'Two player football', '숨김 대전', '실시간 대전'])
   const turn = screen.getByLabelText('턴 시간') as HTMLSelectElement
@@ -100,20 +100,26 @@ test('home_create_form', async () => {
 test('home_create_form: hidden duel games are admin only', async () => {
   const r = renderHome()
   await flush()
-  expect(within(screen.getByLabelText('게임')).getByRole('option', { name: '숨김 대전' })).toBeInTheDocument()
+  expect(within(createSelect()).getByRole('option', { name: '숨김 대전' })).toBeInTheDocument()
   r.unmount()
   admin = false
   renderHome()
   await flush()
-  const select = screen.getByLabelText('게임')
+  const select = createSelect()
   expect(within(select).getByRole('option', { name: '요트 다이스' })).toBeInTheDocument()
   expect(within(select).queryByRole('option', { name: '숨김 대전' })).toBeNull()
 })
 
-test('home_local_start: sameScreen games only, hidden ones admin only', async () => {
+const createSelect = () => within(screen.getByRole('form', { name: '대국 만들기' })).getByLabelText('게임')
+const localSelect = () => within(screen.getByRole('form', { name: '같은 화면' })).getByLabelText('게임')
+
+test('home_local_start: sameScreen games in a select, start goes to /duel/local/:id', async () => {
   renderHome()
   await flush()
-  fireEvent.click(screen.getByRole('link', { name: /요트 다이스 시작/ }))
+  const local = screen.getByRole('form', { name: '같은 화면' })
+  expect(within(local).getByRole('heading').textContent).toBe('같은 화면')
+  fireEvent.change(localSelect(), { target: { value: 'yacht' } })
+  fireEvent.click(within(local).getByRole('button', { name: '시작' }))
   expect(screen.getByTestId('where')).toHaveTextContent('/duel/local/yacht')
 })
 
@@ -121,8 +127,8 @@ test('home_local_start: hidden from non-admin', async () => {
   admin = false
   renderHome()
   await flush()
-  expect(screen.getByRole('link', { name: /요트 다이스 시작/ })).toBeInTheDocument()
-  expect(screen.queryByRole('link', { name: /숨김 대전 시작/ })).toBeNull()
+  expect(within(localSelect()).getByRole('option', { name: '요트 다이스' })).toBeInTheDocument()
+  expect(within(localSelect()).queryByRole('option', { name: '숨김 대전' })).toBeNull()
 })
 
 test('home_create_form: server error is shown', async () => {
@@ -251,7 +257,7 @@ test('home_stake_picker: hidden game has no stake', async () => {
   renderHome()
   await flush()
   fireEvent.change(screen.getByLabelText('판돈'), { target: { value: '500' } })
-  const game = screen.getByLabelText('게임') as HTMLSelectElement
+  const game = createSelect() as HTMLSelectElement
   const hiddenId = Array.from(game.options).find((o) => o.textContent === '숨김 대전')!.value
   fireEvent.change(game, { target: { value: hiddenId } })
   expect(screen.queryByLabelText('판돈')).toBeNull()
@@ -358,7 +364,7 @@ test('home_practice: realtime games get a solo practice link, admin only when hi
 test('home_practice: create form also offers realtime games (online match, 2단계)', async () => {
   renderHome()
   await flush()
-  const game = screen.getByLabelText('게임') as HTMLSelectElement
+  const game = createSelect() as HTMLSelectElement
   expect(Array.from(game.options).map((o) => o.textContent)).toContain('실시간 대전')
 })
 
