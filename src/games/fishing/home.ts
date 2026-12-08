@@ -1,10 +1,11 @@
 // 내 섬 집 안(C단계, 설계 docs/superpowers/specs/2026-11-26-my-isle-c-design.md §4.3). 순수 모듈.
-// 집 단계마다 방 하나가 넓어진다(오른쪽·아래로). 가구는 1칸, 놓인 칸은 못 걷는다.
+// 집 단계마다 방 하나가 넓어진다(오른쪽·아래로). 가구는 대부분 1칸이고 침대는 1×2·탁자는 2×1(FURN_SPAN, v45), 놓인 칸은 못 걷는다.
 import type { IsleLayoutId } from './data.ts'
 import { defineMap, type MapDef, type TileFacing } from './map.ts'
 import { ISLE_CRESCENT } from './maps/isle-crescent.ts'
 import { ISLE_TWIN } from './maps/isle-twin.ts'
 import type { Cost } from './isleEcon.ts'
+import { ONE, spanCovers, spanTiles, type Span } from './span.ts'
 
 /** 단계 1~4 방 바닥 칸 수 [가로, 세로] */
 export const HOME_ROOMS: readonly (readonly [number, number])[] = [[6, 4], [8, 5], [10, 6], [12, 7]]
@@ -30,6 +31,13 @@ export const isFurnId = (v: unknown): v is FurnId => typeof v === 'string' && FU
 
 export type Placed = { id: FurnId; tx: number; ty: number }
 
+/** 가구가 차지하는 칸 [가로, 세로](없으면 1×1). (tx, ty)가 왼쪽 위 칸. 침대는 머리가 위, 탁자는 가로로 길다(v45) */
+export const FURN_SPAN: Readonly<Partial<Record<FurnId, Span>>> = { bed: [1, 2], table: [2, 1] }
+export const furnSpan = (id: FurnId): Span => FURN_SPAN[id] ?? ONE
+/** 칸 (x, y)를 덮고 있는 놓인 가구 */
+export const furnAt = (placed: readonly Placed[], x: number, y: number): Placed | undefined =>
+  placed.find((p) => spanCovers(p.tx, p.ty, furnSpan(p.id), x, y))
+
 /** 방 칸: 바닥은 x 1..fw, y 2..fh+1. 아래 벽 줄의 문(열린 바닥 칸)은 x = 1 + floor(fw/2) */
 function room(level: number) {
   const [fw, fh] = HOME_ROOMS[level - 1]
@@ -53,16 +61,18 @@ const DOOR_FRONT: Readonly<Record<IsleLayoutId, TileFacing>> = (() => {
 })()
 
 /**
- * 놓을 수 있는가(서버·화면 같은 규칙): 방 바닥, 비어 있음, 문 칸·도착 칸 아님, 놓은 뒤에도 남은 빈 바닥이
- * 모두 도착 칸에서 이어진다(가구로 방이 끊기거나 문이 막히지 않게).
+ * 놓을 수 있는가(서버·화면 같은 규칙): 가구 id의 칸(FURN_SPAN)이 모두 방 바닥, 비어 있음, 문 칸·도착 칸 아님,
+ * 놓은 뒤에도 남은 빈 바닥이 모두 도착 칸에서 이어진다(가구로 방이 끊기거나 문이 막히지 않게). id를 빼면 1칸 가구로 본다
  */
-export function canPlace(level: number, placed: readonly Placed[], tx: number, ty: number): boolean {
-  if (level < 1 || level > HOME_ROOMS.length || !inFloor(level, tx, ty)) return false
+export function canPlace(level: number, placed: readonly Placed[], tx: number, ty: number, id?: FurnId): boolean {
+  if (level < 1 || level > HOME_ROOMS.length) return false
+  const tiles = spanTiles(tx, ty, id ? furnSpan(id) : ONE)
   const a = homeArrival(level)
-  if (tx === a.tx && ty === a.ty) return false
-  const taken = new Set(placed.map((p) => `${p.tx},${p.ty}`))
-  if (taken.has(`${tx},${ty}`)) return false
-  taken.add(`${tx},${ty}`)
+  const taken = new Set(placed.flatMap((p) => spanTiles(p.tx, p.ty, furnSpan(p.id))).map((t) => `${t.tx},${t.ty}`))
+  for (const t of tiles) {
+    if (!inFloor(level, t.tx, t.ty) || (t.tx === a.tx && t.ty === a.ty) || taken.has(`${t.tx},${t.ty}`)) return false
+  }
+  for (const t of tiles) taken.add(`${t.tx},${t.ty}`)
   const r = room(level)
   const empty = r.fw * r.fh - [...taken].filter((k) => { const [x, y] = k.split(',').map(Number); return inFloor(level, x, y) }).length
   const seen = new Set([`${a.tx},${a.ty}`])
@@ -84,12 +94,12 @@ const MAPS = new Map<string, MapDef>()
 /** 집 안 맵(섬 모양은 나가는 문 앞 칸에만 쓴다). 0단계면 null. 같은 값이면 같은 객체 */
 export function homeMap(layout: IsleLayoutId, level: number, placed: readonly Placed[] = []): MapDef | null {
   if (level < 1 || level > HOME_ROOMS.length) return null
-  const ok = placed.filter((p) => inFloor(level, p.tx, p.ty))
+  const ok = placed.filter((p) => spanTiles(p.tx, p.ty, furnSpan(p.id)).every((t) => inFloor(level, t.tx, t.ty)))
   const k = `${layout}:${level}:${ok.map((p) => `${p.id}@${p.tx},${p.ty}`).join(';')}`
   const hit = MAPS.get(k)
   if (hit) return hit
   const r = room(level)
-  const taken = new Set(ok.map((p) => `${p.tx},${p.ty}`))
+  const taken = new Set(ok.flatMap((p) => spanTiles(p.tx, p.ty, furnSpan(p.id))).map((t) => `${t.tx},${t.ty}`))
   const rows: string[] = []
   for (let y = 0; y < r.h; y++) {
     let row = ''
@@ -104,7 +114,7 @@ export function homeMap(layout: IsleLayoutId, level: number, placed: readonly Pl
     onWorldMap: false,
     placeable: true,
     exits: [{ at: { tx: r.door.tx, ty: r.door.ty, w: 1, h: 1 }, target: 'isle', entry: DOOR_FRONT[layout] }],
-    props: ok.map((p) => ({ tx: p.tx, ty: p.ty, sprite: `furn-${p.id}`, id: p.id })),
+    props: ok.map((p) => ({ tx: p.tx, ty: p.ty, sprite: `furn-${p.id}`, id: p.id, ...(FURN_SPAN[p.id] ? { span: FURN_SPAN[p.id] } : {}) })),
   })
   if (MAPS.size > 64) MAPS.clear()
   MAPS.set(k, map)

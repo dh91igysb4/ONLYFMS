@@ -6,7 +6,8 @@ import { ISLE_CRESCENT, ISLE_CRESCENT_OPTS, ISLE_CRESCENT_ROWS } from './maps/is
 import { ISLE_TWIN, ISLE_TWIN_OPTS, ISLE_TWIN_ROWS } from './maps/isle-twin.ts'
 import { HOUSE_MAX, ISLE_ZONES } from './isleEcon.ts'
 import { homeArrival, type Placed } from './home.ts'
-import { decoWalkable, type DecoId, type DecoPlaced } from './deco.ts'
+import { DECO_SPAN, decoAt, decoSpan, decoWalkable, type DecoId, type DecoPlaced } from './deco.ts'
+import { spanTiles } from './span.ts'
 import { FARM_ARRIVAL } from './maps/farm.ts'
 
 const ISLE_BASE: Readonly<Record<IsleLayoutId, { map: MapDef; rows: readonly string[]; opts: MapOpts }>> = {
@@ -176,15 +177,15 @@ export function isleMap(layout: IsleLayoutId, cleared = 0, house = 0, deco: read
   const { zones, freed } = plan(layout)
   const open = new Set(freed.filter((f) => f.zone <= c).map((f) => key(f.tx, f.ty)))
   // 바깥 꾸미기(D): 길 '=', 꽃밭 'f', 막는 것 'x'(그림은 props)
-  const decoAt = new Map(deco.map((d) => [key(d.tx, d.ty), d.id] as const))
+  const decoCells = new Map(deco.flatMap((d) => spanTiles(d.tx, d.ty, decoSpan(d.id)).map((t) => [key(t.tx, t.ty), d.id] as const)))
   const decoChar = (id: DecoId) => (id === 'path' ? '=' : id === 'flowers' ? 'f' : 'x')
   const rows = base.rows.map((row, y) =>
     [...row].map((ch, x) => {
-      const d = decoAt.get(key(x, y))
+      const d = decoCells.get(key(x, y))
       if (d) return decoChar(d)
       return (zones.get(key(x, y)) ?? Infinity) <= c || open.has(key(x, y)) ? ',' : ch
     }).join(''))
-  const props = deco.filter((d) => !decoWalkable(d.id)).map((d) => ({ tx: d.tx, ty: d.ty, sprite: `deco-${d.id}` }))
+  const props = deco.filter((d) => !decoWalkable(d.id)).map((d) => ({ tx: d.tx, ty: d.ty, sprite: `deco-${d.id}`, ...(DECO_SPAN[d.id] ? { span: DECO_SPAN[d.id] } : {}) }))
   const door = base.map.building!
   const docks = farmDock ? [...(base.opts.docks ?? []), ISLE_FARM_DOCK] : base.opts.docks
   const opts: MapOpts = h === 0 ? { ...base.opts, props, docks } : {
@@ -203,7 +204,7 @@ export function isleMap(layout: IsleLayoutId, cleared = 0, house = 0, deco: read
 
 const DECO_GROUND = new Set(['sand', 'grass', 'path', 'flower'])
 /**
- * 바깥 꾸미기를 놓을 수 있는가(설계 D §4.3, 서버·화면 같은 규칙): 걸을 수 있는 땅(모래·풀·길·꽃, 돌길은 길 아닌 칸·꽃밭은 꽃 아닌 칸), 비어 있음,
+ * 바깥 꾸미기를 놓을 수 있는가(설계 D §4.3, 서버·화면 같은 규칙): 꾸미기가 덮는 칸(DECO_SPAN, v45)이 모두 걸을 수 있는 땅(모래·풀·길·꽃, 돌길은 길 아닌 칸·꽃밭은 꽃 아닌 칸), 비어 있음,
  * 배에서 내리는 칸·고정물 앞·선착장 앞·집 문 앞 아님. 막는 것이면 놓은 뒤에도 지금 닿는 땅이 모두 닿고,
  * 맵에 자원 칸(nodes)이 있으면 그 칸마다 옆에 닿는 칸이 남아야 한다(v41부터 섬에는 없다).
  */
@@ -214,24 +215,28 @@ export function canDecorate(shape: IsleShape, tx: number, ty: number, id: DecoId
 /** canDecorate의 규칙을 주어진 섬 맵 m에서 본다(시험이 옛 자원 칸이 있던 맵과 견줄 때도 쓴다) */
 export function canDecorateOn(m: MapDef, shape: IsleShape, tx: number, ty: number, id: DecoId): boolean {
   const deco = shape.deco ?? []
-  const kind = tileAt(m, tx, ty)
-  if (!kind || !DECO_GROUND.has(kind) || !isWalkable(m, tx, ty, ALL_AREAS_OPEN)) return false
-  if (deco.some((d) => d.tx === tx && d.ty === ty)) return false
-  // 바닥을 바꾸는 꾸미기는 이미 같은 바닥인 칸에 놓지 않는다(돌길 → 길, 꽃밭 → 꽃: 놓아도 달라지는 게 없다, 2026-12-07)
-  if ((id === 'path' && kind === 'path') || (id === 'flowers' && kind === 'flower')) return false
+  const tiles = spanTiles(tx, ty, decoSpan(id))
   const a = isleArrival(shape.layout)
   const b = m.building
   const fronts = [a, ...m.fixtures.map((f) => f.front), ...m.docks.map((d) => d.front), ...(b ? [{ tx: b.doorTx, ty: b.ty + b.h }] : [])]
-  if (fronts.some((f) => f.tx === tx && f.ty === ty)) return false
+  for (const t of tiles) {
+    const kind = tileAt(m, t.tx, t.ty)
+    if (!kind || !DECO_GROUND.has(kind) || !isWalkable(m, t.tx, t.ty, ALL_AREAS_OPEN)) return false
+    if (decoAt(deco, t.tx, t.ty)) return false
+    // 바닥을 바꾸는 꾸미기는 이미 같은 바닥인 칸에 놓지 않는다(돌길 → 길, 꽃밭 → 꽃: 놓아도 달라지는 게 없다, 2026-12-07)
+    if ((id === 'path' && kind === 'path') || (id === 'flowers' && kind === 'flower')) return false
+    if (fronts.some((f) => f.tx === t.tx && f.ty === t.ty)) return false
+  }
   if (decoWalkable(id)) return true
-  const flood = (blocked: string | null) => {
+  const blocked = new Set(tiles.map((t) => key(t.tx, t.ty)))
+  const flood = (block: ReadonlySet<string>) => {
     const seen = new Set([key(a.tx, a.ty)])
     const q: [number, number][] = [[a.tx, a.ty]]
     for (let i = 0; i < q.length; i++) {
       const [x, y] = q[i]
       for (const [dx, dy] of D4) {
         const k2 = key(x + dx, y + dy)
-        if (!seen.has(k2) && k2 !== blocked && isWalkable(m, x + dx, y + dy, ALL_AREAS_OPEN)) {
+        if (!seen.has(k2) && !block.has(k2) && isWalkable(m, x + dx, y + dy, ALL_AREAS_OPEN)) {
           seen.add(k2)
           q.push([x + dx, y + dy])
         }
@@ -239,9 +244,9 @@ export function canDecorateOn(m: MapDef, shape: IsleShape, tx: number, ty: numbe
     }
     return seen
   }
-  const before = flood(null)
-  const after = flood(key(tx, ty))
-  if (after.size !== before.size - (before.has(key(tx, ty)) ? 1 : 0)) return false
+  const before = flood(new Set())
+  const after = flood(blocked)
+  if (after.size !== before.size - [...blocked].filter((k2) => before.has(k2)).length) return false
   return m.nodes.every((n) => !D4.some(([dx, dy]) => before.has(key(n.tx + dx, n.ty + dy))) || D4.some(([dx, dy]) => after.has(key(n.tx + dx, n.ty + dy))))
 }
 

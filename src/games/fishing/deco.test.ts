@@ -27,11 +27,15 @@ describe('섬 꾸미기 맵·규칙 (설계 §4.3)', () => {
         expect(tileAt(m1, spot.tx, spot.ty)).toBe('path')
         const m2 = isleMap(layout, 0, 0, [{ id: 'flowers', ...spot }])
         expect(tileAt(m2, spot.tx, spot.ty)).toBe('flower')
-        const m3 = isleMap(layout, 0, 0, [{ id: 'bench', ...spot }])
+        const m3 = isleMap(layout, 0, 0, [{ id: 'lamp', ...spot }])
         expect(isWalkable(m3, spot.tx, spot.ty, ALL_AREAS_OPEN)).toBe(false)
-        expect(m3.props).toEqual([{ tx: spot.tx, ty: spot.ty, sprite: 'deco-bench' }])
+        expect(m3.props).toEqual([{ tx: spot.tx, ty: spot.ty, sprite: 'deco-lamp' }])
         expect(interactionAt(m3, center(spot.tx, spot.ty + 1), 'up', ALL_AREAS_OPEN)).toBeNull()
-        expect(isleMap(layout, 0, 0, [{ id: 'bench', ...spot }])).toBe(m3)
+        expect(isleMap(layout, 0, 0, [{ id: 'lamp', ...spot }])).toBe(m3)
+        // 벤치는 2×1(v45): 오른쪽 칸도 막는다
+        const m4 = isleMap(layout, 0, 0, [{ id: 'bench', ...spot }])
+        expect(isWalkable(m4, spot.tx + 1, spot.ty, ALL_AREAS_OPEN)).toBe(false)
+        expect(m4.props).toEqual([{ tx: spot.tx, ty: spot.ty, sprite: 'deco-bench', span: [2, 1] }])
       })
       it('못 놓는 곳: 내리는 칸·부두·바다·건물·문 앞·작업대 앞·겹침', () => {
         const sh: IsleShape = { layout }
