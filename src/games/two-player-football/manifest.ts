@@ -5,7 +5,7 @@ export const manifest: Manifest = {
   id: 'two-player-football',
   name: 'Two player football',
   description: '원판을 튕겨 먼저 정한 골 수를 넣으면 이긴다',
-  hidden: true,
+  hidden: false,
   topic: 'football',
   category: 'duel',
   modes: { daily: false, contest: false, free: false },
