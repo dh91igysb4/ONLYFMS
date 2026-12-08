@@ -1,6 +1,6 @@
 // 낚시 투자액(밸리 경제 설계 docs/superpowers/specs/2026-12-03-valley-economy-design.md §5.2).
 // 영구로 남는 것(장비·해금·섬 시설·농장 시설·도전과제)만 JWD로 더한다. 순수 모듈.
-import { BAGS, CHALLENGES, RODS, TACKLES, UNLOCKS } from './data.ts'
+import { BAGS, CHALLENGES, FRIDGES, RODS, TACKLES, UNLOCKS } from './data.ts'
 import { HOUSE_MAX, TOOL_IDS, clearCost, houseCost, toolCost, MAT_KEYS, type Cost, type MatCost, type Mats } from './isleEcon.ts'
 import type { State } from './logic.ts'
 import { farmInvest } from './farm/build.ts'
@@ -28,6 +28,7 @@ export function econInvest(state: State): number {
   let sum = 0
   for (const r of RODS) if (r.tier >= 2 && r.tier <= state.rodTier) sum += r.price
   for (const b of BAGS) if (b.tier >= 2 && b.tier <= state.bagTier) sum += b.price
+  for (const f of FRIDGES) if (f.tier >= 2 && f.tier <= (state.fridgeTier ?? 1)) sum += f.price
   for (const t of TACKLES) if (state.tackles.includes(t.id)) sum += t.price
   for (const [area, u] of Object.entries(UNLOCKS)) if (u && (state.areas as string[]).includes(area)) sum += u.price
   const isle = state.isle

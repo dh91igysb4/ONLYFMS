@@ -17,8 +17,9 @@ function makeView(over: Partial<View> = {}): View {
 const setup = (over: Partial<View> = {}, busy = false) => {
   const onStore = vi.fn()
   const onTakeOut = vi.fn()
-  render(<FridgePanel view={makeView(over)} busy={busy} onStore={onStore} onTakeOut={onTakeOut} />)
-  return { onStore, onTakeOut }
+  const onBuyFridge = vi.fn()
+  render(<FridgePanel view={makeView(over)} busy={busy} onStore={onStore} onTakeOut={onTakeOut} onBuyFridge={onBuyFridge} />)
+  return { onStore, onTakeOut, onBuyFridge }
 }
 
 describe('FridgePanel', () => {
@@ -59,5 +60,21 @@ describe('FridgePanel', () => {
     setup({ bag: [{ ...mk(30), species: 'no-such-fish' }] })
     const b = screen.getByRole('button', { name: 'no-such-fish 30cm 넣기' })
     expect(b).not.toHaveTextContent('G')
+  })
+  test('냉장고 늘리기: 다음 단계 버튼을 누르면 그 단계로', () => {
+    const { onBuyFridge } = setup({ gold: 10000 })
+    fireEvent.click(screen.getByRole('button', { name: '냉장고 늘리기 · 20칸 · 10,000 JWD' }))
+    expect(onBuyFridge).toHaveBeenCalledWith(2)
+  })
+  test('냉장고 늘리기: 모자라면 꺼지고, 2단계면 20칸·다음은 30칸', () => {
+    setup({ gold: 29999, fridgeTier: 2 })
+    expect(screen.getByText('냉장고 0/20')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '냉장고 늘리기 · 30칸 · 30,000 JWD' })).toBeDisabled()
+  })
+  test('냉장고 늘리기: 4단계면 버튼 없이 안내', () => {
+    setup({ gold: 1e6, fridgeTier: 4 })
+    expect(screen.getByText('냉장고 0/40')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /냉장고 늘리기/ })).toBeNull()
+    expect(screen.getByText('냉장고를 가장 크게 늘렸어요')).toBeInTheDocument()
   })
 })
