@@ -1,6 +1,6 @@
 # Two player football 대전 게임 설계
 
-2026-12-08. 상태: 초안(사용자 검토 전). 화면 이름은 "Two player football"(2026-12-08 사용자 결정, Missing 11처럼 영어 게임 이름). 게임 id는 이름에 맞춰 `two-player-football`로 고정한다(폴더·마이그레이션·대국 행에 들어간다).
+2026-12-08. 상태: 승인, 구현(숨김). 화면 이름은 "Two player football"(2026-12-08 사용자 결정, Missing 11처럼 영어 게임 이름). 게임 id는 이름에 맞춰 `two-player-football`로 고정한다(폴더·마이그레이션·대국 행에 들어간다).
 
 ## 1. 의도
 
