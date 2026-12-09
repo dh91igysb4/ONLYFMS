@@ -205,8 +205,12 @@ function Wordle({ cell, slot, kit, answer, busy, finished, error, onAction, onBa
       onActionRef.current({ type: 'guess', slot: slotRef.current, word: d })
       return
     }
-    if (key === 'Backspace') { setMsg(null); return setDraft(d.slice(0, -1)) }
-    if (/^[a-z]$/i.test(key) && d.length < len) { setMsg(null); setDraft(d + key.toUpperCase()) }
+    // 렌더 전에 keydown이 이어 와도 누른 순서대로 쌓이게 함수형 업데이트로 고친다
+    if (key === 'Backspace') { setMsg(null); return setDraft((cur) => cur.slice(0, -1)) }
+    if (/^[a-z]$/i.test(key)) {
+      setMsg(null)
+      setDraft((cur) => (cur.length < len ? cur + key.toUpperCase() : cur))
+    }
   })
   const onBackRef = useRef(onBack)
   onBackRef.current = onBack
@@ -216,8 +220,17 @@ function Wordle({ cell, slot, kit, answer, busy, finished, error, onAction, onBa
   slotRef.current = slot
 
   useEffect(() => {
+    // 눌린 채인 물리 키. 입력기가 조합 중(isComposing·keyCode 229)에 같은 키 keydown을 한 번 더 보내면 버린다
+    const down = new Set<string>()
+    function onKeyUp(e: KeyboardEvent) { down.delete(e.code) }
+    function onBlur() { down.clear() }
     function onKey(e: KeyboardEvent) {
       if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.code) {
+        const composing = e.isComposing || e.keyCode === 229
+        if (composing && !e.repeat && down.has(e.code)) return
+        down.add(e.code)
+      }
       const t = e.target as HTMLElement | null
       if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return
       if (e.key === 'Enter' || e.key === 'Backspace' || e.key === 'Escape') {
@@ -232,7 +245,13 @@ function Wordle({ cell, slot, kit, answer, busy, finished, error, onAction, onBa
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+    }
   }, [])
 
   const rows = Array.from({ length: MAX_TRIES }, (_, i) => {
