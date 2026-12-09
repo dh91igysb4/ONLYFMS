@@ -2,7 +2,7 @@ import type { Manifest } from '../types.ts'
 
 export const manifest: Manifest = {
   id: 'ball-run',
-  name: '볼 런',
+  name: 'ball run',
   description: '굴러가는 공을 좌우로 움직여 장애물을 피한다',
   hidden: false,
   modes: { daily: false, contest: false, free: true },
