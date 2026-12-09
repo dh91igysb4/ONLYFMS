@@ -3,7 +3,7 @@
 // 순수 함수만, 외부 의존 없음(Deno 호환). physics·화면을 import하지 않는다.
 import type { MultiLogic, MultiResult } from '../types.ts'
 
-export const MAP_CHOICES = ['quarry', 'canal', 'mine', 'valley', 'bridge'] as const
+export const MAP_CHOICES = ['quarry', 'canal', 'mine', 'valley', 'bridge', 'peak', 'grove', 'isles', 'rail'] as const
 export const GOAL_CHOICES = [30, 50, 70] as const
 export const DEFAULT_GOAL = 50
 export const MAX_ROUNDS = 20
