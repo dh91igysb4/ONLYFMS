@@ -40,10 +40,10 @@ describe('기본 맵', () => {
     const got = MAP_IDS.map((id) => replay(buildWorld(getMap(id), []), botRun(buildWorld(getMap(id), [])).rle).t)
     expect(got).toMatchInlineSnapshot(`
       [
-        664,
+        580,
         504,
         636,
-        556,
+        596,
       ]
     `)
   })
@@ -69,8 +69,8 @@ describe('몸과 움직임', () => {
     expect(apex(SPRING_V, GRAV)).toBeGreaterThan(apex(JUMP_V, GRAV))
     expect(SPRING_SIDE_VX).toBe(3125)
   })
-  test('낙하 최고 속도는 v5(2560)의 60%', () => {
-    expect(FALL_MAX).toBe(2560 * 0.6)
+  test('낙하 최고 속도는 v6(1536)의 1.3배', () => {
+    expect(FALL_MAX).toBe(Math.round(1536 * 1.3))
     const b = spawn(w.map)
     b.y = 0
     b.ground = false
