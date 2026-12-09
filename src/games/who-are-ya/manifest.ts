@@ -2,7 +2,7 @@ import type { Manifest } from '../types.ts'
 
 export const manifest: Manifest = {
   id: 'who-are-ya',
-  name: '후알야',
+  name: 'who are ya?',
   description: '선수 한 명을 8번 안에 맞힌다',
   hidden: false,
   topic: 'football',
