@@ -80,12 +80,25 @@ export function rngOf(seed: number, ...keys: number[]): () => number {
   }
 }
 
-/** 라운드 상자: n개, 가중치로 뽑고 폭탄류(작은·보통·큰)는 합쳐 1개까지 */
-export function genBox(seed: number, round: number, n: number): ItemId[] {
+/** 이 라운드 수만큼 연달아 아무도 골인하지 못하면 다음 상자에 폭탄류가 반드시 하나 들어간다(v8) */
+export const DRY_ROUNDS = 3
+
+/** 끝난 라운드 기록 끝에서부터 아무도 골인하지 못한 라운드가 몇 번 이어졌나 */
+export function dryStreak(history: readonly RoundScore[]): number {
+  let n = 0
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (history[i].results.some((r) => r?.end === 'goal')) break
+    n++
+  }
+  return n
+}
+
+/** 라운드 상자: n개, 가중치로 뽑고 폭탄류(작은·보통·큰)는 합쳐 1개까지. bomb이면 폭탄류 하나를 반드시 넣는다 */
+export function genBox(seed: number, round: number, n: number, bomb = false): ItemId[] {
   const rnd = rngOf(seed, round, 1)
   const out: ItemId[] = []
   while (out.length < n) {
-    const pool = ITEM_IDS.filter((id) => !isBomb(id) || !out.some(isBomb))
+    const pool = ITEM_IDS.filter((id) => (bomb && out.length === 0 ? isBomb(id) : !isBomb(id) || !out.some(isBomb)))
     const total = pool.reduce((s, id) => s + ITEMS[id].weight, 0)
     let r = rnd() * total
     let pick = pool[pool.length - 1]
@@ -94,6 +107,11 @@ export function genBox(seed: number, round: number, n: number): ItemId[] {
       if (r < 0) { pick = id; break }
     }
     out.push(pick)
+  }
+  if (bomb) {
+    // 폭탄 칸 자리도 씨앗으로 섞는다
+    const k = Math.min(n - 1, Math.floor(rnd() * n))
+    ;[out[0], out[k]] = [out[k], out[0]]
   }
   return out
 }
@@ -180,7 +198,7 @@ function nextPhase(st: MatchState, at: number): MatchState {
       const round = st.round + 1
       return {
         ...st, round, phase: 'pick', start: at, end: at + PICK_MS,
-        box: genBox(st.seed, round, boxSize(st)).map((item) => ({ item, by: null })),
+        box: genBox(st.seed, round, boxSize(st), dryStreak(st.history) >= DRY_ROUNDS).map((item) => ({ item, by: null })),
         hand: fill<ItemId | null>(st.seats, null), done: fill(st.seats, false),
       }
     }
