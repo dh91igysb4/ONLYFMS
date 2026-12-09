@@ -1,12 +1,13 @@
 // 펨트랩 매치 상태(설계 §4.2·§4.3·§5.2·§7). 순수 함수. 모든 화면이 같은 사건 열을 같은 순서로 적용하면 같은 상태가 된다.
 // 사건 순서(seq)는 방장이 정한다. 무작위(상자·대신 집어 주기)는 서버가 init에서 정한 씨앗과 라운드 번호에서만 나온다.
-import { ITEMS, ITEM_IDS, bombClear, checkPlace, type ItemId, type Placed } from './items.ts'
+import { BOMB_RADIUS, ITEMS, ITEM_IDS, bombClear, checkPlace, isBomb, type ItemId, type Placed } from './items.ts'
 import { getMap } from './maps.ts'
 import { RUN_TICKS, buildWorld, replay, validRle, type RunResult } from './physics.ts'
 
 export const PICK_MS = 15_000
 export const PLACE_MS = 25_000
 export const RUN_DELAY_MS = 3_000
+/** 달리기 시간제한은 없다(모두 골인·탈락·기권하면 끝). RUN_MS는 입력 기록 길이의 안전 상한(5분)일 뿐이다 */
 export const RUN_MS = (RUN_TICKS / 60) * 1000
 export const RUN_GRACE_MS = 8_000
 export const SCORE_MS = 6_000
@@ -29,7 +30,7 @@ export type MatchState = {
   map: string
   goal: number
   seed: number
-  /** 혼자 연습: 상자 2개, 끝없이 */
+  /** 혼자 연습: 끝없이 */
   practice: boolean
   round: number
   phase: Phase
@@ -79,12 +80,12 @@ export function rngOf(seed: number, ...keys: number[]): () => number {
   }
 }
 
-/** 라운드 상자: n개, 가중치로 뽑고 폭탄은 1개까지 */
+/** 라운드 상자: n개, 가중치로 뽑고 폭탄류(작은·보통·큰)는 합쳐 1개까지 */
 export function genBox(seed: number, round: number, n: number): ItemId[] {
   const rnd = rngOf(seed, round, 1)
   const out: ItemId[] = []
   while (out.length < n) {
-    const pool = ITEM_IDS.filter((id) => id !== 'bomb' || !out.includes('bomb'))
+    const pool = ITEM_IDS.filter((id) => !isBomb(id) || !out.some(isBomb))
     const total = pool.reduce((s, id) => s + ITEMS[id].weight, 0)
     let r = rnd() * total
     let pick = pool[pool.length - 1]
@@ -98,7 +99,9 @@ export function genBox(seed: number, round: number, n: number): ItemId[] {
 }
 
 const fill = <T>(n: number, v: T): T[] => Array.from({ length: n }, () => v)
-const boxSize = (st: { seats: number; practice: boolean }) => (st.practice ? 2 : st.seats + 1)
+/** 상자 칸 수: 인원 + 3(혼자 연습은 4) */
+export const BOX_EXTRA = 3
+const boxSize = (st: { seats: number }) => st.seats + BOX_EXTRA
 
 export function initMatch(o: { seats: number; map: string; goal: number; seed: number; practice?: boolean; at: number }): MatchState {
   const practice = !!o.practice
@@ -215,7 +218,7 @@ export function apply(st: MatchState, e: MatchEvent): { state: MatchState; ok: b
       const chk = checkPlace(getMap(st.map), st.placed, item, e.x, e.y, e.rot)
       if (!chk.ok) return bad
       const done = st.done.map((d, i) => (i === e.seat ? true : d))
-      if (item === 'bomb') return good({ ...st, placed: bombClear(st.placed, e.x, e.y), done })
+      if (isBomb(item)) return good({ ...st, placed: bombClear(st.placed, e.x, e.y, BOMB_RADIUS[item]), done })
       const p: Placed = { id: st.nextId, item, x: e.x, y: e.y, rot: e.rot, by: e.seat, ...(chk.dir !== undefined ? { dir: chk.dir } : {}) }
       return good({ ...st, placed: [...st.placed, p], nextId: st.nextId + 1, done })
     }

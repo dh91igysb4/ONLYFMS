@@ -4,7 +4,7 @@ import { apply, phaseDone, type MatchEvent, type MatchState, type NewEvent } fro
 
 /** 보기 전용 위치(판정 무관): 달리기 중 캐릭터, 배치 중 끌고 있는 사물 */
 export type Pos =
-  | { m: 'run'; x: number; y: number; f: 1 | -1; e?: 'goal' | 'dead' | 'time'; r: number; /** 자세 번호(draw.ts POSE_CODE), 그리기 전용 */ s?: number }
+  | { m: 'run'; x: number; y: number; f: 1 | -1; e?: 'goal' | 'dead' | 'time'; r: number; /** 자세 번호(draw.ts POSE_CODE), 그리기 전용 */ s?: number; /** 끝난 까닭 번호(fx.ts HOW_CODE), 그리기 전용 */ h?: number }
   | { m: 'place'; cx: number; cy: number; rot: number; r: number }
 
 export type Msg =

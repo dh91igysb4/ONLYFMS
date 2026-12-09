@@ -3,9 +3,15 @@
 // 이름표·숫자 같은 글자는 키운 뒤 화면 해상도로 덧그린다.
 // 캔버스 내부 색과 좌석 색 SEAT_COLORS는 CLAUDE.md 색 예외(펨트랩 캔버스 내부 색·좌석 색).
 import { CELL_U, COLS, ROWS, type MapDef } from './maps.ts'
-import { itemCells, type ItemId, type Placed } from './items.ts'
-import { C, bulletsAt, cannonDir, sawPos, type World } from './physics.ts'
+import { BOMB_RADIUS, isBomb, itemCells, type ItemId, type Placed } from './items.ts'
+import {
+  C, CANNON_EVERY, CANNON_FIRST, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FAN_LEN, FLAME_LEN, FLAME_ON, FLAME_PERIOD, FLIP_PERIOD, HOLE_R,
+  PORTAL_OPEN, PORTAL_PERIOD, SPIN_R, TRIG_DELAY, TRIG_UP, WRECK_L,
+  bulletsAt, cannonDir, flameOn, flipSide, portalOpen, sawPos, spinPos, trigUp, wreckPos, type Body, type World,
+} from './physics.ts'
 import { ART, NOPLACE, THEMES, flipX, flipY, paintMap, rotN, type Px } from './art.ts'
+import { ART3, PORTAL_COLORS } from './itemArt.ts'
+import type { FatePose } from './fx.ts'
 import { playerSprites, outfitKey } from '../fishing/outfit.ts'
 import { DEFAULT_OUTFIT, type Outfit } from '../fishing/wardrobe.ts'
 
@@ -15,6 +21,7 @@ export const SEAT_COLORS = ['#f27d5e', '#58a3b0', '#eaa53c', '#78b85c', '#b48cd9
 export const W_U = COLS * CELL_U
 export const H_U = ROWS * CELL_U
 const U = CELL_U
+const FLAME_LEN_MAX = FLAME_LEN
 
 export type Cam = { x: number; y: number; scale: number }
 
@@ -26,16 +33,47 @@ export function fitCam(w: number, h: number, dpr = 1): Cam {
   return { scale, x: (w / scale - W_U) / -2, y: (h / scale - H_U) / -2 }
 }
 
-/** 달리기 카메라: 내 캐릭터를 따라가며 화면 높이에 약 14칸이 보이게(기기 픽셀 배율은 정수), 맵 밖은 보이지 않게 */
+const clampCam = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)))
+/** 기기 픽셀 배율이 정수가 되게(1 이상일 때) */
+const snapScale = (scale: number, dpr: number) => (scale * dpr >= 1 ? Math.round(scale * dpr) / dpr : scale)
+
+/**
+ * 달리기 카메라: (px, py)를 화면 가운데 조금 아래에 두고 화면 높이에 약 14칸이 보이게(기기 픽셀 배율은 정수), 맵 밖은 보이지 않게.
+ * px·py는 카메라가 바라볼 자리(u, 화면이 미리 앞쪽으로 당겨 둔다)
+ */
 export function followCam(w: number, h: number, px: number, py: number, dpr = 1): Cam {
   const fit = fitCam(w, h, dpr)
-  let scale = Math.max(fit.scale, Math.min(h / (14 * U), w / (18 * U)))
-  scale = Math.max(1, Math.round(scale * dpr)) / dpr
+  const scale = snapScale(Math.max(fit.scale, Math.min(h / (14 * U), w / (18 * U))), dpr)
   const vw = w / scale
   const vh = h / scale
-  const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)))
-  return { scale, x: clamp(px - vw / 2, 0, W_U - vw), y: clamp(py - vh * 0.55, 0, H_U - vh) }
+  return { scale, x: clampCam(px - vw / 2, 0, W_U - vw), y: clampCam(py - vh * 0.55, 0, H_U - vh) }
 }
+
+/** 배치 카메라에서 칸이 이보다 작아지면(화면 px) 맵 전체 대신 키워서 옆으로 민다 */
+const MIN_CELL_PX = 18
+
+/** 배치 카메라가 맵 전체를 보여 주는가 */
+export function placeFits(w: number, h: number, dpr = 1): boolean {
+  return fitCam(w, h, dpr).scale * U >= MIN_CELL_PX
+}
+
+/**
+ * 고르기·배치 카메라: 맵 전체가 칸 18px 이상으로 들어가면 전체를, 아니면 세로를 맞추되 칸이 18px 이상이 되게 키우고
+ * (cx, cy)(u, 보는 가운데)로 민다. 맵 밖은 보이지 않게 가운데를 고친다
+ */
+export function placeCam(w: number, h: number, cx: number, cy: number, dpr = 1): Cam {
+  if (placeFits(w, h, dpr)) return fitCam(w, h, dpr)
+  const raw = Math.max(MIN_CELL_PX / U, h / H_U)
+  // 기기 픽셀 배율을 정수로 맞추다 칸이 너무 작아지면 맞추지 않는다
+  const snapped = snapScale(raw, dpr)
+  const scale = snapped * U >= MIN_CELL_PX ? snapped : raw
+  const vw = w / scale
+  const vh = h / scale
+  return { scale, x: clampCam(cx - vw / 2, 0, W_U - vw), y: clampCam(cy - vh / 2, 0, H_U - vh) }
+}
+
+/** 카메라가 보여 주는 가운데(u) */
+export const camCenter = (c: Cam, w: number, h: number): [number, number] => [c.x + w / c.scale / 2, c.y + h / c.scale / 2]
 
 // ── 그림 캐시 ──
 
@@ -148,55 +186,329 @@ export function drawMap(g: CanvasRenderingContext2D, m: MapDef, time: number, sh
 
 // ── 사물 ──
 
-function itemPx(item: ItemId, rot: number, dir: number, t: number): { p: Px; dx: number; dy: number }[] {
+/** 사물 그리기 옵션. t: 걸음(달리기면 달리기 걸음, 아니면 미리보기 걸음), body: 내 달리기 몸(무너짐·숨은 가시·발사대처럼 사람마다 다른 것) */
+export type ItemOpts = {
+  t?: number
+  owner?: number
+  dir?: number
+  ghost?: 'ok' | 'bad'
+  id?: number
+  body?: Body | null
+  world?: World | null
+  /** 순간이동 문 짝 번호(-1 짝 없음) */
+  pair?: number
+  /** 스프링이 눌린 뒤 ms */
+  springMs?: number
+  /** 상자 그림: 위험한 모습(불·가시·닫힌 문)을 보여 준다 */
+  icon?: boolean
+  /** 범위 표시(놓는 중) */
+  hint?: boolean
+}
+
+const STEEL_DARK = '#454858'
+const STEEL = '#8d91a3'
+
+/** 칸 사이 점선 원·호(범위 표시) */
+function dotArc(g: CanvasRenderingContext2D, cx: number, cy: number, r: number, a0: number, a1: number, color: string) {
+  g.fillStyle = color
+  const n = Math.max(8, Math.round((r * Math.abs(a1 - a0)) / 7))
+  for (let i = 0; i <= n; i++) {
+    const a = a0 + ((a1 - a0) * i) / n
+    g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 2, 2)
+  }
+}
+
+/** 점 사슬(굵기 2) */
+function chain(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+  const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 4))
+  for (let i = 0; i <= n; i++) {
+    const x = Math.round(x0 + ((x1 - x0) * i) / n)
+    const y = Math.round(y0 + ((y1 - y0) * i) / n)
+    g.fillStyle = '#1e1f28'
+    g.fillRect(x - 2, y - 2, 4, 4)
+    g.fillStyle = i % 2 === 0 ? STEEL : STEEL_DARK
+    g.fillRect(x - 1, y - 1, 2, 2)
+  }
+}
+
+/** 눌린 스프링: 코일 넷째 줄을 빼고 위판을 내린 그림 */
+const springSquash = (): Px => {
+  const p = ART.spring
+  const keep = p.rows.filter((_, y) => !(y >= 10 && y <= 15))
+  return { ...p, rows: [...Array(p.h - keep.length).fill('.'.repeat(p.w)), ...keep] }
+}
+
+/** 돌림 rot의 그림(오른쪽 기준 → 아래·왼쪽·위) */
+const turned = (key: string, p: Px, rot: number) => (rot % 4 === 0 ? p : vary(`${key}:${rot % 4}`, () => rotN(p, rot)))
+
+/** 사물 하나(칸 좌표 x,y, 돌림 rot) */
+export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y: number, rot: number, o: ItemOpts = {}) {
+  const t = o.t ?? 0
+  const px = x * U
+  const py = y * U
   const cells = itemCells(item, rot)
-  const each = (p: Px) => cells.map(([dx, dy]) => ({ p, dx: dx * U, dy: dy * U }))
+  const id = o.id ?? -1
+  const body = o.body ?? null
+  const each = (p: Px) => { for (const [dx, dy] of cells) blit(g, p, px + dx * U, py + dy * U) }
+  g.save()
+  if (isBomb(item) && o.ghost) {
+    const r = BOMB_RADIUS[item] ?? 1
+    g.fillStyle = o.ghost === 'ok' ? 'rgba(242,125,94,0.28)' : 'rgba(42,33,53,0.2)'
+    g.fillRect(px - r * U, py - r * U, (2 * r + 1) * U, (2 * r + 1) * U)
+  }
+  if (o.ghost) g.globalAlpha = 0.72
+  const hintC = 'rgba(255,243,196,0.75)'
   switch (item) {
-    case 'crate': return each(ART.crate)
-    case 'beam': return each(ART.beam)
-    case 'ice': return each(ART.ice)
-    case 'crumble': return each(ART.crumble)
-    case 'glue': return each(ART.glue)
-    case 'plank': return [{ p: rot === 0 ? ART.plankH : ART.plankV, dx: 0, dy: 0 }]
-    case 'spikes': return [{ p: vary(`spikes:${dir}`, () => rotN(ART.spikes, dir)), dx: 0, dy: 0 }]
-    case 'spring': return [{ p: vary(`spring:${rot}`, () => rotN(ART.spring, rot)), dx: 0, dy: 0 }]
+    case 'crate': each(ART.crate); break
+    case 'beam': each(ART.beam); break
+    case 'ice': each(ART.ice); break
+    case 'glue': each(ART.glue); break
+    case 'crumble': {
+      const at = body?.crumble[id]
+      const el = at === undefined ? -1 : t - at
+      const gone = el >= CRUMBLE_DELAY
+      const stage = el < 0 ? 0 : gone ? 3 : 1 + Math.min(2, Math.floor((el * 3) / CRUMBLE_DELAY))
+      const shake = el >= 0 && !gone ? ((t >> 1) % 2 === 0 ? 1 : -1) * (el > CRUMBLE_DELAY / 2 ? 1 : el % 4 < 2 ? 1 : 0) : 0
+      if (gone) g.globalAlpha *= 0.18
+      for (const [dx, dy] of cells) blit(g, ART.crumble[(x + dx + y + dy) % 3][stage], px + dx * U + shake, py + dy * U + (stage === 3 && !gone ? 1 : 0))
+      break
+    }
+    case 'plank':
+      blit(g, rot % 2 === 0 ? vary('plank:h', () => rotN(ART.plankV, 1)) : ART.plankV, px, py)
+      break
+    case 'spikes': blit(g, turned('spikes', ART.spikes, o.dir ?? 0), px, py); break
+    case 'spring': {
+      const pressed = (o.springMs ?? 1e9) < 140
+      blit(g, turned(pressed ? 'springP' : 'spring', pressed ? vary('springP', springSquash) : ART.spring, rot), px, py)
+      break
+    }
     case 'belt': {
       const f = Math.floor(t / 4) % 6
-      return [{ p: rot === 0 ? ART.belt[f] : vary(`belt:${f}`, () => flipX(ART.belt[f])), dx: 0, dy: 0 }]
+      blit(g, rot === 0 ? ART.belt[f] : vary(`belt:${f}`, () => flipX(ART.belt[f])), px, py)
+      break
     }
     case 'cannon': {
       const [cx, cy] = cannonDir(rot)
       const p = cy === 0
         ? (cx > 0 ? ART.cannonSide : vary('cannon:l', () => flipX(ART.cannonSide)))
         : (cy > 0 ? ART.cannonDown : vary('cannon:u', () => flipY(ART.cannonDown)))
-      return [{ p, dx: 0, dy: 0 }]
+      // 쏘기 직전 0.25초 움찔
+      const since = t - CANNON_FIRST
+      const recoil = since >= 0 && since % CANNON_EVERY < 6 ? 1 : 0
+      blit(g, p, px - cx * recoil, py - cy * recoil)
+      break
     }
-    case 'sawrail': return [{ p: rot === 1 ? vary('rail:v', () => rotN(ART.rail, 1)) : ART.rail, dx: 0, dy: 0 }]
-    case 'bomb': return [{ p: ART.bomb[Math.floor(t / 10) % 2], dx: 0, dy: 0 }]
-  }
-}
-
-/** 사물 하나(칸 좌표 x,y, 돌림 rot). t: 달리기 걸음(움직이는 사물), owner: 놓은 좌석(작은 색 점) */
-export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y: number, rot: number, o: { t?: number; owner?: number; dir?: number; ghost?: 'ok' | 'bad'; gone?: boolean } = {}) {
-  const t = o.t ?? 0
-  const px = x * U
-  const py = y * U
-  const cells = itemCells(item, rot)
-  g.save()
-  if (item === 'bomb' && o.ghost) {
-    g.fillStyle = o.ghost === 'ok' ? 'rgba(242,125,94,0.28)' : 'rgba(42,33,53,0.2)'
-    g.fillRect(px - U, py - U, 3 * U, 3 * U)
-  }
-  if (o.ghost) g.globalAlpha = 0.7
-  if (o.gone) g.globalAlpha = 0.22
-  for (const { p, dx, dy } of itemPx(item, rot, o.dir ?? 0, t)) blit(g, p, px + dx, py + dy)
-  if (item === 'sawrail') {
-    const vert = rot === 1
-    const [sx, sy] = sawPos({ x0: (px + U / 2) * 256, y0: (py + U / 2) * 256, dx: vert ? 0 : 3 * C, dy: vert ? 3 * C : 0, by: 0 }, t)
-    blit(g, ART.saw[Math.floor(t / 3) % 4], sx / 256 - 12, sy / 256 - 12)
+    case 'sawrail': {
+      const vert = rot === 1
+      blit(g, vert ? vary('rail:v', () => rotN(ART.rail, 1)) : ART.rail, px, py)
+      const [sx, sy] = sawPos({ x0: (px + U / 2) * 256, y0: (py + U / 2) * 256, dx: vert ? 0 : 3 * C, dy: vert ? 3 * C : 0, by: 0 }, t)
+      blit(g, ART.saw[Math.floor(t / 3) % 4], sx / 256 - 12, sy / 256 - 12)
+      break
+    }
+    case 'bomb': blit(g, ART.bomb[Math.floor(t / 10) % 2], px, py); break
+    case 'tnt': blit(g, ART3.tnt[Math.floor(t / 10) % 2], px, py); break
+    case 'megabomb': blit(g, ART3.megabomb[Math.floor(t / 8) % 2], px, py); break
+    case 'spikeball': blit(g, ART3.spikeball, px, py); break
+    case 'flipper': {
+      // dir 0: 위·아래로, 1: 왼쪽·오른쪽으로. 바뀌기 0.3초 전부터 반대쪽 가시가 삐죽 나온다
+      const side = o.icon ? 0 : flipSide(t)
+      const p = t % FLIP_PERIOD
+      const strip = (s: number) => {
+        // s: 0 위 / 1 아래 (dir 0), 0 왼쪽 / 1 오른쪽 (dir 1)
+        if (rot % 2 === 0) return s === 0 ? { p: ART3.flipSpikes, x: px + 2, y: py - 8, ix: 0, iy: 1 } : { p: vary('flip:d', () => flipY(ART3.flipSpikes)), x: px + 2, y: py + U, ix: 0, iy: -1 }
+        return s === 0 ? { p: vary('flip:l', () => rotN(ART3.flipSpikes, 3)), x: px - 8, y: py + 2, ix: 1, iy: 0 } : { p: vary('flip:r', () => rotN(ART3.flipSpikes, 1)), x: px + U, y: py + 2, ix: -1, iy: 0 }
+      }
+      if (!o.icon && p >= FLIP_PERIOD - 18) {
+        const peek = strip(1 - side)
+        const k = 8 - Math.floor(((p - (FLIP_PERIOD - 18)) * 4) / 18) - 1
+        blit(g, peek.p, peek.x + peek.ix * k, peek.y + peek.iy * k)
+      }
+      const on = strip(side)
+      const grow = o.icon ? 0 : Math.max(0, 6 - p)
+      blit(g, on.p, on.x + on.ix * grow, on.y + on.iy * grow)
+      blit(g, ART3.flipBlock, px, py)
+      break
+    }
+    case 'flame': {
+      const r = rot % 4
+      blit(g, turned('nozzle', ART3.flameNozzle, r), px, py)
+      const [dx, dy] = cannonDir(r)
+      const len = o.icon ? 1 : o.world?.flames.find((f) => f.id === id)?.len ?? FLAME_LEN_MAX
+      const p = ((t % FLAME_PERIOD) + FLAME_PERIOD) % FLAME_PERIOD
+      const f = Math.floor(t / 3) % 3
+      if (o.icon || flameOn(t)) {
+        for (let i = 1; i <= len; i++) {
+          const tip = i === len
+          const art = turned(tip ? `ftip${f}` : `fl${f}`, tip ? ART3.flameTip[f] : ART3.flame[f], r)
+          blit(g, art, px + dx * i * U, py + dy * i * U)
+        }
+      } else if (p >= FLAME_ON - 30 && p < FLAME_ON && len > 0) {
+        // 불 붙기 전: 주둥이에서 불똥이 튄다
+        g.fillStyle = (p >> 1) % 2 === 0 ? '#ffd36a' : '#f28c3a'
+        const mx = px + U / 2 + dx * (U / 2 + 2)
+        const my = py + U / 2 + dy * (U / 2 + 2)
+        for (let i = 0; i < 3; i++) g.fillRect(Math.round(mx + dx * ((p * 3 + i * 5) % 9) + (dy !== 0 ? i * 3 - 3 : 0)), Math.round(my + dy * ((p * 3 + i * 5) % 9) + (dx !== 0 ? i * 3 - 3 : 0)), 2, 2)
+      }
+      if (o.hint && !o.icon) {
+        g.fillStyle = 'rgba(242,125,94,0.22)'
+        const n = FLAME_LEN_MAX
+        g.fillRect(dx < 0 ? px - n * U : dx > 0 ? px + U : px, dy < 0 ? py - n * U : dy > 0 ? py + U : py, dx !== 0 ? n * U : U, dy !== 0 ? n * U : U)
+      }
+      break
+    }
+    case 'spinsaw': {
+      const cx = px + U / 2
+      const cy = py + U / 2
+      if (o.hint) dotArc(g, cx, cy, SPIN_R / 256, 0, Math.PI * 2, hintC)
+      const [bx, by] = o.icon ? [(x * U + U / 2 + SPIN_R / 256) * 256, cy * 256] : spinPos({ x, y, dir: rot }, t)
+      chain(g, cx, cy, bx / 256, by / 256)
+      blit(g, ART3.spinHub, px, py)
+      blit(g, ART.saw[Math.floor(t / 2) % 4], bx / 256 - 12, by / 256 - 12)
+      break
+    }
+    case 'hole': {
+      const cx = px + U / 2
+      const cy = py + U / 2
+      if (o.hint) dotArc(g, cx, cy, HOLE_R / 256, 0, Math.PI * 2, 'rgba(167,123,214,0.8)')
+      // 빨려 들어가는 점
+      if (!o.icon) {
+        for (let i = 0; i < 10; i++) {
+          const k = 1 - (((t + i * 23) % 90) / 90)
+          const a = i * 2.4 + t * 0.06 + (1 - k) * 2
+          const r = (HOLE_R / 256) * k
+          g.fillStyle = i % 3 === 0 ? '#e6d4ff' : '#a77bd6'
+          g.globalAlpha = (o.ghost ? 0.72 : 1) * Math.min(1, (1 - k) * 2.2)
+          g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 2, 2)
+        }
+        g.globalAlpha = o.ghost ? 0.72 : 1
+      }
+      blit(g, ART3.vortex[Math.floor(t / 6) % 4], cx - 20, cy - 20)
+      break
+    }
+    case 'fan': {
+      const r = rot % 4
+      blit(g, turned(`fan${Math.floor(t / 2) % 3}`, ART3.fan[Math.floor(t / 2) % 3], r), px, py)
+      const [dx, dy] = cannonDir(r)
+      const len = o.icon ? 1 : o.world?.fans.find((f) => f.id === id)?.len ?? FAN_LEN
+      if (o.hint && !o.icon) {
+        g.fillStyle = 'rgba(255,255,255,0.18)'
+        g.fillRect(dx < 0 ? px - FAN_LEN * U : dx > 0 ? px + U : px, dy < 0 ? py - FAN_LEN * U : dy > 0 ? py + U : py, dx !== 0 ? FAN_LEN * U : U, dy !== 0 ? FAN_LEN * U : U)
+      }
+      // 바람 줄
+      g.fillStyle = 'rgba(255,255,255,0.7)'
+      const L = len * U
+      for (let i = 0; i < len * 3; i++) {
+        const along = (t * 4 + i * 29) % Math.max(1, L)
+        const across = 4 + ((i * 7) % 16)
+        const seg = 7
+        const fade = along > L - 10 ? 0.3 : 1
+        g.globalAlpha = (o.ghost ? 0.72 : 1) * fade
+        if (dx !== 0) g.fillRect(Math.round(dx > 0 ? px + U + along : px - along - seg), py + across, seg, 1)
+        else g.fillRect(px + across, Math.round(dy > 0 ? py + U + along : py - along - seg), 1, seg)
+      }
+      g.globalAlpha = o.ghost ? 0.72 : 1
+      break
+    }
+    case 'portal': {
+      const pair = o.pair ?? -1
+      const open = o.icon || (pair >= 0 && portalOpen(t))
+      const p = t % PORTAL_PERIOD
+      const blink = !o.icon && open && p >= PORTAL_OPEN - 30 && (p >> 2) % 2 === 0
+      const cols = pair >= 0 ? PORTAL_COLORS[pair % PORTAL_COLORS.length] : ['#2a2135', '#4a3b4f', '#6b6573'] as [string, string, string]
+      const f = Math.floor(t / 5) % 3
+      const sw = vary(`swirl:${pair}:${f}`, () => ({ ...ART3.portalSwirl[f], palette: { a: cols[0], b: cols[1], c: cols[2] } }))
+      g.save()
+      g.globalAlpha *= open ? (blink ? 0.45 : 1) : 0.28
+      blit(g, sw, px, py)
+      g.restore()
+      blit(g, ART3.portalFrame, px, py)
+      if (pair >= 0) {
+        // 짝 색 보석
+        g.fillStyle = '#1e1f28'
+        g.fillRect(px + 9, py + 1, 6, 5)
+        g.fillStyle = cols[1]
+        g.fillRect(px + 10, py + 2, 4, 3)
+        g.fillStyle = cols[2]
+        g.fillRect(px + 10, py + 2, 2, 1)
+      }
+      break
+    }
+    case 'door': {
+      const vert = rot % 2 === 0
+      const p = o.icon ? 0 : ((t % DOOR_PERIOD) + DOOR_PERIOD) % DOOR_PERIOD
+      // 문짝이 얼마나 올라갔나(0 닫힘 ~ 37 다 열림): 닫히기 0.13초 전부터 내려오고, 열린 뒤 0.13초에 걸쳐 올라간다
+      const MOVE = 8
+      let off = 37
+      if (p < DOOR_SHUT) off = 0
+      else if (p < DOOR_SHUT + MOVE) off = Math.round(((p - DOOR_SHUT) / MOVE) * 37)
+      else if (p >= DOOR_PERIOD - MOVE) off = Math.round(((DOOR_PERIOD - p) / MOVE) * 37)
+      const warn = !o.icon && p >= DOOR_PERIOD - 40
+      const lamp = p < DOOR_SHUT ? '#e0584a' : warn ? ((p >> 2) % 2 === 0 ? '#ffd36a' : '#e0584a') : '#78b85c'
+      if (vert) {
+        g.save()
+        g.beginPath()
+        g.rect(px + 2, py + 5, 20, 38)
+        g.clip()
+        blit(g, ART3.doorPanel, px + 2, py + 6 - off)
+        g.restore()
+        blit(g, ART3.doorFrame, px, py)
+        g.fillStyle = lamp
+        g.fillRect(px + 10, py + 2, 4, 2)
+      } else {
+        g.save()
+        g.beginPath()
+        g.rect(px + 5, py + 2, 38, 20)
+        g.clip()
+        blit(g, vary('door:ph', () => rotN(ART3.doorPanel, 1)), px + 6 + off, py + 2)
+        g.restore()
+        blit(g, vary('door:fh', () => rotN(ART3.doorFrame, 1)), px, py)
+        g.fillStyle = lamp
+        g.fillRect(px + 44, py + 10, 2, 4)
+      }
+      break
+    }
+    case 'launcher': {
+      const inside = !!body?.inside && body.inside.id === id
+      const shake = inside ? ((t >> 1) % 2 === 0 ? 1 : -1) : 0
+      blit(g, rot === 0 ? ART3.launcher : vary('launch:l', () => flipX(ART3.launcher)), px + shake, py)
+      if (inside) {
+        const el = t - body!.inside!.t
+        g.fillStyle = (t >> 1) % 2 === 0 ? '#ffd36a' : '#f28c3a'
+        const mx = rot === 0 ? px + 21 : px + 2
+        for (let i = 0; i < Math.min(4, 1 + (el >> 3)); i++) g.fillRect(mx + ((i * 5 + t) % 3) - 1, py + 1 + ((i * 3 + t) % 4), 2, 2)
+      }
+      break
+    }
+    case 'trigger': {
+      const at = body?.trig[id]
+      const el = at === undefined ? -1 : t - at
+      const up = o.icon || (!!body && trigUp(body, id, t))
+      const armed = el >= 0 && el < TRIG_DELAY
+      if (up) {
+        const k = o.icon ? 99 : el - TRIG_DELAY
+        const rise = Math.min(10, k * 3, (TRIG_UP - k) * 3)
+        blit(g, ART3.trigSpikes, px + 3, py - rise)
+      }
+      blit(g, armed && (t >> 1) % 2 === 0 ? ART3.trigArmed : ART3.trig, px, py + (armed ? 1 : 0))
+      break
+    }
+    case 'gate': blit(g, rot === 0 ? ART3.gate : vary('gate:l', () => flipX(ART3.gate)), px, py); break
+    case 'stairs': blit(g, rot % 2 === 0 ? ART3.stairs : vary('stairs:l', () => flipX(ART3.stairs)), px, py); break
+    case 'scaffold': blit(g, ART3.scaffold, px, py); break
+    case 'hay': blit(g, ART3.hay, px, py); break
+    case 'wrecking': {
+      const cx = px + U / 2
+      const cy = py + U / 2
+      if (o.hint) dotArc(g, cx, cy, WRECK_L / 256, Math.PI / 2 - 1.1, Math.PI / 2 + 1.1, hintC)
+      const [bx, by] = o.icon ? [cx * 256, (cy + WRECK_L / 256) * 256] : wreckPos({ x, y }, t)
+      blit(g, ART3.wreckMount, px, py)
+      chain(g, cx, cy + 3, bx / 256, by / 256 - 10)
+      blit(g, ART3.wreckBall, bx / 256 - 12, by / 256 - 12)
+      break
+    }
   }
   g.restore()
-  if (o.ghost === 'bad' && item !== 'bomb') {
+  if (o.ghost === 'bad' && !isBomb(item)) {
     g.fillStyle = '#e0584a'
     for (const [dx, dy] of cells) {
       const cx = px + dx * U
@@ -205,7 +517,7 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
     }
   }
   if (o.owner !== undefined && !o.ghost) {
-    const [dx, dy] = cells[0]
+    const [dx, dy] = isBomb(item) ? [0, 0] : cells[0]
     g.fillStyle = '#2a2135'
     g.fillRect(px + dx * U + 2, py + dy * U + 2, 5, 5)
     g.fillStyle = SEAT_COLORS[o.owner % SEAT_COLORS.length]
@@ -213,9 +525,25 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
   }
 }
 
-/** 놓인 사물 전부 + 대포 탄. crumbleGone: 내 달리기에서 사라진 무너지는 발판 id */
-export function drawPlaced(g: CanvasRenderingContext2D, placed: readonly Placed[], t: number, w: World | null, crumbleGone?: (id: number) => boolean) {
-  for (const p of placed) drawItem(g, p.item, p.x, p.y, p.rot, { t, owner: p.by, dir: p.dir, gone: p.item === 'crumble' && !!crumbleGone?.(p.id) })
+/** 놓인 사물 전부 + 대포 탄. body: 내 달리기 몸(없으면 아무도 밟지 않은 모습), springMs: 스프링이 눌린 뒤 ms */
+export function drawPlaced(g: CanvasRenderingContext2D, placed: readonly Placed[], t: number, w: World | null, body: Body | null = null, springMs?: (cx: number, cy: number) => number) {
+  const portals = placed.filter((p) => p.item === 'portal').sort((a, b) => a.id - b.id)
+  const pairOf = (id: number) => {
+    const i = portals.findIndex((p) => p.id === id)
+    return i < 0 || (i === portals.length - 1 && portals.length % 2 === 1) ? -1 : Math.floor(i / 2)
+  }
+  // 몸이 없는 것(소용돌이·톱 레일)과 매단 것(쇠공·회전 톱)이 단단한 사물 위에 오게 두 번에 나눠 그린다
+  const late = (it: ItemId) => it === 'hole' || it === 'spinsaw' || it === 'wrecking' || it === 'sawrail' || it === 'fan' || it === 'flame'
+  for (const pass of [0, 1]) {
+    for (const p of placed) {
+      if ((pass === 1) !== late(p.item)) continue
+      drawItem(g, p.item, p.x, p.y, p.rot, {
+        t, owner: p.by, dir: p.dir, id: p.id, body, world: w,
+        pair: p.item === 'portal' ? pairOf(p.id) : undefined,
+        springMs: p.item === 'spring' && springMs ? springMs(p.x, p.y) : undefined,
+      })
+    }
+  }
   if (w) {
     for (const c of w.cannons) {
       for (const [bx, by] of bulletsAt(c, t)) blit(g, ART.bullet, bx / 256 - 6, by / 256 - 6)
@@ -223,69 +551,149 @@ export function drawPlaced(g: CanvasRenderingContext2D, placed: readonly Placed[
   }
 }
 
-// ── 캐릭터(펨타듀 밸리 캐릭터, 빈손) ──
+// ── 캐릭터(펨타듀 밸리 캐릭터를 2배로, 빈손) ──
 
-export type Pose = 'idle' | 'walk' | 'air' | 'crouch' | 'dead'
-/** 위치 메시지의 자세 번호 */
-export const POSE_CODE: readonly Pose[] = ['idle', 'walk', 'air', 'crouch', 'dead']
+export type Pose = 'idle' | 'walk' | 'air' | 'crouch' | 'dead' | 'fall' | 'wall'
+/** 위치 메시지의 자세 번호(뒤에만 더한다) */
+export const POSE_CODE: readonly Pose[] = ['idle', 'walk', 'air', 'crouch', 'dead', 'fall', 'wall']
 
-/** 색 격자 → 픽셀 그림(글자는 색마다 새로 붙인다) */
-function fromColors(rows: (string | null)[][]): Px {
-  const letters = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-  const map = new Map<string, string>()
-  const palette: Record<string, string> = {}
-  const out = rows.map((r) => r.map((c) => {
-    if (c === null) return '.'
-    let ch = map.get(c)
-    if (!ch) { ch = letters[map.size]; map.set(c, ch); palette[ch] = c }
-    return ch
-  }).join(''))
-  return { w: out[0].length, h: out.length, rows: out, palette }
+/** 내 몸의 자세 */
+export function poseOf(b: Body): Pose {
+  if (b.end?.kind === 'dead') return 'dead'
+  if (b.inside) return 'air'
+  if (!b.ground) return b.slide ? 'wall' : b.vy < 0 ? 'air' : 'fall'
+  if (b.crouch) return 'crouch'
+  return b.vx !== 0 ? 'walk' : 'idle'
 }
 
-type PlayerSet = { idle: Px; walk: [Px, Px]; air: Px; crouch: Px; dead: Px }
+/** Scale2x(EPX): 픽셀 계단을 살짝 둥글리며 2배로 */
+export function scale2x(p: Px): Px {
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= p.w || y >= p.h ? '.' : p.rows[y][x])
+  const out: string[][] = Array.from({ length: p.h * 2 }, () => Array<string>(p.w * 2).fill('.'))
+  for (let y = 0; y < p.h; y++) {
+    for (let x = 0; x < p.w; x++) {
+      const P = at(x, y)
+      const A = at(x, y - 1)
+      const B = at(x + 1, y)
+      const L = at(x - 1, y)
+      const D = at(x, y + 1)
+      out[2 * y][2 * x] = L === A && L !== D && A !== B ? A : P
+      out[2 * y][2 * x + 1] = A === B && A !== L && B !== D ? B : P
+      out[2 * y + 1][2 * x] = D === L && D !== B && L !== A ? L : P
+      out[2 * y + 1][2 * x + 1] = B === D && B !== A && D !== L ? D : P
+    }
+  }
+  return { w: p.w * 2, h: p.h * 2, rows: out.map((r) => r.join('')), palette: p.palette }
+}
+
+/** 키 43줄로 맞추려고 2배 그림에서 뺄 줄(머리카락·윗옷·바지 가운데) */
+const DROP_ROWS = new Set([5, 9, 27, 31, 39])
+const tall = (p: Px): Px => {
+  const big = scale2x(p)
+  return { ...big, h: big.h - DROP_ROWS.size, rows: big.rows.filter((_, y) => !DROP_ROWS.has(y)) }
+}
+/** 웅크린 그림(24줄): 원래 그림 12줄을 골라(머리·몸·발이 다 남게 찌그러뜨려) 2배로 */
+const CROUCH_ROWS = [0, 2, 4, 6, 8, 10, 12, 15, 18, 20, 22, 23]
+const squat = (p: Px): Px => scale2x({ ...p, h: CROUCH_ROWS.length, rows: CROUCH_ROWS.map((y) => p.rows[y]) })
+/** 불탄 몸: 실루엣 */
+const charred = (p: Px): Px => ({
+  ...p,
+  rows: p.rows.map((r, y) => [...r].map((ch, x) => (ch === '.' ? '.' : (x * 7 + y * 3) % 11 === 0 ? 'b' : 'a')).join('')),
+  palette: { a: '#2a2135', b: '#4a3b4f' },
+})
+
+type PlayerSet = { idle: Px; walk: [Px, Px]; air: Px; fall: Px; crouch: Px; wall: Px; dead: Px; char: Px }
 const playerCache = new Map<string, PlayerSet>()
 
-/** 옷차림 하나의 자세 그림. 웅크리기는 옆 대기 그림의 머리 + 몸통 두 줄 + 옆 걷기 0의 벌린 발(17줄) */
+/** 옷차림 하나의 자세 그림(오른쪽을 본다) */
 function playerSet(outfit: Outfit): PlayerSet {
   const key = outfitKey(outfit)
   const hit = playerCache.get(key)
   if (hit) return hit
   const sp = playerSprites(outfit, 'none')
-  const idle = sp['player-idle-side'] as Px
+  const idle0 = sp['player-idle-side'] as Px
   const w0 = sp['player-walk-side-0'] as Px
   const w1 = sp['player-walk-side-1'] as Px
-  const grid = (p: Px) => p.rows.map((r) => [...r].map((ch) => (ch === '.' ? null : p.palette[ch])))
-  const I = grid(idle)
-  const W = grid(w0)
-  const crouch = fromColors([...I.slice(0, 12), I[12], I[17], W[21], W[22], W[23]])
-  const set: PlayerSet = { idle, walk: [w0, w1], air: w0, crouch, dead: flipY(idle) }
+  const idle = tall(idle0)
+  const walk: [Px, Px] = [tall(w0), tall(w1)]
+  const set: PlayerSet = { idle, walk, air: walk[0], fall: walk[1], crouch: squat(idle0), wall: walk[1], dead: flipY(idle), char: charred(idle) }
   playerCache.set(key, set)
   while (playerCache.size > 16) playerCache.delete(playerCache.keys().next().value!)
   return set
 }
 
-/** 캐릭터: 발 위치(sub 좌표 x,y). 옆모습 그림은 오른쪽을 본다 */
-export function drawPlayer(g: CanvasRenderingContext2D, look: Outfit | null, x: number, y: number, o: { face?: number; pose?: Pose; time?: number; ghost?: boolean } = {}) {
-  const set = playerSet(look ?? DEFAULT_OUTFIT)
+const bboxCache = new WeakMap<Px, [number, number]>()
+/** 그림에서 칠한 픽셀의 가로 범위 */
+function bboxX(p: Px): [number, number] {
+  let v = bboxCache.get(p)
+  if (!v) {
+    let x0 = p.w
+    let x1 = -1
+    for (const r of p.rows) for (let x = 0; x < p.w; x++) if (r[x] !== '.') { x0 = Math.min(x0, x); x1 = Math.max(x1, x) }
+    v = [x0, x1]
+    bboxCache.set(p, v)
+  }
+  return v
+}
+
+export type PlayerOpts = {
+  face?: number
+  pose?: Pose
+  time?: number
+  ghost?: boolean
+  /** 찌그러짐 [가로, 세로] */
+  scale?: readonly [number, number]
+  /** 벽에 붙은 쪽(그림을 벽에 딱 맞춘다) */
+  wall?: number
+  /** 끝난 뒤 연출 */
+  fate?: FatePose
+}
+
+/** 캐릭터: 발 위치(sub 좌표 x,y) */
+export function drawPlayer(g: CanvasRenderingContext2D, look: Outfit | null, x: number, y: number, o: PlayerOpts = {}) {
+  const outfit = look ?? DEFAULT_OUTFIT
+  const set = playerSet(outfit)
   const pose = o.pose ?? 'idle'
+  const fate = o.fate
+  if (fate?.hide) return
   let p = set.idle
-  if (pose === 'walk') p = set.walk[Math.floor((o.time ?? 0) / 130) % 2]
+  let tag: string = pose
+  if (pose === 'walk') { const i = Math.floor((o.time ?? 0) / 110) % 2; p = set.walk[i]; tag = `walk${i}` }
   else if (pose === 'air') p = set.air
+  else if (pose === 'fall') p = set.fall
   else if (pose === 'crouch') p = set.crouch
-  else if (pose === 'dead') p = set.dead
-  if ((o.face ?? 1) < 0) p = vary(`flip:${outfitKey(look ?? DEFAULT_OUTFIT)}:${pose}:${p === set.walk[1] ? 1 : 0}`, () => flipX(p))
-  const cx = Math.round(x / 256)
-  const bottom = Math.round(y / 256)
+  else if (pose === 'wall') p = set.wall
+  else if (pose === 'dead') p = set.idle
+  if (fate?.char) { p = set.char; tag = 'char' }
+  else if (fate?.upside) { p = set.dead; tag = 'dead' }
+  const face = (o.face ?? 1) < 0 ? -1 : 1
+  if (face < 0) { const src = p; p = vary(`flip:${outfitKey(outfit)}:${tag}`, () => flipX(src)) }
+  const cx = Math.round(x / 256) + (fate ? Math.round(fate.dx) : 0)
+  const bottom = Math.round(y / 256) + (fate ? Math.round(fate.dy) : 0)
+  let left = cx - 16
+  if (o.wall) {
+    const [x0, x1] = bboxX(p)
+    left += o.wall > 0 ? cx + 8 - (left + x1 + 1) : cx - 8 - (left + x0)
+  }
+  const [sx0, sy0] = o.scale ?? [1, 1]
+  const sx = sx0 * (fate?.sx ?? 1)
+  const sy = sy0 * (fate?.sy ?? 1)
+  const c = pxCanvas(p)
+  if (!c || sx <= 0 || sy <= 0) return
   g.save()
-  if (o.ghost) g.globalAlpha = 0.6
-  if (pose === 'dead') g.globalAlpha *= 0.75
-  blit(g, p, cx - 8, bottom - p.h)
+  if (o.ghost) g.globalAlpha = 0.62
+  if (fate) g.globalAlpha *= fate.alpha
+  if (sx === 1 && sy === 1) g.drawImage(c, left, bottom - p.h)
+  else {
+    const w = Math.max(1, Math.round(p.w * sx))
+    const h = Math.max(1, Math.round(p.h * sy))
+    g.drawImage(c, Math.round(left + p.w / 2 - w / 2), bottom - h, w, h)
+  }
   g.restore()
 }
 
 /** 몸 높이(u): 이름표 자리 */
-export const poseHeight = (pose: Pose) => (pose === 'crouch' ? 17 : 24)
+export const poseHeight = (pose: Pose) => (pose === 'crouch' ? 24 : 43)
 
 // ── 작은 캔버스(frame)에 그려서 키우기 ──
 
@@ -375,12 +783,28 @@ export function drawItemIcon(cv: HTMLCanvasElement, item: ItemId, size = 56) {
   g.setTransform(1, 0, 0, 1, 0, 0)
   g.clearRect(0, 0, cv.width, cv.height)
   g.imageSmoothingEnabled = false
-  const cells = itemCells(item, 0)
-  const cw = item === 'bomb' ? 1 : Math.max(...cells.map((c) => c[0])) + 1
-  const ch = item === 'bomb' ? 1 : Math.max(...cells.map((c) => c[1])) + 1
-  const s2 = Math.max(1, Math.floor(Math.min((cv.width - 4) / (cw * U), (cv.height - 4) / (ch * U))))
-  const ox = Math.round(cv.width / 2 - (cw * U * s2) / 2)
-  const oy = Math.round(cv.height / 2 - (ch * U * s2) / 2)
+  const [x0, y0, x1, y1] = iconBox(item)
+  const fit = Math.min((cv.width - 4) / (x1 - x0), (cv.height - 4) / (y1 - y0))
+  const s2 = fit >= 1 ? Math.floor(fit) : fit
+  const ox = Math.round(cv.width / 2 - ((x1 + x0) / 2) * s2)
+  const oy = Math.round(cv.height / 2 - ((y1 + y0) / 2) * s2)
   g.setTransform(s2, 0, 0, s2, ox, oy)
-  drawItem(g, item, 0, 0, 0, { t: 20, dir: 0 })
+  drawItem(g, item, 0, 0, 0, { t: 20, dir: 0, icon: true })
+}
+
+/** 상자 그림에 담을 범위(u, 기준 칸 왼쪽 위 0,0) */
+function iconBox(item: ItemId): [number, number, number, number] {
+  switch (item) {
+    case 'hole': return [-8, -8, 32, 32]
+    case 'spinsaw': return [0, 0, 24 + SPIN_R / 256, 24]
+    case 'wrecking': return [-2, 0, 26, 24 + WRECK_L / 256]
+    case 'flipper': return [0, -8, 24, 24]
+    case 'trigger': return [0, -10, 24, 24]
+    case 'flame': case 'fan': return [0, 0, 48, 24]
+    default: {
+      if (isBomb(item)) return [0, 0, 24, 24]
+      const cells = itemCells(item, 0)
+      return [0, 0, (Math.max(...cells.map((c) => c[0])) + 1) * U, (Math.max(...cells.map((c) => c[1])) + 1) * U]
+    }
+  }
 }

@@ -94,17 +94,17 @@ export function hash(x: number, y: number, s = 0): number {
 
 // ── 팔레트(밸리 sprites.ts에서) ──
 /** 나무(밸리 울타리 FENCE) */
-const WOOD = { k: '#3b2a22', w: '#e9c58e', u: '#c8925a', U: '#a2703f', n: '#7a4f2a' }
+export const WOOD = { k: '#3b2a22', w: '#e9c58e', u: '#c8925a', U: '#a2703f', n: '#7a4f2a' }
 /** 쇠(밸리 쇠 광석 NODE_IRON + 밝은 면) */
-const IRON = { k: '#1e1f28', h: '#c3c7d3', l: '#8d91a3', m: '#636779', d: '#454858' }
+export const IRON = { k: '#1e1f28', h: '#c3c7d3', l: '#8d91a3', m: '#636779', d: '#454858' }
 /** 얼음(밸리 ICE) */
-const ICE = { k: '#7fa6bd', a: '#dcecf4', b: '#c4dcea', w: '#ffffff', l: '#9fc3d6' }
+export const ICE = { k: '#7fa6bd', a: '#dcecf4', b: '#c4dcea', w: '#ffffff', l: '#9fc3d6' }
 /** 사암(밸리 흙길 PATH) */
-const SAND = { k: '#6e5131', p: '#d6b27a', d: '#bb955e', l: '#e7cb98', n: '#9e7b4d' }
+export const SAND = { k: '#6e5131', p: '#d6b27a', d: '#bb955e', l: '#e7cb98', n: '#9e7b4d' }
 /** 꿀(끈끈이) */
-const HONEY = { k: '#6b3f12', o: '#e8a33a', O: '#f6cd6e', q: '#c47f22', w: '#fff1c4' }
+export const HONEY = { k: '#6b3f12', o: '#e8a33a', O: '#f6cd6e', q: '#c47f22', w: '#fff1c4' }
 /** 빨간 받침(밸리 비니 방울 산호색) */
-const RED = { r: '#e0584a', R: '#f59a7f', q: '#a83a33' }
+export const RED = { r: '#e0584a', R: '#f59a7f', q: '#a83a33' }
 
 // ── 사물(칸 24×24, 돌림 0 기준) ──
 
@@ -325,18 +325,41 @@ function belt(f: number): Px {
   return g.done({ ...IRON, B: '#3a3843', y: '#eaa53c' })
 }
 
-function crumble(): Px {
+/**
+ * 무너지는 발판(24×24). stage 0 = 멀쩡함, 1~3 = 밟은 뒤 금이 점점 깊어진다(경고).
+ * 칸마다 금 모양이 조금씩 다르게 seed를 받는다
+ */
+function crumble(stage: number, seed = 0): Px {
   const g = new Grid(24, 24)
   g.rect(0, 0, 23, 23, 'k')
   g.rect(1, 1, 22, 22, 'p')
   g.rect(1, 1, 22, 2, 'l')
   g.rect(1, 20, 22, 22, 'd')
-  for (let y = 4; y < 19; y++) for (let x = 2; x < 22; x++) if (hash(x, y, 3) % 13 === 0) g.set(x, y, 'd')
-  g.line(8, 1, 11, 8, 'n')
-  g.line(11, 8, 8, 15, 'n')
-  g.line(8, 15, 12, 22, 'n')
-  g.line(11, 8, 17, 11, 'n')
-  g.line(17, 11, 19, 17, 'n')
+  g.rect(1, 3, 1, 19, 'l')
+  g.rect(22, 3, 22, 19, 'd')
+  for (let y = 4; y < 19; y++) for (let x = 3; x < 21; x++) if (hash(x, y, 3 + seed) % 15 === 0) g.set(x, y, 'd')
+  // 모래 결(가로 줄 둘)
+  g.rect(3, 9, 9, 9, 'd'); g.rect(13, 14, 20, 14, 'd')
+  const o = seed % 3
+  if (stage >= 1) {
+    g.line(8 + o, 1, 11 + o, 7, 'n')
+    g.line(11 + o, 7, 9 + o, 12, 'n')
+  }
+  if (stage >= 2) {
+    g.line(9 + o, 12, 12 + o, 22, 'n')
+    g.line(11 + o, 7, 18, 10, 'n')
+    g.line(4, 16, 9 + o, 12, 'n')
+    g.set(2, 1, 'k'); g.set(21, 22, 'k')
+  }
+  if (stage >= 3) {
+    g.line(8 + o, 1, 11 + o, 7, 'k')
+    g.line(11 + o, 7, 9 + o, 12, 'k')
+    g.line(9 + o, 12, 12 + o, 22, 'k')
+    g.line(18, 10, 21, 17, 'n')
+    // 모서리가 떨어져 나간다
+    for (const [x, y] of [[1, 1], [2, 1], [1, 2], [22, 1], [22, 2], [1, 22], [22, 22], [21, 22]]) g.set(x, y, '.')
+    g.set(0, 0, '.'); g.set(23, 0, '.'); g.set(0, 23, '.'); g.set(23, 23, '.')
+  }
   return g.done(SAND)
 }
 
@@ -487,7 +510,7 @@ export const ART = {
   spring: spring(),
   ice: ice(),
   belt: [0, 1, 2, 3, 4, 5].map(belt),
-  crumble: crumble(),
+  crumble: [0, 1, 2].map((seed) => [0, 1, 2, 3].map((st) => crumble(st, seed))),
   cannonSide: cannonSide(),
   cannonDown: cannonDown(),
   glue: glue(),
@@ -514,6 +537,8 @@ export type Theme = {
   /** 윗면 풀: 외곽선·그늘·바탕·밝은 잎 */
   grass: { k: string; d: string; g: string; l: string }
   water: { a: string; d: string; b: string; c: string }
+  /** 구름을 그리는가(갱도처럼 지붕 아래면 false) */
+  clouds?: boolean
 }
 
 export const THEMES: Record<string, Theme> = {
@@ -535,6 +560,29 @@ export const THEMES: Record<string, Theme> = {
     body: { k: '#3d3a44', b: '#8f8993', d: '#756f7b', l: '#b8b2ba', p: '#a59fa9', P: '#5a5560' },
     pattern: 'brick',
     grass: { k: '#2f5a2a', d: '#4f8a3e', g: '#6aa653', l: '#8cc46a' },
+    water: { a: '#2f7fb5', d: '#2a72a5', b: '#4c9dd1', c: '#a6dcf2' },
+  },
+  // 갱도: 땅속. 하늘 대신 어두운 굴 안쪽, 먼 언덕 대신 바위 기둥 그림자, 윗면은 이끼 낀 자갈
+  mine: {
+    sky: ['#2c2433', '#342a3b', '#3c3143', '#45384b', '#4e4054'],
+    hills: ['#3a2f40', '#2f2635'],
+    cloud: ['#4e4054', '#4e4054'],
+    pit: '#1b1520',
+    body: { k: '#1e1a24', b: '#6a6170', d: '#564e5c', l: '#857b8a', p: '#9b91a0', P: '#433c48' },
+    pattern: 'brick',
+    grass: { k: '#24301f', d: '#4a5a3a', g: '#5d6e48', l: '#7b8c5c' },
+    water: { a: '#24607e', d: '#1f5470', b: '#3a7f9e', c: '#7fbcd2' },
+    clouds: false,
+  },
+  // 계곡: 붉은 흙 절벽과 짙은 풀, 푸른 먼 산
+  valley: {
+    sky: ['#a9dcef', '#bbe4f2', '#cbebf4', '#daf1f5', '#e8f6f4'],
+    hills: ['#a3c9c6', '#7fae92'],
+    cloud: ['#ffffff', '#d9ebf0'],
+    pit: '#6d4a3a',
+    body: { k: '#3a2a24', b: '#a2664a', d: '#87523b', l: '#b97d5c', p: '#d29a78', P: '#5e3b2b' },
+    pattern: 'soil',
+    grass: { k: '#244a22', d: '#4c8a3a', g: '#62a34a', l: '#86c262' },
     water: { a: '#2f7fb5', d: '#2a72a5', b: '#4c9dd1', c: '#a6dcf2' },
   },
 }
@@ -629,8 +677,9 @@ export function paintMap(th: Theme, m: TileMap, f: number): { w: number; h: numb
       put(x, y, c)
     }
   }
-  // 구름
-  const clouds: [number, number][] = [[60, 50], [300, 90], [540, 40], [760, 110], [880, 60]]
+  // 구름(맵 폭을 따라 되풀이)
+  const clouds: [number, number][] = []
+  if (th.clouds !== false) for (let x = 0; x < W; x += 960) for (const [cx, cy] of [[60, 50], [300, 90], [540, 40], [760, 110], [880, 60]]) clouds.push([x + cx + (hash(x, cy, 41) % 40), cy])
   for (const [cx0, cy0] of clouds) {
     for (let r = 0; r < CLOUD.length; r++) {
       for (let c = 0; c < CLOUD[r].length * 2; c++) {

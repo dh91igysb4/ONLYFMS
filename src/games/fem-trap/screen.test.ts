@@ -1,0 +1,120 @@
+// 펨트랩 화면 도우미(그림·효과·카메라·키) 시험. 판정과 무관한 화면 코드라 물리 시험과 나눠 둔다.
+import { describe, expect, test } from 'vitest'
+import { ART } from './art.ts'
+import { ART3 } from './itemArt.ts'
+import { H_U, POSE_CODE, W_U, fitCam, placeCam, placeFits, poseHeight, poseOf, scale2x } from './draw.ts'
+import { Effects, HOW_CODE, fatePose } from './fx.ts'
+import { keyAction } from './Game.tsx'
+import { getMap } from './maps.ts'
+import { H, HC, spawn, type How } from './physics.ts'
+
+const ALL_HOW: How[] = ['goal', 'time', 'quit', 'water', 'fall', 'spike', 'saw', 'bullet', 'ball', 'flip', 'flame', 'spin', 'hole', 'door', 'trig', 'wreck']
+
+describe('그림', () => {
+  test('새 사물 그림은 칸 크기에 맞고 팔레트에 없는 글자가 없다', () => {
+    const one = [ART3.spikeball, ART3.flipBlock, ART3.flameNozzle, ART3.spinHub, ART3.launcher, ART3.trig, ART3.trigArmed, ART3.wreckMount, ART3.wreckBall, ...ART3.fan, ...ART3.tnt, ...ART3.megabomb, ...ART3.flame, ...ART3.flameTip]
+    for (const p of one) expect([p.w, p.h]).toEqual([24, 24])
+    for (const p of [ART3.portalFrame, ART3.doorFrame, ART3.gate]) expect([p.w, p.h]).toEqual([24, 48])
+    expect([ART3.stairs.w, ART3.stairs.h]).toEqual([72, 72])
+    expect([ART3.scaffold.w, ART3.scaffold.h]).toEqual([72, 24])
+    expect([ART3.hay.w, ART3.hay.h]).toEqual([48, 48])
+    const all = [...Object.values(ART3).flat(), ...ART.crumble.flat()]
+    for (const p of all) {
+      expect(p.rows).toHaveLength(p.h)
+      for (const r of p.rows) {
+        expect(r).toHaveLength(p.w)
+        for (const ch of r) if (ch !== '.') expect(p.palette[ch], `글자 ${ch}`).toMatch(/^#[0-9a-f]{6}$/)
+      }
+    }
+  })
+  test('무너지는 발판은 단계마다 금이 늘어난다(멀쩡함과 마지막 단계가 다르다)', () => {
+    for (const seeds of ART.crumble) {
+      expect(seeds).toHaveLength(4)
+      expect(seeds[0].rows.join('')).not.toBe(seeds[3].rows.join(''))
+      const dark = (i: number) => seeds[i].rows.join('').split('').filter((c) => c === 'n' || c === 'k').length
+      expect(dark(1)).toBeGreaterThan(dark(0))
+      expect(dark(2)).toBeGreaterThan(dark(1))
+    }
+  })
+  test('Scale2x는 크기를 두 배로 하고 빈칸은 빈칸으로 둔다', () => {
+    const p = { w: 2, h: 2, rows: ['a.', '.a'], palette: { a: '#000000' } }
+    const q = scale2x(p)
+    expect([q.w, q.h]).toEqual([4, 4])
+    expect(q.rows[0][0]).toBe('a')
+    expect(q.rows[3][0]).toBe('.')
+  })
+  test('이름표 높이는 몸 높이와 같다(1.8칸 · 웅크리면 1칸)', () => {
+    expect(poseHeight('idle')).toBe(H / 256)
+    expect(poseHeight('crouch')).toBe(HC / 256)
+  })
+})
+
+describe('자세', () => {
+  test('자세 번호는 앞의 다섯을 그대로 두고 뒤에 더했다', () => {
+    expect(POSE_CODE.slice(0, 5)).toEqual(['idle', 'walk', 'air', 'crouch', 'dead'])
+    expect(new Set(POSE_CODE).size).toBe(POSE_CODE.length)
+  })
+  test('벽에 미끄러지면 벽 자세, 떨어지면 낙하 자세', () => {
+    const b = spawn(getMap('quarry'))
+    expect(poseOf(b)).toBe('idle')
+    b.ground = false
+    b.vy = 100
+    expect(poseOf(b)).toBe('fall')
+    b.slide = true
+    expect(poseOf(b)).toBe('wall')
+    b.slide = false
+    b.vy = -100
+    expect(poseOf(b)).toBe('air')
+  })
+})
+
+describe('효과', () => {
+  test('끝난 까닭 번호는 모든 까닭을 한 번씩 담는다', () => {
+    expect([...HOW_CODE].sort()).toEqual([...ALL_HOW].sort())
+  })
+  test('죽음 연출은 끝나면 몸을 감춘다(골인은 남는다)', () => {
+    for (const how of ALL_HOW) {
+      const early = fatePose({ how, at: 0, x: 0, y: 0, face: 1 }, 30)
+      expect(Number.isFinite(early.dx + early.dy + early.sx + early.sy + early.alpha)).toBe(true)
+      const late = fatePose({ how, at: 0, x: 0, y: 0, face: 1 }, 5000)
+      if (how === 'goal') expect(late.hide).toBe(false)
+      else expect(late.hide).toBe(true)
+    }
+  })
+  test('연출은 좌석마다 한 번만 시작하고 새 라운드에 지워진다', () => {
+    const fx = new Effects()
+    fx.fate(1, 'spike', 0, 0, 1, 100)
+    fx.fate(1, 'water', 0, 0, 1, 200)
+    expect(fx.fates.get(1)?.how).toBe('spike')
+    fx.reset()
+    expect(fx.fates.size).toBe(0)
+  })
+  test('착지하면 잠깐 납작해졌다가 돌아온다', () => {
+    const fx = new Effects()
+    fx.event({ k: 'land', x: 0, y: 0, d: 2400 }, 1000)
+    const [sx, sy] = fx.bodyScale(1000)
+    expect(sx).toBeGreaterThan(1)
+    expect(sy).toBeLessThan(1)
+    expect(fx.bodyScale(1300)).toEqual([1, 1])
+  })
+})
+
+describe('카메라·키', () => {
+  test('넓은 화면은 맵 전체, 좁은 화면은 키워서 밀고 맵 밖은 보이지 않는다', () => {
+    expect(placeFits(4000, 1200)).toBe(true)
+    expect(placeCam(4000, 1200, 0, 0)).toEqual(fitCam(4000, 1200))
+    expect(placeFits(390, 300)).toBe(false)
+    const left = placeCam(390, 300, -9999, -9999)
+    expect(left.x).toBe(0)
+    expect(left.y).toBe(0)
+    const right = placeCam(390, 300, 99999, 99999)
+    expect(right.x + 390 / right.scale).toBeCloseTo(W_U, 5)
+    expect(right.y + 300 / right.scale).toBeCloseTo(H_U, 5)
+    expect(left.scale * 24).toBeGreaterThanOrEqual(18)
+  })
+  test('K는 기권, 한글 입력에서도 자판 자리로 읽는다', () => {
+    expect(keyAction('KeyK')).toBe('quit')
+    expect(keyAction('KeyA')).toBe('l')
+    expect(keyAction('KeyQ')).toBe(null)
+  })
+})

@@ -4,10 +4,19 @@ import { COLS, ROWS, T_EMPTY, type MapDef } from './maps.ts'
 export type ItemId =
   | 'crate' | 'plank' | 'beam' | 'spikes' | 'sawrail' | 'spring'
   | 'ice' | 'belt' | 'crumble' | 'cannon' | 'glue' | 'bomb'
+  | 'spikeball' | 'flipper' | 'flame' | 'spinsaw' | 'hole' | 'fan'
+  | 'portal' | 'door' | 'launcher' | 'trigger' | 'tnt' | 'megabomb'
+  | 'gate' | 'stairs' | 'scaffold' | 'hay' | 'wrecking'
 
 export const ITEM_IDS: readonly ItemId[] = [
   'crate', 'plank', 'beam', 'spikes', 'sawrail', 'spring', 'ice', 'belt', 'crumble', 'cannon', 'glue', 'bomb',
+  'spikeball', 'flipper', 'flame', 'spinsaw', 'hole', 'fan', 'portal', 'door', 'launcher', 'trigger', 'tnt', 'megabomb',
+  'gate', 'stairs', 'scaffold', 'hay', 'wrecking',
 ]
+
+/** 놓는 순간 범위의 놓인 사물을 지우는 폭탄류와 그 반지름(칸): 작은 1칸, 폭탄 3×3, 큰 5×5 */
+export const BOMB_RADIUS: Partial<Record<ItemId, number>> = { tnt: 0, bomb: 1, megabomb: 2 }
+export const isBomb = (item: ItemId) => BOMB_RADIUS[item] !== undefined
 
 export type ItemDef = {
   name: string
@@ -22,18 +31,35 @@ export type ItemDef = {
 }
 
 export const ITEMS: Record<ItemId, ItemDef> = {
-  crate: { name: '나무 상자', rots: 1, weight: 10, trap: false, cells: [[0, 0]] },
-  plank: { name: '긴 판', rots: 2, weight: 10, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
-  beam: { name: 'ㄱ자 철골', rots: 4, weight: 7, trap: false, cells: [[0, 0], [1, 0], [1, 1]] },
-  spikes: { name: '가시 줄', rots: 1, weight: 10, trap: true, cells: [[0, 0]] },
-  sawrail: { name: '톱날 레일', rots: 2, weight: 8, trap: true, cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
-  spring: { name: '스프링', rots: 4, weight: 7, trap: false, cells: [[0, 0]] },
-  ice: { name: '얼음판', rots: 1, weight: 6, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
-  belt: { name: '컨베이어', rots: 2, weight: 6, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
-  crumble: { name: '무너지는 발판', rots: 1, weight: 6, trap: false, cells: [[0, 0], [1, 0]] },
-  cannon: { name: '대포', rots: 4, weight: 7, trap: true, cells: [[0, 0]] },
-  glue: { name: '끈끈이', rots: 1, weight: 5, trap: false, cells: [[0, 0], [1, 0]] },
-  bomb: { name: '폭탄', rots: 1, weight: 4, trap: false, cells: [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] },
+  crate: { name: '나무 상자', rots: 1, weight: 9, trap: false, cells: [[0, 0]] },
+  plank: { name: '긴 판', rots: 2, weight: 9, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
+  beam: { name: 'ㄱ자 철골', rots: 4, weight: 6, trap: false, cells: [[0, 0], [1, 0], [1, 1]] },
+  spikes: { name: '가시 줄', rots: 1, weight: 8, trap: true, cells: [[0, 0]] },
+  sawrail: { name: '톱날 레일', rots: 2, weight: 6, trap: true, cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
+  spring: { name: '스프링', rots: 4, weight: 6, trap: false, cells: [[0, 0]] },
+  ice: { name: '얼음판', rots: 1, weight: 5, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
+  belt: { name: '컨베이어', rots: 2, weight: 5, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
+  crumble: { name: '무너지는 발판', rots: 1, weight: 5, trap: false, cells: [[0, 0], [1, 0]] },
+  cannon: { name: '대포', rots: 4, weight: 6, trap: true, cells: [[0, 0]] },
+  glue: { name: '끈끈이', rots: 1, weight: 4, trap: false, cells: [[0, 0], [1, 0]] },
+  bomb: { name: '폭탄', rots: 1, weight: 3, trap: false, cells: [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] },
+  spikeball: { name: '가시 공', rots: 1, weight: 6, trap: true, cells: [[0, 0]] },
+  flipper: { name: '뒤집개 가시', rots: 2, weight: 5, trap: true, cells: [[0, 0]] },
+  flame: { name: '화염 분사기', rots: 4, weight: 5, trap: true, cells: [[0, 0]] },
+  spinsaw: { name: '회전 톱', rots: 2, weight: 5, trap: true, cells: [[0, 0]] },
+  hole: { name: '소용돌이', rots: 1, weight: 4, trap: true, cells: [[0, 0]] },
+  fan: { name: '선풍기', rots: 4, weight: 5, trap: false, cells: [[0, 0]] },
+  portal: { name: '순간이동 문', rots: 1, weight: 4, trap: false, cells: [[0, 0], [0, 1]] },
+  door: { name: '여닫이 문', rots: 2, weight: 4, trap: true, cells: [[0, 0], [0, 1]] },
+  launcher: { name: '발사대', rots: 2, weight: 4, trap: false, cells: [[0, 0]] },
+  trigger: { name: '숨은 가시', rots: 1, weight: 5, trap: true, cells: [[0, 0]] },
+  tnt: { name: '작은 폭탄', rots: 1, weight: 3, trap: false, cells: [[0, 0]] },
+  gate: { name: '한쪽 문', rots: 2, weight: 4, trap: false, cells: [[0, 0], [0, 1]] },
+  stairs: { name: '계단', rots: 2, weight: 5, trap: false, cells: [[2, 0], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]] },
+  scaffold: { name: '비계 발판', rots: 1, weight: 5, trap: false, cells: [[0, 0], [2, 0]] },
+  hay: { name: '건초 더미', rots: 1, weight: 5, trap: false, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+  wrecking: { name: '쇠공 추', rots: 1, weight: 4, trap: true, cells: [[0, 0]] },
+  megabomb: { name: '큰 폭탄', rots: 1, weight: 2, trap: false, cells: [[-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2]] },
 }
 
 /** 놓인 사물. x·y: 기준 칸, rot: 돌림(0..rots-1), by: 놓은 좌석, dir: 가시가 향하는 쪽(0 위·1 오른쪽·2 아래·3 왼쪽) */
@@ -43,7 +69,9 @@ export type Placed = { id: number; item: ItemId; x: number; y: number; rot: numb
 export function itemCells(item: ItemId, rot: number): [number, number][] {
   const def = ITEMS[item]
   const r = ((rot % 4) + 4) % 4
-  if (item === 'bomb' || item === 'spring' || item === 'cannon' || item === 'belt') return def.cells
+  if (isBomb(item) || def.cells.length === 1 || item === 'belt' || item === 'scaffold') return def.cells
+  // 계단: 돌림 1 = 좌우 뒤집기(왼쪽으로 오르는 계단)
+  if (item === 'stairs') return r % 2 === 0 ? def.cells : def.cells.map(([x, y]) => [2 - x, y] as [number, number])
   let cs = def.cells.map(([x, y]) => [x, y] as [number, number])
   for (let k = 0; k < r; k++) cs = cs.map(([x, y]) => [-y, x] as [number, number])
   const mx = Math.min(...cs.map((c) => c[0]))
@@ -55,9 +83,12 @@ export function placedCells(p: Placed): [number, number][] {
   return itemCells(p.item, p.rot).map(([dx, dy]) => [p.x + dx, p.y + dy] as [number, number])
 }
 
-/** 단단한 사물(밟을 수 있는 몸이 있는 것). 가시·톱 레일은 몸이 없다 */
+/** 몸이 없는 사물(지나갈 수 있다): 가시 줄·톱 레일·가시 공·소용돌이·순간이동 문·폭탄류 */
+const HOLLOW: ReadonlySet<ItemId> = new Set<ItemId>(['spikes', 'sawrail', 'spikeball', 'hole', 'portal', 'bomb', 'tnt', 'megabomb'])
+
+/** 단단한 사물(밟을 수 있는 몸이 있는 것) */
 export function isSolidItem(item: ItemId): boolean {
-  return item !== 'spikes' && item !== 'sawrail' && item !== 'bomb'
+  return !HOLLOW.has(item)
 }
 
 function occupancy(placed: readonly Placed[]): Map<number, Placed> {
@@ -85,10 +116,10 @@ export function spikeDir(map: MapDef, placed: readonly Placed[], x: number, y: n
 
 export type PlaceCheck = { ok: true; dir?: number } | { ok: false; reason: 'out' | 'terrain' | 'noplace' | 'overlap' | 'float' }
 
-/** 놓을 수 있는가(설계 §5.3). 폭탄은 가운데 칸이 맵 안이면 늘 된다 */
+/** 놓을 수 있는가(설계 §5.3). 폭탄류는 가운데 칸이 맵 안이면 늘 된다 */
 export function checkPlace(map: MapDef, placed: readonly Placed[], item: ItemId, x: number, y: number, rot: number): PlaceCheck {
   if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(rot) || rot < 0 || rot >= ITEMS[item].rots) return { ok: false, reason: 'out' }
-  if (item === 'bomb') return x >= 0 && x < COLS && y >= 0 && y < ROWS ? { ok: true } : { ok: false, reason: 'out' }
+  if (isBomb(item)) return x >= 0 && x < COLS && y >= 0 && y < ROWS ? { ok: true } : { ok: false, reason: 'out' }
   const occ = occupancy(placed)
   for (const [cx, cy] of itemCells(item, rot).map(([dx, dy]) => [x + dx, y + dy])) {
     if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) return { ok: false, reason: 'out' }
@@ -104,7 +135,15 @@ export function checkPlace(map: MapDef, placed: readonly Placed[], item: ItemId,
   return { ok: true }
 }
 
-/** 폭탄: 3×3 범위에 한 칸이라도 걸친 놓인 사물을 지운다 */
-export function bombClear(placed: readonly Placed[], x: number, y: number): Placed[] {
-  return placed.filter((p) => !placedCells(p).some(([cx, cy]) => Math.abs(cx - x) <= 1 && Math.abs(cy - y) <= 1))
+/** 폭탄류: (2r+1)×(2r+1) 범위에 한 칸이라도 걸친 놓인 사물을 지운다 */
+export function bombClear(placed: readonly Placed[], x: number, y: number, r = 1): Placed[] {
+  return placed.filter((p) => !placedCells(p).some(([cx, cy]) => Math.abs(cx - x) <= r && Math.abs(cy - y) <= r))
+}
+
+/** 순간이동 문 짝: 놓인 순서(id)대로 두 개씩 이어진다. 짝이 없으면 쓰지 않는다 */
+export function portalPairs(placed: readonly Placed[]): Map<number, Placed> {
+  const ps = placed.filter((p) => p.item === 'portal').sort((a, b) => a.id - b.id)
+  const out = new Map<number, Placed>()
+  for (let i = 0; i + 1 < ps.length; i += 2) { out.set(ps[i].id, ps[i + 1]); out.set(ps[i + 1].id, ps[i]) }
+  return out
 }
