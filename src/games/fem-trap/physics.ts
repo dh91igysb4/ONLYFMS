@@ -711,10 +711,18 @@ export function step(w: World, b: Body, bits: number): void {
     b.t++
     if (b.t >= ins.t + LAUNCH_HOLD) {
       const [d, up0] = launchDir(ins.dir)
-      // 아래로 날리는 캐논(v9): 캐논 밑으로 나온다. 밑이 막혔으면 위로
-      const below = (Math.floor(b.y / C) + 2) * C + heightOf(b)
-      const up = up0 || !fits(w, b, b.x, below, heightOf(b))
-      if (!up) b.y = below
+      // 나오는 자리(v11): 바라보는 쪽(위·밑) → 막혔으면 바라보는 옆(방향은 그대로) → 아래로 보는 캐논만 마지막에 위로
+      const h = heightOf(b)
+      const top = b.y
+      const below = top + 2 * C + h
+      const sideX = b.x + d * (C + HW)
+      let up = up0
+      if (fits(w, b, b.x, up0 ? top : below, h)) { if (!up0) b.y = below }
+      else if (fits(w, b, sideX, top + 2 * C, h)) { b.x = sideX; b.y = top + 2 * C }
+      else if (!up0 && fits(w, b, b.x, top, h)) up = true
+      else if (!up0) b.y = below
+      b.slide = false
+      b.touch = 0
       b.inside = null
       b.vx = d * LAUNCH_VX
       b.vy = up ? -LAUNCH_VY : LAUNCH_VY
@@ -1004,10 +1012,17 @@ function portal(w: World, b: Body) {
     if (!b.armed || p.pair < 0 || !open) continue
     const to = w.portals.find((q) => q.id === p.pair)
     if (!to) continue
-    fx(b, { k: 'portal', x: b.x, y: b.y - tdiv(heightOf(b), 2) })
     const toFlat = to.dir % 2 === 1
-    b.x = to.x * C + (toFlat ? C : C / 2)
-    b.y = (to.y + (toFlat ? 1 : 2)) * C
+    const nx = to.x * C + (toFlat ? C : C / 2)
+    let ny = (to.y + (toFlat ? 1 : 2)) * C
+    // 눕힌 문은 한 칸 높이라 몸이 위로 삐져나온다(v11): 위가 막혔으면 머리를 문 윗변에 맞춰 밑으로 나오고, 그것도 막혔으면 타지 않는다
+    if (toFlat && !fits(w, b, nx, ny, heightOf(b))) {
+      ny = to.y * C + heightOf(b)
+      if (!fits(w, b, nx, ny, heightOf(b))) continue
+    }
+    fx(b, { k: 'portal', x: b.x, y: b.y - tdiv(heightOf(b), 2) })
+    b.x = nx
+    b.y = ny
     b.armed = false
     fx(b, { k: 'portal', x: b.x, y: b.y - tdiv(heightOf(b), 2) })
     return
@@ -1176,3 +1191,13 @@ export function resimulate(w: World, rle: readonly number[], known: Readonly<Rec
 
 /** 함정류 사물인가(점수 규칙용) */
 export const isTrapItem = (item: keyof typeof ITEMS) => ITEMS[item].trap
+
+/** 몸이 단단한 칸에 끼어 있는가(시험용): 끼었으면 그 칸 종류, 아니면 0 */
+export function stuckIn(w: World, b: Body): number {
+  if (b.inside) return 0
+  const h = heightOf(b)
+  for (let cy = floorDiv(b.y - h, C); cy <= floorDiv(b.y - 1, C); cy++) {
+    for (let cx = floorDiv(b.x - HW, C); cx <= floorDiv(b.x + HW - 1, C); cx++) { const k = kindAt(w, b, cx, cy); if (isSolid(k)) return k }
+  }
+  return 0
+}

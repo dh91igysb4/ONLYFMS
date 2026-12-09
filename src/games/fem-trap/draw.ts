@@ -319,8 +319,9 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
     }
     case 'cannon': {
       const [cx, cy] = cannonDir(rot)
+      // 탄은 칸 한가운데 줄로 나간다. 가로 대포도 포신이 가운데 오게 아래 그림을 돌려 쓴다(옛 옆 그림은 포신이 칸 위쪽이라 탄과 어긋났다)
       const p = cy === 0
-        ? (cx > 0 ? ART.cannonSide : vary('cannon:l', () => flipX(ART.cannonSide)))
+        ? (cx > 0 ? vary('cannon:r', () => rotN(ART.cannonDown, 3)) : vary('cannon:l', () => rotN(ART.cannonDown, 1)))
         : (cy > 0 ? ART.cannonDown : vary('cannon:u', () => flipY(ART.cannonDown)))
       // 쏘기 직전 0.25초 움찔
       const since = t - CANNON_FIRST
