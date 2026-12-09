@@ -18,6 +18,10 @@ export const RUN_TICKS = 5 * 60 * HZ
 
 // 손맛 수치(sub/걸음, sub/걸음²). u/s → sub/걸음은 × 256 / 60
 export const WALK_MAX = 640 // 150u/s
+/** 달리기(Shift) 최고 속도: 걷기의 1.15배(v4). 가속은 그대로 */
+export const RUN_MAX = (WALK_MAX * 115) / 100
+/** 공중 좌우 최고 속도: 걷기의 1.5배(v4). 가속은 그대로 */
+export const AIR_MAX = (WALK_MAX * 3) / 2
 const ACC_GROUND = 110
 const DEC_GROUND = 120
 const ACC_AIR = 60
@@ -81,10 +85,11 @@ const WIND_DOWN = 80
 /** 여닫이 문: 3초 주기, 처음 1.7초 닫힘 */
 export const DOOR_PERIOD = 180
 export const DOOR_SHUT = 100
-/** 발사대: 들어가 0.5초 뒤 대각선으로 */
+/** 캐논: 들어가 0.5초 뒤 대각선으로 */
 export const LAUNCH_HOLD = 30
-const LAUNCH_VX = 1150
-const LAUNCH_VY = 2500
+/** 캐논이 날려 보내는 속도: v3(1150, 2500)의 2.5배(v4) */
+export const LAUNCH_VX = 2875
+export const LAUNCH_VY = 6250
 const LAUNCH_LOCK = 24
 /** 순간이동 문: 4초 주기에서 3초 열림(닫히면 그냥 지나간다) */
 export const PORTAL_PERIOD = 240
@@ -105,6 +110,8 @@ export const KEY_J = 4
 export const KEY_D = 8
 /** 기권: 누르면 그 자리에서 탈락(시간제한이 없어서 막힌 사람이 끝낼 수 있게) */
 export const KEY_X = 16
+/** 달리기(Shift): 땅에서 최고 속도가 RUN_MAX */
+export const KEY_S = 32
 
 // 칸 종류(세계 격자)
 const K_EMPTY = 0
@@ -152,13 +159,18 @@ export function isqrt(n: number): number {
 }
 
 export type Saw = { x0: number; y0: number; dx: number; dy: number; by: number }
-export type Cannon = { mx: number; my: number; dx: number; dy: number; max: number; by: number }
+/**
+ * 대포. max: 곧게 닿는 거리(미리보기 범위). path: 쏜 뒤 걸음마다 탄 자리(x, y). 탄은 소용돌이에 끌려가고(가운데에 닿으면 사라진다),
+ * 캐논에 들어가면 잠시 뒤 캐논 방향으로 다시 날아간다(그때부터 중력). 모든 탄이 같은 길이라 대포마다 한 번만 계산한다(v4).
+ * caps: 탄이 캐논 안에 있는 걸음 [캐논 id, 처음, 끝)
+ */
+export type Cannon = { id: number; mx: number; my: number; dx: number; dy: number; max: number; by: number; path: Int32Array; caps: [number, number, number][] }
 /** 칸 좌표(x,y)와 놓은 좌석. 방향이 있는 것은 dir(0 오른쪽·1 아래·2 왼쪽·3 위), len은 닿는 칸 수 */
 export type Spot = { id: number; x: number; y: number; by: number; dir: number; len: number }
 export type World = {
   map: MapDef
   kind: Uint8Array
-  /** 칸의 놓인 사물 id(무너지는 발판·문·숨은 가시·발사대 추적), 없으면 -1 */
+  /** 칸의 놓인 사물 id(무너지는 발판·문·숨은 가시·캐논 추적), 없으면 -1 */
   owner: Int32Array
   spikes: { x: number; y: number; by: number }[]
   saws: Saw[]
@@ -175,7 +187,7 @@ export type World = {
   doors: Spot[]
   /** 순간이동 문: 짝 id(-1이면 짝 없음) */
   portals: (Spot & { pair: number })[]
-  /** 발사대: dir 0 오른쪽 위, 1 왼쪽 위 */
+  /** 캐논(2×2칸, 왼쪽 위 칸 기준): dir 0 오른쪽 위, 1 왼쪽 위 */
   launchers: Spot[]
   triggers: Spot[]
   wrecks: Spot[]
@@ -252,14 +264,110 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
       const [dx, dy] = cannonDir(p.rot)
       const n = reach(p.x, p.y, dx, dy, COLS + ROWS)
       const my = p.y * C + C / 2 + (dy * C) / 2
-      w.cannons.push({ mx: p.x * C + C / 2 + (dx * C) / 2, my, dx, dy, max: n * C, by: p.by })
+      w.cannons.push({ id: p.id, mx: p.x * C + C / 2 + (dx * C) / 2, my, dx, dy, max: n * C, by: p.by, path: new Int32Array(0), caps: [] })
     } else if (p.item === 'flame' || p.item === 'fan') {
       const [dx, dy] = cannonDir(p.rot)
       const len = reach(p.x, p.y, dx, dy, p.item === 'flame' ? FLAME_LEN : FAN_LEN)
       ;(p.item === 'flame' ? w.flames : w.fans).push(spot(p, p.rot % 4, len))
     }
   }
+  for (const c of w.cannons) simBullet(w, c)
   return w
+}
+
+/** 탄 하나의 수명 상한(걸음) */
+const BULLET_LIFE = 600
+/** 캐논 안에 숨은 탄의 자리 표시 */
+const HIDDEN = -(2 ** 30)
+
+/** 대포 탄의 길을 미리 계산한다(정수 셈, 놓인 사물만 본다: 문·무너지는 발판은 있는 것으로 친다) */
+function simBullet(w: World, c: Cannon) {
+  const out: number[] = []
+  let x = c.mx
+  let y = c.my
+  let vx = c.dx * BULLET_V
+  let vy = c.dy * BULLET_V
+  let grav = false
+  let hold = 0
+  let holdIn: Spot | null = null
+  let skip = -1 // 막 빠져나온 캐논(벗어날 때까지 다시 들어가지 않는다)
+  const inLauncher = (l: Spot, px: number, py: number) => px >= l.x * C && px < (l.x + 2) * C && py >= l.y * C && py < (l.y + 2) * C
+  for (let k = 0; k < BULLET_LIFE; k++) {
+    if (holdIn) {
+      if (--hold > 0) { out.push(HIDDEN, HIDDEN); continue }
+      const d = holdIn.dir === 1 ? -1 : 1
+      x = holdIn.x * C + C + d * (C / 2)
+      y = holdIn.y * C - BULLET_R
+      vx = d * LAUNCH_VX
+      vy = -LAUNCH_VY
+      grav = true
+      skip = holdIn.id
+      c.caps[c.caps.length - 1][2] = k
+      holdIn = null
+      out.push(x, y)
+      continue
+    }
+    // 소용돌이: 몸과 같은 끌어당김
+    for (const o of w.holes) {
+      const ox = o.x * C + C / 2 - x
+      const oy = o.y * C + C / 2 - y
+      const d = isqrt(ox * ox + oy * oy)
+      if (d >= HOLE_R || d === 0) continue
+      const a = tdiv(HOLE_PULL * (HOLE_R - d), HOLE_R)
+      vx += tdiv(a * ox, d)
+      vy += tdiv(a * oy, d)
+    }
+    if (grav) vy = Math.min(FALL_MAX, vy + GRAV)
+    // 한 걸음을 8u 이하로 쪼개 벽을 뚫지 않게
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(vx), Math.abs(vy)) / (8 * SUB)))
+    let dead = false
+    const x0 = x
+    const y0 = y
+    for (let i = 1; i <= n && !dead && !holdIn; i++) {
+      x = x0 + tdiv(vx * i, n)
+      y = y0 + tdiv(vy * i, n)
+      // 맵 밖: 캐논에서 나온 탄(중력)만 위로 높이 나갔다가 돌아올 수 있다
+      if (x < -C || x > (COLS + 1) * C || y > (ROWS + 1) * C || y < (grav ? -40 * C : -C)) { dead = true; break }
+      for (const o of w.holes) {
+        const ox = o.x * C + C / 2 - x
+        const oy = o.y * C + C / 2 - y
+        if (ox * ox + oy * oy < HOLE_CORE * HOLE_CORE) dead = true
+      }
+      if (dead) break
+      for (const l of w.launchers) {
+        if (!inLauncher(l, x, y)) { if (l.id === skip) skip = -1; continue }
+        if (l.id === skip) continue
+        holdIn = l
+        hold = LAUNCH_HOLD
+        c.caps.push([l.id, k, BULLET_LIFE])
+        break
+      }
+      if (holdIn) break
+      const cx = floorDiv(x, C)
+      const cy = floorDiv(y, C)
+      if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) continue
+      const i2 = cy * COLS + cx
+      const kd = w.kind[i2]
+      if (w.owner[i2] === c.id || kd === K_LAUNCH) continue
+      if (kd === K_ROCK || (kd >= K_SOLID && !isGate(kd))) dead = true
+    }
+    if (dead) break
+    out.push(holdIn ? HIDDEN : x, holdIn ? HIDDEN : y)
+  }
+  c.path = Int32Array.from(out)
+}
+
+/** 걸음 t에 캐논 id 안에 대포 탄이 들어 있는가(그림: 캐논이 흔들린다) */
+export function launcherLoaded(w: World, id: number, t: number): boolean {
+  for (const c of w.cannons) {
+    if (c.caps.length === 0 || t < CANNON_FIRST) continue
+    const last = CANNON_FIRST + Math.floor((t - CANNON_FIRST) / CANNON_EVERY) * CANNON_EVERY
+    for (let f = last; f >= CANNON_FIRST && t - f < BULLET_LIFE; f -= CANNON_EVERY) {
+      const k = t - f
+      for (const [lid, k0, k1] of c.caps) if (lid === id && k >= k0 && k < k1) return true
+    }
+  }
+  return false
 }
 
 /** 끝난 까닭(그리기·효과용, 점수는 by만 본다) */
@@ -284,7 +392,7 @@ export type Body = {
   touch: number
   slide: boolean
   lock: number
-  /** 스프링·발사대에 튕겨 올라가는 중(점프를 떼도 덜 올라가지 않는다) */
+  /** 스프링·캐논에 튕겨 올라가는 중(점프를 떼도 덜 올라가지 않는다) */
   boost: boolean
   /** 웅크림(땅에서 아래 키): 키가 HC로 줄고 움직이지 못한다 */
   crouch: boolean
@@ -295,7 +403,7 @@ export type Body = {
   crumble: Record<number, number>
   /** 숨은 가시 id → 밟은 걸음 */
   trig: Record<number, number>
-  /** 발사대 안(id, 들어간 걸음) */
+  /** 캐논 안(id, 들어간 걸음) */
   inside: { id: number; t: number; dir: number } | null
   /** 순간이동 문을 다시 탈 수 있는가(문 밖으로 나오면 다시 켜진다) */
   armed: boolean
@@ -432,10 +540,12 @@ export function bulletsAt(c: Cannon, t: number): [number, number][] {
   const out: [number, number][] = []
   if (t < CANNON_FIRST) return out
   const last = CANNON_FIRST + Math.floor((t - CANNON_FIRST) / CANNON_EVERY) * CANNON_EVERY
+  const len = c.path.length >> 1
   for (let f = last; f >= CANNON_FIRST; f -= CANNON_EVERY) {
-    const d = (t - f) * BULLET_V
-    if (d >= c.max) break
-    out.push([c.mx + c.dx * d, c.my + c.dy * d])
+    const k = t - f
+    if (k >= len) break
+    const x = c.path[2 * k]
+    if (x !== HIDDEN) out.push([x, c.path[2 * k + 1]])
   }
   return out
 }
@@ -476,7 +586,7 @@ export function step(w: World, b: Body, bits: number): void {
   if (b.end) return
   // 기권
   if ((bits & KEY_X) !== 0) { b.t++; die(b, 'quit', null); return }
-  // 발사대 안: 잠시 멈췄다가 대각선으로
+  // 캐논 안: 잠시 멈췄다가 대각선으로
   if (b.inside) {
     const ins = b.inside
     b.t++
@@ -500,6 +610,7 @@ export function step(w: World, b: Body, bits: number): void {
   const R = (bits & KEY_R) !== 0
   const J = (bits & KEY_J) !== 0
   const D = (bits & KEY_D) !== 0
+  const S = (bits & KEY_S) !== 0
   const pressed = J && !b.prevJ
   b.prevJ = J
   if (pressed) b.buf = BUFFER
@@ -516,7 +627,8 @@ export function step(w: World, b: Body, bits: number): void {
   const crawl = b.crouch && !canStand(w, b)
   if (b.crouch && !crawl) dir = 0
   const s = b.ground ? b.surf : K_EMPTY
-  const max = crawl ? CRAWL_MAX : s === K_GLUE ? WALK_MAX / 2 : WALK_MAX
+  const walk = S ? RUN_MAX : WALK_MAX
+  const max = crawl ? CRAWL_MAX : !b.ground ? AIR_MAX : s === K_GLUE ? walk / 2 : walk
   let acc = b.ground ? ACC_GROUND : ACC_AIR
   let dec = b.ground ? DEC_GROUND : DEC_AIR
   if (s === K_ICE) { acc = ACC_ICE; dec = DEC_ICE }
@@ -692,14 +804,14 @@ function wind(w: World, b: Body) {
   }
 }
 
-/** 발사대에 닿았으면 들어간다 */
+/** 캐논(2×2칸)에 닿았으면 들어간다 */
 function enterLauncher(w: World, b: Body): boolean {
   for (const l of w.launchers) {
     const x0 = l.x * C
     const y0 = l.y * C
-    if (!boxHitsRect(b, x0 - 1, y0 - 1, x0 + C + 1, y0 + C + 1)) continue
+    if (!boxHitsRect(b, x0 - 1, y0 - 1, x0 + 2 * C + 1, y0 + 2 * C + 1)) continue
     b.inside = { id: l.id, t: b.t, dir: l.dir }
-    b.x = x0 + C / 2
+    b.x = x0 + C
     b.y = y0
     b.vx = 0
     b.vy = 0
@@ -823,7 +935,7 @@ export function validRle(v: unknown): v is number[] {
   for (let i = 0; i < v.length; i += 2) {
     const b = v[i]
     const n = v[i + 1]
-    if (!Number.isInteger(b) || b < 0 || b > 31 || !Number.isInteger(n) || n < 1) return false
+    if (!Number.isInteger(b) || b < 0 || b > 63 || !Number.isInteger(n) || n < 1) return false
     total += n
     if (total > RUN_TICKS) return false
   }

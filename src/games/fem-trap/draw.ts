@@ -7,7 +7,7 @@ import { BOMB_RADIUS, isBomb, itemCells, type ItemId, type Placed } from './item
 import {
   C, CANNON_EVERY, CANNON_FIRST, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FAN_LEN, FLAME_LEN, FLAME_ON, FLAME_PERIOD, FLIP_PERIOD, HOLE_R,
   PORTAL_OPEN, PORTAL_PERIOD, SPIN_R, TRIG_DELAY, TRIG_UP, WRECK_L,
-  bulletsAt, cannonDir, flameOn, flipSide, portalOpen, sawPos, spinPos, trigUp, wreckPos, type Body, type World,
+  bulletsAt, cannonDir, flameOn, launcherLoaded, flipSide, portalOpen, sawPos, spinPos, trigUp, wreckPos, type Body, type World,
 } from './physics.ts'
 import { ART, NOPLACE, THEMES, flipX, flipY, paintMap, rotN, type Px } from './art.ts'
 import { ART3, PORTAL_COLORS } from './itemArt.ts'
@@ -186,7 +186,7 @@ export function drawMap(g: CanvasRenderingContext2D, m: MapDef, time: number, sh
 
 // ── 사물 ──
 
-/** 사물 그리기 옵션. t: 걸음(달리기면 달리기 걸음, 아니면 미리보기 걸음), body: 내 달리기 몸(무너짐·숨은 가시·발사대처럼 사람마다 다른 것) */
+/** 사물 그리기 옵션. t: 걸음(달리기면 달리기 걸음, 아니면 미리보기 걸음), body: 내 달리기 몸(무너짐·숨은 가시·캐논처럼 사람마다 다른 것) */
 export type ItemOpts = {
   t?: number
   owner?: number
@@ -468,14 +468,16 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       break
     }
     case 'launcher': {
+      // 2×2칸. 사람이나 대포 탄이 들어 있으면 흔들리고 포구에서 불똥이 튄다
       const inside = !!body?.inside && body.inside.id === id
-      const shake = inside ? ((t >> 1) % 2 === 0 ? 1 : -1) : 0
+      const loaded = inside || (!!o.world && id !== undefined && launcherLoaded(o.world, id, t))
+      const shake = loaded ? ((t >> 1) % 2 === 0 ? 1 : -1) : 0
       blit(g, rot === 0 ? ART3.launcher : vary('launch:l', () => flipX(ART3.launcher)), px + shake, py)
-      if (inside) {
-        const el = t - body!.inside!.t
+      if (loaded) {
+        const el = inside ? t - body!.inside!.t : 8
         g.fillStyle = (t >> 1) % 2 === 0 ? '#ffd36a' : '#f28c3a'
-        const mx = rot === 0 ? px + 21 : px + 2
-        for (let i = 0; i < Math.min(4, 1 + (el >> 3)); i++) g.fillRect(mx + ((i * 5 + t) % 3) - 1, py + 1 + ((i * 3 + t) % 4), 2, 2)
+        const mx = rot === 0 ? px + 40 : px + 4
+        for (let i = 0; i < Math.min(5, 1 + (el >> 3)); i++) g.fillRect(mx + ((i * 5 + t) % 5) - 2, py + 1 + ((i * 3 + t) % 5), 2, 2)
       }
       break
     }
@@ -551,7 +553,7 @@ export function drawPlaced(g: CanvasRenderingContext2D, placed: readonly Placed[
   }
 }
 
-// ── 캐릭터(펨타듀 밸리 캐릭터를 2배로, 빈손) ──
+// ── 캐릭터(펨타듀 밸리 캐릭터를 2배 해상도로, 빈손) ──
 
 export type Pose = 'idle' | 'walk' | 'air' | 'crouch' | 'dead' | 'fall' | 'wall'
 /** 위치 메시지의 자세 번호(뒤에만 더한다) */
@@ -586,15 +588,72 @@ export function scale2x(p: Px): Px {
   return { w: p.w * 2, h: p.h * 2, rows: out.map((r) => r.join('')), palette: p.palette }
 }
 
+/** 외곽선 글자: 투명 칸(그림 밖 포함)에 가장 많이 닿는 글자 */
+function outlineOf(p: Px): string {
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= p.w || y >= p.h ? '.' : p.rows[y][x])
+  const n = new Map<string, number>()
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    const ch = at(x, y)
+    if (ch !== '.' && (at(x - 1, y) === '.' || at(x + 1, y) === '.' || at(x, y - 1) === '.' || at(x, y + 1) === '.')) n.set(ch, (n.get(ch) ?? 0) + 1)
+  }
+  let best = '.'
+  let most = 0
+  for (const [ch, c] of n) if (c > most) { best = ch; most = c }
+  return best
+}
+
+const DIRS: readonly [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+
+/**
+ * 2배 해상도 그림(2026-12-09 v4): Scale2x로 2배(drop 줄은 뺀다) → 2픽셀 두께가 된 외곽선을 1픽셀로 줄이고
+ * (바깥 외곽선은 바깥쪽 반만, 안쪽 선은 왼쪽·위쪽 반만 남긴다), 피부 안에 홀로 있는 외곽선 점(눈)은 세로 1×2로 그린다.
+ * 그림 1픽셀이 세계 1u라서 캐릭터 선의 굵기가 맵·사물과 같아진다.
+ */
+export function hiRes(src: Px, drop: ReadonlySet<number> = new Set()): Px {
+  const O = outlineOf(src)
+  const big = scale2x(src)
+  const kept: number[] = []
+  for (let y = 0; y < big.h; y++) if (!drop.has(y)) kept.push(y)
+  const rows = kept.map((y) => [...big.rows[y]])
+  const w = big.w
+  const h = rows.length
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? '.' : rows[y][x])
+  const outside = (x: number, y: number) => at(x - 1, y) === '.' || at(x + 1, y) === '.' || at(x, y - 1) === '.' || at(x, y + 1) === '.'
+  const out = rows.map((r) => r.slice())
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (rows[y][x] !== O || outside(x, y)) continue
+    let to: string | null = null
+    for (const tie of [false, true]) {
+      for (const [dx, dy] of DIRS) {
+        const f = at(x + dx, y + dy)
+        if (f === '.' || f === O || at(x - dx, y - dy) !== O) continue
+        if (tie ? dx > 0 || dy > 0 : outside(x - dx, y - dy)) { to = f; break }
+      }
+      if (to) break
+    }
+    if (to) out[y][x] = to
+  }
+  // 눈: 원래 그림에서 위아래·양옆이 다 칠한 칸(외곽선 아님)인 외곽선 점
+  const sat = (x: number, y: number) => (x < 0 || y < 0 || x >= src.w || y >= src.h ? '.' : src.rows[y][x])
+  for (let sy = 0; sy < src.h; sy++) for (let sx = 0; sx < src.w; sx++) {
+    if (sat(sx, sy) !== O) continue
+    const nb = [sat(sx - 1, sy), sat(sx + 1, sy), sat(sx, sy - 1), sat(sx, sy + 1)]
+    if (nb.some((c) => c === '.' || c === O)) continue
+    const fill = nb[1]
+    for (const [bx, by] of [[2 * sx, 2 * sy], [2 * sx + 1, 2 * sy], [2 * sx, 2 * sy + 1], [2 * sx + 1, 2 * sy + 1]]) {
+      const ky = kept.indexOf(by)
+      if (ky >= 0) out[ky][bx] = bx === 2 * sx ? O : fill
+    }
+  }
+  return { w, h, rows: out.map((r) => r.join('')), palette: src.palette }
+}
+
 /** 키 43줄로 맞추려고 2배 그림에서 뺄 줄(머리카락·윗옷·바지 가운데) */
 const DROP_ROWS = new Set([5, 9, 27, 31, 39])
-const tall = (p: Px): Px => {
-  const big = scale2x(p)
-  return { ...big, h: big.h - DROP_ROWS.size, rows: big.rows.filter((_, y) => !DROP_ROWS.has(y)) }
-}
+const tall = (p: Px): Px => hiRes(p, DROP_ROWS)
 /** 웅크린 그림(24줄): 원래 그림 12줄을 골라(머리·몸·발이 다 남게 찌그러뜨려) 2배로 */
 const CROUCH_ROWS = [0, 2, 4, 6, 8, 10, 12, 15, 18, 20, 22, 23]
-const squat = (p: Px): Px => scale2x({ ...p, h: CROUCH_ROWS.length, rows: CROUCH_ROWS.map((y) => p.rows[y]) })
+const squat = (p: Px): Px => hiRes({ ...p, h: CROUCH_ROWS.length, rows: CROUCH_ROWS.map((y) => p.rows[y]) })
 /** 불탄 몸: 실루엣 */
 const charred = (p: Px): Px => ({
   ...p,

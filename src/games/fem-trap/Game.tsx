@@ -12,7 +12,7 @@ import { DEFAULT_GOAL, MAP_CHOICES } from './logic.ts'
 import { CELL_U, MAP_NAMES, getMap } from './maps.ts'
 import { BOMB_RADIUS, ITEMS, checkPlace, isBomb, itemCells, type ItemId, type Placed } from './items.ts'
 import {
-  InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_X, RUN_TICKS, buildWorld, heightOf, spawn, step,
+  InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, RUN_TICKS, buildWorld, heightOf, spawn, step,
   type Body, type How, type World,
 } from './physics.ts'
 import { RUN_DELAY_MS, finalReport, initMatch, ranks, roundTotal, type MatchState } from './match.ts'
@@ -75,18 +75,28 @@ const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia
 
 /**
  * 키보드는 글자(e.key)가 아니라 자판 자리(e.code)로 읽는다: 한글 입력 상태에서는 e.key가 'ㄱ'·'ㅈ' 같은 자모라 R·WASD가 먹지 않았다.
- * 왼쪽 A·←, 오른쪽 D·→, 점프 W·↑·스페이스, 웅크리기 S·↓, 돌리기 R, 기권 K(W 옆 Q는 잘못 누르기 쉬워 피했다).
+ * 왼쪽 A·←, 오른쪽 D·→, 점프 W·↑·스페이스, 웅크리기 S·↓, 달리기 Shift, 돌리기 R, 기권 K(W 옆 Q는 잘못 누르기 쉬워 피했다).
  * 배치 단계에서는 이동 키가 화면을 민다
  */
-export function keyAction(code: string): 'l' | 'r' | 'j' | 'd' | 'rotate' | 'quit' | null {
+export function keyAction(code: string): 'l' | 'r' | 'j' | 'd' | 's' | 'rotate' | 'quit' | null {
   switch (code) {
     case 'KeyA': case 'ArrowLeft': return 'l'
     case 'KeyD': case 'ArrowRight': return 'r'
     case 'KeyW': case 'ArrowUp': case 'Space': return 'j'
     case 'KeyS': case 'ArrowDown': return 'd'
+    case 'ShiftLeft': case 'ShiftRight': return 's'
     case 'KeyR': return 'rotate'
     case 'KeyK': return 'quit'
     default: return null
+  }
+}
+
+/** 전체화면 요청·해제는 실패해도(거절·미지원) 조용히 넘긴다 */
+function ignoreRejection(fn: () => Promise<void> | void): void {
+  try {
+    void Promise.resolve(fn()).catch(() => {})
+  } catch {
+    /* 지원하지 않는 브라우저 */
   }
 }
 
@@ -162,7 +172,7 @@ function ItemIcon({ item, size = 56 }: { item: ItemId; size?: number }) {
   return <canvas ref={ref} className="femtrap-icon" style={{ width: size, height: size }} aria-hidden="true" />
 }
 
-type Keys = { l: boolean; r: boolean; j: boolean; d: boolean }
+type Keys = { l: boolean; r: boolean; j: boolean; d: boolean; s: boolean }
 type RunLocal = { key: string; world: World; body: Body; rec: InputRecorder; sent: boolean; lastPos: number; endAt: number; ash: boolean }
 type Ghost = { cx: number; cy: number; rot: number; set: boolean }
 /** 다른 사람 캐릭터의 보이는 자리(받은 위치로 부드럽게 따라간다) */
@@ -182,7 +192,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   const [, setVer] = useState(0)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
-  const keys = useRef<Keys>({ l: false, r: false, j: false, d: false })
+  const keys = useRef<Keys>({ l: false, r: false, j: false, d: false, s: false })
   const runRef = useRef<RunLocal | null>(null)
   const camRef = useRef<Cam>({ x: 0, y: 0, scale: 1 })
   const ghostRef = useRef<Ghost>({ cx: 20, cy: 8, rot: 0, set: false })
@@ -208,6 +218,13 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   const afkShown = useRef(false)
   const [rot, setRot] = useState(0)
   const [touch] = useState(coarse)
+  /** 터치 「달리기」 단추(누를 때마다 켜고 끈다) */
+  const [runOn, setRunOn] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [full, setFull] = useState(false)
+  /** 사용자가 지금 전체화면을 원하는지, 요소 전체화면 요청이 아직 끝나지 않았는지 */
+  const wantFull = useRef(false)
+  const fullPending = useRef(false)
   const me = session.mySeat
   const st = session.state
   const map = getMap(st.map)
@@ -222,7 +239,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   // 새 라운드면 돌림 처음으로
   useEffect(() => { setRot(0); ghostRef.current.rot = 0; ghostRef.current.set = false }, [st.round, st.phase])
 
-  const bits = () => (keys.current.l ? KEY_L : 0) | (keys.current.r ? KEY_R : 0) | (keys.current.j ? KEY_J : 0) | (keys.current.d ? KEY_D : 0) | (quitRef.current ? KEY_X : 0)
+  const bits = () => (keys.current.l ? KEY_L : 0) | (keys.current.r ? KEY_R : 0) | (keys.current.j ? KEY_J : 0) | (keys.current.d ? KEY_D : 0) | (keys.current.s ? KEY_S : 0) | (quitRef.current ? KEY_X : 0)
   const giveUp = useCallback(() => { if (session.state.phase === 'run') quitRef.current = true }, [session])
 
   const rotate = useCallback(() => {
@@ -277,7 +294,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
     }
     const down = (e: KeyboardEvent) => set(e, true)
     const up = (e: KeyboardEvent) => set(e, false)
-    const blur = () => { keys.current = { l: false, r: false, j: false, d: false } }
+    const blur = () => { keys.current = { l: false, r: false, j: false, d: false, s: false }; setRunOn(false) }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
@@ -542,6 +559,53 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
     if (kind === 'down' && e.pointerType === 'mouse') placeNow()
   }
 
+  const toggleRun = () => {
+    const v = !keys.current.s
+    keys.current.s = v
+    setRunOn(v)
+    inputAtRef.current = performance.now()
+  }
+
+  // 전체화면: 게임 전체가 화면을 덮는 고정 덮개가 된다(아이폰 사파리처럼 요소 전체화면이 없어도 동작).
+  // 데스크톱·안드로이드에서는 브라우저 전체화면도 요청한다. Esc나 브라우저 전체화면 종료로 나간다.
+  const toggleFull = () => {
+    const root = rootRef.current
+    if (full) { wantFull.current = false; setFull(false); return }
+    wantFull.current = true
+    setFull(true)
+    if (root && typeof root.requestFullscreen === 'function') {
+      fullPending.current = true
+      ignoreRejection(() =>
+        Promise.resolve(root.requestFullscreen()).then(
+          () => {
+            fullPending.current = false
+            if (!wantFull.current && document.fullscreenElement && typeof document.exitFullscreen === 'function') ignoreRejection(() => document.exitFullscreen())
+          },
+          () => { fullPending.current = false },
+        ),
+      )
+    }
+  }
+  useEffect(() => {
+    if (!full) return
+    const root = rootRef.current
+    const html = document.documentElement
+    const prevOverflow = html.style.overflow
+    html.style.overflow = 'hidden'
+    const leave = () => { wantFull.current = false; setFull(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') leave() }
+    const onChange = () => { if (!document.fullscreenElement && !fullPending.current) leave() }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => {
+      wantFull.current = false
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('fullscreenchange', onChange)
+      html.style.overflow = prevOverflow
+      if (root && document.fullscreenElement === root && typeof document.exitFullscreen === 'function') ignoreRejection(() => document.exitFullscreen())
+    }
+  }, [full])
+
   const hold = (k: keyof Keys) => ({
     onPointerDown: (e: ReactPointerEvent) => { e.preventDefault(); keys.current[k] = true; inputAtRef.current = performance.now() },
     onPointerUp: () => { keys.current[k] = false },
@@ -570,14 +634,15 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
     const how = runRef.current?.body.end?.how
     if (countdown !== null) hint = '곧 출발합니다'
     else if (myRun && how) hint = `${HOW_TEXT[how]}${waiting ? ' 다른 사람을 기다리는 중입니다' : ''}`
-    else hint = touch ? '' : 'A·D(← →) 이동, W·스페이스 점프, S(↓) 웅크리기(웅크리면 멈춥니다), K 기권'
+    else hint = touch ? '' : 'A·D(← →) 이동, Shift 달리기, W·스페이스 점프, S(↓) 웅크리기(웅크리면 멈춥니다), K 기권'
   }
 
   return (
-    <div className="femtrap">
+    <div className={full ? 'femtrap femtrap-full' : 'femtrap'} ref={rootRef}>
       <div className="femtrap-top">
         <span className="femtrap-title">{manifest.name}</span>
         <span className="femtrap-phase">{st.round}라운드 · {PHASE_NAME[st.phase]}{st.phase === 'pick' || st.phase === 'place' ? ` · ${left}초` : ''}</span>
+        <button type="button" className={`btn btn-sm ${full ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={full} onClick={toggleFull}>{full ? '원래 크기' : '전체화면'}</button>
         <button type="button" className="btn btn-sm btn-ghost" onClick={onExit}>나가기</button>
       </div>
       {practice}
@@ -656,6 +721,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
             <button type="button" className="btn" aria-label="왼쪽" {...hold('l')}>◀</button>
             <button type="button" className="btn" aria-label="오른쪽" {...hold('r')}>▶</button>
             <button type="button" className="btn" aria-label="웅크리기" {...hold('d')}>▼</button>
+            <button type="button" className={`btn femtrap-run${runOn ? ' btn-primary' : ''}`} aria-pressed={runOn} onPointerDown={(e) => { e.preventDefault(); toggleRun() }} onContextMenu={(e) => e.preventDefault()}>달리기</button>
             <button type="button" className="btn btn-primary" aria-label="점프" {...hold('j')}>점프</button>
           </div>
         )}

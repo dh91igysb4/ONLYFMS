@@ -51,7 +51,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   fan: { name: '선풍기', rots: 4, weight: 5, trap: false, cells: [[0, 0]] },
   portal: { name: '순간이동 문', rots: 1, weight: 4, trap: false, cells: [[0, 0], [0, 1]] },
   door: { name: '여닫이 문', rots: 2, weight: 4, trap: true, cells: [[0, 0], [0, 1]] },
-  launcher: { name: '발사대', rots: 2, weight: 4, trap: false, cells: [[0, 0]] },
+  launcher: { name: '캐논', rots: 2, weight: 4, trap: false, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
   trigger: { name: '숨은 가시', rots: 1, weight: 5, trap: true, cells: [[0, 0]] },
   tnt: { name: '작은 폭탄', rots: 1, weight: 3, trap: false, cells: [[0, 0]] },
   gate: { name: '한쪽 문', rots: 2, weight: 4, trap: false, cells: [[0, 0], [0, 1]] },
