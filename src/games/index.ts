@@ -25,6 +25,8 @@ import { manifest as missing11Manifest } from './missing-11/manifest.ts'
 import { logic as missing11Logic } from './missing-11/logic.ts'
 import { manifest as duelRacerManifest } from './duel-racer/manifest.ts'
 import { logic as duelRacerLogic } from './duel-racer/logic.ts'
+import { manifest as femTrapManifest } from './fem-trap/manifest.ts'
+import { logic as femTrapLogic } from './fem-trap/logic.ts'
 
 /** 게임 등록부. 새 게임은 여기에 한 줄 추가한다. */
 export const games: GameModule[] = [
@@ -54,7 +56,10 @@ export function getDuel(id: string): DuelModule | undefined {
 }
 
 /** 멀티(방, 2~6명) 게임 등록부(멀티 설계 §2). multi Edge Function이 본다. */
-export const multis: MultiModule[] = [{ manifest: duelRacerManifest, logic: duelRacerLogic }]
+export const multis: MultiModule[] = [
+  { manifest: duelRacerManifest, logic: duelRacerLogic },
+  { manifest: femTrapManifest, logic: femTrapLogic },
+]
 
 export function getMulti(id: string): MultiModule | undefined {
   return multis.find((m) => m.manifest.id === id)

@@ -1,0 +1,141 @@
+import { describe, expect, test } from 'vitest'
+import { botRun } from './bot.ts'
+import { getMap } from './maps.ts'
+import { buildWorld, KEY_R } from './physics.ts'
+import {
+  MAX_ROUNDS, PICK_MS, apply, finalReport, genBox, initMatch, phaseDone, ranks, scoreRound,
+  type MatchEvent, type MatchState, type NewEvent,
+} from './match.ts'
+
+const T0 = 1_000_000
+const mk = (seats = 3, extra: Partial<Parameters<typeof initMatch>[0]> = {}) => initMatch({ seats, map: 'quarry', goal: 50, seed: 1234, at: T0, ...extra })
+function feed(st: MatchState, evs: NewEvent[]): MatchState {
+  for (const e of evs) {
+    const r = apply(st, { ...e, seq: st.seq + 1 } as MatchEvent)
+    st = r.state
+  }
+  return st
+}
+const goalRun = () => botRun(buildWorld(getMap('quarry'), [])).rle
+const deadRun = () => [KEY_R, 600]
+
+describe('상자', () => {
+  test('씨앗·라운드가 같으면 같은 상자, 인원 + 1개, 폭탄은 1개까지', () => {
+    expect(genBox(7, 3, 6)).toEqual(genBox(7, 3, 6))
+    expect(genBox(7, 3, 6)).not.toEqual(genBox(7, 4, 6))
+    for (let r = 1; r < 200; r++) expect(genBox(99, r, 6).filter((x) => x === 'bomb').length).toBeLessThanOrEqual(1)
+    expect(mk(4).box.length).toBe(5)
+    expect(mk(1, { practice: true }).box.length).toBe(2)
+  })
+})
+
+describe('사건', () => {
+  test('번호가 틀리면 무시, 내용이 틀리면 번호만 쓴다', () => {
+    const st = mk()
+    expect(apply(st, { t: 'pick', seq: 5, seat: 0, slot: 0 })).toMatchObject({ ok: false, used: false })
+    const bad = apply(st, { t: 'pick', seq: 1, seat: 9, slot: 0 })
+    expect(bad).toMatchObject({ ok: false, used: true })
+    expect(bad.state.seq).toBe(1)
+    expect(bad.state.hand).toEqual(st.hand)
+  })
+  test('고르기: 먼저 집은 사람이 가진다, 같은 칸·두 번째 집기는 거절', () => {
+    let st = feed(mk(), [{ t: 'pick', seat: 1, slot: 2 }])
+    expect(st.hand[1]).toBe(st.box[2].item)
+    const r = apply(st, { t: 'pick', seq: st.seq + 1, seat: 0, slot: 2 })
+    expect(r.ok).toBe(false)
+    st = r.state
+    expect(apply(st, { t: 'pick', seq: st.seq + 1, seat: 1, slot: 0 }).ok).toBe(false)
+  })
+  test('고르기 마감: 못 집은 좌석은 씨앗 난수로 대신 집어 준다(결정적)', () => {
+    const a = feed(mk(), [{ t: 'pick', seat: 0, slot: 0 }, { t: 'next', at: T0 + PICK_MS }])
+    const b = feed(mk(), [{ t: 'pick', seat: 0, slot: 0 }, { t: 'next', at: T0 + PICK_MS }])
+    expect(a.phase).toBe('place')
+    expect(a.hand.every((h) => h !== null)).toBe(true)
+    expect(a.box).toEqual(b.box)
+    expect(new Set(a.box.filter((x) => x.by !== null).map((x) => x.by)).size).toBe(3)
+  })
+  test('배치: 맞는 자리만, 놓은 뒤에는 다시 못 놓음, 안 놓은 사물은 버림', () => {
+    let st = mk(2)
+    st = { ...st, box: [{ item: 'crate', by: null }, { item: 'crate', by: null }, { item: 'plank', by: null }] }
+    st = feed(st, [{ t: 'pick', seat: 0, slot: 0 }, { t: 'pick', seat: 1, slot: 1 }, { t: 'next', at: T0 + 1 }])
+    expect(apply(st, { t: 'place', seq: st.seq + 1, seat: 0, x: 0, y: 20, rot: 0 }).ok).toBe(false) // 땅
+    expect(apply(st, { t: 'place', seq: st.seq + 1, seat: 0, x: 4, y: 14, rot: 0 }).ok).toBe(false) // 출발 금지 영역
+    st = feed(st, [{ t: 'place', seat: 0, x: 10, y: 10, rot: 0 }])
+    expect(st.placed).toEqual([{ id: 1, item: 'crate', x: 10, y: 10, rot: 0, by: 0 }])
+    expect(apply(st, { t: 'place', seq: st.seq + 1, seat: 0, x: 12, y: 10, rot: 0 }).ok).toBe(false)
+    expect(apply(st, { t: 'place', seq: st.seq + 1, seat: 1, x: 10, y: 10, rot: 0 }).ok).toBe(false) // 겹침
+    expect(phaseDone(st, [0, 1])).toBe(false)
+    expect(phaseDone(st, [0])).toBe(true)
+    st = feed(st, [{ t: 'next', at: T0 + 2 }])
+    expect(st.phase).toBe('run')
+    expect(st.placed.length).toBe(1)
+  })
+  test('폭탄: 3×3 범위의 사물을 지운다', () => {
+    let st = mk(2)
+    st = { ...st, placed: [{ id: 1, item: 'crate', x: 10, y: 10, rot: 0, by: 1 }, { id: 2, item: 'crate', x: 14, y: 10, rot: 0, by: 1 }], nextId: 3, box: [{ item: 'bomb', by: null }, { item: 'crate', by: null }, { item: 'crate', by: null }] }
+    st = feed(st, [{ t: 'pick', seat: 0, slot: 0 }, { t: 'pick', seat: 1, slot: 1 }, { t: 'next', at: T0 }, { t: 'place', seat: 0, x: 11, y: 11, rot: 0 }])
+    expect(st.placed.map((p) => p.id)).toEqual([2])
+  })
+  test('달리기: 입력을 재생해 결과를 정하고, 입력 없는 좌석은 실패', () => {
+    let st = feed(mk(3), [{ t: 'next', at: T0 }, { t: 'next', at: T0 + 1 }])
+    expect(st.phase).toBe('run')
+    st = feed(st, [{ t: 'run', seat: 0, input: goalRun() }, { t: 'run', seat: 1, input: deadRun() }])
+    expect(st.results[0]?.end).toBe('goal')
+    expect(st.results[1]?.end).toBe('dead')
+    expect(apply(st, { t: 'run', seq: st.seq + 1, seat: 0, input: goalRun() }).ok).toBe(false)
+    st = feed(st, [{ t: 'next', at: T0 + 2 }])
+    expect(st.phase).toBe('score')
+    // 3명 중 1명 골인: 골인 10 + 첫 3 + 혼자 5
+    expect(st.score).toEqual([18, 0, 0])
+  })
+  test('목표 점수에 닿으면 판 끝, 점수표를 낸다', () => {
+    let st = mk(2, { goal: 30 })
+    st = { ...st, score: [25, 0] }
+    st = feed(st, [{ t: 'next', at: T0 }, { t: 'next', at: T0 }, { t: 'run', seat: 0, input: goalRun() }, { t: 'next', at: T0 }])
+    expect(st.score).toEqual([35, 0])
+    expect(finalReport(st)).toBeNull()
+    st = feed(st, [{ t: 'next', at: T0 }])
+    expect(st.phase).toBe('over')
+    expect(finalReport(st)).toEqual({ scores: [35, 0], rounds: 1 })
+  })
+  test(`${MAX_ROUNDS}라운드면 끝, 연습은 끝없이`, () => {
+    const st = { ...mk(2), round: MAX_ROUNDS, phase: 'score' as const }
+    expect(feed(st, [{ t: 'next', at: T0 }]).phase).toBe('over')
+    const p = { ...mk(1, { practice: true }), round: MAX_ROUNDS, phase: 'score' as const, score: [999] }
+    expect(feed(p, [{ t: 'next', at: T0 }]).phase).toBe('pick')
+  })
+  test('같은 사건 열이면 같은 상태', () => {
+    const evs: NewEvent[] = [
+      { t: 'pick', seat: 2, slot: 1 }, { t: 'next', at: T0 + 5 }, { t: 'place', seat: 0, x: 15, y: 9, rot: 0 },
+      { t: 'next', at: T0 + 9 }, { t: 'run', seat: 1, input: goalRun() }, { t: 'next', at: T0 + 50 },
+    ]
+    expect(feed(mk(3), evs)).toEqual(feed(mk(3), evs))
+  })
+})
+
+describe('라운드 점수', () => {
+  const g = (t: number) => ({ end: 'goal' as const, t, by: null })
+  const d = (by: number | null) => ({ end: 'dead' as const, t: 10, by })
+  test('모두 골인이나 모두 실패면 아무도 점수 없음(함정 포함)', () => {
+    expect(scoreRound([g(5), g(6)], 2).void).toBe(true)
+    const r = scoreRound([d(1), d(0), null], 3)
+    expect(r.void).toBe(true)
+    expect(r.trap).toEqual([0, 0, 0])
+  })
+  test('첫 골인(같으면 모두)·혼자 골인은 3명 이상만', () => {
+    expect(scoreRound([g(5), d(null)], 2).goal).toEqual([10, 0])
+    expect(scoreRound([g(5), d(null)], 2).solo).toEqual([0, 0])
+    const r = scoreRound([g(5), g(5), d(null), g(9)], 4)
+    expect(r.first).toEqual([3, 3, 0, 0])
+    expect(r.solo).toEqual([0, 0, 0, 0])
+    expect(scoreRound([d(null), g(5), d(null)], 3).solo).toEqual([0, 5, 0])
+  })
+  test('함정: 남을 죽이면 3점, 라운드당 6점까지, 자기 함정은 0', () => {
+    const r = scoreRound([g(5), d(0), d(0), d(0), d(1)], 5)
+    expect(r.trap).toEqual([6, 3, 0, 0, 0])
+    expect(scoreRound([g(5), d(1), d(null)], 3).trap).toEqual([0, 0, 0])
+  })
+  test('순위: 같은 점수는 같은 등수', () => {
+    expect(ranks([10, 30, 10, 5])).toEqual([2, 1, 2, 4])
+  })
+})
