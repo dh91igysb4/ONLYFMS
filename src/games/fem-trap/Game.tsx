@@ -8,7 +8,7 @@ import type { MultiGameProps, MultiLink, MultiResult } from '../ui.ts'
 import { useAuth } from '../../platform/auth/AuthProvider.tsx'
 import type { Outfit } from '../fishing/wardrobe.ts'
 import { manifest } from './manifest.ts'
-import { DEFAULT_GOAL, MAP_CHOICES } from './logic.ts'
+import { DEFAULT_GOAL, MAP_CHOICES, logic } from './logic.ts'
 import { CELL_U, MAP_NAMES, getMap } from './maps.ts'
 import { BOMB_RADIUS, ITEMS, checkPlace, isBomb, itemCells, type ItemId, type Placed } from './items.ts'
 import {
@@ -147,7 +147,7 @@ function MatchScreen(props: Extract<MultiGameProps, { mode: 'match' }>) {
   const view = parseView(props.view, props.names.length)
   const looks = useLooks(props.names)
   const session = useMemo(
-    () => new Session({ state: initMatch({ seats: view.seats, map: view.map, goal: view.goal, seed: view.seed, at: startAt }), mySeat, now: serverNow, net: netOf(link) }),
+    () => new Session({ state: initMatch({ seats: view.seats, map: view.map, goal: view.goal, seed: view.seed, at: startAt }), mySeat, now: serverNow, net: netOf(link), version: logic.version }),
     // 판 하나에 하나
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [props.roundId, link],
@@ -651,6 +651,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   const left = Math.max(0, Math.ceil((st.end - t) / 1000))
   const countdown = st.phase === 'run' && t < runStart ? Math.ceil((runStart - t) / 1000) : null
   const host = session.host()
+  const stale = session.staleSeats()
   const myRun = st.phase === 'run' ? runRef.current?.body.end ?? null : null
   const last = st.history[st.history.length - 1]
   const order = Array.from({ length: st.seats }, (_, i) => i).sort((a, b) => st.score[b] - st.score[a] || a - b)
@@ -678,6 +679,11 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
         <button type="button" className="btn btn-sm btn-ghost" onClick={onExit}>나가기</button>
       </div>
       {practice}
+      {stale.length > 0 && (
+        <p className="notice" role="alert">
+          {stale.map((i) => names[i] ?? '?').join(', ')} 님의 게임이 다른 버전입니다. 점수가 서로 달라질 수 있으니 모두 새로고침한 뒤 새 판을 시작해 주세요.
+        </p>
+      )}
       <div className="femtrap-players" aria-label="점수">
         {Array.from({ length: st.seats }, (_, i) => (
           <span key={i} className={`femtrap-chip${session.alive(i) ? '' : ' femtrap-off'}${i === me ? ' femtrap-me' : ''}`}>
