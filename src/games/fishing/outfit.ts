@@ -123,8 +123,8 @@ function armForward(name: string, rows: string[]): string[] {
   return rows.map((row, y) => (ARM_FORWARD_ROWS[y] === undefined ? row : src[ARM_FORWARD_ROWS[y]]))
 }
 
-/** 한 자세에 옷을 입힌 그림. held가 낚싯대가 아니면 낚싯대 대신 그 도구를 든다(동상·프로필은 기본값 낚싯대) */
-export function composePose(name: string, outfit: Outfit, held: HeldTool = 'rod'): Sprite {
+/** 한 자세에 옷을 입힌 그림. held가 낚싯대가 아니면 낚싯대 대신 그 도구를 든다(동상·프로필은 기본값 낚싯대). 'none'은 빈손(다른 게임이 캐릭터만 빌려 쓸 때) */
+export function composePose(name: string, outfit: Outfit, held: HeldTool | 'none' = 'rod'): Sprite {
   const base = SPRITES[name]
   const frame = POSE_FRAMES[name]
   if (!base || !frame) throw new Error(`unknown pose: ${name}`)
@@ -266,7 +266,7 @@ export function composePose(name: string, outfit: Outfit, held: HeldTool = 'rod'
         if (ROD_LETTERS.has(ch)) g[y][x] = rodCell(ch, y)
       }
     }
-  } else {
+  } else if (held !== 'none') {
     const pose = toolPoseOf(name)
     // 들기는 대기 그림 좌표라 머리 이동만큼 옮기고, 들어 올리기·내려치기는 그 자세 그림 좌표 그대로
     const [ox, oy] = pose === 'hold' ? [dx, dy] : [0, 0]
@@ -308,8 +308,8 @@ function toSprite(g: Grid, P: Record<string, string>): Sprite {
 const CACHE_MAX = 32
 const cache = new Map<string, Readonly<Record<string, Sprite>>>()
 
-/** 옷차림·든 도구 하나의 15장(자세 이름 → Sprite). 키마다 한 번만 합성하고 최근 CACHE_MAX개를 둔다 */
-export function playerSprites(outfit: Outfit, held: HeldTool = 'rod'): Readonly<Record<string, Sprite>> {
+/** 옷차림·든 도구(빈손 'none' 포함) 하나의 15장(자세 이름 → Sprite). 키마다 한 번만 합성하고 최근 CACHE_MAX개를 둔다 */
+export function playerSprites(outfit: Outfit, held: HeldTool | 'none' = 'rod'): Readonly<Record<string, Sprite>> {
   const key = outfitKey(outfit) + '|' + held
   const hit = cache.get(key)
   if (hit) {
