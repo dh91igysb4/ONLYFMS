@@ -69,9 +69,9 @@ test('기권표(마감까지 안 보냄)는 빼고 센다, 표가 0개면 무효
   expect(logic.result(reportAll(init(4), [rep([1, 0, 0, 0]), rep([1, 0, 0, 0]), rep([0, 0, 0, 9]), none]))).toMatchObject({ over: true, ticks: [89, 90, 90, 90] })
 })
 
-test('manifest: 멀티 5명, 숨김, 혼자 연습', () => {
+test('manifest: 멀티 5명, 공개(2026-12-10), 혼자 연습', () => {
   expect(manifest.category).toBe('multi')
-  expect(manifest.hidden).toBe(true)
+  expect(manifest.hidden).toBeFalsy()
   expect(manifest.multi?.maxPlayers).toBe(5)
   expect(manifest.multi?.practice).toBe(true)
   expect(manifest.multi?.matchSeconds).toBe(3600)
