@@ -35,8 +35,8 @@ export const GRAV = 69
 const GRAV_RELEASE = 208 // 올라가는 중 점프를 떼면(v5 346의 0.6배라 짧은 점프 높이도 같다)
 export const JUMP_V = 1668 // 높이 약 75u
 export const GLUE_JUMP_V = 1177 // 높이 약 37u
-/** 낙하 최고 속도: v5의 2560(600u/s)에서 0.6배(v6) */
-export const FALL_MAX = 1536 // 360u/s
+/** 낙하 최고 속도: v6(1536 = v5 2560의 0.6배)의 1.3배(v7) */
+export const FALL_MAX = 1997 // 약 468u/s
 const SLIDE_MAX = 384 // 90u/s
 /** 벽 점프 가로 속도: 세로 WALLJUMP_VY와 합쳐 수평에서 65°(v5부터). 높이는 그대로 */
 export const WALLJUMP_VX = 652

@@ -19,7 +19,7 @@ export type TrapView = { map: string; goal: number; seed: number; seats: number 
 const sameReport = (a: TrapReport, b: TrapReport) => a.rounds === b.rounds && a.scores.length === b.scores.length && a.scores.every((v, i) => v === b.scores[i])
 
 export const logic: MultiLogic<TrapState, TrapView> = {
-  version: 6,
+  version: 7,
   init(rng, options, seats) {
     const chosen = (MAP_CHOICES as readonly string[]).includes(options.map) ? options.map : null
     const map = chosen ?? MAP_CHOICES[Math.min(MAP_CHOICES.length - 1, Math.floor(rng() * MAP_CHOICES.length))]
