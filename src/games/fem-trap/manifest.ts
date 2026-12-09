@@ -9,7 +9,7 @@ export const manifest: Manifest = {
   // 화면에 보이는 이름은 여기 한 곳에서만 정한다(게임 화면·목록·방 모두 이 값을 쓴다).
   name: '펨치홀',
   description: '상자에서 고른 사물로 함정을 깔고, 모두 함께 골까지 달린다',
-  hidden: true,
+  hidden: false,
   category: 'multi',
   modes: { daily: false, contest: false, free: false },
   puzzleSource: 'generate',
