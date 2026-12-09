@@ -17,11 +17,12 @@ export const HZ = 60
 export const RUN_TICKS = 5 * 60 * HZ
 
 // 손맛 수치(sub/걸음, sub/걸음²). u/s → sub/걸음은 × 256 / 60
-export const WALK_MAX = 640 // 150u/s
-/** 달리기(Shift) 최고 속도: 걷기의 1.15배(v4). 가속은 그대로 */
+/** 걷기 최고 속도: v4의 640(150u/s)에서 1.5배(v5). 가속은 그대로 */
+export const WALK_MAX = 960 // 225u/s
+/** 달리기(Shift) 최고 속도: 걷기의 1.15배(v4). 공중에서도 Shift를 누르고 있으면 이 속도까지 */
 export const RUN_MAX = (WALK_MAX * 115) / 100
-/** 공중 좌우 최고 속도: 걷기의 1.5배(v4). 가속은 그대로 */
-export const AIR_MAX = (WALK_MAX * 3) / 2
+/** 공중 좌우 최고 속도: v3 걷기(640)의 1.5배(v4) = v5 걷기와 같다. 가속은 그대로 */
+export const AIR_MAX = 960
 const ACC_GROUND = 110
 const DEC_GROUND = 120
 const ACC_AIR = 60
@@ -35,7 +36,8 @@ export const JUMP_V = 2167 // 높이 약 75u
 const GLUE_JUMP_V = 1532 // 높이 약 37u
 const FALL_MAX = 2560 // 600u/s
 const SLIDE_MAX = 384 // 90u/s
-const WALLJUMP_VX = 760
+/** 벽 점프 가로 속도: 세로 WALLJUMP_VY와 합쳐 수평에서 65°(v5, v4까지 760 = 약 67°). 높이는 그대로 */
+export const WALLJUMP_VX = 848
 /** 벽 점프 세로 속도(높이 약 53u) */
 export const WALLJUMP_VY = 1819
 /** 웅크린 채 머리 위가 막혀 일어설 수 없을 때만 기어간다 */
@@ -77,19 +79,20 @@ const HOLE_PULL = 170
 const HOLE_CORE = 10 * SUB
 /** 선풍기: 최대 6칸 바람 */
 export const FAN_LEN = 6
-const WIND_H = 100
-const WIND_VX_MAX = 1100
-const WIND_UP = 200
-const WIND_UP_MAX = 1200
-const WIND_DOWN = 80
+/** 바람 세기: v4까지(100, 1100, 200, 1200, 80)의 2배(v5). 미는 힘과 최고 속도 모두 */
+export const WIND_H = 200
+export const WIND_VX_MAX = 2200
+export const WIND_UP = 400
+export const WIND_UP_MAX = 2400
+export const WIND_DOWN = 160
 /** 여닫이 문: 3초 주기, 처음 1.7초 닫힘 */
 export const DOOR_PERIOD = 180
 export const DOOR_SHUT = 100
 /** 캐논: 들어가 0.5초 뒤 대각선으로 */
 export const LAUNCH_HOLD = 30
-/** 캐논이 날려 보내는 속도: v3(1150, 2500)의 2.5배(v4) */
-export const LAUNCH_VX = 2875
-export const LAUNCH_VY = 6250
+/** 캐논이 날려 보내는 속도: v3(1150, 2500)의 1.5배(v5, v4의 2.5배에서 0.6배) */
+export const LAUNCH_VX = 1725
+export const LAUNCH_VY = 3750
 const LAUNCH_LOCK = 24
 /** 순간이동 문: 4초 주기에서 3초 열림(닫히면 그냥 지나간다) */
 export const PORTAL_PERIOD = 240
@@ -178,6 +181,7 @@ export type World = {
   balls: Spot[]
   /** 뒤집개 가시: dir 0 = 위·아래로, 1 = 왼쪽·오른쪽으로 */
   flips: Spot[]
+  /** 화염 분사기: dir은 flameDir 돌림(0..7, 짝수는 가로·세로, 홀수는 대각선) */
   flames: Spot[]
   /** 회전 톱: dir 0 시계, 1 반시계 */
   spins: Spot[]
@@ -193,9 +197,14 @@ export type World = {
   wrecks: Spot[]
 }
 
-/** 대포·화염·선풍기 방향: 돌림 0 오른쪽 · 1 아래 · 2 왼쪽 · 3 위 */
+/** 대포·선풍기 방향: 돌림 0 오른쪽 · 1 아래 · 2 왼쪽 · 3 위 */
 export function cannonDir(rot: number): [number, number] {
   return ([[1, 0], [0, 1], [-1, 0], [0, -1]] as [number, number][])[((rot % 4) + 4) % 4]
+}
+
+/** 화염 분사기 방향(45° 단위, v5): 돌림 0 오른쪽부터 시계 방향으로 0 →, 1 ↘, 2 ↓, 3 ↙, 4 ←, 5 ↖, 6 ↑, 7 ↗ */
+export function flameDir(rot: number): [number, number] {
+  return ([[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as [number, number][])[((rot % 8) + 8) % 8]
 }
 
 export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
@@ -265,10 +274,12 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
       const n = reach(p.x, p.y, dx, dy, COLS + ROWS)
       const my = p.y * C + C / 2 + (dy * C) / 2
       w.cannons.push({ id: p.id, mx: p.x * C + C / 2 + (dx * C) / 2, my, dx, dy, max: n * C, by: p.by, path: new Int32Array(0), caps: [] })
-    } else if (p.item === 'flame' || p.item === 'fan') {
+    } else if (p.item === 'flame') {
+      const [dx, dy] = flameDir(p.rot)
+      w.flames.push(spot(p, ((p.rot % 8) + 8) % 8, reach(p.x, p.y, dx, dy, FLAME_LEN)))
+    } else if (p.item === 'fan') {
       const [dx, dy] = cannonDir(p.rot)
-      const len = reach(p.x, p.y, dx, dy, p.item === 'flame' ? FLAME_LEN : FAN_LEN)
-      ;(p.item === 'flame' ? w.flames : w.fans).push(spot(p, p.rot % 4, len))
+      w.fans.push(spot(p, p.rot % 4, reach(p.x, p.y, dx, dy, FAN_LEN)))
     }
   }
   for (const c of w.cannons) simBullet(w, c)
@@ -572,6 +583,23 @@ export function beamRect(s: Spot, inset: number): [number, number, number, numbe
   return [x0 + inset, y0 - s.len * C, x0 + C - inset, y0]
 }
 
+/** 대각선 불꽃의 반지름 */
+const FLAME_DIAG_R = 8 * SUB
+
+/** 불꽃(켜져 있을 때)에 닿았는가. 가로·세로는 칸 줄 사각형, 대각선은 칸 4분의 1마다 놓은 원 */
+function flameHits(b: Body, f: Spot): boolean {
+  if (f.len <= 0) return false
+  if (f.dir % 2 === 0) {
+    const rc = beamRect({ ...f, dir: f.dir / 2 }, 5 * SUB)
+    return !!rc && boxHitsRect(b, rc[0], rc[1], rc[2], rc[3])
+  }
+  const [dx, dy] = flameDir(f.dir)
+  const cx = f.x * C + C / 2
+  const cy = f.y * C + C / 2
+  for (let q = 3; q <= f.len * 4; q++) if (boxHitsCircle(b, cx + (dx * q * C) / 4, cy + (dy * q * C) / 4, FLAME_DIAG_R)) return true
+  return false
+}
+
 /** 숨은 가시가 걸음 t에 솟아 있는가 */
 export function trigUp(b: Body, id: number, t: number): boolean {
   const at = b.trig[id]
@@ -628,7 +656,7 @@ export function step(w: World, b: Body, bits: number): void {
   if (b.crouch && !crawl) dir = 0
   const s = b.ground ? b.surf : K_EMPTY
   const walk = S ? RUN_MAX : WALK_MAX
-  const max = crawl ? CRAWL_MAX : !b.ground ? AIR_MAX : s === K_GLUE ? walk / 2 : walk
+  const max = crawl ? CRAWL_MAX : !b.ground ? (S ? RUN_MAX : AIR_MAX) : s === K_GLUE ? walk / 2 : walk
   let acc = b.ground ? ACC_GROUND : ACC_AIR
   let dec = b.ground ? DEC_GROUND : DEC_AIR
   if (s === K_ICE) { acc = ACC_ICE; dec = DEC_ICE }
@@ -865,10 +893,7 @@ function judge(w: World, b: Body): void {
     if (boxHitsRect(b, l, tp, r, bt)) return die(b, 'flip', f.by)
   }
   if (flameOn(t)) {
-    for (const f of w.flames) {
-      const rc = beamRect(f, 5 * SUB)
-      if (rc && boxHitsRect(b, rc[0], rc[1], rc[2], rc[3])) return die(b, 'flame', f.by)
-    }
+    for (const f of w.flames) if (flameHits(b, f)) return die(b, 'flame', f.by)
   }
   for (const s of w.spins) {
     const [cx, cy] = spinPos(s, t)
