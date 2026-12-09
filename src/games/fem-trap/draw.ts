@@ -7,7 +7,7 @@ import { BOMB_RADIUS, isBomb, itemCells, type ItemId, type Placed } from './item
 import {
   C, CANNON_EVERY, CANNON_FIRST, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FAN_LEN, FLAME_LEN, FLAME_ON, FLAME_PERIOD, FLIP_PERIOD, HOLE_R,
   PORTAL_OPEN, PORTAL_PERIOD, SPIN_R, TRIG_DELAY, TRIG_UP, WRECK_L,
-  bulletsAt, cannonDir, flameOn, launcherLoaded, flipSide, portalOpen, sawPos, spinPos, trigUp, wreckPos, type Body, type World,
+  bulletsAt, cannonDir, flameDir, flameOn, launcherLoaded, flipSide, portalOpen, sawPos, spinPos, trigUp, wreckPos, type Body, type World,
 } from './physics.ts'
 import { ART, NOPLACE, THEMES, flipX, flipY, paintMap, rotN, type Px } from './art.ts'
 import { ART3, PORTAL_COLORS } from './itemArt.ts'
@@ -330,29 +330,41 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       break
     }
     case 'flame': {
-      const r = rot % 4
-      blit(g, turned('nozzle', ART3.flameNozzle, r), px, py)
-      const [dx, dy] = cannonDir(r)
+      const r8 = ((rot % 8) + 8) % 8
+      const diag = r8 % 2 === 1
+      const r = r8 >> 1
+      const [dx, dy] = flameDir(r8)
+      // 대각선 그림은 오른쪽 위(7)가 원본: ↘ 위아래 뒤집기, ↙ 둘 다, ↖ 좌우 뒤집기
+      const orient = (key: string, p: Px) => {
+        if (r8 === 7) return p
+        return vary(`${key}:d${r8}`, () => (r8 === 1 ? flipY(p) : r8 === 3 ? flipX(flipY(p)) : flipX(p)))
+      }
+      blit(g, diag ? orient('dnozzle', ART3.flameNozzleDiag) : turned('nozzle', ART3.flameNozzle, r), px, py)
       const len = o.icon ? 1 : o.world?.flames.find((f) => f.id === id)?.len ?? FLAME_LEN_MAX
       const p = ((t % FLAME_PERIOD) + FLAME_PERIOD) % FLAME_PERIOD
       const f = Math.floor(t / 3) % 3
       if (o.icon || flameOn(t)) {
         for (let i = 1; i <= len; i++) {
           const tip = i === len
-          const art = turned(tip ? `ftip${f}` : `fl${f}`, tip ? ART3.flameTip[f] : ART3.flame[f], r)
-          blit(g, art, px + dx * i * U, py + dy * i * U)
+          if (diag) blit(g, orient(tip ? `dftip${f}` : `dfl${f}`, tip ? ART3.flameDiagTip[f] : ART3.flameDiag[f]), px + dx * i * U + U / 2 - 20, py + dy * i * U + U / 2 - 20)
+          else blit(g, turned(tip ? `ftip${f}` : `fl${f}`, tip ? ART3.flameTip[f] : ART3.flame[f], r), px + dx * i * U, py + dy * i * U)
         }
       } else if (p >= FLAME_ON - 30 && p < FLAME_ON && len > 0) {
         // 불 붙기 전: 주둥이에서 불똥이 튄다
         g.fillStyle = (p >> 1) % 2 === 0 ? '#ffd36a' : '#f28c3a'
         const mx = px + U / 2 + dx * (U / 2 + 2)
         const my = py + U / 2 + dy * (U / 2 + 2)
-        for (let i = 0; i < 3; i++) g.fillRect(Math.round(mx + dx * ((p * 3 + i * 5) % 9) + (dy !== 0 ? i * 3 - 3 : 0)), Math.round(my + dy * ((p * 3 + i * 5) % 9) + (dx !== 0 ? i * 3 - 3 : 0)), 2, 2)
+        for (let i = 0; i < 3; i++) {
+          const k = (p * 3 + i * 5) % 9
+          const side = i * 3 - 3
+          g.fillRect(Math.round(mx + dx * k + (diag ? side / 2 : dy !== 0 ? side : 0)), Math.round(my + dy * k - (diag ? side / 2 : 0) + (!diag && dx !== 0 ? side : 0)), 2, 2)
+        }
       }
       if (o.hint && !o.icon) {
         g.fillStyle = 'rgba(242,125,94,0.22)'
         const n = FLAME_LEN_MAX
-        g.fillRect(dx < 0 ? px - n * U : dx > 0 ? px + U : px, dy < 0 ? py - n * U : dy > 0 ? py + U : py, dx !== 0 ? n * U : U, dy !== 0 ? n * U : U)
+        if (diag) for (let i = 1; i <= n; i++) g.fillRect(px + dx * i * U, py + dy * i * U, U, U)
+        else g.fillRect(dx < 0 ? px - n * U : dx > 0 ? px + U : px, dy < 0 ? py - n * U : dy > 0 ? py + U : py, dx !== 0 ? n * U : U, dy !== 0 ? n * U : U)
       }
       break
     }

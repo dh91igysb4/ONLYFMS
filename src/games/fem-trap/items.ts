@@ -45,7 +45,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   bomb: { name: '폭탄', rots: 1, weight: 3, trap: false, cells: [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] },
   spikeball: { name: '가시 공', rots: 1, weight: 6, trap: true, cells: [[0, 0]] },
   flipper: { name: '뒤집개 가시', rots: 2, weight: 5, trap: true, cells: [[0, 0]] },
-  flame: { name: '화염 분사기', rots: 4, weight: 5, trap: true, cells: [[0, 0]] },
+  flame: { name: '화염 분사기', rots: 8, weight: 5, trap: true, cells: [[0, 0]] },
   spinsaw: { name: '회전 톱', rots: 2, weight: 5, trap: true, cells: [[0, 0]] },
   hole: { name: '소용돌이', rots: 1, weight: 4, trap: true, cells: [[0, 0]] },
   fan: { name: '선풍기', rots: 4, weight: 5, trap: false, cells: [[0, 0]] },

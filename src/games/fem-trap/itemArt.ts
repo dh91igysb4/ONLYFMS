@@ -116,6 +116,60 @@ function flameTile(f: number, tip: boolean): Px {
   return g.done(FIRE)
 }
 
+/** 대각선 화염 분사기(24×24, 오른쪽 위로): 왼쪽 아래 몸통 + 45° 주둥이 */
+function flameNozzleDiag(): Px {
+  const g = new Grid(24, 24)
+  // 주둥이(몸통 아래에 깔린다): 축 (9,14)에서 오른쪽 위
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+    const along = (x - 9 - (y - 14)) / Math.SQRT2
+    const across = (x - 9 + (y - 14)) / Math.SQRT2
+    if (along < 0 || along > 14.2 || Math.abs(across) > 4.6) continue
+    g.set(x, y, along > 12.8 ? (Math.abs(across) < 3 ? 'K' : 'k') : across < -2 ? 'h' : across > 2.4 ? 'd' : 'm')
+  }
+  // 몸통
+  g.rect(0, 8, 15, 23, 'k')
+  g.rect(1, 9, 14, 22, 'd')
+  g.rect(1, 9, 14, 9, 'm')
+  g.rect(3, 12, 12, 20, 'm')
+  g.box(3, 12, 12, 20, 'k')
+  g.rect(4, 13, 11, 13, 'l')
+  g.rect(5, 15, 10, 17, 'r')
+  g.rect(5, 15, 10, 15, 'R')
+  for (const [x, y] of [[2, 10], [13, 10], [2, 21], [13, 21]]) g.set(x, y, 'h')
+  g.outline('k')
+  return g.done({ ...IRON, ...RED, K: '#0e0f14' })
+}
+
+/** 대각선 불꽃 한 칸(40×40, 칸 가운데에 맞춰 이웃 칸까지 걸친다, 오른쪽 위로, 프레임 f). tip이면 끝이 가늘어진다 */
+function flameDiagTile(f: number, tip: boolean): Px {
+  const g = new Grid(40, 40)
+  const c = 19.5
+  for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) {
+    // along: 칸 가운데에서 오른쪽 위로(-17..17 = 칸 대각선), across: 그에 수직
+    const along = (x - c - (y - c)) / Math.SQRT2
+    const across = (x - c + (y - c)) / Math.SQRT2
+    if (along < -17.5 || along > 17.5) continue
+    const a = along + 17
+    const taper = tip ? Math.max(0, 1 - a / 34) : 1
+    const wob = Math.sin((a + f * 5) / 3) * 1.6 + Math.sin((a * 2 + f * 9) / 5)
+    const half = (7 + wob) * (0.35 + 0.65 * taper)
+    const d = Math.abs(across - Math.sin((a + f * 7) / 4) * 0.8)
+    if (d > half) continue
+    const k = d / Math.max(1, half)
+    g.set(x, y, k < 0.3 ? 'w' : k < 0.55 ? 'y' : k < 0.85 ? 'o' : 'r')
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = (hash(i, f, 41) % 30) + 2
+    const side = hash(i, f, 42) % 2 === 0 ? -1 : 1
+    const off = 9 + (hash(i, f, 43) % 3)
+    if (tip && a > 20) continue
+    const x = Math.round(c + (a - 17) / Math.SQRT2 + (side * off) / Math.SQRT2)
+    const y = Math.round(c - (a - 17) / Math.SQRT2 + (side * off) / Math.SQRT2)
+    if (x >= 0 && y >= 0 && x < 40 && y < 40) g.set(x, y, 'y')
+  }
+  return g.done(FIRE)
+}
+
 /** 회전 톱 굴대(24×24) */
 function spinHub(): Px {
   const g = new Grid(24, 24)
@@ -480,6 +534,9 @@ export const ART3 = {
   flameNozzle: flameNozzle(),
   flame: [0, 1, 2].map((f) => flameTile(f, false)),
   flameTip: [0, 1, 2].map((f) => flameTile(f, true)),
+  flameNozzleDiag: flameNozzleDiag(),
+  flameDiag: [0, 1, 2].map((f) => flameDiagTile(f, false)),
+  flameDiagTip: [0, 1, 2].map((f) => flameDiagTile(f, true)),
   spinHub: spinHub(),
   vortex: [0, 1, 2, 3].map(vortex),
   fan: [0, 1, 2].map(fan),

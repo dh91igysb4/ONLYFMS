@@ -55,6 +55,8 @@ describe('그림', () => {
     expect([ART3.scaffold.w, ART3.scaffold.h]).toEqual([72, 24])
     expect([ART3.hay.w, ART3.hay.h]).toEqual([48, 48])
     expect([ART3.launcher.w, ART3.launcher.h]).toEqual([48, 48])
+    expect([ART3.flameNozzleDiag.w, ART3.flameNozzleDiag.h]).toEqual([24, 24])
+    for (const p of [...ART3.flameDiag, ...ART3.flameDiagTip]) expect([p.w, p.h]).toEqual([40, 40])
     const all = [...Object.values(ART3).flat(), ...ART.crumble.flat()]
     for (const p of all) {
       expect(p.rows).toHaveLength(p.h)
