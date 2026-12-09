@@ -6,7 +6,8 @@ import { CELL_U, COLS, ROWS, type MapDef } from './maps.ts'
 import { BOMB_RADIUS, isBomb, itemCells, type ItemId, type Placed } from './items.ts'
 import {
   CANNON_EVERY, CANNON_FIRST, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FAN_LEN, FLAME_LEN, FLAME_ON, FLAME_PERIOD, FLIP_PERIOD, HOLE_R,
-  PORTAL_OPEN, PORTAL_PERIOD, SPIN_R, TRIG_DELAY, TRIG_UP, WRECK_L,
+  PORTAL_OPEN, PORTAL_PERIOD, SPIN_R, TRIG_DELAY, TRIG_UP, WRECK_L, MOVER_LEN, PLAT_H, WHEEL_R, WHEEL_W,
+  moverAt, type Mover,
   bulletsAt, cannonDir, flameDir, flameOn, launchDir, launcherLoaded, flipSide, portalOpen, sawPos, sawRail, spinPos, trigUp, wreckPos, type Body, type World,
 } from './physics.ts'
 import { ART, NOPLACE, THEMES, flipX, flipY, paintMap, rotN, type Px } from './art.ts'
@@ -231,6 +232,30 @@ function chain(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, 
     g.fillStyle = i % 2 === 0 ? STEEL : STEEL_DARK
     g.fillRect(x - 1, y - 1, 2, 2)
   }
+}
+
+/** 움직이는 발판 판자 하나(왼쪽 위 lx,ty, 폭 w, u 단위) */
+function plank(g: CanvasRenderingContext2D, lx: number, ty: number, w: number) {
+  const x = Math.round(lx)
+  const y = Math.round(ty)
+  const h = PLAT_H / 256
+  g.fillStyle = '#3b2a22'
+  g.fillRect(x, y, w, h)
+  g.fillStyle = '#c8925a'
+  g.fillRect(x + 1, y + 1, w - 2, h - 2)
+  g.fillStyle = '#e9c58e'
+  g.fillRect(x + 1, y + 1, w - 2, 2)
+  g.fillStyle = '#a2703f'
+  g.fillRect(x + 1, y + h - 3, w - 2, 2)
+  // 판자 이음매와 끝 쇠붙이
+  g.fillStyle = '#7a4f2a'
+  for (let i = 24; i < w; i += 24) g.fillRect(x + i, y + 3, 1, h - 5)
+  g.fillStyle = '#454858'
+  g.fillRect(x + 1, y + 1, 4, h - 2)
+  g.fillRect(x + w - 5, y + 1, 4, h - 2)
+  g.fillStyle = '#c3c7d3'
+  g.fillRect(x + 2, y + 3, 2, 2)
+  g.fillRect(x + w - 4, y + 3, 2, 2)
 }
 
 /** 눌린 스프링: 코일 넷째 줄을 빼고 위판을 내린 그림 */
@@ -547,6 +572,49 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
     }
     case 'scaffold': blit(g, rot % 2 === 1 ? vary('scaffold:v', () => rotN(ART3.scaffold, 1)) : ART3.scaffold, px, py); break
     case 'hay': blit(g, ART3.hay, px, py); break
+    // 움직이는 발판(v10): 3칸 판자가 레일을 따라 4칸을 오간다
+    case 'mover': {
+      const r = rot % 4
+      const m: Mover = { id, key: 0, kind: 'line', x, y, dir: r, k: 0, w: 3 * U * 256, by: -1 }
+      const [ex, ey] = cannonDir(r)
+      const len = MOVER_LEN * U
+      const ry = py + PLAT_H / 512
+      g.fillStyle = o.hint ? hintC : 'rgba(42,33,53,0.35)'
+      for (let i = 0; i <= len; i += 4) {
+        g.fillRect(px + 1.5 * U + ex * i - 1, ry + ey * i - 1, 2, 2)
+      }
+      g.fillStyle = 'rgba(42,33,53,0.5)'
+      for (const e of [0, len]) g.fillRect(px + 1.5 * U + ex * e - 2, ry + ey * e - 2, 4, 4)
+      if (o.hint && !o.icon) {
+        g.fillStyle = 'rgba(255,243,196,0.18)'
+        g.fillRect(px + Math.min(0, ex * len), py + Math.min(0, ey * len), 3 * U + Math.abs(ex) * len, PLAT_H / 256 + Math.abs(ey) * len)
+      }
+      const [lx, ty] = o.icon ? [px * 256, py * 256] : moverAt(m, t)
+      plank(g, lx / 256, ty / 256, 3 * U)
+      // 가는 쪽 화살
+      g.fillStyle = '#fff3d0'
+      const ax = lx / 256 + 1.5 * U
+      const ay = ty / 256 + PLAT_H / 512
+      if (ex !== 0) for (let i = 0; i < 3; i++) g.fillRect(ax + ex * i - 1, ay - 2 + i, 1, 4 - 2 * i)
+      else for (let i = 0; i < 3; i++) g.fillRect(ax - 2 + i, ay + ey * i - 1, 4 - 2 * i, 1)
+      break
+    }
+    // 회전 발판(v10): 굴대 둘레를 판자 넷이 수평을 지키며 돈다
+    case 'wheel': {
+      const cx = px + U / 2
+      const cy = py + U / 2
+      if (o.hint) dotArc(g, cx, cy, WHEEL_R / 256, 0, Math.PI * 2, hintC)
+      const tops: [number, number][] = []
+      for (let k = 0; k < 4; k++) {
+        const m: Mover = { id, key: k, kind: 'wheel', x, y, dir: rot % 4, k, w: WHEEL_W, by: -1 }
+        const [lx, ty] = moverAt(m, o.icon ? 0 : t)
+        tops.push([lx / 256, ty / 256])
+        chain(g, cx, cy, lx / 256 + WHEEL_W / 512, ty / 256)
+      }
+      blit(g, ART3.spinHub, px, py)
+      for (const [lx, ty] of tops) plank(g, lx, ty, WHEEL_W / 256)
+      break
+    }
     case 'wrecking': {
       const cx = px + U / 2
       const cy = py + U / 2
@@ -586,7 +654,7 @@ export function drawPlaced(g: CanvasRenderingContext2D, placed: readonly Placed[
     return i < 0 || (i === portals.length - 1 && portals.length % 2 === 1) ? -1 : Math.floor(i / 2)
   }
   // 몸이 없는 것(소용돌이·톱 레일)과 매단 것(쇠공·회전 톱)이 단단한 사물 위에 오게 두 번에 나눠 그린다
-  const late = (it: ItemId) => it === 'hole' || it === 'spinsaw' || it === 'wrecking' || it === 'sawrail' || it === 'fan' || it === 'flame'
+  const late = (it: ItemId) => it === 'mover' || it === 'wheel' || it === 'hole' || it === 'spinsaw' || it === 'wrecking' || it === 'sawrail' || it === 'fan' || it === 'flame'
   for (const pass of [0, 1]) {
     for (const p of placed) {
       if ((pass === 1) !== late(p.item)) continue
@@ -911,6 +979,11 @@ function iconBox(item: ItemId): [number, number, number, number] {
     case 'flipper': return [0, -8, 24, 24]
     case 'trigger': return [0, -10, 24, 24]
     case 'flame': return [0, 0, 48, 24]
+    case 'mover': return [0, -2, 72, 10]
+    case 'wheel': {
+      const r = WHEEL_R / 256
+      return [12 - r - 24, 12 - r, 12 + r + 24, 12 + r + 8]
+    }
     case 'fan': return [0, 0, 48, 48]
     default: {
       if (isBomb(item)) return [0, 0, 24, 24]

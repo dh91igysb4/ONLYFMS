@@ -7,7 +7,7 @@ import {
   ACC_AIR, ACC_GROUND, AIR_MAX, C, CANNON_FIRST, FALL_MAX, GLUE_JUMP_V, SPRING_SIDE_VX, SPRING_SIDE_VY, replayAll, resimulate, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FLAME_OFF, FLAME_ON, FLIP_PERIOD, GRAV, H, HC, HW, InputRecorder,
   JUMP_V, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, LAUNCH_HOLD, LAUNCH_VX, LAUNCH_VY, RUN_MAX, WALK_MAX, PORTAL_OPEN, PORTAL_PERIOD, RUN_TICKS, SPIN_R, SPRING_V, TRIG_DELAY,
   flameDir, WALLJUMP_VX, WALLJUMP_VY, WIND_DOWN, WIND_H, WIND_UP, WIND_UP_MAX, WIND_VX_MAX, WRECK_L, HOLE_R, buildWorld, bulletsAt, launcherLoaded, doorShut, flameOn, heightOf, isin, isqrt, replay, sawPos, spawn, spinPos, step,
-  validRle, wreckPos, flipRect, flipSide, sawRail, type World,
+  validRle, wreckPos, flipRect, flipSide, sawRail, type World, moverAt, MOVER_LEN, MOVER_PERIOD, WHEEL_R, WHEEL_W,
 } from './physics.ts'
 import { checkPlace } from './items.ts'
 
@@ -584,3 +584,87 @@ describe('사물 4방향 돌리기(v9)', () => {
   })
 })
 
+
+describe('움직이는 발판(v10)', () => {
+  const m = getMap('quarry')
+  const P = (item: Placed['item'], x: number, y: number, rot = 0, id = 1): Placed => ({ id, item, x, y, rot, by: 1 })
+  const drop = (_w: World, x: number, y: number) => {
+    const b = spawn(m)
+    b.x = x
+    b.y = y
+    b.ground = false
+    return b
+  }
+  test('칸에 자리를 차지하지 않고 판자는 늘 가로', () => {
+    expect(itemCells('mover', 1)).toEqual([[0, 0], [1, 0], [2, 0]])
+    const w = buildWorld(m, [P('mover', 6, 12), P('wheel', 20, 8, 0, 2)])
+    expect(w.movers.length).toBe(5)
+    expect(w.map.tiles[12 * COLS + 6]).toBe(m.tiles[12 * COLS + 6])
+  })
+  test('위로 내려앉으면 올라타고 가로로 함께 움직인다', () => {
+    const w = buildWorld(m, [P('mover', 6, 12, 0)])
+    const mv = w.movers[0]
+    const b = drop(w, 7 * C + C / 2, 10 * C)
+    while (!b.ground) step(w, b, 0)
+    expect(b.ride).toBe(mv.key)
+    expect(b.y).toBe(moverAt(mv, b.t)[1])
+    const off = b.x - moverAt(mv, b.t)[0]
+    for (let i = 0; i < 200; i++) step(w, b, 0)
+    expect(b.ground).toBe(true)
+    expect(b.x - moverAt(mv, b.t)[0]).toBe(off)
+    expect(b.y).toBe(12 * C)
+  })
+  test('위아래로 움직이는 발판도 태워 오르내린다', () => {
+    const w = buildWorld(m, [P('mover', 6, 13, 3)])
+    const mv = w.movers[0]
+    const b = drop(w, 7 * C + C / 2, 11 * C)
+    while (!b.ground) step(w, b, 0)
+    let top = b.y
+    for (let i = 0; i < MOVER_PERIOD; i++) {
+      step(w, b, 0)
+      expect(b.ride).toBe(mv.key)
+      expect(b.y).toBe(moverAt(mv, b.t)[1])
+      top = Math.min(top, b.y)
+    }
+    expect(top).toBe((13 - MOVER_LEN) * C)
+  })
+  test('올라탄 채로 점프하면 떨어져 나가고, 밑과 옆에서는 지나간다', () => {
+    const w = buildWorld(m, [P('mover', 6, 12, 0)])
+    const b = drop(w, 7 * C + C / 2, 10 * C)
+    while (!b.ground) step(w, b, 0)
+    step(w, b, KEY_J)
+    expect(b.vy).toBeLessThan(0)
+    expect(b.ride).toBe(-1)
+    // 바닥에서 걸어가면 발판 밑을 그대로 지나간다(발판 아래는 키보다 높다)
+    const w2 = buildWorld(m, [P('mover', 6, 14, 0)])
+    const g = drop(w2, 4 * C, 16 * C)
+    for (let i = 0; i < 60 && g.x < 10 * C; i++) step(w2, g, KEY_R)
+    expect(g.x).toBeGreaterThanOrEqual(10 * C)
+    expect(g.y).toBe(16 * C)
+  })
+  test('회전 발판: 판자 넷이 수평으로 돌고 올라탄 사람을 옮긴다', () => {
+    const w = buildWorld(m, [P('wheel', 20, 8, 0)])
+    expect(new Set(w.movers.map((q) => q.key)).size).toBe(4)
+    const right = w.movers.find((q) => q.k === 0)!
+    const [l0, t0] = moverAt(right, 0)
+    expect(t0).toBe(8 * C + C / 2)
+    expect(l0 + WHEEL_W / 2).toBe(20 * C + C / 2 + WHEEL_R)
+    // 맨 위 판자(돌림 1·3 = 반시계, 굴대 위 판자는 k=3)
+    const b = drop(w, 20 * C + C / 2, 4 * C)
+    while (!b.ground && b.t < 200) step(w, b, 0)
+    expect(b.ground).toBe(true)
+    const q = w.movers.find((x) => x.key === b.ride)!
+    const off = b.x - moverAt(q, b.t)[0]
+    for (let i = 0; i < 40; i++) step(w, b, 0)
+    expect(b.ride).toBe(q.key)
+    expect(b.x - moverAt(q, b.t)[0]).toBe(off)
+    expect(b.y).toBe(moverAt(q, b.t)[1])
+  })
+  test('같은 입력은 같은 결과(결정적)', () => {
+    const w = buildWorld(m, [P('mover', 6, 14, 0), P('wheel', 14, 11, 1, 2)])
+    const bits = (t: number) => (t % 50 < 30 ? KEY_R : 0) | (t % 40 === 5 ? KEY_J : 0)
+    const a = run(w, bits, 500)
+    const c = run(w, bits, 500)
+    expect([a.x, a.y, a.vx, a.vy]).toEqual([c.x, c.y, c.vx, c.vy])
+  })
+})

@@ -7,13 +7,15 @@ export type ItemId =
   | 'spikeball' | 'flipper' | 'flame' | 'spinsaw' | 'hole' | 'fan'
   | 'portal' | 'door' | 'launcher' | 'trigger' | 'tnt' | 'megabomb'
   | 'gate' | 'stairs' | 'scaffold' | 'hay' | 'wrecking'
+  /** 움직이는 발판(3칸, 4칸 거리를 오간다)·회전 발판(가운데 굴대 둘레를 발판 넷이 돈다), v10 */
+  | 'mover' | 'wheel'
   /** 맵에 처음부터 놓인 1칸 무너지는 블록(무너지는 다리, v9). 상자에서는 나오지 않는다 */
   | 'brick'
 
 export const ITEM_IDS: readonly ItemId[] = [
   'crate', 'plank', 'beam', 'spikes', 'sawrail', 'spring', 'ice', 'belt', 'crumble', 'cannon', 'glue', 'bomb',
   'spikeball', 'flipper', 'flame', 'spinsaw', 'hole', 'fan', 'portal', 'door', 'launcher', 'trigger', 'tnt', 'megabomb',
-  'gate', 'stairs', 'scaffold', 'hay', 'wrecking',
+  'gate', 'stairs', 'scaffold', 'hay', 'wrecking', 'mover', 'wheel',
 ]
 
 /** 상자에서 나오는 사물(ITEM_IDS)에 없는, 맵이 처음부터 까는 사물 */
@@ -64,6 +66,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   scaffold: { name: '비계 발판', rots: 4, weight: 5, trap: false, cells: [[0, 0], [2, 0]] },
   hay: { name: '건초 더미', rots: 1, weight: 5, trap: false, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
   wrecking: { name: '쇠공 추', rots: 4, weight: 4, trap: true, cells: [[0, 0]] },
+  mover: { name: '움직이는 발판', rots: 4, weight: 6, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
+  wheel: { name: '회전 발판', rots: 4, weight: 4, trap: false, cells: [[0, 0]] },
   brick: { name: '무너지는 블록', rots: 1, weight: 0, trap: false, cells: [[0, 0]] },
   megabomb: { name: '큰 폭탄', rots: 1, weight: 2, trap: false, cells: [[-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2]] },
 }
@@ -76,7 +80,8 @@ export type Placed = { id: number; item: ItemId; x: number; y: number; rot: numb
 export function itemCells(item: ItemId, rot: number): [number, number][] {
   const def = ITEMS[item]
   const r = ((rot % 4) + 4) % 4
-  if (isBomb(item) || def.cells.length === 1) return def.cells
+  // 움직이는 발판은 돌림이 가는 쪽이고 발판은 늘 가로다(v10)
+  if (isBomb(item) || def.cells.length === 1 || item === 'mover') return def.cells
   let cs = def.cells.map(([x, y]) => [x, y] as [number, number])
   for (let k = 0; k < r; k++) cs = cs.map(([x, y]) => [-y, x] as [number, number])
   const mx = Math.min(...cs.map((c) => c[0]))
@@ -88,8 +93,8 @@ export function placedCells(p: Placed): [number, number][] {
   return itemCells(p.item, p.rot).map(([dx, dy]) => [p.x + dx, p.y + dy] as [number, number])
 }
 
-/** 몸이 없는 사물(지나갈 수 있다): 가시 줄·톱 레일·가시 공·소용돌이·순간이동 문·폭탄류 */
-const HOLLOW: ReadonlySet<ItemId> = new Set<ItemId>(['spikes', 'sawrail', 'spikeball', 'hole', 'portal', 'bomb', 'tnt', 'megabomb'])
+/** 몸이 없는 사물(지나갈 수 있다): 가시 줄·톱 레일·가시 공·소용돌이·순간이동 문·폭탄류. 움직이는·회전 발판은 칸이 아니라 따로 판정한다 */
+const HOLLOW: ReadonlySet<ItemId> = new Set<ItemId>(['spikes', 'sawrail', 'spikeball', 'hole', 'portal', 'bomb', 'tnt', 'megabomb', 'mover', 'wheel'])
 
 /** 단단한 사물(밟을 수 있는 몸이 있는 것) */
 export function isSolidItem(item: ItemId): boolean {
