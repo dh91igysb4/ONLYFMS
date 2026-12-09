@@ -15,10 +15,10 @@ import {
   CRUMBLE_DELAY, InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, RUN_TICKS, addTouch, buildWorld, heightOf, resimulate, spawn, step,
   type Body, type How, type World,
 } from './physics.ts'
-import { RUN_DELAY_MS, finalReport, initMatch, ranks, roundTotal, type MatchState } from './match.ts'
+import { CAP_STEPS, RUN_DELAY_MS, finalReport, initMatch, picksPer, ranks, roundTotal, toPlace, type MatchState } from './match.ts'
 import { Session, type Msg, type Net, type Pos } from './session.ts'
 import {
-  POSE_CODE, SEAT_COLORS, beginFrame, camCenter, drawItem, drawItemIcon, drawMap, drawPlaced, drawPlayer, drawTags, endFrame, followCam,
+  POSE_CODE, SEAT_COLORS, beginFrame, camCenter, drawDark, drawItem, drawItemIcon, drawMap, drawPlaced, drawPlayer, drawTags, endFrame, followCam,
   placeCam, placeFits, poseHeight, poseOf,
   type Cam, type Pose, type Tag,
 } from './draw.ts'
@@ -43,6 +43,8 @@ const HOW_TEXT: Record<How, string> = {
   arrow: '화살에 맞았습니다', stone: '돌에 맞았습니다', prop: '프로펠러에 닿았습니다', bite: '꽃에 물렸습니다', bee: '벌에 쏘였습니다',
   crush: '판자에 끼었습니다', icicle: '고드름에 맞았습니다', cart: '광차에 치였습니다',
 }
+/** 사후 골인(v13) */
+const POST_TEXT = '시체가 골에 들어가 사후 골인했습니다!'
 const PHASE_NAME: Record<MatchState['phase'], string> = { pick: '고르기', place: '배치', run: '달리기', score: '점수', over: '끝' }
 
 const enc = new TextEncoder()
@@ -222,7 +224,8 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   /** 기권 요청: 다음 걸음에 기권 키를 넣는다 */
   const quitRef = useRef(false)
   /** 폭탄 효과: 지난 상태의 놓음 여부 */
-  const doneRef = useRef<boolean[]>([])
+  /** 지난 화면에서 좌석마다 놓은 수(폭탄 연출을 한 번만) */
+  const doneRef = useRef<number[]>([])
   const myBombRef = useRef<[number, number] | null>(null)
   const placedRef = useRef<{ placed: readonly Placed[]; world: World } | null>(null)
   const [afk, setAfk] = useState(false)
@@ -239,7 +242,10 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   const me = session.mySeat
   const st = session.state
   const map = getMap(st.map)
-  const hand = st.hand[me]
+  /** 지금 놓을 사물(2인 판은 두 개를 차례로, v13) */
+  const hand = toPlace(st, me)
+  /** 아직 상자에서 더 집을 수 있는가 */
+  const canPick = st.hand[me] === null || (picksPer(st) === 2 && st.hand2[me] === null)
 
   // 상태가 바뀌면 다시 그리고, 100ms마다 진행(심장 박동·방장 마감)
   useEffect(() => session.subscribe(() => setVer((n) => n + 1)), [session])
@@ -254,7 +260,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   const giveUp = useCallback(() => { if (session.state.phase === 'run') quitRef.current = true }, [session])
 
   const rotate = useCallback(() => {
-    const h = session.state.hand[session.mySeat]
+    const h = toPlace(session.state, session.mySeat)
     if (!h) return
     const n = ITEMS[h].rots
     ghostRef.current.rot = (ghostRef.current.rot + 1) % n
@@ -271,7 +277,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   }
   const ghostCheck = () => {
     const s = session.state
-    const h = s.hand[me]
+    const h = toPlace(s, me)
     if (!h || s.phase !== 'place' || s.done[me]) return null
     const g = ghostRef.current
     const [ax, ay] = anchor(h, g.cx, g.cy, g.rot)
@@ -363,29 +369,42 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
           for (let i = 0; i + 1 < Math.min(p.c.length, 128); i += 2) {
             const id = p.c[i]
             const at = p.c[i + 1]
-            if (!Number.isInteger(id) || !Number.isInteger(at) || at < 0 || run!.world.hp[id] === undefined) continue
+            const pick = run!.world.picks.some((q) => q.id === id)
+            if (!Number.isInteger(id) || !Number.isInteger(at) || at < 0 || (run!.world.hp[id] === undefined && !pick)) continue
             const key = `${id}:${at}`
             if (seen.has(key)) continue
             seen.add(key)
+            // 줍는 것(v13): 내가 주운 것을 남이 먼저 주웠으면 내 몸을 다시 돌린다(가장 이른 걸음, 같으면 앞 좌석이 갖는다)
+            if (pick) {
+              const k = body.mine.findIndex((v, j) => j % 2 === 0 && v === id)
+              const myAt = k >= 0 ? body.mine[k + 1] : Infinity
+              addTouch(run!.world, body, id, at)
+              if (body.got.includes(id) && (at < myAt || (at === myAt && seat < me)) && !run!.sent) resim = true
+              continue
+            }
             const was = body.crumble[id]
             if (was !== undefined && was <= at) continue
             // 이 걸음으로 무너지는 때가 정해지거나 앞당겨졌고, 그때가 이미 지났으면 다시 돌린다
             const trig = addTouch(run!.world, body, id, at)
-            if (trig >= 0 && trig !== was && trig + CRUMBLE_DELAY <= body.t && !run!.sent && !body.end) resim = true
+            if (trig >= 0 && trig !== was && trig + CRUMBLE_DELAY <= body.t && !run!.sent && (!body.end || body.corpse > 0)) resim = true
           }
         })
         if (resim) {
           const known: Record<number, number[]> = {}
           run.ext.forEach((seen) => seen.forEach((key) => { const [id, at] = key.split(':').map(Number); (known[id] ??= []).push(at) }))
-          const nb = resimulate(run.world, run.rec.rle, known)
+          const nb = resimulate(run.world, run.rec.rle, known, tick)
           nb.ev = []
           Object.assign(body, nb)
         }
         let guard = 0
-        while (!run.sent && !body.end && body.t < tick && guard++ < 600) {
-          const b = bits()
-          run.rec.push(b)
-          step(run.world, body, b)
+        // 산 몸은 입력을 기록하며, 시체(v13)는 입력 없이 멈출 때까지 돌린다(기록은 산 동안만)
+        while (!run.sent && body.t < tick && guard++ < 600) {
+          if (!body.end) {
+            const b = bits()
+            run.rec.push(b)
+            step(run.world, body, b)
+          } else if (body.corpse > 0) step(run.world, body, 0)
+          else break
         }
         for (const e of body.ev ?? []) fx.event(e, pnow)
         if (body.ev) body.ev.length = 0
@@ -395,11 +414,12 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
         fx.crumbles(body, s.placed, body.end ? Math.max(tick, body.t) : body.t)
         if (body.end && run.endAt === 0) {
           run.endAt = pnow
-          fx.fate(me, body.end.how, body.x, body.y, body.face, pnow, heightOf(body))
           if (afkShown.current) { afkShown.current = false; setAfk(false) }
         }
-        // 끝난 모습(죽음·골인 연출)이 보이게 조금 뒤에 보낸다: 마지막 사람이 보내면 바로 점수로 넘어가므로
-        if (!run.sent && body.end && pnow - run.endAt >= END_SHOW_MS) { run.sent = true; session.submitRun(run.rec.rle) }
+        // 시체는 밀려 움직이고, 골에 들어가면 사후 골인 연출로 바뀐다(fate가 자리만 따라간다)
+        if (body.end) fx.fate(me, body.end.how, body.x, body.y, body.face, pnow, heightOf(body))
+        // 끝난 모습(죽음·골인 연출)이 보이게 조금 뒤에 보낸다: 마지막 사람이 보내면 바로 점수로 넘어가므로. 시체가 멈출 때까지 기다린다
+        if (!run.sent && body.end && body.corpse <= 0 && pnow - run.endAt >= END_SHOW_MS) { run.sent = true; session.submitRun(run.rec.rle) }
         if (t - run.lastPos >= POS_MS && t >= runStart) {
           run.lastPos = t
           const pose = poseOf(body)
@@ -411,22 +431,24 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
         }
       }
       // 배치 중 내 사물 자리(보기 전용)
-      if (s.phase === 'place' && s.hand[me] && !s.done[me] && Math.floor(t / 100) % 2 === 0) {
+      if (s.phase === 'place' && toPlace(s, me) && Math.floor(t / 100) % 2 === 0) {
         const g = ghostRef.current
         if (g.set) session.sendPos({ m: 'place', cx: g.cx, cy: g.cy, rot: g.rot, r: s.round })
       }
       // 폭탄이 터지면(누가 폭탄류를 놓은 순간)
       if (s.phase === 'place') {
         for (let seat = 0; seat < s.seats; seat++) {
-          const item = s.hand[seat]
-          if (s.done[seat] && !doneRef.current[seat] && item && isBomb(item)) {
+          // 방금 놓은 사물(2인 판은 두 번째일 수 있다)
+          const n = s.put[seat]
+          const item = n > (doneRef.current[seat] ?? 0) ? (n === 1 ? s.hand[seat] : s.hand2[seat]) : null
+          if (item && isBomb(item)) {
             const p = session.peers[seat]
             const at = seat === me ? myBombRef.current : p && p.m === 'place' ? [p.cx, p.cy] as [number, number] : null
             if (at) fx.explode(at[0], at[1], BOMB_RADIUS[item] ?? 1)
           }
         }
       }
-      doneRef.current = [...s.done]
+      doneRef.current = s.phase === 'place' ? [...s.put] : []
       // 캔버스 크기
       const dpr = window.devicePixelRatio || 1
       const w = wrap.clientWidth
@@ -478,7 +500,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
       }
       camRef.current = cam
       // 화면이 밀리면 손끝·마우스 아래 칸도 바뀐다
-      if (s.phase === 'place' && pointerRef.current.on && s.hand[me] && !s.done[me]) {
+      if (s.phase === 'place' && pointerRef.current.on && toPlace(s, me)) {
         const pt = pointerRef.current
         const gh = ghostRef.current
         gh.cx = Math.floor((pt.x / cam.scale + cam.x) / CELL_U)
@@ -494,12 +516,13 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
         if (!placedRef.current || placedRef.current.placed !== s.placed) placedRef.current = { placed: s.placed, world: buildWorld(m, s.placed) }
         world = placedRef.current.world
       }
-      drawPlaced(g, s.placed, tick, world, body, (cx, cy) => fx.springMs(cx, cy, pnow))
+      // 내 몸의 세계 시계(모래시계를 주우면 반 속도, v13)로 함정을 그린다
+      drawPlaced(g, s.placed, body ? body.wt + Math.max(0, tick - body.t) : tick, world, body, (cx, cy) => fx.springMs(cx, cy, pnow))
       // 다른 사람이 끌고 있는 사물
       if (s.phase === 'place') {
         session.peers.forEach((p, seat) => {
-          const it = s.hand[seat]
-          if (!p || p.m !== 'place' || p.r !== s.round || !it || s.done[seat] || seat === me) return
+          const it = toPlace(s, seat)
+          if (!p || p.m !== 'place' || p.r !== s.round || !it || seat === me) return
           const [ax, ay] = anchor(it, p.cx, p.cy, p.rot)
           drawItem(g, it, ax, ay, p.rot, { ghost: 'ok', t: tick, dir: p.rot })
         })
@@ -550,6 +573,22 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
           drawPlayer(g, lk[me] ?? null, body.x, body.y, {
             face: pose === 'wall' ? -body.touch : body.face, pose, time: t, wall: pose === 'wall' ? body.touch : 0, scale: fx.bodyScale(pnow),
           })
+          // 로켓 배낭(v13): 등에 통, 뿜는 동안 불꽃
+          if (body.jet > 0 || body.thrust) {
+            const bx = Math.round(body.x / 256) - body.face * 9
+            const by = Math.round(body.y / 256) - 30
+            g.fillStyle = '#1e1f28'
+            g.fillRect(bx - 3, by - 1, 6, 14)
+            g.fillStyle = '#e0584a'
+            g.fillRect(bx - 2, by, 4, 12)
+            if (body.thrust) {
+              const fl = 4 + ((t >> 5) % 3)
+              g.fillStyle = '#f28c3a'
+              g.fillRect(bx - 2, by + 13, 4, fl)
+              g.fillStyle = '#ffd36a'
+              g.fillRect(bx - 1, by + 13, 2, fl - 2)
+            }
+          }
           tags.unshift({ x: body.x / 256, y: body.y / 256 - poseHeight(pose), name: names[me] ?? '?', seat: me, ghost: false })
         } else {
           tags.unshift({ x: body.x / 256, y: body.y / 256 - 24, name: names[me] ?? '?', seat: me, ghost: false })
@@ -560,6 +599,19 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
       }
       fx.update(pnow)
       fx.draw(g)
+      // 어두운 맵(v13): 골 등불과 달리는 사람 둘레만 보인다(내 둘레가 가장 넓다). 고르기·배치 동안은 덜 어둡다
+      if (m.dark) {
+        const lights: [number, number, number][] = [[(m.goal.x + 1) * CELL_U, (m.goal.y + 1) * CELL_U, 60]]
+        if (s.phase === 'run') {
+          if (body && !body.inside) lights.push([body.x / 256, body.y / 256 - 20, body.end ? 70 : 110])
+          if (body?.end) { const [ccx, ccy] = camCenter(cam, w, h); lights.push([ccx, ccy, 90]) }
+          for (let seat = 0; seat < s.seats; seat++) {
+            const sh = shownRef.current[seat]
+            if (seat !== me && sh && sh.r === s.round) lights.push([sh.x / 256, sh.y / 256 - 20, 44])
+          }
+        }
+        drawDark(g, cam, w, h, lights, s.phase === 'run' ? 0.93 : 0.5)
+      }
       endFrame(main, cam, dpr)
       drawTags(main, cam, dpr, tags)
     }
@@ -673,7 +725,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
     const waiting = st.runs.some((r, i) => r === null && i !== me && session.alive(i))
     const how = runRef.current?.body.end?.how
     if (countdown !== null) hint = '곧 출발합니다'
-    else if (myRun && how) hint = `${HOW_TEXT[how]}${waiting ? ' 다른 사람을 기다리는 중입니다' : ''}`
+    else if (myRun && how) hint = `${runRef.current?.body.end?.post ? POST_TEXT : HOW_TEXT[how]}${waiting ? ' 다른 사람을 기다리는 중입니다' : ''}`
     else hint = touch ? '' : 'A·D(← →) 이동, Shift 달리기, W·스페이스 점프, S(↓) 웅크리기(웅크리면 멈춥니다), K 기권'
   }
 
@@ -697,9 +749,18 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
             <span className="femtrap-dot" style={{ background: SEAT_COLORS[i % SEAT_COLORS.length] }} />
             {names[i] ?? '?'}{st.seats > 1 && i === host ? ' ★' : ''}
             {!practice && <b>{st.score[i]}</b>}
+            {!practice && st.cap[i] > 0 && <small className="femtrap-cap-tag" title="핸디캡">-{st.cap[i]}%</small>}
           </span>
         ))}
         {!practice && <span className="muted femtrap-goal">목표 {st.goal}점</span>}
+        {!practice && st.phase !== 'over' && (
+          <label className="femtrap-cap">
+            핸디캡
+            <select className="input" value={st.cap[me]} onChange={(e) => session.setCap(Number(e.target.value))} aria-label="내 핸디캡: 받는 점수를 이만큼 줄입니다">
+              {CAP_STEPS.map((v) => <option key={v} value={v}>{v}%</option>)}
+            </select>
+          </label>
+        )}
       </div>
       <div className={`femtrap-stage${st.phase === 'run' ? ' femtrap-running' : ''}${st.phase === 'pick' ? ' femtrap-picking' : ''}`} ref={wrapRef}>
         <canvas
@@ -722,7 +783,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
           <div className="femtrap-overlay">
             <div className="femtrap-sheet" role="group" aria-label="상자">
               <p className="femtrap-sheet-title">
-                <span>{hand ? '다른 사람이 고르기를 기다리는 중입니다' : '상자에서 사물을 하나 고르세요'}</span>
+                <span>{!canPick ? '다른 사람이 고르기를 기다리는 중입니다' : st.hand[me] ? '하나 더 고르세요(2인 판은 두 개씩 놓습니다)' : picksPer(st) === 2 ? '상자에서 사물을 두 개 고르세요' : '상자에서 사물을 하나 고르세요'}</span>
                 <b>{left}초</b>
               </p>
               <div className="femtrap-box" role="list">
@@ -732,7 +793,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
                     type="button"
                     role="listitem"
                     className={`femtrap-card${b.by !== null ? ' femtrap-taken' : ''}${b.by === me ? ' femtrap-mine' : ''}`}
-                    disabled={b.by !== null || !!hand}
+                    disabled={b.by !== null || !canPick}
                     onClick={() => session.pick(slot)}
                   >
                     <ItemIcon item={b.item} size={touch ? 44 : 56} />
@@ -751,7 +812,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
         {afk && st.phase === 'run' && !myRun && <p className="form-error femtrap-hint" role="alert">입력이 없어 곧 자동으로 기권합니다</p>}
         {st.phase === 'place' && hand && !st.done[me] && (
           <div className="femtrap-row">
-            <span className="femtrap-holding"><ItemIcon item={hand} size={32} />{ITEMS[hand].name}</span>
+            <span className="femtrap-holding"><ItemIcon item={hand} size={32} />{ITEMS[hand].name}{picksPer(st) === 2 && st.hand2[me] ? ` (${st.put[me] + 1}/2)` : ''}</span>
             {ITEMS[hand].rots > 1 && <button type="button" className="btn" onClick={rotate}>돌리기{touch ? '' : ' (R)'} {rot + 1}/{ITEMS[hand].rots}</button>}
             <button type="button" className="btn btn-primary" onClick={placeNow}>놓기</button>
           </div>
@@ -804,22 +865,25 @@ function CountUp({ to, ms = 450 }: { to: number; ms?: number }) {
   return <>{shown}</>
 }
 
-const SEGS = ['goal', 'first', 'solo', 'trap'] as const
-const SEG_LABEL: Record<(typeof SEGS)[number], string> = { goal: '골인', first: '첫 골인', solo: '혼자 골인', trap: '함정' }
-/** 점수판 애니메이션: 처음엔 이전 점수만, 골인 → 첫 골인 → 혼자 골인 → 함정 순서로 막대가 차오르고 숫자가 올라간다 */
+const SEGS = ['goal', 'post', 'first', 'solo', 'comeback', 'coin', 'trap'] as const
+const SEG_LABEL: Record<(typeof SEGS)[number], string> = { goal: '골인', post: '사후 골인', first: '첫 골인', solo: '혼자 골인', comeback: '역전', coin: '금화', trap: '함정' }
+/** 점수판 애니메이션: 처음엔 이전 점수만, 골인 → 사후 골인 → 첫 골인 → 혼자 골인 → 역전 → 금화 → 함정 순서로 막대가 차오르고 숫자가 올라간다(그 라운드에 없는 종류는 건너뛴다) */
 const SEG_STEP_MS = 550
 
 export function ScoreBoard({ st, names, order }: { st: MatchState; names: string[]; order: number[] }) {
   const last = st.history[st.history.length - 1]
   const scale = Math.max(st.goal, ...st.score)
-  // 몇 번째 점수 종류까지 보였는가(0 = 이전 점수만, 4 = 다)
+  const segOf = (k: (typeof SEGS)[number], seat: number) => last[k]?.[seat] ?? 0
+  // 이번 라운드에 누가 받은 종류만 차례로 보인다
+  const segs = SEGS.filter((k) => Array.from({ length: st.seats }, (_, i) => segOf(k, i)).some((v) => v > 0))
+  // 몇 번째 점수 종류까지 보였는가(0 = 이전 점수만, segs.length = 다)
   const [shown, setShown] = useState(() => (reducedMotion() ? SEGS.length : 0))
   useEffect(() => {
     if (reducedMotion()) return
     const timers = SEGS.map((_, i) => setTimeout(() => setShown(i + 1), 350 + i * SEG_STEP_MS))
     return () => timers.forEach(clearTimeout)
   }, [])
-  const active = shown > 0 && shown <= SEGS.length ? SEGS[shown - 1] : null
+  const active = shown > 0 && shown <= segs.length ? segs[shown - 1] : null
   return (
     <div className="femtrap-score" aria-label="점수판">
       {last.void && (
@@ -828,15 +892,18 @@ export function ScoreBoard({ st, names, order }: { st: MatchState; names: string
       {order.map((seat) => {
         const gain = roundTotal(last, seat)
         const before = st.score[seat] - gain
-        const now = before + SEGS.slice(0, shown).reduce((a, k) => a + last[k][seat], 0)
+        // 핸디캡(v13): 막대·숫자 모두 받는 비율만큼 줄여 보인다(끝 숫자는 내림한 라운드 점수와 같다)
+        const keep = (100 - (last.cap?.[seat] ?? 0)) / 100
+        const raw = segs.slice(0, shown).reduce((a, k) => a + segOf(k, seat), 0)
+        const now = before + (shown >= segs.length ? gain : Math.floor(raw * keep))
         const seg = (v: number, cls: string, on: boolean) => (v > 0 ? <span className={cls} style={{ width: on ? `${(v / scale) * 100}%` : '0%' }} /> : null)
-        const pop = active && last[active][seat] > 0 ? `+${last[active][seat]} ${SEG_LABEL[active]}` : null
+        const pop = active && segOf(active, seat) > 0 ? `+${segOf(active, seat)} ${SEG_LABEL[active]}` : null
         return (
           <div key={seat} className="femtrap-bar-row">
-            <span className="femtrap-bar-name"><span className="femtrap-dot" style={{ background: SEAT_COLORS[seat % SEAT_COLORS.length] }} />{names[seat] ?? '?'}</span>
+            <span className="femtrap-bar-name"><span className="femtrap-dot" style={{ background: SEAT_COLORS[seat % SEAT_COLORS.length] }} />{names[seat] ?? '?'}{(last.cap?.[seat] ?? 0) > 0 && <small className="femtrap-cap-tag">-{last.cap[seat]}%</small>}</span>
             <span className="femtrap-bar">
               {seg(before, 'seg-before', true)}
-              {SEGS.map((k, i) => <span key={k} style={{ display: 'contents' }}>{seg(last[k][seat], `seg-${k}`, shown > i)}</span>)}
+              {segs.map((k, i) => <span key={k} style={{ display: 'contents' }}>{seg(segOf(k, seat) * keep, `seg-${k}`, shown > i)}</span>)}
               <i className="femtrap-goal-line" style={{ left: `${(st.goal / scale) * 100}%` }} />
             </span>
             <b className="femtrap-num">
@@ -846,7 +913,7 @@ export function ScoreBoard({ st, names, order }: { st: MatchState; names: string
           </div>
         )
       })}
-      <p className="femtrap-legend"><span className="seg-goal" />골인 <span className="seg-first" />첫 골인 <span className="seg-solo" />혼자 골인 <span className="seg-trap" />함정</p>
+      <p className="femtrap-legend">{SEGS.map((k) => <span key={k} style={{ display: 'contents' }}><span className={`seg-${k}`} />{SEG_LABEL[k]} </span>)}</p>
     </div>
   )
 }
