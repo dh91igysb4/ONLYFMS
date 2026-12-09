@@ -203,6 +203,38 @@ export type World = {
   launchers: Spot[]
   triggers: Spot[]
   wrecks: Spot[]
+  /** 움직이는·회전 발판(v10): 윗면만 단단하고 올라탄 몸을 함께 옮긴다 */
+  movers: Mover[]
+}
+
+/** 움직이는 발판 하나. key: 몸이 올라탄 발판 번호(회전 발판은 굴대 하나에 넷), w: 폭(sub) */
+export type Mover = { id: number; key: number; kind: 'line' | 'wheel'; x: number; y: number; dir: number; k: number; w: number; by: number }
+/** 움직이는 발판: 오가는 거리(칸)·한 번 오가는 걸음 */
+export const MOVER_LEN = 4
+export const MOVER_PERIOD = 300
+/** 회전 발판: 반지름(sub)·한 바퀴 걸음·발판 폭 */
+export const WHEEL_R = 2 * C + C / 2
+export const WHEEL_PERIOD = 600
+export const WHEEL_W = 2 * C
+/** 발판 두께(그림·옆에서 보는 몸통, sub) */
+export const PLAT_H = 8 * SUB
+/** 올라탄 몸이 발판을 따라붙는 최대 거리(한 걸음) */
+const RIDE_SNAP = C / 2
+
+/** 걸음 t의 발판 왼쪽 끝·윗면(sub) */
+export function moverAt(m: Mover, t: number): [number, number] {
+  if (m.kind === 'line') {
+    const p = mod(t, MOVER_PERIOD)
+    const half = MOVER_PERIOD / 2
+    const off = tdiv(MOVER_LEN * C * (p < half ? p : MOVER_PERIOD - p), half)
+    const [dx, dy] = cannonDir(m.dir)
+    return [m.x * C + dx * off, m.y * C + dy * off]
+  }
+  // 회전 발판: 돌림 짝수 시계·홀수 반시계, 2 이상이면 45° 비켜 출발. 발판은 늘 가로(관람차처럼)
+  const a = tdiv(mod(t, WHEEL_PERIOD) * 256, WHEEL_PERIOD) * (m.dir % 2 === 1 ? -1 : 1) + m.k * 64 + (m.dir >= 2 ? 32 : 0)
+  const cx = m.x * C + C / 2 + tdiv(WHEEL_R * icos(a), 1024)
+  const cy = m.y * C + C / 2 + tdiv(WHEEL_R * isin(a), 1024)
+  return [cx - tdiv(m.w, 2), cy]
 }
 
 /** 대포·선풍기 방향: 돌림 0 오른쪽 · 1 아래 · 2 왼쪽 · 3 위 */
@@ -243,7 +275,7 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
   for (let i = 0; i < kind.length; i++) kind[i] = map.tiles[i] === T_ROCK ? K_ROCK : map.tiles[i] === T_WATER ? K_WATER : K_EMPTY
   const w: World = {
     map, kind, owner, spikes: [], saws: [], cannons: [], balls: [], flips: [], flames: [], spins: [], holes: [], fans: [],
-    doors: [], portals: [], launchers: [], triggers: [], wrecks: [],
+    doors: [], portals: [], launchers: [], triggers: [], wrecks: [], movers: [],
   }
   const spot = (p: Placed, dir = p.rot, len = 0): Spot => ({ id: p.id, x: p.x, y: p.y, by: p.by, dir, len })
   for (const p of placed) {
@@ -273,6 +305,12 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
       }
       case 'bomb': case 'tnt': case 'megabomb': continue
       case 'brick': k = K_CRUMBLE; break
+      case 'mover':
+        w.movers.push({ id: p.id, key: p.id * 4, kind: 'line', x: p.x, y: p.y, dir: p.rot % 4, k: 0, w: 3 * C, by: p.by })
+        continue
+      case 'wheel':
+        for (let k = 0; k < 4; k++) w.movers.push({ id: p.id, key: p.id * 4 + k, kind: 'wheel', x: p.x, y: p.y, dir: p.rot % 4, k, w: WHEEL_W, by: p.by })
+        continue
       default: k = K_SOLID
     }
     for (const [x, y] of placedCells(p)) {
@@ -453,6 +491,8 @@ export type Body = {
   end: { kind: EndKind; t: number; by: number | null; how: How } | null
   /** 그리기용: 바라보는 쪽 */
   face: 1 | -1
+  /** 올라타 있는 움직이는 발판(Mover.key), 없으면 -1(v10) */
+  ride?: number
   /** 효과 사건(있으면 채운다) */
   ev?: Fx[]
 }
@@ -747,7 +787,7 @@ export function step(w: World, b: Body, bits: number): void {
 
   // 가로 이동
   const push = b.ground ? (s === K_BELT_R ? BELT_PUSH : s === K_BELT_L ? -BELT_PUSH : 0) : 0
-  const dx = b.vx + push
+  const dx = b.vx + push + rideDx(w, b)
   const bh = heightOf(b)
   if (dx !== 0) {
     const top = floorDiv(b.y - bh, C)
@@ -789,6 +829,7 @@ export function step(w: World, b: Body, bits: number): void {
   // 세로 이동
   const wasGround = b.ground
   const fallV = b.vy
+  const y0 = b.y
   b.ground = false
   const l = floorDiv(b.x - HW, C)
   const r = floorDiv(b.x + HW - 1, C)
@@ -844,6 +885,7 @@ export function step(w: World, b: Body, bits: number): void {
       if (hitK === K_SPRING + 2) fx(b, { k: 'spring', x: b.x, y: b.y - bh, d: 2 })
     }
   }
+  rideMovers(w, b, y0, wasGround, fallV)
   if (b.ground) b.coyote = COYOTE
   else if (wasGround && b.vy >= 0) b.coyote = COYOTE - 1
   else if (b.coyote > 0) b.coyote--
@@ -863,6 +905,42 @@ export function step(w: World, b: Body, bits: number): void {
   if (enterLauncher(w, b)) return
   portal(w, b)
   judge(w, b)
+}
+
+/** 올라탄 발판이 이번 걸음에 가로로 움직이는 거리 */
+function rideDx(w: World, b: Body): number {
+  if (!b.ground || b.ride === undefined || b.ride < 0) return 0
+  const m = w.movers.find((q) => q.key === b.ride)
+  if (!m) return 0
+  return moverAt(m, b.t + 1)[0] - moverAt(m, b.t)[0]
+}
+
+/** 움직이는 발판(v10): 윗면에 내려앉거나, 올라타 있으면 발판을 따라 붙는다. 밑과 옆에서는 지나간다 */
+function rideMovers(w: World, b: Body, y0: number, wasGround: boolean, fallV: number) {
+  if (w.movers.length === 0) return
+  const was = b.ride ?? -1
+  b.ride = -1
+  if (b.vy < 0) return
+  const h = heightOf(b)
+  let best: Mover | null = null
+  let bestTop = 0
+  for (const m of w.movers) {
+    const [l1, top1] = moverAt(m, b.t + 1)
+    if (b.x + HW <= l1 || b.x - HW >= l1 + m.w) continue
+    const riding = m.key === was && wasGround && Math.abs(b.y - top1) <= RIDE_SNAP
+    const crossed = y0 <= moverAt(m, b.t)[1] && b.y >= top1
+    if (!riding && !crossed) continue
+    if (!fits(w, b, b.x, top1, h)) continue
+    if (best === null || top1 < bestTop) { best = m; bestTop = top1 }
+  }
+  if (!best) return
+  if (b.ground && b.y < bestTop) return // 땅이 발판보다 위
+  b.y = bestTop
+  b.vy = 0
+  b.ground = true
+  b.surf = K_SOLID
+  b.ride = best.key
+  if (!wasGround && fallV > GRAV * 4) fx(b, { k: 'land', x: b.x, y: b.y, d: fallV })
 }
 
 /** 선풍기 바람·소용돌이 끌어당김 */
