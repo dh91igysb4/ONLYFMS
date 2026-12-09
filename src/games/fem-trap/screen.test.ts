@@ -2,7 +2,10 @@
 import { describe, expect, test } from 'vitest'
 import { ART } from './art.ts'
 import { ART3 } from './itemArt.ts'
-import { H_U, POSE_CODE, W_U, fitCam, placeCam, placeFits, poseHeight, poseOf, scale2x } from './draw.ts'
+import { H_U, POSE_CODE, W_U, fitCam, hiRes, placeCam, placeFits, poseHeight, poseOf, scale2x } from './draw.ts'
+import { playerSprites } from '../fishing/outfit.ts'
+import { DEFAULT_OUTFIT } from '../fishing/wardrobe.ts'
+import type { Px } from './art.ts'
 import { Effects, HOW_CODE, fatePose } from './fx.ts'
 import { keyAction } from './Game.tsx'
 import { getMap } from './maps.ts'
@@ -10,14 +13,48 @@ import { H, HC, spawn, type How } from './physics.ts'
 
 const ALL_HOW: How[] = ['goal', 'time', 'quit', 'water', 'fall', 'spike', 'saw', 'bullet', 'ball', 'flip', 'flame', 'spin', 'hole', 'door', 'trig', 'wreck']
 
+describe('캐릭터 2배 해상도', () => {
+  const src = playerSprites(DEFAULT_OUTFIT, 'none')['player-idle-side'] as Px
+  const O = 'a' // 기본 옷차림 외곽선 글자
+  const count = (p: Px, ch: string) => p.rows.join('').split(ch).length - 1
+  test('모양(칠한 칸)은 Scale2x와 같고 외곽선은 1픽셀로 얇아진다', () => {
+    const big = scale2x(src)
+    const hi = hiRes(src)
+    expect([hi.w, hi.h]).toEqual([32, 48])
+    expect(hi.rows.map((r) => r.replace(/[^.]/g, '#'))).toEqual(big.rows.map((r) => r.replace(/[^.]/g, '#')))
+    expect(count(hi, O)).toBeLessThan(count(big, O) * 0.6)
+    // 몸 가운데 줄: 왼쪽 끝 외곽선 바로 안쪽은 외곽선이 아니다
+    for (const y of [16, 24, 30]) {
+      const x0 = hi.rows[y].search(/[^.]/)
+      expect(hi.rows[y][x0]).toBe(O)
+      expect(hi.rows[y][x0 + 1]).not.toBe(O)
+    }
+  })
+  test('눈은 세로 1×2', () => {
+    const hi = hiRes(src)
+    // 원래 그림의 눈(8행 10열) → 2배 16·17행 20열만 외곽선, 21열은 피부
+    expect([hi.rows[16][20], hi.rows[17][20]]).toEqual([O, O])
+    expect([hi.rows[16][21], hi.rows[17][21]]).not.toContain(O)
+  })
+  test('키 43줄: 뺄 줄을 빼도 얇은 선이 남는다', () => {
+    const hi = hiRes(src, new Set([5, 9, 27, 31, 39]))
+    expect(hi.h).toBe(43)
+    for (const r of hi.rows) {
+      const x0 = r.search(/[^.]/)
+      if (x0 >= 0) expect(r[x0]).toBe(O)
+    }
+  })
+})
+
 describe('그림', () => {
   test('새 사물 그림은 칸 크기에 맞고 팔레트에 없는 글자가 없다', () => {
-    const one = [ART3.spikeball, ART3.flipBlock, ART3.flameNozzle, ART3.spinHub, ART3.launcher, ART3.trig, ART3.trigArmed, ART3.wreckMount, ART3.wreckBall, ...ART3.fan, ...ART3.tnt, ...ART3.megabomb, ...ART3.flame, ...ART3.flameTip]
+    const one = [ART3.spikeball, ART3.flipBlock, ART3.flameNozzle, ART3.spinHub, ART3.trig, ART3.trigArmed, ART3.wreckMount, ART3.wreckBall, ...ART3.fan, ...ART3.tnt, ...ART3.megabomb, ...ART3.flame, ...ART3.flameTip]
     for (const p of one) expect([p.w, p.h]).toEqual([24, 24])
     for (const p of [ART3.portalFrame, ART3.doorFrame, ART3.gate]) expect([p.w, p.h]).toEqual([24, 48])
     expect([ART3.stairs.w, ART3.stairs.h]).toEqual([72, 72])
     expect([ART3.scaffold.w, ART3.scaffold.h]).toEqual([72, 24])
     expect([ART3.hay.w, ART3.hay.h]).toEqual([48, 48])
+    expect([ART3.launcher.w, ART3.launcher.h]).toEqual([48, 48])
     const all = [...Object.values(ART3).flat(), ...ART.crumble.flat()]
     for (const p of all) {
       expect(p.rows).toHaveLength(p.h)
@@ -116,5 +153,7 @@ describe('카메라·키', () => {
     expect(keyAction('KeyK')).toBe('quit')
     expect(keyAction('KeyA')).toBe('l')
     expect(keyAction('KeyQ')).toBe(null)
+    expect(keyAction('ShiftLeft')).toBe('s')
+    expect(keyAction('ShiftRight')).toBe('s')
   })
 })

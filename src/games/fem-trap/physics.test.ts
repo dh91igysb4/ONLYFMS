@@ -3,9 +3,9 @@ import { botRun } from './bot.ts'
 import { COLS, MAP_IDS, getMap } from './maps.ts'
 import type { Placed } from './items.ts'
 import {
-  C, CANNON_FIRST, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FLAME_OFF, FLAME_ON, FLIP_PERIOD, GRAV, H, HC, HW, InputRecorder,
-  JUMP_V, KEY_D, KEY_J, KEY_L, KEY_R, KEY_X, LAUNCH_HOLD, PORTAL_OPEN, PORTAL_PERIOD, RUN_TICKS, SPIN_R, SPRING_V, TRIG_DELAY,
-  WALLJUMP_VY, WRECK_L, buildWorld, bulletsAt, doorShut, flameOn, heightOf, isin, isqrt, replay, sawPos, spawn, spinPos, step,
+  AIR_MAX, C, CANNON_FIRST, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FLAME_OFF, FLAME_ON, FLIP_PERIOD, GRAV, H, HC, HW, InputRecorder,
+  JUMP_V, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, LAUNCH_HOLD, LAUNCH_VX, LAUNCH_VY, RUN_MAX, PORTAL_OPEN, PORTAL_PERIOD, RUN_TICKS, SPIN_R, SPRING_V, TRIG_DELAY,
+  WALLJUMP_VY, WRECK_L, HOLE_R, buildWorld, bulletsAt, launcherLoaded, doorShut, flameOn, heightOf, isin, isqrt, replay, sawPos, spawn, spinPos, step,
   validRle, wreckPos, type World,
 } from './physics.ts'
 
@@ -40,10 +40,10 @@ describe('기본 맵', () => {
     const got = MAP_IDS.map((id) => replay(buildWorld(getMap(id), []), botRun(buildWorld(getMap(id), [])).rle).t)
     expect(got).toMatchInlineSnapshot(`
       [
-        773,
-        765,
-        827,
-        820,
+        583,
+        584,
+        690,
+        685,
       ]
     `)
   })
@@ -65,6 +65,32 @@ describe('몸과 움직임', () => {
     const b = run(w, () => 0, 120)
     const s = spawn(w.map)
     expect([b.x, b.y, b.ground]).toEqual([s.x, s.y, true])
+  })
+  test('공중 좌우 최고 속도는 걷기의 1.5배, 땅에 내리면 걷기 속도로 돌아온다', () => {
+    expect(AIR_MAX).toBe(960)
+    const b = spawn(w.map)
+    for (let t = 0; t < 30; t++) step(w, b, KEY_R)
+    expect(b.vx).toBe(640)
+    let air = 0
+    step(w, b, KEY_R | KEY_J)
+    for (let t = 0; t < 40 && !b.ground; t++) { step(w, b, KEY_R | KEY_J); air = Math.max(air, b.vx) }
+    expect(air).toBe(AIR_MAX)
+    // 땅에 내리면 몇 걸음 안에 걷기 속도로
+    const land = spawn(w.map)
+    land.vx = AIR_MAX
+    for (let t = 0; t < 4; t++) step(w, land, KEY_R)
+    expect(land.ground).toBe(true)
+    expect(land.vx).toBe(640)
+  })
+  test('Shift 달리기는 걷기의 1.15배, 떼면 걷기 속도로', () => {
+    expect(RUN_MAX).toBe(736)
+    const b = spawn(w.map)
+    for (let t = 0; t < 20; t++) step(w, b, KEY_R | KEY_S)
+    expect(b.vx).toBe(RUN_MAX)
+    for (let t = 0; t < 4; t++) step(w, b, KEY_R)
+    expect(b.vx).toBe(640)
+    // 공중 최고 속도는 달리기와 상관없이 같다
+    expect(AIR_MAX).toBeGreaterThan(RUN_MAX)
   })
   test('점프 높이는 3칸 남짓, 짧게 누르면 낮다', () => {
     const peak = (holdTicks: number) => {
@@ -143,7 +169,8 @@ describe('몸과 움직임', () => {
     expect(r.length).toBe(6)
     expect(validRle(r.rle)).toBe(true)
     expect(validRle([KEY_X, 1])).toBe(true)
-    expect(validRle([32, 1])).toBe(false)
+    expect(validRle([KEY_S | KEY_X, 1])).toBe(true)
+    expect(validRle([64, 1])).toBe(false)
     expect(validRle([1, 0])).toBe(false)
     expect(validRle([1, RUN_TICKS + 1])).toBe(false)
   })
@@ -164,7 +191,8 @@ describe('사물', () => {
   test('나무 상자는 벽, 점프로 올라선다', () => {
     const w = buildWorld(m, [P('crate', 7, 15)])
     expect(run(w, () => KEY_R, 120).x).toBe(7 * C - HW)
-    expect(run(w, (t) => KEY_R | (t < 20 ? KEY_J : 0), 40).y).toBeLessThanOrEqual(15 * C)
+    // 공중이 빨라서(v4) 오른쪽을 일찍 떼야 상자 위에 내린다
+    expect(run(w, (t) => (t < 14 ? KEY_R : 0) | (t < 20 ? KEY_J : 0), 40).y).toBeLessThanOrEqual(15 * C)
   })
   test('긴 판은 가로로 놓아도 단단하다(아래에서 머리를 박고, 옆에서 막힌다)', () => {
     const above = buildWorld(m, [P('plank', 3, 12)])
@@ -205,6 +233,39 @@ describe('사물', () => {
     expect(bulletsAt(w.cannons[0], CANNON_FIRST).length).toBe(1)
     expect(w.cannons[0].max).toBe(3 * C)
     expect(run(w, (t) => (t < 30 ? KEY_R : 0), 400).end).toMatchObject({ kind: 'dead', by: 3, how: 'bullet' })
+  })
+  test('대포 탄은 소용돌이 쪽으로 휘고, 가운데에 닿으면 사라진다', () => {
+    const straight = buildWorld(m, [P('cannon', 2, 8, 0, 3)]).cannons[0]
+    const at = (c: { path: Int32Array }, k: number) => [c.path[2 * k], c.path[2 * k + 1]]
+    // 곧장 가운데로: 소용돌이 가운데에서 사라진다
+    const hit = buildWorld(m, [P('cannon', 2, 8, 0, 3), P('hole', 8, 8, 0, 2, 2)]).cannons[0]
+    const n = hit.path.length / 2
+    expect(n).toBeLessThan(straight.path.length / 2)
+    const [ex, ey] = at(hit, n - 1)
+    expect(Math.hypot(ex - (8 * C + C / 2), ey - (8 * C + C / 2))).toBeLessThan(C)
+    // 두 칸 아래를 지나면: 소용돌이 쪽(아래)으로 크게 휜다
+    const bent = buildWorld(m, [P('cannon', 2, 8, 0, 3), P('hole', 8, 10, 0, 2, 2)]).cannons[0]
+    expect(at(bent, 45)[1]).toBeGreaterThan(straight.my + C)
+    // 끌어당김 거리 밖이면 곧게 난다
+    const far = buildWorld(m, [P('cannon', 2, 8, 0, 3), P('hole', 8, 8 + 1 + HOLE_R / C, 0, 2, 2)]).cannons[0]
+    expect(Array.from(far.path)).toEqual(Array.from(straight.path))
+  })
+  test('대포 탄은 캐논에 들어갔다가 캐논 방향으로 다시 날아간다', () => {
+    const w = buildWorld(m, [P('cannon', 2, 9, 0, 3), P('launcher', 7, 8, 0, 1, 2)])
+    const c = w.cannons[0]
+    expect(c.caps.length).toBe(1)
+    const [lid, k0, k1] = c.caps[0]
+    expect(lid).toBe(2)
+    expect(k1 - k0).toBe(LAUNCH_HOLD)
+    const t = CANNON_FIRST + k0 + 5
+    expect(bulletsAt(c, t)).toEqual([])
+    expect(launcherLoaded(w, 2, t)).toBe(true)
+    expect(launcherLoaded(w, 2, CANNON_FIRST + k1 + 1)).toBe(false)
+    // 나온 뒤에는 오른쪽 위로
+    const [[x1, y1]] = bulletsAt(c, CANNON_FIRST + k1 + 1)
+    const [[x2, y2]] = bulletsAt(c, CANNON_FIRST + k1 + 3)
+    expect(x2).toBeGreaterThan(x1)
+    expect(y2).toBeLessThan(y1)
   })
   test('땅에서 둘째 칸으로 나는 가로 대포 탄은 선 사람은 맞고 웅크리면 피한다', () => {
     const w = buildWorld(m, [P('cannon', 12, 14, 2, 3)])
@@ -305,8 +366,9 @@ describe('사물', () => {
     for (let t = 0; t < DOOR_PERIOD && !b.end; t++) step(w, b, 0)
     expect(b.end).toMatchObject({ kind: 'dead', by: 2, how: 'door' })
   })
-  test('발사대: 닿으면 들어갔다가 오른쪽 위로 튀어나간다', () => {
-    const w = buildWorld(m, [P('launcher', 8, 15)])
+  test('캐논(2×2칸): 닿으면 들어갔다가 오른쪽 위로 v3의 2.5배 속도로 튀어나간다', () => {
+    expect([LAUNCH_VX, LAUNCH_VY]).toEqual([1150 * 2.5, 2500 * 2.5])
+    const w = buildWorld(m, [P('launcher', 8, 14)])
     const b = spawn(m)
     let t0 = -1
     for (let t = 0; t < 200 && !b.end; t++) { step(w, b, KEY_R); if (b.inside && t0 < 0) t0 = b.t }
@@ -316,6 +378,8 @@ describe('사물', () => {
     expect(c.inside).toBeNull()
     expect(c.vx).toBeGreaterThan(0)
     expect(c.vy).toBeLessThan(0)
+    // 2×2칸 가운데에서 나간다
+    expect(c.x - c.vx).toBe(9 * C)
   })
   test('숨은 가시: 밟고 서 있으면 잠시 뒤 솟아 탈락, 지나가면 산다', () => {
     const w = buildWorld(m, [P('trigger', 6, 16, 0, 2), P('trigger', 7, 16, 0, 2, 2)])

@@ -249,23 +249,42 @@ function doorPanel(): Px {
   return g.done({ ...WOOD, y: WARN.y })
 }
 
-/** 발사대(24×24, 오른쪽 위로 쏜다) */
+/** 캐논(48×48 = 2×2칸, 오른쪽 위로 쏜다): 나무 수레 위 굵은 쇠 포신, 빨간 띠, 바퀴 둘 */
 function launcher(): Px {
-  const g = new Grid(24, 24)
-  // 받침
-  g.rect(0, 16, 23, 23, 'k')
-  g.rect(1, 17, 22, 22, 'u')
-  g.rect(1, 17, 22, 17, 'w')
-  g.rect(1, 22, 22, 22, 'U')
-  for (const x of [5, 18]) g.set(x, 19, 'n')
-  // 포신(45°)
-  for (let y = 0; y < 20; y++) for (let x = 0; x < 24; x++) {
-    const along = (x + (23 - y)) / 2
-    const across = (x - (23 - y)) / 2
-    if (along < 6 || along > 23 || Math.abs(across) > 5.2) continue
-    const edge = Math.abs(across) > 4.2
-    const band = along > 12 && along < 15
-    g.set(x, y, along > 20.5 ? (Math.abs(across) < 3.5 ? 'K' : 'h') : edge ? 'd' : band ? (across < 0 ? 'R' : 'r') : across < -1.5 ? 'h' : across < 1.5 ? 'l' : 'm')
+  const g = new Grid(48, 48)
+  // 수레(나무)
+  for (let y = 29; y <= 40; y++) {
+    const inset = Math.max(0, 31 - y) * 2
+    for (let x = 5 + inset; x <= 42; x++) g.set(x, y, y === 29 || x === 5 + inset ? 'w' : y >= 39 ? 'U' : (x + y * 3) % 9 === 0 ? 'n' : 'u')
+  }
+  g.rect(5, 34, 42, 34, 'U')
+  for (const x of [9, 38]) { g.set(x, 31, 'n'); g.set(x, 37, 'n') }
+  // 포신: 축(18,31)에서 오른쪽 위 45°
+  const px = 18
+  const py = 31
+  for (let y = 0; y < 44; y++) for (let x = 0; x < 48; x++) {
+    const along = (x - px - (y - py)) / Math.SQRT2
+    const across = (x - px + (y - py)) / Math.SQRT2
+    const lip = along >= 25.5
+    const r = lip ? 10.5 : 8.6 - Math.max(0, along - 4) * 0.035
+    if (along > 29.5 || Math.abs(across) > r) continue
+    if (along < -3 && Math.hypot(along + 3, across) > r) continue
+    let c: string
+    if (along > 27.8 && Math.abs(across) < 7) c = Math.abs(across) < 4.5 && along > 28.6 ? 'K' : 'd'
+    else if (lip) c = across < -6.5 ? 'h' : across > 6 ? 'd' : 'l'
+    else if (along > 11 && along < 15.5) c = across < -4.5 ? 'R' : across > 5 ? 'q' : 'r'
+    else c = across < -5.5 ? 'h' : across < -2 ? 'l' : across < 4.5 ? 'm' : 'd'
+    if (!lip && Math.abs(along - 22) < 0.8 && Math.abs(across) < r - 1) c = 'd'
+    g.set(x, y, c)
+  }
+  // 바퀴 둘(앞)
+  for (const [cx, cy] of [[13, 39], [34, 39]]) {
+    for (let y = cy - 8; y <= cy + 8; y++) for (let x = cx - 8; x <= cx + 8; x++) {
+      const d = Math.hypot(x - cx, y - cy)
+      if (d > 7.6) continue
+      const spoke = Math.abs(x - cx) < 0.6 || Math.abs(y - cy) < 0.6 || Math.abs(Math.abs(x - cx) - Math.abs(y - cy)) < 0.6
+      g.set(x, y, d > 5.6 ? (d > 6.8 ? 'd' : y < cy - 2 ? 'l' : 'm') : d < 1.6 ? 'h' : spoke ? 'U' : 'n')
+    }
   }
   g.outline('k')
   return g.done({ ...WOOD, ...IRON, ...RED, K: '#0e0f14' })
