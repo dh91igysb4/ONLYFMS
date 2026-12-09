@@ -196,10 +196,21 @@ describe('무너지는 블록(v9)', () => {
     st = feed(st, [{ t: 'run', seat: 0, input: rle }, { t: 'run', seat: 1, input: [KEY_X, 1] }, { t: 'next', at: T0 }])
     expect(st.phase).toBe('score')
     expect(st.results[0]?.end).toBe('goal')
+    // v12: 한 번 지나간 것으로는 부서지지 않고 밟힌 수만 남는다
+    expect(st.placed.length).toBe(n0)
+    expect(st.placed.some((p) => p.hits === 1)).toBe(true)
+    // 같은 길을 세 라운드 지나가면 그 블록들이 부서져 다음 라운드에도 없다
+    for (let r = 2; r <= 3; r++) {
+      st = feed(st, [{ t: 'next', at: T0 }])
+      while (st.phase !== 'run') st = feed(st, [{ t: 'next', at: T0 }])
+      expect(st.round).toBe(r)
+      st = feed(st, [{ t: 'run', seat: 0, input: rle }, { t: 'run', seat: 1, input: [KEY_X, 1] }, { t: 'next', at: T0 }])
+      expect(st.phase).toBe('score')
+    }
     expect(st.placed.length).toBeLessThan(n0)
     const left = st.placed.length
     st = feed(st, [{ t: 'next', at: T0 }])
-    expect(st.round).toBe(2)
+    expect(st.round).toBe(4)
     expect(st.placed.length).toBe(left)
   })
 })

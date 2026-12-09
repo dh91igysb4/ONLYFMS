@@ -2,7 +2,7 @@
 // 사건 순서(seq)는 방장이 정한다. 무작위(상자·대신 집어 주기)는 서버가 init에서 정한 씨앗과 라운드 번호에서만 나온다.
 import { BOMB_RADIUS, ITEMS, ITEM_IDS, bombClear, checkPlace, isBomb, type ItemId, type Placed } from './items.ts'
 import { getMap } from './maps.ts'
-import { RUN_TICKS, brokenIds, buildWorld, replayAll, validRle, type RunResult } from './physics.ts'
+import { RUN_TICKS, buildWorld, crumbleWear, replayAll, validRle, type RunResult } from './physics.ts'
 
 export const PICK_MS = 15_000
 export const PLACE_MS = 25_000
@@ -196,8 +196,11 @@ function nextPhase(st: MatchState, at: number): MatchState {
     case 'run': {
       const rs = scoreRound(st.results, st.seats)
       // 밟혀 부서진 무너지는 발판·블록은 다음 라운드에도 돌아오지 않는다(v9)
-      const broken = brokenIds(buildWorld(getMap(st.map), st.placed), st.runs)
-      const placed = broken.size > 0 ? st.placed.filter((p) => !broken.has(p.id)) : st.placed
+      // 덜 밟힌 것은 밟힌 수를 다음 라운드로 넘긴다(v12: 세 번 밟혀야 무너진다)
+      const { broken, hits } = crumbleWear(buildWorld(getMap(st.map), st.placed), st.runs)
+      const placed = broken.size + hits.size > 0
+        ? st.placed.filter((p) => !broken.has(p.id)).map((p) => (hits.has(p.id) ? { ...p, hits: (p.hits ?? 0) + hits.get(p.id)! } : p))
+        : st.placed
       return { ...st, placed, phase: 'score', start: at, end: at + SCORE_MS, score: st.score.map((v, i) => v + roundTotal(rs, i)), history: [...st.history, rs] }
     }
     case 'score': {

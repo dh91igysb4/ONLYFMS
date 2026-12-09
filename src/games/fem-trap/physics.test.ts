@@ -4,6 +4,7 @@ import { mapPlaced } from './match.ts'
 import { COLS, MAP_IDS, getMap } from './maps.ts'
 import { ITEMS, ITEM_IDS, isBomb, itemCells, type Placed } from './items.ts'
 import {
+  crumbleWear,
   ACC_AIR, ACC_GROUND, AIR_MAX, C, CANNON_FIRST, FALL_MAX, GLUE_JUMP_V, SPRING_SIDE_VX, SPRING_SIDE_VY, replayAll, resimulate, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FLAME_OFF, FLAME_ON, FLIP_PERIOD, GRAV, H, HC, HW, InputRecorder,
   JUMP_V, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, LAUNCH_HOLD, LAUNCH_VX, LAUNCH_VY, RUN_MAX, WALK_MAX, PORTAL_OPEN, PORTAL_PERIOD, RUN_TICKS, SPIN_R, SPRING_V, TRIG_DELAY,
   flameDir, WALLJUMP_VX, WALLJUMP_VY, WIND_DOWN, WIND_H, WIND_UP, WIND_UP_MAX, WIND_VX_MAX, WRECK_L, HOLE_R, buildWorld, bulletsAt, launcherLoaded, doorShut, flameOn, heightOf, isin, isqrt, replay, sawPos, spawn, spinPos, step,
@@ -46,7 +47,7 @@ describe('기본 맵', () => {
         504,
         636,
         596,
-        521,
+        476,
       ]
     `)
   })
@@ -252,8 +253,40 @@ describe('사물', () => {
       expect(Math.round((15 * C - top) / C)).toBe(4)
     }
   })
-  test('무너지는 발판: 밟고 잠시 뒤 사라진다(그 좌석 안에서)', () => {
+  test('무너지는 발판은 세 번 밟혀야 무너진다(v12)', () => {
     const w = buildWorld(m, [P('crumble', 12, 16, 0, 1, 7)])
+    const b = spawn(m)
+    while (b.x < 12 * C + C / 2 + 4 * 256) step(w, b, KEY_R)
+    // 올라선 채로 있으면 한 번으로만 센다
+    for (let t = 0; t < 120; t++) step(w, b, 0)
+    expect(b.hitAt[7]?.length).toBe(1)
+    expect(b.crumble[7]).toBeUndefined()
+    expect(b.ground).toBe(true)
+    // 제자리에서 뛰어 다시 디딜 때마다 한 번씩
+    const hop = () => { step(w, b, KEY_J); for (let t = 0; t < 120; t++) step(w, b, 0) }
+    hop()
+    expect(b.hitAt[7]?.length).toBe(2)
+    expect(b.crumble[7]).toBeUndefined()
+    expect(b.y).toBe(16 * C)
+    step(w, b, KEY_J)
+    for (let t = 0; t < 200 && b.crumble[7] === undefined; t++) step(w, b, 0)
+    expect(b.hitAt[7]?.length).toBe(3)
+    expect(b.crumble[7]).toBe(b.hitAt[7][2])
+    for (let t = 0; t < CRUMBLE_DELAY + 60 && !b.end; t++) step(w, b, 0)
+    expect(b.y).toBeGreaterThan(16 * C)
+  })
+  test('지난 라운드까지 밟힌 수(hits)만큼 덜 버틴다(v12)', () => {
+    const w = buildWorld(m, [{ ...P('crumble', 12, 16, 0, 1, 7), hits: 1 }, P('crumble', 20, 16, 0, 1, 8)])
+    expect(w.hp).toEqual({ 7: 2, 8: 3 })
+    const rec = (f: (t: number) => number, n: number) => { const r = new InputRecorder(); for (let t = 0; t < n; t++) r.push(f(t)); return r.rle }
+    const a = rec((t) => (t < 50 ? KEY_R : 0), 200)
+    expect(crumbleWear(w, [a, null])).toEqual({ broken: new Set(), hits: new Map([[7, 1]]) })
+    // 둘이 한 번씩 밟으면 남은 두 번이 차서 부서진다
+    const b = rec((t) => (t >= 90 && t < 140 ? KEY_R : 0), 300)
+    expect(crumbleWear(w, [a, b])).toEqual({ broken: new Set([7]), hits: new Map() })
+  })
+  test('무너지는 발판: 마지막으로 밟히고 잠시 뒤 사라진다(그 좌석 안에서)', () => {
+    const w = buildWorld(m, [{ ...P('crumble', 12, 16, 0, 1, 7), hits: 2 }])
     const b = spawn(m)
     while (b.x < 12 * C + C / 2 + 4 * 256) step(w, b, KEY_R)
     expect(b.crumble[7]).toBeDefined()
@@ -290,22 +323,23 @@ describe('사물', () => {
     const far = buildWorld(m, [P('cannon', 2, 8, 0, 3), P('hole', 8, 8 + 1 + HOLE_R / C, 0, 2, 2)]).cannons[0]
     expect(Array.from(far.path)).toEqual(Array.from(straight.path))
   })
-  test('대포 탄은 캐논에 들어갔다가 캐논 방향으로 다시 날아간다', () => {
+  test('대포 탄은 캐논에 닿으면 기다리지 않고 캐논 방향으로 다시 날아간다(v12)', () => {
     const w = buildWorld(m, [P('cannon', 2, 9, 0, 3), P('launcher', 7, 8, 0, 1, 2)])
     const c = w.cannons[0]
     expect(c.caps.length).toBe(1)
     const [lid, k0, k1] = c.caps[0]
     expect(lid).toBe(2)
-    expect(k1 - k0).toBe(LAUNCH_HOLD)
-    const t = CANNON_FIRST + k0 + 5
-    expect(bulletsAt(c, t)).toEqual([])
-    expect(launcherLoaded(w, 2, t)).toBe(true)
-    expect(launcherLoaded(w, 2, CANNON_FIRST + k1 + 1)).toBe(false)
-    // 나온 뒤에는 오른쪽 위로
-    const [[x1, y1]] = bulletsAt(c, CANNON_FIRST + k1 + 1)
-    const [[x2, y2]] = bulletsAt(c, CANNON_FIRST + k1 + 3)
+    expect(k1 - k0).toBe(1)
+    // 들어가기 직전에는 오른쪽으로 곧게, 바로 다음 걸음부터 캐논 위에서 오른쪽 위로
+    const [[x0, y0]] = bulletsAt(c, CANNON_FIRST + k0 - 1)
+    expect(y0).toBe(c.my)
+    expect(x0).toBeLessThan(7 * C)
+    const [[x1, y1]] = bulletsAt(c, CANNON_FIRST + k1)
+    expect(y1).toBeLessThan(8 * C)
+    const [[x2, y2]] = bulletsAt(c, CANNON_FIRST + k1 + 2)
     expect(x2).toBeGreaterThan(x1)
     expect(y2).toBeLessThan(y1)
+    expect(launcherLoaded(w, 2, CANNON_FIRST + k1 + 1)).toBe(false)
   })
   test('땅에서 둘째 칸으로 나는 가로 대포 탄은 선 사람은 맞고 웅크리면 피한다', () => {
     const w = buildWorld(m, [P('cannon', 12, 14, 2, 3)])
@@ -380,7 +414,8 @@ describe('사물', () => {
     expect(b.end).toMatchObject({ kind: 'dead', by: 2, how: 'hole' })
   })
   test('선풍기: 맞바람이면 느리게 걷고, 위로 부는 바람은 떠받친다', () => {
-    expect([WIND_H, WIND_VX_MAX, WIND_UP, WIND_UP_MAX, WIND_DOWN]).toEqual([100, 1100, 200, 1200, 80].map((v) => v * 2))
+    expect([WIND_H, WIND_VX_MAX, WIND_UP, WIND_UP_MAX]).toEqual([100, 1100, 200, 1200].map((v) => v * 2))
+    expect(WIND_DOWN).toBe(WIND_UP)
     const plain = run(buildWorld(m, []), () => KEY_R, 40).x
     const windy = run(buildWorld(m, [P('fan', 11, 14, 2)]), () => KEY_R, 40).x
     expect(windy).toBeLessThan(plain - 4 * 256)
@@ -408,12 +443,24 @@ describe('사물', () => {
     step(w, b, 0)
     expect(b.vx).toBe(WIND_H)
   })
+  test('아래로 부는 선풍기 밑에서는 한 칸도 뛰어오르지 못한다(v12)', () => {
+    const b0 = spawn(m)
+    const cx = Math.floor(b0.x / C)
+    const cy = Math.floor(b0.y / C)
+    const w = buildWorld(m, [P('fan', cx - 1, cy - 6, 1, 1)])
+    const b = spawn(m)
+    let top = b.y
+    for (let t = 0; t < 30; t++) step(w, b, 0)
+    for (let t = 0; t < 120; t++) { step(w, b, t < 40 ? KEY_J : 0); top = Math.min(top, b.y) }
+    expect(b0.y - top).toBeGreaterThan(0)
+    expect(b0.y - top).toBeLessThan(C / 2)
+  })
   test('ㄱ자 철골은 3×3(v6)', () => {
     expect(itemCells('beam', 0)).toEqual([[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]])
     expect(itemCells('beam', 1)).toEqual([[2, 0], [2, 1], [2, 2], [1, 2], [0, 2]])
   })
   test('무너지는 발판은 함께 쓴다(v6): 앞사람이 밟아 무너지면 뒷사람도 떨어진다', () => {
-    const w = buildWorld(m, [P('crumble', 12, 16, 0, 1, 7), P('crate', 14, 16, 0, 1, 8)])
+    const w = buildWorld(m, [{ ...P('crumble', 12, 16, 0, 1, 7), hits: 2 }, P('crate', 14, 16, 0, 1, 8)])
     const rec = (f: (t: number) => number, n: number) => { const r = new InputRecorder(); for (let t = 0; t < n; t++) r.push(f(t)); return r.rle }
     // 앞사람: 발판 위에 서 있다가 함께 떨어진다. 뒷사람: 한참 뒤에 지나가 건너편에 선다
     const a = rec((t) => (t < 50 ? KEY_R : 0), 200)
@@ -429,7 +476,7 @@ describe('사물', () => {
     for (let t = 0; t < 200 && !body.end; t++) step(w, body, t < 50 ? KEY_R : 0)
     const tA = body.crumble[7]
     expect(tA).toBeGreaterThan(0)
-    const mine = resimulate(w, b, { 7: tA })
+    const mine = resimulate(w, b, { 7: [tA] })
     expect(mine.end).toMatchObject({ kind: 'dead', t: both[1]?.t })
   })
   test('순간이동 문: 짝 문 바닥으로 옮겨진다, 닫혀 있거나 짝이 없으면 그냥 지나간다', () => {
@@ -482,6 +529,17 @@ describe('사물', () => {
     const pass = spawn(m)
     for (let t = 0; t < 40 && !pass.end; t++) step(w, pass, KEY_R)
     expect(pass.end).toBeNull()
+  })
+  test('한쪽 문은 대포 탄도 정한 쪽으로만 지나간다(v12)', () => {
+    // 오른쪽으로 쏘는 대포 앞에 → 문과 ← 문
+    const far = (rot: number) => {
+      const c = buildWorld(m, [P('cannon', 2, 9, 0, 3), P('gate', 8, 8, rot, 1, 2)]).cannons[0]
+      let mx = 0
+      for (let i = 0; i < c.path.length; i += 2) mx = Math.max(mx, c.path[i])
+      return mx
+    }
+    expect(far(0)).toBeGreaterThan(12 * C)
+    expect(far(2)).toBeLessThan(9 * C)
   })
   test('한쪽 문: 정한 쪽으로만 지나간다', () => {
     const right = buildWorld(m, [P('gate', 7, 14, 0)])

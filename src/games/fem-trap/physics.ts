@@ -55,6 +55,8 @@ const COYOTE = 6
 const BUFFER = 6
 /** 무너지는 발판: 밟고 사라질 때까지(그동안 흔들리며 금이 간다) */
 export const CRUMBLE_DELAY = 30
+/** 무너지는 발판·블록은 이만큼 밟히면 무너진다(v12, 원작처럼 3번). 밟힌 수는 라운드를 넘어 남는다(Placed.hits) */
+export const CRUMBLE_HITS = 3
 /** 톱: 레일 4칸을 2.5초에 왕복 */
 export const SAW_PERIOD = 150
 const SAW_R = 10 * SUB
@@ -89,7 +91,7 @@ export const WIND_H = 200
 export const WIND_VX_MAX = 2200
 export const WIND_UP = 400
 export const WIND_UP_MAX = 2400
-export const WIND_DOWN = 160
+export const WIND_DOWN = 400 // v12: 밑에서 반 칸도 못 뛴다(위로 미는 힘과 같다, v11까지 160)
 /** 여닫이 문: 3초 주기, 처음 1.7초 닫힘 */
 export const DOOR_PERIOD = 180
 export const DOOR_SHUT = 100
@@ -205,6 +207,8 @@ export type World = {
   wrecks: Spot[]
   /** 움직이는·회전 발판(v10): 윗면만 단단하고 올라탄 몸을 함께 옮긴다 */
   movers: Mover[]
+  /** 무너지는 발판·블록(v12): 사물 id → 앞으로 몇 번 더 밟히면 무너지나 */
+  hp: Record<number, number>
 }
 
 /** 움직이는 발판 하나. key: 몸이 올라탄 발판 번호(회전 발판은 굴대 하나에 넷), w: 폭(sub) */
@@ -275,7 +279,7 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
   for (let i = 0; i < kind.length; i++) kind[i] = map.tiles[i] === T_ROCK ? K_ROCK : map.tiles[i] === T_WATER ? K_WATER : K_EMPTY
   const w: World = {
     map, kind, owner, spikes: [], saws: [], cannons: [], balls: [], flips: [], flames: [], spins: [], holes: [], fans: [],
-    doors: [], portals: [], launchers: [], triggers: [], wrecks: [], movers: [],
+    doors: [], portals: [], launchers: [], triggers: [], wrecks: [], movers: [], hp: {},
   }
   const spot = (p: Placed, dir = p.rot, len = 0): Spot => ({ id: p.id, x: p.x, y: p.y, by: p.by, dir, len })
   for (const p of placed) {
@@ -285,7 +289,7 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
       // 컨베이어(v9): 0 가로 →, 1 세로(윗면 →), 2 가로 ←, 3 세로(윗면 ←)
       case 'belt': k = p.rot % 4 < 2 ? K_BELT_R : K_BELT_L; break
       case 'glue': k = K_GLUE; break
-      case 'crumble': k = K_CRUMBLE; break
+      case 'crumble': k = K_CRUMBLE; w.hp[p.id] = Math.max(1, CRUMBLE_HITS - (p.hits ?? 0)); break
       case 'spring': k = K_SPRING + (p.rot % 4); break
       case 'door': k = K_DOOR; w.doors.push(spot(p)); break
       case 'trigger': k = K_TRIG; w.triggers.push(spot(p)); break
@@ -304,7 +308,7 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
         continue
       }
       case 'bomb': case 'tnt': case 'megabomb': continue
-      case 'brick': k = K_CRUMBLE; break
+      case 'brick': k = K_CRUMBLE; w.hp[p.id] = Math.max(1, CRUMBLE_HITS - (p.hits ?? 0)); break
       case 'mover':
         w.movers.push({ id: p.id, key: p.id * 4, kind: 'line', x: p.x, y: p.y, dir: p.rot % 4, k: 0, w: 3 * C, by: p.by })
         continue
@@ -419,7 +423,7 @@ function simBullet(w: World, c: Cannon) {
         if (!inLauncher(l, x, y)) { if (l.id === skip) skip = -1; continue }
         if (l.id === skip) continue
         holdIn = l
-        hold = LAUNCH_HOLD
+        hold = 1 // 탄은 캐논 안에서 기다리지 않는다(v12, 사람만 LAUNCH_HOLD)
         c.caps.push([l.id, k, BULLET_LIFE])
         break
       }
@@ -431,6 +435,8 @@ function simBullet(w: World, c: Cannon) {
       const kd = w.kind[i2]
       if (w.owner[i2] === c.id || kd === K_LAUNCH) continue
       if (kd === K_ROCK || (kd >= K_SOLID && !isGate(kd))) dead = true
+      // 한쪽 문은 탄도 정한 쪽으로 갈 때만 지나간다(v12)
+      else if (kd === K_GATE_R ? vx <= 0 : kd === K_GATE_L ? vx >= 0 : kd === K_GATE_D ? vy <= 0 : kd === K_GATE_U ? vy >= 0 : false) dead = true
     }
     if (dead) break
     out.push(holdIn ? HIDDEN : x, holdIn ? HIDDEN : y)
@@ -482,6 +488,12 @@ export type Body = {
   t: number
   /** 무너지는 발판 id → 밟은 걸음 */
   crumble: Record<number, number>
+  /** 무너지는 발판이 밟힌 걸음(v12): 사물 id → 걸음 목록(오름차순, 남이 밟은 것도 든다). hp번째 걸음이 crumble[id]가 된다 */
+  hitAt: Record<number, number[]>
+  /** 내가 밟은 것만: [id, 걸음, id, 걸음, …] (위치 메시지로 남에게 알린다) */
+  mine: number[]
+  /** 지난 걸음에 딛고 있던 무너지는 발판 id(새로 디딘 것만 밟은 수로 센다) */
+  on: number[]
   /** 숨은 가시 id → 밟은 걸음 */
   trig: Record<number, number>
   /** 캐논 안(id, 들어간 걸음) */
@@ -500,7 +512,7 @@ export type Body = {
 export function spawn(map: MapDef): Body {
   return {
     x: map.start.x * C + C / 2, y: (map.start.y + 1) * C, vx: 0, vy: 0, ground: true, coyote: 0, buf: 0, prevJ: false,
-    touch: 0, slide: false, lock: 0, boost: false, crouch: false, surf: K_ROCK, t: 0, crumble: {}, trig: {}, inside: null, armed: true,
+    touch: 0, slide: false, lock: 0, boost: false, crouch: false, surf: K_ROCK, t: 0, crumble: {}, hitAt: {}, mine: [], on: [], trig: {}, inside: null, armed: true,
     end: null, face: 1,
   }
 }
@@ -698,6 +710,21 @@ export function trigUp(b: Body, id: number, t: number): boolean {
 }
 
 const fx = (b: Body, e: Fx) => { if (b.ev) b.ev.push(e) }
+
+/**
+ * 무너지는 발판이 걸음 at에 한 번 밟혔다(v12). 밟힌 걸음을 차례대로 끼워 넣고, hp번째 걸음이 무너지기 시작하는 걸음(crumble[id])이 된다.
+ * 돌려주는 값: 무너지기 시작하는 걸음(아직이면 -1)
+ */
+export function addTouch(w: World, b: Body, id: number, at: number): number {
+  const arr = (b.hitAt[id] ??= [])
+  let i = arr.length
+  while (i > 0 && arr[i - 1] > at) i--
+  arr.splice(i, 0, at)
+  const hp = w.hp[id] ?? 1
+  if (arr.length < hp) return -1
+  b.crumble[id] = arr[hp - 1]
+  return arr[hp - 1]
+}
 const die = (b: Body, how: How, by: number | null) => { b.end = { kind: 'dead', t: b.t, by, how } }
 
 /** 한 걸음. b를 바꾼다 */
@@ -842,6 +869,7 @@ export function step(w: World, b: Body, bits: number): void {
   const l = floorDiv(b.x - HW, C)
   const r = floorDiv(b.x + HW - 1, C)
   const ny = b.y + b.vy
+  const onNow: number[] = []
   if (b.vy > 0) {
     const r0 = floorDiv(b.y - 1, C) + 1
     const r1 = floorDiv(ny - 1, C)
@@ -871,7 +899,14 @@ export function step(w: World, b: Body, bits: number): void {
         const i = land * COLS + cx
         const k = kindAt(w, b, cx, land)
         const id = w.owner[i]
-        if (k === K_CRUMBLE && !(b.crumble[id] <= b.t)) { b.crumble[id] = b.t; fx(b, { k: 'crumble', id, x: cx, y: land }) }
+        if (k === K_CRUMBLE && !onNow.includes(id)) {
+          onNow.push(id)
+          // 새로 디딘 것만 한 번으로 센다(v12). 이미 무너지기 시작했으면 세지 않는다
+          if (!b.on.includes(id) && !(b.crumble[id] <= b.t)) {
+            b.mine.push(id, b.t)
+            if (addTouch(w, b, id, b.t) === b.t) fx(b, { k: 'crumble', id, x: cx, y: land })
+          }
+        }
         if (k === K_TRIG && trigFace(w, id) === 0) {
           const at = b.trig[id]
           if (at === undefined || b.t >= at + TRIG_DELAY + TRIG_UP) { b.trig[id] = b.t; fx(b, { k: 'trig', id, x: cx, y: land }) }
@@ -893,6 +928,7 @@ export function step(w: World, b: Body, bits: number): void {
       if (hitK === K_SPRING + 2) fx(b, { k: 'spring', x: b.x, y: b.y - bh, d: 2 })
     }
   }
+  b.on = onNow
   rideMovers(w, b, y0, wasGround, fallV)
   if (b.ground) b.coyote = COYOTE
   else if (wasGround && b.vy >= 0) b.coyote = COYOTE - 1
@@ -1142,11 +1178,12 @@ export function replay(w: World, rle: readonly number[]): RunResult {
  * 모든 좌석의 입력 기록을 한 걸음씩 함께 돌린다(v6). 무너지는 발판은 함께 쓰는 기록이라 누가 밟아도 모두에게 무너진다.
  * 같은 걸음에 몸을 돌리는 순서는 결과에 영향이 없다(밟은 뒤 CRUMBLE_DELAY가 지나야 사라진다). null = 달리지 않은 좌석
  */
-export function replayAll(w: World, rles: readonly (readonly number[] | null)[], crumble: Record<number, number> = {}): (RunResult | null)[] {
+export function replayAll(w: World, rles: readonly (readonly number[] | null)[], crumble: Record<number, number> = {}, hitAt: Record<number, number[]> = {}): (RunResult | null)[] {
   const runs = rles.map((rle) => {
     if (!rle) return null
     const b = spawn(w.map)
     b.crumble = crumble
+    b.hitAt = hitAt
     return { b, rle, i: 0, left: rle.length > 0 ? rle[1] : 0 }
   })
   for (let alive = true; alive;) {
@@ -1165,20 +1202,31 @@ export function replayAll(w: World, rles: readonly (readonly number[] | null)[],
   return runs.map((r) => (r && r.b.end ? { end: r.b.end.kind, t: r.b.end.t, by: r.b.end.by } : null))
 }
 
-/** 이번 달리기에서 밟혀 부서진 무너지는 발판·블록 id(v9: 판 끝까지 사라진다) */
-export function brokenIds(w: World, rles: readonly (readonly number[] | null)[]): Set<number> {
-  const crumble: Record<number, number> = {}
-  replayAll(w, rles, crumble)
-  return new Set(Object.keys(crumble).map(Number))
+/**
+ * 이번 달리기에서 무너지는 발판·블록이 닳은 결과(v12). broken: 다 밟혀 부서진 id(v9: 판 끝까지 사라진다),
+ * hits: 아직 버티는 것의 이번 라운드에 밟힌 수(다음 라운드로 넘긴다)
+ */
+export function crumbleWear(w: World, rles: readonly (readonly number[] | null)[]): { broken: Set<number>; hits: Map<number, number> } {
+  const touch: Record<number, number[]> = {}
+  replayAll(w, rles, {}, touch)
+  const broken = new Set<number>()
+  const hits = new Map<number, number>()
+  for (const key of Object.keys(touch)) {
+    const id = Number(key)
+    const n = touch[id].length
+    if (n >= (w.hp[id] ?? 1)) broken.add(id)
+    else if (n > 0) hits.set(id, n)
+  }
+  return { broken, hits }
 }
 
 /**
  * 달리는 중인 내 몸을 입력 기록으로 처음부터 다시 돌린다(v6): 다른 사람이 밟은 무너지는 발판 소식이 늦게 와서
- * 이미 사라졌어야 할 때. known: 다른 사람이 밟은 걸음(발판 id → 걸음)
+ * 이미 사라졌어야 할 때. known: 다른 사람들이 밟은 걸음(발판 id → 걸음 목록, v12)
  */
-export function resimulate(w: World, rle: readonly number[], known: Readonly<Record<number, number>>): Body {
+export function resimulate(w: World, rle: readonly number[], known: Readonly<Record<number, readonly number[]>>): Body {
   const b = spawn(w.map)
-  b.crumble = { ...known }
+  for (const key of Object.keys(known)) for (const at of known[Number(key)]) addTouch(w, b, Number(key), at)
   let i = 0
   let left = rle.length > 0 ? rle[1] : 0
   while (!b.end && i < rle.length) {
