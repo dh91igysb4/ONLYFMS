@@ -40,6 +40,8 @@ const HOW_TEXT: Record<How, string> = {
   goal: '골인했습니다!', time: '시간이 다 됐습니다', quit: '기권했습니다', water: '물에 빠졌습니다', fall: '떨어졌습니다',
   spike: '가시에 찔렸습니다', saw: '톱날에 맞았습니다', bullet: '대포알에 맞았습니다', ball: '가시 공에 찔렸습니다', flip: '뒤집개 가시에 찔렸습니다',
   flame: '불에 탔습니다', spin: '회전 톱에 맞았습니다', hole: '소용돌이에 빨려 들어갔습니다', door: '문에 끼었습니다', trig: '숨은 가시에 찔렸습니다', wreck: '쇠공에 맞았습니다',
+  arrow: '화살에 맞았습니다', stone: '돌에 맞았습니다', prop: '프로펠러에 닿았습니다', bite: '꽃에 물렸습니다', bee: '벌에 쏘였습니다',
+  crush: '판자에 끼었습니다', icicle: '고드름에 맞았습니다', cart: '광차에 치였습니다',
 }
 const PHASE_NAME: Record<MatchState['phase'], string> = { pick: '고르기', place: '배치', run: '달리기', score: '점수', over: '끝' }
 

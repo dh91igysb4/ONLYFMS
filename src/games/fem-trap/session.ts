@@ -10,7 +10,7 @@ export type Pos =
 export type Msg =
   | { k: 'ev'; e: MatchEvent }
   | { k: 'snap'; s: MatchState }
-  | { k: 'req'; r: { t: 'pick'; slot: number } | { t: 'place'; x: number; y: number; rot: number } | { t: 'run'; input: number[] } }
+  | { k: 'req'; r: { t: 'pick'; slot: number } | { t: 'place'; x: number; y: number; rot: number } | { t: 'run'; input: number[] } | { t: 'cap'; pct: number } }
   | { k: 'hb'; seq: number; /** 상태 지문(stateHash): 같은 번호인데 다르면 갈라진 것 */ h?: number; /** 게임 코드 버전(logic.version): 다르면 새로고침 안내 */ v?: number }
   | { k: 'pos'; p: Pos }
 
@@ -118,6 +118,7 @@ export class Session {
     if (r.t === 'pick') this.emit({ t: 'pick', seat, slot: r.slot })
     else if (r.t === 'place') this.emit({ t: 'place', seat, x: r.x, y: r.y, rot: r.rot })
     else if (r.t === 'run') this.emit({ t: 'run', seat, input: r.input })
+    else if (r.t === 'cap') this.emit({ t: 'cap', seat, pct: r.pct })
   }
 
   private request(r: Extract<Msg, { k: 'req' }>['r']) {
@@ -125,6 +126,8 @@ export class Session {
     else this.send({ k: 'req', r }, true)
   }
   pick(slot: number) { this.request({ t: 'pick', slot }) }
+  /** 내 핸디캡(%, v13) */
+  setCap(pct: number) { this.request({ t: 'cap', pct }) }
   place(x: number, y: number, rot: number) { this.request({ t: 'place', x, y, rot }) }
   submitRun(input: number[]) {
     this.myRun = { round: this.state.round, input: [...input], at: this.now() }

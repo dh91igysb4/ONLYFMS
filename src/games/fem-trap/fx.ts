@@ -2,11 +2,13 @@
 // 좌표는 월드 u(1u = 그림 1픽셀), 시간은 벽시계 ms. 물리가 몸에 쌓아 둔 사건(Fx)과 다른 사람의 자세 변화로 만든다.
 // 무작위는 Math.random(보기 전용이라 화면마다 달라도 된다). 캔버스 내부 색은 CLAUDE.md 색 예외.
 import { COLS } from './maps.ts'
-import { CRUMBLE_DELAY, H, HW, type Body, type Fx as Ev, type How } from './physics.ts'
+import { CORPSE_HOW, CRUMBLE_DELAY, H, HW, type Body, type Fx as Ev, type How } from './physics.ts'
 import { placedCells, type Placed } from './items.ts'
 
 /** 위치 메시지로 보내는 끝난 까닭 번호 */
-export const HOW_CODE: readonly How[] = ['goal', 'time', 'quit', 'water', 'fall', 'spike', 'saw', 'bullet', 'ball', 'flip', 'flame', 'spin', 'hole', 'door', 'trig', 'wreck']
+export const HOW_CODE: readonly How[] = ['goal', 'time', 'quit', 'water', 'fall', 'spike', 'saw', 'bullet', 'ball', 'flip', 'flame', 'spin', 'hole', 'door', 'trig', 'wreck', 'arrow', 'stone', 'prop', 'bite', 'bee', 'crush', 'icicle', 'cart']
+/** 시체가 남는 죽음(v13): 연출은 그 자리에 뒤집힌 채 남고, 시체 자리는 물리가 옮긴다 */
+export const CORPSE_FATES = CORPSE_HOW
 
 type Kind = 'dot' | 'star' | 'ring' | 'puff'
 type P = { k: Kind; x: number; y: number; vx: number; vy: number; g: number; drag: number; age: number; life: number; c: string; s: number }
@@ -196,7 +198,9 @@ export class Effects {
 
   /** 죽음·골인·기권 연출 시작(좌석마다 한 번) */
   fate(seat: number, how: How, x: number, y: number, face: 1 | -1, now: number, h = H) {
-    if (this.fates.has(seat)) return
+    const was = this.fates.get(seat)
+    // 시체는 밀려 움직인다(v13): 자리만 따라가고, 골에 닿으면(사후 골인) 골인 연출로 바꾼다
+    if (was && !(how === 'goal' && was.how !== 'goal')) { if (CORPSE_FATES.has(was.how)) { was.x = x; was.y = y } return }
     this.fates.set(seat, { how, at: now, x, y, face })
     const px = x / 256
     const py = y / 256
@@ -207,6 +211,7 @@ export class Effects {
         this.burst(px, mid, 10, STAR, 1.4, { k: 'star', life: 500 })
         break
       case 'spike': case 'saw': case 'ball': case 'flip': case 'spin': case 'wreck': case 'trig': case 'door':
+      case 'arrow': case 'stone': case 'prop': case 'bite': case 'bee': case 'crush': case 'icicle': case 'cart':
         this.burst(px, mid, 12, STAR, 2.2, { k: 'star', life: 420 })
         this.burst(px, mid, 8, ['#f27d5e', '#f59a7f', '#fff3c4'], 1.4, { life: 380 })
         break
@@ -322,13 +327,11 @@ export function fatePose(f: Fate, ms: number): FatePose {
       const hop = Math.abs(Math.sin(Math.min(s, 0.9) * Math.PI * 2.2)) * 10 * Math.max(0, 1 - s / 0.9)
       return { ...base, dy: -hop }
     }
-    case 'spike': case 'saw': case 'ball': case 'flip': case 'spin': case 'wreck': case 'trig': case 'bullet': {
-      // 뒤집혀 튀어 올랐다가 떨어진다
-      const vy = -220
-      const g = 700
-      return { ...base, upside: true, dx: -f.face * 40 * s, dy: vy * s + 0.5 * g * s * s, alpha: s > 1.6 ? Math.max(0, 1 - (s - 1.6) / 0.4) : 1, hide: s > 2 }
-    }
-    case 'door':
+    case 'spike': case 'saw': case 'ball': case 'flip': case 'spin': case 'wreck': case 'trig': case 'bullet':
+    case 'arrow': case 'stone': case 'prop': case 'bite': case 'bee': case 'icicle': case 'cart':
+      // 시체(v13): 뒤집힌 채 그 자리에 남는다(튀어 오르고 밀리는 것은 물리가 옮긴다)
+      return { ...base, upside: true }
+    case 'door': case 'crush':
       return { ...base, sx: 1.45, sy: 0.22, alpha: s > 1 ? Math.max(0, 1 - (s - 1) / 0.5) : 1, hide: s > 1.5 }
     case 'flame':
       return { ...base, char: true, dy: 0, alpha: s < 0.7 ? 1 : 0, hide: s >= 0.7 }

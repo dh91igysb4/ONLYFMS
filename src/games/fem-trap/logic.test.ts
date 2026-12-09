@@ -48,25 +48,25 @@ test('보고 형식: 길이·정수·상한·두 번째 보고 거절', () => {
   expect(logic.result(ok.state)).toEqual({ over: false })
 })
 
-test('과반이 같은 표로 순위: ticks = 목표 + 40 − 총점', () => {
+test('과반이 같은 표로 순위: ticks = 목표 + 60 − 총점(v13)', () => {
   const st = reportAll(init(3), [rep([50, 10, 10]), rep([50, 10, 10]), rep([0, 99, 0])])
-  expect(logic.result(st)).toEqual({ over: true, ticks: [40, 80, 80] })
+  expect(logic.result(st)).toEqual({ over: true, ticks: [60, 100, 100] })
 })
 
 test('과반이 없으면 무효, 2명이면 둘이 같아야 한다', () => {
   expect(logic.result(reportAll(init(3), [rep([1, 0, 0]), rep([0, 1, 0]), rep([0, 0, 1])]))).toEqual({ over: true, void: true })
   expect(logic.result(reportAll(init(2), [rep([50, 0]), rep([0, 50])]))).toEqual({ over: true, void: true })
-  expect(logic.result(reportAll(init(2), [rep([50, 0]), rep([50, 0])]))).toEqual({ over: true, ticks: [40, 90] })
+  expect(logic.result(reportAll(init(2), [rep([50, 0]), rep([50, 0])]))).toEqual({ over: true, ticks: [60, 110] })
   // 라운드 수가 다르면 다른 표
   expect(logic.result(reportAll(init(2), [rep([50, 0], 5), rep([50, 0], 6)]))).toEqual({ over: true, void: true })
 })
 
 test('기권표(마감까지 안 보냄)는 빼고 센다, 표가 0개면 무효', () => {
   const none = logic.reportTimeout(init(3), 0)
-  expect(logic.result(reportAll(init(3), [none, rep([0, 50, 20]), none]))).toEqual({ over: true, ticks: [90, 40, 70] })
+  expect(logic.result(reportAll(init(3), [none, rep([0, 50, 20]), none]))).toEqual({ over: true, ticks: [110, 60, 90] })
   expect(logic.result(reportAll(init(3), [none, none, none]))).toEqual({ over: true, void: true })
   // 4명 중 2표 같고 1표 다름: 3표의 과반(2)
-  expect(logic.result(reportAll(init(4), [rep([1, 0, 0, 0]), rep([1, 0, 0, 0]), rep([0, 0, 0, 9]), none]))).toMatchObject({ over: true, ticks: [89, 90, 90, 90] })
+  expect(logic.result(reportAll(init(4), [rep([1, 0, 0, 0]), rep([1, 0, 0, 0]), rep([0, 0, 0, 9]), none]))).toMatchObject({ over: true, ticks: [109, 110, 110, 110] })
 })
 
 test('manifest: 멀티 5명, 공개(2026-12-10), 혼자 연습', () => {

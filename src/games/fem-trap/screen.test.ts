@@ -9,9 +9,9 @@ import type { Px } from './art.ts'
 import { Effects, HOW_CODE, fatePose } from './fx.ts'
 import { keyAction } from './Game.tsx'
 import { getMap } from './maps.ts'
-import { H, HC, spawn, type How } from './physics.ts'
+import { CORPSE_HOW, H, HC, spawn, type How } from './physics.ts'
 
-const ALL_HOW: How[] = ['goal', 'time', 'quit', 'water', 'fall', 'spike', 'saw', 'bullet', 'ball', 'flip', 'flame', 'spin', 'hole', 'door', 'trig', 'wreck']
+const ALL_HOW: How[] = ['goal', 'time', 'quit', 'water', 'fall', 'spike', 'saw', 'bullet', 'ball', 'flip', 'flame', 'spin', 'hole', 'door', 'trig', 'wreck', 'arrow', 'stone', 'prop', 'bite', 'bee', 'crush', 'icicle', 'cart']
 
 describe('캐릭터 2배 해상도', () => {
   const src = playerSprites(DEFAULT_OUTFIT, 'none')['player-idle-side'] as Px
@@ -111,12 +111,12 @@ describe('효과', () => {
   test('끝난 까닭 번호는 모든 까닭을 한 번씩 담는다', () => {
     expect([...HOW_CODE].sort()).toEqual([...ALL_HOW].sort())
   })
-  test('죽음 연출은 끝나면 몸을 감춘다(골인은 남는다)', () => {
+  test('죽음 연출은 끝나면 몸을 감춘다(골인·시체는 남는다)', () => {
     for (const how of ALL_HOW) {
       const early = fatePose({ how, at: 0, x: 0, y: 0, face: 1 }, 30)
       expect(Number.isFinite(early.dx + early.dy + early.sx + early.sy + early.alpha)).toBe(true)
       const late = fatePose({ how, at: 0, x: 0, y: 0, face: 1 }, 5000)
-      if (how === 'goal') expect(late.hide).toBe(false)
+      if (how === 'goal' || CORPSE_HOW.has(how)) expect(late.hide).toBe(false)
       else expect(late.hide).toBe(true)
     }
   })

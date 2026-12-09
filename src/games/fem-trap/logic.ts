@@ -7,10 +7,10 @@ export const MAP_CHOICES = ['quarry', 'canal', 'mine', 'valley', 'bridge'] as co
 export const GOAL_CHOICES = [30, 50, 70] as const
 export const DEFAULT_GOAL = 50
 export const MAX_ROUNDS = 20
-/** 한 라운드 최대 점수(골인 10 + 첫 골인 3 + 혼자 5 + 함정 6). match.ts ROUND_MAX와 같다 */
-export const ROUND_MAX = 24
+/** 한 라운드 최대 점수(골인 10 + 첫 골인 2 + 혼자 6 + 함정 6 + 역전 8 + 금화 18, v13). match.ts ROUND_MAX와 같다 */
+export const ROUND_MAX = 50
 /** ticks = (목표 + TICK_PAD) − 총점. 늘 양수(총점 < 목표 + 라운드 최대) */
-export const TICK_PAD = 40
+export const TICK_PAD = 60
 
 export type TrapReport = { scores: number[]; rounds: number }
 export type TrapState = { map: string; goal: number; seed: number; reports: (TrapReport | 'none' | null)[] }
@@ -19,7 +19,7 @@ export type TrapView = { map: string; goal: number; seed: number; seats: number 
 const sameReport = (a: TrapReport, b: TrapReport) => a.rounds === b.rounds && a.scores.length === b.scores.length && a.scores.every((v, i) => v === b.scores[i])
 
 export const logic: MultiLogic<TrapState, TrapView> = {
-  version: 12,
+  version: 13,
   init(rng, options, seats) {
     const chosen = (MAP_CHOICES as readonly string[]).includes(options.map) ? options.map : null
     const map = chosen ?? MAP_CHOICES[Math.min(MAP_CHOICES.length - 1, Math.floor(rng() * MAP_CHOICES.length))]

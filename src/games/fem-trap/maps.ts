@@ -25,6 +25,12 @@ export type MapDef = {
   noPlace: Uint8Array
   /** 처음부터 놓인 1칸 무너지는 블록 칸(v9, 판이 시작될 때 놓인 사물 'brick'이 된다) */
   bricks: [number, number][]
+  /** 맵 장치(v13): 고드름이 떨어지는 칸, 어둠(내 둘레만 보인다), 낮은 중력 구역(칸 사각형), 광차가 지나는 줄(바닥 줄)과 간격, 라운드마다 바뀌는 출발 칸 */
+  icicles?: [number, number][]
+  dark?: boolean
+  low?: [number, number, number, number]
+  cart?: { row: number; every: number }
+  starts?: { x: number; y: number }[]
 }
 
 function build(id: string, name: string, rows: string[], start: { x: number; y: number }, goal: { x: number; y: number }): MapDef {
