@@ -12,7 +12,7 @@ import { DEFAULT_GOAL, MAP_CHOICES, logic } from './logic.ts'
 import { CELL_U, MAP_NAMES, getMap } from './maps.ts'
 import { BOMB_RADIUS, ITEMS, checkPlace, isBomb, itemCells, type ItemId, type Placed } from './items.ts'
 import {
-  CRUMBLE_DELAY, InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, RUN_TICKS, buildWorld, heightOf, resimulate, spawn, step,
+  CRUMBLE_DELAY, InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, RUN_TICKS, addTouch, buildWorld, heightOf, resimulate, spawn, step,
   type Body, type How, type World,
 } from './physics.ts'
 import { RUN_DELAY_MS, finalReport, initMatch, ranks, roundTotal, type MatchState } from './match.ts'
@@ -173,17 +173,15 @@ function ItemIcon({ item, size = 56 }: { item: ItemId; size?: number }) {
 }
 
 type Keys = { l: boolean; r: boolean; j: boolean; d: boolean; s: boolean }
-/** 위치 메시지에 붙이는 무너지는 발판 밟은 걸음(v6) */
+/** 위치 메시지에 붙이는 내가 무너지는 발판을 밟은 걸음(v12: [id, 걸음, …], 뒤에서 64번) */
 function crumbleMsg(b: Body): { c?: number[] } {
-  const c: number[] = []
-  for (const k of Object.keys(b.crumble)) c.push(Number(k), b.crumble[Number(k)])
-  return c.length > 0 ? { c } : {}
+  return b.mine.length > 0 ? { c: b.mine.slice(-128) } : {}
 }
 
 type RunLocal = {
   key: string; world: World; body: Body; rec: InputRecorder; sent: boolean; lastPos: number; endAt: number; ash: boolean
-  /** 다른 사람이 밟은 무너지는 발판(발판 id → 걸음) */
-  ext: Record<number, number>
+  /** 다른 사람들이 무너지는 발판을 밟은 걸음(좌석 → `id:걸음` 모음, v12) */
+  ext: Map<number, Set<string>>
 }
 type Ghost = { cx: number; cy: number; rot: number; set: boolean }
 /** 다른 사람 캐릭터의 보이는 자리(받은 위치로 부드럽게 따라간다) */
@@ -337,7 +335,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
         if (!run || run.key !== key) {
           const body = spawn(m)
           body.ev = []
-          run = { key, world: buildWorld(m, s.placed), body, rec: new InputRecorder(), sent: false, lastPos: 0, endAt: 0, ash: false, ext: {} }
+          run = { key, world: buildWorld(m, s.placed), body, rec: new InputRecorder(), sent: false, lastPos: 0, endAt: 0, ash: false, ext: new Map() }
           runRef.current = run
           fx.reset()
           quitRef.current = false
@@ -358,19 +356,26 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
         let resim = false
         session.peers.forEach((p, seat) => {
           if (seat === me || !p || p.m !== 'run' || p.r !== s.round || !Array.isArray(p.c)) return
+          let seen = run!.ext.get(seat)
+          if (!seen) run!.ext.set(seat, (seen = new Set()))
           for (let i = 0; i + 1 < Math.min(p.c.length, 128); i += 2) {
             const id = p.c[i]
             const at = p.c[i + 1]
-            if (!Number.isInteger(id) || !Number.isInteger(at) || at < 0) continue
-            if (run!.ext[id] !== undefined && run!.ext[id] <= at) continue
-            run!.ext[id] = at
-            if (body.crumble[id] !== undefined && body.crumble[id] <= at) continue
-            if (!run!.sent && !body.end && at + CRUMBLE_DELAY <= body.t) resim = true
-            else body.crumble[id] = at
+            if (!Number.isInteger(id) || !Number.isInteger(at) || at < 0 || run!.world.hp[id] === undefined) continue
+            const key = `${id}:${at}`
+            if (seen.has(key)) continue
+            seen.add(key)
+            const was = body.crumble[id]
+            if (was !== undefined && was <= at) continue
+            // 이 걸음으로 무너지는 때가 정해지거나 앞당겨졌고, 그때가 이미 지났으면 다시 돌린다
+            const trig = addTouch(run!.world, body, id, at)
+            if (trig >= 0 && trig !== was && trig + CRUMBLE_DELAY <= body.t && !run!.sent && !body.end) resim = true
           }
         })
         if (resim) {
-          const nb = resimulate(run.world, run.rec.rle, run.ext)
+          const known: Record<number, number[]> = {}
+          run.ext.forEach((seen) => seen.forEach((key) => { const [id, at] = key.split(':').map(Number); (known[id] ??= []).push(at) }))
+          const nb = resimulate(run.world, run.rec.rle, known)
           nb.ev = []
           Object.assign(body, nb)
         }

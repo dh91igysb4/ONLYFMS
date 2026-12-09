@@ -8,7 +8,7 @@ const ACTIONS = [KEY_R, KEY_R | KEY_J, 0, KEY_J, KEY_L, KEY_L | KEY_J]
 type Node = { b: Body; path: number[]; f: number }
 
 function clone(b: Body): Body {
-  return { ...b, crumble: { ...b.crumble }, trig: { ...b.trig }, inside: b.inside ? { ...b.inside } : null, end: b.end ? { ...b.end } : null, ev: undefined }
+  return { ...b, crumble: { ...b.crumble }, hitAt: Object.fromEntries(Object.entries(b.hitAt).map(([k, v]) => [k, [...v]])), mine: [...b.mine], on: [...b.on], trig: { ...b.trig }, inside: b.inside ? { ...b.inside } : null, end: b.end ? { ...b.end } : null, ev: undefined }
 }
 
 const keyOf = (b: Body) =>

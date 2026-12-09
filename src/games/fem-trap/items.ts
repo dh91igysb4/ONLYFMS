@@ -73,7 +73,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 }
 
 /** 놓인 사물. x·y: 기준 칸, rot: 돌림(0..rots-1), by: 놓은 좌석, dir: 가시가 향하는 쪽(0 위·1 오른쪽·2 아래·3 왼쪽) */
-export type Placed = { id: number; item: ItemId; x: number; y: number; rot: number; by: number; dir?: number }
+export type Placed = { id: number; item: ItemId; x: number; y: number; rot: number; by: number; dir?: number; /** 무너지는 발판·블록이 지난 라운드까지 밟힌 수(v12) */ hits?: number }
 
 /** 돌림을 적용한 칸. 돌림 r = 시계 방향 90° × r (2칸 이상인 사물은 0..3 칸 안에서 다시 맞춘다).
  * v9: 계단도 그대로 돌린다(1 = 왼쪽으로 오르는 계단, 2·3 = 뒤집힌 계단) */

@@ -194,6 +194,8 @@ export type ItemOpts = {
   dir?: number
   ghost?: 'ok' | 'bad'
   id?: number
+  /** 무너지는 발판이 지난 라운드까지 밟힌 수 */
+  hits?: number
   body?: Body | null
   world?: World | null
   /** 순간이동 문 짝 번호(-1 짝 없음) */
@@ -294,7 +296,9 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       const at = body?.crumble[id]
       const el = at === undefined ? -1 : t - at
       const gone = el >= CRUMBLE_DELAY
-      const stage = el < 0 ? 0 : gone ? 3 : 1 + Math.min(2, Math.floor((el * 3) / CRUMBLE_DELAY))
+      // 밟힌 만큼 금이 간다(v12): 지난 라운드까지(hits) + 이번 달리기에서 지금까지
+      const worn = (o.hits ?? 0) + (body?.hitAt[id]?.filter((v) => v <= t).length ?? 0)
+      const stage = el < 0 ? Math.min(2, worn) : 3
       const shake = el >= 0 && !gone ? ((t >> 1) % 2 === 0 ? 1 : -1) * (el > CRUMBLE_DELAY / 2 ? 1 : el % 4 < 2 ? 1 : 0) : 0
       if (gone) g.globalAlpha *= 0.18
       for (const [dx, dy] of cells) blit(g, ART.crumble[(x + dx + y + dy) % 3][stage], px + dx * U + shake, py + dy * U + (stage === 3 && !gone ? 1 : 0))
@@ -660,6 +664,7 @@ export function drawPlaced(g: CanvasRenderingContext2D, placed: readonly Placed[
     for (const p of placed) {
       if ((pass === 1) !== late(p.item)) continue
       drawItem(g, p.item, p.x, p.y, p.rot, {
+        hits: p.hits,
         t, owner: p.by, dir: p.dir, id: p.id, body, world: w,
         pair: p.item === 'portal' ? pairOf(p.id) : undefined,
         springMs: p.item === 'spring' && springMs ? springMs(p.x, p.y) : undefined,
