@@ -4,7 +4,7 @@ import { ITEM_IDS, isBomb } from './items.ts'
 import { getMap } from './maps.ts'
 import { buildWorld, KEY_R } from './physics.ts'
 import {
-  MAX_ROUNDS, PICK_MS, apply, finalReport, genBox, initMatch, phaseDone, ranks, scoreRound,
+  DRY_ROUNDS, MAX_ROUNDS, PICK_MS, apply, dryStreak, finalReport, genBox, initMatch, phaseDone, ranks, scoreRound,
   type MatchEvent, type MatchState, type NewEvent,
 } from './match.ts'
 
@@ -28,6 +28,30 @@ describe('상자', () => {
     expect(mk(4).box.length).toBe(7)
     expect(mk(5).box.length).toBe(8)
     expect(mk(1, { practice: true }).box.length).toBe(4)
+  })
+  test('폭탄 보장: 폭탄류가 꼭 하나, 자리는 씨앗에 따라 다르다', () => {
+    const slots = new Set<number>()
+    for (let r = 1; r < 200; r++) {
+      const box = genBox(99, r, 6, true)
+      expect(box.length).toBe(6)
+      expect(box.filter(isBomb).length).toBe(1)
+      slots.add(box.findIndex(isBomb))
+    }
+    expect(slots.size).toBe(6)
+  })
+  test(`${DRY_ROUNDS}라운드 연달아 아무도 골인하지 못하면 다음 상자에 폭탄류가 나온다`, () => {
+    const dead = scoreRound([{ end: 'dead', t: 9, by: null }, { end: 'dead', t: 9, by: null }, null], 3)
+    const goal = scoreRound([{ end: 'goal', t: 9, by: null }, { end: 'dead', t: 9, by: null }, null], 3)
+    expect(dryStreak([dead, dead, dead])).toBe(3)
+    expect(dryStreak([dead, goal, dead, dead])).toBe(2)
+    expect(dryStreak([])).toBe(0)
+    // 폭탄이 저절로는 안 나오는 씨앗·라운드를 골라 차이를 본다
+    let seed = 1
+    while (genBox(seed, 4, 6).some(isBomb)) seed++
+    const base = { ...mk(3), seed, round: 3, phase: 'score' as const, seq: 0 }
+    const next = (history: typeof base.history) => apply({ ...base, history }, { t: 'next', seq: 1, at: 0 }).state
+    expect(next([dead, dead, dead]).box.filter((b) => isBomb(b.item)).length).toBe(1)
+    expect(next([goal, dead, dead]).box.some((b) => isBomb(b.item))).toBe(false)
   })
   test('새 사물도 상자에서 나온다', () => {
     const seen = new Set<string>()
