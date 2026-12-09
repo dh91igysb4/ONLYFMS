@@ -162,7 +162,7 @@ export class Effects {
       const id = Number(key)
       const el = t - b.crumble[id]
       const p = placed.find((q) => q.id === id)
-      if (!p) continue
+      if (!p || el < 0) continue
       const cells = placedCells(p)
       if (el < CRUMBLE_DELAY) {
         if (Math.random() < 0.35) {

@@ -33,7 +33,7 @@ export type ItemDef = {
 export const ITEMS: Record<ItemId, ItemDef> = {
   crate: { name: '나무 상자', rots: 1, weight: 9, trap: false, cells: [[0, 0]] },
   plank: { name: '긴 판', rots: 2, weight: 9, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
-  beam: { name: 'ㄱ자 철골', rots: 4, weight: 6, trap: false, cells: [[0, 0], [1, 0], [1, 1]] },
+  beam: { name: 'ㄱ자 철골', rots: 4, weight: 6, trap: false, cells: [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]] },
   spikes: { name: '가시 줄', rots: 1, weight: 8, trap: true, cells: [[0, 0]] },
   sawrail: { name: '톱날 레일', rots: 2, weight: 6, trap: true, cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
   spring: { name: '스프링', rots: 4, weight: 6, trap: false, cells: [[0, 0]] },
@@ -48,7 +48,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   flame: { name: '화염 분사기', rots: 8, weight: 5, trap: true, cells: [[0, 0]] },
   spinsaw: { name: '회전 톱', rots: 2, weight: 5, trap: true, cells: [[0, 0]] },
   hole: { name: '소용돌이', rots: 1, weight: 4, trap: true, cells: [[0, 0]] },
-  fan: { name: '선풍기', rots: 4, weight: 5, trap: false, cells: [[0, 0]] },
+  fan: { name: '선풍기', rots: 4, weight: 5, trap: false, cells: [[0, 0], [0, 1]] },
   portal: { name: '순간이동 문', rots: 1, weight: 4, trap: false, cells: [[0, 0], [0, 1]] },
   door: { name: '여닫이 문', rots: 2, weight: 4, trap: true, cells: [[0, 0], [0, 1]] },
   launcher: { name: '캐논', rots: 2, weight: 4, trap: false, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
