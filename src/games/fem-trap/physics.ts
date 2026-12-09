@@ -1,19 +1,20 @@
 // 펨트랩 달리기 물리(설계 §5.4). 순수 함수, 외부 의존 없음(Deno 번들).
-// 결정성: 좌표·속도는 정수(1u = 256 sub)이고 정수 사칙연산과 Math.trunc·min·max·abs만 쓴다(부동소수 반올림 차이가 없다).
-// 고정 걸음 1/60초. 움직이는 사물(톱·대포 탄)은 출발 뒤 걸음 수 t의 함수로만 움직인다. 좌석끼리 몸 충돌이 없어 좌석마다 독립으로 재생한다.
+// 결정성: 좌표·속도는 정수(1u = 256 sub)이고 정수 사칙연산과 Math.trunc·floor·min·max·abs·sqrt(정수 제곱근으로 바로잡는다)만 쓴다.
+// 회전하는 사물은 아래 정수 사인 표만 쓴다(Math.sin은 엔진마다 끝자리가 다를 수 있다).
+// 고정 걸음 1/60초. 움직이는 사물(톱·대포 탄·문·불꽃…)은 출발 뒤 걸음 수 t의 함수로만 움직인다. 좌석끼리 몸 충돌이 없어 좌석마다 독립으로 재생한다.
 import { COLS, ROWS, T_ROCK, T_WATER, type MapDef } from './maps.ts'
-import { ITEMS, placedCells, type Placed } from './items.ts'
+import { ITEMS, placedCells, portalPairs, type Placed } from './items.ts'
 
 export const SUB = 256
 /** 칸 크기(sub) */
 export const C = 24 * SUB
-export const HW = 7 * SUB
-export const H = 20 * SUB
-/** 웅크린 키: 가로로 날아오는 대포 탄(칸 윗부분)을 피한다 */
-export const HC = 14 * SUB
+export const HW = 8 * SUB
+/** 키 1.8칸(43u), 웅크리면 1칸 */
+export const H = 43 * SUB
+export const HC = 24 * SUB
 export const HZ = 60
-/** 달리기 최대 걸음(40초) */
-export const RUN_TICKS = 40 * HZ
+/** 달리기 시간제한은 없다. 입력 기록 길이의 안전 상한(5분): 넘으면 'time'으로 끝난다 */
+export const RUN_TICKS = 5 * 60 * HZ
 
 // 손맛 수치(sub/걸음, sub/걸음²). u/s → sub/걸음은 × 256 / 60
 export const WALK_MAX = 640 // 150u/s
@@ -23,24 +24,25 @@ const ACC_AIR = 60
 const DEC_AIR = 20
 const ACC_ICE = 12
 const DEC_ICE = 3
-export const GRAV = 128 // 1800u/s²
-const GRAV_RELEASE = 384 // 올라가는 중 점프를 떼면
-export const JUMP_V = 2290 // 높이 약 80u
-const GLUE_JUMP_V = 1620 // 높이 약 40u
+/** 중력: v2의 128에서 0.9배. 점프 속도는 높이가 v2와 같게 맞췄다(physics.test) */
+export const GRAV = 115
+const GRAV_RELEASE = 346 // 올라가는 중 점프를 떼면
+export const JUMP_V = 2167 // 높이 약 75u
+const GLUE_JUMP_V = 1532 // 높이 약 37u
 const FALL_MAX = 2560 // 600u/s
 const SLIDE_MAX = 384 // 90u/s
 const WALLJUMP_VX = 760
-/** 벽 점프 세로 속도: v1의 2150에서 높이 80%(속도 × √0.8) */
-export const WALLJUMP_VY = 1923
-/** 웅크려 걷는 최고 속도(서서 걷기의 40%) */
-const CROUCH_MAX = 256
+/** 벽 점프 세로 속도(높이 약 53u) */
+export const WALLJUMP_VY = 1819
+/** 웅크린 채 머리 위가 막혀 일어설 수 없을 때만 기어간다 */
+const CRAWL_MAX = 192
 const WALL_LOCK = 10
-export const SPRING_V = 3300
-const SPRING_SIDE_VY = 1500
+export const SPRING_V = 3125
+const SPRING_SIDE_VY = 1418
 const BELT_PUSH = 340
 const COYOTE = 6
 const BUFFER = 6
-/** 무너지는 발판: 밟고 사라질 때까지 */
+/** 무너지는 발판: 밟고 사라질 때까지(그동안 흔들리며 금이 간다) */
 export const CRUMBLE_DELAY = 30
 /** 톱: 레일 4칸을 2.5초에 왕복 */
 export const SAW_PERIOD = 150
@@ -50,41 +52,136 @@ export const CANNON_FIRST = 60
 export const CANNON_EVERY = 120
 export const BULLET_V = 768 // 180u/s
 const BULLET_R = 5 * SUB
-/** 가로로 쏘는 대포 탄은 칸 윗부분(칸 위에서 3u, 머리 높이)으로 날아간다: 선 키(20u)에는 맞고 웅크린 키(14u)는 피한다 */
-const BULLET_HIGH = 3 * SUB
 const SPIKE_INSET = 4 * SUB
+/** 가시 공 반지름 */
+const BALL_R = 9 * SUB
+/** 뒤집개 가시: 2초마다 가시 면이 반대로 */
+export const FLIP_PERIOD = 120
+const FLIP_DEPTH = 8 * SUB
+/** 화염 분사기: 3초 주기에서 1~2.5초에 불, 최대 3칸 */
+export const FLAME_PERIOD = 180
+export const FLAME_ON = 60
+export const FLAME_OFF = 150
+export const FLAME_LEN = 3
+/** 회전 톱: 가운데에서 2칸 떨어진 톱이 3.3초에 한 바퀴 */
+export const SPIN_PERIOD = 200
+export const SPIN_R = 2 * C
+const SPIN_BLADE = 10 * SUB
+/** 소용돌이: 4칸 안을 끌어당기고(가운데 1칸 남짓 안에서는 중력보다 세다) 가운데 10u에 닿으면 탈락 */
+export const HOLE_R = 4 * C
+const HOLE_PULL = 170
+const HOLE_CORE = 10 * SUB
+/** 선풍기: 최대 6칸 바람 */
+export const FAN_LEN = 6
+const WIND_H = 100
+const WIND_VX_MAX = 1100
+const WIND_UP = 200
+const WIND_UP_MAX = 1200
+const WIND_DOWN = 80
+/** 여닫이 문: 3초 주기, 처음 1.7초 닫힘 */
+export const DOOR_PERIOD = 180
+export const DOOR_SHUT = 100
+/** 발사대: 들어가 0.5초 뒤 대각선으로 */
+export const LAUNCH_HOLD = 30
+const LAUNCH_VX = 1150
+const LAUNCH_VY = 2500
+const LAUNCH_LOCK = 24
+/** 순간이동 문: 4초 주기에서 3초 열림(닫히면 그냥 지나간다) */
+export const PORTAL_PERIOD = 240
+export const PORTAL_OPEN = 180
+/** 쇠공 추: 받침 아래 3칸 사슬 끝 쇠공이 좌우 약 62°로 2.7초에 한 번 흔들린다 */
+export const WRECK_PERIOD = 160
+export const WRECK_L = 3 * C
+const WRECK_AMP = 44
+const WRECK_R = 11 * SUB
+/** 숨은 가시: 밟고 0.35초 뒤 솟아 1초 */
+export const TRIG_DELAY = 21
+export const TRIG_UP = 60
+const TRIG_H = 10 * SUB
 
 export const KEY_L = 1
 export const KEY_R = 2
 export const KEY_J = 4
 export const KEY_D = 8
+/** 기권: 누르면 그 자리에서 탈락(시간제한이 없어서 막힌 사람이 끝낼 수 있게) */
+export const KEY_X = 16
 
 // 칸 종류(세계 격자)
 const K_EMPTY = 0
 const K_ROCK = 1
 const K_WATER = 2
 const K_SOLID = 10
-const K_ONEWAY = 11
 const K_ICE = 12
 const K_BELT_R = 13
 const K_BELT_L = 14
 const K_GLUE = 15
 const K_CRUMBLE = 16
+const K_DOOR = 17
+const K_TRIG = 18
+const K_LAUNCH = 19
 const K_SPRING = 20 // + 방향(0 위·1 오른쪽·2 아래·3 왼쪽)
+/** 한쪽 문: 오른쪽으로만(왼쪽으로 가면 막힌다) · 왼쪽으로만. 위아래와 탄은 지나간다 */
+const K_GATE_R = 24
+const K_GATE_L = 25
+/** 계단: 걸어 올라간다(발 높이의 계단 칸은 한 칸 위로 올라선다) */
+const K_STAIR = 26
+const isGate = (k: number) => k === K_GATE_R || k === K_GATE_L
+
+/** 256 걸음 한 바퀴 사인 × 1024의 4분의 1(0..64) */
+const QSIN = [
+  0, 25, 50, 75, 100, 125, 150, 175, 200, 224, 249, 273, 297, 321, 345, 369, 392, 415, 438, 460, 483, 505, 526, 548, 569, 590,
+  610, 630, 650, 669, 688, 706, 724, 742, 759, 775, 792, 807, 822, 837, 851, 865, 878, 891, 903, 915, 926, 936, 946, 955, 964,
+  972, 980, 987, 993, 999, 1004, 1009, 1013, 1016, 1019, 1021, 1023, 1024, 1024,
+]
+export function isin(i: number): number {
+  const a = ((i % 256) + 256) % 256
+  if (a < 64) return QSIN[a]
+  if (a < 128) return QSIN[128 - a]
+  if (a < 192) return 0 - QSIN[a - 128]
+  return 0 - QSIN[256 - a]
+}
+export const icos = (i: number) => isin(i + 64)
+
+/** 정수 제곱근(내림) */
+export function isqrt(n: number): number {
+  if (n <= 0) return 0
+  let r = Math.floor(Math.sqrt(n))
+  while (r * r > n) r--
+  while ((r + 1) * (r + 1) <= n) r++
+  return r
+}
 
 export type Saw = { x0: number; y0: number; dx: number; dy: number; by: number }
 export type Cannon = { mx: number; my: number; dx: number; dy: number; max: number; by: number }
+/** 칸 좌표(x,y)와 놓은 좌석. 방향이 있는 것은 dir(0 오른쪽·1 아래·2 왼쪽·3 위), len은 닿는 칸 수 */
+export type Spot = { id: number; x: number; y: number; by: number; dir: number; len: number }
 export type World = {
   map: MapDef
   kind: Uint8Array
-  /** 칸의 놓인 사물 id(무너지는 발판 추적), 없으면 -1 */
+  /** 칸의 놓인 사물 id(무너지는 발판·문·숨은 가시·발사대 추적), 없으면 -1 */
   owner: Int32Array
   spikes: { x: number; y: number; by: number }[]
   saws: Saw[]
   cannons: Cannon[]
+  balls: Spot[]
+  /** 뒤집개 가시: dir 0 = 위·아래로, 1 = 왼쪽·오른쪽으로 */
+  flips: Spot[]
+  flames: Spot[]
+  /** 회전 톱: dir 0 시계, 1 반시계 */
+  spins: Spot[]
+  holes: Spot[]
+  fans: Spot[]
+  /** 문 칸들(놓인 사물 id별) */
+  doors: Spot[]
+  /** 순간이동 문: 짝 id(-1이면 짝 없음) */
+  portals: (Spot & { pair: number })[]
+  /** 발사대: dir 0 오른쪽 위, 1 왼쪽 위 */
+  launchers: Spot[]
+  triggers: Spot[]
+  wrecks: Spot[]
 }
 
-/** 대포 방향: 돌림 0 오른쪽 · 1 아래 · 2 왼쪽 · 3 위 */
+/** 대포·화염·선풍기 방향: 돌림 0 오른쪽 · 1 아래 · 2 왼쪽 · 3 위 */
 export function cannonDir(rot: number): [number, number] {
   return ([[1, 0], [0, 1], [-1, 0], [0, -1]] as [number, number][])[((rot % 4) + 4) % 4]
 }
@@ -93,58 +190,87 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
   const kind = new Uint8Array(COLS * ROWS)
   const owner = new Int32Array(COLS * ROWS).fill(-1)
   for (let i = 0; i < kind.length; i++) kind[i] = map.tiles[i] === T_ROCK ? K_ROCK : map.tiles[i] === T_WATER ? K_WATER : K_EMPTY
-  const spikes: World['spikes'] = []
-  const saws: Saw[] = []
-  const cannons: World['cannons'] = []
+  const w: World = {
+    map, kind, owner, spikes: [], saws: [], cannons: [], balls: [], flips: [], flames: [], spins: [], holes: [], fans: [],
+    doors: [], portals: [], launchers: [], triggers: [], wrecks: [],
+  }
+  const spot = (p: Placed, dir = p.rot, len = 0): Spot => ({ id: p.id, x: p.x, y: p.y, by: p.by, dir, len })
   for (const p of placed) {
-    const cells = placedCells(p)
     let k = K_SOLID
     switch (p.item) {
-      case 'plank': k = p.rot === 0 ? K_ONEWAY : K_SOLID; break
       case 'ice': k = K_ICE; break
       case 'belt': k = p.rot === 0 ? K_BELT_R : K_BELT_L; break
       case 'glue': k = K_GLUE; break
       case 'crumble': k = K_CRUMBLE; break
       case 'spring': k = K_SPRING + (p.rot % 4); break
-      case 'spikes': spikes.push({ x: p.x, y: p.y, by: p.by }); continue
+      case 'door': k = K_DOOR; w.doors.push(spot(p)); break
+      case 'trigger': k = K_TRIG; w.triggers.push(spot(p)); break
+      case 'launcher': k = K_LAUNCH; w.launchers.push(spot(p)); break
+      case 'flipper': w.flips.push(spot(p)); break
+      case 'wrecking': w.wrecks.push(spot(p)); break
+      case 'gate': k = p.rot === 0 ? K_GATE_R : K_GATE_L; break
+      case 'stairs': k = K_STAIR; break
+      case 'spinsaw': w.spins.push(spot(p)); break
+      case 'spikes': w.spikes.push({ x: p.x, y: p.y, by: p.by }); continue
+      case 'spikeball': w.balls.push(spot(p)); continue
+      case 'hole': w.holes.push(spot(p)); continue
+      case 'portal': w.portals.push({ ...spot(p), pair: -1 }); continue
       case 'sawrail': {
         const vert = p.rot === 1
-        saws.push({ x0: p.x * C + C / 2, y0: p.y * C + C / 2, dx: vert ? 0 : 3 * C, dy: vert ? 3 * C : 0, by: p.by })
+        w.saws.push({ x0: p.x * C + C / 2, y0: p.y * C + C / 2, dx: vert ? 0 : 3 * C, dy: vert ? 3 * C : 0, by: p.by })
         continue
       }
-      case 'bomb': continue
+      case 'bomb': case 'tnt': case 'megabomb': continue
       default: k = K_SOLID
     }
-    for (const [x, y] of cells) {
+    for (const [x, y] of placedCells(p)) {
       if (x < 0 || x >= COLS || y < 0 || y >= ROWS) continue
       kind[y * COLS + x] = k
       owner[y * COLS + x] = p.id
     }
   }
-  // 대포 탄 사거리: 포구에서 단단한 칸(무너지는 발판은 있는 것으로 친다)이나 맵 밖까지
-  for (const p of placed) {
-    if (p.item !== 'cannon') continue
-    const [dx, dy] = cannonDir(p.rot)
+  const pairs = portalPairs(placed)
+  for (const pt of w.portals) pt.pair = pairs.get(pt.id)?.id ?? -1
+  // 직선으로 닿는 칸 수: 다음 칸부터 단단한 칸(무너지는 발판·문은 있는 것으로 친다)이나 맵 밖까지, 최대 max칸
+  const reach = (x: number, y: number, dx: number, dy: number, max: number) => {
     let n = 0
-    let cx = p.x + dx
-    let cy = p.y + dy
-    while (cx >= -1 && cx <= COLS && cy >= -1 && cy <= ROWS) {
-      const inside = cx >= 0 && cx < COLS && cy >= 0 && cy < ROWS
-      if (inside) {
+    let cx = x + dx
+    let cy = y + dy
+    while (n < max && cx >= -1 && cx <= COLS && cy >= -1 && cy <= ROWS) {
+      if (cx >= 0 && cx < COLS && cy >= 0 && cy < ROWS) {
         const k = kind[cy * COLS + cx]
-        if (k === K_ROCK || k >= K_SOLID) break
+        if (k === K_ROCK || (k >= K_SOLID && !isGate(k))) break
       }
       n++
       cx += dx
       cy += dy
     }
-    const my = dy === 0 ? p.y * C + BULLET_HIGH : p.y * C + C / 2 + (dy * C) / 2
-    cannons.push({ mx: p.x * C + C / 2 + (dx * C) / 2, my, dx, dy, max: n * C, by: p.by })
+    return n
   }
-  return { map, kind, owner, spikes, saws, cannons }
+  for (const p of placed) {
+    if (p.item === 'cannon') {
+      const [dx, dy] = cannonDir(p.rot)
+      const n = reach(p.x, p.y, dx, dy, COLS + ROWS)
+      const my = p.y * C + C / 2 + (dy * C) / 2
+      w.cannons.push({ mx: p.x * C + C / 2 + (dx * C) / 2, my, dx, dy, max: n * C, by: p.by })
+    } else if (p.item === 'flame' || p.item === 'fan') {
+      const [dx, dy] = cannonDir(p.rot)
+      const len = reach(p.x, p.y, dx, dy, p.item === 'flame' ? FLAME_LEN : FAN_LEN)
+      ;(p.item === 'flame' ? w.flames : w.fans).push(spot(p, p.rot % 4, len))
+    }
+  }
+  return w
 }
 
+/** 끝난 까닭(그리기·효과용, 점수는 by만 본다) */
+export type How =
+  | 'goal' | 'time' | 'quit' | 'water' | 'fall'
+  | 'spike' | 'saw' | 'bullet' | 'ball' | 'flip' | 'flame' | 'spin' | 'hole' | 'door' | 'trig' | 'wreck'
 export type EndKind = 'goal' | 'dead' | 'time'
+/** 효과용 사건(판정과 무관): 화면이 몸에 ev 배열을 달아 두면 step이 채운다 */
+export type Fx =
+  | { k: 'jump' | 'land' | 'walljump' | 'spring' | 'launch' | 'portal' | 'enter'; x: number; y: number; d?: number }
+  | { k: 'crumble' | 'trig'; id: number; x: number; y: number }
 export type Body = {
   x: number
   y: number
@@ -158,31 +284,50 @@ export type Body = {
   touch: number
   slide: boolean
   lock: number
-  /** 스프링에 튕겨 올라가는 중(점프를 떼도 덜 올라가지 않는다) */
+  /** 스프링·발사대에 튕겨 올라가는 중(점프를 떼도 덜 올라가지 않는다) */
   boost: boolean
-  /** 웅크림(땅에서 아래 키): 키가 HC로 줄고 느리게 걷는다 */
+  /** 웅크림(땅에서 아래 키): 키가 HC로 줄고 움직이지 못한다 */
   crouch: boolean
   /** 발밑 칸 종류 */
   surf: number
   t: number
   /** 무너지는 발판 id → 밟은 걸음 */
   crumble: Record<number, number>
-  end: { kind: EndKind; t: number; by: number | null } | null
+  /** 숨은 가시 id → 밟은 걸음 */
+  trig: Record<number, number>
+  /** 발사대 안(id, 들어간 걸음) */
+  inside: { id: number; t: number; dir: number } | null
+  /** 순간이동 문을 다시 탈 수 있는가(문 밖으로 나오면 다시 켜진다) */
+  armed: boolean
+  end: { kind: EndKind; t: number; by: number | null; how: How } | null
   /** 그리기용: 바라보는 쪽 */
   face: 1 | -1
+  /** 효과 사건(있으면 채운다) */
+  ev?: Fx[]
 }
 
 export function spawn(map: MapDef): Body {
   return {
     x: map.start.x * C + C / 2, y: (map.start.y + 1) * C, vx: 0, vy: 0, ground: true, coyote: 0, buf: 0, prevJ: false,
-    touch: 0, slide: false, lock: 0, boost: false, crouch: false, surf: K_ROCK, t: 0, crumble: {}, end: null, face: 1,
+    touch: 0, slide: false, lock: 0, boost: false, crouch: false, surf: K_ROCK, t: 0, crumble: {}, trig: {}, inside: null, armed: true,
+    end: null, face: 1,
   }
 }
 
 const tdiv = (a: number, b: number) => Math.trunc(a / b)
 const floorDiv = (a: number, b: number) => Math.floor(a / b)
+const mod = (a: number, b: number) => ((a % b) + b) % b
 
-/** 그 칸이 지금(걸음 t) 단단한가. 맵 좌우 밖은 벽, 위·아래 밖은 빈칸 */
+/** 문이 걸음 t에 닫혀 있는가 */
+export const doorShut = (t: number) => mod(t, DOOR_PERIOD) < DOOR_SHUT
+/** 화염이 걸음 t에 나오는가 */
+export const flameOn = (t: number) => { const p = mod(t, FLAME_PERIOD); return p >= FLAME_ON && p < FLAME_OFF }
+/** 순간이동 문이 걸음 t에 열려 있는가 */
+export const portalOpen = (t: number) => mod(t, PORTAL_PERIOD) < PORTAL_OPEN
+/** 뒤집개 가시 면: 0 = 처음 면(위·왼쪽은 dir에 따라), 1 = 반대 면 */
+export const flipSide = (t: number) => Math.floor(t / FLIP_PERIOD) % 2
+
+/** 그 칸이 지금(걸음 t) 무엇인가. 맵 좌우 밖은 벽, 위·아래 밖은 빈칸 */
 function kindAt(w: World, b: Body, cx: number, cy: number): number {
   if (cx < 0 || cx >= COLS) return K_ROCK
   if (cy < 0 || cy >= ROWS) return K_EMPTY
@@ -191,10 +336,10 @@ function kindAt(w: World, b: Body, cx: number, cy: number): number {
   if (k === K_CRUMBLE) {
     const at = b.crumble[w.owner[i]]
     if (at !== undefined && b.t >= at + CRUMBLE_DELAY) return K_EMPTY
-  }
+  } else if (k === K_DOOR && !doorShut(b.t)) return K_EMPTY
   return k
 }
-const isSolid = (k: number) => k === K_ROCK || (k >= K_SOLID && k !== K_ONEWAY)
+const isSolid = (k: number) => k === K_ROCK || (k >= K_SOLID && !isGate(k))
 /** 지금 키(웅크리면 HC) */
 export const heightOf = (b: Body) => (b.crouch ? HC : H)
 
@@ -208,27 +353,32 @@ function canStand(w: World, b: Body): boolean {
   return true
 }
 
-/** 발밑이 얇은 판(아래로 내려갈 수 있는 발판)뿐인가 */
-function onlyOneway(w: World, b: Body): boolean {
-  if (b.y % C !== 0) return false
-  const row = b.y / C
-  const l = floorDiv(b.x - HW, C)
-  const r = floorDiv(b.x + HW - 1, C)
-  let any = false
-  for (let cx = l; cx <= r; cx++) {
-    const k = kindAt(w, b, cx, row)
-    if (k === K_ONEWAY) any = true
-    else if (k !== K_EMPTY && k !== K_WATER) return false
-  }
-  return any
-}
-
 function touchesWall(w: World, b: Body, side: number): boolean {
   const top = floorDiv(b.y - heightOf(b), C)
   const bot = floorDiv(b.y - 1, C)
   const col = side > 0 ? floorDiv(b.x + HW, C) : floorDiv(b.x - HW - 1, C)
   for (let cy = top; cy <= bot; cy++) if (isSolid(kindAt(w, b, col, cy))) return true
   return false
+}
+
+/** (x, y)에 키 h인 몸이 들어갈 자리가 있는가 */
+function fits(w: World, b: Body, x: number, y: number, h: number): boolean {
+  for (let cy = floorDiv(y - h, C); cy <= floorDiv(y - 1, C); cy++) {
+    for (let cx = floorDiv(x - HW, C); cx <= floorDiv(x + HW - 1, C); cx++) if (isSolid(kindAt(w, b, cx, cy))) return false
+  }
+  return true
+}
+
+/** 계단 오르기: 막은 칸이 발 높이의 계단이면 한 칸 위로 올라선다 */
+function stairUp(w: World, b: Body, nx: number, col: number, h: number): boolean {
+  if (!b.ground) return false
+  const row = floorDiv(b.y - 1, C)
+  if (kindAt(w, b, col, row) !== K_STAIR) return false
+  const ny = row * C
+  if (!fits(w, b, nx, ny, h)) return false
+  b.x = nx
+  b.y = ny
+  return true
 }
 
 function approach(v: number, target: number, step: number): number {
@@ -265,6 +415,18 @@ export function sawPos(s: Saw, t: number): [number, number] {
   return [s.x0 + tdiv(s.dx * f, half), s.y0 + tdiv(s.dy * f, half)]
 }
 
+/** 걸음 t의 회전 톱 날 중심(sub). 처음엔 가운데 오른쪽 */
+export function spinPos(s: { x: number; y: number; dir: number }, t: number): [number, number] {
+  const a = tdiv(mod(t, SPIN_PERIOD) * 256, SPIN_PERIOD) * (s.dir === 1 ? -1 : 1)
+  return [s.x * C + C / 2 + tdiv(SPIN_R * icos(a), 1024), s.y * C + C / 2 + tdiv(SPIN_R * isin(a), 1024)]
+}
+
+/** 걸음 t의 쇠공 중심(sub) */
+export function wreckPos(s: { x: number; y: number }, t: number): [number, number] {
+  const a = tdiv(WRECK_AMP * isin(tdiv(mod(t, WRECK_PERIOD) * 256, WRECK_PERIOD)), 1024)
+  return [s.x * C + C / 2 + tdiv(WRECK_L * isin(a), 1024), s.y * C + C / 2 + tdiv(WRECK_L * icos(a), 1024)]
+}
+
 /** 걸음 t에 날고 있는 대포 탄 중심들 */
 export function bulletsAt(c: Cannon, t: number): [number, number][] {
   const out: [number, number][] = []
@@ -278,9 +440,62 @@ export function bulletsAt(c: Cannon, t: number): [number, number][] {
   return out
 }
 
+/** 뒤집개 가시의 가시 면 사각형(sub): [왼, 위, 오른, 아래] */
+export function flipRect(f: Spot, t: number): [number, number, number, number] {
+  const side = flipSide(t)
+  const x0 = f.x * C
+  const y0 = f.y * C
+  const ins = 2 * SUB
+  if (f.dir === 0) return side === 0 ? [x0 + ins, y0 - FLIP_DEPTH, x0 + C - ins, y0] : [x0 + ins, y0 + C, x0 + C - ins, y0 + C + FLIP_DEPTH]
+  return side === 0 ? [x0 - FLIP_DEPTH, y0 + ins, x0, y0 + C - ins] : [x0 + C, y0 + ins, x0 + C + FLIP_DEPTH, y0 + C - ins]
+}
+
+/** 바람·불꽃 칸 줄의 사각형(sub): 사물 다음 칸부터 len칸, 가로 폭은 inset만큼 줄인다 */
+export function beamRect(s: Spot, inset: number): [number, number, number, number] | null {
+  if (s.len <= 0) return null
+  const [dx, dy] = cannonDir(s.dir)
+  const x0 = s.x * C
+  const y0 = s.y * C
+  if (dx > 0) return [x0 + C, y0 + inset, x0 + C + s.len * C, y0 + C - inset]
+  if (dx < 0) return [x0 - s.len * C, y0 + inset, x0, y0 + C - inset]
+  if (dy > 0) return [x0 + inset, y0 + C, x0 + C - inset, y0 + C + s.len * C]
+  return [x0 + inset, y0 - s.len * C, x0 + C - inset, y0]
+}
+
+/** 숨은 가시가 걸음 t에 솟아 있는가 */
+export function trigUp(b: Body, id: number, t: number): boolean {
+  const at = b.trig[id]
+  return at !== undefined && t >= at + TRIG_DELAY && t < at + TRIG_DELAY + TRIG_UP
+}
+
+const fx = (b: Body, e: Fx) => { if (b.ev) b.ev.push(e) }
+const die = (b: Body, how: How, by: number | null) => { b.end = { kind: 'dead', t: b.t, by, how } }
+
 /** 한 걸음. b를 바꾼다 */
 export function step(w: World, b: Body, bits: number): void {
   if (b.end) return
+  // 기권
+  if ((bits & KEY_X) !== 0) { b.t++; die(b, 'quit', null); return }
+  // 발사대 안: 잠시 멈췄다가 대각선으로
+  if (b.inside) {
+    const ins = b.inside
+    b.t++
+    if (b.t >= ins.t + LAUNCH_HOLD) {
+      const d = ins.dir === 1 ? -1 : 1
+      b.inside = null
+      b.vx = d * LAUNCH_VX
+      b.vy = -LAUNCH_VY
+      b.lock = LAUNCH_LOCK
+      b.boost = true
+      b.face = d as 1 | -1
+      b.ground = false
+      b.crouch = false
+      fx(b, { k: 'launch', x: b.x, y: b.y, d })
+    }
+    b.prevJ = (bits & KEY_J) !== 0
+    judge(w, b)
+    return
+  }
   const L = (bits & KEY_L) !== 0
   const R = (bits & KEY_R) !== 0
   const J = (bits & KEY_J) !== 0
@@ -294,43 +509,46 @@ export function step(w: World, b: Body, bits: number): void {
   if (D && b.ground) b.crouch = true
   else if (b.crouch && canStand(w, b)) b.crouch = false
 
-  // 가로 속도
+  // 가로 속도. 웅크리면 움직이지 못한다(일어설 수 없을 때만 기어간다)
   let dir = (R ? 1 : 0) - (L ? 1 : 0)
   if (dir !== 0) b.face = dir as 1 | -1
   if (b.lock > 0) { b.lock--; dir = 0 }
+  const crawl = b.crouch && !canStand(w, b)
+  if (b.crouch && !crawl) dir = 0
   const s = b.ground ? b.surf : K_EMPTY
-  const max = b.crouch ? CROUCH_MAX : s === K_GLUE ? WALK_MAX / 2 : WALK_MAX
+  const max = crawl ? CRAWL_MAX : s === K_GLUE ? WALK_MAX / 2 : WALK_MAX
   let acc = b.ground ? ACC_GROUND : ACC_AIR
   let dec = b.ground ? DEC_GROUND : DEC_AIR
   if (s === K_ICE) { acc = ACC_ICE; dec = DEC_ICE }
   if (dir === 0) b.vx = approach(b.vx, 0, dec)
   else b.vx = approach(b.vx, dir * max, Math.abs(b.vx) > max && Math.sign(b.vx) === dir ? dec : acc)
 
-  // 점프·벽 점프. 얇은 판 위에서 아래 + 점프는 판 아래로 내려간다
-  if (b.buf > 0 && b.ground && D && onlyOneway(w, b)) {
-    b.y += 1
-    b.vy = 0
-    b.buf = 0
-    b.coyote = 0
-    b.ground = false
-  } else if (b.buf > 0 && (b.ground || b.coyote > 0)) {
-    b.vy = -(s === K_GLUE ? GLUE_JUMP_V : JUMP_V)
-    b.buf = 0
-    b.coyote = 0
-    b.ground = false
+  // 점프·벽 점프
+  if (b.buf > 0 && (b.ground || b.coyote > 0)) {
     if (b.crouch && canStand(w, b)) b.crouch = false
+    if (!b.crouch) {
+      b.vy = -(s === K_GLUE ? GLUE_JUMP_V : JUMP_V)
+      b.buf = 0
+      b.coyote = 0
+      b.ground = false
+      fx(b, { k: 'jump', x: b.x, y: b.y })
+    }
   } else if (b.buf > 0 && !b.ground && b.touch !== 0) {
     b.vy = -WALLJUMP_VY
     b.vx = -b.touch * WALLJUMP_VX
     b.face = (-b.touch) as 1 | -1
     b.lock = WALL_LOCK
     b.buf = 0
+    fx(b, { k: 'walljump', x: b.x + b.touch * HW, y: b.y - H / 2, d: b.touch })
   }
 
   // 중력
   if (b.vy >= 0) b.boost = false
   b.vy += b.vy < 0 && !J && !b.boost ? GRAV_RELEASE : GRAV
   b.vy = Math.min(b.vy, b.slide ? SLIDE_MAX : FALL_MAX)
+
+  // 바람·소용돌이(속도에 더한다)
+  wind(w, b)
 
   // 가로 이동
   const push = b.ground ? (s === K_BELT_R ? BELT_PUSH : s === K_BELT_L ? -BELT_PUSH : 0) : 0
@@ -346,13 +564,14 @@ export function step(w: World, b: Body, bits: number): void {
       let hit: number | null = null
       let hitK = 0
       for (let cx = c0; cx <= c1 && hit === null; cx++) {
-        for (let cy = top; cy <= bot; cy++) { const k = kindAt(w, b, cx, cy); if (isSolid(k)) { hit = cx; hitK = k; break } }
+        for (let cy = top; cy <= bot; cy++) { const k = kindAt(w, b, cx, cy); if (isSolid(k) || k === K_GATE_L) { hit = cx; hitK = k; break } }
       }
       if (hit === null) b.x = nx
+      else if (stairUp(w, b, nx, hit, bh)) { /* 계단을 올랐다 */ }
       else {
         b.x = hit * C - HW
         b.vx = 0
-        if (hitK === K_SPRING + 3) { b.vx = -SPRING_V; b.vy = -SPRING_SIDE_VY; b.lock = WALL_LOCK; b.face = -1; b.boost = true }
+        if (hitK === K_SPRING + 3) { b.vx = -SPRING_V; b.vy = -SPRING_SIDE_VY; b.lock = WALL_LOCK; b.face = -1; b.boost = true; fx(b, { k: 'spring', x: b.x + HW, y: b.y - bh / 2, d: 3 }) }
       }
     } else {
       const c0 = floorDiv(b.x - HW, C) - 1
@@ -360,19 +579,21 @@ export function step(w: World, b: Body, bits: number): void {
       let hit: number | null = null
       let hitK = 0
       for (let cx = c0; cx >= c1 && hit === null; cx--) {
-        for (let cy = top; cy <= bot; cy++) { const k = kindAt(w, b, cx, cy); if (isSolid(k)) { hit = cx; hitK = k; break } }
+        for (let cy = top; cy <= bot; cy++) { const k = kindAt(w, b, cx, cy); if (isSolid(k) || k === K_GATE_R) { hit = cx; hitK = k; break } }
       }
       if (hit === null) b.x = nx
+      else if (stairUp(w, b, nx, hit, bh)) { /* 계단을 올랐다 */ }
       else {
         b.x = (hit + 1) * C + HW
         b.vx = 0
-        if (hitK === K_SPRING + 1) { b.vx = SPRING_V; b.vy = -SPRING_SIDE_VY; b.lock = WALL_LOCK; b.face = 1; b.boost = true }
+        if (hitK === K_SPRING + 1) { b.vx = SPRING_V; b.vy = -SPRING_SIDE_VY; b.lock = WALL_LOCK; b.face = 1; b.boost = true; fx(b, { k: 'spring', x: b.x - HW, y: b.y - bh / 2, d: 1 }) }
       }
     }
   }
 
   // 세로 이동
   const wasGround = b.ground
+  const fallV = b.vy
   b.ground = false
   const l = floorDiv(b.x - HW, C)
   const r = floorDiv(b.x + HW - 1, C)
@@ -385,7 +606,7 @@ export function step(w: World, b: Body, bits: number): void {
     for (let cy = r0; cy <= r1 && land === null; cy++) {
       for (let cx = l; cx <= r; cx++) {
         const k = kindAt(w, b, cx, cy)
-        if (isSolid(k) || k === K_ONEWAY) {
+        if (isSolid(k)) {
           land = cy
           const kk = k >= K_SPRING ? (k === K_SPRING ? K_SPRING : K_SOLID) : k
           if (surfRank(kk) > surfRank(best)) best = kk
@@ -398,12 +619,19 @@ export function step(w: World, b: Body, bits: number): void {
       b.vy = 0
       b.ground = true
       b.surf = best
-      if (best === K_SPRING) { b.vy = -SPRING_V; b.ground = false; b.boost = true }
-      // 밟은 무너지는 발판
+      if (!wasGround && fallV > GRAV * 4) fx(b, { k: 'land', x: b.x, y: b.y, d: fallV })
+      if (best === K_SPRING) { b.vy = -SPRING_V; b.ground = false; b.boost = true; fx(b, { k: 'spring', x: b.x, y: b.y, d: 0 }) }
+      // 밟은 무너지는 발판·숨은 가시
       for (let cx = l; cx <= r; cx++) {
         if (cx < 0 || cx >= COLS || land >= ROWS) continue
         const i = land * COLS + cx
-        if (kindAt(w, b, cx, land) === K_CRUMBLE && b.crumble[w.owner[i]] === undefined) b.crumble[w.owner[i]] = b.t
+        const k = kindAt(w, b, cx, land)
+        const id = w.owner[i]
+        if (k === K_CRUMBLE && b.crumble[id] === undefined) { b.crumble[id] = b.t; fx(b, { k: 'crumble', id, x: cx, y: land }) }
+        if (k === K_TRIG) {
+          const at = b.trig[id]
+          if (at === undefined || b.t >= at + TRIG_DELAY + TRIG_UP) { b.trig[id] = b.t; fx(b, { k: 'trig', id, x: cx, y: land }) }
+        }
       }
     }
   } else if (b.vy < 0) {
@@ -418,6 +646,7 @@ export function step(w: World, b: Body, bits: number): void {
     else {
       b.y = (hit + 1) * C + bh
       b.vy = hitK === K_SPRING + 2 ? SPRING_SIDE_VY : 0
+      if (hitK === K_SPRING + 2) fx(b, { k: 'spring', x: b.x, y: b.y - bh, d: 2 })
     }
   }
   if (b.ground) b.coyote = COYOTE
@@ -436,25 +665,122 @@ export function step(w: World, b: Body, bits: number): void {
   }
 
   b.t++
+  if (enterLauncher(w, b)) return
+  portal(w, b)
   judge(w, b)
+}
+
+/** 선풍기 바람·소용돌이 끌어당김 */
+function wind(w: World, b: Body) {
+  const h = heightOf(b)
+  for (const f of w.fans) {
+    const rc = beamRect(f, 0)
+    if (!rc || !boxHitsRect(b, rc[0], rc[1], rc[2], rc[3])) continue
+    if (f.dir === 0) b.vx = Math.min(WIND_VX_MAX, b.vx + WIND_H)
+    else if (f.dir === 2) b.vx = Math.max(-WIND_VX_MAX, b.vx - WIND_H)
+    else if (f.dir === 3) b.vy = Math.max(-WIND_UP_MAX, b.vy - WIND_UP)
+    else b.vy = Math.min(FALL_MAX, b.vy + WIND_DOWN)
+  }
+  for (const o of w.holes) {
+    const dx = o.x * C + C / 2 - b.x
+    const dy = o.y * C + C / 2 - (b.y - tdiv(h, 2))
+    const d = isqrt(dx * dx + dy * dy)
+    if (d >= HOLE_R || d === 0) continue
+    const a = tdiv(HOLE_PULL * (HOLE_R - d), HOLE_R)
+    b.vx += tdiv(a * dx, d)
+    b.vy += tdiv(a * dy, d)
+  }
+}
+
+/** 발사대에 닿았으면 들어간다 */
+function enterLauncher(w: World, b: Body): boolean {
+  for (const l of w.launchers) {
+    const x0 = l.x * C
+    const y0 = l.y * C
+    if (!boxHitsRect(b, x0 - 1, y0 - 1, x0 + C + 1, y0 + C + 1)) continue
+    b.inside = { id: l.id, t: b.t, dir: l.dir }
+    b.x = x0 + C / 2
+    b.y = y0
+    b.vx = 0
+    b.vy = 0
+    b.crouch = false
+    fx(b, { k: 'enter', x: b.x, y: b.y })
+    return true
+  }
+  return false
+}
+
+/** 순간이동 문: 안쪽에 들어오면 짝 문 바닥으로. 문 밖으로 나와야 다시 탄다 */
+function portal(w: World, b: Body) {
+  if (w.portals.length === 0) return
+  const open = portalOpen(b.t)
+  let inAny = false
+  for (const p of w.portals) {
+    const x0 = p.x * C + 6 * SUB
+    const y0 = p.y * C + 4 * SUB
+    if (!boxHitsRect(b, x0, y0, (p.x + 1) * C - 6 * SUB, (p.y + 2) * C - 4 * SUB)) continue
+    inAny = true
+    if (!b.armed || p.pair < 0 || !open) continue
+    const to = w.portals.find((q) => q.id === p.pair)
+    if (!to) continue
+    fx(b, { k: 'portal', x: b.x, y: b.y - tdiv(heightOf(b), 2) })
+    b.x = to.x * C + C / 2
+    b.y = (to.y + 2) * C
+    b.armed = false
+    fx(b, { k: 'portal', x: b.x, y: b.y - tdiv(heightOf(b), 2) })
+    return
+  }
+  if (!inAny) b.armed = true
 }
 
 function judge(w: World, b: Body): void {
   const t = b.t
+  if (b.inside) return
   // 함정
   for (const sp of w.spikes) {
-    if (boxHitsRect(b, sp.x * C + SPIKE_INSET, sp.y * C + SPIKE_INSET, (sp.x + 1) * C - SPIKE_INSET, (sp.y + 1) * C - SPIKE_INSET)) {
-      b.end = { kind: 'dead', t, by: sp.by }
-      return
-    }
+    if (boxHitsRect(b, sp.x * C + SPIKE_INSET, sp.y * C + SPIKE_INSET, (sp.x + 1) * C - SPIKE_INSET, (sp.y + 1) * C - SPIKE_INSET)) return die(b, 'spike', sp.by)
   }
   for (const s of w.saws) {
     const [cx, cy] = sawPos(s, t)
-    if (boxHitsCircle(b, cx, cy, SAW_R)) { b.end = { kind: 'dead', t, by: s.by }; return }
+    if (boxHitsCircle(b, cx, cy, SAW_R)) return die(b, 'saw', s.by)
   }
   for (const c of w.cannons) {
-    for (const [cx, cy] of bulletsAt(c, t)) {
-      if (boxHitsCircle(b, cx, cy, BULLET_R)) { b.end = { kind: 'dead', t, by: c.by }; return }
+    for (const [cx, cy] of bulletsAt(c, t)) if (boxHitsCircle(b, cx, cy, BULLET_R)) return die(b, 'bullet', c.by)
+  }
+  for (const o of w.balls) if (boxHitsCircle(b, o.x * C + C / 2, o.y * C + C / 2, BALL_R)) return die(b, 'ball', o.by)
+  for (const f of w.flips) {
+    const [l, tp, r, bt] = flipRect(f, t)
+    if (boxHitsRect(b, l, tp, r, bt)) return die(b, 'flip', f.by)
+  }
+  if (flameOn(t)) {
+    for (const f of w.flames) {
+      const rc = beamRect(f, 5 * SUB)
+      if (rc && boxHitsRect(b, rc[0], rc[1], rc[2], rc[3])) return die(b, 'flame', f.by)
+    }
+  }
+  for (const s of w.spins) {
+    const [cx, cy] = spinPos(s, t)
+    if (boxHitsCircle(b, cx, cy, SPIN_BLADE)) return die(b, 'spin', s.by)
+  }
+  for (const o of w.holes) if (boxHitsCircle(b, o.x * C + C / 2, o.y * C + C / 2, HOLE_CORE)) return die(b, 'hole', o.by)
+  for (const k of w.wrecks) {
+    const [cx, cy] = wreckPos(k, t)
+    if (boxHitsCircle(b, cx, cy, WRECK_R)) return die(b, 'wreck', k.by)
+  }
+  for (const g of w.triggers) {
+    if (trigUp(b, g.id, t) && boxHitsRect(b, g.x * C + 3 * SUB, g.y * C - TRIG_H, (g.x + 1) * C - 3 * SUB, g.y * C)) return die(b, 'trig', g.by)
+  }
+  // 닫히는 문에 끼임
+  if (doorShut(t) && w.doors.length > 0) {
+    const l = floorDiv(b.x - HW, C)
+    const r = floorDiv(b.x + HW - 1, C)
+    const top = floorDiv(b.y - heightOf(b), C)
+    const bot = floorDiv(b.y - 1, C)
+    for (let cy = Math.max(0, top); cy <= Math.min(ROWS - 1, bot); cy++) {
+      for (let cx = Math.max(0, l); cx <= Math.min(COLS - 1, r); cx++) {
+        const i = cy * COLS + cx
+        if (w.kind[i] === K_DOOR) return die(b, 'door', w.doors.find((d) => d.id === w.owner[i])?.by ?? null)
+      }
     }
   }
   // 물·떨어짐
@@ -464,14 +790,14 @@ function judge(w: World, b: Body): void {
   const bot = floorDiv(b.y - 1, C)
   for (let cy = Math.max(0, top); cy <= Math.min(ROWS - 1, bot); cy++) {
     for (let cx = Math.max(0, l); cx <= Math.min(COLS - 1, r); cx++) {
-      if (w.kind[cy * COLS + cx] === K_WATER) { b.end = { kind: 'dead', t, by: null }; return }
+      if (w.kind[cy * COLS + cx] === K_WATER) return die(b, 'water', null)
     }
   }
-  if (b.y - heightOf(b) > ROWS * C + C) { b.end = { kind: 'dead', t, by: null }; return }
+  if (b.y - heightOf(b) > ROWS * C + C) return die(b, 'fall', null)
   // 골
   const g = w.map.goal
-  if (boxHitsRect(b, g.x * C, g.y * C, (g.x + 2) * C, (g.y + 2) * C)) { b.end = { kind: 'goal', t, by: null }; return }
-  if (t >= RUN_TICKS) b.end = { kind: 'time', t, by: null }
+  if (boxHitsRect(b, g.x * C, g.y * C, (g.x + 2) * C, (g.y + 2) * C)) { b.end = { kind: 'goal', t, by: null, how: 'goal' }; return }
+  if (t >= RUN_TICKS) b.end = { kind: 'time', t, by: null, how: 'time' }
 }
 
 // ---- 입력 기록(RLE: [비트, 걸음 수, 비트, 걸음 수, …])
@@ -497,7 +823,7 @@ export function validRle(v: unknown): v is number[] {
   for (let i = 0; i < v.length; i += 2) {
     const b = v[i]
     const n = v[i + 1]
-    if (!Number.isInteger(b) || b < 0 || b > 15 || !Number.isInteger(n) || n < 1) return false
+    if (!Number.isInteger(b) || b < 0 || b > 31 || !Number.isInteger(n) || n < 1) return false
     total += n
     if (total > RUN_TICKS) return false
   }

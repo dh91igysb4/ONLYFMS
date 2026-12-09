@@ -10,22 +10,37 @@ import type { Outfit } from '../fishing/wardrobe.ts'
 import { manifest } from './manifest.ts'
 import { DEFAULT_GOAL, MAP_CHOICES } from './logic.ts'
 import { CELL_U, MAP_NAMES, getMap } from './maps.ts'
-import { ITEMS, checkPlace, itemCells, type ItemId } from './items.ts'
+import { BOMB_RADIUS, ITEMS, checkPlace, isBomb, itemCells, type ItemId, type Placed } from './items.ts'
 import {
-  InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, RUN_TICKS, buildWorld, spawn, step, CRUMBLE_DELAY,
-  type Body, type World,
+  InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_X, RUN_TICKS, buildWorld, heightOf, spawn, step,
+  type Body, type How, type World,
 } from './physics.ts'
-import { RUN_DELAY_MS, RUN_MS, finalReport, initMatch, ranks, roundTotal, type MatchState } from './match.ts'
+import { RUN_DELAY_MS, finalReport, initMatch, ranks, roundTotal, type MatchState } from './match.ts'
 import { Session, type Msg, type Net, type Pos } from './session.ts'
 import {
-  POSE_CODE, SEAT_COLORS, beginFrame, drawItem, drawItemIcon, drawMap, drawPlaced, drawPlayer, drawTags, endFrame, fitCam, followCam, poseHeight,
+  POSE_CODE, SEAT_COLORS, beginFrame, camCenter, drawItem, drawItemIcon, drawMap, drawPlaced, drawPlayer, drawTags, endFrame, followCam,
+  placeCam, placeFits, poseHeight, poseOf,
   type Cam, type Pose, type Tag,
 } from './draw.ts'
+import { Effects, HOW_CODE, fatePose } from './fx.ts'
 import { useLooks } from './looks.ts'
 import './fem-trap.css'
 
 const STEP_MS = 1000 / 60
 const POS_MS = 66
+/** 달리는 중 이만큼 아무 입력이 없으면 자동 기권(시간제한이 없어 한 사람이 라운드를 붙잡지 않게), 그 5초 전부터 알린다 */
+const AFK_MS = 20_000
+const AFK_WARN_MS = 15_000
+/** 끝난 뒤 기록을 보내기까지(연출이 보이게) */
+const END_SHOW_MS = 1_200
+/** 배치 카메라를 키·화면 가장자리로 미는 빠르기(u/ms) */
+const PAN_SPEED = 0.6
+/** 끝난 까닭 문구 */
+const HOW_TEXT: Record<How, string> = {
+  goal: '골인했습니다!', time: '시간이 다 됐습니다', quit: '기권했습니다', water: '물에 빠졌습니다', fall: '떨어졌습니다',
+  spike: '가시에 찔렸습니다', saw: '톱날에 맞았습니다', bullet: '대포알에 맞았습니다', ball: '가시 공에 찔렸습니다', flip: '뒤집개 가시에 찔렸습니다',
+  flame: '불에 탔습니다', spin: '회전 톱에 맞았습니다', hole: '소용돌이에 빨려 들어갔습니다', door: '문에 끼었습니다', trig: '숨은 가시에 찔렸습니다', wreck: '쇠공에 맞았습니다',
+}
 const PHASE_NAME: Record<MatchState['phase'], string> = { pick: '고르기', place: '배치', run: '달리기', score: '점수', over: '끝' }
 
 const enc = new TextEncoder()
@@ -60,15 +75,17 @@ const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia
 
 /**
  * 키보드는 글자(e.key)가 아니라 자판 자리(e.code)로 읽는다: 한글 입력 상태에서는 e.key가 'ㄱ'·'ㅈ' 같은 자모라 R·WASD가 먹지 않았다.
- * 왼쪽 A·←, 오른쪽 D·→, 점프 W·↑·스페이스, 웅크리기 S·↓, 돌리기 R
+ * 왼쪽 A·←, 오른쪽 D·→, 점프 W·↑·스페이스, 웅크리기 S·↓, 돌리기 R, 기권 K(W 옆 Q는 잘못 누르기 쉬워 피했다).
+ * 배치 단계에서는 이동 키가 화면을 민다
  */
-export function keyAction(code: string): 'l' | 'r' | 'j' | 'd' | 'rotate' | null {
+export function keyAction(code: string): 'l' | 'r' | 'j' | 'd' | 'rotate' | 'quit' | null {
   switch (code) {
     case 'KeyA': case 'ArrowLeft': return 'l'
     case 'KeyD': case 'ArrowRight': return 'r'
     case 'KeyW': case 'ArrowUp': case 'Space': return 'j'
     case 'KeyS': case 'ArrowDown': return 'd'
     case 'KeyR': return 'rotate'
+    case 'KeyK': return 'quit'
     default: return null
   }
 }
@@ -146,17 +163,12 @@ function ItemIcon({ item, size = 56 }: { item: ItemId; size?: number }) {
 }
 
 type Keys = { l: boolean; r: boolean; j: boolean; d: boolean }
-type RunLocal = { key: string; world: World; body: Body; rec: InputRecorder; sent: boolean; lastPos: number }
+type RunLocal = { key: string; world: World; body: Body; rec: InputRecorder; sent: boolean; lastPos: number; endAt: number; ash: boolean }
 type Ghost = { cx: number; cy: number; rot: number; set: boolean }
 /** 다른 사람 캐릭터의 보이는 자리(받은 위치로 부드럽게 따라간다) */
 type Shown = { x: number; y: number; r: number }
-
-function poseOf(b: Body): Pose {
-  if (b.end?.kind === 'dead') return 'dead'
-  if (!b.ground) return 'air'
-  if (b.crouch) return 'crouch'
-  return b.vx !== 0 ? 'walk' : 'idle'
-}
+/** 캔버스 위 손끝·마우스(화면 px, 캔버스 기준) */
+type Pointer = { x: number; y: number; on: boolean; touch: boolean }
 
 function Board({ session, names, looks, now, onExit, result, practice }: {
   session: Session
@@ -177,6 +189,23 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   const shownRef = useRef<(Shown | null)[]>([])
   const looksRef = useRef(looks)
   looksRef.current = looks
+  const fxRef = useRef<Effects>(new Effects())
+  /** 배치 카메라가 보는 가운데(u) */
+  const panRef = useRef<{ cx: number; cy: number } | null>(null)
+  const pointerRef = useRef<Pointer>({ x: 0, y: 0, on: false, touch: false })
+  /** 달리기 카메라가 앞쪽으로 당겨 보는 정도(u) */
+  const lookRef = useRef(0)
+  const lastFrameRef = useRef(0)
+  /** 마지막 입력 시각(잠수 기권) */
+  const inputAtRef = useRef(0)
+  /** 기권 요청: 다음 걸음에 기권 키를 넣는다 */
+  const quitRef = useRef(false)
+  /** 폭탄 효과: 지난 상태의 놓음 여부 */
+  const doneRef = useRef<boolean[]>([])
+  const myBombRef = useRef<[number, number] | null>(null)
+  const placedRef = useRef<{ placed: readonly Placed[]; world: World } | null>(null)
+  const [afk, setAfk] = useState(false)
+  const afkShown = useRef(false)
   const [rot, setRot] = useState(0)
   const [touch] = useState(coarse)
   const me = session.mySeat
@@ -193,7 +222,8 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   // 새 라운드면 돌림 처음으로
   useEffect(() => { setRot(0); ghostRef.current.rot = 0; ghostRef.current.set = false }, [st.round, st.phase])
 
-  const bits = () => (keys.current.l ? KEY_L : 0) | (keys.current.r ? KEY_R : 0) | (keys.current.j ? KEY_J : 0) | (keys.current.d ? KEY_D : 0)
+  const bits = () => (keys.current.l ? KEY_L : 0) | (keys.current.r ? KEY_R : 0) | (keys.current.j ? KEY_J : 0) | (keys.current.d ? KEY_D : 0) | (quitRef.current ? KEY_X : 0)
+  const giveUp = useCallback(() => { if (session.state.phase === 'run') quitRef.current = true }, [session])
 
   const rotate = useCallback(() => {
     const h = session.state.hand[session.mySeat]
@@ -222,7 +252,10 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   const [bad, setBad] = useState(false)
   const placeNow = () => {
     const c = ghostCheck()
-    if (c?.ok) session.place(c.x, c.y, c.rot)
+    if (c?.ok) {
+      if (isBomb(c.item)) myBombRef.current = [c.x, c.y]
+      session.place(c.x, c.y, c.rot)
+    }
     setBad(!!c && !c.ok)
   }
 
@@ -233,8 +266,11 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
       const a = keyAction(e.code)
       if (a === null) return
       const ph = session.state.phase
+      if (v) inputAtRef.current = performance.now()
       if (a === 'rotate') {
         if (v && ph === 'place' && !e.repeat) rotate()
+      } else if (a === 'quit') {
+        if (v && !e.repeat) giveUp()
       } else keys.current[a] = v
       // 달리기·배치 중에는 방향키·스페이스로 화면이 움직이지 않게
       if (ph === 'run' || ph === 'place' || e.code === 'Space') e.preventDefault()
@@ -246,7 +282,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur) }
-  }, [session, rotate])
+  }, [session, rotate, giveUp])
 
   // 그리기·달리기(애니메이션 프레임마다)
   useEffect(() => {
@@ -259,30 +295,63 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
       const s = session.state
       const m = getMap(s.map)
       const t = now()
+      const pnow = performance.now()
+      const dtMs = lastFrameRef.current === 0 ? 16.7 : Math.min(50, pnow - lastFrameRef.current)
+      lastFrameRef.current = pnow
       const lk = looksRef.current
+      const fx = fxRef.current
       // 달리기 진행
       let run = runRef.current
-      let tick = 0
+      let tick = Math.max(0, Math.floor((t - s.start) / STEP_MS))
+      const runStart = s.start + RUN_DELAY_MS
       if (s.phase === 'run') {
         const key = `${s.round}:${s.start}`
         if (!run || run.key !== key) {
-          run = { key, world: buildWorld(m, s.placed), body: spawn(m), rec: new InputRecorder(), sent: false, lastPos: 0 }
+          const body = spawn(m)
+          body.ev = []
+          run = { key, world: buildWorld(m, s.placed), body, rec: new InputRecorder(), sent: false, lastPos: 0, endAt: 0, ash: false }
           runRef.current = run
+          fx.reset()
+          quitRef.current = false
+          inputAtRef.current = pnow
+          setAfk(false)
         }
-        const runStart = s.start + RUN_DELAY_MS
         tick = Math.max(0, Math.min(RUN_TICKS, Math.floor((t - runStart) / STEP_MS)))
         if (s.runs[me] !== null) run.sent = true
+        const body = run.body
+        // 잠수: 출발 뒤 입력이 없으면 알리고, 더 없으면 기권
+        if (!run.sent && !body.end && t >= runStart) {
+          const idle = pnow - Math.max(inputAtRef.current, pnow - (t - runStart))
+          if (idle >= AFK_MS) quitRef.current = true
+          const warn = idle >= AFK_WARN_MS
+          if (warn !== afkShown.current) { afkShown.current = warn; setAfk(warn) }
+        }
         let guard = 0
-        while (!run.sent && !run.body.end && run.body.t < tick && guard++ < 600) {
+        while (!run.sent && !body.end && body.t < tick && guard++ < 600) {
           const b = bits()
           run.rec.push(b)
-          step(run.world, run.body, b)
+          step(run.world, body, b)
         }
-        if (!run.sent && run.body.end) { run.sent = true; session.submitRun(run.rec.rle) }
+        for (const e of body.ev ?? []) fx.event(e, pnow)
+        if (body.ev) body.ev.length = 0
+        if (!body.end) {
+          fx.slide(body, pnow)
+        }
+        fx.crumbles(body, s.placed, body.t)
+        if (body.end && run.endAt === 0) {
+          run.endAt = pnow
+          fx.fate(me, body.end.how, body.x, body.y, body.face, pnow, heightOf(body))
+          if (afkShown.current) { afkShown.current = false; setAfk(false) }
+        }
+        // 끝난 모습(죽음·골인 연출)이 보이게 조금 뒤에 보낸다: 마지막 사람이 보내면 바로 점수로 넘어가므로
+        if (!run.sent && body.end && pnow - run.endAt >= END_SHOW_MS) { run.sent = true; session.submitRun(run.rec.rle) }
         if (t - run.lastPos >= POS_MS && t >= runStart) {
           run.lastPos = t
-          const b = run.body
-          session.sendPos({ m: 'run', x: b.x, y: b.y, f: b.face, r: s.round, s: POSE_CODE.indexOf(poseOf(b)), ...(b.end ? { e: b.end.kind } : {}) })
+          const pose = poseOf(body)
+          session.sendPos({
+            m: 'run', x: body.x, y: body.y, f: pose === 'wall' ? (-body.touch as 1 | -1) : body.face, r: s.round, s: POSE_CODE.indexOf(pose),
+            ...(body.end ? { e: body.end.kind, h: HOW_CODE.indexOf(body.end.how) } : {}),
+          })
         }
       }
       // 배치 중 내 사물 자리(보기 전용)
@@ -290,6 +359,18 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
         const g = ghostRef.current
         if (g.set) session.sendPos({ m: 'place', cx: g.cx, cy: g.cy, rot: g.rot, r: s.round })
       }
+      // 폭탄이 터지면(누가 폭탄류를 놓은 순간)
+      if (s.phase === 'place') {
+        for (let seat = 0; seat < s.seats; seat++) {
+          const item = s.hand[seat]
+          if (s.done[seat] && !doneRef.current[seat] && item && isBomb(item)) {
+            const p = session.peers[seat]
+            const at = seat === me ? myBombRef.current : p && p.m === 'place' ? [p.cx, p.cy] as [number, number] : null
+            if (at) fx.explode(at[0], at[1], BOMB_RADIUS[item] ?? 1)
+          }
+        }
+      }
+      doneRef.current = [...s.done]
       // 캔버스 크기
       const dpr = window.devicePixelRatio || 1
       const w = wrap.clientWidth
@@ -300,27 +381,74 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
       }
       const main = cv.getContext('2d')
       if (!main || w === 0 || h === 0) return
-      const following = s.phase === 'run' && run && !run.body.end
-      const cam = following ? followCam(w, h, run!.body.x / 256, run!.body.y / 256 - 10, dpr) : fitCam(w, h, dpr)
+      // 카메라
+      let cam: Cam
+      const body = s.phase === 'run' ? run?.body ?? null : null
+      // 처음엔 출발 자리가 왼쪽에 보이게
+      if (!panRef.current) panRef.current = { cx: m.start.x * CELL_U + 200, cy: m.start.y * CELL_U }
+      const pan = panRef.current
+      if (body && (!body.end || pnow - run!.endAt < 1400)) {
+        // 내 캐릭터: 바라보는 쪽을 조금 더 보여 준다
+        lookRef.current += ((body.end ? 0 : body.face * 36) - lookRef.current) * Math.min(1, dtMs / 260)
+        cam = followCam(w, h, body.x / 256 + lookRef.current, body.y / 256 - 20, dpr)
+      } else if (body) {
+        // 끝난 뒤: 아직 달리는 사람을 따라 본다
+        let target: Shown | null = null
+        for (let seat = 0; seat < s.seats; seat++) {
+          const p = session.peers[seat]
+          const sh = shownRef.current[seat]
+          if (seat !== me && p && p.m === 'run' && p.r === s.round && !p.e && sh) { target = sh; break }
+        }
+        cam = target ? followCam(w, h, target.x / 256, target.y / 256 - 20, dpr) : placeCam(w, h, pan.cx, pan.cy, dpr)
+      } else {
+        // 고르기·배치·점수: 키(A·D·W·S, 방향키)와 화면 가장자리로 민다
+        if (!placeFits(w, h, dpr)) {
+          let vx = (keys.current.r ? 1 : 0) - (keys.current.l ? 1 : 0)
+          let vy = (keys.current.d ? 1 : 0) - (keys.current.j ? 1 : 0)
+          const pt = pointerRef.current
+          if (pt.on && s.phase === 'place') {
+            const edge = pt.touch ? Math.max(28, w * 0.12) : 28
+            if (pt.x < edge) vx = -1
+            else if (pt.x > w - edge) vx = 1
+            if (pt.y < edge * 0.6) vy = -1
+            else if (pt.y > h - edge * 0.6) vy = 1
+          }
+          const c0 = placeCam(w, h, pan.cx, pan.cy, dpr)
+          const [ccx, ccy] = camCenter(c0, w, h)
+          pan.cx = ccx + vx * PAN_SPEED * dtMs
+          pan.cy = ccy + vy * PAN_SPEED * dtMs
+        }
+        cam = placeCam(w, h, pan.cx, pan.cy, dpr)
+      }
       camRef.current = cam
+      // 화면이 밀리면 손끝·마우스 아래 칸도 바뀐다
+      if (s.phase === 'place' && pointerRef.current.on && s.hand[me] && !s.done[me]) {
+        const pt = pointerRef.current
+        const gh = ghostRef.current
+        gh.cx = Math.floor((pt.x / cam.scale + cam.x) / CELL_U)
+        gh.cy = Math.floor((pt.y / cam.scale + cam.y) / CELL_U) - (pt.touch ? 2 : 0)
+        gh.set = true
+      }
       const g = beginFrame(cam, w, h)
       if (!g) return
       drawMap(g, m, t, s.phase === 'place')
-      const body = s.phase === 'run' ? run?.body : undefined
-      drawPlaced(g, s.placed, tick, s.phase === 'run' ? run!.world : null, (id) => {
-        const at = body?.crumble[id]
-        return at !== undefined && body!.t >= at + CRUMBLE_DELAY
-      })
+      // 놓인 사물(달리기 밖에서도 움직이는 모습을 미리 보여 준다)
+      let world: World | null = s.phase === 'run' && run ? run.world : null
+      if (!world) {
+        if (!placedRef.current || placedRef.current.placed !== s.placed) placedRef.current = { placed: s.placed, world: buildWorld(m, s.placed) }
+        world = placedRef.current.world
+      }
+      drawPlaced(g, s.placed, tick, world, body, (cx, cy) => fx.springMs(cx, cy, pnow))
       // 다른 사람이 끌고 있는 사물
       if (s.phase === 'place') {
         session.peers.forEach((p, seat) => {
           const it = s.hand[seat]
           if (!p || p.m !== 'place' || p.r !== s.round || !it || s.done[seat] || seat === me) return
           const [ax, ay] = anchor(it, p.cx, p.cy, p.rot)
-          drawItem(g, it, ax, ay, p.rot, { ghost: 'ok', t: 0 })
+          drawItem(g, it, ax, ay, p.rot, { ghost: 'ok', t: tick })
         })
         const c = ghostCheck()
-        if (c && ghostRef.current.set) drawItem(g, c.item, c.x, c.y, c.rot, { ghost: c.ok ? 'ok' : 'bad', t: 0, dir: 0 })
+        if (c && ghostRef.current.set) drawItem(g, c.item, c.x, c.y, c.rot, { ghost: c.ok ? 'ok' : 'bad', t: tick, dir: 0, hint: true })
       }
       // 캐릭터(이름표는 키운 뒤 화면 해상도로)
       const sx = m.start.x * 256 * CELL_U + 128 * CELL_U
@@ -334,25 +462,48 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
           const smooth = sh && sh.r === s.round && Math.abs(sh.x - p.x) < 40 * 256 && Math.abs(sh.y - p.y) < 40 * 256
           const shown: Shown = smooth ? { x: sh.x + (p.x - sh.x) * 0.35, y: sh.y + (p.y - sh.y) * 0.35, r: s.round } : { x: p.x, y: p.y, r: s.round }
           shownRef.current[seat] = shown
-          const pose = p.e === 'dead' ? 'dead' : POSE_CODE[(p as Extract<Pos, { m: 'run' }>).s ?? 0] ?? 'idle'
-          drawPlayer(g, lk[seat] ?? null, shown.x, shown.y, { face: p.f, pose, time: t, ghost: true })
-          tags.push({ x: shown.x / 256, y: shown.y / 256 - poseHeight(pose), name: names[seat] ?? '?', seat, ghost: true })
+          const code = (p as Extract<Pos, { m: 'run' }>).s ?? 0
+          const pose: Pose = POSE_CODE[code] ?? 'idle'
+          if (p.e) fx.fate(seat, HOW_CODE[p.h ?? -1] ?? (p.e === 'goal' ? 'goal' : p.e === 'time' ? 'time' : 'spike'), shown.x, shown.y, p.f, pnow, pose === 'crouch' ? 24 * 256 : undefined)
+          else fx.peer(seat, code, shown.x, shown.y)
+          const fate = fx.fates.get(seat)
+          const fp = fate ? fatePose(fate, pnow - fate.at) : undefined
+          const fx0 = fate ? fate.x : shown.x
+          const fy0 = fate ? fate.y : shown.y
+          drawPlayer(g, lk[seat] ?? null, fx0, fy0, { face: fate ? fate.face : p.f, pose: fate ? 'idle' : pose, time: t, ghost: true, wall: pose === 'wall' ? -p.f : 0, fate: fp })
+          if (!fp?.hide) tags.push({ x: fx0 / 256 + (fp?.dx ?? 0), y: fy0 / 256 + (fp?.dy ?? 0) - poseHeight(pose), name: names[seat] ?? '?', seat, ghost: true })
         } else if (s.phase !== 'run') {
           // 출발 자리 양옆으로 18u씩 번갈아(+1, -1, +2, -2칸째): 캐릭터·이름표가 겹치지 않게
           const k = (seat < me ? seat : seat - 1) + 1
           const px = sx + (k % 2 === 1 ? 1 : -1) * Math.ceil(k / 2) * 18 * 256
           drawPlayer(g, lk[seat] ?? null, px, sy, { time: t, ghost: true })
-          tags.push({ x: px / 256, y: sy / 256 - 24, name: names[seat] ?? '?', seat, ghost: true })
+          tags.push({ x: px / 256, y: sy / 256 - 43, name: names[seat] ?? '?', seat, ghost: true })
         }
       }
-      if (body) {
-        const pose = poseOf(body)
-        drawPlayer(g, lk[me] ?? null, body.x, body.y, { face: body.face, pose, time: t })
-        tags.unshift({ x: body.x / 256, y: body.y / 256 - poseHeight(pose), name: names[me] ?? '?', seat: me, ghost: false })
+      if (body && run) {
+        const fate = fx.fates.get(me)
+        const fp = fate ? fatePose(fate, pnow - fate.at) : undefined
+        if (fate && fp) {
+          const ms = pnow - fate.at
+          if (fate.how === 'flame' && ms >= 700 && !run.ash) { run.ash = true; fx.ash(fate.x, fate.y) }
+          if (fate.how === 'water' && ms < 900 && Math.random() < 0.3) fx.bubble(fate.x, fate.y + (fp.dy - 20) * 256)
+          drawPlayer(g, lk[me] ?? null, fate.x, fate.y, { face: fate.face, pose: 'idle', time: t, fate: fp })
+          if (!fp.hide) tags.unshift({ x: fate.x / 256 + fp.dx, y: fate.y / 256 + fp.dy - 43, name: names[me] ?? '?', seat: me, ghost: false })
+        } else if (!body.inside) {
+          const pose = poseOf(body)
+          drawPlayer(g, lk[me] ?? null, body.x, body.y, {
+            face: pose === 'wall' ? -body.touch : body.face, pose, time: t, wall: pose === 'wall' ? body.touch : 0, scale: fx.bodyScale(pnow),
+          })
+          tags.unshift({ x: body.x / 256, y: body.y / 256 - poseHeight(pose), name: names[me] ?? '?', seat: me, ghost: false })
+        } else {
+          tags.unshift({ x: body.x / 256, y: body.y / 256 - 24, name: names[me] ?? '?', seat: me, ghost: false })
+        }
       } else {
         drawPlayer(g, lk[me] ?? null, sx, sy, { time: t })
-        tags.unshift({ x: sx / 256, y: sy / 256 - 24, name: names[me] ?? '?', seat: me, ghost: false })
+        tags.unshift({ x: sx / 256, y: sy / 256 - 43, name: names[me] ?? '?', seat: me, ghost: false })
       }
+      fx.update(pnow)
+      fx.draw(g)
       endFrame(main, cam, dpr)
       drawTags(main, cam, dpr, tags)
     }
@@ -370,7 +521,16 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
     const lift = e.pointerType === 'touch' ? 2 : 0
     return [Math.floor(wx / CELL_U), Math.floor(wy / CELL_U) - lift]
   }
-  const onPointer = (e: ReactPointerEvent<HTMLCanvasElement>, kind: 'down' | 'move' | 'up') => {
+  const onPointer = (e: ReactPointerEvent<HTMLCanvasElement>, kind: 'down' | 'move' | 'up' | 'leave') => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const pt = pointerRef.current
+    pt.x = e.clientX - rect.left
+    pt.y = e.clientY - rect.top
+    pt.touch = e.pointerType !== 'mouse'
+    // 가장자리로 밀기: 마우스는 올려 두기만 해도, 손끝은 끄는 동안만
+    pt.on = kind !== 'leave' && kind !== 'up' ? (pt.touch ? e.buttons !== 0 || kind === 'down' : true) : false
+    inputAtRef.current = performance.now()
+    if (kind === 'leave') return
     if (session.state.phase !== 'place' || !hand || st.done[me]) return
     if (kind === 'move' && e.pointerType !== 'mouse' && e.buttons === 0) return
     const [cx, cy] = toCell(e)
@@ -383,7 +543,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   }
 
   const hold = (k: keyof Keys) => ({
-    onPointerDown: (e: ReactPointerEvent) => { e.preventDefault(); keys.current[k] = true },
+    onPointerDown: (e: ReactPointerEvent) => { e.preventDefault(); keys.current[k] = true; inputAtRef.current = performance.now() },
     onPointerUp: () => { keys.current[k] = false },
     onPointerLeave: () => { keys.current[k] = false },
     onPointerCancel: () => { keys.current[k] = false },
@@ -392,7 +552,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
 
   const t = now()
   const runStart = st.start + RUN_DELAY_MS
-  const left = Math.max(0, Math.ceil(((st.phase === 'run' ? Math.min(st.end, runStart + RUN_MS) : st.end) - t) / 1000))
+  const left = Math.max(0, Math.ceil((st.end - t) / 1000))
   const countdown = st.phase === 'run' && t < runStart ? Math.ceil((runStart - t) / 1000) : null
   const host = session.host()
   const myRun = st.phase === 'run' ? runRef.current?.body.end ?? null : null
@@ -403,20 +563,21 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   if (st.phase === 'place') {
     if (!hand) hint = '이번 라운드에는 놓을 사물이 없습니다'
     else if (st.done[me]) hint = '놓았습니다. 다른 사람을 기다리는 중입니다'
-    else hint = touch ? '맵을 눌러 자리를 고른 뒤 「놓기」를 누르세요' : '마우스로 자리를 고르고 클릭해 놓습니다. R로 돌립니다'
+    else if (touch) hint = '맵을 눌러 자리를 고른 뒤 「놓기」를 누르세요. 끌어서 가장자리로 가면 화면이 밀립니다'
+    else hint = '마우스로 자리를 고르고 클릭해 놓습니다. R로 돌리고, A·D(← →)나 화면 가장자리로 화면을 밉니다'
   } else if (st.phase === 'run') {
+    const waiting = st.runs.some((r, i) => r === null && i !== me && session.alive(i))
+    const how = runRef.current?.body.end?.how
     if (countdown !== null) hint = '곧 출발합니다'
-    else if (myRun?.kind === 'goal') hint = '골인했습니다!'
-    else if (myRun?.kind === 'dead') hint = '탈락했습니다'
-    else if (myRun?.kind === 'time') hint = '시간이 다 됐습니다'
-    else hint = touch ? '' : 'A·D(← →) 이동, W·스페이스 점프, S(↓) 웅크리기 · 얇은 판에서 S + 점프로 내려갑니다'
+    else if (myRun && how) hint = `${HOW_TEXT[how]}${waiting ? ' 다른 사람을 기다리는 중입니다' : ''}`
+    else hint = touch ? '' : 'A·D(← →) 이동, W·스페이스 점프, S(↓) 웅크리기(웅크리면 멈춥니다), K 기권'
   }
 
   return (
     <div className="femtrap">
       <div className="femtrap-top">
         <span className="femtrap-title">{manifest.name}</span>
-        <span className="femtrap-phase">{st.round}라운드 · {PHASE_NAME[st.phase]}{st.phase !== 'over' && st.phase !== 'score' ? ` · ${left}초` : ''}</span>
+        <span className="femtrap-phase">{st.round}라운드 · {PHASE_NAME[st.phase]}{st.phase === 'pick' || st.phase === 'place' ? ` · ${left}초` : ''}</span>
         <button type="button" className="btn btn-sm btn-ghost" onClick={onExit}>나가기</button>
       </div>
       {practice}
@@ -437,6 +598,14 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
           onPointerDown={(e) => onPointer(e, 'down')}
           onPointerMove={(e) => onPointer(e, 'move')}
           onPointerUp={(e) => onPointer(e, 'up')}
+          onPointerLeave={(e) => onPointer(e, 'leave')}
+          onPointerCancel={(e) => onPointer(e, 'leave')}
+          onWheel={(e) => {
+            const pan = panRef.current
+            if (!pan || st.phase === 'run') return
+            const sc = camRef.current.scale
+            pan.cx += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / sc
+          }}
         />
         {countdown !== null && <div className="femtrap-count" aria-live="polite">{countdown}</div>}
         {st.phase === 'pick' && (
@@ -469,11 +638,17 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
       <div className="femtrap-panel">
         {hint && <p className="muted femtrap-hint">{hint}</p>}
         {bad && st.phase === 'place' && !st.done[me] && <p className="form-error femtrap-hint" role="alert">그 자리에는 놓을 수 없습니다</p>}
+        {afk && st.phase === 'run' && !myRun && <p className="form-error femtrap-hint" role="alert">입력이 없어 곧 자동으로 기권합니다</p>}
         {st.phase === 'place' && hand && !st.done[me] && (
           <div className="femtrap-row">
             <span className="femtrap-holding"><ItemIcon item={hand} size={32} />{ITEMS[hand].name}</span>
             {ITEMS[hand].rots > 1 && <button type="button" className="btn" onClick={rotate}>돌리기{touch ? '' : ' (R)'} {rot + 1}/{ITEMS[hand].rots}</button>}
             <button type="button" className="btn btn-primary" onClick={placeNow}>놓기</button>
+          </div>
+        )}
+        {st.phase === 'run' && countdown === null && !myRun && (
+          <div className="femtrap-row femtrap-quit">
+            <button type="button" className="btn btn-sm btn-ghost" onClick={giveUp}>기권{touch ? '' : ' (K)'}</button>
           </div>
         )}
         {st.phase === 'run' && touch && countdown === null && !myRun && (

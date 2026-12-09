@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { botRun } from './bot.ts'
+import { ITEM_IDS, isBomb } from './items.ts'
 import { getMap } from './maps.ts'
 import { buildWorld, KEY_R } from './physics.ts'
 import {
@@ -20,12 +21,18 @@ const goalRun = () => botRun(buildWorld(getMap('quarry'), [])).rle
 const deadRun = () => [KEY_R, 600]
 
 describe('상자', () => {
-  test('씨앗·라운드가 같으면 같은 상자, 인원 + 1개, 폭탄은 1개까지', () => {
+  test('씨앗·라운드가 같으면 같은 상자, 인원 + 3개, 폭탄류는 합쳐 1개까지', () => {
     expect(genBox(7, 3, 6)).toEqual(genBox(7, 3, 6))
     expect(genBox(7, 3, 6)).not.toEqual(genBox(7, 4, 6))
-    for (let r = 1; r < 200; r++) expect(genBox(99, r, 6).filter((x) => x === 'bomb').length).toBeLessThanOrEqual(1)
-    expect(mk(4).box.length).toBe(5)
-    expect(mk(1, { practice: true }).box.length).toBe(2)
+    for (let r = 1; r < 200; r++) expect(genBox(99, r, 8).filter(isBomb).length).toBeLessThanOrEqual(1)
+    expect(mk(4).box.length).toBe(7)
+    expect(mk(5).box.length).toBe(8)
+    expect(mk(1, { practice: true }).box.length).toBe(4)
+  })
+  test('새 사물도 상자에서 나온다', () => {
+    const seen = new Set<string>()
+    for (let r = 1; r < 400; r++) for (const it of genBox(5, r, 8)) seen.add(it)
+    expect([...seen].sort()).toEqual([...ITEM_IDS].sort())
   })
 })
 
@@ -75,6 +82,18 @@ describe('사건', () => {
     st = { ...st, placed: [{ id: 1, item: 'crate', x: 10, y: 10, rot: 0, by: 1 }, { id: 2, item: 'crate', x: 14, y: 10, rot: 0, by: 1 }], nextId: 3, box: [{ item: 'bomb', by: null }, { item: 'crate', by: null }, { item: 'crate', by: null }] }
     st = feed(st, [{ t: 'pick', seat: 0, slot: 0 }, { t: 'pick', seat: 1, slot: 1 }, { t: 'next', at: T0 }, { t: 'place', seat: 0, x: 11, y: 11, rot: 0 }])
     expect(st.placed.map((p) => p.id)).toEqual([2])
+  })
+  test('작은 폭탄은 1칸, 큰 폭탄은 5×5를 지운다', () => {
+    const base = mk(2)
+    const placed = [{ id: 1, item: 'crate' as const, x: 10, y: 10, rot: 0, by: 1 }, { id: 2, item: 'crate' as const, x: 11, y: 10, rot: 0, by: 1 }, { id: 3, item: 'crate' as const, x: 13, y: 12, rot: 0, by: 1 }]
+    const boom = (item: 'tnt' | 'megabomb', x: number, y: number) => {
+      let st: MatchState = { ...base, placed, nextId: 4, box: [{ item, by: null }, { item: 'crate', by: null }, { item: 'crate', by: null }] }
+      st = feed(st, [{ t: 'pick', seat: 0, slot: 0 }, { t: 'pick', seat: 1, slot: 1 }, { t: 'next', at: T0 }, { t: 'place', seat: 0, x, y, rot: 0 }])
+      return st.placed.map((p) => p.id)
+    }
+    expect(boom('tnt', 10, 10)).toEqual([2, 3])
+    expect(boom('megabomb', 11, 11)).toEqual([])
+    expect(boom('megabomb', 9, 9)).toEqual([3])
   })
   test('달리기: 입력을 재생해 결과를 정하고, 입력 없는 좌석은 실패', () => {
     let st = feed(mk(3), [{ t: 'next', at: T0 }, { t: 'next', at: T0 + 1 }])

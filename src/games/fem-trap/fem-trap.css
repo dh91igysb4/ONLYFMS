@@ -92,3 +92,6 @@
   .femtrap-overlay, .femtrap-sheet, .femtrap-pop { animation: none; }
   .femtrap-bar > span, .femtrap-card { transition: none; }
 }
+.femtrap-quit { justify-content: flex-end; }
+/* 폰: 맵이 가로로 길어 무대를 조금 더 높게 */
+@media (max-width: 600px) { .femtrap-stage { aspect-ratio: 4 / 3; } }
