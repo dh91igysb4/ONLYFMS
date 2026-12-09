@@ -517,7 +517,7 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
     }
   }
   if (o.owner !== undefined && !o.ghost) {
-    const [dx, dy] = cells[0]
+    const [dx, dy] = isBomb(item) ? [0, 0] : cells[0]
     g.fillStyle = '#2a2135'
     g.fillRect(px + dx * U + 2, py + dy * U + 2, 5, 5)
     g.fillStyle = SEAT_COLORS[o.owner % SEAT_COLORS.length]
