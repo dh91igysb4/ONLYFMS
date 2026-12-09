@@ -2,12 +2,12 @@ import { describe, expect, test } from 'vitest'
 import { botRun } from './bot.ts'
 import { mapPlaced } from './match.ts'
 import { COLS, MAP_IDS, getMap } from './maps.ts'
-import { ITEMS, itemCells, type Placed } from './items.ts'
+import { ITEMS, ITEM_IDS, isBomb, itemCells, type Placed } from './items.ts'
 import {
   ACC_AIR, ACC_GROUND, AIR_MAX, C, CANNON_FIRST, FALL_MAX, GLUE_JUMP_V, SPRING_SIDE_VX, SPRING_SIDE_VY, replayAll, resimulate, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FLAME_OFF, FLAME_ON, FLIP_PERIOD, GRAV, H, HC, HW, InputRecorder,
   JUMP_V, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, LAUNCH_HOLD, LAUNCH_VX, LAUNCH_VY, RUN_MAX, WALK_MAX, PORTAL_OPEN, PORTAL_PERIOD, RUN_TICKS, SPIN_R, SPRING_V, TRIG_DELAY,
   flameDir, WALLJUMP_VX, WALLJUMP_VY, WIND_DOWN, WIND_H, WIND_UP, WIND_UP_MAX, WIND_VX_MAX, WRECK_L, HOLE_R, buildWorld, bulletsAt, launcherLoaded, doorShut, flameOn, heightOf, isin, isqrt, replay, sawPos, spawn, spinPos, step,
-  validRle, wreckPos, flipRect, flipSide, sawRail, type World, moverAt, MOVER_LEN, MOVER_PERIOD, WHEEL_R, WHEEL_W,
+  validRle, wreckPos, flipRect, flipSide, sawRail, type World, moverAt, stuckIn, MOVER_LEN, MOVER_PERIOD, WHEEL_R, WHEEL_W,
 } from './physics.ts'
 import { checkPlace } from './items.ts'
 
@@ -543,7 +543,7 @@ describe('사물 4방향 돌리기(v9)', () => {
     expect(up.ground).toBe(true)
     expect(jump(1).y).toBe(16 * C)
   })
-  test('캐논 아래로: 밑으로 나와 내려가고, 밑이 막혔으면 위로 나간다', () => {
+  test('캐논 아래로: 밑으로 나와 내려가고, 밑이 막혔으면 옆으로, 옆도 막혔으면 위로 나간다', () => {
     const fire = (y: number) => {
       const w = buildWorld(m, [P('launcher', 8, y, 1)])
       const b = spawn(m)
@@ -558,7 +558,21 @@ describe('사물 4방향 돌리기(v9)', () => {
     expect(down.vy).toBeGreaterThan(0)
     expect(down.vx).toBeGreaterThan(0)
     expect(down.y).toBe(12 * C + H)
-    expect(fire(14).vy).toBeLessThan(0)
+    // 밑이 막혔으면(v11) 바라보는 옆으로 나와 그대로 아래로 날아간다
+    const side = fire(14)
+    expect(side.vy).toBeGreaterThan(0)
+    expect(side.vx).toBeGreaterThan(0)
+    expect(side.x).toBe(10 * C + HW)
+    expect(side.y).toBe(16 * C)
+    // 밑도 옆도 막혔을 때만 위로
+    const w = buildWorld(m, [P('launcher', 8, 14, 1), P('crate', 10, 15, 0, 1, 2)])
+    const b = spawn(m)
+    b.inside = { id: 1, t: 0, dir: 1 }
+    b.x = 9 * C
+    b.y = 14 * C
+    for (let i = 0; i < LAUNCH_HOLD; i++) step(w, b, 0)
+    expect(b.vy).toBeLessThan(0)
+    expect(stuckIn(w, b)).toBe(0)
   })
   test('숨은 가시 옆으로: 그 면에 닿아 있으면 잠시 뒤 솟아 탈락', () => {
     const w = buildWorld(m, [P('trigger', 8, 15, 3, 2)])
@@ -666,5 +680,69 @@ describe('움직이는 발판(v10)', () => {
     const a = run(w, bits, 500)
     const c = run(w, bits, 500)
     expect([a.x, a.y, a.vx, a.vy]).toEqual([c.x, c.y, c.vx, c.vy])
+  })
+})
+
+describe('끼임 없음(v11)', () => {
+  const m = getMap('quarry')
+  const P = (item: Placed['item'], x: number, y: number, rot = 0, id = 1): Placed => ({ id, item, x, y, rot, by: 1 })
+  test('눕힌 순간이동 문으로 나올 때 위가 막혔으면 밑으로 나오고, 밑도 막혔으면 타지 않는다', () => {
+    const go = (extra: Placed[]) => {
+      const w = buildWorld(m, [P('portal', 5, 14, 0, 1), P('portal', 20, 6, 1, 2), ...extra])
+      const b = spawn(m)
+      b.x = 3 * C + C / 2
+      b.y = 16 * C
+      for (let i = 0; i < 60 && b.x < 15 * C; i++) step(w, b, KEY_R)
+      return [w, b] as const
+    }
+    const [w0, open] = go([])
+    expect(open.x).toBeGreaterThan(15 * C)
+    expect(stuckIn(w0, open)).toBe(0)
+    // 문 위 두 칸을 막으면 머리를 문 윗변에 맞춰 밑으로
+    const [w1, low] = go([P('crate', 20, 5, 0, 3), P('crate', 21, 5, 0, 4)])
+    expect(low.x).toBeGreaterThan(15 * C)
+    expect(stuckIn(w1, low)).toBe(0)
+    // 위아래가 다 막혔으면 그대로 지나간다
+    const [, none] = go([P('crate', 20, 5, 0, 3), P('crate', 21, 5, 0, 4), P('crate', 20, 7, 0, 5), P('crate', 21, 7, 0, 6)])
+    expect(none.x).toBeLessThan(15 * C)
+  })
+  test('캐논에 벽을 타다 들어가도 미끄러짐 속도 제한이 남지 않는다', () => {
+    const w = buildWorld(m, [P('launcher', 8, 6, 1)])
+    const b = spawn(m)
+    b.inside = { id: 1, t: 0, dir: 1 }
+    b.slide = true
+    b.x = 9 * C
+    b.y = 6 * C
+    for (let i = 0; i < LAUNCH_HOLD + 2; i++) step(w, b, KEY_L)
+    expect(b.vy).toBe(FALL_MAX)
+  })
+  test('무작위 사물·입력으로 달려도 단단한 칸에 끼지 않는다(닫히는 문·이어진 캐논 제외)', () => {
+    const rng = (s: number) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 }
+    for (let seed = 1; seed <= 150; seed++) {
+      const r = rng(seed)
+      const id = MAP_IDS[seed % MAP_IDS.length]
+      const map = getMap(id)
+      const placed: Placed[] = [...mapPlaced(id)]
+      let nid = 100
+      for (let i = 0; i < 300 && placed.length < 50; i++) {
+        const it = ITEM_IDS[Math.floor(r() * ITEM_IDS.length)]
+        if (isBomb(it) || it === 'door' || (it === 'launcher' && placed.some((p) => p.item === 'launcher'))) continue
+        const x = Math.floor(r() * 30)
+        const y = Math.floor(r() * 24)
+        const rot = Math.floor(r() * ITEMS[it].rots)
+        const c = checkPlace(map, placed, it, x, y, rot)
+        if (c.ok) placed.push({ id: nid++, item: it, x, y, rot, by: 0, ...(c.dir !== undefined ? { dir: c.dir } : {}) })
+      }
+      const w = buildWorld(map, placed)
+      for (let k = 0; k < 3; k++) {
+        const b = spawn(map)
+        let bits = KEY_R
+        for (let t = 0; t < 900 && !b.end; t++) {
+          if (r() < 0.08) bits = (r() < 0.7 ? KEY_R : r() < 0.5 ? KEY_L : 0) | (r() < 0.5 ? KEY_J : 0) | (r() < 0.1 ? KEY_D : 0) | (r() < 0.3 ? KEY_S : 0)
+          step(w, b, bits)
+          if (stuckIn(w, b) !== 0) throw new Error(`끼임: seed ${seed} t ${t} (${b.x}, ${b.y})`)
+        }
+      }
+    }
   })
 })

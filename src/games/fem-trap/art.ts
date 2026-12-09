@@ -363,28 +363,6 @@ function crumble(stage: number, seed = 0): Px {
   return g.done(SAND)
 }
 
-/** 대포 오른쪽(24×24): 쇠 몸통 + 칸 윗부분의 포신(가로 탄은 칸 위에서 3픽셀 높이로 나간다) */
-function cannonSide(): Px {
-  const g = new Grid(24, 24)
-  // 몸통
-  g.rect(1, 7, 22, 23, 'k')
-  g.rect(2, 8, 21, 22, 'd')
-  g.rect(2, 8, 21, 8, 'm')
-  g.rect(4, 11, 19, 19, 'm')
-  g.box(4, 11, 19, 19, 'k')
-  g.rect(5, 12, 18, 12, 'l')
-  for (const [x, y] of [[3, 9], [20, 9], [3, 21], [20, 21]]) g.set(x, y, 'h')
-  // 포신(0~6행)
-  g.rect(7, 0, 23, 6, 'k')
-  g.rect(8, 1, 20, 5, 'm')
-  g.rect(8, 1, 20, 1, 'h')
-  g.rect(8, 5, 20, 5, 'd')
-  g.rect(21, 1, 22, 5, 'l')
-  g.rect(23, 2, 23, 4, 'K')
-  g.rect(9, 6, 12, 7, 'k')
-  return g.done({ ...IRON, K: '#0e0f14' })
-}
-
 /** 대포 아래로(24×24): 포신이 칸 아래 가운데 */
 function cannonDown(): Px {
   const g = new Grid(24, 24)
@@ -511,7 +489,6 @@ export const ART = {
   ice: ice(),
   belt: [0, 1, 2, 3, 4, 5].map(belt),
   crumble: [0, 1, 2].map((seed) => [0, 1, 2, 3].map((st) => crumble(st, seed))),
-  cannonSide: cannonSide(),
   cannonDown: cannonDown(),
   glue: glue(),
   bomb: [0, 1].map(bomb),
