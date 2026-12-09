@@ -7,12 +7,17 @@ export type ItemId =
   | 'spikeball' | 'flipper' | 'flame' | 'spinsaw' | 'hole' | 'fan'
   | 'portal' | 'door' | 'launcher' | 'trigger' | 'tnt' | 'megabomb'
   | 'gate' | 'stairs' | 'scaffold' | 'hay' | 'wrecking'
+  /** 맵에 처음부터 놓인 1칸 무너지는 블록(무너지는 다리, v9). 상자에서는 나오지 않는다 */
+  | 'brick'
 
 export const ITEM_IDS: readonly ItemId[] = [
   'crate', 'plank', 'beam', 'spikes', 'sawrail', 'spring', 'ice', 'belt', 'crumble', 'cannon', 'glue', 'bomb',
   'spikeball', 'flipper', 'flame', 'spinsaw', 'hole', 'fan', 'portal', 'door', 'launcher', 'trigger', 'tnt', 'megabomb',
   'gate', 'stairs', 'scaffold', 'hay', 'wrecking',
 ]
+
+/** 상자에서 나오는 사물(ITEM_IDS)에 없는, 맵이 처음부터 까는 사물 */
+export const MAP_ONLY: readonly ItemId[] = ['brick']
 
 /** 놓는 순간 범위의 놓인 사물을 지우는 폭탄류와 그 반지름(칸): 작은 1칸, 폭탄 3×3, 큰 5×5 */
 export const BOMB_RADIUS: Partial<Record<ItemId, number>> = { tnt: 0, bomb: 1, megabomb: 2 }
@@ -32,46 +37,46 @@ export type ItemDef = {
 
 export const ITEMS: Record<ItemId, ItemDef> = {
   crate: { name: '나무 상자', rots: 1, weight: 9, trap: false, cells: [[0, 0]] },
-  plank: { name: '긴 판', rots: 2, weight: 9, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
+  plank: { name: '긴 판', rots: 4, weight: 9, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
   beam: { name: 'ㄱ자 철골', rots: 4, weight: 6, trap: false, cells: [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]] },
-  spikes: { name: '가시 줄', rots: 1, weight: 8, trap: true, cells: [[0, 0]] },
-  sawrail: { name: '톱날 레일', rots: 2, weight: 6, trap: true, cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
+  spikes: { name: '가시 줄', rots: 4, weight: 8, trap: true, cells: [[0, 0]] },
+  sawrail: { name: '톱날 레일', rots: 4, weight: 6, trap: true, cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
   spring: { name: '스프링', rots: 4, weight: 6, trap: false, cells: [[0, 0]] },
-  ice: { name: '얼음판', rots: 1, weight: 5, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
-  belt: { name: '컨베이어', rots: 2, weight: 5, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
-  crumble: { name: '무너지는 발판', rots: 1, weight: 5, trap: false, cells: [[0, 0], [1, 0]] },
+  ice: { name: '얼음판', rots: 4, weight: 5, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
+  belt: { name: '컨베이어', rots: 4, weight: 5, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
+  crumble: { name: '무너지는 발판', rots: 4, weight: 5, trap: false, cells: [[0, 0], [1, 0]] },
   cannon: { name: '대포', rots: 4, weight: 6, trap: true, cells: [[0, 0]] },
-  glue: { name: '끈끈이', rots: 1, weight: 4, trap: false, cells: [[0, 0], [1, 0]] },
+  glue: { name: '끈끈이', rots: 4, weight: 4, trap: false, cells: [[0, 0], [1, 0]] },
   bomb: { name: '폭탄', rots: 1, weight: 3, trap: false, cells: [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] },
   spikeball: { name: '가시 공', rots: 1, weight: 6, trap: true, cells: [[0, 0]] },
-  flipper: { name: '뒤집개 가시', rots: 2, weight: 5, trap: true, cells: [[0, 0]] },
+  flipper: { name: '뒤집개 가시', rots: 4, weight: 5, trap: true, cells: [[0, 0]] },
   flame: { name: '화염 분사기', rots: 8, weight: 5, trap: true, cells: [[0, 0]] },
-  spinsaw: { name: '회전 톱', rots: 2, weight: 5, trap: true, cells: [[0, 0]] },
+  spinsaw: { name: '회전 톱', rots: 4, weight: 5, trap: true, cells: [[0, 0]] },
   hole: { name: '소용돌이', rots: 1, weight: 4, trap: true, cells: [[0, 0]] },
   fan: { name: '선풍기', rots: 4, weight: 5, trap: false, cells: [[0, 0], [0, 1]] },
-  portal: { name: '순간이동 문', rots: 1, weight: 4, trap: false, cells: [[0, 0], [0, 1]] },
-  door: { name: '여닫이 문', rots: 2, weight: 4, trap: true, cells: [[0, 0], [0, 1]] },
-  launcher: { name: '캐논', rots: 2, weight: 4, trap: false, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
-  trigger: { name: '숨은 가시', rots: 1, weight: 5, trap: true, cells: [[0, 0]] },
+  portal: { name: '순간이동 문', rots: 4, weight: 4, trap: false, cells: [[0, 0], [0, 1]] },
+  door: { name: '여닫이 문', rots: 4, weight: 4, trap: true, cells: [[0, 0], [0, 1]] },
+  launcher: { name: '캐논', rots: 4, weight: 4, trap: false, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+  trigger: { name: '숨은 가시', rots: 4, weight: 5, trap: true, cells: [[0, 0]] },
   tnt: { name: '작은 폭탄', rots: 1, weight: 3, trap: false, cells: [[0, 0]] },
-  gate: { name: '한쪽 문', rots: 2, weight: 4, trap: false, cells: [[0, 0], [0, 1]] },
-  stairs: { name: '계단', rots: 2, weight: 5, trap: false, cells: [[2, 0], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]] },
-  scaffold: { name: '비계 발판', rots: 1, weight: 5, trap: false, cells: [[0, 0], [2, 0]] },
+  gate: { name: '한쪽 문', rots: 4, weight: 4, trap: false, cells: [[0, 0], [0, 1]] },
+  stairs: { name: '계단', rots: 4, weight: 5, trap: false, cells: [[2, 0], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]] },
+  scaffold: { name: '비계 발판', rots: 4, weight: 5, trap: false, cells: [[0, 0], [2, 0]] },
   hay: { name: '건초 더미', rots: 1, weight: 5, trap: false, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
-  wrecking: { name: '쇠공 추', rots: 1, weight: 4, trap: true, cells: [[0, 0]] },
+  wrecking: { name: '쇠공 추', rots: 4, weight: 4, trap: true, cells: [[0, 0]] },
+  brick: { name: '무너지는 블록', rots: 1, weight: 0, trap: false, cells: [[0, 0]] },
   megabomb: { name: '큰 폭탄', rots: 1, weight: 2, trap: false, cells: [[-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2]] },
 }
 
 /** 놓인 사물. x·y: 기준 칸, rot: 돌림(0..rots-1), by: 놓은 좌석, dir: 가시가 향하는 쪽(0 위·1 오른쪽·2 아래·3 왼쪽) */
 export type Placed = { id: number; item: ItemId; x: number; y: number; rot: number; by: number; dir?: number }
 
-/** 돌림을 적용한 칸. 돌림 r = 시계 방향 90° × r (2칸 이상인 사물은 0..3 칸 안에서 다시 맞춘다) */
+/** 돌림을 적용한 칸. 돌림 r = 시계 방향 90° × r (2칸 이상인 사물은 0..3 칸 안에서 다시 맞춘다).
+ * v9: 계단도 그대로 돌린다(1 = 왼쪽으로 오르는 계단, 2·3 = 뒤집힌 계단) */
 export function itemCells(item: ItemId, rot: number): [number, number][] {
   const def = ITEMS[item]
   const r = ((rot % 4) + 4) % 4
-  if (isBomb(item) || def.cells.length === 1 || item === 'belt' || item === 'scaffold') return def.cells
-  // 계단: 돌림 1 = 좌우 뒤집기(왼쪽으로 오르는 계단)
-  if (item === 'stairs') return r % 2 === 0 ? def.cells : def.cells.map(([x, y]) => [2 - x, y] as [number, number])
+  if (isBomb(item) || def.cells.length === 1) return def.cells
   let cs = def.cells.map(([x, y]) => [x, y] as [number, number])
   for (let k = 0; k < r; k++) cs = cs.map(([x, y]) => [-y, x] as [number, number])
   const mx = Math.min(...cs.map((c) => c[0]))
@@ -114,6 +119,19 @@ export function spikeDir(map: MapDef, placed: readonly Placed[], x: number, y: n
   return null
 }
 
+/** 가시가 dir 쪽을 향할 때 등 뒤(반대쪽 칸)가 단단한가 */
+export function spikeBacked(map: MapDef, placed: readonly Placed[], x: number, y: number, dir: number): boolean {
+  const occ = occupancy(placed)
+  const [bx, by] = ([[0, 1], [-1, 0], [0, -1], [1, 0]] as [number, number][])[((dir % 4) + 4) % 4]
+  const cx = x + bx
+  const cy = y + by
+  if (cx < 0 || cx >= COLS) return true
+  if (cy < 0 || cy >= ROWS) return false
+  if (map.tiles[cy * COLS + cx] !== T_EMPTY) return true
+  const o = occ.get(cy * COLS + cx)
+  return !!o && isSolidItem(o.item)
+}
+
 export type PlaceCheck = { ok: true; dir?: number } | { ok: false; reason: 'out' | 'terrain' | 'noplace' | 'overlap' | 'float' }
 
 /** 놓을 수 있는가(설계 §5.3). 폭탄류는 가운데 칸이 맵 안이면 늘 된다 */
@@ -129,8 +147,8 @@ export function checkPlace(map: MapDef, placed: readonly Placed[], item: ItemId,
     if (occ.has(i)) return { ok: false, reason: 'overlap' }
   }
   if (item === 'spikes') {
-    const dir = spikeDir(map, placed, x, y)
-    return dir === null ? { ok: false, reason: 'float' } : { ok: true, dir }
+    // v9: 돌림이 가시가 향하는 쪽(0 위·1 오른쪽·2 아래·3 왼쪽)이고, 그 반대쪽이 붙을 곳이어야 한다
+    return spikeBacked(map, placed, x, y, rot) ? { ok: true, dir: rot } : { ok: false, reason: 'float' }
   }
   return { ok: true }
 }

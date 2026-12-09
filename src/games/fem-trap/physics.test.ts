@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'vitest'
 import { botRun } from './bot.ts'
+import { mapPlaced } from './match.ts'
 import { COLS, MAP_IDS, getMap } from './maps.ts'
 import { ITEMS, itemCells, type Placed } from './items.ts'
 import {
   ACC_AIR, ACC_GROUND, AIR_MAX, C, CANNON_FIRST, FALL_MAX, GLUE_JUMP_V, SPRING_SIDE_VX, SPRING_SIDE_VY, replayAll, resimulate, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FLAME_OFF, FLAME_ON, FLIP_PERIOD, GRAV, H, HC, HW, InputRecorder,
   JUMP_V, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, LAUNCH_HOLD, LAUNCH_VX, LAUNCH_VY, RUN_MAX, WALK_MAX, PORTAL_OPEN, PORTAL_PERIOD, RUN_TICKS, SPIN_R, SPRING_V, TRIG_DELAY,
   flameDir, WALLJUMP_VX, WALLJUMP_VY, WIND_DOWN, WIND_H, WIND_UP, WIND_UP_MAX, WIND_VX_MAX, WRECK_L, HOLE_R, buildWorld, bulletsAt, launcherLoaded, doorShut, flameOn, heightOf, isin, isqrt, replay, sawPos, spawn, spinPos, step,
-  validRle, wreckPos, type World,
+  validRle, wreckPos, flipRect, flipSide, sawRail, type World,
 } from './physics.ts'
+import { checkPlace } from './items.ts'
 
 const run = (w: World, bitsAt: (t: number) => number, max = 600) => {
   const b = spawn(w.map)
@@ -20,7 +22,7 @@ const apex = (v: number, g: number) => { let vy = -v; let y = 0; let top = 0; wh
 describe('기본 맵', () => {
   for (const id of MAP_IDS) {
     test(`${id}: 사물 없이 길 찾기로 골인하고, 기록을 다시 돌리면 같은 결과`, () => {
-      const w = buildWorld(getMap(id), [])
+      const w = buildWorld(getMap(id), mapPlaced(id))
       const { rle, body } = botRun(w)
       expect(body.end?.kind).toBe('goal')
       expect(replay(w, rle)).toEqual({ end: body.end?.kind, t: body.end?.t, by: body.end?.by })
@@ -37,13 +39,14 @@ describe('기본 맵', () => {
     })
   }
   test('결정성 고정값: 길 찾기 골인 걸음 수', () => {
-    const got = MAP_IDS.map((id) => replay(buildWorld(getMap(id), []), botRun(buildWorld(getMap(id), [])).rle).t)
+    const got = MAP_IDS.map((id) => replay(buildWorld(getMap(id), mapPlaced(id)), botRun(buildWorld(getMap(id), mapPlaced(id))).rle).t)
     expect(got).toMatchInlineSnapshot(`
       [
         580,
         504,
         636,
         596,
+        521,
       ]
     `)
   })
@@ -483,7 +486,7 @@ describe('사물', () => {
   test('한쪽 문: 정한 쪽으로만 지나간다', () => {
     const right = buildWorld(m, [P('gate', 7, 14, 0)])
     expect(run(right, () => KEY_R, 60).x).toBeGreaterThan(8 * C)
-    const left = buildWorld(m, [P('gate', 7, 14, 1)])
+    const left = buildWorld(m, [P('gate', 7, 14, 2)])
     expect(run(left, () => KEY_R, 60).x).toBe(7 * C - HW)
   })
   test('계단: 걸어서 한 칸씩 올라간다', () => {
@@ -510,3 +513,74 @@ describe('사물', () => {
     expect(replay(mk(), rec.rle)).toEqual(replay(mk(), rec.rle))
   })
 })
+
+describe('사물 4방향 돌리기(v9)', () => {
+  const m = getMap('quarry')
+  const P = (item: Placed['item'], x: number, y: number, rot = 0, by = 1, id = 1): Placed => ({ id, item, x, y, rot, by })
+  test('상자에서 나오는 모양 있는 사물은 4방향(화염은 8방향), 대칭인 것만 1', () => {
+    const one = Object.entries(ITEMS).filter(([, d]) => d.rots === 1).map(([id]) => id).sort()
+    expect(one).toEqual(['bomb', 'brick', 'crate', 'hay', 'hole', 'megabomb', 'spikeball', 'tnt'])
+    expect(ITEMS.flame.rots).toBe(8)
+    expect(itemCells('scaffold', 1)).toEqual([[0, 0], [0, 2]])
+    expect(itemCells('portal', 1)).toEqual([[1, 0], [0, 0]])
+    expect(itemCells('stairs', 1).sort()).toEqual(itemCells('stairs', 0).map(([x, y]) => [2 - x, y]).sort())
+  })
+  test('가시 줄: 돌림이 향하는 쪽이고 등 뒤가 붙을 곳이어야 한다', () => {
+    expect(checkPlace(m, [], 'spikes', 9, 15, 0)).toEqual({ ok: true, dir: 0 })
+    expect(checkPlace(m, [], 'spikes', 9, 15, 2)).toEqual({ ok: false, reason: 'float' })
+    expect(checkPlace(m, [P('crate', 9, 13)], 'spikes', 9, 14, 2)).toEqual({ ok: true, dir: 2 })
+  })
+  test('눕힌 한쪽 문: 위로만이면 밑에서 뚫고 올라가 올라선다, 아래로만이면 밑에서 막힌다', () => {
+    const jump = (rot: number) => {
+      const w = buildWorld(m, [P('gate', 6, 14, rot)])
+      const b = spawn(m)
+      b.x = 7 * C
+      for (let t = 0; t < 150 && !b.end; t++) step(w, b, t < 12 ? KEY_J : 0)
+      return b
+    }
+    const up = jump(3)
+    expect(up.y).toBe(14 * C)
+    expect(up.ground).toBe(true)
+    expect(jump(1).y).toBe(16 * C)
+  })
+  test('캐논 아래로: 밑으로 나와 내려가고, 밑이 막혔으면 위로 나간다', () => {
+    const fire = (y: number) => {
+      const w = buildWorld(m, [P('launcher', 8, y, 1)])
+      const b = spawn(m)
+      b.inside = { id: 1, t: 0, dir: 1 }
+      b.x = 9 * C
+      b.y = y * C
+      for (let i = 0; i < LAUNCH_HOLD; i++) step(w, b, 0)
+      return b
+    }
+    const down = fire(10)
+    expect(down.inside).toBeNull()
+    expect(down.vy).toBeGreaterThan(0)
+    expect(down.vx).toBeGreaterThan(0)
+    expect(down.y).toBe(12 * C + H)
+    expect(fire(14).vy).toBeLessThan(0)
+  })
+  test('숨은 가시 옆으로: 그 면에 닿아 있으면 잠시 뒤 솟아 탈락', () => {
+    const w = buildWorld(m, [P('trigger', 8, 15, 3, 2)])
+    const b = run(w, () => KEY_R, 200)
+    expect(b.end).toMatchObject({ kind: 'dead', by: 2, how: 'trig' })
+  })
+  test('톱날 레일·회전 톱·쇠공 추·뒤집개: 돌림 2·3은 반대쪽에서 시작한다', () => {
+    expect(sawRail(5, 5, 2)).toEqual({ x0: 8 * C + C / 2, y0: 5 * C + C / 2, dx: -3 * C, dy: 0 })
+    expect(sawRail(5, 5, 3)).toEqual({ x0: 5 * C + C / 2, y0: 8 * C + C / 2, dx: 0, dy: -3 * C })
+    expect(sawPos({ ...sawRail(5, 5, 2), by: 0 }, 0)).toEqual([8 * C + C / 2, 5 * C + C / 2])
+    expect(spinPos({ x: 5, y: 5, dir: 2 }, 0)).toEqual([5 * C + C / 2 - SPIN_R, 5 * C + C / 2])
+    expect(wreckPos({ x: 5, y: 5, dir: 2 }, 0)[1]).toBe(5 * C + C / 2 - WRECK_L)
+    let t1 = 0
+    while (flipSide(t1) === flipSide(0)) t1++
+    const f = (dir: number) => ({ id: 1, x: 5, y: 5, by: 0, dir, len: 0 })
+    expect(flipRect(f(2), 0)).toEqual(flipRect(f(0), t1))
+    expect(flipRect(f(3), 0)).toEqual(flipRect(f(1), t1))
+  })
+  test('눕힌 순간이동 문: 들어가면 짝 문으로', () => {
+    const w = buildWorld(m, [P('portal', 6, 15, 1, 1, 1), P('portal', 33, 8, 0, 2, 2)])
+    const b = run(w, () => KEY_R, 40)
+    expect(Math.abs(b.x - (33 * C + C / 2))).toBeLessThan(2 * C)
+  })
+})
+

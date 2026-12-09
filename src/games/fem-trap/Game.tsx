@@ -494,10 +494,10 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
           const it = s.hand[seat]
           if (!p || p.m !== 'place' || p.r !== s.round || !it || s.done[seat] || seat === me) return
           const [ax, ay] = anchor(it, p.cx, p.cy, p.rot)
-          drawItem(g, it, ax, ay, p.rot, { ghost: 'ok', t: tick })
+          drawItem(g, it, ax, ay, p.rot, { ghost: 'ok', t: tick, dir: p.rot })
         })
         const c = ghostCheck()
-        if (c && ghostRef.current.set) drawItem(g, c.item, c.x, c.y, c.rot, { ghost: c.ok ? 'ok' : 'bad', t: tick, dir: 0, hint: true })
+        if (c && ghostRef.current.set) drawItem(g, c.item, c.x, c.y, c.rot, { ghost: c.ok ? 'ok' : 'bad', t: tick, dir: c.rot, hint: true })
       }
       // 캐릭터(이름표는 키운 뒤 화면 해상도로)
       const sx = m.start.x * 256 * CELL_U + 128 * CELL_U

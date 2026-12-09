@@ -586,6 +586,8 @@ export const THEMES: Record<string, Theme> = {
     water: { a: '#2f7fb5', d: '#2a72a5', b: '#4c9dd1', c: '#a6dcf2' },
   },
 }
+/** 무너지는 다리(v9)는 계곡과 같은 하늘·물 */
+THEMES.bridge = THEMES.valley
 
 const CLOUD = [
   '.......aaaa.............',

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { botRun } from './bot.ts'
 import { ITEM_IDS, isBomb } from './items.ts'
 import { getMap } from './maps.ts'
-import { buildWorld, KEY_R } from './physics.ts'
+import { buildWorld, KEY_R, KEY_X } from './physics.ts'
 import {
   DRY_ROUNDS, MAX_ROUNDS, PICK_MS, apply, dryStreak, finalReport, genBox, initMatch, phaseDone, ranks, scoreRound,
   type MatchEvent, type MatchState, type NewEvent,
@@ -182,3 +182,25 @@ describe('라운드 점수', () => {
     expect(ranks([10, 30, 10, 5])).toEqual([2, 1, 2, 4])
   })
 })
+
+describe('무너지는 블록(v9)', () => {
+  test('무너지는 다리 맵은 블록을 깔고 시작하고, 밟혀 부서진 블록은 다음 라운드에도 없다', () => {
+    let st = mk(2, { map: 'bridge' })
+    const n0 = getMap('bridge').bricks.length
+    expect(n0).toBeGreaterThan(50)
+    expect(st.placed.length).toBe(n0)
+    expect(st.placed.every((p) => p.item === 'brick' && p.by === -1)).toBe(true)
+    st = feed(st, [{ t: 'next', at: T0 }, { t: 'next', at: T0 }])
+    expect(st.phase).toBe('run')
+    const rle = botRun(buildWorld(getMap('bridge'), st.placed)).rle
+    st = feed(st, [{ t: 'run', seat: 0, input: rle }, { t: 'run', seat: 1, input: [KEY_X, 1] }, { t: 'next', at: T0 }])
+    expect(st.phase).toBe('score')
+    expect(st.results[0]?.end).toBe('goal')
+    expect(st.placed.length).toBeLessThan(n0)
+    const left = st.placed.length
+    st = feed(st, [{ t: 'next', at: T0 }])
+    expect(st.round).toBe(2)
+    expect(st.placed.length).toBe(left)
+  })
+})
+
