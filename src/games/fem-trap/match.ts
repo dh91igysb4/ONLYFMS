@@ -2,7 +2,7 @@
 // 사건 순서(seq)는 방장이 정한다. 무작위(상자·대신 집어 주기)는 서버가 init에서 정한 씨앗과 라운드 번호에서만 나온다.
 import { BOMB_RADIUS, ITEMS, ITEM_IDS, bombClear, checkPlace, isBomb, type ItemId, type Placed } from './items.ts'
 import { getMap } from './maps.ts'
-import { RUN_TICKS, buildWorld, replay, validRle, type RunResult } from './physics.ts'
+import { RUN_TICKS, buildWorld, replayAll, validRle, type RunResult } from './physics.ts'
 
 export const PICK_MS = 15_000
 export const PLACE_MS = 25_000
@@ -224,12 +224,9 @@ export function apply(st: MatchState, e: MatchEvent): { state: MatchState; ok: b
     }
     case 'run': {
       if (st.phase !== 'run' || !seatOk(st, e.seat) || st.runs[e.seat] !== null || !validRle(e.input)) return bad
-      const result = replay(buildWorld(getMap(st.map), st.placed), e.input)
-      return good({
-        ...st,
-        runs: st.runs.map((r, i) => (i === e.seat ? [...e.input] : r)),
-        results: st.results.map((r, i) => (i === e.seat ? result : r)),
-      })
+      // 무너지는 발판을 함께 쓰므로(v6) 들어온 기록 전부를 함께 다시 돌린다. 마지막 기록이 들어오면 최종 결과
+      const runs = st.runs.map((r, i) => (i === e.seat ? [...e.input] : r))
+      return good({ ...st, runs, results: replayAll(buildWorld(getMap(st.map), st.placed), runs) })
     }
     default:
       return bad

@@ -398,27 +398,33 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       break
     }
     case 'fan': {
+      // 2칸(v6): 칸마다 선풍기 그림과 바람 줄
       const r = rot % 4
-      blit(g, turned(`fan${Math.floor(t / 2) % 3}`, ART3.fan[Math.floor(t / 2) % 3], r), px, py)
       const [dx, dy] = cannonDir(r)
-      const len = o.icon ? 1 : o.world?.fans.find((f) => f.id === id)?.len ?? FAN_LEN
-      if (o.hint && !o.icon) {
-        g.fillStyle = 'rgba(255,255,255,0.18)'
-        g.fillRect(dx < 0 ? px - FAN_LEN * U : dx > 0 ? px + U : px, dy < 0 ? py - FAN_LEN * U : dy > 0 ? py + U : py, dx !== 0 ? FAN_LEN * U : U, dy !== 0 ? FAN_LEN * U : U)
+      const art = turned(`fan${Math.floor(t / 2) % 3}`, ART3.fan[Math.floor(t / 2) % 3], r)
+      for (const [cdx, cdy] of cells) {
+        const qx = px + cdx * U
+        const qy = py + cdy * U
+        blit(g, art, qx, qy)
+        const len = o.icon ? 1 : o.world?.fans.find((f) => f.id === id && f.x === x + cdx && f.y === y + cdy)?.len ?? FAN_LEN
+        if (o.hint && !o.icon) {
+          g.fillStyle = 'rgba(255,255,255,0.18)'
+          g.fillRect(dx < 0 ? qx - FAN_LEN * U : dx > 0 ? qx + U : qx, dy < 0 ? qy - FAN_LEN * U : dy > 0 ? qy + U : qy, dx !== 0 ? FAN_LEN * U : U, dy !== 0 ? FAN_LEN * U : U)
+        }
+        // 바람 줄
+        g.fillStyle = 'rgba(255,255,255,0.7)'
+        const L = len * U
+        for (let i = 0; i < len * 3; i++) {
+          const along = (t * 4 + i * 29 + (cdx + cdy) * 13) % Math.max(1, L)
+          const across = 4 + ((i * 7 + (cdx + cdy) * 5) % 16)
+          const seg = 7
+          const fade = along > L - 10 ? 0.3 : 1
+          g.globalAlpha = (o.ghost ? 0.72 : 1) * fade
+          if (dx !== 0) g.fillRect(Math.round(dx > 0 ? qx + U + along : qx - along - seg), qy + across, seg, 1)
+          else g.fillRect(qx + across, Math.round(dy > 0 ? qy + U + along : qy - along - seg), 1, seg)
+        }
+        g.globalAlpha = o.ghost ? 0.72 : 1
       }
-      // 바람 줄
-      g.fillStyle = 'rgba(255,255,255,0.7)'
-      const L = len * U
-      for (let i = 0; i < len * 3; i++) {
-        const along = (t * 4 + i * 29) % Math.max(1, L)
-        const across = 4 + ((i * 7) % 16)
-        const seg = 7
-        const fade = along > L - 10 ? 0.3 : 1
-        g.globalAlpha = (o.ghost ? 0.72 : 1) * fade
-        if (dx !== 0) g.fillRect(Math.round(dx > 0 ? px + U + along : px - along - seg), py + across, seg, 1)
-        else g.fillRect(px + across, Math.round(dy > 0 ? py + U + along : py - along - seg), 1, seg)
-      }
-      g.globalAlpha = o.ghost ? 0.72 : 1
       break
     }
     case 'portal': {
@@ -871,7 +877,8 @@ function iconBox(item: ItemId): [number, number, number, number] {
     case 'wrecking': return [-2, 0, 26, 24 + WRECK_L / 256]
     case 'flipper': return [0, -8, 24, 24]
     case 'trigger': return [0, -10, 24, 24]
-    case 'flame': case 'fan': return [0, 0, 48, 24]
+    case 'flame': return [0, 0, 48, 24]
+    case 'fan': return [0, 0, 48, 48]
     default: {
       if (isBomb(item)) return [0, 0, 24, 24]
       const cells = itemCells(item, 0)

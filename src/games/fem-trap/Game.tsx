@@ -12,7 +12,7 @@ import { DEFAULT_GOAL, MAP_CHOICES } from './logic.ts'
 import { CELL_U, MAP_NAMES, getMap } from './maps.ts'
 import { BOMB_RADIUS, ITEMS, checkPlace, isBomb, itemCells, type ItemId, type Placed } from './items.ts'
 import {
-  InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, RUN_TICKS, buildWorld, heightOf, spawn, step,
+  CRUMBLE_DELAY, InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, RUN_TICKS, buildWorld, heightOf, resimulate, spawn, step,
   type Body, type How, type World,
 } from './physics.ts'
 import { RUN_DELAY_MS, finalReport, initMatch, ranks, roundTotal, type MatchState } from './match.ts'
@@ -173,7 +173,18 @@ function ItemIcon({ item, size = 56 }: { item: ItemId; size?: number }) {
 }
 
 type Keys = { l: boolean; r: boolean; j: boolean; d: boolean; s: boolean }
-type RunLocal = { key: string; world: World; body: Body; rec: InputRecorder; sent: boolean; lastPos: number; endAt: number; ash: boolean }
+/** 위치 메시지에 붙이는 무너지는 발판 밟은 걸음(v6) */
+function crumbleMsg(b: Body): { c?: number[] } {
+  const c: number[] = []
+  for (const k of Object.keys(b.crumble)) c.push(Number(k), b.crumble[Number(k)])
+  return c.length > 0 ? { c } : {}
+}
+
+type RunLocal = {
+  key: string; world: World; body: Body; rec: InputRecorder; sent: boolean; lastPos: number; endAt: number; ash: boolean
+  /** 다른 사람이 밟은 무너지는 발판(발판 id → 걸음) */
+  ext: Record<number, number>
+}
 type Ghost = { cx: number; cy: number; rot: number; set: boolean }
 /** 다른 사람 캐릭터의 보이는 자리(받은 위치로 부드럽게 따라간다) */
 type Shown = { x: number; y: number; r: number }
@@ -326,7 +337,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
         if (!run || run.key !== key) {
           const body = spawn(m)
           body.ev = []
-          run = { key, world: buildWorld(m, s.placed), body, rec: new InputRecorder(), sent: false, lastPos: 0, endAt: 0, ash: false }
+          run = { key, world: buildWorld(m, s.placed), body, rec: new InputRecorder(), sent: false, lastPos: 0, endAt: 0, ash: false, ext: {} }
           runRef.current = run
           fx.reset()
           quitRef.current = false
@@ -343,6 +354,26 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
           const warn = idle >= AFK_WARN_MS
           if (warn !== afkShown.current) { afkShown.current = warn; setAfk(warn) }
         }
+        // 무너지는 발판은 함께 쓴다(v6): 다른 사람이 밟은 걸음을 받아 둔다. 소식이 늦어 이미 사라졌어야 했으면 내 몸을 처음부터 다시 돌린다
+        let resim = false
+        session.peers.forEach((p, seat) => {
+          if (seat === me || !p || p.m !== 'run' || p.r !== s.round || !Array.isArray(p.c)) return
+          for (let i = 0; i + 1 < Math.min(p.c.length, 128); i += 2) {
+            const id = p.c[i]
+            const at = p.c[i + 1]
+            if (!Number.isInteger(id) || !Number.isInteger(at) || at < 0) continue
+            if (run!.ext[id] !== undefined && run!.ext[id] <= at) continue
+            run!.ext[id] = at
+            if (body.crumble[id] !== undefined && body.crumble[id] <= at) continue
+            if (!run!.sent && !body.end && at + CRUMBLE_DELAY <= body.t) resim = true
+            else body.crumble[id] = at
+          }
+        })
+        if (resim) {
+          const nb = resimulate(run.world, run.rec.rle, run.ext)
+          nb.ev = []
+          Object.assign(body, nb)
+        }
         let guard = 0
         while (!run.sent && !body.end && body.t < tick && guard++ < 600) {
           const b = bits()
@@ -354,7 +385,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
         if (!body.end) {
           fx.slide(body, pnow)
         }
-        fx.crumbles(body, s.placed, body.t)
+        fx.crumbles(body, s.placed, body.end ? Math.max(tick, body.t) : body.t)
         if (body.end && run.endAt === 0) {
           run.endAt = pnow
           fx.fate(me, body.end.how, body.x, body.y, body.face, pnow, heightOf(body))
@@ -368,6 +399,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
           session.sendPos({
             m: 'run', x: body.x, y: body.y, f: pose === 'wall' ? (-body.touch as 1 | -1) : body.face, r: s.round, s: POSE_CODE.indexOf(pose),
             ...(body.end ? { e: body.end.kind, h: HOW_CODE.indexOf(body.end.how) } : {}),
+            ...crumbleMsg(body),
           })
         }
       }

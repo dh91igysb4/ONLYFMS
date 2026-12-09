@@ -23,28 +23,33 @@ export const WALK_MAX = 960 // 225u/s
 export const RUN_MAX = (WALK_MAX * 115) / 100
 /** 공중 좌우 최고 속도: v3 걷기(640)의 1.5배(v4) = v5 걷기와 같다. 가속은 그대로 */
 export const AIR_MAX = 960
-const ACC_GROUND = 110
+/** 좌우 가속: v5(땅 110·공중 60)의 1.5배(v6). 멈출 때 감속·얼음은 그대로 */
+export const ACC_GROUND = 165
 const DEC_GROUND = 120
-const ACC_AIR = 60
+export const ACC_AIR = 90
 const DEC_AIR = 20
 const ACC_ICE = 12
 const DEC_ICE = 3
-/** 중력: v2의 128에서 0.9배. 점프 속도는 높이가 v2와 같게 맞췄다(physics.test) */
-export const GRAV = 115
-const GRAV_RELEASE = 346 // 올라가는 중 점프를 떼면
-export const JUMP_V = 2167 // 높이 약 75u
-const GLUE_JUMP_V = 1532 // 높이 약 37u
-const FALL_MAX = 2560 // 600u/s
+/** 중력: v5의 115(v2 128의 0.9배)에서 0.6배(v6). 뛰어오르는 속도는 높이가 v5와 같게 맞췄다(physics.test), 체공은 약 1.29배 */
+export const GRAV = 69
+const GRAV_RELEASE = 208 // 올라가는 중 점프를 떼면(v5 346의 0.6배라 짧은 점프 높이도 같다)
+export const JUMP_V = 1668 // 높이 약 75u
+export const GLUE_JUMP_V = 1177 // 높이 약 37u
+/** 낙하 최고 속도: v5의 2560(600u/s)에서 0.6배(v6) */
+export const FALL_MAX = 1536 // 360u/s
 const SLIDE_MAX = 384 // 90u/s
-/** 벽 점프 가로 속도: 세로 WALLJUMP_VY와 합쳐 수평에서 65°(v5, v4까지 760 = 약 67°). 높이는 그대로 */
-export const WALLJUMP_VX = 848
+/** 벽 점프 가로 속도: 세로 WALLJUMP_VY와 합쳐 수평에서 65°(v5부터). 높이는 그대로 */
+export const WALLJUMP_VX = 652
 /** 벽 점프 세로 속도(높이 약 53u) */
-export const WALLJUMP_VY = 1819
+export const WALLJUMP_VY = 1399
 /** 웅크린 채 머리 위가 막혀 일어설 수 없을 때만 기어간다 */
 const CRAWL_MAX = 192
 const WALL_LOCK = 10
-export const SPRING_V = 3125
-const SPRING_SIDE_VY = 1418
+/** 스프링(위) 튀는 높이: v5(약 160u)의 60%(약 96u = 4칸, v6) */
+export const SPRING_V = 1875
+/** 옆 스프링 가로 속도(v5 그대로)와 작은 뜀(높이 약 31u, v5 그대로) */
+export const SPRING_SIDE_VX = 3125
+export const SPRING_SIDE_VY = 1088
 const BELT_PUSH = 340
 const COYOTE = 6
 const BUFFER = 6
@@ -90,9 +95,9 @@ export const DOOR_PERIOD = 180
 export const DOOR_SHUT = 100
 /** 캐논: 들어가 0.5초 뒤 대각선으로 */
 export const LAUNCH_HOLD = 30
-/** 캐논이 날려 보내는 속도: v3(1150, 2500)의 1.5배(v5, v4의 2.5배에서 0.6배) */
-export const LAUNCH_VX = 1725
-export const LAUNCH_VY = 3750
+/** 캐논이 날려 보내는 속도: v5(1725, 3750)와 같은 높이·같은 각도가 되게 중력 0.6배에 맞췄다(v6) */
+export const LAUNCH_VX = 1332
+export const LAUNCH_VY = 2895
 const LAUNCH_LOCK = 24
 /** 순간이동 문: 4초 주기에서 3초 열림(닫히면 그냥 지나간다) */
 export const PORTAL_PERIOD = 240
@@ -278,8 +283,9 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
       const [dx, dy] = flameDir(p.rot)
       w.flames.push(spot(p, ((p.rot % 8) + 8) % 8, reach(p.x, p.y, dx, dy, FLAME_LEN)))
     } else if (p.item === 'fan') {
+      // 선풍기(2칸, v6): 칸마다 바람 줄 하나(막힌 길이가 다를 수 있다)
       const [dx, dy] = cannonDir(p.rot)
-      w.fans.push(spot(p, p.rot % 4, reach(p.x, p.y, dx, dy, FAN_LEN)))
+      for (const [x, y] of placedCells(p)) w.fans.push({ ...spot(p, p.rot % 4, reach(x, y, dx, dy, FAN_LEN)), x, y })
     }
   }
   for (const c of w.cannons) simBullet(w, c)
@@ -711,7 +717,7 @@ export function step(w: World, b: Body, bits: number): void {
       else {
         b.x = hit * C - HW
         b.vx = 0
-        if (hitK === K_SPRING + 3) { b.vx = -SPRING_V; b.vy = -SPRING_SIDE_VY; b.lock = WALL_LOCK; b.face = -1; b.boost = true; fx(b, { k: 'spring', x: b.x + HW, y: b.y - bh / 2, d: 3 }) }
+        if (hitK === K_SPRING + 3) { b.vx = -SPRING_SIDE_VX; b.vy = -SPRING_SIDE_VY; b.lock = WALL_LOCK; b.face = -1; b.boost = true; fx(b, { k: 'spring', x: b.x + HW, y: b.y - bh / 2, d: 3 }) }
       }
     } else {
       const c0 = floorDiv(b.x - HW, C) - 1
@@ -726,7 +732,7 @@ export function step(w: World, b: Body, bits: number): void {
       else {
         b.x = (hit + 1) * C + HW
         b.vx = 0
-        if (hitK === K_SPRING + 1) { b.vx = SPRING_V; b.vy = -SPRING_SIDE_VY; b.lock = WALL_LOCK; b.face = 1; b.boost = true; fx(b, { k: 'spring', x: b.x - HW, y: b.y - bh / 2, d: 1 }) }
+        if (hitK === K_SPRING + 1) { b.vx = SPRING_SIDE_VX; b.vy = -SPRING_SIDE_VY; b.lock = WALL_LOCK; b.face = 1; b.boost = true; fx(b, { k: 'spring', x: b.x - HW, y: b.y - bh / 2, d: 1 }) }
       }
     }
   }
@@ -767,7 +773,7 @@ export function step(w: World, b: Body, bits: number): void {
         const i = land * COLS + cx
         const k = kindAt(w, b, cx, land)
         const id = w.owner[i]
-        if (k === K_CRUMBLE && b.crumble[id] === undefined) { b.crumble[id] = b.t; fx(b, { k: 'crumble', id, x: cx, y: land }) }
+        if (k === K_CRUMBLE && !(b.crumble[id] <= b.t)) { b.crumble[id] = b.t; fx(b, { k: 'crumble', id, x: cx, y: land }) }
         if (k === K_TRIG) {
           const at = b.trig[id]
           if (at === undefined || b.t >= at + TRIG_DELAY + TRIG_UP) { b.trig[id] = b.t; fx(b, { k: 'trig', id, x: cx, y: land }) }
@@ -813,9 +819,13 @@ export function step(w: World, b: Body, bits: number): void {
 /** 선풍기 바람·소용돌이 끌어당김 */
 function wind(w: World, b: Body) {
   const h = heightOf(b)
+  let blown = -1
   for (const f of w.fans) {
+    // 한 선풍기의 두 줄에 함께 걸쳐도 한 번만 민다
+    if (f.id === blown) continue
     const rc = beamRect(f, 0)
     if (!rc || !boxHitsRect(b, rc[0], rc[1], rc[2], rc[3])) continue
+    blown = f.id
     if (f.dir === 0) b.vx = Math.min(WIND_VX_MAX, b.vx + WIND_H)
     else if (f.dir === 2) b.vx = Math.max(-WIND_VX_MAX, b.vx - WIND_H)
     else if (f.dir === 3) b.vy = Math.max(-WIND_UP_MAX, b.vy - WIND_UP)
@@ -971,18 +981,52 @@ export type RunResult = { end: EndKind; t: number; by: number | null }
 
 /** 입력 기록을 처음부터 다시 돌려 결과를 정한다. 기록이 끝나면 아무것도 누르지 않은 채 끝까지 */
 export function replay(w: World, rle: readonly number[]): RunResult {
+  return replayAll(w, [rle])[0]!
+}
+
+/**
+ * 모든 좌석의 입력 기록을 한 걸음씩 함께 돌린다(v6). 무너지는 발판은 함께 쓰는 기록이라 누가 밟아도 모두에게 무너진다.
+ * 같은 걸음에 몸을 돌리는 순서는 결과에 영향이 없다(밟은 뒤 CRUMBLE_DELAY가 지나야 사라진다). null = 달리지 않은 좌석
+ */
+export function replayAll(w: World, rles: readonly (readonly number[] | null)[]): (RunResult | null)[] {
+  const crumble: Record<number, number> = {}
+  const runs = rles.map((rle) => {
+    if (!rle) return null
+    const b = spawn(w.map)
+    b.crumble = crumble
+    return { b, rle, i: 0, left: rle.length > 0 ? rle[1] : 0 }
+  })
+  for (let alive = true; alive;) {
+    alive = false
+    for (const r of runs) {
+      if (!r || r.b.end) continue
+      alive = true
+      let bits = 0
+      if (r.i < r.rle.length) {
+        bits = r.rle[r.i]
+        if (--r.left === 0) { r.i += 2; r.left = r.i < r.rle.length ? r.rle[r.i + 1] : 0 }
+      }
+      step(w, r.b, bits)
+    }
+  }
+  return runs.map((r) => (r && r.b.end ? { end: r.b.end.kind, t: r.b.end.t, by: r.b.end.by } : null))
+}
+
+/**
+ * 달리는 중인 내 몸을 입력 기록으로 처음부터 다시 돌린다(v6): 다른 사람이 밟은 무너지는 발판 소식이 늦게 와서
+ * 이미 사라졌어야 할 때. known: 다른 사람이 밟은 걸음(발판 id → 걸음)
+ */
+export function resimulate(w: World, rle: readonly number[], known: Readonly<Record<number, number>>): Body {
   const b = spawn(w.map)
+  b.crumble = { ...known }
   let i = 0
   let left = rle.length > 0 ? rle[1] : 0
-  while (!b.end) {
-    let bits = 0
-    if (i < rle.length) {
-      bits = rle[i]
-      if (--left === 0) { i += 2; left = i < rle.length ? rle[i + 1] : 0 }
-    }
+  while (!b.end && i < rle.length) {
+    const bits = rle[i]
+    if (--left === 0) { i += 2; left = i < rle.length ? rle[i + 1] : 0 }
     step(w, b, bits)
   }
-  return { end: b.end.kind, t: b.end.t, by: b.end.by }
+  return b
 }
 
 /** 함정류 사물인가(점수 규칙용) */
