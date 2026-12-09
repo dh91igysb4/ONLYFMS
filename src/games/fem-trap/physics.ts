@@ -9,6 +9,8 @@ export const SUB = 256
 export const C = 24 * SUB
 export const HW = 7 * SUB
 export const H = 20 * SUB
+/** 웅크린 키: 가로로 날아오는 대포 탄(칸 윗부분)을 피한다 */
+export const HC = 14 * SUB
 export const HZ = 60
 /** 달리기 최대 걸음(40초) */
 export const RUN_TICKS = 40 * HZ
@@ -28,7 +30,10 @@ const GLUE_JUMP_V = 1620 // 높이 약 40u
 const FALL_MAX = 2560 // 600u/s
 const SLIDE_MAX = 384 // 90u/s
 const WALLJUMP_VX = 760
-const WALLJUMP_VY = 2150
+/** 벽 점프 세로 속도: v1의 2150에서 높이 80%(속도 × √0.8) */
+export const WALLJUMP_VY = 1923
+/** 웅크려 걷는 최고 속도(서서 걷기의 40%) */
+const CROUCH_MAX = 256
 const WALL_LOCK = 10
 export const SPRING_V = 3300
 const SPRING_SIDE_VY = 1500
@@ -45,6 +50,8 @@ export const CANNON_FIRST = 60
 export const CANNON_EVERY = 120
 export const BULLET_V = 768 // 180u/s
 const BULLET_R = 5 * SUB
+/** 가로로 쏘는 대포 탄은 칸 윗부분(칸 위에서 3u, 머리 높이)으로 날아간다: 선 키(20u)에는 맞고 웅크린 키(14u)는 피한다 */
+const BULLET_HIGH = 3 * SUB
 const SPIKE_INSET = 4 * SUB
 
 export const KEY_L = 1
@@ -131,7 +138,8 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
       cx += dx
       cy += dy
     }
-    cannons.push({ mx: p.x * C + C / 2 + (dx * C) / 2, my: p.y * C + C / 2 + (dy * C) / 2, dx, dy, max: n * C, by: p.by })
+    const my = dy === 0 ? p.y * C + BULLET_HIGH : p.y * C + C / 2 + (dy * C) / 2
+    cannons.push({ mx: p.x * C + C / 2 + (dx * C) / 2, my, dx, dy, max: n * C, by: p.by })
   }
   return { map, kind, owner, spikes, saws, cannons }
 }
@@ -152,6 +160,8 @@ export type Body = {
   lock: number
   /** 스프링에 튕겨 올라가는 중(점프를 떼도 덜 올라가지 않는다) */
   boost: boolean
+  /** 웅크림(땅에서 아래 키): 키가 HC로 줄고 느리게 걷는다 */
+  crouch: boolean
   /** 발밑 칸 종류 */
   surf: number
   t: number
@@ -165,7 +175,7 @@ export type Body = {
 export function spawn(map: MapDef): Body {
   return {
     x: map.start.x * C + C / 2, y: (map.start.y + 1) * C, vx: 0, vy: 0, ground: true, coyote: 0, buf: 0, prevJ: false,
-    touch: 0, slide: false, lock: 0, boost: false, surf: K_ROCK, t: 0, crumble: {}, end: null, face: 1,
+    touch: 0, slide: false, lock: 0, boost: false, crouch: false, surf: K_ROCK, t: 0, crumble: {}, end: null, face: 1,
   }
 }
 
@@ -185,9 +195,36 @@ function kindAt(w: World, b: Body, cx: number, cy: number): number {
   return k
 }
 const isSolid = (k: number) => k === K_ROCK || (k >= K_SOLID && k !== K_ONEWAY)
+/** 지금 키(웅크리면 HC) */
+export const heightOf = (b: Body) => (b.crouch ? HC : H)
+
+/** 웅크렸다 일어설 자리가 있는가(머리 위 HC~H 사이에 단단한 칸이 없다) */
+function canStand(w: World, b: Body): boolean {
+  const l = floorDiv(b.x - HW, C)
+  const r = floorDiv(b.x + HW - 1, C)
+  const top = floorDiv(b.y - H, C)
+  const bot = floorDiv(b.y - HC - 1, C)
+  for (let cy = top; cy <= bot; cy++) for (let cx = l; cx <= r; cx++) if (isSolid(kindAt(w, b, cx, cy))) return false
+  return true
+}
+
+/** 발밑이 얇은 판(아래로 내려갈 수 있는 발판)뿐인가 */
+function onlyOneway(w: World, b: Body): boolean {
+  if (b.y % C !== 0) return false
+  const row = b.y / C
+  const l = floorDiv(b.x - HW, C)
+  const r = floorDiv(b.x + HW - 1, C)
+  let any = false
+  for (let cx = l; cx <= r; cx++) {
+    const k = kindAt(w, b, cx, row)
+    if (k === K_ONEWAY) any = true
+    else if (k !== K_EMPTY && k !== K_WATER) return false
+  }
+  return any
+}
 
 function touchesWall(w: World, b: Body, side: number): boolean {
-  const top = floorDiv(b.y - H, C)
+  const top = floorDiv(b.y - heightOf(b), C)
   const bot = floorDiv(b.y - 1, C)
   const col = side > 0 ? floorDiv(b.x + HW, C) : floorDiv(b.x - HW - 1, C)
   for (let cy = top; cy <= bot; cy++) if (isSolid(kindAt(w, b, col, cy))) return true
@@ -210,11 +247,11 @@ function surfRank(k: number): number {
 }
 
 function boxHitsRect(b: Body, l: number, t: number, r: number, bt: number): boolean {
-  return b.x - HW < r && b.x + HW > l && b.y - H < bt && b.y > t
+  return b.x - HW < r && b.x + HW > l && b.y - heightOf(b) < bt && b.y > t
 }
 function boxHitsCircle(b: Body, cx: number, cy: number, r: number): boolean {
   const px = Math.max(b.x - HW, Math.min(cx, b.x + HW))
-  const py = Math.max(b.y - H, Math.min(cy, b.y))
+  const py = Math.max(b.y - heightOf(b), Math.min(cy, b.y))
   const dx = px - cx
   const dy = py - cy
   return dx * dx + dy * dy < r * r
@@ -253,24 +290,35 @@ export function step(w: World, b: Body, bits: number): void {
   if (pressed) b.buf = BUFFER
   else if (b.buf > 0) b.buf--
 
+  // 웅크리기: 땅에서 아래 키. 떼거나 땅을 떠나면 일어선다(머리 위가 막혔으면 웅크린 채)
+  if (D && b.ground) b.crouch = true
+  else if (b.crouch && canStand(w, b)) b.crouch = false
+
   // 가로 속도
   let dir = (R ? 1 : 0) - (L ? 1 : 0)
   if (dir !== 0) b.face = dir as 1 | -1
   if (b.lock > 0) { b.lock--; dir = 0 }
   const s = b.ground ? b.surf : K_EMPTY
-  const max = s === K_GLUE ? WALK_MAX / 2 : WALK_MAX
+  const max = b.crouch ? CROUCH_MAX : s === K_GLUE ? WALK_MAX / 2 : WALK_MAX
   let acc = b.ground ? ACC_GROUND : ACC_AIR
   let dec = b.ground ? DEC_GROUND : DEC_AIR
   if (s === K_ICE) { acc = ACC_ICE; dec = DEC_ICE }
   if (dir === 0) b.vx = approach(b.vx, 0, dec)
   else b.vx = approach(b.vx, dir * max, Math.abs(b.vx) > max && Math.sign(b.vx) === dir ? dec : acc)
 
-  // 점프·벽 점프
-  if (b.buf > 0 && (b.ground || b.coyote > 0)) {
+  // 점프·벽 점프. 얇은 판 위에서 아래 + 점프는 판 아래로 내려간다
+  if (b.buf > 0 && b.ground && D && onlyOneway(w, b)) {
+    b.y += 1
+    b.vy = 0
+    b.buf = 0
+    b.coyote = 0
+    b.ground = false
+  } else if (b.buf > 0 && (b.ground || b.coyote > 0)) {
     b.vy = -(s === K_GLUE ? GLUE_JUMP_V : JUMP_V)
     b.buf = 0
     b.coyote = 0
     b.ground = false
+    if (b.crouch && canStand(w, b)) b.crouch = false
   } else if (b.buf > 0 && !b.ground && b.touch !== 0) {
     b.vy = -WALLJUMP_VY
     b.vx = -b.touch * WALLJUMP_VX
@@ -287,8 +335,9 @@ export function step(w: World, b: Body, bits: number): void {
   // 가로 이동
   const push = b.ground ? (s === K_BELT_R ? BELT_PUSH : s === K_BELT_L ? -BELT_PUSH : 0) : 0
   const dx = b.vx + push
+  const bh = heightOf(b)
   if (dx !== 0) {
-    const top = floorDiv(b.y - H, C)
+    const top = floorDiv(b.y - bh, C)
     const bot = floorDiv(b.y - 1, C)
     const nx = b.x + dx
     if (dx > 0) {
@@ -336,7 +385,7 @@ export function step(w: World, b: Body, bits: number): void {
     for (let cy = r0; cy <= r1 && land === null; cy++) {
       for (let cx = l; cx <= r; cx++) {
         const k = kindAt(w, b, cx, cy)
-        if (isSolid(k) || (k === K_ONEWAY && !D)) {
+        if (isSolid(k) || k === K_ONEWAY) {
           land = cy
           const kk = k >= K_SPRING ? (k === K_SPRING ? K_SPRING : K_SOLID) : k
           if (surfRank(kk) > surfRank(best)) best = kk
@@ -358,8 +407,8 @@ export function step(w: World, b: Body, bits: number): void {
       }
     }
   } else if (b.vy < 0) {
-    const r0 = floorDiv(b.y - H, C) - 1
-    const r1 = floorDiv(ny - H, C)
+    const r0 = floorDiv(b.y - bh, C) - 1
+    const r1 = floorDiv(ny - bh, C)
     let hit: number | null = null
     let hitK = 0
     for (let cy = r0; cy >= r1 && hit === null; cy--) {
@@ -367,7 +416,7 @@ export function step(w: World, b: Body, bits: number): void {
     }
     if (hit === null) b.y = ny
     else {
-      b.y = (hit + 1) * C + H
+      b.y = (hit + 1) * C + bh
       b.vy = hitK === K_SPRING + 2 ? SPRING_SIDE_VY : 0
     }
   }
@@ -411,14 +460,14 @@ function judge(w: World, b: Body): void {
   // 물·떨어짐
   const l = floorDiv(b.x - HW, C)
   const r = floorDiv(b.x + HW - 1, C)
-  const top = floorDiv(b.y - H, C)
+  const top = floorDiv(b.y - heightOf(b), C)
   const bot = floorDiv(b.y - 1, C)
   for (let cy = Math.max(0, top); cy <= Math.min(ROWS - 1, bot); cy++) {
     for (let cx = Math.max(0, l); cx <= Math.min(COLS - 1, r); cx++) {
       if (w.kind[cy * COLS + cx] === K_WATER) { b.end = { kind: 'dead', t, by: null }; return }
     }
   }
-  if (b.y - H > ROWS * C + C) { b.end = { kind: 'dead', t, by: null }; return }
+  if (b.y - heightOf(b) > ROWS * C + C) { b.end = { kind: 'dead', t, by: null }; return }
   // 골
   const g = w.map.goal
   if (boxHitsRect(b, g.x * C, g.y * C, (g.x + 2) * C, (g.y + 2) * C)) { b.end = { kind: 'goal', t, by: null }; return }

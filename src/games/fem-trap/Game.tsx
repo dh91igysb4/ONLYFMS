@@ -1,9 +1,12 @@
-// 펨트랩 화면(설계 §8). 2D 캔버스 + 단계별 아래 판.
+// 펨트랩 화면(설계 §8). 2D 픽셀 캔버스 + 단계별 아래 판. 고르기 상자는 게임 화면 위에 겹친다.
 // 방 판(match): 판 연결(MultiLink) 위에서 Session이 사건을 주고받고, 끝나면 최종 점수표를 report한다.
 // 혼자 연습(practice): 연결 없이 같은 Session을 내 화면이 방장으로 돌린다(점수·골드 없음).
+// 캐릭터는 각자의 펨타듀 밸리 캐릭터(looks.ts), 그림은 art.ts·draw.ts.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { MultiGameProps, MultiLink, MultiResult } from '../ui.ts'
+import { useAuth } from '../../platform/auth/AuthProvider.tsx'
+import type { Outfit } from '../fishing/wardrobe.ts'
 import { manifest } from './manifest.ts'
 import { DEFAULT_GOAL, MAP_CHOICES } from './logic.ts'
 import { CELL_U, MAP_NAMES, getMap } from './maps.ts'
@@ -13,8 +16,12 @@ import {
   type Body, type World,
 } from './physics.ts'
 import { RUN_DELAY_MS, RUN_MS, finalReport, initMatch, ranks, roundTotal, type MatchState } from './match.ts'
-import { Session, type Msg, type Net } from './session.ts'
-import { JELLY, drawItem, drawItemIcon, drawJelly, drawMap, drawPlaced, fitCam, followCam, type Cam } from './draw.ts'
+import { Session, type Msg, type Net, type Pos } from './session.ts'
+import {
+  POSE_CODE, SEAT_COLORS, beginFrame, drawItem, drawItemIcon, drawMap, drawPlaced, drawPlayer, drawTags, endFrame, fitCam, followCam, poseHeight,
+  type Cam, type Pose, type Tag,
+} from './draw.ts'
+import { useLooks } from './looks.ts'
 import './fem-trap.css'
 
 const STEP_MS = 1000 / 60
@@ -49,6 +56,22 @@ function parseView(v: unknown, seats: number): View {
 }
 
 const coarse = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * 키보드는 글자(e.key)가 아니라 자판 자리(e.code)로 읽는다: 한글 입력 상태에서는 e.key가 'ㄱ'·'ㅈ' 같은 자모라 R·WASD가 먹지 않았다.
+ * 왼쪽 A·←, 오른쪽 D·→, 점프 W·↑·스페이스, 웅크리기 S·↓, 돌리기 R
+ */
+export function keyAction(code: string): 'l' | 'r' | 'j' | 'd' | 'rotate' | null {
+  switch (code) {
+    case 'KeyA': case 'ArrowLeft': return 'l'
+    case 'KeyD': case 'ArrowRight': return 'r'
+    case 'KeyW': case 'ArrowUp': case 'Space': return 'j'
+    case 'KeyS': case 'ArrowDown': return 'd'
+    case 'KeyR': return 'rotate'
+    default: return null
+  }
+}
 
 export function FemTrapGame(props: MultiGameProps) {
   if (props.mode === 'practice') return <Practice onExit={props.onExit} />
@@ -56,6 +79,8 @@ export function FemTrapGame(props: MultiGameProps) {
 }
 
 function Practice({ onExit }: { onExit(): void }) {
+  const { profile } = useAuth()
+  const looks = useLooks([profile?.handle ?? null])
   const [map, setMap] = useState<string>(MAP_CHOICES[0])
   const [run, setRun] = useState(0)
   const session = useMemo(
@@ -72,6 +97,7 @@ function Practice({ onExit }: { onExit(): void }) {
       key={`${map}-${run}`}
       session={session}
       names={['나']}
+      looks={looks}
       now={() => Date.now()}
       onExit={onExit}
       practice={
@@ -92,6 +118,7 @@ function Practice({ onExit }: { onExit(): void }) {
 function MatchScreen(props: Extract<MultiGameProps, { mode: 'match' }>) {
   const { link, mySeat, startAt, serverNow, report, result } = props
   const view = parseView(props.view, props.names.length)
+  const looks = useLooks(props.names)
   const session = useMemo(
     () => new Session({ state: initMatch({ seats: view.seats, map: view.map, goal: view.goal, seed: view.seed, at: startAt }), mySeat, now: serverNow, net: netOf(link) }),
     // 판 하나에 하나
@@ -108,23 +135,33 @@ function MatchScreen(props: Extract<MultiGameProps, { mode: 'match' }>) {
     check()
     return session.subscribe(check)
   }, [session, report])
-  return <Board session={session} names={props.names} now={serverNow} onExit={props.onExit} result={result} />
+  return <Board session={session} names={props.names} looks={looks} now={serverNow} onExit={props.onExit} result={result} />
 }
 
 /** 상자 칸 그림 */
-function ItemIcon({ item }: { item: ItemId }) {
+function ItemIcon({ item, size = 56 }: { item: ItemId; size?: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => { if (ref.current) drawItemIcon(ref.current, item) }, [item])
-  return <canvas ref={ref} className="femtrap-icon" width={64} height={64} aria-hidden="true" />
+  useEffect(() => { if (ref.current) drawItemIcon(ref.current, item, size) }, [item, size])
+  return <canvas ref={ref} className="femtrap-icon" style={{ width: size, height: size }} aria-hidden="true" />
 }
 
 type Keys = { l: boolean; r: boolean; j: boolean; d: boolean }
 type RunLocal = { key: string; world: World; body: Body; rec: InputRecorder; sent: boolean; lastPos: number }
 type Ghost = { cx: number; cy: number; rot: number; set: boolean }
+/** 다른 사람 캐릭터의 보이는 자리(받은 위치로 부드럽게 따라간다) */
+type Shown = { x: number; y: number; r: number }
 
-function Board({ session, names, now, onExit, result, practice }: {
+function poseOf(b: Body): Pose {
+  if (b.end?.kind === 'dead') return 'dead'
+  if (!b.ground) return 'air'
+  if (b.crouch) return 'crouch'
+  return b.vx !== 0 ? 'walk' : 'idle'
+}
+
+function Board({ session, names, looks, now, onExit, result, practice }: {
   session: Session
   names: string[]
+  looks: (Outfit | null)[]
   now(): number
   onExit(): void
   result?: MultiResult | null
@@ -137,6 +174,9 @@ function Board({ session, names, now, onExit, result, practice }: {
   const runRef = useRef<RunLocal | null>(null)
   const camRef = useRef<Cam>({ x: 0, y: 0, scale: 1 })
   const ghostRef = useRef<Ghost>({ cx: 20, cy: 8, rot: 0, set: false })
+  const shownRef = useRef<(Shown | null)[]>([])
+  const looksRef = useRef(looks)
+  looksRef.current = looks
   const [rot, setRot] = useState(0)
   const [touch] = useState(coarse)
   const me = session.mySeat
@@ -186,20 +226,18 @@ function Board({ session, names, now, onExit, result, practice }: {
     setBad(!!c && !c.ok)
   }
 
-  // 키보드
+  // 키보드(자판 자리로 읽는다: keyAction)
   useEffect(() => {
     const set = (e: KeyboardEvent, v: boolean) => {
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return
-      const k = e.key
+      const a = keyAction(e.code)
+      if (a === null) return
       const ph = session.state.phase
-      let used = true
-      if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.current.l = v
-      else if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.current.r = v
-      else if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === ' ') keys.current.j = v
-      else if (k === 'ArrowDown' || k === 's' || k === 'S') keys.current.d = v
-      else if ((k === 'r' || k === 'R') && v && ph === 'place') rotate()
-      else used = false
-      if (used && (ph === 'run' || k === ' ')) e.preventDefault()
+      if (a === 'rotate') {
+        if (v && ph === 'place' && !e.repeat) rotate()
+      } else keys.current[a] = v
+      // 달리기·배치 중에는 방향키·스페이스로 화면이 움직이지 않게
+      if (ph === 'run' || ph === 'place' || e.code === 'Space') e.preventDefault()
     }
     const down = (e: KeyboardEvent) => set(e, true)
     const up = (e: KeyboardEvent) => set(e, false)
@@ -221,6 +259,7 @@ function Board({ session, names, now, onExit, result, practice }: {
       const s = session.state
       const m = getMap(s.map)
       const t = now()
+      const lk = looksRef.current
       // 달리기 진행
       let run = runRef.current
       let tick = 0
@@ -243,7 +282,7 @@ function Board({ session, names, now, onExit, result, practice }: {
         if (t - run.lastPos >= POS_MS && t >= runStart) {
           run.lastPos = t
           const b = run.body
-          session.sendPos({ m: 'run', x: b.x, y: b.y, f: b.face, r: s.round, ...(b.end ? { e: b.end.kind } : {}) })
+          session.sendPos({ m: 'run', x: b.x, y: b.y, f: b.face, r: s.round, s: POSE_CODE.indexOf(poseOf(b)), ...(b.end ? { e: b.end.kind } : {}) })
         }
       }
       // 배치 중 내 사물 자리(보기 전용)
@@ -259,12 +298,13 @@ function Board({ session, names, now, onExit, result, practice }: {
         cv.width = Math.round(w * dpr)
         cv.height = Math.round(h * dpr)
       }
-      const g = cv.getContext('2d')
-      if (!g || w === 0 || h === 0) return
+      const main = cv.getContext('2d')
+      if (!main || w === 0 || h === 0) return
       const following = s.phase === 'run' && run && !run.body.end
-      const cam = following ? followCam(w, h, run!.body.x / 256, run!.body.y / 256 - 10) : fitCam(w, h)
+      const cam = following ? followCam(w, h, run!.body.x / 256, run!.body.y / 256 - 10, dpr) : fitCam(w, h, dpr)
       camRef.current = cam
-      g.setTransform(dpr * cam.scale, 0, 0, dpr * cam.scale, -cam.x * cam.scale * dpr, -cam.y * cam.scale * dpr)
+      const g = beginFrame(cam, w, h)
+      if (!g) return
       drawMap(g, m, t, s.phase === 'place')
       const body = s.phase === 'run' ? run?.body : undefined
       drawPlaced(g, s.placed, tick, s.phase === 'run' ? run!.world : null, (id) => {
@@ -282,20 +322,39 @@ function Board({ session, names, now, onExit, result, practice }: {
         const c = ghostCheck()
         if (c && ghostRef.current.set) drawItem(g, c.item, c.x, c.y, c.rot, { ghost: c.ok ? 'ok' : 'bad', t: 0, dir: 0 })
       }
-      // 캐릭터
+      // 캐릭터(이름표는 키운 뒤 화면 해상도로)
       const sx = m.start.x * 256 * CELL_U + 128 * CELL_U
       const sy = (m.start.y + 1) * 256 * CELL_U
+      const tags: Tag[] = []
       for (let seat = 0; seat < s.seats; seat++) {
         if (seat === me) continue
         const p = session.peers[seat]
         if (s.phase === 'run' && p && p.m === 'run' && p.r === s.round) {
-          drawJelly(g, seat, p.x, p.y, { face: p.f, name: names[seat], ghost: true, dead: p.e === 'dead', time: t })
+          const sh = shownRef.current[seat]
+          const smooth = sh && sh.r === s.round && Math.abs(sh.x - p.x) < 40 * 256 && Math.abs(sh.y - p.y) < 40 * 256
+          const shown: Shown = smooth ? { x: sh.x + (p.x - sh.x) * 0.35, y: sh.y + (p.y - sh.y) * 0.35, r: s.round } : { x: p.x, y: p.y, r: s.round }
+          shownRef.current[seat] = shown
+          const pose = p.e === 'dead' ? 'dead' : POSE_CODE[(p as Extract<Pos, { m: 'run' }>).s ?? 0] ?? 'idle'
+          drawPlayer(g, lk[seat] ?? null, shown.x, shown.y, { face: p.f, pose, time: t, ghost: true })
+          tags.push({ x: shown.x / 256, y: shown.y / 256 - poseHeight(pose), name: names[seat] ?? '?', seat, ghost: true })
         } else if (s.phase !== 'run') {
-          drawJelly(g, seat, sx + (seat - me) * 6 * 256, sy, { name: names[seat], ghost: true, time: t })
+          // 출발 자리 양옆으로 18u씩 번갈아(+1, -1, +2, -2칸째): 캐릭터·이름표가 겹치지 않게
+          const k = (seat < me ? seat : seat - 1) + 1
+          const px = sx + (k % 2 === 1 ? 1 : -1) * Math.ceil(k / 2) * 18 * 256
+          drawPlayer(g, lk[seat] ?? null, px, sy, { time: t, ghost: true })
+          tags.push({ x: px / 256, y: sy / 256 - 24, name: names[seat] ?? '?', seat, ghost: true })
         }
       }
-      if (body) drawJelly(g, me, body.x, body.y, { face: body.face, name: names[me], dead: body.end?.kind === 'dead', time: t })
-      else drawJelly(g, me, sx, sy, { name: names[me], time: t })
+      if (body) {
+        const pose = poseOf(body)
+        drawPlayer(g, lk[me] ?? null, body.x, body.y, { face: body.face, pose, time: t })
+        tags.unshift({ x: body.x / 256, y: body.y / 256 - poseHeight(pose), name: names[me] ?? '?', seat: me, ghost: false })
+      } else {
+        drawPlayer(g, lk[me] ?? null, sx, sy, { time: t })
+        tags.unshift({ x: sx / 256, y: sy / 256 - 24, name: names[me] ?? '?', seat: me, ghost: false })
+      }
+      endFrame(main, cam, dpr)
+      drawTags(main, cam, dpr, tags)
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
@@ -341,8 +400,7 @@ function Board({ session, names, now, onExit, result, practice }: {
   const order = Array.from({ length: st.seats }, (_, i) => i).sort((a, b) => st.score[b] - st.score[a] || a - b)
 
   let hint = ''
-  if (st.phase === 'pick') hint = hand ? '다른 사람이 고르기를 기다리는 중입니다' : '상자에서 사물을 하나 고르세요'
-  else if (st.phase === 'place') {
+  if (st.phase === 'place') {
     if (!hand) hint = '이번 라운드에는 놓을 사물이 없습니다'
     else if (st.done[me]) hint = '놓았습니다. 다른 사람을 기다리는 중입니다'
     else hint = touch ? '맵을 눌러 자리를 고른 뒤 「놓기」를 누르세요' : '마우스로 자리를 고르고 클릭해 놓습니다. R로 돌립니다'
@@ -351,7 +409,7 @@ function Board({ session, names, now, onExit, result, practice }: {
     else if (myRun?.kind === 'goal') hint = '골인했습니다!'
     else if (myRun?.kind === 'dead') hint = '탈락했습니다'
     else if (myRun?.kind === 'time') hint = '시간이 다 됐습니다'
-    else hint = touch ? '' : '← → 이동, 스페이스 점프, ↓ 얇은 판에서 내려가기'
+    else hint = touch ? '' : 'A·D(← →) 이동, W·스페이스 점프, S(↓) 웅크리기 · 얇은 판에서 S + 점프로 내려갑니다'
   }
 
   return (
@@ -365,14 +423,14 @@ function Board({ session, names, now, onExit, result, practice }: {
       <div className="femtrap-players" aria-label="점수">
         {Array.from({ length: st.seats }, (_, i) => (
           <span key={i} className={`femtrap-chip${session.alive(i) ? '' : ' femtrap-off'}${i === me ? ' femtrap-me' : ''}`}>
-            <span className="femtrap-dot" style={{ background: JELLY[i % JELLY.length] }} />
+            <span className="femtrap-dot" style={{ background: SEAT_COLORS[i % SEAT_COLORS.length] }} />
             {names[i] ?? '?'}{st.seats > 1 && i === host ? ' ★' : ''}
             {!practice && <b>{st.score[i]}</b>}
           </span>
         ))}
         {!practice && <span className="muted femtrap-goal">목표 {st.goal}점</span>}
       </div>
-      <div className={`femtrap-stage${st.phase === 'run' ? ' femtrap-running' : ''}`} ref={wrapRef}>
+      <div className={`femtrap-stage${st.phase === 'run' ? ' femtrap-running' : ''}${st.phase === 'pick' ? ' femtrap-picking' : ''}`} ref={wrapRef}>
         <canvas
           ref={canvasRef}
           className="femtrap-canvas"
@@ -381,31 +439,39 @@ function Board({ session, names, now, onExit, result, practice }: {
           onPointerUp={(e) => onPointer(e, 'up')}
         />
         {countdown !== null && <div className="femtrap-count" aria-live="polite">{countdown}</div>}
+        {st.phase === 'pick' && (
+          <div className="femtrap-overlay">
+            <div className="femtrap-sheet" role="group" aria-label="상자">
+              <p className="femtrap-sheet-title">
+                <span>{hand ? '다른 사람이 고르기를 기다리는 중입니다' : '상자에서 사물을 하나 고르세요'}</span>
+                <b>{left}초</b>
+              </p>
+              <div className="femtrap-box" role="list">
+                {st.box.map((b, slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    role="listitem"
+                    className={`femtrap-card${b.by !== null ? ' femtrap-taken' : ''}${b.by === me ? ' femtrap-mine' : ''}`}
+                    disabled={b.by !== null || !!hand}
+                    onClick={() => session.pick(slot)}
+                  >
+                    <ItemIcon item={b.item} size={touch ? 44 : 56} />
+                    <span>{ITEMS[b.item].name}</span>
+                    {b.by !== null && <small className="femtrap-by" style={{ borderColor: SEAT_COLORS[b.by % SEAT_COLORS.length] }}>{names[b.by] ?? '?'}</small>}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
       <div className="femtrap-panel">
         {hint && <p className="muted femtrap-hint">{hint}</p>}
         {bad && st.phase === 'place' && !st.done[me] && <p className="form-error femtrap-hint" role="alert">그 자리에는 놓을 수 없습니다</p>}
-        {st.phase === 'pick' && (
-          <div className="femtrap-box" role="list" aria-label="상자">
-            {st.box.map((b, slot) => (
-              <button
-                key={slot}
-                type="button"
-                role="listitem"
-                className={`femtrap-card${b.by !== null ? ' femtrap-taken' : ''}${b.by === me ? ' femtrap-mine' : ''}`}
-                disabled={b.by !== null || !!hand}
-                onClick={() => session.pick(slot)}
-              >
-                <ItemIcon item={b.item} />
-                <span>{ITEMS[b.item].name}</span>
-                {b.by !== null && <small style={{ color: JELLY[b.by % JELLY.length] }}>{names[b.by] ?? '?'}</small>}
-              </button>
-            ))}
-          </div>
-        )}
         {st.phase === 'place' && hand && !st.done[me] && (
           <div className="femtrap-row">
-            <span className="femtrap-holding"><ItemIcon item={hand} />{ITEMS[hand].name}</span>
+            <span className="femtrap-holding"><ItemIcon item={hand} size={32} />{ITEMS[hand].name}</span>
             {ITEMS[hand].rots > 1 && <button type="button" className="btn" onClick={rotate}>돌리기{touch ? '' : ' (R)'} {rot + 1}/{ITEMS[hand].rots}</button>}
             <button type="button" className="btn btn-primary" onClick={placeNow}>놓기</button>
           </div>
@@ -414,12 +480,12 @@ function Board({ session, names, now, onExit, result, practice }: {
           <div className="femtrap-pad">
             <button type="button" className="btn" aria-label="왼쪽" {...hold('l')}>◀</button>
             <button type="button" className="btn" aria-label="오른쪽" {...hold('r')}>▶</button>
-            <button type="button" className="btn" aria-label="내려가기" {...hold('d')}>▼</button>
+            <button type="button" className="btn" aria-label="웅크리기" {...hold('d')}>▼</button>
             <button type="button" className="btn btn-primary" aria-label="점프" {...hold('j')}>점프</button>
           </div>
         )}
         {(st.phase === 'score' || st.phase === 'over') && last && !practice && (
-          <ScoreBoard st={st} names={names} order={order} />
+          <ScoreBoard key={st.history.length} st={st} names={names} order={order} />
         )}
         {st.phase === 'score' && last && practice && (
           <p className="femtrap-hint">{last.results[me]?.end === 'goal' ? '골인했습니다' : '골에 닿지 못했습니다'}</p>
@@ -430,9 +496,44 @@ function Board({ session, names, now, onExit, result, practice }: {
   )
 }
 
-function ScoreBoard({ st, names, order }: { st: MatchState; names: string[]; order: number[] }) {
+/** 숫자가 from에서 to로 올라간다(ms 동안) */
+function CountUp({ to, ms = 450 }: { to: number; ms?: number }) {
+  const [shown, setShown] = useState(to)
+  const fromRef = useRef(to)
+  useEffect(() => {
+    const from = fromRef.current
+    if (from === to || reducedMotion()) { fromRef.current = to; setShown(to); return }
+    const t0 = performance.now()
+    let raf = 0
+    const tick = () => {
+      const k = Math.min(1, (performance.now() - t0) / ms)
+      const v = Math.round(from + (to - from) * (1 - (1 - k) * (1 - k)))
+      setShown(v)
+      if (k < 1) raf = requestAnimationFrame(tick)
+      else fromRef.current = to
+    }
+    raf = requestAnimationFrame(tick)
+    return () => { cancelAnimationFrame(raf); fromRef.current = to }
+  }, [to, ms])
+  return <>{shown}</>
+}
+
+const SEGS = ['goal', 'first', 'solo', 'trap'] as const
+const SEG_LABEL: Record<(typeof SEGS)[number], string> = { goal: '골인', first: '첫 골인', solo: '혼자 골인', trap: '함정' }
+/** 점수판 애니메이션: 처음엔 이전 점수만, 골인 → 첫 골인 → 혼자 골인 → 함정 순서로 막대가 차오르고 숫자가 올라간다 */
+const SEG_STEP_MS = 550
+
+export function ScoreBoard({ st, names, order }: { st: MatchState; names: string[]; order: number[] }) {
   const last = st.history[st.history.length - 1]
   const scale = Math.max(st.goal, ...st.score)
+  // 몇 번째 점수 종류까지 보였는가(0 = 이전 점수만, 4 = 다)
+  const [shown, setShown] = useState(() => (reducedMotion() ? SEGS.length : 0))
+  useEffect(() => {
+    if (reducedMotion()) return
+    const timers = SEGS.map((_, i) => setTimeout(() => setShown(i + 1), 350 + i * SEG_STEP_MS))
+    return () => timers.forEach(clearTimeout)
+  }, [])
+  const active = shown > 0 && shown <= SEGS.length ? SEGS[shown - 1] : null
   return (
     <div className="femtrap-score" aria-label="점수판">
       {last.void && (
@@ -441,15 +542,21 @@ function ScoreBoard({ st, names, order }: { st: MatchState; names: string[]; ord
       {order.map((seat) => {
         const gain = roundTotal(last, seat)
         const before = st.score[seat] - gain
-        const seg = (v: number, cls: string) => (v > 0 ? <span className={cls} style={{ width: `${(v / scale) * 100}%` }} /> : null)
+        const now = before + SEGS.slice(0, shown).reduce((a, k) => a + last[k][seat], 0)
+        const seg = (v: number, cls: string, on: boolean) => (v > 0 ? <span className={cls} style={{ width: on ? `${(v / scale) * 100}%` : '0%' }} /> : null)
+        const pop = active && last[active][seat] > 0 ? `+${last[active][seat]} ${SEG_LABEL[active]}` : null
         return (
           <div key={seat} className="femtrap-bar-row">
-            <span className="femtrap-bar-name"><span className="femtrap-dot" style={{ background: JELLY[seat % JELLY.length] }} />{names[seat] ?? '?'}</span>
+            <span className="femtrap-bar-name"><span className="femtrap-dot" style={{ background: SEAT_COLORS[seat % SEAT_COLORS.length] }} />{names[seat] ?? '?'}</span>
             <span className="femtrap-bar">
-              {seg(before, 'seg-before')}{seg(last.goal[seat], 'seg-goal')}{seg(last.first[seat], 'seg-first')}{seg(last.solo[seat], 'seg-solo')}{seg(last.trap[seat], 'seg-trap')}
+              {seg(before, 'seg-before', true)}
+              {SEGS.map((k, i) => <span key={k} style={{ display: 'contents' }}>{seg(last[k][seat], `seg-${k}`, shown > i)}</span>)}
               <i className="femtrap-goal-line" style={{ left: `${(st.goal / scale) * 100}%` }} />
             </span>
-            <b>{st.score[seat]}{gain > 0 ? ` (+${gain})` : ''}</b>
+            <b className="femtrap-num">
+              <CountUp to={now} />
+              {pop && <span key={`${active}-${seat}`} className={`femtrap-pop pop-${active}`}>{pop}</span>}
+            </b>
           </div>
         )
       })}
