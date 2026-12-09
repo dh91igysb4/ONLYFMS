@@ -1,6 +1,6 @@
 // 펨트랩 맵(설계 §5.3, 2026-12-09 가로 80칸으로 늘림). 가로 80 × 세로 24칸, 칸 = 24u. 모두 오리지널 모양.
 // 순수 데이터, 외부 의존 없음(Deno 번들). 캐릭터 키가 1.8칸이라 지나가는 길은 2칸 이상 높게, 오르는 턱은 2칸까지(점프 약 3.1칸).
-// 그림 글자: '#' 땅, '~' 물, '.' 빈칸.
+// 그림 글자: '#' 땅, '~' 물, '.' 빈칸, 'c' 처음부터 놓인 무너지는 블록(빈칸 위에 깐다, v9).
 
 export const COLS = 80
 export const ROWS = 24
@@ -23,12 +23,20 @@ export type MapDef = {
   goal: { x: number; y: number }
   /** 배치 금지 칸(출발·골 주변 2칸 등) */
   noPlace: Uint8Array
+  /** 처음부터 놓인 1칸 무너지는 블록 칸(v9, 판이 시작될 때 놓인 사물 'brick'이 된다) */
+  bricks: [number, number][]
 }
 
 function build(id: string, name: string, rows: string[], start: { x: number; y: number }, goal: { x: number; y: number }): MapDef {
   if (rows.length !== ROWS || rows.some((r) => r.length !== COLS)) throw new Error(`map ${id}: ${ROWS}×${COLS}`)
   const tiles = new Uint8Array(COLS * ROWS)
-  rows.forEach((r, y) => { for (let x = 0; x < COLS; x++) tiles[y * COLS + x] = r[x] === '#' ? T_ROCK : r[x] === '~' ? T_WATER : T_EMPTY })
+  const bricks: [number, number][] = []
+  rows.forEach((r, y) => {
+    for (let x = 0; x < COLS; x++) {
+      tiles[y * COLS + x] = r[x] === '#' ? T_ROCK : r[x] === '~' ? T_WATER : T_EMPTY
+      if (r[x] === 'c') bricks.push([x, y])
+    }
+  })
   const noPlace = new Uint8Array(COLS * ROWS)
   const block = (cx0: number, cy0: number, cx1: number, cy1: number) => {
     for (let y = Math.max(0, cy0); y <= Math.min(ROWS - 1, cy1); y++) {
@@ -38,7 +46,7 @@ function build(id: string, name: string, rows: string[], start: { x: number; y: 
   // 출발 칸 주변 2칸(캐릭터 키 위로 2칸까지), 골 2×2 주변 2칸
   block(start.x - 2, start.y - 3, start.x + 2, start.y + 2)
   block(goal.x - 2, goal.y - 2, goal.x + 3, goal.y + 3)
-  return { id, name, tiles, start, goal, noPlace }
+  return { id, name, tiles, start, goal, noPlace, bricks }
 }
 
 /** 채석장: 돌기둥 구덩이를 건너 큰 바위의 윗길(지붕) 또는 아랫굴로, 계단 기둥을 올라 높은 골 */
@@ -153,9 +161,37 @@ const valley = build('valley', '계곡', [
   '#############~~~~~~~##~~~~~###~~~~##~~~~~~~~##~~~~~~##~~~~~~##~~~###############',
 ], { x: 4, y: 8 }, { x: 75, y: 9 })
 
-export const MAPS: Record<string, MapDef> = { quarry, canal, mine, valley }
-export const MAP_IDS = ['quarry', 'canal', 'mine', 'valley'] as const
-export const MAP_NAMES: Record<string, string> = { quarry: quarry.name, canal: canal.name, mine: mine.name, valley: valley.name }
+/** 무너지는 다리(v9): 구덩이 위를 잇는 두 겹 아치 다리가 모두 무너지는 블록이다. 지나갈 때마다 부서져 판 끝까지 사라진다(폭탄으로도 부서진다) */
+const bridge = build('bridge', '무너지는 다리', [
+  '................................................................................',
+  '................................................................................',
+  '................................................................................',
+  '................................................................................',
+  '................................................................................',
+  '................................................................................',
+  '................................................................................',
+  '................................................................................',
+  '................................................................................',
+  '........................................................cccccccc................',
+  '....................................................cccccccccccccccccc##########',
+  '..........................cccccc................cccccccc...cc...cccccc##########',
+  '....................cccccccccccccccc........cccccccc.......cc.........##########',
+  '................cccccccccc......cccccccccccccccc...........cc.........##########',
+  '##########cccccccccc................cccccccc...............cc.........##########',
+  '##########cccccc......................cccc.................cc.........##########',
+  '##########............................cccc.................cc.........##########',
+  '##########............................cccc.................cc.........##########',
+  '##########............................cccc.................cc.........##########',
+  '##########............................cccc.................cc.........##########',
+  '##########............................cccc.................cc.........##########',
+  '##########~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~##########',
+  '##########~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~##########',
+  '##########~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~##########'
+], { x: 4, y: 13 }, { x: 75, y: 8 })
+
+export const MAPS: Record<string, MapDef> = { quarry, canal, mine, valley, bridge }
+export const MAP_IDS = ['quarry', 'canal', 'mine', 'valley', 'bridge'] as const
+export const MAP_NAMES: Record<string, string> = { quarry: quarry.name, canal: canal.name, mine: mine.name, valley: valley.name, bridge: bridge.name }
 
 export function getMap(id: string): MapDef {
   return MAPS[id] ?? quarry

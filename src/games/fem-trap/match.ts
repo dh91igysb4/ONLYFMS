@@ -2,7 +2,7 @@
 // 사건 순서(seq)는 방장이 정한다. 무작위(상자·대신 집어 주기)는 서버가 init에서 정한 씨앗과 라운드 번호에서만 나온다.
 import { BOMB_RADIUS, ITEMS, ITEM_IDS, bombClear, checkPlace, isBomb, type ItemId, type Placed } from './items.ts'
 import { getMap } from './maps.ts'
-import { RUN_TICKS, buildWorld, replayAll, validRle, type RunResult } from './physics.ts'
+import { RUN_TICKS, brokenIds, buildWorld, replayAll, validRle, type RunResult } from './physics.ts'
 
 export const PICK_MS = 15_000
 export const PLACE_MS = 25_000
@@ -121,13 +121,19 @@ const fill = <T>(n: number, v: T): T[] => Array.from({ length: n }, () => v)
 export const BOX_EXTRA = 3
 const boxSize = (st: { seats: number }) => st.seats + BOX_EXTRA
 
+/** 맵이 처음부터 까는 사물(무너지는 다리의 블록 등, v9). 놓은 좌석은 -1 */
+export function mapPlaced(mapId: string): Placed[] {
+  return getMap(mapId).bricks.map(([x, y], i) => ({ id: i + 1, item: 'brick' as const, x, y, rot: 0, by: -1 }))
+}
+
 export function initMatch(o: { seats: number; map: string; goal: number; seed: number; practice?: boolean; at: number }): MatchState {
   const practice = !!o.practice
+  const pre = mapPlaced(o.map)
   const base = {
     seq: 0, seats: o.seats, map: o.map, goal: o.goal, seed: o.seed >>> 0, practice,
     round: 1, phase: 'pick' as Phase, start: o.at, end: o.at + PICK_MS,
     hand: fill<ItemId | null>(o.seats, null), done: fill(o.seats, false),
-    placed: [], nextId: 1, runs: fill<number[] | null>(o.seats, null), results: fill<RunResult | null>(o.seats, null),
+    placed: pre, nextId: pre.length + 1, runs: fill<number[] | null>(o.seats, null), results: fill<RunResult | null>(o.seats, null),
     score: fill(o.seats, 0), history: [],
   }
   return { ...base, box: genBox(base.seed, 1, boxSize(base)).map((item) => ({ item, by: null })) }
@@ -189,7 +195,10 @@ function nextPhase(st: MatchState, at: number): MatchState {
       }
     case 'run': {
       const rs = scoreRound(st.results, st.seats)
-      return { ...st, phase: 'score', start: at, end: at + SCORE_MS, score: st.score.map((v, i) => v + roundTotal(rs, i)), history: [...st.history, rs] }
+      // 밟혀 부서진 무너지는 발판·블록은 다음 라운드에도 돌아오지 않는다(v9)
+      const broken = brokenIds(buildWorld(getMap(st.map), st.placed), st.runs)
+      const placed = broken.size > 0 ? st.placed.filter((p) => !broken.has(p.id)) : st.placed
+      return { ...st, placed, phase: 'score', start: at, end: at + SCORE_MS, score: st.score.map((v, i) => v + roundTotal(rs, i)), history: [...st.history, rs] }
     }
     case 'score': {
       if (!st.practice && (st.round >= MAX_ROUNDS || st.score.some((v) => v >= st.goal))) {

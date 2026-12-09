@@ -138,9 +138,12 @@ const K_SPRING = 20 // + 방향(0 위·1 오른쪽·2 아래·3 왼쪽)
 /** 한쪽 문: 오른쪽으로만(왼쪽으로 가면 막힌다) · 왼쪽으로만. 위아래와 탄은 지나간다 */
 const K_GATE_R = 24
 const K_GATE_L = 25
+/** 눕힌 한쪽 문(v9): 아래로만(밑에서 올라오면 막힌다) · 위로만(위에서 내려오면 막힌다 = 올라서는 발판). 옆과 탄은 지나간다 */
+const K_GATE_D = 27
+const K_GATE_U = 28
 /** 계단: 걸어 올라간다(발 높이의 계단 칸은 한 칸 위로 올라선다) */
 const K_STAIR = 26
-const isGate = (k: number) => k === K_GATE_R || k === K_GATE_L
+const isGate = (k: number) => k === K_GATE_R || k === K_GATE_L || k === K_GATE_D || k === K_GATE_U
 
 /** 256 걸음 한 바퀴 사인 × 1024의 4분의 1(0..64) */
 const QSIN = [
@@ -184,11 +187,11 @@ export type World = {
   saws: Saw[]
   cannons: Cannon[]
   balls: Spot[]
-  /** 뒤집개 가시: dir 0 = 위·아래로, 1 = 왼쪽·오른쪽으로 */
+  /** 뒤집개 가시: dir 짝수 = 위·아래로, 홀수 = 왼쪽·오른쪽으로. 2 이상이면 반대쪽부터(v9) */
   flips: Spot[]
   /** 화염 분사기: dir은 flameDir 돌림(0..7, 짝수는 가로·세로, 홀수는 대각선) */
   flames: Spot[]
-  /** 회전 톱: dir 0 시계, 1 반시계 */
+  /** 회전 톱: dir 짝수 시계, 홀수 반시계. 2 이상이면 날이 반대쪽에서 출발(v9) */
   spins: Spot[]
   holes: Spot[]
   fans: Spot[]
@@ -196,7 +199,7 @@ export type World = {
   doors: Spot[]
   /** 순간이동 문: 짝 id(-1이면 짝 없음) */
   portals: (Spot & { pair: number })[]
-  /** 캐논(2×2칸, 왼쪽 위 칸 기준): dir 0 오른쪽 위, 1 왼쪽 위 */
+  /** 캐논(2×2칸, 왼쪽 위 칸 기준): dir 0 오른쪽 위, 1 오른쪽 아래, 2 왼쪽 아래, 3 왼쪽 위(v9, launchDir) */
   launchers: Spot[]
   triggers: Spot[]
   wrecks: Spot[]
@@ -207,9 +210,31 @@ export function cannonDir(rot: number): [number, number] {
   return ([[1, 0], [0, 1], [-1, 0], [0, -1]] as [number, number][])[((rot % 4) + 4) % 4]
 }
 
+/** 캐논이 날리는 쪽(v9): [가로 1·-1, 위로 날리면 true] */
+export function launchDir(dir: number): [number, boolean] {
+  const r = ((dir % 4) + 4) % 4
+  return [r <= 1 ? 1 : -1, r === 0 || r === 3]
+}
+
+/** 숨은 가시가 솟는 쪽(돌림 0 위·1 오른쪽·2 아래·3 왼쪽, v9) */
+export function trigDir(rot: number): [number, number] {
+  return ([[0, -1], [1, 0], [0, 1], [-1, 0]] as [number, number][])[((rot % 4) + 4) % 4]
+}
+
 /** 화염 분사기 방향(45° 단위, v5): 돌림 0 오른쪽부터 시계 방향으로 0 →, 1 ↘, 2 ↓, 3 ↙, 4 ←, 5 ↖, 6 ↑, 7 ↗ */
 export function flameDir(rot: number): [number, number] {
   return ([[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as [number, number][])[((rot % 8) + 8) % 8]
+}
+
+/** 톱날 레일의 톱 길(sub, v9): 돌림 짝수 가로·홀수 세로, 2 이상이면 반대 끝에서 출발 */
+export function sawRail(x: number, y: number, rot: number): { x0: number; y0: number; dx: number; dy: number } {
+  const r = ((rot % 4) + 4) % 4
+  const vert = r % 2 === 1
+  const back = r >= 2
+  const x0 = x * C + C / 2 + (back && !vert ? 3 * C : 0)
+  const y0 = y * C + C / 2 + (back && vert ? 3 * C : 0)
+  const len = back ? -3 * C : 3 * C
+  return { x0, y0, dx: vert ? 0 : len, dy: vert ? len : 0 }
 }
 
 export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
@@ -225,7 +250,8 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
     let k = K_SOLID
     switch (p.item) {
       case 'ice': k = K_ICE; break
-      case 'belt': k = p.rot === 0 ? K_BELT_R : K_BELT_L; break
+      // 컨베이어(v9): 0 가로 →, 1 세로(윗면 →), 2 가로 ←, 3 세로(윗면 ←)
+      case 'belt': k = p.rot % 4 < 2 ? K_BELT_R : K_BELT_L; break
       case 'glue': k = K_GLUE; break
       case 'crumble': k = K_CRUMBLE; break
       case 'spring': k = K_SPRING + (p.rot % 4); break
@@ -234,7 +260,7 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
       case 'launcher': k = K_LAUNCH; w.launchers.push(spot(p)); break
       case 'flipper': w.flips.push(spot(p)); break
       case 'wrecking': w.wrecks.push(spot(p)); break
-      case 'gate': k = p.rot === 0 ? K_GATE_R : K_GATE_L; break
+      case 'gate': k = [K_GATE_R, K_GATE_D, K_GATE_L, K_GATE_U][p.rot % 4]; break
       case 'stairs': k = K_STAIR; break
       case 'spinsaw': w.spins.push(spot(p)); break
       case 'spikes': w.spikes.push({ x: p.x, y: p.y, by: p.by }); continue
@@ -242,11 +268,11 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
       case 'hole': w.holes.push(spot(p)); continue
       case 'portal': w.portals.push({ ...spot(p), pair: -1 }); continue
       case 'sawrail': {
-        const vert = p.rot === 1
-        w.saws.push({ x0: p.x * C + C / 2, y0: p.y * C + C / 2, dx: vert ? 0 : 3 * C, dy: vert ? 3 * C : 0, by: p.by })
+        w.saws.push({ ...sawRail(p.x, p.y, p.rot), by: p.by })
         continue
       }
       case 'bomb': case 'tnt': case 'megabomb': continue
+      case 'brick': k = K_CRUMBLE; break
       default: k = K_SOLID
     }
     for (const [x, y] of placedCells(p)) {
@@ -312,11 +338,11 @@ function simBullet(w: World, c: Cannon) {
   for (let k = 0; k < BULLET_LIFE; k++) {
     if (holdIn) {
       if (--hold > 0) { out.push(HIDDEN, HIDDEN); continue }
-      const d = holdIn.dir === 1 ? -1 : 1
+      const [d, up] = launchDir(holdIn.dir)
       x = holdIn.x * C + C + d * (C / 2)
-      y = holdIn.y * C - BULLET_R
+      y = up ? holdIn.y * C - BULLET_R : (holdIn.y + 2) * C + BULLET_R
       vx = d * LAUNCH_VX
-      vy = -LAUNCH_VY
+      vy = up ? -LAUNCH_VY : LAUNCH_VY
       grav = true
       skip = holdIn.id
       c.caps[c.caps.length - 1][2] = k
@@ -542,14 +568,18 @@ export function sawPos(s: Saw, t: number): [number, number] {
 
 /** 걸음 t의 회전 톱 날 중심(sub). 처음엔 가운데 오른쪽 */
 export function spinPos(s: { x: number; y: number; dir: number }, t: number): [number, number] {
-  const a = tdiv(mod(t, SPIN_PERIOD) * 256, SPIN_PERIOD) * (s.dir === 1 ? -1 : 1)
+  const a = tdiv(mod(t, SPIN_PERIOD) * 256, SPIN_PERIOD) * (s.dir % 2 === 1 ? -1 : 1) + (s.dir >= 2 ? 128 : 0)
   return [s.x * C + C / 2 + tdiv(SPIN_R * icos(a), 1024), s.y * C + C / 2 + tdiv(SPIN_R * isin(a), 1024)]
 }
 
 /** 걸음 t의 쇠공 중심(sub) */
-export function wreckPos(s: { x: number; y: number }, t: number): [number, number] {
+export function wreckPos(s: { x: number; y: number; dir?: number }, t: number): [number, number] {
   const a = tdiv(WRECK_AMP * isin(tdiv(mod(t, WRECK_PERIOD) * 256, WRECK_PERIOD)), 1024)
-  return [s.x * C + C / 2 + tdiv(WRECK_L * isin(a), 1024), s.y * C + C / 2 + tdiv(WRECK_L * icos(a), 1024)]
+  let ox = tdiv(WRECK_L * isin(a), 1024)
+  let oy = tdiv(WRECK_L * icos(a), 1024)
+  // 돌림(v9): 매달린 쪽을 시계 방향 90°씩(0 아래 · 1 왼쪽 · 2 위 · 3 오른쪽)
+  for (let k = 0; k < (((s.dir ?? 0) % 4) + 4) % 4; k++) { const nx = -oy; oy = ox; ox = nx }
+  return [s.x * C + C / 2 + ox, s.y * C + C / 2 + oy]
 }
 
 /** 걸음 t에 날고 있는 대포 탄 중심들 */
@@ -569,11 +599,11 @@ export function bulletsAt(c: Cannon, t: number): [number, number][] {
 
 /** 뒤집개 가시의 가시 면 사각형(sub): [왼, 위, 오른, 아래] */
 export function flipRect(f: Spot, t: number): [number, number, number, number] {
-  const side = flipSide(t)
+  const side = flipSide(t) ^ (f.dir >= 2 ? 1 : 0)
   const x0 = f.x * C
   const y0 = f.y * C
   const ins = 2 * SUB
-  if (f.dir === 0) return side === 0 ? [x0 + ins, y0 - FLIP_DEPTH, x0 + C - ins, y0] : [x0 + ins, y0 + C, x0 + C - ins, y0 + C + FLIP_DEPTH]
+  if (f.dir % 2 === 0) return side === 0 ? [x0 + ins, y0 - FLIP_DEPTH, x0 + C - ins, y0] : [x0 + ins, y0 + C, x0 + C - ins, y0 + C + FLIP_DEPTH]
   return side === 0 ? [x0 - FLIP_DEPTH, y0 + ins, x0, y0 + C - ins] : [x0 + C, y0 + ins, x0 + C + FLIP_DEPTH, y0 + C - ins]
 }
 
@@ -606,6 +636,21 @@ function flameHits(b: Body, f: Spot): boolean {
   return false
 }
 
+const trigFace = (w: World, id: number) => (w.triggers.find((g) => g.id === id)?.dir ?? 0) % 4
+
+/** 숨은 가시가 솟는 면 바깥 사각형(sub): 가시가 솟는 쪽으로 depth만큼, 옆은 3u씩 안으로 */
+export function trigRect(g: Spot, depth: number): [number, number, number, number] {
+  const x0 = g.x * C
+  const y0 = g.y * C
+  const ins = 3 * SUB
+  switch (g.dir % 4) {
+    case 1: return [x0 + C, y0 + ins, x0 + C + depth, y0 + C - ins]
+    case 2: return [x0 + ins, y0 + C, x0 + C - ins, y0 + C + depth]
+    case 3: return [x0 - depth, y0 + ins, x0, y0 + C - ins]
+    default: return [x0 + ins, y0 - depth, x0 + C - ins, y0]
+  }
+}
+
 /** 숨은 가시가 걸음 t에 솟아 있는가 */
 export function trigUp(b: Body, id: number, t: number): boolean {
   const at = b.trig[id]
@@ -625,10 +670,14 @@ export function step(w: World, b: Body, bits: number): void {
     const ins = b.inside
     b.t++
     if (b.t >= ins.t + LAUNCH_HOLD) {
-      const d = ins.dir === 1 ? -1 : 1
+      const [d, up0] = launchDir(ins.dir)
+      // 아래로 날리는 캐논(v9): 캐논 밑으로 나온다. 밑이 막혔으면 위로
+      const below = (Math.floor(b.y / C) + 2) * C + heightOf(b)
+      const up = up0 || !fits(w, b, b.x, below, heightOf(b))
+      if (!up) b.y = below
       b.inside = null
       b.vx = d * LAUNCH_VX
-      b.vy = -LAUNCH_VY
+      b.vy = up ? -LAUNCH_VY : LAUNCH_VY
       b.lock = LAUNCH_LOCK
       b.boost = true
       b.face = d as 1 | -1
@@ -752,7 +801,7 @@ export function step(w: World, b: Body, bits: number): void {
     for (let cy = r0; cy <= r1 && land === null; cy++) {
       for (let cx = l; cx <= r; cx++) {
         const k = kindAt(w, b, cx, cy)
-        if (isSolid(k)) {
+        if (isSolid(k) || k === K_GATE_U) {
           land = cy
           const kk = k >= K_SPRING ? (k === K_SPRING ? K_SPRING : K_SOLID) : k
           if (surfRank(kk) > surfRank(best)) best = kk
@@ -774,7 +823,7 @@ export function step(w: World, b: Body, bits: number): void {
         const k = kindAt(w, b, cx, land)
         const id = w.owner[i]
         if (k === K_CRUMBLE && !(b.crumble[id] <= b.t)) { b.crumble[id] = b.t; fx(b, { k: 'crumble', id, x: cx, y: land }) }
-        if (k === K_TRIG) {
+        if (k === K_TRIG && trigFace(w, id) === 0) {
           const at = b.trig[id]
           if (at === undefined || b.t >= at + TRIG_DELAY + TRIG_UP) { b.trig[id] = b.t; fx(b, { k: 'trig', id, x: cx, y: land }) }
         }
@@ -786,7 +835,7 @@ export function step(w: World, b: Body, bits: number): void {
     let hit: number | null = null
     let hitK = 0
     for (let cy = r0; cy >= r1 && hit === null; cy--) {
-      for (let cx = l; cx <= r; cx++) { const k = kindAt(w, b, cx, cy); if (isSolid(k)) { hit = cy; hitK = k; break } }
+      for (let cx = l; cx <= r; cx++) { const k = kindAt(w, b, cx, cy); if (isSolid(k) || k === K_GATE_D) { hit = cy; hitK = k; break } }
     }
     if (hit === null) b.y = ny
     else {
@@ -866,16 +915,21 @@ function portal(w: World, b: Body) {
   const open = portalOpen(b.t)
   let inAny = false
   for (const p of w.portals) {
-    const x0 = p.x * C + 6 * SUB
-    const y0 = p.y * C + 4 * SUB
-    if (!boxHitsRect(b, x0, y0, (p.x + 1) * C - 6 * SUB, (p.y + 2) * C - 4 * SUB)) continue
+    // 세운 문(돌림 짝수) 1×2칸, 눕힌 문(홀수, v9) 2×1칸
+    const flat = p.dir % 2 === 1
+    const pw = flat ? 2 : 1
+    const ph = flat ? 1 : 2
+    const ix = flat ? 4 * SUB : 6 * SUB
+    const iy = flat ? 6 * SUB : 4 * SUB
+    if (!boxHitsRect(b, p.x * C + ix, p.y * C + iy, (p.x + pw) * C - ix, (p.y + ph) * C - iy)) continue
     inAny = true
     if (!b.armed || p.pair < 0 || !open) continue
     const to = w.portals.find((q) => q.id === p.pair)
     if (!to) continue
     fx(b, { k: 'portal', x: b.x, y: b.y - tdiv(heightOf(b), 2) })
-    b.x = to.x * C + C / 2
-    b.y = (to.y + 2) * C
+    const toFlat = to.dir % 2 === 1
+    b.x = to.x * C + (toFlat ? C : C / 2)
+    b.y = (to.y + (toFlat ? 1 : 2)) * C
     b.armed = false
     fx(b, { k: 'portal', x: b.x, y: b.y - tdiv(heightOf(b), 2) })
     return
@@ -915,7 +969,14 @@ function judge(w: World, b: Body): void {
     if (boxHitsCircle(b, cx, cy, WRECK_R)) return die(b, 'wreck', k.by)
   }
   for (const g of w.triggers) {
-    if (trigUp(b, g.id, t) && boxHitsRect(b, g.x * C + 3 * SUB, g.y * C - TRIG_H, (g.x + 1) * C - 3 * SUB, g.y * C)) return die(b, 'trig', g.by)
+    // 옆·아래로 솟는 숨은 가시(v9)는 그 면에 닿으면 켜진다(위로 솟는 것은 밟을 때)
+    if (g.dir % 4 !== 0) {
+      const [l0, t0, r0, b0] = trigRect(g, SUB)
+      const at = b.trig[g.id]
+      if (boxHitsRect(b, l0, t0, r0, b0) && (at === undefined || t >= at + TRIG_DELAY + TRIG_UP)) { b.trig[g.id] = t; fx(b, { k: 'trig', id: g.id, x: g.x, y: g.y }) }
+    }
+    const [l1, t1, r1, b1] = trigRect(g, TRIG_H)
+    if (trigUp(b, g.id, t) && boxHitsRect(b, l1, t1, r1, b1)) return die(b, 'trig', g.by)
   }
   // 닫히는 문에 끼임
   if (doorShut(t) && w.doors.length > 0) {
@@ -988,8 +1049,7 @@ export function replay(w: World, rle: readonly number[]): RunResult {
  * 모든 좌석의 입력 기록을 한 걸음씩 함께 돌린다(v6). 무너지는 발판은 함께 쓰는 기록이라 누가 밟아도 모두에게 무너진다.
  * 같은 걸음에 몸을 돌리는 순서는 결과에 영향이 없다(밟은 뒤 CRUMBLE_DELAY가 지나야 사라진다). null = 달리지 않은 좌석
  */
-export function replayAll(w: World, rles: readonly (readonly number[] | null)[]): (RunResult | null)[] {
-  const crumble: Record<number, number> = {}
+export function replayAll(w: World, rles: readonly (readonly number[] | null)[], crumble: Record<number, number> = {}): (RunResult | null)[] {
   const runs = rles.map((rle) => {
     if (!rle) return null
     const b = spawn(w.map)
@@ -1010,6 +1070,13 @@ export function replayAll(w: World, rles: readonly (readonly number[] | null)[])
     }
   }
   return runs.map((r) => (r && r.b.end ? { end: r.b.end.kind, t: r.b.end.t, by: r.b.end.by } : null))
+}
+
+/** 이번 달리기에서 밟혀 부서진 무너지는 발판·블록 id(v9: 판 끝까지 사라진다) */
+export function brokenIds(w: World, rles: readonly (readonly number[] | null)[]): Set<number> {
+  const crumble: Record<number, number> = {}
+  replayAll(w, rles, crumble)
+  return new Set(Object.keys(crumble).map(Number))
 }
 
 /**

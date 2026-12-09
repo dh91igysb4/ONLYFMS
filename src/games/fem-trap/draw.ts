@@ -5,9 +5,9 @@
 import { CELL_U, COLS, ROWS, type MapDef } from './maps.ts'
 import { BOMB_RADIUS, isBomb, itemCells, type ItemId, type Placed } from './items.ts'
 import {
-  C, CANNON_EVERY, CANNON_FIRST, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FAN_LEN, FLAME_LEN, FLAME_ON, FLAME_PERIOD, FLIP_PERIOD, HOLE_R,
+  CANNON_EVERY, CANNON_FIRST, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FAN_LEN, FLAME_LEN, FLAME_ON, FLAME_PERIOD, FLIP_PERIOD, HOLE_R,
   PORTAL_OPEN, PORTAL_PERIOD, SPIN_R, TRIG_DELAY, TRIG_UP, WRECK_L,
-  bulletsAt, cannonDir, flameDir, flameOn, launcherLoaded, flipSide, portalOpen, sawPos, spinPos, trigUp, wreckPos, type Body, type World,
+  bulletsAt, cannonDir, flameDir, flameOn, launchDir, launcherLoaded, flipSide, portalOpen, sawPos, sawRail, spinPos, trigUp, wreckPos, type Body, type World,
 } from './physics.ts'
 import { ART, NOPLACE, THEMES, flipX, flipY, paintMap, rotN, type Px } from './art.ts'
 import { ART3, PORTAL_COLORS } from './itemArt.ts'
@@ -203,6 +203,8 @@ export type ItemOpts = {
   icon?: boolean
   /** 범위 표시(놓는 중) */
   hint?: boolean
+  /** 눕힌 순간이동 문을 돌려 그리는 중(안에서만) */
+  flatPass?: boolean
 }
 
 const STEEL_DARK = '#454858'
@@ -263,7 +265,7 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
     case 'beam': each(ART.beam); break
     case 'ice': each(ART.ice); break
     case 'glue': each(ART.glue); break
-    case 'crumble': {
+    case 'crumble': case 'brick': {
       const at = body?.crumble[id]
       const el = at === undefined ? -1 : t - at
       const gone = el >= CRUMBLE_DELAY
@@ -283,8 +285,11 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       break
     }
     case 'belt': {
+      // v9: 0 가로 →, 1 세로(윗면 →), 2 가로 ←, 3 세로(윗면 ←)
       const f = Math.floor(t / 4) % 6
-      blit(g, rot === 0 ? ART.belt[f] : vary(`belt:${f}`, () => flipX(ART.belt[f])), px, py)
+      const r = rot % 4
+      const p = r === 0 ? ART.belt[f] : r === 2 ? vary(`belt:${f}`, () => flipX(ART.belt[f])) : vary(`belt:${r}:${f}`, () => rotN(r === 1 ? ART.belt[f] : flipX(ART.belt[f]), r === 1 ? 1 : 3))
+      blit(g, p, px, py)
       break
     }
     case 'cannon': {
@@ -299,9 +304,10 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       break
     }
     case 'sawrail': {
-      const vert = rot === 1
+      const vert = rot % 2 === 1
       blit(g, vert ? vary('rail:v', () => rotN(ART.rail, 1)) : ART.rail, px, py)
-      const [sx, sy] = sawPos({ x0: (px + U / 2) * 256, y0: (py + U / 2) * 256, dx: vert ? 0 : 3 * C, dy: vert ? 3 * C : 0, by: 0 }, t)
+      const sr = sawRail(x, y, rot)
+      const [sx, sy] = sawPos({ ...sr, by: 0 }, t)
       blit(g, ART.saw[Math.floor(t / 3) % 4], sx / 256 - 12, sy / 256 - 12)
       break
     }
@@ -311,7 +317,7 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
     case 'spikeball': blit(g, ART3.spikeball, px, py); break
     case 'flipper': {
       // dir 0: 위·아래로, 1: 왼쪽·오른쪽으로. 바뀌기 0.3초 전부터 반대쪽 가시가 삐죽 나온다
-      const side = o.icon ? 0 : flipSide(t)
+      const side = o.icon ? 0 : flipSide(t) ^ (rot % 4 >= 2 ? 1 : 0)
       const p = t % FLIP_PERIOD
       const strip = (s: number) => {
         // s: 0 위 / 1 아래 (dir 0), 0 왼쪽 / 1 오른쪽 (dir 1)
@@ -428,6 +434,15 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       break
     }
     case 'portal': {
+      // 눕힌 문(돌림 홀수, v9)은 세운 문 그림을 돌려 그린다
+      if (rot % 2 === 1 && !o.flatPass) {
+        g.save()
+        g.translate(px + 2 * U, py)
+        g.rotate(Math.PI / 2)
+        drawItem(g, item, 0, 0, 0, { ...o, ghost: undefined, flatPass: true })
+        g.restore()
+        break
+      }
       const pair = o.pair ?? -1
       const open = o.icon || (pair >= 0 && portalOpen(t))
       const p = t % PORTAL_PERIOD
@@ -490,12 +505,16 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       const inside = !!body?.inside && body.inside.id === id
       const loaded = inside || (!!o.world && id !== undefined && launcherLoaded(o.world, id, t))
       const shake = loaded ? ((t >> 1) % 2 === 0 ? 1 : -1) : 0
-      blit(g, rot === 0 ? ART3.launcher : vary('launch:l', () => flipX(ART3.launcher)), px + shake, py)
+      // v9: 0 ↗ · 1 ↘ · 2 ↙ · 3 ↖ (원본 그림은 ↗)
+      const [ld, up] = launchDir(rot)
+      const art = ld > 0 ? (up ? ART3.launcher : vary('launch:d', () => flipY(ART3.launcher))) : up ? vary('launch:l', () => flipX(ART3.launcher)) : vary('launch:ld', () => flipX(flipY(ART3.launcher)))
+      blit(g, art, px + shake, py)
       if (loaded) {
         const el = inside ? t - body!.inside!.t : 8
         g.fillStyle = (t >> 1) % 2 === 0 ? '#ffd36a' : '#f28c3a'
-        const mx = rot === 0 ? px + 40 : px + 4
-        for (let i = 0; i < Math.min(5, 1 + (el >> 3)); i++) g.fillRect(mx + ((i * 5 + t) % 5) - 2, py + 1 + ((i * 3 + t) % 5), 2, 2)
+        const mx = ld > 0 ? px + 40 : px + 4
+        const my = up ? py + 1 : py + 42
+        for (let i = 0; i < Math.min(5, 1 + (el >> 3)); i++) g.fillRect(mx + ((i * 5 + t) % 5) - 2, my + ((i * 3 + t) % 5), 2, 2)
       }
       break
     }
@@ -507,22 +526,36 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       if (up) {
         const k = o.icon ? 99 : el - TRIG_DELAY
         const rise = Math.min(10, k * 3, (TRIG_UP - k) * 3)
-        blit(g, ART3.trigSpikes, px + 3, py - rise)
+        // v9: 돌림 0 위 · 1 오른쪽 · 2 아래 · 3 왼쪽으로 솟는다(가시 그림 18×10)
+        const r = rot % 4
+        const sp = turned('trigSp', ART3.trigSpikes, r)
+        if (r === 0) blit(g, sp, px + 3, py - rise)
+        else if (r === 1) blit(g, sp, px + U + rise - 10, py + 3)
+        else if (r === 2) blit(g, sp, px + 3, py + U + rise - 10)
+        else blit(g, sp, px - rise, py + 3)
       }
       blit(g, armed && (t >> 1) % 2 === 0 ? ART3.trigArmed : ART3.trig, px, py + (armed ? 1 : 0))
       break
     }
-    case 'gate': blit(g, rot === 0 ? ART3.gate : vary('gate:l', () => flipX(ART3.gate)), px, py); break
-    case 'stairs': blit(g, rot % 2 === 0 ? ART3.stairs : vary('stairs:l', () => flipX(ART3.stairs)), px, py); break
-    case 'scaffold': blit(g, ART3.scaffold, px, py); break
+    // 한쪽 문(v9): 0 → · 1 ↓ · 2 ← · 3 ↑ 으로만 지나간다
+    case 'gate': blit(g, rot % 4 === 0 ? ART3.gate : rot % 4 === 2 ? vary('gate:l', () => flipX(ART3.gate)) : turned('gate', ART3.gate, rot), px, py); break
+    // 계단(v9): 0 ◢ · 1 ◣ · 2 ◤ · 3 ◥
+    case 'stairs': {
+      const r = rot % 4
+      blit(g, r === 0 ? ART3.stairs : vary(`stairs:${r}`, () => (r === 1 ? flipX(ART3.stairs) : r === 2 ? flipX(flipY(ART3.stairs)) : flipY(ART3.stairs))), px, py)
+      break
+    }
+    case 'scaffold': blit(g, rot % 2 === 1 ? vary('scaffold:v', () => rotN(ART3.scaffold, 1)) : ART3.scaffold, px, py); break
     case 'hay': blit(g, ART3.hay, px, py); break
     case 'wrecking': {
       const cx = px + U / 2
       const cy = py + U / 2
-      if (o.hint) dotArc(g, cx, cy, WRECK_L / 256, Math.PI / 2 - 1.1, Math.PI / 2 + 1.1, hintC)
-      const [bx, by] = o.icon ? [cx * 256, (cy + WRECK_L / 256) * 256] : wreckPos({ x, y }, t)
-      blit(g, ART3.wreckMount, px, py)
-      chain(g, cx, cy + 3, bx / 256, by / 256 - 10)
+      const r = rot % 4
+      const base = Math.PI / 2 + (r * Math.PI) / 2
+      if (o.hint) dotArc(g, cx, cy, WRECK_L / 256, base - 1.1, base + 1.1, hintC)
+      const [bx, by] = o.icon ? [cx * 256, (cy + WRECK_L / 256) * 256] : wreckPos({ x, y, dir: r }, t)
+      blit(g, turned('wmount', ART3.wreckMount, r), px, py)
+      chain(g, cx, cy, bx / 256, by / 256)
       blit(g, ART3.wreckBall, bx / 256 - 12, by / 256 - 12)
       break
     }
@@ -536,7 +569,7 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       g.fillRect(cx, cy, U, 2); g.fillRect(cx, cy + U - 2, U, 2); g.fillRect(cx, cy, 2, U); g.fillRect(cx + U - 2, cy, 2, U)
     }
   }
-  if (o.owner !== undefined && !o.ghost) {
+  if (o.owner !== undefined && o.owner >= 0 && !o.ghost) {
     const [dx, dy] = isBomb(item) ? [0, 0] : cells[0]
     g.fillStyle = '#2a2135'
     g.fillRect(px + dx * U + 2, py + dy * U + 2, 5, 5)
