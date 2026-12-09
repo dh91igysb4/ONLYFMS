@@ -96,6 +96,36 @@ describe('missing-11 Game', () => {
     expect(rows[0]).toHaveTextContent('BARTHEZ')
   })
 
+  test('옆 키를 빠르게 이어 누를 때 조합 중 중복 keydown은 한 번만 들어간다', () => {
+    render(<Game {...props({ onAction: vi.fn() })} />)
+    fireEvent.click(shirtBtn(16))
+    const rows = screen.getAllByRole('group', { name: /^시도 / })
+    const ime = { key: 'Process', keyCode: 229 }
+    // B를 누른 채 A를 누르면 입력기가 B keydown을 조합 중으로 한 번 더 보낸다
+    fireEvent.keyDown(window, { ...ime, code: 'KeyB' })
+    fireEvent.keyDown(window, { ...ime, code: 'KeyA' })
+    fireEvent.keyDown(window, { ...ime, code: 'KeyB', isComposing: true })
+    fireEvent.keyUp(window, { ...ime, code: 'KeyB' })
+    fireEvent.keyUp(window, { ...ime, code: 'KeyA' })
+    expect(rows[0]).toHaveTextContent(/^BA$/)
+    // 같은 글자를 떼었다 다시 누르면 두 번 들어간다
+    fireEvent.keyDown(window, { ...ime, code: 'KeyR' })
+    fireEvent.keyUp(window, { ...ime, code: 'KeyR' })
+    fireEvent.keyDown(window, { ...ime, code: 'KeyR', isComposing: true })
+    fireEvent.keyUp(window, { ...ime, code: 'KeyR' })
+    expect(rows[0]).toHaveTextContent(/^BARR$/)
+  })
+
+  test('렌더 전에 이어 온 keydown도 누른 순서대로 한 글자씩 들어간다', () => {
+    render(<Game {...props({ onAction: vi.fn() })} />)
+    fireEvent.click(shirtBtn(16))
+    const rows = screen.getAllByRole('group', { name: /^시도 / })
+    act(() => {
+      for (const ch of 'barthez') window.dispatchEvent(new KeyboardEvent('keydown', { key: ch }))
+    })
+    expect(rows[0]).toHaveTextContent(/^BARTHEZ$/)
+  })
+
   test('화면 키보드: 글자별 최고 색, 누르면 입력', () => {
     const onAction = vi.fn()
     const s = run({ type: 'guess', slot: 7, word: 'PIETT' })
