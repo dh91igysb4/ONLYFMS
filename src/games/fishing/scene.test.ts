@@ -1712,8 +1712,8 @@ describe('내 농장 장면 (개인 농장 §8)', () => {
     const { newFarm } = await import('./farm/state.ts')
     const farm = { ...newFarm(), plots: [{ crop: 'radish' as const, readyAt: 0 }, null, null, null, null, null] }
     const size = { w: 320, h: 480 }
-    // 이랑(x 6~11)과 창고(x 23~24)가 한 화면(20칸)에 들어오는 자리
-    const p = player(tileCentre(15, 18))
+    // 이랑(x 5~10)과 창고(x 15~16)가 한 화면(20칸)에 들어오는 자리
+    const p = player(tileCentre(13, 13))
     const ctx = new RecordingCtx()
     drawWorld(asCtx(ctx), { ...scene('idle', p, size), map: FARM_MAP, camera: cameraFor(FARM_MAP, p.pos, size), farm: farmScene(farm, 1) }, size)
     const names = ctx.sprites.map((s) => s.name)
@@ -1732,7 +1732,8 @@ describe('내 농장 장면 (개인 농장 §8)', () => {
     const hen = (id: number) => ({ id, kind: 'chicken' as const, fedAt: null, cycles: 0, ready: 0 })
     const farm = { ...newFarm(), built: ['stove', 'coop'] as ('stove' | 'coop')[], animals: [hen(1), hen(2)] }
     const size = { w: 320, h: 480 }
-    const p = player(tileCentre(30, 13))
+    // 닭장 앞 칸(외양간 자리도 한 화면에 들어온다)
+    const p = player(tileCentre(FARM_SITES.coop.tx + 1, FARM_SITES.coop.ty + FARM_SITES.coop.h))
     const ctx = new RecordingCtx()
     const cam = cameraFor(FARM_MAP, p.pos, size)
     drawWorld(asCtx(ctx), { ...scene('idle', p, size), map: FARM_MAP, camera: cam, farm: farmScene(farm, 1) }, size)

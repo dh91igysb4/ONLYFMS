@@ -10,7 +10,6 @@ import { sellQuote } from './farm/sell.ts'
 import { econRate } from '../economy.ts'
 import { kstDate } from '../../shared/kst.ts'
 import { FARM_MAP } from './maps/farm.ts'
-import { ALL_AREAS_OPEN, isWalkable } from './map.ts'
 
 vi.mock('./sprites.ts', () => ({ spriteDataUrl: vi.fn((name: string) => `data:${name}`) }))
 
@@ -101,9 +100,9 @@ describe('상점 창의 농산물 팔기 구역', () => {
 })
 
 describe('농장에 출하함이 없다', () => {
-  test('고정물 bin이 없고, 옛 출하함 칸(17, 21)은 걸을 수 있다', () => {
+  test('고정물 bin이 없고, 농장 고정물은 이랑·시설 자리·창고뿐이다', () => {
     const ids = FARM_MAP.fixtures.map((f) => (f.act.kind === 'farm' ? f.act.id : ''))
     expect(ids).not.toContain('bin')
-    expect(isWalkable(FARM_MAP, 17, 21, ALL_AREAS_OPEN)).toBe(true)
+    for (const id of ids) expect(id).toMatch(/^(bed-[0-2]|site-[a-z]+|storage)$/)
   })
 })
