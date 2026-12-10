@@ -7,7 +7,7 @@ import { BOMB_RADIUS, isBomb, itemCells, type ItemId, type Placed } from './item
 import {
   CANNON_EVERY, CANNON_FIRST, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FAN_LEN, FLAME_LEN, FLAME_ON, FLAME_PERIOD, FLIP_PERIOD, HOLE_R,
   PORTAL_OPEN, PORTAL_PERIOD, SPIN_R, TRIG_DELAY, TRIG_UP, WRECK_L, MOVER_LEN, PLAT_H, WHEEL_R, WHEEL_W,
-  moverAt, type Mover,
+  moverAt, carryOffset, type Mover,
   bulletsAt, cannonDir, flameDir, flameOn, launchDir, launcherLoaded, flipSide, portalOpen, sawPos, sawRail, spinPos, trigUp, wreckPos, type Body, type World,
   ARROW_EVERY, ARROW_FIRST, BEE_WAIT, BOX_DELAY, BOX_SHOW, PLANT_DELAY, PLANT_HIT, PUMP_ON, PUMP_PERIOD, TIRE_PERIOD,
   cartX, icicleAt, icicleShake, moverLive, pickThere, hiveFull, pumpOn, pumpWarn, gliderWarn, stoneWarn, tirePhase,
@@ -305,6 +305,23 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
     case 'beam': each(ART.beam); break
     case 'ice': each(ART.ice); break
     case 'glue': each(ART.glue); break
+    case 'honey': {
+      // 판자 바로 밑에 붙은 꿀(v15)은 판자(칸 윗부분 8u)와의 틈을 꿀 줄기로 잇는다
+      const host = o.world?.carry.get(id)
+      if (host && (host.kind === 'line' || host.kind === 'copter') && host.y === y - 1 && x >= host.x && x <= host.x + 2) {
+        const top = py - U + PLAT_H / 256
+        for (const sx of [px + 5, px + 16]) {
+          g.fillStyle = '#6b3f12'
+          g.fillRect(sx - 1, top, 4, py - top + 1)
+          g.fillStyle = '#e8a33a'
+          g.fillRect(sx, top, 2, py - top + 1)
+          g.fillStyle = '#f6cd6e'
+          g.fillRect(sx, top, 1, py - top + 1)
+        }
+      }
+      blit(g, ART13.honey, px, py)
+      break
+    }
     case 'crumble': case 'brick': {
       const at = body?.crumble[id]
       // 무너짐은 몸 걸음으로 센다(t는 내 세계 시계라 모래시계를 주우면 느리다)
@@ -654,7 +671,7 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       blit(g, rot % 2 === 1 ? vary('glider:f', () => flipX(ART13.gliderTube)) : ART13.gliderTube, px + (warn && (t >> 1) % 2 === 0 ? 1 : 0), py)
       if (warn) drawAlert(g, px + U / 2, py, t, warnLeft(t, GLIDER_FIRST, GLIDER_EVERY))
       const m = o.world?.movers.find((q) => q.id === id && q.kind === 'glider')
-      if (m && !o.icon && moverLive(m, t)) {
+      if (m && !o.icon && moverLive(m, t, body)) {
         const [lx, ty] = moverAt(m, t)
         const lf = ART13.leaf[(t >> 3) % 2]
         blit(g, m.dir % 2 === 1 ? vary(`leaf:f:${(t >> 3) % 2}`, () => flipX(lf)) : lf, lx / 256, ty / 256)
@@ -855,15 +872,23 @@ export function drawPlaced(g: CanvasRenderingContext2D, placed: readonly Placed[
   }
   // 몸이 없는 것(소용돌이·톱 레일)과 매단 것(쇠공·회전 톱)이 단단한 사물 위에 오게 두 번에 나눠 그린다
   const late = (it: ItemId) => it === 'mover' || it === 'wheel' || it === 'hole' || it === 'spinsaw' || it === 'wrecking' || it === 'sawrail' || it === 'fan' || it === 'flame' || it === 'copter' || it === 'glider' || it === 'pump' || it === 'plant' || it === 'boxer' || it === 'hive' || it === 'coin' || it === 'jetpack' || it === 'watch'
-  for (const pass of [0, 1]) {
+  // 꿀로 움직이는 발판에 붙은 것(v15)은 발판 레일 위에 오게 마지막에, 발판을 따라 옮겨 그린다
+  for (const pass of [0, 1, 2]) {
     for (const p of placed) {
-      if ((pass === 1) !== late(p.item)) continue
+      const host = w?.carry.get(p.id)
+      if (pass !== (host ? 2 : late(p.item) ? 1 : 0)) continue
+      if (host) {
+        const [ox, oy] = carryOffset(host, t)
+        g.save()
+        g.translate(Math.round(ox / 256), Math.round(oy / 256))
+      }
       drawItem(g, p.item, p.x, p.y, p.rot, {
         hits: p.hits,
         t, owner: p.by, dir: p.dir, id: p.id, body, world: w,
         pair: p.item === 'portal' ? pairOf(p.id) : undefined,
         springMs: p.item === 'spring' && springMs ? springMs(p.x, p.y) : undefined,
       })
+      if (host) g.restore()
     }
   }
   if (w) {

@@ -590,7 +590,7 @@ describe('사물 4방향 돌리기(v9)', () => {
   const P = (item: Placed['item'], x: number, y: number, rot = 0, by = 1, id = 1): Placed => ({ id, item, x, y, rot, by })
   test('상자에서 나오는 모양 있는 사물은 4방향(화염은 8방향), 대칭인 것만 1', () => {
     const one = Object.entries(ITEMS).filter(([, d]) => d.rots === 1).map(([id]) => id).sort()
-    expect(one).toEqual(['bomb', 'brick', 'coin', 'crate', 'hay', 'hive', 'hole', 'jetpack', 'megabomb', 'spikeball', 'tnt', 'watch'])
+    expect(one).toEqual(['bomb', 'brick', 'coin', 'crate', 'hay', 'hive', 'hole', 'honey', 'jetpack', 'megabomb', 'spikeball', 'tnt', 'watch'])
     expect(ITEMS.flame.rots).toBe(8)
     expect(itemCells('scaffold', 1)).toEqual([[0, 0], [0, 2]])
     expect(itemCells('portal', 1)).toEqual([[1, 0], [0, 0]])
@@ -713,18 +713,19 @@ describe('움직이는 발판(v10)', () => {
     }
     expect(top).toBe((13 - MOVER_LEN) * C)
   })
-  test('올라탄 채로 점프하면 떨어져 나가고, 밑과 옆에서는 지나간다', () => {
+  test('올라탄 채로 점프하면 떨어져 나가고, 밑과 옆에서는 막힌다(v15)', () => {
     const w = buildWorld(m, [P('mover', 6, 12, 0)])
     const b = drop(w, 7 * C + C / 2, 10 * C)
     while (!b.ground) step(w, b, 0)
     step(w, b, KEY_J)
     expect(b.vy).toBeLessThan(0)
     expect(b.ride).toBe(-1)
-    // 바닥에서 걸어가면 발판 밑을 그대로 지나간다(발판 아래는 키보다 높다)
+    // 바닥에서 걸어가면 발판 옆면에 막힌다(발판 밑은 키보다 2u 낮다)
     const w2 = buildWorld(m, [P('mover', 6, 14, 0)])
     const g = drop(w2, 4 * C, 16 * C)
-    for (let i = 0; i < 60 && g.x < 10 * C; i++) step(w2, g, KEY_R)
-    expect(g.x).toBeGreaterThanOrEqual(10 * C)
+    for (let i = 0; i < 60; i++) step(w2, g, KEY_R)
+    expect(g.end).toBeNull()
+    expect(g.x + 8 * 256).toBe(moverAt(w2.movers[0], g.wt)[0])
     expect(g.y).toBe(16 * C)
   })
   test('회전 발판: 판자 넷이 수평으로 돌고 올라탄 사람을 옮긴다', () => {

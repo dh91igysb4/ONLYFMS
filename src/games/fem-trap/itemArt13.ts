@@ -387,6 +387,31 @@ function cart(f: number): Px {
   return g.done({ ...IRON, ...ROCK, o: GOLD.g, K: '#24252e' })
 }
 
+/** 꿀(v15, 24×24): 벌집 무늬가 비치는 꿀 덩어리, 아래로 흘러내림. 끈끈이(2칸 물결)와 구별되게 육각 칸을 넣었다 */
+function honey(): Px {
+  const g = new Grid(24, 24)
+  g.rect(1, 1, 22, 19, 'o')
+  for (let x = 2; x <= 21; x++) g.set(x, 0, 'o')
+  // 흘러내림
+  for (const [x, len] of [[5, 3], [16, 4]] as const) {
+    g.rect(x - 1, 20, x + 1, 19 + len, 'o')
+    g.set(x, 20 + len, 'o')
+  }
+  g.outline('k')
+  // 벌집 칸(육각을 2줄로 엇갈려)
+  const hex = (cx: number, cy: number) => {
+    for (const [dx, dy] of [[-1, -3], [0, -3], [1, -3], [-2, -2], [2, -2], [-3, -1], [3, -1], [-3, 0], [3, 0], [-3, 1], [3, 1], [-2, 2], [2, 2], [-1, 3], [0, 3], [1, 3]] as const) {
+      if (g.get(cx + dx, cy + dy) === 'o') g.set(cx + dx, cy + dy, 'q')
+    }
+  }
+  for (const [cx, cy] of [[5, 5], [12, 5], [19, 5], [8, 11], [15, 11], [5, 17], [12, 17], [19, 17]] as const) hex(cx, cy)
+  // 윗면 빛
+  for (let x = 2; x <= 21; x++) if (g.get(x, 1) === 'o') g.set(x, 1, 'O')
+  g.rect(3, 2, 6, 2, 'w')
+  g.set(15, 8, 'w'); g.set(9, 14, 'O')
+  return g.done(HONEY)
+}
+
 export const ART13 = {
   crossbow: crossbow(),
   arrow: arrowShot(),
@@ -414,6 +439,7 @@ export const ART13 = {
   watch: watch(),
   icicle: icicle(),
   cart: [0, 1, 2, 3].map(cart),
+  honey: honey(),
 }
 
 /** 물줄기 색(반투명은 그릴 때) */

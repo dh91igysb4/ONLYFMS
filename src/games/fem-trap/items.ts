@@ -14,12 +14,15 @@ export type ItemId =
   /** v13: 쇠뇌·돌팔매·나뭇잎 날리개·프로펠러 발판·도는 판자·톱니 발판·깜짝 꽃·펀치 상자·벌집·물 펌프·구름 발판·나무통·금화·로켓 배낭·모래시계 */
   | 'arrow' | 'sling' | 'glider' | 'copter' | 'tire' | 'gear' | 'plant' | 'boxer' | 'hive' | 'pump'
   | 'cloud' | 'barrel' | 'coin' | 'jetpack' | 'watch'
+  /** v15: 1칸 꿀(끈끈이처럼 느리고 낮게 뛴다. 움직이는 발판에 붙이면 닿은 블록이 함께 움직인다) */
+  | 'honey'
 
 export const ITEM_IDS: readonly ItemId[] = [
   'crate', 'plank', 'beam', 'spikes', 'sawrail', 'spring', 'ice', 'belt', 'crumble', 'cannon', 'glue', 'bomb',
   'spikeball', 'flipper', 'flame', 'spinsaw', 'hole', 'fan', 'portal', 'door', 'launcher', 'trigger', 'tnt', 'megabomb',
   'gate', 'stairs', 'scaffold', 'hay', 'wrecking', 'mover', 'wheel',
   'arrow', 'sling', 'glider', 'copter', 'tire', 'gear', 'plant', 'boxer', 'hive', 'pump', 'cloud', 'barrel', 'coin', 'jetpack', 'watch',
+  'honey',
 ]
 /** 줍는 것(v13): 몸이 지나가면 줍는다 */
 export const PICK_ITEMS: readonly ItemId[] = ['coin', 'jetpack', 'watch']
@@ -90,6 +93,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   coin: { name: '금화', rots: 1, weight: 3, trap: false, cells: [[0, 0]] },
   jetpack: { name: '로켓 배낭', rots: 1, weight: 2, trap: false, cells: [[0, 0]] },
   watch: { name: '모래시계', rots: 1, weight: 2, trap: false, cells: [[0, 0]] },
+  honey: { name: '꿀', rots: 1, weight: 5, trap: false, cells: [[0, 0]] },
   megabomb: { name: '큰 폭탄', rots: 1, weight: 2, trap: false, cells: [[-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2]] },
 }
 
