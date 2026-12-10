@@ -6,7 +6,7 @@ import { CORPSE_HOW, CRUMBLE_DELAY, H, HW, type Body, type Fx as Ev, type How } 
 import { placedCells, type Placed } from './items.ts'
 
 /** 위치 메시지로 보내는 끝난 까닭 번호 */
-export const HOW_CODE: readonly How[] = ['goal', 'time', 'quit', 'water', 'fall', 'spike', 'saw', 'bullet', 'ball', 'flip', 'flame', 'spin', 'hole', 'door', 'trig', 'wreck', 'arrow', 'stone', 'prop', 'bite', 'bee', 'crush', 'icicle', 'cart']
+export const HOW_CODE: readonly How[] = ['goal', 'time', 'quit', 'water', 'fall', 'spike', 'saw', 'bullet', 'ball', 'flip', 'flame', 'spin', 'hole', 'door', 'trig', 'wreck', 'arrow', 'stone', 'prop', 'bite', 'bee', 'crush', 'icicle', 'cart', 'punch']
 /** 시체가 남는 죽음(v13): 연출은 그 자리에 뒤집힌 채 남고, 시체 자리는 물리가 옮긴다 */
 export const CORPSE_FATES = CORPSE_HOW
 
@@ -211,7 +211,7 @@ export class Effects {
         this.burst(px, mid, 10, STAR, 1.4, { k: 'star', life: 500 })
         break
       case 'spike': case 'saw': case 'ball': case 'flip': case 'spin': case 'wreck': case 'trig': case 'door':
-      case 'arrow': case 'stone': case 'prop': case 'bite': case 'bee': case 'crush': case 'icicle': case 'cart':
+      case 'arrow': case 'stone': case 'prop': case 'bite': case 'bee': case 'crush': case 'icicle': case 'cart': case 'punch':
         this.burst(px, mid, 12, STAR, 2.2, { k: 'star', life: 420 })
         this.burst(px, mid, 8, ['#f27d5e', '#f59a7f', '#fff3c4'], 1.4, { life: 380 })
         break
@@ -328,7 +328,7 @@ export function fatePose(f: Fate, ms: number): FatePose {
       return { ...base, dy: -hop }
     }
     case 'spike': case 'saw': case 'ball': case 'flip': case 'spin': case 'wreck': case 'trig': case 'bullet':
-    case 'arrow': case 'stone': case 'prop': case 'bite': case 'bee': case 'icicle': case 'cart':
+    case 'arrow': case 'stone': case 'prop': case 'bite': case 'bee': case 'icicle': case 'cart': case 'punch':
       // 시체(v13): 뒤집힌 채 그 자리에 남는다(튀어 오르고 밀리는 것은 물리가 옮긴다)
       return { ...base, upside: true }
     case 'door': case 'crush':
