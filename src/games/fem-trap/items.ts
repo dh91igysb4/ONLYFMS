@@ -14,7 +14,7 @@ export type ItemId =
   /** v13: 쇠뇌·돌팔매·나뭇잎 날리개·프로펠러 발판·도는 판자·톱니 발판·깜짝 꽃·펀치 상자·벌집·물 펌프·구름 발판·나무통·금화·로켓 배낭·모래시계 */
   | 'arrow' | 'sling' | 'glider' | 'copter' | 'tire' | 'gear' | 'plant' | 'boxer' | 'hive' | 'pump'
   | 'cloud' | 'barrel' | 'coin' | 'jetpack' | 'watch'
-  /** v15: 꿀(접착제). 칸을 차지하지 않고 블록·움직이는 발판 위에 덧칠한다. 덧칠한 칸과 그 상하좌우 칸의 것을 서로 붙인다 */
+  /** v15: 꿀(접착제). 칸을 차지하지 않고 블록·움직이는 발판 칸의 한 테두리에 칠한다(돌림 0 오른쪽·1 아래·2 왼쪽·3 위). 그 테두리를 사이에 둔 두 칸의 것을 붙인다 */
   | 'honey'
 
 export const ITEM_IDS: readonly ItemId[] = [
@@ -32,8 +32,15 @@ export const MAP_ONLY: readonly ItemId[] = ['brick']
 
 /** 꿀(v15)로 붙는 블록: 움직이는 발판에 붙으면 함께 움직인다 */
 export const HONEY_STICK: ReadonlySet<ItemId> = new Set<ItemId>(['crate', 'plank', 'beam', 'ice', 'belt', 'glue', 'barrel', 'hay', 'scaffold'])
-/** 꿀을 덧칠할 수 있는 사물: 붙는 블록과 움직이는·프로펠러 발판 */
+/** 꿀을 칠할 수 있는 칸의 사물: 붙는 블록과 움직이는·프로펠러 발판(함정에는 칠하지 못한다) */
 export const HONEY_BASE: ReadonlySet<ItemId> = new Set<ItemId>([...HONEY_STICK, 'mover', 'copter'])
+/**
+ * 꿀 테두리 건너편에서 붙어 발판과 함께 움직이는 함정·장치. 대포류(탄 길을 미리 계산)·소용돌이(탄 길을 휜다)·
+ * 칸 자체가 장치인 것(문·숨은 가시·캐논·스프링·무너지는 발판·톱니·도는 판자·한쪽 문·계단·구름·순간이동 문)·줍는 것은 붙지 않는다
+ */
+export const HONEY_TRAPS: ReadonlySet<ItemId> = new Set<ItemId>(['spikes', 'sawrail', 'spikeball', 'flipper', 'flame', 'spinsaw', 'wrecking', 'plant', 'boxer', 'hive', 'pump', 'fan'])
+/** 꿀 테두리 방향(돌림 0 오른쪽·1 아래·2 왼쪽·3 위) */
+export const HONEY_DIRS: readonly (readonly [number, number])[] = [[1, 0], [0, 1], [-1, 0], [0, -1]]
 
 /** 놓는 순간 범위의 놓인 사물을 지우는 폭탄류와 그 반지름(칸): 작은 1칸, 폭탄 3×3, 큰 5×5 */
 export const BOMB_RADIUS: Partial<Record<ItemId, number>> = { tnt: 0, bomb: 1, megabomb: 2 }
@@ -98,7 +105,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   coin: { name: '금화', rots: 1, weight: 3, trap: false, cells: [[0, 0]] },
   jetpack: { name: '로켓 배낭', rots: 1, weight: 2, trap: false, cells: [[0, 0]] },
   watch: { name: '모래시계', rots: 1, weight: 2, trap: false, cells: [[0, 0]] },
-  honey: { name: '꿀', rots: 1, weight: 5, trap: false, cells: [[0, 0]] },
+  honey: { name: '꿀', rots: 4, weight: 5, trap: false, cells: [[0, 0]] },
   megabomb: { name: '큰 폭탄', rots: 1, weight: 2, trap: false, cells: [[-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2]] },
 }
 
@@ -175,12 +182,15 @@ export function checkPlace(map: MapDef, placed: readonly Placed[], item: ItemId,
   if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(rot) || rot < 0 || rot >= ITEMS[item].rots) return { ok: false, reason: 'out' }
   if (isBomb(item)) return x >= 0 && x < COLS && y >= 0 && y < ROWS ? { ok: true } : { ok: false, reason: 'out' }
   if (item === 'honey') {
-    // 꿀(v15): 붙는 블록이나 움직이는·프로펠러 발판 위에만 덧칠한다. 한 칸에 꿀은 하나
+    // 꿀(v15): 붙는 블록이나 움직이는·프로펠러 발판 칸의 한 테두리에만 칠한다. 한 테두리에 꿀은 하나(옆 칸에서 같은 테두리를 칠해도 같다)
     if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return { ok: false, reason: 'out' }
     if (map.noPlace[y * COLS + x]) return { ok: false, reason: 'noplace' }
-    const here = placed.filter((p) => placedCells(p).some(([cx, cy]) => cx === x && cy === y))
-    if (here.some((p) => p.item === 'honey')) return { ok: false, reason: 'overlap' }
-    return here.some((p) => HONEY_BASE.has(p.item)) ? { ok: true } : { ok: false, reason: 'float' }
+    const here = placed.filter((p) => p.item !== 'honey' && placedCells(p).some(([cx, cy]) => cx === x && cy === y))
+    if (!here.some((p) => HONEY_BASE.has(p.item))) return { ok: false, reason: 'float' }
+    const r = ((rot % 4) + 4) % 4
+    const [dx, dy] = HONEY_DIRS[r]
+    const same = (p: Placed) => p.item === 'honey' && ((p.x === x && p.y === y && p.rot % 4 === r) || (p.x === x + dx && p.y === y + dy && p.rot % 4 === (r + 2) % 4))
+    return placed.some(same) ? { ok: false, reason: 'overlap' } : { ok: true }
   }
   const occ = occupancy(placed)
   for (const [cx, cy] of itemCells(item, rot).map(([dx, dy]) => [x + dx, y + dy])) {

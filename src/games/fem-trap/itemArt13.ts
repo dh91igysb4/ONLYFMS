@@ -412,6 +412,24 @@ function honey(): Px {
   return g.done(HONEY)
 }
 
+/** 꿀 테두리(v15): 칸 사이 테두리를 따라 칠한 꿀 띠. vertical: 세로 테두리(10×26), 아니면 가로 테두리(26×10, 아래로 흘러내림) */
+function honeyEdge(vertical: boolean): Px {
+  const W = vertical ? 10 : 26
+  const Hh = vertical ? 26 : 10
+  const g = new Grid(W, Hh)
+  // 띠(끝은 둥글게), 군데군데 부푼 덩어리
+  for (let i = 1; i < 25; i++) {
+    const bulge = i % 8 === 4 ? 1 : 0
+    for (let j = 3 - bulge; j <= 6 + bulge; j++) vertical ? g.set(j, i, 'o') : g.set(i, j - 1, 'o')
+  }
+  // 흘러내림(가로 테두리는 아래로, 세로 테두리는 띠 아래 끝으로)
+  if (vertical) { g.rect(4, 25, 5, 25, 'o') } else { g.rect(7, 6, 8, 8, 'o'); g.rect(18, 6, 18, 7, 'o') }
+  g.outline('k')
+  for (let i = 3; i < 23; i += 5) vertical ? (g.get(4, i) === 'o' && g.set(4, i, 'O')) : (g.get(i, 2) === 'o' && g.set(i, 2, 'O'))
+  vertical ? g.set(4, 6, 'w') : g.set(5, 2, 'w')
+  return g.done(HONEY)
+}
+
 export const ART13 = {
   crossbow: crossbow(),
   arrow: arrowShot(),
@@ -440,6 +458,8 @@ export const ART13 = {
   icicle: icicle(),
   cart: [0, 1, 2, 3].map(cart),
   honey: honey(),
+  honeyV: honeyEdge(true),
+  honeyH: honeyEdge(false),
 }
 
 /** 물줄기 색(반투명은 그릴 때) */

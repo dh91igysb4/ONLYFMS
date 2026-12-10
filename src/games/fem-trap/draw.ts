@@ -306,9 +306,11 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
     case 'ice': each(ART.ice); break
     case 'glue': each(ART.glue); break
     case 'honey': {
-      // 꿀(v15)은 블록 위에 덧칠한 접착제. 판자 밑 블록을 붙였으면 판자(칸 윗부분 8u)와의 틈을 꿀 줄기로 잇는다
+      if (o.icon) { blit(g, ART13.honey, px, py); break }
+      // 꿀(v15)은 칸의 한 테두리에 칠한 접착제(돌림 0 오른쪽·1 아래·2 왼쪽·3 위). 판자와 그 밑 칸 사이면 판자 밑면까지 꿀 줄기로 잇는다
+      const r = ((rot % 4) + 4) % 4
       for (const q of o.world?.strands ?? []) {
-        if (q.host !== o.world?.carry.get(id) || q.x !== x) continue
+        if (q.host !== o.world?.carry.get(id) || q.x !== x || !((r === 1 && q.y === y + 1) || (r === 3 && q.y === y))) continue
         const qy = q.y * U
         const top = qy - U + PLAT_H / 256
         for (const sx of [px + 5, px + 16]) {
@@ -320,7 +322,10 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
           g.fillRect(sx, top, 1, qy - top + 2)
         }
       }
-      blit(g, ART13.honey, px, py)
+      if (r === 0) blit(g, ART13.honeyV, px + U - 5, py - 1)
+      else if (r === 2) blit(g, ART13.honeyV, px - 5, py - 1)
+      else if (r === 1) blit(g, ART13.honeyH, px - 1, py + U - 5)
+      else blit(g, ART13.honeyH, px - 1, py - 5)
       break
     }
     case 'crumble': case 'brick': {

@@ -3,7 +3,7 @@
 // 회전하는 사물은 아래 정수 사인 표만 쓴다(Math.sin은 엔진마다 끝자리가 다를 수 있다).
 // 고정 걸음 1/60초. 움직이는 사물(톱·대포 탄·문·불꽃…)은 출발 뒤 걸음 수 t의 함수로만 움직인다. 좌석끼리 몸 충돌이 없어 좌석마다 독립으로 재생한다.
 import { COLS, ROWS, T_ROCK, T_WATER, type MapDef } from './maps.ts'
-import { HONEY_STICK, ITEMS, placedCells, portalPairs, type Placed } from './items.ts'
+import { HONEY_DIRS, HONEY_STICK, HONEY_TRAPS, ITEMS, placedCells, portalPairs, type Placed } from './items.ts'
 
 export const SUB = 256
 /** 칸 크기(sub) */
@@ -270,7 +270,7 @@ export function isqrt(n: number): number {
   return r
 }
 
-export type Saw = { x0: number; y0: number; dx: number; dy: number; by: number }
+export type Saw = { x0: number; y0: number; dx: number; dy: number; by: number; id?: number }
 /**
  * 대포. max: 곧게 닿는 거리(미리보기 범위). path: 쏜 뒤 걸음마다 탄 자리(x, y). 탄은 소용돌이에 끌려가고(가운데에 닿으면 사라진다),
  * 캐논에 들어가면 잠시 뒤 캐논 방향으로 다시 날아간다(그때부터 중력). 모든 탄이 같은 길이라 대포마다 한 번만 계산한다(v4).
@@ -293,7 +293,7 @@ export type World = {
   kind: Uint8Array
   /** 칸의 놓인 사물 id(무너지는 발판·문·숨은 가시·캐논 추적), 없으면 -1 */
   owner: Int32Array
-  spikes: { x: number; y: number; by: number }[]
+  spikes: { id: number; x: number; y: number; by: number }[]
   saws: Saw[]
   cannons: Cannon[]
   balls: Spot[]
@@ -315,7 +315,7 @@ export type World = {
   wrecks: Spot[]
   /** 움직이는 단단한 것(v10 판자, v15 모든 면이 단단하고 꿀로 붙은 칸도): 올라탄 몸을 함께 옮기고 부딪친 몸을 민다 */
   movers: Mover[]
-  /** 꿀로 움직이는 발판에 붙은 놓인 사물(v15, 꿀 자신도): 사물 id → 붙은 발판 */
+  /** 꿀로 움직이는 발판에 붙은 놓인 사물(v15, 꿀 자신·함정도): 사물 id → 붙은 발판 */
   carry: Map<number, Mover>
   /** 판자 바로 밑에 꿀로 붙은 칸(그림: 판자와의 틈을 꿀 줄기로 잇는다) */
   strands: { x: number; y: number; host: Mover }[]
@@ -466,12 +466,12 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
       case 'gate': k = [K_GATE_R, K_GATE_D, K_GATE_L, K_GATE_U][p.rot % 4]; break
       case 'stairs': k = K_STAIR; break
       case 'spinsaw': w.spins.push(spot(p)); break
-      case 'spikes': w.spikes.push({ x: p.x, y: p.y, by: p.by }); continue
+      case 'spikes': w.spikes.push({ id: p.id, x: p.x, y: p.y, by: p.by }); continue
       case 'spikeball': w.balls.push(spot(p)); continue
       case 'hole': w.holes.push(spot(p)); continue
       case 'portal': w.portals.push({ ...spot(p), pair: -1 }); continue
       case 'sawrail': {
-        w.saws.push({ ...sawRail(p.x, p.y, p.rot), by: p.by })
+        w.saws.push({ ...sawRail(p.x, p.y, p.rot), by: p.by, id: p.id })
         continue
       }
       case 'bomb': case 'tnt': case 'megabomb': continue
@@ -574,16 +574,18 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
 }
 
 /**
- * 꿀(v15): 칸을 차지하지 않는 접착제. 꿀을 덧칠한 칸과 그 상하좌우 칸에 있는 블록(HONEY_STICK)·움직이는 발판 판자를
- * 한 덩어리로 붙인다(꿀끼리 이어지면 덩어리도 이어진다). 덩어리에 움직이는·프로펠러 발판이 있으면 블록이 그 발판을 따라 움직인다
- * (발판이 둘이면 먼저 놓인 발판). 붙은 칸은 고정 칸에서 빼고 발판을 따라 움직이는 칸(cell)이 된다
+ * 꿀(v15): 칸을 차지하지 않는 접착제. 블록·움직이는 발판 칸의 한 테두리에 칠하고, 그 테두리를 사이에 둔 두 칸의 것
+ * (블록 HONEY_STICK·함정 HONEY_TRAPS·움직이는·프로펠러 발판 판자)을 한 덩어리로 붙인다(꿀끼리 이어지면 덩어리도 이어진다).
+ * 덩어리에 발판이 있으면 나머지가 그 발판을 따라 움직인다(발판이 둘이면 먼저 놓인 발판). 붙은 사물의 칸은 고정 칸에서 빠져
+ * 발판을 따라 움직이는 칸(cell)이 되고, 함정의 판정은 carryOffset만큼 옮겨서 한다(offOf)
  */
 function attachHoney(w: World, placed: readonly Placed[]) {
   const honeys = placed.filter((p) => p.item === 'honey')
   if (honeys.length === 0) return
   const inMap = (x: number, y: number) => x >= 0 && x < COLS && y >= 0 && y < ROWS
-  const block = new Map<number, Placed>()
-  for (const p of placed) if (HONEY_STICK.has(p.item)) for (const [x, y] of placedCells(p)) if (inMap(x, y)) block.set(y * COLS + x, p)
+  const glue = (p: Placed) => HONEY_STICK.has(p.item) || HONEY_TRAPS.has(p.item)
+  const item = new Map<number, Placed>()
+  for (const p of placed) if (glue(p)) for (const [x, y] of placedCells(p)) if (inMap(x, y)) item.set(y * COLS + x, p)
   const hostAt = new Map<number, Mover>()
   for (const m of w.movers) {
     if (m.kind !== 'line' && m.kind !== 'copter') continue
@@ -593,22 +595,23 @@ function attachHoney(w: World, placed: readonly Placed[]) {
   const parent = new Map<string, string>()
   const find = (a: string): string => { let r = a; while (parent.get(r) !== r) r = parent.get(r)!; parent.set(a, r); return r }
   const add = (a: string) => { if (!parent.has(a)) parent.set(a, a) }
+  const keyAt = (x: number, y: number): string | null => {
+    if (!inMap(x, y)) return null
+    const m = hostAt.get(y * COLS + x)
+    if (m) return `m${m.key}`
+    const p = item.get(y * COLS + x)
+    return p ? `p${p.id}` : null
+  }
   const glued = new Map<number, string>()
   for (const h of honeys) {
-    const members: string[] = []
-    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const x = h.x + dx
-      const y = h.y + dy
-      if (!inMap(x, y)) continue
-      const b = block.get(y * COLS + x)
-      const m = hostAt.get(y * COLS + x)
-      if (b && !members.includes(`p${b.id}`)) members.push(`p${b.id}`)
-      if (m && !members.includes(`m${m.key}`)) members.push(`m${m.key}`)
-    }
-    if (members.length === 0) continue
-    for (const k of members) add(k)
-    for (const k of members.slice(1)) { const a = find(members[0]); const c = find(k); if (a !== c) parent.set(c, a) }
-    glued.set(h.id, members[0])
+    const [dx, dy] = HONEY_DIRS[((h.rot % 4) + 4) % 4]
+    const a = keyAt(h.x, h.y)
+    const c = keyAt(h.x + dx, h.y + dy)
+    const ks = [a, c].filter((k): k is string => k !== null)
+    if (ks.length === 0) continue
+    for (const k of ks) add(k)
+    if (ks.length === 2) { const ra = find(ks[0]); const rc = find(ks[1]); if (ra !== rc) parent.set(rc, ra) }
+    glued.set(h.id, ks[0])
   }
   const hostOf = new Map<string, Mover>()
   for (const m of w.movers) {
@@ -618,12 +621,14 @@ function attachHoney(w: World, placed: readonly Placed[]) {
   let key = 1 << 20
   for (const p of placed) {
     const k = `p${p.id}`
-    const m = HONEY_STICK.has(p.item) && parent.has(k) ? hostOf.get(find(k)) : undefined
+    const m = glue(p) && parent.has(k) ? hostOf.get(find(k)) : undefined
     if (!m) continue
     w.carry.set(p.id, m)
     for (const [x, y] of placedCells(p)) {
       if (!inMap(x, y)) continue
       const i = y * COLS + x
+      // 칸을 차지한 것(블록, 함정의 받침)만 움직이는 칸이 된다. 칸이 없는 함정(가시 줄·가시 공·톱날 레일)은 판정만 옮긴다
+      if (w.owner[i] !== p.id) continue
       w.movers.push({ id: p.id, key: key++, kind: 'cell', x, y, dir: 0, k: 0, w: C, h: C, by: p.by, surf: w.kind[i], host: m })
       w.kind[i] = w.map.tiles[i] === T_ROCK ? K_ROCK : w.map.tiles[i] === T_WATER ? K_WATER : K_EMPTY
       w.owner[i] = -1
@@ -634,12 +639,24 @@ function attachHoney(w: World, placed: readonly Placed[]) {
     const m = g ? hostOf.get(find(g)) : undefined
     if (!m) continue
     w.carry.set(h.id, m)
-    // 판자 칸이나 그 바로 밑 칸에 덧칠해 판자 밑 블록을 붙였으면 틈을 꿀 줄기로 잇는다
-    const below = (m.y + 1) * COLS + h.x
-    if ((h.y === m.y || h.y === m.y + 1) && h.x >= m.x && h.x <= m.x + 2 && m.y + 1 < ROWS && w.carry.get(block.get(below)?.id ?? -1) === m) {
-      if (!w.strands.some((q) => q.x === h.x && q.y === m.y + 1)) w.strands.push({ x: h.x, y: m.y + 1, host: m })
+    // 판자 칸과 그 바로 밑 칸 사이 테두리에 칠했으면 판자와 밑 칸의 틈을 꿀 줄기로 잇는다
+    const r = ((h.rot % 4) + 4) % 4
+    const upper = r === 1 ? h.y : r === 3 ? h.y - 1 : -1
+    if (upper === m.y && h.x >= m.x && h.x <= m.x + 2 && hostAt.get(upper * COLS + h.x) === m && !w.strands.some((q) => q.x === h.x && q.y === upper + 1)) {
+      w.strands.push({ x: h.x, y: upper + 1, host: m })
     }
   }
+}
+
+/** 놓인 사물 id가 꿀로 발판에 붙어 걸음 t에 옮겨 간 거리(sub, 붙지 않았으면 0) */
+function offOf(w: World, id: number, t: number): [number, number] {
+  const m = w.carry.size > 0 ? w.carry.get(id) : undefined
+  return m ? carryOffset(m, t) : [0, 0]
+}
+/** 붙은 함정의 판정용: 몸을 함정이 옮겨 간 만큼 거꾸로 옮긴 사본(함정의 처음 자리 기준으로 재면 된다) */
+function rel(w: World, b: Body, id: number): Body {
+  const [ox, oy] = offOf(w, id, b.wt)
+  return ox === 0 && oy === 0 ? b : { ...b, x: b.x - ox, y: b.y - oy }
 }
 
 /** 탄 하나의 수명 상한(걸음) */
@@ -1497,23 +1514,25 @@ function strike(w: World, b: Body): boolean {
   const rt = b.t
   const dead = !!b.end
   for (const q of w.plants) {
+    const rb = rel(w, b, q.id)
     const x0 = q.x * C
     const y0 = q.y * C
     const n = PLANT_NEAR * C
     const at = b.trig[q.id]
-    if (!dead && boxHitsRect(b, x0 - n, y0 - n, x0 + C + n, y0 + C + n) && (at === undefined || rt >= at + PLANT_CD)) { b.trig[q.id] = rt; fx(b, { k: 'punch', id: q.id, x: q.x, y: q.y }) }
+    if (!dead && boxHitsRect(rb, x0 - n, y0 - n, x0 + C + n, y0 + C + n) && (at === undefined || rt >= at + PLANT_CD)) { b.trig[q.id] = rt; fx(b, { k: 'punch', id: q.id, x: q.x, y: q.y }) }
     const a = b.trig[q.id]
     if (a !== undefined && rt >= a + PLANT_DELAY && rt < a + PLANT_DELAY + PLANT_HIT) {
       const h = frontRect(q, PLANT_REACH * C)
-      if (boxHitsRect(b, h[0], h[1], h[2], h[3])) {
+      if (boxHitsRect(rb, h[0], h[1], h[2], h[3])) {
         if (!dead) { die(b, 'bite', q.by); return true }
         fling(b, cannonDir(q.dir))
       }
     }
   }
   for (const q of w.boxers) {
+    const rb = rel(w, b, q.id)
     // 발판을 건드렸다: 주먹이 다시 나갈 수 있을 때만 기록한다(올라선 채로면 BOX_CD마다 다시)
-    if (!dead && !b.inside && boxerPads(q).some((r) => boxHitsRect(b, r[0], r[1], r[2], r[3]))) {
+    if (!dead && !b.inside && boxerPads(q).some((r) => boxHitsRect(rb, r[0], r[1], r[2], r[3]))) {
       const arr = b.hitAt[q.id]
       const last = arr && arr.length > 0 ? arr[arr.length - 1] : -Infinity
       if (rt >= last + BOX_CD) {
@@ -1524,7 +1543,7 @@ function strike(w: World, b: Body): boolean {
     }
     const z = frontRect(q, BOX_REACH * C)
     for (const f of boxerFires(b, q.id)) {
-      if (rt < f || rt >= f + BOX_HIT || !boxHitsRect(b, z[0], z[1], z[2], z[3])) continue
+      if (rt < f || rt >= f + BOX_HIT || !boxHitsRect(rb, z[0], z[1], z[2], z[3])) continue
       if (!dead) { die(b, 'punch', q.by); fling(b, cannonDir(q.dir)); return true }
       if (rt === f) fling(b, cannonDir(q.dir))
     }
@@ -1541,8 +1560,9 @@ export const BEE_WAIT = 30
 function hiveBees(w: World, b: Body): boolean {
   for (const q of w.hives) {
     if (b.bees.some((e) => e.id === q.id)) continue
-    const x0 = q.x * C
-    const y0 = q.y * C
+    const [ox, oy] = offOf(w, q.id, b.wt)
+    const x0 = q.x * C + ox
+    const y0 = q.y * C + oy
     if (!boxHitsRect(b, x0 - 2 * SUB, y0 - 2 * SUB, x0 + C + 2 * SUB, y0 + C + 2 * SUB)) continue
     if (!hiveFull(b, q.id, b.t)) continue
     insertTick(b, q.id, b.t)
@@ -1691,7 +1711,7 @@ function pushSolids(w: World, b: Body): Mover | null {
 /** 물 펌프 물줄기 안인가(v13) */
 function soaked(w: World, b: Body): boolean {
   if (w.pumps.length === 0 || !pumpOn(b.wt)) return false
-  for (const q of w.pumps) { const rc = beamRect(q, 3 * SUB); if (rc && boxHitsRect(b, rc[0], rc[1], rc[2], rc[3])) return true }
+  for (const q of w.pumps) { const rc = beamRect(q, 3 * SUB); if (rc && boxHitsRect(rel(w, b, q.id), rc[0], rc[1], rc[2], rc[3])) return true }
   return false
 }
 
@@ -1701,7 +1721,7 @@ function wind(w: World, b: Body) {
   if (w.pumps.length > 0 && pumpOn(b.wt)) {
     for (const q of w.pumps) {
       const rc = beamRect(q, 3 * SUB)
-      if (!rc || !boxHitsRect(b, rc[0], rc[1], rc[2], rc[3])) continue
+      if (!rc || !boxHitsRect(rel(w, b, q.id), rc[0], rc[1], rc[2], rc[3])) continue
       if (q.dir === 0) b.vx = Math.min(PUMP_VX_MAX, b.vx + PUMP_H)
       else if (q.dir === 2) b.vx = Math.max(-PUMP_VX_MAX, b.vx - PUMP_H)
       else if (q.dir === 3) b.vy = approach(b.vy, -PUMP_UP_MAX, PUMP_UP)
@@ -1713,7 +1733,7 @@ function wind(w: World, b: Body) {
     // 한 선풍기의 두 줄에 함께 걸쳐도 한 번만 민다
     if (f.id === blown) continue
     const rc = beamRect(f, 0)
-    if (!rc || !boxHitsRect(b, rc[0], rc[1], rc[2], rc[3])) continue
+    if (!rc || !boxHitsRect(rel(w, b, f.id), rc[0], rc[1], rc[2], rc[3])) continue
     blown = f.id
     if (f.dir === 0) b.vx = Math.min(WIND_VX_MAX, b.vx + WIND_H)
     else if (f.dir === 2) b.vx = Math.max(-WIND_VX_MAX, b.vx - WIND_H)
@@ -1793,31 +1813,31 @@ function judge(w: World, b: Body): void {
   if (strike(w, b) || hiveBees(w, b)) return
   // 함정
   for (const sp of w.spikes) {
-    if (boxHitsRect(b, sp.x * C + SPIKE_INSET, sp.y * C + SPIKE_INSET, (sp.x + 1) * C - SPIKE_INSET, (sp.y + 1) * C - SPIKE_INSET)) return die(b, 'spike', sp.by)
+    if (boxHitsRect(rel(w, b, sp.id), sp.x * C + SPIKE_INSET, sp.y * C + SPIKE_INSET, (sp.x + 1) * C - SPIKE_INSET, (sp.y + 1) * C - SPIKE_INSET)) return die(b, 'spike', sp.by)
   }
   for (const s of w.saws) {
     const [cx, cy] = sawPos(s, t)
-    if (boxHitsCircle(b, cx, cy, SAW_R)) return die(b, 'saw', s.by)
+    if (boxHitsCircle(rel(w, b, s.id ?? -1), cx, cy, SAW_R)) return die(b, 'saw', s.by)
   }
   for (const c of w.cannons) {
     for (const [cx, cy] of bulletsAt(c, t)) if (boxHitsCircle(b, cx, cy, c.r)) return die(b, c.kind === 'arrow' ? 'arrow' : c.kind === 'stone' ? 'stone' : 'bullet', c.by)
   }
-  for (const o of w.balls) if (boxHitsCircle(b, o.x * C + C / 2, o.y * C + C / 2, BALL_R)) return die(b, 'ball', o.by)
+  for (const o of w.balls) if (boxHitsCircle(rel(w, b, o.id), o.x * C + C / 2, o.y * C + C / 2, BALL_R)) return die(b, 'ball', o.by)
   for (const f of w.flips) {
     const [l, tp, r, bt] = flipRect(f, t)
-    if (boxHitsRect(b, l, tp, r, bt)) return die(b, 'flip', f.by)
+    if (boxHitsRect(rel(w, b, f.id), l, tp, r, bt)) return die(b, 'flip', f.by)
   }
   if (flameOn(t)) {
-    for (const f of w.flames) if (flameHits(b, f)) return die(b, 'flame', f.by)
+    for (const f of w.flames) if (flameHits(rel(w, b, f.id), f)) return die(b, 'flame', f.by)
   }
   for (const s of w.spins) {
     const [cx, cy] = spinPos(s, t)
-    if (boxHitsCircle(b, cx, cy, SPIN_BLADE)) return die(b, 'spin', s.by)
+    if (boxHitsCircle(rel(w, b, s.id), cx, cy, SPIN_BLADE)) return die(b, 'spin', s.by)
   }
   for (const o of w.holes) if (boxHitsCircle(b, o.x * C + C / 2, o.y * C + C / 2, HOLE_CORE)) return die(b, 'hole', o.by)
   for (const k of w.wrecks) {
     const [cx, cy] = wreckPos(k, t)
-    if (boxHitsCircle(b, cx, cy, WRECK_R)) return die(b, 'wreck', k.by)
+    if (boxHitsCircle(rel(w, b, k.id), cx, cy, WRECK_R)) return die(b, 'wreck', k.by)
   }
   // 프로펠러 발판 날개(v13)
   for (const m of w.movers) {

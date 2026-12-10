@@ -590,7 +590,7 @@ describe('사물 4방향 돌리기(v9)', () => {
   const P = (item: Placed['item'], x: number, y: number, rot = 0, by = 1, id = 1): Placed => ({ id, item, x, y, rot, by })
   test('상자에서 나오는 모양 있는 사물은 4방향(화염은 8방향), 대칭인 것만 1', () => {
     const one = Object.entries(ITEMS).filter(([, d]) => d.rots === 1).map(([id]) => id).sort()
-    expect(one).toEqual(['bomb', 'brick', 'coin', 'crate', 'hay', 'hive', 'hole', 'honey', 'jetpack', 'megabomb', 'spikeball', 'tnt', 'watch'])
+    expect(one).toEqual(['bomb', 'brick', 'coin', 'crate', 'hay', 'hive', 'hole', 'jetpack', 'megabomb', 'spikeball', 'tnt', 'watch'])
     expect(ITEMS.flame.rots).toBe(8)
     expect(itemCells('scaffold', 1)).toEqual([[0, 0], [0, 2]])
     expect(itemCells('portal', 1)).toEqual([[1, 0], [0, 0]])
