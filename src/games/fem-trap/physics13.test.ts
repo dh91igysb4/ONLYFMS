@@ -69,11 +69,12 @@ describe('움직이는 사물', () => {
     expect(b.x - 7 * C).toBeGreaterThan(15 * GLIDER_V)
   })
   test('프로펠러 발판: 밑 날개에 닿으면 탈락, 윗면은 발판', () => {
-    const w = buildWorld(flat(), [P('copter', 1, 18, 0, 4)])
-    const b = spawn(w.map)
-    step(w, b, 0)
+    const w = buildWorld(flat(), [P('copter', 1, 17, 0, 4)])
+    // 밑에서 뛰어오르면 판자 밑면에 머리를 박기 전에 날개에 닿는다
+    const b = at(w, 2 * C + C / 2, 20 * C)
+    for (let i = 0; i < 60 && !b.end; i++) step(w, b, KEY_J)
     expect(b.end).toMatchObject({ kind: 'dead', by: 4, how: 'prop' })
-    const top = at(w, 2 * C + C / 2, 18 * C - 4 * 256)
+    const top = at(w, 2 * C + C / 2, 17 * C - 4 * 256)
     for (let i = 0; i < 40; i++) step(w, top, 0)
     expect(top.end).toBeNull()
     expect(top.ground).toBe(true)
