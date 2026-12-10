@@ -306,17 +306,18 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
     case 'ice': each(ART.ice); break
     case 'glue': each(ART.glue); break
     case 'honey': {
-      // 판자 바로 밑에 붙은 꿀(v15)은 판자(칸 윗부분 8u)와의 틈을 꿀 줄기로 잇는다
-      const host = o.world?.carry.get(id)
-      if (host && (host.kind === 'line' || host.kind === 'copter') && host.y === y - 1 && x >= host.x && x <= host.x + 2) {
-        const top = py - U + PLAT_H / 256
+      // 꿀(v15)은 블록 위에 덧칠한 접착제. 판자 밑 블록을 붙였으면 판자(칸 윗부분 8u)와의 틈을 꿀 줄기로 잇는다
+      for (const q of o.world?.strands ?? []) {
+        if (q.host !== o.world?.carry.get(id) || q.x !== x) continue
+        const qy = q.y * U
+        const top = qy - U + PLAT_H / 256
         for (const sx of [px + 5, px + 16]) {
           g.fillStyle = '#6b3f12'
-          g.fillRect(sx - 1, top, 4, py - top + 1)
+          g.fillRect(sx - 1, top, 4, qy - top + 2)
           g.fillStyle = '#e8a33a'
-          g.fillRect(sx, top, 2, py - top + 1)
+          g.fillRect(sx, top, 2, qy - top + 2)
           g.fillStyle = '#f6cd6e'
-          g.fillRect(sx, top, 1, py - top + 1)
+          g.fillRect(sx, top, 1, qy - top + 2)
         }
       }
       blit(g, ART13.honey, px, py)
@@ -872,11 +873,11 @@ export function drawPlaced(g: CanvasRenderingContext2D, placed: readonly Placed[
   }
   // 몸이 없는 것(소용돌이·톱 레일)과 매단 것(쇠공·회전 톱)이 단단한 사물 위에 오게 두 번에 나눠 그린다
   const late = (it: ItemId) => it === 'mover' || it === 'wheel' || it === 'hole' || it === 'spinsaw' || it === 'wrecking' || it === 'sawrail' || it === 'fan' || it === 'flame' || it === 'copter' || it === 'glider' || it === 'pump' || it === 'plant' || it === 'boxer' || it === 'hive' || it === 'coin' || it === 'jetpack' || it === 'watch'
-  // 꿀로 움직이는 발판에 붙은 것(v15)은 발판 레일 위에 오게 마지막에, 발판을 따라 옮겨 그린다
-  for (const pass of [0, 1, 2]) {
+  // 꿀로 움직이는 발판에 붙은 것(v15)은 발판 레일 위에 오게 뒤에, 발판을 따라 옮겨 그린다. 꿀은 덧칠이라 맨 마지막
+  for (const pass of [0, 1, 2, 3]) {
     for (const p of placed) {
       const host = w?.carry.get(p.id)
-      if (pass !== (host ? 2 : late(p.item) ? 1 : 0)) continue
+      if (pass !== (p.item === 'honey' ? 3 : host ? 2 : late(p.item) ? 1 : 0)) continue
       if (host) {
         const [ox, oy] = carryOffset(host, t)
         g.save()

@@ -3,7 +3,7 @@
 // 회전하는 사물은 아래 정수 사인 표만 쓴다(Math.sin은 엔진마다 끝자리가 다를 수 있다).
 // 고정 걸음 1/60초. 움직이는 사물(톱·대포 탄·문·불꽃…)은 출발 뒤 걸음 수 t의 함수로만 움직인다. 좌석끼리 몸 충돌이 없어 좌석마다 독립으로 재생한다.
 import { COLS, ROWS, T_ROCK, T_WATER, type MapDef } from './maps.ts'
-import { ITEMS, placedCells, portalPairs, type Placed } from './items.ts'
+import { HONEY_STICK, ITEMS, placedCells, portalPairs, type Placed } from './items.ts'
 
 export const SUB = 256
 /** 칸 크기(sub) */
@@ -315,8 +315,10 @@ export type World = {
   wrecks: Spot[]
   /** 움직이는 단단한 것(v10 판자, v15 모든 면이 단단하고 꿀로 붙은 칸도): 올라탄 몸을 함께 옮기고 부딪친 몸을 민다 */
   movers: Mover[]
-  /** 꿀로 움직이는 발판에 붙은 놓인 사물(v15): 사물 id → 붙은 발판 */
+  /** 꿀로 움직이는 발판에 붙은 놓인 사물(v15, 꿀 자신도): 사물 id → 붙은 발판 */
   carry: Map<number, Mover>
+  /** 판자 바로 밑에 꿀로 붙은 칸(그림: 판자와의 틈을 꿀 줄기로 잇는다) */
+  strands: { x: number; y: number; host: Mover }[]
   /** 무너지는 발판·블록(v12): 사물 id → 앞으로 몇 번 더 밟히면 무너지나 */
   hp: Record<number, number>
   /** 구름 발판(v13): 무너지는 발판처럼 한 번 밟으면 사라지지만 다음 라운드에 돌아온다 */
@@ -352,8 +354,6 @@ export const WHEEL_PERIOD = 600
 export const WHEEL_W = 2 * C
 /** 발판 두께(그림·판정, sub) */
 export const PLAT_H = 8 * SUB
-/** 꿀(v15): 움직이는 발판에 붙인 꿀에 닿은 블록은 발판과 함께 움직인다. 붙는 사물 */
-export const HONEY_STICK: ReadonlySet<string> = new Set(['crate', 'plank', 'beam', 'ice', 'belt', 'glue', 'barrel', 'hay', 'scaffold', 'honey'])
 
 /** 걸음 t의 발판 왼쪽 끝·윗면(sub) */
 export function moverAt(m: Mover, t: number): [number, number] {
@@ -443,7 +443,7 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
   for (let i = 0; i < kind.length; i++) kind[i] = map.tiles[i] === T_ROCK ? K_ROCK : map.tiles[i] === T_WATER ? K_WATER : K_EMPTY
   const w: World = {
     map, kind, owner, spikes: [], saws: [], cannons: [], balls: [], flips: [], flames: [], spins: [], holes: [], fans: [],
-    doors: [], portals: [], launchers: [], triggers: [], wrecks: [], movers: [], carry: new Map(), hp: {},
+    doors: [], portals: [], launchers: [], triggers: [], wrecks: [], movers: [], carry: new Map(), strands: [], hp: {},
     temp: new Set(), plants: [], boxers: [], hives: [], pumps: [], tires: [], picks: [],
     icicles: [], low: null, cart: null,
   }
@@ -454,7 +454,8 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
       case 'ice': k = K_ICE; break
       // 컨베이어(v9): 0 가로 →, 1 세로(윗면 →), 2 가로 ←, 3 세로(윗면 ←)
       case 'belt': k = p.rot % 4 < 2 ? K_BELT_R : K_BELT_L; break
-      case 'glue': case 'honey': k = K_GLUE; break
+      case 'glue': k = K_GLUE; break
+      case 'honey': continue
       case 'crumble': k = K_CRUMBLE; w.hp[p.id] = Math.max(1, CRUMBLE_HITS - (p.hits ?? 0)); break
       case 'spring': k = K_SPRING + (p.rot % 4); break
       case 'door': k = K_DOOR; w.doors.push(spot(p)); break
@@ -573,47 +574,70 @@ export function buildWorld(map: MapDef, placed: readonly Placed[]): World {
 }
 
 /**
- * 꿀(v15): 움직이는 발판(움직이는·프로펠러 발판)에 닿은 꿀, 그 꿀에 닿은 블록, 그 블록에 닿은 꿀… 을 발판에 붙인다.
- * 블록끼리는 꿀을 거쳐야 붙는다. 먼저 놓인 발판이 먼저 가진다. 붙은 칸은 고정 칸에서 빼고 발판을 따라 움직이는 칸(cell)이 된다
+ * 꿀(v15): 칸을 차지하지 않는 접착제. 꿀을 덧칠한 칸과 그 상하좌우 칸에 있는 블록(HONEY_STICK)·움직이는 발판 판자를
+ * 한 덩어리로 붙인다(꿀끼리 이어지면 덩어리도 이어진다). 덩어리에 움직이는·프로펠러 발판이 있으면 블록이 그 발판을 따라 움직인다
+ * (발판이 둘이면 먼저 놓인 발판). 붙은 칸은 고정 칸에서 빼고 발판을 따라 움직이는 칸(cell)이 된다
  */
 function attachHoney(w: World, placed: readonly Placed[]) {
-  if (!placed.some((p) => p.item === 'honey')) return
-  const at = new Map<number, Placed>()
+  const honeys = placed.filter((p) => p.item === 'honey')
+  if (honeys.length === 0) return
   const inMap = (x: number, y: number) => x >= 0 && x < COLS && y >= 0 && y < ROWS
-  for (const p of placed) if (HONEY_STICK.has(p.item)) for (const [x, y] of placedCells(p)) if (inMap(x, y)) at.set(y * COLS + x, p)
-  const near = (p: Placed) => {
-    const out: Placed[] = []
-    for (const [x, y] of placedCells(p)) {
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const q = inMap(x + dx, y + dy) ? at.get((y + dy) * COLS + x + dx) : undefined
-        if (q && q !== p && !out.includes(q)) out.push(q)
-      }
-    }
-    return out
-  }
-  let key = 1 << 20
-  for (const m of [...w.movers]) {
+  const block = new Map<number, Placed>()
+  for (const p of placed) if (HONEY_STICK.has(p.item)) for (const [x, y] of placedCells(p)) if (inMap(x, y)) block.set(y * COLS + x, p)
+  const hostAt = new Map<number, Mover>()
+  for (const m of w.movers) {
     if (m.kind !== 'line' && m.kind !== 'copter') continue
     const host = placed.find((p) => p.id === m.id)
-    if (!host) continue
-    const group = near(host).filter((q) => q.item === 'honey' && !w.carry.has(q.id))
-    for (const q of group) w.carry.set(q.id, m)
-    for (let i = 0; i < group.length; i++) {
-      const q = group[i]
-      for (const r of near(q)) {
-        if (w.carry.has(r.id) || (q.item !== 'honey' && r.item !== 'honey')) continue
-        w.carry.set(r.id, m)
-        group.push(r)
-      }
+    if (host) for (const [x, y] of placedCells(host)) if (inMap(x, y) && !hostAt.has(y * COLS + x)) hostAt.set(y * COLS + x, m)
+  }
+  const parent = new Map<string, string>()
+  const find = (a: string): string => { let r = a; while (parent.get(r) !== r) r = parent.get(r)!; parent.set(a, r); return r }
+  const add = (a: string) => { if (!parent.has(a)) parent.set(a, a) }
+  const glued = new Map<number, string>()
+  for (const h of honeys) {
+    const members: string[] = []
+    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = h.x + dx
+      const y = h.y + dy
+      if (!inMap(x, y)) continue
+      const b = block.get(y * COLS + x)
+      const m = hostAt.get(y * COLS + x)
+      if (b && !members.includes(`p${b.id}`)) members.push(`p${b.id}`)
+      if (m && !members.includes(`m${m.key}`)) members.push(`m${m.key}`)
     }
-    for (const q of group) {
-      for (const [x, y] of placedCells(q)) {
-        if (!inMap(x, y)) continue
-        const i = y * COLS + x
-        w.movers.push({ id: q.id, key: key++, kind: 'cell', x, y, dir: 0, k: 0, w: C, h: C, by: q.by, surf: w.kind[i], host: m })
-        w.kind[i] = w.map.tiles[i] === T_ROCK ? K_ROCK : w.map.tiles[i] === T_WATER ? K_WATER : K_EMPTY
-        w.owner[i] = -1
-      }
+    if (members.length === 0) continue
+    for (const k of members) add(k)
+    for (const k of members.slice(1)) { const a = find(members[0]); const c = find(k); if (a !== c) parent.set(c, a) }
+    glued.set(h.id, members[0])
+  }
+  const hostOf = new Map<string, Mover>()
+  for (const m of w.movers) {
+    const k = `m${m.key}`
+    if ((m.kind === 'line' || m.kind === 'copter') && parent.has(k) && !hostOf.has(find(k))) hostOf.set(find(k), m)
+  }
+  let key = 1 << 20
+  for (const p of placed) {
+    const k = `p${p.id}`
+    const m = HONEY_STICK.has(p.item) && parent.has(k) ? hostOf.get(find(k)) : undefined
+    if (!m) continue
+    w.carry.set(p.id, m)
+    for (const [x, y] of placedCells(p)) {
+      if (!inMap(x, y)) continue
+      const i = y * COLS + x
+      w.movers.push({ id: p.id, key: key++, kind: 'cell', x, y, dir: 0, k: 0, w: C, h: C, by: p.by, surf: w.kind[i], host: m })
+      w.kind[i] = w.map.tiles[i] === T_ROCK ? K_ROCK : w.map.tiles[i] === T_WATER ? K_WATER : K_EMPTY
+      w.owner[i] = -1
+    }
+  }
+  for (const h of honeys) {
+    const g = glued.get(h.id)
+    const m = g ? hostOf.get(find(g)) : undefined
+    if (!m) continue
+    w.carry.set(h.id, m)
+    // 판자 칸이나 그 바로 밑 칸에 덧칠해 판자 밑 블록을 붙였으면 틈을 꿀 줄기로 잇는다
+    const below = (m.y + 1) * COLS + h.x
+    if ((h.y === m.y || h.y === m.y + 1) && h.x >= m.x && h.x <= m.x + 2 && m.y + 1 < ROWS && w.carry.get(block.get(below)?.id ?? -1) === m) {
+      if (!w.strands.some((q) => q.x === h.x && q.y === m.y + 1)) w.strands.push({ x: h.x, y: m.y + 1, host: m })
     }
   }
 }

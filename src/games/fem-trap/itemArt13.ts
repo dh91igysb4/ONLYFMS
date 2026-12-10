@@ -388,27 +388,27 @@ function cart(f: number): Px {
 }
 
 /** 꿀(v15, 24×24): 벌집 무늬가 비치는 꿀 덩어리, 아래로 흘러내림. 끈끈이(2칸 물결)와 구별되게 육각 칸을 넣었다 */
+/** 꿀(v15): 블록 위에 덧칠하는 접착제. 가운데 덩어리에서 네 변 가운데로 꿀이 뻗어 이웃 칸과 붙는다(블록이 비쳐 보이게 나머지는 빈칸) */
 function honey(): Px {
   const g = new Grid(24, 24)
-  g.rect(1, 1, 22, 19, 'o')
-  for (let x = 2; x <= 21; x++) g.set(x, 0, 'o')
-  // 흘러내림
-  for (const [x, len] of [[5, 3], [16, 4]] as const) {
-    g.rect(x - 1, 20, x + 1, 19 + len, 'o')
-    g.set(x, 20 + len, 'o')
-  }
-  g.outline('k')
-  // 벌집 칸(육각을 2줄로 엇갈려)
-  const hex = (cx: number, cy: number) => {
-    for (const [dx, dy] of [[-1, -3], [0, -3], [1, -3], [-2, -2], [2, -2], [-3, -1], [3, -1], [-3, 0], [3, 0], [-3, 1], [3, 1], [-2, 2], [2, 2], [-1, 3], [0, 3], [1, 3]] as const) {
-      if (g.get(cx + dx, cy + dy) === 'o') g.set(cx + dx, cy + dy, 'q')
+  for (let y = 0; y < 24; y++) {
+    for (let x = 0; x < 24; x++) {
+      const dx = x - 11.5
+      const dy = y - 11
+      if (dx * dx + dy * dy <= 30) g.set(x, y, 'o')
     }
   }
-  for (const [cx, cy] of [[5, 5], [12, 5], [19, 5], [8, 11], [15, 11], [5, 17], [12, 17], [19, 17]] as const) hex(cx, cy)
-  // 윗면 빛
-  for (let x = 2; x <= 21; x++) if (g.get(x, 1) === 'o') g.set(x, 1, 'O')
-  g.rect(3, 2, 6, 2, 'w')
-  g.set(15, 8, 'w'); g.set(9, 14, 'O')
+  // 네 변으로 뻗는 꿀(이웃과 붙는 자리)
+  g.rect(10, 0, 13, 23, 'o')
+  g.rect(0, 10, 23, 12, 'o')
+  // 흘러내림
+  g.rect(7, 13, 8, 17, 'o'); g.set(7, 18, 'o')
+  g.rect(15, 13, 16, 15, 'o')
+  g.outline('k')
+  // 빛
+  for (const [x, y] of [[9, 7], [10, 7], [8, 8], [11, 2], [2, 10], [20, 10], [10, 6]] as const) if (g.get(x, y) === 'o') g.set(x, y, 'O')
+  g.set(9, 8, 'w'); g.set(10, 8, 'w')
+  for (const [x, y] of [[13, 14], [14, 13], [12, 20], [21, 12]] as const) if (g.get(x, y) === 'o') g.set(x, y, 'q')
   return g.done(HONEY)
 }
 
