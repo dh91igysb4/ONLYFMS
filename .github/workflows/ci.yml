@@ -36,6 +36,12 @@ jobs:
           fi
           bin="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)"
           ver="$(basename "$(dirname "$bin")")"
+          # 러너 이미지 ubuntu-26.04 20261207판은 apt 소스에 Ubuntu 저장소가 빠져 있다(마이크로소프트 저장소만). 없으면 더한다
+          if ! grep -rqs "archive.ubuntu.com" /etc/apt/sources.list /etc/apt/sources.list.d/; then
+            . /etc/os-release
+            printf 'Types: deb\nURIs: http://azure.archive.ubuntu.com/ubuntu\nSuites: %s %s-updates %s-security\nComponents: main universe\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+              "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" | sudo tee /etc/apt/sources.list.d/ubuntu-ci.sources
+          fi
           # supabase/tests/shim.sql이 pgtap 확장을 만든다. pg_prove는 libtap-parser-sourcehandler-pgtap-perl에 있다
           sudo apt-get update && sudo apt-get install -y "postgresql-$ver-pgtap" libtap-parser-sourcehandler-pgtap-perl
           "$bin/postgres" --version
