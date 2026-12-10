@@ -1,6 +1,6 @@
 // 반동 표와 발당 킥 (설계 §4.2: 시즈 사격장 2.5배율 연사 영상을 프레임 단위로 잰 값).
 // 단위: 조준 화면 세로 높이의 1/1000, n발째를 쏜 뒤의 누적. 20발째부터는 더 오르지 않는다(상한).
-import { AIM_UNIT, CUSTOM, RECOIL_SCALE, SCOPE_TAN } from './constants.ts'
+import { CUSTOM, RECOIL_SCALE, SCOPE_TAN } from './constants.ts'
 import type { Recoil } from './constants.ts'
 import { randAt } from './targets.ts'
 
