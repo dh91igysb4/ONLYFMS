@@ -2056,10 +2056,13 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   // 우리 안 가축: 우리 그림 바로 뒤(기준선 = 우리 아래 끝), 우리 안에서는 발이 아래인 마리가 앞
   for (const a of s.farm?.animals ?? []) {
     const p = animalPos(a.id, a.box, t)
-    if (p.x + TILE < tx0 * TILE || p.x > (tx1 + 1) * TILE || p.y + TILE < ty0 * TILE || p.y > (ty1 + 1) * TILE) continue
+    const sp = SPRITES[animalSprite(a.kind)]
+    const aw = sp?.w ?? TILE
+    const ah = sp?.h ?? TILE
+    if (p.x + aw < tx0 * TILE || p.x > (tx1 + 1) * TILE || p.y + ah < ty0 * TILE || p.y > (ty1 + 1) * TILE) continue
     const hop = p.moving && Math.floor(t / WALK_FRAME_MS) % 2 ? 1 : 0
-    tall.push({ key: a.base + 0.001 + (p.y + TILE) / 1e5, draw: () => {
-      rect(ctx, p.x + 3, p.y + TILE - 2, 10, 2, C.groundShadow)
+    tall.push({ key: a.base + 0.001 + (p.y + ah) / 1e5, draw: () => {
+      rect(ctx, p.x + 2, p.y + ah - 2, aw - 4, 2, C.groundShadow)
       drawSprite(ctx, animalSprite(a.kind), p.x, p.y - hop, 1, p.flip ? { flipX: true } : undefined)
     } })
   }

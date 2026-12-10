@@ -62,7 +62,7 @@ describe('농장 그림', () => {
     }
   })
 
-  test('시설 8곳 그림은 자리보다 크되 처마가 양옆으로 ¾칸 넘게 나오지 않고(위로는 2.5칸까지 솟는다), 우리는 앞 울타리 그림이 같은 크기, 가축 3종은 16×16', () => {
+  test('시설 8곳 그림은 자리보다 크되 처마가 양옆으로 ¾칸 넘게 나오지 않고(위로는 2.5칸까지 솟는다), 우리는 앞 울타리 그림이 같은 크기, 가축은 실제 비례', () => {
     for (const id of FARM_SITE_IDS) {
       const a = FARM_ART[facilitySprite(id)]
       const r = FARM_SITES[id]
@@ -75,7 +75,12 @@ describe('농장 그림', () => {
       const f = FARM_ART[`${facilitySprite(id)}-front`]
       expect([f.w, f.h]).toEqual([FARM_ART[facilitySprite(id)].w, FARM_ART[facilitySprite(id)].h])
     }
-    for (const k of Object.keys(ANIMALS) as AnimalId[]) expect([FARM_ART[animalSprite(k)].w, FARM_ART[animalSprite(k)].h]).toEqual([16, 16])
+    // 가축은 실제 비례(1픽셀 ≈ 7 cm): 소 > 돼지 > 닭, 소는 닭보다 가로·세로 두 배 넘게 크다
+    const size = (k: AnimalId) => [FARM_ART[animalSprite(k)].w, FARM_ART[animalSprite(k)].h]
+    expect(Object.keys(ANIMALS).sort()).toEqual(['chicken', 'cow', 'pig'])
+    expect(size('chicken')).toEqual([10, 11])
+    expect(size('pig')).toEqual([24, 15])
+    expect(size('cow')).toEqual([32, 22])
   })
 
   test('farmScene: 안 간 이랑·안 지은 자리는 말뚝 테두리, 지은 자리는 건물 그림(표지판·테두리 없음)', () => {
@@ -107,6 +112,23 @@ describe('농장 그림', () => {
       expect(a.box.x1).toBeGreaterThan(a.box.x0 + 16)
       expect(a.base).toBe((r.ty + r.h) * 16)
     }
+  })
+
+  test('farmScene: 큰 가축도 그림 전체가 우리 안, 발은 같은 줄 범위, 소 두 마리는 가로 몫을 겹치지 않고 앞뒤로도 나눈다', () => {
+    const cow = (id: number) => ({ id, kind: 'cow' as const, fedAt: null, cycles: 0, ready: 0 })
+    const s = farmScene({ plots: Array(12).fill(null), built: ['barn'], animals: [cow(1), cow(2)] }, 0)
+    const r = FARM_SITES.barn
+    const { w, h } = FARM_ART[animalSprite('cow')]
+    for (const a of s.animals) {
+      expect(a.box.x0).toBeGreaterThanOrEqual(r.tx * 16)
+      expect(a.box.x1 + w).toBeLessThanOrEqual((r.tx + r.w) * 16)
+      expect(a.box.y0 + h).toBeGreaterThanOrEqual(r.ty * 16 + 36)
+      expect(a.box.y1 + h).toBeLessThanOrEqual((r.ty + r.h) * 16 - 9)
+    }
+    const [a, b] = s.animals
+    expect(a.box.x1).toBeLessThanOrEqual(b.box.x0)
+    expect(a.box.y0).toBeLessThan(b.box.y0)
+    expect(a.box.y1).toBeLessThan(b.box.y1)
   })
 
   test('animalPos: 늘 범위 안, 같은 입력이면 같은 자리, 시간이 지나면 몇 칸 돌아다닌다', () => {
