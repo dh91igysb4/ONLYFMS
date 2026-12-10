@@ -333,6 +333,29 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
       })
     }
 
+    // 전체화면: 판 중이면(잠긴 채 F 키, 멈춘 화면의 단추) 들어간 뒤 다시 잠가 이어 한다. 시작 전에는 잠그지 않는다
+    function toggleFullscreen(): void {
+      const el = stageRef.current
+      if (!el) return
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => undefined)
+        return
+      }
+      void el.requestFullscreen?.().then(
+        () => {
+          if (startedRef.current && !ended && document.pointerLockElement !== canvas) void lock()
+        },
+        () => undefined,
+      )
+    }
+    function onKey(e: KeyboardEvent): void {
+      if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return
+      e.preventDefault()
+      toggleFullscreen()
+    }
+
     const rawSupported = 'onpointerrawupdate' in document
     const moveEvent = rawSupported ? 'pointerrawupdate' : 'mousemove'
     document.addEventListener(moveEvent, onMove as EventListener)
@@ -340,17 +363,13 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
     document.addEventListener('mouseup', onUp)
     document.addEventListener('pointerlockchange', onLockChange)
     document.addEventListener('visibilitychange', onVisibility)
+    document.addEventListener('keydown', onKey)
 
     engine.current = {
       start() {
         void lock()
       },
-      fullscreen() {
-        const el = stageRef.current
-        if (!el) return
-        if (document.fullscreenElement) void document.exitFullscreen()
-        else void el.requestFullscreen?.().then(() => void lock(), () => undefined)
-      },
+      fullscreen: toggleFullscreen,
     }
 
     loadScene().then(
@@ -382,6 +401,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
       document.removeEventListener('mouseup', onUp)
       document.removeEventListener('pointerlockchange', onLockChange)
       document.removeEventListener('visibilitychange', onVisibility)
+      document.removeEventListener('keydown', onKey)
       if (document.pointerLockElement === canvas) document.exitPointerLock()
       // 판 중간에 화면을 떠나면 보낸 데까지로 끝낸다(남은 기록은 버린다)
       scene?.dispose()
@@ -433,9 +453,6 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
             {shownScore}점
           </span>
         </div>
-        <button type="button" className="ar-full" onClick={() => engine.current?.fullscreen()}>
-          전체화면
-        </button>
 
         {phase === 'menu' && !finished && (
           <div className="ar-menu">
@@ -528,7 +545,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
             <button type="button" className="btn btn-primary ar-start" onClick={() => engine.current?.start()}>
               시작
             </button>
-            <p className="ar-note">시작하면 마우스가 화면에 잠깁니다. Esc를 누르면 멈춥니다.</p>
+            <p className="ar-note">시작하면 마우스가 화면에 잠깁니다. Esc를 누르면 멈추고, F를 누르면 전체화면이 켜지고 꺼집니다.</p>
           </div>
         )}
         {phase === 'paused' && (
@@ -566,6 +583,9 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
             </dl>
           </div>
         )}
+        <button type="button" className="ar-full" onClick={() => engine.current?.fullscreen()}>
+          전체화면 (F)
+        </button>
       </div>
       {accelWarn && <p className="ar-note">이 브라우저는 원시 마우스 입력을 지원하지 않습니다. OS 마우스 가속이 켜져 있으면 꺼 주세요(Chrome·Edge 권장).</p>}
       {phase === 'running' || phase === 'paused' ? (

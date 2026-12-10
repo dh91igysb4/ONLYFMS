@@ -58,6 +58,7 @@
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+  z-index: 2;
 }
 
 .ar-menu,
