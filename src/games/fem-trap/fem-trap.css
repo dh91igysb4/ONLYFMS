@@ -22,6 +22,9 @@
 .femtrap-off { opacity: 0.45; }
 .femtrap-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
 .femtrap-goal { margin-left: auto; }
+.femtrap-cap { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.femtrap-cap select { width: auto; padding: 2px 4px; font-size: 12px; min-height: 0; }
+.femtrap-cap-tag { margin-left: 3px; font-size: 11px; color: var(--muted); }
 .femtrap-stage { position: relative; width: 100%; aspect-ratio: 5 / 3; max-height: 68vh; border-radius: 8px; overflow: hidden; background: var(--panel); }
 /* 전체화면: 게임 전체가 화면을 덮는 고정 덮개(아이폰 사파리처럼 요소 전체화면이 없어도 동작). 게임 화면 칸이 남는 높이를 다 쓴다 */
 .femtrap-full {
@@ -71,6 +74,9 @@
 .femtrap-pop.pop-first { color: var(--near); }
 .femtrap-pop.pop-solo { color: var(--sky); }
 .femtrap-pop.pop-trap { color: var(--lose-text); }
+.femtrap-pop.pop-post { color: var(--shirt-hit); }
+.femtrap-pop.pop-comeback { color: color-mix(in srgb, var(--lime), var(--ink) 40%); }
+.femtrap-pop.pop-coin { color: color-mix(in srgb, var(--near), var(--ink) 50%); }
 @keyframes femtrap-pop { 0% { opacity: 0; transform: translate(6px, -50%) scale(0.8); } 30% { opacity: 1; transform: translate(0, -50%) scale(1.15); } 75% { opacity: 1; transform: translate(0, -50%) scale(1); } 100% { opacity: 0; transform: translate(0, -80%); } }
 .femtrap-pad { display: grid; grid-template-columns: 1fr 1fr 0.8fr 1fr 1.4fr; gap: 8px; }
 .femtrap-pad .btn { min-height: 64px; padding: 0 4px; font-size: 20px; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -86,6 +92,9 @@
 .seg-first { background: var(--near); }
 .seg-solo { background: var(--sky); }
 .seg-trap { background: var(--lose-text); }
+.seg-post { background: var(--shirt-hit); }
+.seg-comeback { background: var(--lime); }
+.seg-coin { background: color-mix(in srgb, var(--near), var(--ink) 50%); }
 .femtrap-legend { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: var(--muted); }
 .femtrap-legend span { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: -6px; }
 .femtrap-final { display: flex; flex-direction: column; gap: 4px; }

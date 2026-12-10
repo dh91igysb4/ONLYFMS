@@ -48,10 +48,15 @@ describe('판 진행', () => {
     expect(ss[0].state.hand[1]).toBeNull()
     for (const s of ss) expect(s.state).toEqual(ss[0].state)
   })
-  test('모두 집으면 마감 전에 배치로 넘어간다', () => {
+  test('모두 집으면 마감 전에 배치로 넘어간다(2인 판은 두 개씩)', () => {
     const { ss, step, h } = table(2)
     ss[0].pick(0)
     ss[1].pick(1)
+    h.flush()
+    step(100)
+    expect(ss[1].state.phase).toBe('pick')
+    ss[0].pick(2)
+    ss[1].pick(3)
     h.flush()
     step(100)
     expect(ss[1].state.phase).toBe('place')

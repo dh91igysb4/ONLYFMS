@@ -11,12 +11,18 @@ export type ItemId =
   | 'mover' | 'wheel'
   /** 맵에 처음부터 놓인 1칸 무너지는 블록(무너지는 다리, v9). 상자에서는 나오지 않는다 */
   | 'brick'
+  /** v13: 쇠뇌·돌팔매·나뭇잎 날리개·프로펠러 발판·도는 판자·톱니 발판·깜짝 꽃·펀치 상자·벌집·물 펌프·구름 발판·나무통·금화·로켓 배낭·모래시계 */
+  | 'arrow' | 'sling' | 'glider' | 'copter' | 'tire' | 'gear' | 'plant' | 'boxer' | 'hive' | 'pump'
+  | 'cloud' | 'barrel' | 'coin' | 'jetpack' | 'watch'
 
 export const ITEM_IDS: readonly ItemId[] = [
   'crate', 'plank', 'beam', 'spikes', 'sawrail', 'spring', 'ice', 'belt', 'crumble', 'cannon', 'glue', 'bomb',
   'spikeball', 'flipper', 'flame', 'spinsaw', 'hole', 'fan', 'portal', 'door', 'launcher', 'trigger', 'tnt', 'megabomb',
   'gate', 'stairs', 'scaffold', 'hay', 'wrecking', 'mover', 'wheel',
+  'arrow', 'sling', 'glider', 'copter', 'tire', 'gear', 'plant', 'boxer', 'hive', 'pump', 'cloud', 'barrel', 'coin', 'jetpack', 'watch',
 ]
+/** 줍는 것(v13): 몸이 지나가면 줍는다 */
+export const PICK_ITEMS: readonly ItemId[] = ['coin', 'jetpack', 'watch']
 
 /** 상자에서 나오는 사물(ITEM_IDS)에 없는, 맵이 처음부터 까는 사물 */
 export const MAP_ONLY: readonly ItemId[] = ['brick']
@@ -69,6 +75,21 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   mover: { name: '움직이는 발판', rots: 4, weight: 6, trap: false, cells: [[0, 0], [1, 0], [2, 0]] },
   wheel: { name: '회전 발판', rots: 4, weight: 4, trap: false, cells: [[0, 0]] },
   brick: { name: '무너지는 블록', rots: 1, weight: 0, trap: false, cells: [[0, 0]] },
+  arrow: { name: '쇠뇌', rots: 4, weight: 5, trap: true, cells: [[0, 0]] },
+  sling: { name: '돌팔매', rots: 4, weight: 4, trap: true, cells: [[0, 0]] },
+  glider: { name: '나뭇잎 날리개', rots: 2, weight: 4, trap: false, cells: [[0, 0]] },
+  copter: { name: '프로펠러 발판', rots: 4, weight: 4, trap: true, cells: [[0, 0], [1, 0], [2, 0]] },
+  tire: { name: '도는 판자', rots: 2, weight: 4, trap: false, cells: [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]] },
+  gear: { name: '톱니 발판', rots: 2, weight: 4, trap: false, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+  plant: { name: '깜짝 꽃', rots: 4, weight: 4, trap: true, cells: [[0, 0]] },
+  boxer: { name: '펀치 상자', rots: 4, weight: 4, trap: false, cells: [[0, 0]] },
+  hive: { name: '벌집', rots: 1, weight: 3, trap: true, cells: [[0, 0]] },
+  pump: { name: '물 펌프', rots: 4, weight: 4, trap: false, cells: [[0, 0]] },
+  cloud: { name: '구름 발판', rots: 4, weight: 4, trap: false, cells: [[0, 0], [1, 0]] },
+  barrel: { name: '나무통', rots: 2, weight: 6, trap: false, cells: [[0, 0], [0, 1]] },
+  coin: { name: '금화', rots: 1, weight: 3, trap: false, cells: [[0, 0]] },
+  jetpack: { name: '로켓 배낭', rots: 1, weight: 2, trap: false, cells: [[0, 0]] },
+  watch: { name: '모래시계', rots: 1, weight: 2, trap: false, cells: [[0, 0]] },
   megabomb: { name: '큰 폭탄', rots: 1, weight: 2, trap: false, cells: [[-2, -2], [-1, -2], [0, -2], [1, -2], [2, -2], [-2, -1], [-1, -1], [0, -1], [1, -1], [2, -1], [-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2]] },
 }
 
@@ -81,7 +102,7 @@ export function itemCells(item: ItemId, rot: number): [number, number][] {
   const def = ITEMS[item]
   const r = ((rot % 4) + 4) % 4
   // 움직이는 발판은 돌림이 가는 쪽이고 발판은 늘 가로다(v10)
-  if (isBomb(item) || def.cells.length === 1 || item === 'mover') return def.cells
+  if (isBomb(item) || def.cells.length === 1 || item === 'mover' || item === 'copter') return def.cells
   let cs = def.cells.map(([x, y]) => [x, y] as [number, number])
   for (let k = 0; k < r; k++) cs = cs.map(([x, y]) => [-y, x] as [number, number])
   const mx = Math.min(...cs.map((c) => c[0]))
@@ -94,7 +115,7 @@ export function placedCells(p: Placed): [number, number][] {
 }
 
 /** 몸이 없는 사물(지나갈 수 있다): 가시 줄·톱 레일·가시 공·소용돌이·순간이동 문·폭탄류. 움직이는·회전 발판은 칸이 아니라 따로 판정한다 */
-const HOLLOW: ReadonlySet<ItemId> = new Set<ItemId>(['spikes', 'sawrail', 'spikeball', 'hole', 'portal', 'bomb', 'tnt', 'megabomb', 'mover', 'wheel'])
+const HOLLOW: ReadonlySet<ItemId> = new Set<ItemId>(['spikes', 'sawrail', 'spikeball', 'hole', 'portal', 'bomb', 'tnt', 'megabomb', 'mover', 'wheel', 'copter', 'coin', 'jetpack', 'watch'])
 
 /** 단단한 사물(밟을 수 있는 몸이 있는 것) */
 export function isSolidItem(item: ItemId): boolean {

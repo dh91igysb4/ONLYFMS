@@ -48,6 +48,10 @@ describe('기본 맵', () => {
         636,
         596,
         476,
+        584,
+        553,
+        553,
+        549,
       ]
     `)
   })
@@ -280,10 +284,10 @@ describe('사물', () => {
     expect(w.hp).toEqual({ 7: 2, 8: 3 })
     const rec = (f: (t: number) => number, n: number) => { const r = new InputRecorder(); for (let t = 0; t < n; t++) r.push(f(t)); return r.rle }
     const a = rec((t) => (t < 50 ? KEY_R : 0), 200)
-    expect(crumbleWear(w, [a, null])).toEqual({ broken: new Set(), hits: new Map([[7, 1]]) })
+    expect(crumbleWear(w, [a, null])).toEqual({ broken: new Set(), taken: new Set(), hits: new Map([[7, 1]]) })
     // 둘이 한 번씩 밟으면 남은 두 번이 차서 부서진다
     const b = rec((t) => (t >= 90 && t < 140 ? KEY_R : 0), 300)
-    expect(crumbleWear(w, [a, b])).toEqual({ broken: new Set([7]), hits: new Map() })
+    expect(crumbleWear(w, [a, b])).toEqual({ broken: new Set([7]), taken: new Set(), hits: new Map() })
   })
   test('무너지는 발판: 마지막으로 밟히고 잠시 뒤 사라진다(그 좌석 안에서)', () => {
     const w = buildWorld(m, [{ ...P('crumble', 12, 16, 0, 1, 7), hits: 2 }])
@@ -371,7 +375,7 @@ describe('사물', () => {
   })
   test('뒤집개 가시: 가시가 위일 때 올라서면 탈락, 아래로 뒤집힌 동안은 발판', () => {
     const w = buildWorld(m, [P('flipper', 7, 15, 0, 2)])
-    const on = (t0: number) => { const b = spawn(m); b.x = 7 * C + C / 2; b.y = 15 * C; b.t = t0; step(w, b, 0); return b }
+    const on = (t0: number) => { const b = spawn(m); b.x = 7 * C + C / 2; b.y = 15 * C; b.t = t0; b.wt = t0; step(w, b, 0); return b }
     expect(on(0).end).toMatchObject({ kind: 'dead', by: 2, how: 'flip' })
     expect(on(FLIP_PERIOD).end).toBeNull()
     expect(run(w, () => KEY_R, 120).x).toBe(7 * C - HW)
@@ -489,6 +493,7 @@ describe('사물', () => {
     expect(one.y).toBe(16 * C)
     const shut = spawn(m)
     shut.t = PORTAL_OPEN
+    shut.wt = PORTAL_OPEN
     const w = buildWorld(m, two)
     for (let i = 0; i < 40; i++) step(w, shut, KEY_R)
     expect(shut.t).toBeLessThan(PORTAL_PERIOD)
@@ -577,7 +582,7 @@ describe('사물 4방향 돌리기(v9)', () => {
   const P = (item: Placed['item'], x: number, y: number, rot = 0, by = 1, id = 1): Placed => ({ id, item, x, y, rot, by })
   test('상자에서 나오는 모양 있는 사물은 4방향(화염은 8방향), 대칭인 것만 1', () => {
     const one = Object.entries(ITEMS).filter(([, d]) => d.rots === 1).map(([id]) => id).sort()
-    expect(one).toEqual(['bomb', 'brick', 'crate', 'hay', 'hole', 'megabomb', 'spikeball', 'tnt'])
+    expect(one).toEqual(['bomb', 'brick', 'coin', 'crate', 'hay', 'hive', 'hole', 'jetpack', 'megabomb', 'spikeball', 'tnt', 'watch'])
     expect(ITEMS.flame.rots).toBe(8)
     expect(itemCells('scaffold', 1)).toEqual([[0, 0], [0, 2]])
     expect(itemCells('portal', 1)).toEqual([[1, 0], [0, 0]])
@@ -795,10 +800,11 @@ describe('끼임 없음(v11)', () => {
       for (let k = 0; k < 3; k++) {
         const b = spawn(map)
         let bits = KEY_R
-        for (let t = 0; t < 900 && !b.end; t++) {
+        // 시체(v13)도 끝날 때까지 본다
+        for (let t = 0; t < 900 && (!b.end || b.corpse > 0); t++) {
           if (r() < 0.08) bits = (r() < 0.7 ? KEY_R : r() < 0.5 ? KEY_L : 0) | (r() < 0.5 ? KEY_J : 0) | (r() < 0.1 ? KEY_D : 0) | (r() < 0.3 ? KEY_S : 0)
           step(w, b, bits)
-          if (stuckIn(w, b) !== 0) throw new Error(`끼임: seed ${seed} t ${t} (${b.x}, ${b.y})`)
+          if (stuckIn(w, b) !== 0) throw new Error(`끼임: seed ${seed} t ${t} (${b.x}, ${b.y}) ${b.end ? 'corpse' : ''}`)
         }
       }
     }
