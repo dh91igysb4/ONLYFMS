@@ -683,8 +683,10 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       break
     }
     case 'gear': {
-      const f = (t >> 2) % 4
-      blit(g, ART13.gear[rot % 2 === 0 ? f : 3 - f], px, py)
+      // 돌림 짝수 = 시계 방향(물리 K_GEAR_CW와 같다). 3걸음마다 한 모습이면 테두리가 미는 속도(GEAR_PUSH)와 비슷하게 돈다
+      const n = ART13.gear.length
+      const f = Math.floor(t / 3) % n
+      blit(g, ART13.gear[rot % 2 === 0 ? f : n - 1 - f], px, py)
       // 윗면에 미는 쪽 화살
       g.fillStyle = '#fff3d0'
       const d = rot % 2 === 0 ? 1 : -1

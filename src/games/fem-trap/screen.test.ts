@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest'
 import { ART } from './art.ts'
 import { ART3 } from './itemArt.ts'
+import { ART13 } from './itemArt13.ts'
 import { H_U, POSE_CODE, W_U, fitCam, hiRes, placeCam, placeFits, poseHeight, poseOf, scale2x } from './draw.ts'
 import { playerSprites } from '../fishing/outfit.ts'
 import { DEFAULT_OUTFIT } from '../fishing/wardrobe.ts'
@@ -47,6 +48,38 @@ describe('캐릭터 2배 해상도', () => {
 })
 
 describe('그림', () => {
+  test('톱니 발판 그림은 모습 번호가 늘면 화면에서 시계 방향으로 돈다(돌림 0 = 물리의 시계 방향)', () => {
+    // 각도 θ(화면 좌표, y 아래)에 있는 칸이 칠해졌는지: 톱니 고리(반지름 21)와 바퀴살 구멍 고리(반지름 12)
+    const ring = (p: Px, r: number, ch: (c: string) => boolean) =>
+      Array.from({ length: 360 }, (_, d) => {
+        const a = (d * Math.PI) / 180
+        const x = Math.round(23.5 + Math.cos(a) * r)
+        const y = Math.round(23.5 + Math.sin(a) * r)
+        return ch(p.rows[y][x])
+      })
+    // a를 s도만큼 돌리면 b와 가장 잘 맞는 s(-20~20도)
+    const shift = (a: boolean[], b: boolean[]) => {
+      let best = 0
+      let bestHit = -1
+      for (let s = -20; s <= 20; s++) {
+        let hit = 0
+        for (let d = 0; d < 360; d++) if (a[d] === b[(d + s + 360) % 360]) hit++
+        if (hit > bestHit) { bestHit = hit; best = s }
+      }
+      return best
+    }
+    const frames = ART13.gear
+    for (let f = 0; f < frames.length; f++) {
+      const a = frames[f]
+      const b = frames[(f + 1) % frames.length]
+      const teeth = shift(ring(a, 21, (c) => c !== '.'), ring(b, 21, (c) => c !== '.'))
+      const holes = shift(ring(a, 12, (c) => c === 'd'), ring(b, 12, (c) => c === 'd'))
+      expect(teeth, `톱니 ${f}→${f + 1}`).toBeGreaterThan(0)
+      // 픽셀 반올림 때문에 1~2도는 어긋날 수 있다
+      expect(Math.abs(holes - teeth), `바퀴살 ${f}→${f + 1}: ${holes}° / 톱니 ${teeth}°`).toBeLessThanOrEqual(2)
+    }
+  })
+
   test('새 사물 그림은 칸 크기에 맞고 팔레트에 없는 글자가 없다', () => {
     const one = [ART3.spikeball, ART3.flipBlock, ART3.flameNozzle, ART3.spinHub, ART3.trig, ART3.trigArmed, ART3.wreckMount, ART3.wreckBall, ...ART3.fan, ...ART3.tnt, ...ART3.megabomb, ...ART3.flame, ...ART3.flameTip]
     for (const p of one) expect([p.w, p.h]).toEqual([24, 24])

@@ -146,7 +146,7 @@ function tireArm(): Px {
   return g.done({ ...WOOD, ...IRON })
 }
 
-/** 톱니 발판(48×48): 돌림 모습 f(0~3, 톱니 하나의 4분의 1씩) */
+/** 톱니 발판(48×48): 돌림 모습 f(0~7). f가 하나 늘 때마다 화면에서 시계 방향으로 톱니 하나의 4분의 1(9°)씩 돈다(바퀴살 구멍 다섯도 함께, 8모습에 한 바퀴의 5분의 1) */
 function gear(f: number): Px {
   const g = new Grid(48, 48)
   const n = 10
@@ -154,7 +154,7 @@ function gear(f: number): Px {
     const dx = x - 23.5
     const dy = y - 23.5
     const r = Math.sqrt(dx * dx + dy * dy)
-    const a = Math.atan2(dy, dx) / (Math.PI * 2) * n + f / 4
+    const a = Math.atan2(dy, dx) / (Math.PI * 2) * n - f / 4
     const tooth = ((a % 1) + 1) % 1 < 0.5
     if (r <= 18.5 || (tooth && r <= 23.5)) {
       let c = 'm'
@@ -166,9 +166,9 @@ function gear(f: number): Px {
       g.set(x, y, c)
     }
   }
-  // 바퀴살 구멍 넷
-  for (let k = 0; k < 4; k++) {
-    const a = (k / 4 + f / (4 * n)) * Math.PI * 2 + Math.PI / 4
+  // 바퀴살 구멍 다섯(톱니와 같은 각도로 돈다)
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5 + f / (4 * n)) * Math.PI * 2 + Math.PI / 4
     const cx = 23.5 + Math.cos(a) * 12
     const cy = 23.5 + Math.sin(a) * 12
     for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if (dist(x, y, cx, cy) <= 2.6) g.set(x, y, 'd')
@@ -398,7 +398,7 @@ export const ART13 = {
   prop: [0, 1].map(prop),
   tireHub: tireHub(),
   tireArm: tireArm(),
-  gear: [0, 1, 2, 3].map(gear),
+  gear: [0, 1, 2, 3, 4, 5, 6, 7].map(gear),
   plant: plant(false),
   plantOpen: plant(true),
   plantBite: plantBite(),
