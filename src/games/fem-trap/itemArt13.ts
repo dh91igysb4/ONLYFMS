@@ -387,6 +387,49 @@ function cart(f: number): Px {
   return g.done({ ...IRON, ...ROCK, o: GOLD.g, K: '#24252e' })
 }
 
+/** 꿀(v15, 24×24): 벌집 무늬가 비치는 꿀 덩어리, 아래로 흘러내림. 끈끈이(2칸 물결)와 구별되게 육각 칸을 넣었다 */
+/** 꿀(v15): 블록 위에 덧칠하는 접착제. 가운데 덩어리에서 네 변 가운데로 꿀이 뻗어 이웃 칸과 붙는다(블록이 비쳐 보이게 나머지는 빈칸) */
+function honey(): Px {
+  const g = new Grid(24, 24)
+  for (let y = 0; y < 24; y++) {
+    for (let x = 0; x < 24; x++) {
+      const dx = x - 11.5
+      const dy = y - 11
+      if (dx * dx + dy * dy <= 30) g.set(x, y, 'o')
+    }
+  }
+  // 네 변으로 뻗는 꿀(이웃과 붙는 자리)
+  g.rect(10, 0, 13, 23, 'o')
+  g.rect(0, 10, 23, 12, 'o')
+  // 흘러내림
+  g.rect(7, 13, 8, 17, 'o'); g.set(7, 18, 'o')
+  g.rect(15, 13, 16, 15, 'o')
+  g.outline('k')
+  // 빛
+  for (const [x, y] of [[9, 7], [10, 7], [8, 8], [11, 2], [2, 10], [20, 10], [10, 6]] as const) if (g.get(x, y) === 'o') g.set(x, y, 'O')
+  g.set(9, 8, 'w'); g.set(10, 8, 'w')
+  for (const [x, y] of [[13, 14], [14, 13], [12, 20], [21, 12]] as const) if (g.get(x, y) === 'o') g.set(x, y, 'q')
+  return g.done(HONEY)
+}
+
+/** 꿀 테두리(v15): 칸 사이 테두리를 따라 칠한 꿀 띠. vertical: 세로 테두리(10×26), 아니면 가로 테두리(26×10, 아래로 흘러내림) */
+function honeyEdge(vertical: boolean): Px {
+  const W = vertical ? 10 : 26
+  const Hh = vertical ? 26 : 10
+  const g = new Grid(W, Hh)
+  // 띠(끝은 둥글게), 군데군데 부푼 덩어리
+  for (let i = 1; i < 25; i++) {
+    const bulge = i % 8 === 4 ? 1 : 0
+    for (let j = 3 - bulge; j <= 6 + bulge; j++) vertical ? g.set(j, i, 'o') : g.set(i, j - 1, 'o')
+  }
+  // 흘러내림(가로 테두리는 아래로, 세로 테두리는 띠 아래 끝으로)
+  if (vertical) { g.rect(4, 25, 5, 25, 'o') } else { g.rect(7, 6, 8, 8, 'o'); g.rect(18, 6, 18, 7, 'o') }
+  g.outline('k')
+  for (let i = 3; i < 23; i += 5) vertical ? (g.get(4, i) === 'o' && g.set(4, i, 'O')) : (g.get(i, 2) === 'o' && g.set(i, 2, 'O'))
+  vertical ? g.set(4, 6, 'w') : g.set(5, 2, 'w')
+  return g.done(HONEY)
+}
+
 export const ART13 = {
   crossbow: crossbow(),
   arrow: arrowShot(),
@@ -414,6 +457,9 @@ export const ART13 = {
   watch: watch(),
   icicle: icicle(),
   cart: [0, 1, 2, 3].map(cart),
+  honey: honey(),
+  honeyV: honeyEdge(true),
+  honeyH: honeyEdge(false),
 }
 
 /** 물줄기 색(반투명은 그릴 때) */
