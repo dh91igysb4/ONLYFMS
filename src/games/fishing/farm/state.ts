@@ -1,6 +1,6 @@
 // 농장 상태(설계 2026-12-04-personal-farm-design.md). 순수 모듈 — logic.ts를 import하지 않는다.
 import {
-  ANIMALS, BED_SIZE, CROPS, FACILITIES, GOODS, RECIPES, START_SEEDS, STOCK_CAP,
+  ANIMALS, CROPS, FIELD_PLOTS, FACILITIES, GOODS, RECIPES, START_SEEDS, STOCK_CAP,
   type AnimalId, type CropId, type FacilityId, type ItemId, type RecipeId,
 } from './data.ts'
 
@@ -25,7 +25,7 @@ export type FarmState = {
 
 export function newFarm(): FarmState {
   return {
-    plots: Array.from({ length: BED_SIZE }, () => null),
+    plots: Array.from({ length: FIELD_PLOTS[0] }, () => null),
     seeds: { ...START_SEEDS },
     stock: {},
     feed: {},
@@ -62,12 +62,12 @@ export function migrateFarm(raw: unknown): FarmState | null {
   if (!isRec(raw)) return null
   const f = newFarm()
 
-  // built를 먼저 읽어 밭 크기를 정한다(field18 → 18, field12 → 12, 아니면 6).
+  // built를 먼저 읽어 밭 크기를 정한다(field18 → 36, field12 → 24, 아니면 12. v48까지는 18·12·6이라 옛 칸은 앞에 그대로 남고 뒤에 빈 칸이 붙는다).
   if (Array.isArray(raw.built)) {
     const ids = new Set(FACILITIES.map((x) => x.id as string))
     f.built = [...new Set(raw.built.filter((x): x is FacilityId => typeof x === 'string' && ids.has(x)))]
   }
-  const size = f.built.includes('field18') ? 18 : f.built.includes('field12') ? 12 : BED_SIZE
+  const size = FIELD_PLOTS[f.built.includes('field18') ? 2 : f.built.includes('field12') ? 1 : 0]
   const rawPlots: unknown[] = Array.isArray(raw.plots) ? raw.plots : []
   f.plots = Array.from({ length: size }, (_, i): Plot => {
     const p = rawPlots[i]

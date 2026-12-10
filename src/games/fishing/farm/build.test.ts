@@ -39,14 +39,14 @@ describe('build', () => {
     expect(f.built).toEqual([])
     expect(i.mats.wood).toBe(10)
   })
-  it('밭 12칸을 지으면 plots 12, 이어 18칸이면 18(기존 칸 유지)', () => {
+  it('밭 확장 하나가 이랑 2줄: 처음 12칸 → field12 24칸 → field18 36칸(기존 칸 유지)', () => {
     const planted = { crop: 'radish' as const, readyAt: 5 }
-    const f = farm({ harvestDays: 21, plots: [planted, null, null, null, null, null] })
+    const f = farm({ harvestDays: 21, plots: [planted, ...Array.from({ length: 11 }, () => null)] })
     const r1 = build(f, isle(), 'field12')
-    expect(r1.farm.plots).toHaveLength(12)
+    expect(r1.farm.plots).toHaveLength(24)
     expect(r1.farm.plots[0]).toEqual(planted)
-    expect(r1.farm.plots.slice(6).every((p) => p === null)).toBe(true)
-    expect(build(r1.farm, r1.isle, 'field18').farm.plots).toHaveLength(18)
+    expect(r1.farm.plots.slice(12).every((p) => p === null)).toBe(true)
+    expect(build(r1.farm, r1.isle, 'field18').farm.plots).toHaveLength(36)
   })
 })
 

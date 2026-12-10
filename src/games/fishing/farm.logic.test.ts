@@ -58,13 +58,14 @@ describe('농장 행동 (플래그 켬)', () => {
     expect(err(logic.apply(s, { type: 'farmStart' } as never, ctx()))).toBe('already_started')
   })
 
-  it('시작 → 무 6칸(씨앗 무료) → 20분 뒤 거두기 → 창고 무 6 → 판매 baseGold 2,100, gold 없음', () => {
+  it('시작 → 이랑 0에 무 6칸(씨앗 무료) → 20분 뒤 거두기 → 창고 무 6 → 판매 baseGold 2,100, gold 없음', () => {
     const r0 = ok(logic.apply(withIsle(), { type: 'farmStart' } as never, ctx()))
     expect(r0.state.farm).toEqual(newFarm())
     expect(r0.gold).toBeUndefined()
     const r1 = ok(logic.apply(r0.state, { type: 'farmPlant', bed: 0, crop: 'radish' } as never, ctx()))
     expect(r1.gold).toBeUndefined()
-    expect(r1.state.farm!.plots.every((p) => p?.crop === 'radish' && p.readyAt === NOW + 20 * MIN)).toBe(true)
+    expect(r1.state.farm!.plots.slice(0, 6).every((p) => p?.crop === 'radish' && p.readyAt === NOW + 20 * MIN)).toBe(true)
+    expect(r1.state.farm!.plots.slice(6).every((p) => p === null)).toBe(true)
     expect(err(logic.apply(r1.state, { type: 'farmHarvest', bed: 0 } as never, ctx(NOW + 19 * MIN)))).toBe('nothing_ready')
     const r2 = ok(logic.apply(r1.state, { type: 'farmHarvest', bed: 0 } as never, ctx(NOW + 20 * MIN)))
     expect(r2.state.farm!.stock).toEqual({ radish: 6 })
@@ -103,7 +104,7 @@ describe('농장 행동 (플래그 켬)', () => {
     const planted = ok(logic.apply({ ...withIsle(), farm: newFarm() }, { type: 'farmPlant', bed: 0, crop: 'radish' } as never, ctx())).state
     const full: State = { ...planted, farm: { ...planted.farm!, stock: { radish: STOCK_CAP } } }
     expect(err(logic.apply(full, { type: 'farmHarvest', bed: 0 } as never, ctx(NOW + 20 * MIN)))).toBe('stock_full')
-    expect(full.farm!.plots.every((p) => p?.crop === 'radish')).toBe(true)
+    expect(full.farm!.plots.slice(0, 6).every((p) => p?.crop === 'radish')).toBe(true)
   })
 
   it('판매: 본 금액이 다르면 price_mismatch, 창고보다 많으면 bad_items, econRate는 ctx 값을 쓴다', () => {
@@ -155,11 +156,11 @@ describe('농장 시설 짓기 (v34, 플래그 켬)', () => {
     h.on = false
     expect(err(build(stoveReady(), 'stove', 18000))).toBe('feature_off')
   })
-  it('밭 12칸을 지으면 plots 12, 저장했다 읽어도 12', () => {
+  it('밭 확장 1(field12)을 지으면 plots 24, 저장했다 읽어도 24', () => {
     const s: State = { ...stoveReady(), farm: { ...newFarm(), harvestDays: 7 } }
     const r = ok(build(s, 'field12', 70000)).state
-    expect(r.farm!.plots).toHaveLength(12)
-    expect(logic.migrate(JSON.parse(JSON.stringify(r)), 34).farm!.plots).toHaveLength(12)
+    expect(r.farm!.plots).toHaveLength(24)
+    expect(logic.migrate(JSON.parse(JSON.stringify(r)), logic.version).farm!.plots).toHaveLength(24)
   })
   it('econInvest에 시설이 더해지고 기록 farm_built는 0이면 없다', () => {
     const s = stoveReady()
@@ -261,11 +262,23 @@ describe('농장 시설 짓기 seen 형식 (v34 후속)', () => {
 
 describe('농장 migrate (v33)', () => {
   it('migrate: v32 세이브 → farm null, 저장된 농장은 migrateFarm으로 읽는다', () => {
-    expect(logic.version).toBe(48)
+    expect(logic.version).toBe(49)
     expect(logic.init().farm).toBeNull()
     expect(logic.migrate({ ...logic.init(), farm: undefined }, 32).farm).toBeNull()
     const saved = { ...newFarm(), stock: { radish: 3 } }
     expect(logic.migrate({ ...logic.init(), farm: saved }, 33).farm).toEqual(saved)
+  })
+  it('migrate: v48 세이브의 밭(6·12·18칸)은 옛 칸을 그대로 두고 2배로 늘린다 (v49)', () => {
+    const planted = { crop: 'potato' as const, readyAt: 123 }
+    for (const [built, old] of [[[], 6], [['field12'], 12], [['field12', 'field18'], 18]] as const) {
+      const plots = Array.from({ length: old }, (_, i) => (i === old - 1 ? planted : null))
+      const v48 = { ...logic.init(), isle: newIsle('crescent'), farm: { ...newFarm(), built: [...built], plots } }
+      const m = logic.migrate(JSON.parse(JSON.stringify(v48)), 48).farm!
+      expect(m.plots).toHaveLength(old * 2)
+      expect(m.plots[old - 1]).toEqual(planted)
+      expect(m.plots.slice(old).every((p) => p === null)).toBe(true)
+      expect(m.built).toEqual(built)
+    }
   })
   it('migrate: v33 세이브(시설 짓기 전)는 그대로 읽는다 (v34)', () => {
     const v33 = { ...logic.init(), isle: newIsle('crescent'), farm: { ...newFarm(), stock: { radish: 3 }, harvestDays: 2 } }

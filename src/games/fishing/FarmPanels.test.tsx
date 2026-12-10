@@ -161,7 +161,7 @@ describe('FarmSitePanel', () => {
 
   test('앞 시설이 없으면 "{시설}을 먼저 지어야 합니다"', () => {
     site(farmWith({ built: ['field12'] }), 'pen')
-    expect(screen.getByRole('status')).toHaveTextContent('밭 18칸을 먼저 지어야 합니다')
+    expect(screen.getByRole('status')).toHaveTextContent('밭 36칸을 먼저 지어야 합니다')
     expect(screen.getByRole('button', { name: /^짓기/ })).toBeDisabled()
     cleanup()
     site(farmWith({ built: [] }), 'coop')

@@ -4435,7 +4435,8 @@ describe('내 섬 D단계: 바깥 꾸미기 (설계 2026-11-26-my-isle-d §4.5)'
 describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
   const AT_FARM_DOCK: At = { area: 'isle', pos: tileCenter(ISLE_FARM_DOCK.front.tx, ISLE_FARM_DOCK.front.ty), facing: ISLE_FARM_DOCK.front.facing }
   const bedFront = (i: number): At => ({ area: 'farm', pos: tileCenter(FARM_BEDS[i].tx + 2, FARM_BEDS[i].ty + 1), facing: 'up' })
-  const farmView = (farm: Partial<FarmState> = {}) => makeView({ gold: 5000, isle: newIsle('twin'), farm: { ...newFarm(), ...farm } })
+  // 새 농장 밭은 12칸(이랑 2줄): 앞 몇 칸만 적은 plots는 뒤를 빈 칸으로 채운다
+  const farmView = (farm: Partial<FarmState> = {}) => makeView({ gold: 5000, isle: newIsle('twin'), farm: { ...newFarm(), ...farm, ...(farm.plots ? { plots: [...farm.plots, ...Array(Math.max(0, 12 - farm.plots.length)).fill(null)] } : {}) } })
   async function interact() {
     press()
     release()
@@ -4475,7 +4476,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     expect(lastScene().map).toBe(FARM_MAP)
     expect(tileOf(lastScene().player.pos)).toEqual({ tx: FARM_ARRIVAL.tx, ty: FARM_ARRIVAL.ty })
     expect(screen.getByText('내 농장')).toBeInTheDocument()
-    expect(lastScene().farm?.soil).toEqual([FARM_BEDS[0]])
+    expect(lastScene().farm?.soil).toEqual(FARM_BEDS.slice(0, 2))
     await advance(50)
     expect(roomGate.joins.at(-1)!.area).toBe('farm-u1')
     // 농장 선착장 → 내 섬(농장행 배 옆)
@@ -4534,14 +4535,14 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('창고가 가득 찼습니다')
   })
 
-  test('아직 안 간 이랑(bed-1)은 밭 12칸 공사 예정지 창(수확한 날 조건)', async () => {
+  test('아직 안 간 이랑(bed-2)은 밭 24칸 공사 예정지 창(수확한 날 조건)', async () => {
     stubTouch()
-    await mount(farmView(), bedFront(1))
+    await mount(farmView(), bedFront(2))
     await advance(50)
     expect(actionButton()).toHaveTextContent('공사')
     await interact()
     const panel = screen.getByRole('region', { name: '공사 예정지' })
-    expect(screen.getByText('밭 12칸 공사 예정지')).toBeInTheDocument()
+    expect(screen.getByText('밭 24칸 공사 예정지')).toBeInTheDocument()
     expect(within(panel).getByRole('status')).toHaveTextContent('수확한 날이 7일 더 필요합니다')
     expect(within(panel).getByRole('button', { name: '짓기 (70,000 JWD)' })).toBeDisabled()
     expect(screen.queryByRole('region', { name: '이랑' })).not.toBeInTheDocument()
@@ -4549,7 +4550,7 @@ describe('내 농장 (개인 농장 설계 2026-12-04 §8)', () => {
 
   const siteFront = (id: keyof typeof FARM_SITES): At => {
     const r = FARM_SITES[id]
-    return { area: 'farm', pos: tileCenter(r.tx + (r.w > 2 ? 1 : 0), r.ty + r.h), facing: 'up' }
+    return { area: 'farm', pos: tileCenter(r.tx + Math.floor((r.w - 1) / 2), r.ty + r.h), facing: 'up' }
   }
 
   test('안 지은 시설 자리 → 공사 예정지 창, 짓기는 farmBuild(seen = 시설 JWD) 뒤 창을 닫는다', async () => {

@@ -20,25 +20,26 @@ describe('농장 그림', () => {
     expect(FARM_ART['farm-storage'].h).toBeGreaterThanOrEqual(32)
   })
 
-  test('farmScene: 새 농장은 이랑 1개만 흙, 나머지 이랑·시설 8곳은 표지판, 창고', () => {
+  test('farmScene: 새 농장은 이랑 2개만 흙, 나머지 이랑 4개·시설 8곳은 표지판, 창고', () => {
     const s = farmScene(newFarm(), 0)
-    expect(s.soil).toEqual([FARM_BEDS[0]])
+    expect(s.soil).toEqual(FARM_BEDS.slice(0, 2))
     expect(s.crops).toEqual([])
     const signs = s.props.filter((p) => p.sprite === 'farm-sign')
-    expect(signs).toHaveLength(2 + FARM_SITE_IDS.length)
+    expect(signs).toHaveLength(4 + FARM_SITE_IDS.length)
     expect(s.props).toContainEqual({ sprite: 'farm-storage', ...FARM_STORAGE })
   })
 
-  test('farmScene: 밭 18칸이면 이랑 3개 흙·표지판은 안 지은 시설만', () => {
-    const s = farmScene({ plots: Array(18).fill(null), built: ['field12', 'field18', 'stove'], animals: [] }, 0)
+  test('farmScene: 밭 36칸이면 이랑 6개 흙·표지판은 안 지은 시설만', () => {
+    const s = farmScene({ plots: Array(36).fill(null), built: ['field12', 'field18', 'stove'], animals: [] }, 0)
     expect(s.soil).toEqual(FARM_BEDS)
+    expect(FARM_BEDS).toHaveLength(6)
     expect(s.props.filter((p) => p.sprite === 'farm-sign')).toHaveLength(FARM_SITE_IDS.length - 1)
   })
 
   test('farmScene: 지은 설비의 상태 — 다 된 작업이 있으면 done, 도는 중이면 busy, 비면 없음', () => {
     const MIN = 60_000
     const s = farmScene({
-      plots: Array(6).fill(null), built: ['stove', 'oven', 'mill', 'dairy'], animals: [],
+      plots: Array(12).fill(null), built: ['stove', 'oven', 'mill', 'dairy'], animals: [],
       queues: {
         stove: [{ recipe: 'soup', startAt: 0, doneAt: 40 * MIN }, { recipe: 'pickle', startAt: 40 * MIN, doneAt: 65 * MIN }],
         oven: [{ recipe: 'bread', startAt: 10 * MIN, doneAt: 60 * MIN }],
@@ -61,14 +62,14 @@ describe('농장 그림', () => {
     }
   })
 
-  test('시설 8곳 그림은 자리보다 크되 처마가 옆 칸을 반 칸 넘게 덮지 않고, 우리는 앞 울타리 그림이 같은 크기, 가축 3종은 16×16', () => {
+  test('시설 8곳 그림은 자리보다 크되 처마가 양옆으로 ¾칸 넘게 나오지 않고(위로는 2.5칸까지 솟는다), 우리는 앞 울타리 그림이 같은 크기, 가축 3종은 16×16', () => {
     for (const id of FARM_SITE_IDS) {
       const a = FARM_ART[facilitySprite(id)]
       const r = FARM_SITES[id]
       expect(a.w, id).toBeGreaterThanOrEqual(r.w * 16)
-      expect(a.w, id).toBeLessThanOrEqual(r.w * 16 + 16)
+      expect(a.w, id).toBeLessThanOrEqual(r.w * 16 + 24)
       expect(a.h, id).toBeGreaterThanOrEqual(r.h * 16)
-      expect(a.h, id).toBeLessThanOrEqual(r.h * 16 + 24)
+      expect(a.h, id).toBeLessThanOrEqual(r.h * 16 + 40)
     }
     for (const id of ['coop', 'barn', 'pen'] as const) {
       const f = FARM_ART[`${facilitySprite(id)}-front`]
@@ -79,23 +80,23 @@ describe('농장 그림', () => {
 
   test('farmScene: 안 간 이랑·안 지은 자리는 말뚝 테두리, 지은 자리는 건물 그림(표지판·테두리 없음)', () => {
     const fresh = farmScene(newFarm(), 0)
-    expect(fresh.footprints).toEqual([FARM_BEDS[1], FARM_BEDS[2], ...FARM_SITE_IDS.map((id) => FARM_SITES[id])])
-    const s = farmScene({ plots: Array(12).fill(null), built: ['field12', 'stove', 'coop'], animals: [] }, 0)
+    expect(fresh.footprints).toEqual([...FARM_BEDS.slice(2), ...FARM_SITE_IDS.map((id) => FARM_SITES[id])])
+    const s = farmScene({ plots: Array(24).fill(null), built: ['field12', 'stove', 'coop'], animals: [] }, 0)
     expect(s.footprints).not.toContainEqual(FARM_SITES.coop)
-    expect(s.footprints).not.toContainEqual(FARM_BEDS[1])
-    expect(s.footprints).toContainEqual(FARM_BEDS[2])
+    expect(s.footprints).not.toContainEqual(FARM_BEDS[3])
+    expect(s.footprints).toContainEqual(FARM_BEDS[4])
     expect(s.props).toContainEqual({ sprite: facilitySprite('coop'), ...FARM_SITES.coop })
     // 우리 앞 울타리는 가축보다 뒤 기준선(z)으로 따로
     const front = s.props.find((p) => p.sprite === `${facilitySprite('coop')}-front`)
     expect(front?.z).toBeGreaterThan(0.01)
     expect(s.props).toContainEqual({ sprite: facilitySprite('stove'), ...FARM_SITES.stove })
     expect(s.props.some((p) => p.sprite === `${facilitySprite('stove')}-front`)).toBe(false)
-    expect(s.props.filter((p) => p.sprite === 'farm-sign')).toHaveLength(1 + FARM_SITE_IDS.length - 2)
+    expect(s.props.filter((p) => p.sprite === 'farm-sign')).toHaveLength(2 + FARM_SITE_IDS.length - 2)
   })
 
   test('farmScene: 지은 우리의 가축만, 움직이는 범위는 그 우리 안', () => {
     const hen = (id: number) => ({ id, kind: 'chicken' as const, fedAt: null, cycles: 0, ready: 0 })
-    const s = farmScene({ plots: Array(6).fill(null), built: ['stove', 'coop'], animals: [hen(1), hen(2), { ...hen(3), kind: 'cow' }] }, 0)
+    const s = farmScene({ plots: Array(12).fill(null), built: ['stove', 'coop'], animals: [hen(1), hen(2), { ...hen(3), kind: 'cow' }] }, 0)
     expect(s.animals.map((a) => a.id)).toEqual([1, 2])
     const r = FARM_SITES.coop
     for (const a of s.animals) {

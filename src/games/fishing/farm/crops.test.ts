@@ -15,17 +15,18 @@ const ok = <T extends object>(r: T | { error: string }): T => {
 const farm12 = (): FarmState => migrateFarm({ ...newFarm(), built: ['field12'] })!
 
 describe('plantBed', () => {
-  it('새 농장 무 6칸: 씨앗 6개를 써서 씨앗값 0, readyAt = now + 20분', () => {
+  it('새 농장 이랑 0에 무 6칸: 씨앗 12개 중 6개를 써서 씨앗값 0, readyAt = now + 20분', () => {
     const r = ok(plantBed(newFarm(), 0, 'radish', undefined, NOW))
     expect(r.seedCost).toBe(0)
-    expect(r.farm.seeds.radish ?? 0).toBe(0)
-    expect(r.farm.plots).toEqual(Array.from({ length: 6 }, () => ({ crop: 'radish', readyAt: NOW + 20 * MIN })))
+    expect(r.farm.seeds.radish ?? 0).toBe(6)
+    expect(r.farm.plots.slice(0, 6)).toEqual(Array.from({ length: 6 }, () => ({ crop: 'radish', readyAt: NOW + 20 * MIN })))
+    expect(r.farm.plots.slice(6).every((p) => p === null)).toBe(true)
   })
   it('씨앗이 없으면 모자란 만큼 씨앗값: 감자 6칸 2,400', () => {
     const r = ok(plantBed(newFarm(), 0, 'potato', undefined, NOW))
     expect(r.seedCost).toBe(2400)
     // 무 씨앗은 그대로
-    expect(r.farm.seeds.radish).toBe(6)
+    expect(r.farm.seeds.radish).toBe(12)
   })
   it('씨앗이 일부 있으면 먼저 쓰고 나머지만 산다', () => {
     const f = { ...newFarm(), seeds: { potato: 4 } }
@@ -35,24 +36,24 @@ describe('plantBed', () => {
   })
   it('칸을 고르면 그 칸만 심는다(이랑 안 번호)', () => {
     const r = ok(plantBed(newFarm(), 0, 'radish', [1, 3], NOW))
-    expect(r.farm.plots.map((p) => p?.crop ?? null)).toEqual([null, 'radish', null, 'radish', null, null])
-    expect(r.farm.seeds.radish).toBe(4)
+    expect(r.farm.plots.slice(0, 6).map((p) => p?.crop ?? null)).toEqual([null, 'radish', null, 'radish', null, null])
+    expect(r.farm.seeds.radish).toBe(10)
   })
   it('빈 칸만: 고르지 않으면 빈 칸만 심고, 고른 칸이 차 있으면 plot_busy, 빈 칸이 없으면 bed_full', () => {
     const half = ok(plantBed(newFarm(), 0, 'radish', [0, 1, 2], NOW)).farm
     const rest = ok(plantBed(half, 0, 'wheat', undefined, NOW))
-    expect(rest.farm.plots.map((p) => p?.crop)).toEqual(['radish', 'radish', 'radish', 'wheat', 'wheat', 'wheat'])
+    expect(rest.farm.plots.slice(0, 6).map((p) => p?.crop)).toEqual(['radish', 'radish', 'radish', 'wheat', 'wheat', 'wheat'])
     expect(err(plantBed(half, 0, 'wheat', [2], NOW))).toBe('plot_busy')
     expect(err(plantBed(rest.farm, 0, 'wheat', undefined, NOW))).toBe('bed_full')
   })
-  it('밭 칸 수보다 큰 작물은 crop_locked: 6칸 밭 딸기·당근, 12칸 밭 딸기', () => {
+  it('밭 칸 수보다 큰 작물은 crop_locked: 12칸 밭 딸기·당근, 24칸 밭 딸기', () => {
     expect(err(plantBed(newFarm(), 0, 'berry', undefined, NOW))).toBe('crop_locked')
     expect(err(plantBed(newFarm(), 0, 'carrot', undefined, NOW))).toBe('crop_locked')
     expect(err(plantBed(farm12(), 1, 'berry', undefined, NOW))).toBe('crop_locked')
-    expect(ok(plantBed(farm12(), 1, 'carrot', undefined, NOW)).farm.plots.slice(6).every((p) => p?.crop === 'carrot')).toBe(true)
+    expect(ok(plantBed(farm12(), 1, 'carrot', undefined, NOW)).farm.plots.slice(6, 12).every((p) => p?.crop === 'carrot')).toBe(true)
   })
   it('잘못된 이랑·칸·작물은 거절', () => {
-    expect(err(plantBed(newFarm(), 1, 'radish', undefined, NOW))).toBe('bad_bed')
+    expect(err(plantBed(newFarm(), 2, 'radish', undefined, NOW))).toBe('bad_bed')
     expect(err(plantBed(newFarm(), -1, 'radish', undefined, NOW))).toBe('bad_bed')
     expect(err(plantBed(newFarm(), 0.5, 'radish', undefined, NOW))).toBe('bad_bed')
     expect(err(plantBed(newFarm(), 0, 'zzz' as never, undefined, NOW))).toBe('bad_crop')
@@ -87,7 +88,7 @@ describe('harvestBed', () => {
     expect(r.got).toEqual({ radish: 2 })
     expect(r.farm.plots.filter((p) => p?.crop === 'wheat')).toHaveLength(4)
     expect(err(harvestBed(planted(), 0, NOW + 19 * MIN))).toBe('nothing_ready')
-    expect(err(harvestBed(planted(), 1, NOW + 20 * MIN))).toBe('bad_bed')
+    expect(err(harvestBed(planted(), 2, NOW + 20 * MIN))).toBe('bad_bed')
   })
   it('stock full keeps item in place: 창고가 999면 칸은 그대로, 하나도 못 거두면 stock_full', () => {
     const f = { ...planted(), stock: { radish: STOCK_CAP } }
@@ -105,14 +106,14 @@ describe('buySeeds', () => {
     const r = ok(buySeeds(newFarm(), 'potato', 5))
     expect(r.cost).toBe(2000)
     expect(r.farm.seeds.potato).toBe(5)
-    expect(ok(buySeeds(newFarm(), 'radish', 1)).farm.seeds.radish).toBe(7)
+    expect(ok(buySeeds(newFarm(), 'radish', 1)).farm.seeds.radish).toBe(13)
   })
   it('잠긴 작물·잘못된 수·999 넘김은 거절', () => {
     expect(err(buySeeds(newFarm(), 'tomato', 1))).toBe('crop_locked')
     expect(err(buySeeds(newFarm(), 'zzz' as never, 1))).toBe('bad_crop')
     for (const n of [0, -1, 1.5, '3']) expect(err(buySeeds(newFarm(), 'radish', n as never))).toBe('bad_count')
-    expect(err(buySeeds(newFarm(), 'radish', STOCK_CAP - 5))).toBe('seed_full')
-    expect(ok(buySeeds(newFarm(), 'radish', STOCK_CAP - 6)).farm.seeds.radish).toBe(STOCK_CAP)
+    expect(err(buySeeds(newFarm(), 'radish', STOCK_CAP - 11))).toBe('seed_full')
+    expect(ok(buySeeds(newFarm(), 'radish', STOCK_CAP - 12)).farm.seeds.radish).toBe(STOCK_CAP)
   })
 })
 

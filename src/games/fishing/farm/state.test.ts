@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { BED_SIZE, START_SEEDS } from './data.ts'
+import { FIELD_PLOTS, START_SEEDS } from './data.ts'
 import { cropMargin, itemMargin, migrateFarm, newFarm } from './state.ts'
 
 describe('newFarm', () => {
-  it('밭 6칸 빈 칸, 씨앗 무 6', () => {
+  it('밭 12칸(이랑 2줄) 빈 칸, 씨앗 무 12', () => {
     const f = newFarm()
-    expect(f.plots).toHaveLength(BED_SIZE)
+    expect(f.plots).toHaveLength(12)
     expect(f.plots.every((p) => p === null)).toBe(true)
     expect(f.seeds).toEqual(START_SEEDS)
-    expect(f.seeds.radish).toBe(6)
+    expect(f.seeds.radish).toBe(12)
     expect(f.margin).toEqual({ day: '', used: 0 })
   })
 })
@@ -36,7 +36,7 @@ describe('migrateFarm', () => {
     f.queues = { stove: [{ recipe: 'soup', startAt: 1, doneAt: 2 }] }
     expect(migrateFarm(JSON.parse(JSON.stringify(f)))).toEqual(f)
     const m = migrateFarm({ ...f, plots: [{ crop: 'zzz', readyAt: 1 }], stock: { potato: 2, zzz: 9 }, built: ['stove', 'nope'] })!
-    expect(m.plots).toHaveLength(BED_SIZE)
+    expect(m.plots).toHaveLength(FIELD_PLOTS[0])
     expect(m.plots[0]).toBeNull()
     expect(m.stock).toEqual({ potato: 2 })
     expect(m.built).toEqual(['stove'])
@@ -48,22 +48,31 @@ describe('migrateFarm', () => {
 
 describe('migrateFarm 밭 크기', () => {
   it.each([
-    [12, ['field12']],
-    [18, ['field12', 'field18']],
+    [24, ['field12']],
+    [36, ['field12', 'field18']],
   ] as const)('%i칸 밭은 그대로 왕복한다', (n, built) => {
     const f = newFarm()
     f.built = [...built]
     f.plots = Array.from({ length: n }, () => null)
-    f.plots[n === 18 ? 16 : 11] = { crop: 'berry', readyAt: 9 }
+    f.plots[n - 2] = { crop: 'berry', readyAt: 9 }
     const m = migrateFarm(JSON.parse(JSON.stringify(f)))!
     expect(m.plots).toHaveLength(n)
     expect(m).toEqual(f)
   })
   it('짧으면 null로 채우고 길면 허용 길이로 자른다', () => {
     const short = migrateFarm({ built: ['field12'], plots: [] })!
-    expect(short.plots).toHaveLength(12)
-    const long = migrateFarm({ plots: Array.from({ length: 18 }, () => ({ crop: 'radish', readyAt: 1 })) })!
-    expect(long.plots).toHaveLength(6)
+    expect(short.plots).toHaveLength(24)
+    const long = migrateFarm({ plots: Array.from({ length: 36 }, () => ({ crop: 'radish', readyAt: 1 })) })!
+    expect(long.plots).toHaveLength(12)
+  })
+  it('v48 밭(6·12·18칸)은 옛 칸을 앞에 그대로 두고 2배(12·24·36칸)로 늘린다', () => {
+    for (const [built, old] of [[[], 6], [['field12'], 12], [['field12', 'field18'], 18]] as const) {
+      const plots = Array.from({ length: old }, (_, i) => (i === old - 1 ? { crop: 'radish', readyAt: 7 } : null))
+      const m = migrateFarm({ built, plots })!
+      expect(m.plots).toHaveLength(old * 2)
+      expect(m.plots[old - 1]).toEqual({ crop: 'radish', readyAt: 7 })
+      expect(m.plots.slice(old).every((p) => p === null)).toBe(true)
+    }
   })
 })
 

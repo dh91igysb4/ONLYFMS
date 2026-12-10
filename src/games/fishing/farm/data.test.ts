@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ANIMALS, BED_SIZE, CROPS, FACILITIES, GOODS, MACHINES, QUEUE_SLOTS, RECIPES,
+  ANIMALS, BED_SIZE, BEDS_PER_STEP, CROPS, FIELD_PLOTS, FACILITIES, GOODS, MACHINES, QUEUE_SLOTS, RECIPES,
   START_SEEDS, STOCK_CAP, itemLabel, itemSale,
   type CropId, type FacilityId, type GoodsId, type ItemId, type RecipeId,
 } from './data.ts'
 
 describe('작물 표 (§4.2)', () => {
   it('행마다 값이 같다', () => {
-    const rows: [CropId, string, number, number, number, 6 | 12 | 18][] = [
-      ['radish', '무', 20, 150, 350, 6],
-      ['wheat', '밀', 120, 210, 560, 6],
-      ['potato', '감자', 240, 400, 1280, 6],
-      ['pumpkin', '호박', 1200, 800, 2400, 6],
-      ['carrot', '당근', 360, 440, 1390, 12],
-      ['onion', '양파', 480, 550, 1440, 12],
-      ['tomato', '토마토', 600, 650, 1600, 12],
-      ['berry', '딸기', 960, 750, 2120, 18],
+    const rows: [CropId, string, number, number, number, 12 | 24 | 36][] = [
+      ['radish', '무', 20, 150, 350, 12],
+      ['wheat', '밀', 120, 210, 560, 12],
+      ['potato', '감자', 240, 400, 1280, 12],
+      ['pumpkin', '호박', 1200, 800, 2400, 12],
+      ['carrot', '당근', 360, 440, 1390, 24],
+      ['onion', '양파', 480, 550, 1440, 24],
+      ['tomato', '토마토', 600, 650, 1600, 24],
+      ['berry', '딸기', 960, 750, 2120, 36],
     ]
     expect(Object.keys(CROPS)).toHaveLength(rows.length)
     for (const [id, label, minutes, seed, sale, plots] of rows) {
@@ -112,6 +112,8 @@ describe('품목 도우미와 상수', () => {
     expect(QUEUE_SLOTS).toBe(2)
     expect(STOCK_CAP).toBe(999)
     expect(BED_SIZE).toBe(6)
-    expect(START_SEEDS).toEqual({ radish: 6 })
+    expect(START_SEEDS).toEqual({ radish: 12 })
+    expect(BEDS_PER_STEP).toBe(2)
+    expect(FIELD_PLOTS).toEqual([12, 24, 36])
   })
 })
