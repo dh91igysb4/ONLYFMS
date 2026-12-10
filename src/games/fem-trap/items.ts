@@ -82,7 +82,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   tire: { name: '도는 판자', rots: 2, weight: 4, trap: false, cells: [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]] },
   gear: { name: '톱니 발판', rots: 2, weight: 4, trap: false, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
   plant: { name: '깜짝 꽃', rots: 4, weight: 4, trap: true, cells: [[0, 0]] },
-  boxer: { name: '펀치 상자', rots: 4, weight: 4, trap: false, cells: [[0, 0]] },
+  boxer: { name: '펀치 상자', rots: 4, weight: 4, trap: true, cells: [[0, 0]] },
   hive: { name: '벌집', rots: 1, weight: 3, trap: true, cells: [[0, 0]] },
   pump: { name: '물 펌프', rots: 4, weight: 4, trap: false, cells: [[0, 0]] },
   cloud: { name: '구름 발판', rots: 4, weight: 4, trap: false, cells: [[0, 0], [1, 0]] },

@@ -12,7 +12,7 @@ import { keyAction } from './Game.tsx'
 import { getMap } from './maps.ts'
 import { CORPSE_HOW, H, HC, spawn, type How } from './physics.ts'
 
-const ALL_HOW: How[] = ['goal', 'time', 'quit', 'water', 'fall', 'spike', 'saw', 'bullet', 'ball', 'flip', 'flame', 'spin', 'hole', 'door', 'trig', 'wreck', 'arrow', 'stone', 'prop', 'bite', 'bee', 'crush', 'icicle', 'cart']
+const ALL_HOW: How[] = ['goal', 'time', 'quit', 'water', 'fall', 'spike', 'saw', 'bullet', 'ball', 'flip', 'flame', 'spin', 'hole', 'door', 'trig', 'wreck', 'arrow', 'stone', 'prop', 'bite', 'bee', 'crush', 'icicle', 'cart', 'punch']
 
 describe('캐릭터 2배 해상도', () => {
   const src = playerSprites(DEFAULT_OUTFIT, 'none')['player-idle-side'] as Px

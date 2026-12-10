@@ -10,7 +10,8 @@ import {
   moverAt, type Mover,
   bulletsAt, cannonDir, flameDir, flameOn, launchDir, launcherLoaded, flipSide, portalOpen, sawPos, sawRail, spinPos, trigUp, wreckPos, type Body, type World,
   ARROW_EVERY, ARROW_FIRST, BEE_WAIT, BOX_DELAY, BOX_SHOW, PLANT_DELAY, PLANT_HIT, PUMP_ON, PUMP_PERIOD, TIRE_PERIOD,
-  cartX, icicleAt, icicleShake, moverLive, pickThere, pumpOn, stoneWarn, tirePhase,
+  cartX, icicleAt, icicleShake, moverLive, pickThere, hiveFull, pumpOn, pumpWarn, gliderWarn, stoneWarn, tirePhase,
+  FIRE_WARN, GLIDER_EVERY, GLIDER_FIRST, STONE_EVERY, STONE_FIRST, boxerFires,
 } from './physics.ts'
 import { ART13, RAIL, STREAM } from './itemArt13.ts'
 import { ART, NOPLACE, THEMES, flipX, flipY, paintMap, rotN, type Px } from './art.ts'
@@ -642,9 +643,16 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       blit(g, facing('crossbow', ART13.crossbow, rot), px - ex * kick, py - ey * kick)
       break
     }
-    case 'sling': blit(g, facing(stoneWarn(t) ? 'slingPull' : 'sling', stoneWarn(t) ? ART13.slingPull : ART13.sling, rot), px + (stoneWarn(t) && (t >> 1) % 2 === 0 ? 1 : 0), py); break
+    case 'sling': {
+      const warn = !o.icon && stoneWarn(t)
+      blit(g, facing(warn ? 'slingPull' : 'sling', warn ? ART13.slingPull : ART13.sling, rot), px + (warn && (t >> 1) % 2 === 0 ? 1 : 0), py)
+      if (warn) drawAlert(g, px + U / 2, py, t, warnLeft(t, STONE_FIRST, STONE_EVERY))
+      break
+    }
     case 'glider': {
-      blit(g, rot % 2 === 1 ? vary('glider:f', () => flipX(ART13.gliderTube)) : ART13.gliderTube, px, py)
+      const warn = !o.icon && gliderWarn(t)
+      blit(g, rot % 2 === 1 ? vary('glider:f', () => flipX(ART13.gliderTube)) : ART13.gliderTube, px + (warn && (t >> 1) % 2 === 0 ? 1 : 0), py)
+      if (warn) drawAlert(g, px + U / 2, py, t, warnLeft(t, GLIDER_FIRST, GLIDER_EVERY))
       const m = o.world?.movers.find((q) => q.id === id && q.kind === 'glider')
       if (m && !o.icon && moverLive(m, t)) {
         const [lx, ty] = moverAt(m, t)
@@ -698,6 +706,8 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       const k = at === undefined || o.icon ? -1 : (body?.t ?? 0) - at
       if (k >= PLANT_DELAY && k < PLANT_DELAY + PLANT_HIT) reach(g, 'plantBite', ART13.plantBite, rot, px, py)
       else blit(g, turned(k >= 0 && k < PLANT_DELAY ? 'plantOpen' : 'plant', k >= 0 && k < PLANT_DELAY ? ART13.plantOpen : ART13.plant, rot), px + (k >= 0 && k < PLANT_DELAY && (k >> 1) % 2 === 0 ? 1 : 0), py)
+      // v14: 깜짝 놀란 동안 느낌표
+      if (k >= 0 && k < PLANT_DELAY) drawAlert(g, px + U / 2, py, t, PLANT_DELAY - k)
       if (o.hint) {
         const [ex, ey] = cannonDir(rot)
         g.fillStyle = 'rgba(255,243,196,0.18)'
@@ -706,16 +716,28 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       break
     }
     case 'boxer': {
-      const at = body?.trig[id]
-      const k = at === undefined || o.icon ? -1 : (body?.t ?? 0) - at
-      if (k >= BOX_DELAY && k < BOX_DELAY + BOX_SHOW) {
-        const r = rot % 4
-        const [ex, ey] = cannonDir(r)
-        reach(g, 'punch', ART13.punch, r, px + ex * (U - 4), py + ey * (U - 4))
-      }
+      // v14: 주먹은 함께 쓰는 발판 기록으로 나간다(누가 발판을 건드렸든)
+      const ct = body ? body.t + Math.max(0, t - body.wt) : t
+      const fires = o.icon ? [] : boxerFires(body, id)
+      let k = -1
+      for (const f of fires) if (f <= ct) k = ct - f
+      const r = rot % 4
+      const [ex, ey] = cannonDir(r)
+      if (k >= 0 && k < BOX_SHOW) reach(g, 'punch', ART13.punch, r, px + ex * (U - 4), py + ey * (U - 4))
       blit(g, turned('boxer', ART13.boxer, rot), px, py)
+      // 발판: 주먹 쪽에 수직인 두 면(눌린 동안은 낮아진다)
+      const pressed = fires.some((f) => ct >= f - BOX_DELAY && ct < f + 6)
+      const th = pressed ? 1 : 3
+      for (const side of [-1, 1]) {
+        const vert = r % 2 === 0
+        const x = vert ? px + 4 : side < 0 ? px - th : px + U
+        const y = vert ? (side < 0 ? py - th : py + U) : py + 4
+        g.fillStyle = '#2a2135'
+        g.fillRect(x - (vert ? 1 : 0), y - (vert ? 0 : 1), vert ? U - 6 : th, vert ? th : U - 6)
+        g.fillStyle = pressed ? '#c84a3c' : '#ffd36a'
+        g.fillRect(x, y + (vert && side < 0 ? 1 : 0), vert ? U - 8 : th - (side < 0 ? 1 : 0), vert ? th - 1 : U - 8)
+      }
       if (o.hint) {
-        const [ex, ey] = cannonDir(rot)
         g.fillStyle = 'rgba(255,243,196,0.18)'
         g.fillRect(ex > 0 ? px + U : ex < 0 ? px - 2 * U : px, ey > 0 ? py + U : ey < 0 ? py - 2 * U : py, ex !== 0 ? 2 * U : U, ey !== 0 ? 2 * U : U)
       }
@@ -723,8 +745,9 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
     }
     case 'hive': {
       blit(g, ART13.hive, px, py)
-      // 아직 아무도 건드리지 않았으면 벌 둘이 둘레를 맴돈다
-      if (!body?.bees.some((e) => e.id === id)) {
+      // 아직 아무도 건드리지 않았으면 벌 둘이 둘레를 맴돈다(v14: 누가 건드려 벌이 나갔으면 그 라운드 동안 빈 벌집)
+      const ct = body ? body.t + Math.max(0, t - body.wt) : t
+      if (hiveFull(body, id, ct)) {
         for (let k = 0; k < 2; k++) {
           const a = t / 9 + k * Math.PI
           blit(g, ART13.bee[(t >> 1) % 2], px + 8 + Math.round(Math.cos(a) * 13), py + 6 + Math.round(Math.sin(a) * 7))
@@ -733,7 +756,17 @@ export function drawItem(g: CanvasRenderingContext2D, item: ItemId, x: number, y
       break
     }
     case 'pump': {
-      blit(g, facing('pump', ART13.pump, rot), px, py)
+      const warn = !o.icon && pumpWarn(t)
+      blit(g, facing('pump', ART13.pump, rot), px + (warn && (t >> 1) % 2 === 0 ? 1 : 0), py)
+      if (warn) {
+        // 물이 나오기 전: 주둥이에서 물방울이 맺힌다
+        const [wx, wy] = cannonDir(rot)
+        const left = warnLeft(t, PUMP_ON, PUMP_PERIOD)
+        const n = 1 + Math.floor(((FIRE_WARN - left) * 3) / FIRE_WARN)
+        g.fillStyle = STREAM.a
+        for (let i = 0; i < n; i++) g.fillRect(px + U / 2 - 1 + wx * (U / 2 + 2 + i * 3), py + U / 2 - 1 + wy * (U / 2 + 2 + i * 3), 2, 2)
+        drawAlert(g, px + U / 2, py, t, left)
+      }
       const q = o.world?.pumps.find((s2) => s2.id === id)
       const len = o.icon ? 2 : q ? q.len : 0
       const on = o.icon || pumpOn(t)
@@ -852,6 +885,30 @@ export function drawPlaced(g: CanvasRenderingContext2D, placed: readonly Placed[
     const wait = body!.t < e.t + BEE_WAIT
     blit(g, ART13.bee[(t >> 1) % 2], e.x / 256 - 4 + (wait ? Math.round(Math.sin(t / 3) * 3) : 0), e.y / 256 - 3)
   }
+}
+
+/** 쏘기까지 남은 걸음(예고 중일 때, first부터 every마다 쏜다) */
+function warnLeft(t: number, first: number, every: number): number {
+  return t < first ? first - t : every - (((t - first) % every) + every) % every
+}
+
+/**
+ * 발사 예고(v14): 사물 위에 느낌표 말풍선. cx = 가운데 x, top = 사물 윗변. 쏘기 직전 3분의 1은 깜빡인다.
+ * 판정과 무관한 그림이라 시험은 FIRE_WARN 시간만 본다
+ */
+function drawAlert(g: CanvasRenderingContext2D, cx: number, top: number, t: number, left: number) {
+  if (left * 3 < FIRE_WARN && (t >> 1) % 2 === 1) return
+  const x = Math.round(cx) - 4
+  const y = top - 15 - ((t >> 3) % 2)
+  g.fillStyle = '#2a2135'
+  g.fillRect(x, y, 9, 12)
+  g.fillRect(x + 3, y + 12, 3, 2)
+  g.fillStyle = left * 3 < FIRE_WARN ? '#ffd36a' : '#fff3d0'
+  g.fillRect(x + 1, y + 1, 7, 10)
+  g.fillRect(x + 4, y + 11, 1, 2)
+  g.fillStyle = '#e0584a'
+  g.fillRect(x + 3, y + 2, 3, 5)
+  g.fillRect(x + 3, y + 8, 3, 2)
 }
 
 /** 맵 장치(v13): 낮은 중력 구역·고드름·철길과 광차 */

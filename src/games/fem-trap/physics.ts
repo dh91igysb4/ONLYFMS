@@ -82,8 +82,16 @@ export const SPIN_R = 2 * C
 const SPIN_BLADE = 10 * SUB
 /** 소용돌이: 4칸 안을 끌어당기고(가운데 1칸 남짓 안에서는 중력보다 세다) 가운데 10u에 닿으면 탈락 */
 export const HOLE_R = 4 * C
-const HOLE_PULL = 170
+export const HOLE_PULL = 170
 const HOLE_CORE = 10 * SUB
+/**
+ * 소용돌이가 거리 d(sub)에서 끌어당기는 힘(걸음마다 속도에 더한다). 가운데 HOLE_PULL, HOLE_R에서 0.
+ * v14: 1 − (d/R)²(가운데 근처는 거의 그대로, 멀어질수록 천천히 줄다가 끝에서 0). v13까지는 1 − d/R(곧게 줄었다)
+ */
+export function holePull(d: number): number {
+  if (d >= HOLE_R) return 0
+  return tdiv(HOLE_PULL * (HOLE_R * HOLE_R - d * d), HOLE_R * HOLE_R)
+}
 /** 선풍기: 최대 6칸 바람 */
 export const FAN_LEN = 6
 /** 바람 세기: v4까지(100, 1100, 200, 1200, 80)의 2배(v5). 미는 힘과 최고 속도 모두 */
@@ -98,8 +106,8 @@ export const DOOR_SHUT = 100
 /** 캐논: 들어가 0.5초 뒤 대각선으로 */
 export const LAUNCH_HOLD = 30
 /** 캐논이 날려 보내는 속도: v5(1725, 3750)와 같은 높이·같은 각도가 되게 중력 0.6배에 맞췄다(v6) */
-export const LAUNCH_VX = 1332
-export const LAUNCH_VY = 2895
+export const LAUNCH_VX = 2253
+export const LAUNCH_VY = 2253
 const LAUNCH_LOCK = 24
 /** 순간이동 문: 4초 주기에서 3초 열림(닫히면 그냥 지나간다) */
 export const PORTAL_PERIOD = 240
@@ -137,13 +145,21 @@ export const TIRE_PERIOD = 120
 /** 톱니 발판(v13): 윗면은 도는 쪽으로 밀고, 옆면에 매달리면 올리거나 내린다 */
 const GEAR_PUSH = 300
 const GEAR_CLIMB = 520
-/** 깜짝 꽃(v13): 앞 2칸에 들어오면 0.25초 뒤 0.2초 동안 앞 1.5칸을 친다. 1.5초에 한 번 */
+/**
+ * 깜짝 꽃(v14, 원작식): 둘레 PLANT_NEAR칸 안에 오면(앞뒤 가리지 않는다) 깜짝 놀랐다가 0.5초 뒤 0.2초 동안 앞 PLANT_REACH칸을 후려친다.
+ * 놀란 때부터 2초 동안은 다시 놀라지 않는다(치고 난 뒤 비는 틈). 사람마다 따로 켜진다
+ */
+export const PLANT_NEAR = 2
 export const PLANT_REACH = 2
-export const PLANT_DELAY = 15
+export const PLANT_DELAY = 30
 export const PLANT_HIT = 12
-export const PLANT_CD = 90
-/** 펀치 상자(v13): 앞 2칸에 들어오면 0.05초 뒤 주먹이 튀어나와 세게 밀쳐 낸다(죽이지는 않는다). 1초에 한 번 */
-export const BOX_DELAY = 3
+export const PLANT_CD = 120
+/**
+ * 펀치 상자(v14, 원작식): 주먹 쪽을 뺀 양옆 두 면(주먹이 가로면 윗면·밑면, 세로면 왼쪽·오른쪽)이 발판이다. 누가 발판을 건드리면
+ * BOX_DELAY 뒤 주먹이 나가 BOX_HIT 동안 앞 BOX_REACH칸을 친다(맞으면 탈락, 시체는 날아간다). 발판 기록은 무너지는 발판처럼 함께 쓴다(Body.hitAt)
+ */
+export const BOX_DELAY = 8
+export const BOX_HIT = 6
 export const BOX_REACH = 2
 export const BOX_SHOW = 40
 export const BOX_CD = 60
@@ -153,6 +169,13 @@ export const FLING_Y = 1500
 /** 벌집(v13): 건드린 사람을 벌이 쫓는다(걷기보다 느리고 벽을 지나간다) */
 export const BEE_V = 560
 export const BEE_R = 6 * SUB
+/** 벌집(v14): 벌 여섯 마리가 둘레 여섯 자리에서 조금씩 엇갈려 나오고 빠르기도 조금씩 다르다(한 덩어리로 겹치지 않게). 한 번 나오면 그 라운드 동안 빈 벌집 */
+export const BEE_COUNT = 6
+const BEE_FROM: readonly [number, number, number, number][] = [
+  // [시작 x, 시작 y(sub, 벌집 가운데 기준), 늦게 출발(걸음), 빠르기(%)]
+  [-10 * SUB, -6 * SUB, 0, 100], [10 * SUB, -6 * SUB, 4, 94], [0, -12 * SUB, 8, 106],
+  [-12 * SUB, 6 * SUB, 12, 90], [12 * SUB, 6 * SUB, 16, 98], [0, 12 * SUB, 20, 86],
+]
 /** 물 펌프(v13): 4초 주기에서 1~3초에 물, 최대 4칸. 물줄기 안에서는 뛰지도 벽 점프도 못 한다 */
 export const PUMP_PERIOD = 240
 export const PUMP_ON = 60
@@ -558,7 +581,7 @@ function simBullet(w: World, c: Cannon) {
       const oy = o.y * C + C / 2 - y
       const d = isqrt(ox * ox + oy * oy)
       if (d >= HOLE_R || d === 0) continue
-      const a = tdiv(HOLE_PULL * (HOLE_R - d), HOLE_R)
+      const a = holePull(d)
       vx += tdiv(a * ox, d)
       vy += tdiv(a * oy, d)
     }
@@ -622,7 +645,7 @@ export type How =
   | 'goal' | 'time' | 'quit' | 'water' | 'fall'
   | 'spike' | 'saw' | 'bullet' | 'ball' | 'flip' | 'flame' | 'spin' | 'hole' | 'door' | 'trig' | 'wreck'
   /** v13: 화살·돌·프로펠러·꽃·벌·끼임(도는 판자)·고드름·광차 */
-  | 'arrow' | 'stone' | 'prop' | 'bite' | 'bee' | 'crush' | 'icicle' | 'cart'
+  | 'arrow' | 'stone' | 'prop' | 'bite' | 'bee' | 'crush' | 'icicle' | 'cart' | 'punch'
 export type EndKind = 'goal' | 'dead' | 'time'
 /** 효과용 사건(판정과 무관): 화면이 몸에 ev 배열을 달아 두면 step이 채운다 */
 export type Fx =
@@ -679,7 +702,7 @@ export type Body = {
   /** 주운 것(사물 id, 주운 차례) */
   got: number[]
   /** 쫓아오는 벌(벌집 id, sub 자리) */
-  bees: { id: number; x: number; y: number; t: number }[]
+  bees: { id: number; x: number; y: number; t: number; v: number }[]
   /** 지난 걸음에 물줄기 안이었다(뛰지 못한다) */
   wet: boolean
   /** 그리기용: 바라보는 쪽 */
@@ -934,7 +957,7 @@ export function addTouch(w: World, b: Body, id: number, at: number): number {
 }
 
 /** 시체가 남는 죽음(v13): 함정에 맞은 것. 물·떨어짐·소용돌이·불·끼임·기권은 남지 않는다. 시체는 밀리고, 골에 밀려 들어가면 사후 골인 */
-export const CORPSE_HOW: ReadonlySet<How> = new Set<How>(['spike', 'saw', 'bullet', 'arrow', 'stone', 'ball', 'flip', 'spin', 'wreck', 'trig', 'prop', 'bite', 'bee', 'icicle', 'cart'])
+export const CORPSE_HOW: ReadonlySet<How> = new Set<How>(['spike', 'saw', 'bullet', 'arrow', 'stone', 'ball', 'flip', 'spin', 'wreck', 'trig', 'prop', 'bite', 'bee', 'icicle', 'cart', 'punch'])
 
 function die(b: Body, how: How, by: number | null) {
   b.end = { kind: 'dead', t: b.t, by, how }
@@ -1260,6 +1283,14 @@ export function pickThere(b: Body | null, id: number, t: number): boolean {
   return !(arr && arr.length > 0 && arr[0] <= t)
 }
 
+/** 걸음 t에 그 벌집에 아직 벌이 있는가(v14, 내 몸 기준: 나도, 아무도 그 전에 건드리지 않았다) */
+export function hiveFull(b: Body | null, id: number, t: number): boolean {
+  if (!b) return true
+  if (b.bees.some((e) => e.id === id)) return false
+  const arr = b.hitAt[id]
+  return !(arr && arr.length > 0 && arr[0] <= t)
+}
+
 /** 사물 앞쪽 len(sub) 사각형: 깜짝 꽃·펀치 상자가 치는 곳 */
 export function frontRect(q: { x: number; y: number; dir: number }, len: number): [number, number, number, number] {
   const [dx, dy] = cannonDir(q.dir)
@@ -1284,17 +1315,39 @@ function fling(b: Body, d: number[]) {
   else { b.lock = WALL_LOCK * 2; b.boost = true; b.coyote = 0 }
 }
 
-/** 깜짝 꽃(산 몸은 탈락: true, 시체는 날아간다)·펀치 상자(밀쳐 낸다). 사람마다 따로 켜진다(v13) */
+/** 펀치 상자 발판(v14): 주먹 쪽에 수직인 두 면에 붙은 얇은 띠 */
+export function boxerPads(q: { x: number; y: number; dir: number }): [number, number, number, number][] {
+  const x0 = q.x * C
+  const y0 = q.y * C
+  const e = 2 * SUB
+  return q.dir % 2 === 0
+    ? [[x0, y0 - e, x0 + C, y0], [x0, y0 + C, x0 + C, y0 + C + e]]
+    : [[x0 - e, y0, x0, y0 + C], [x0 + C, y0, x0 + C + e, y0 + C]]
+}
+
+/** 펀치 상자 주먹이 나가는 걸음들(v14): 함께 쓰는 발판 기록에서, 한 번 나가면 BOX_CD 동안은 다시 나가지 않는다 */
+export function boxerFires(b: Body | null, id: number): number[] {
+  const arr = b?.hitAt[id]
+  if (!arr) return []
+  const out: number[] = []
+  let last = -Infinity
+  for (const at of arr) if (at >= last + BOX_CD) { out.push(at + BOX_DELAY); last = at }
+  return out
+}
+
+/** 깜짝 꽃(산 몸은 탈락: true, 시체는 날아간다)·펀치 상자(v14: 발판을 누가 건드리면 앞을 친다) */
 function strike(w: World, b: Body): boolean {
   const rt = b.t
   const dead = !!b.end
   for (const q of w.plants) {
-    const z = frontRect(q, PLANT_REACH * C)
+    const x0 = q.x * C
+    const y0 = q.y * C
+    const n = PLANT_NEAR * C
     const at = b.trig[q.id]
-    if (boxHitsRect(b, z[0], z[1], z[2], z[3]) && (at === undefined || rt >= at + PLANT_CD)) { b.trig[q.id] = rt; fx(b, { k: 'punch', id: q.id, x: q.x, y: q.y }) }
+    if (!dead && boxHitsRect(b, x0 - n, y0 - n, x0 + C + n, y0 + C + n) && (at === undefined || rt >= at + PLANT_CD)) { b.trig[q.id] = rt; fx(b, { k: 'punch', id: q.id, x: q.x, y: q.y }) }
     const a = b.trig[q.id]
     if (a !== undefined && rt >= a + PLANT_DELAY && rt < a + PLANT_DELAY + PLANT_HIT) {
-      const h = frontRect(q, C + C / 2)
+      const h = frontRect(q, PLANT_REACH * C)
       if (boxHitsRect(b, h[0], h[1], h[2], h[3])) {
         if (!dead) { die(b, 'bite', q.by); return true }
         fling(b, cannonDir(q.dir))
@@ -1302,26 +1355,43 @@ function strike(w: World, b: Body): boolean {
     }
   }
   for (const q of w.boxers) {
+    // 발판을 건드렸다: 주먹이 다시 나갈 수 있을 때만 기록한다(올라선 채로면 BOX_CD마다 다시)
+    if (!dead && !b.inside && boxerPads(q).some((r) => boxHitsRect(b, r[0], r[1], r[2], r[3]))) {
+      const arr = b.hitAt[q.id]
+      const last = arr && arr.length > 0 ? arr[arr.length - 1] : -Infinity
+      if (rt >= last + BOX_CD) {
+        insertTick(b, q.id, rt)
+        b.mine.push(q.id, rt)
+        fx(b, { k: 'punch', id: q.id, x: q.x, y: q.y })
+      }
+    }
     const z = frontRect(q, BOX_REACH * C)
-    const at = b.trig[q.id]
-    if (boxHitsRect(b, z[0], z[1], z[2], z[3]) && (at === undefined || rt >= at + BOX_CD)) { b.trig[q.id] = rt; fx(b, { k: 'punch', id: q.id, x: q.x, y: q.y }) }
-    // 주먹은 한 번 튀어나온다: 그 걸음에 앞 2칸에 있으면 날아간다
-    if (b.trig[q.id] === rt - BOX_DELAY && boxHitsRect(b, z[0], z[1], z[2], z[3])) fling(b, cannonDir(q.dir))
+    for (const f of boxerFires(b, q.id)) {
+      if (rt < f || rt >= f + BOX_HIT || !boxHitsRect(b, z[0], z[1], z[2], z[3])) continue
+      if (!dead) { die(b, 'punch', q.by); fling(b, cannonDir(q.dir)); return true }
+      if (rt === f) fling(b, cannonDir(q.dir))
+    }
   }
   return false
 }
 
-/** 벌집(v13): 건드리면 벌이 0.5초 뒤부터 쫓아온다. 벌에 닿으면 탈락 */
+/**
+ * 벌집(v13): 건드리면 벌이 0.5초 뒤부터 쫓아온다. 벌에 닿으면 탈락.
+ * v14: 벌 BEE_COUNT마리, 처음 건드린 사람(가장 이른 걸음, 같으면 앞 좌석)만 쫓는다. 그 뒤 그 라운드 동안은 빈 벌집이다
+ * (줍는 것처럼 Body.hitAt·위치 메시지 c로 함께 쓴다, 다음 라운드에는 다시 찬다)
+ */
 export const BEE_WAIT = 30
 function hiveBees(w: World, b: Body): boolean {
   for (const q of w.hives) {
     if (b.bees.some((e) => e.id === q.id)) continue
     const x0 = q.x * C
     const y0 = q.y * C
-    if (boxHitsRect(b, x0 - 2 * SUB, y0 - 2 * SUB, x0 + C + 2 * SUB, y0 + C + 2 * SUB)) {
-      b.bees.push({ id: q.id, x: x0 + C / 2, y: y0 + C / 2, t: b.t })
-      fx(b, { k: 'hive', id: q.id, x: q.x, y: q.y })
-    }
+    if (!boxHitsRect(b, x0 - 2 * SUB, y0 - 2 * SUB, x0 + C + 2 * SUB, y0 + C + 2 * SUB)) continue
+    if (!hiveFull(b, q.id, b.t)) continue
+    insertTick(b, q.id, b.t)
+    b.mine.push(q.id, b.t)
+    for (const [ox, oy, late, pct] of BEE_FROM) b.bees.push({ id: q.id, x: x0 + C / 2 + ox, y: y0 + C / 2 + oy, t: b.t + late, v: tdiv(BEE_V * pct, 100) })
+    fx(b, { k: 'hive', id: q.id, x: q.x, y: q.y })
   }
   const h = heightOf(b)
   for (const e of b.bees) {
@@ -1331,7 +1401,7 @@ function hiveBees(w: World, b: Body): boolean {
     const dx = tx - e.x
     const dy = ty - e.y
     const d = isqrt(dx * dx + dy * dy)
-    if (d > BEE_V) { e.x += tdiv(BEE_V * dx, d); e.y += tdiv(BEE_V * dy, d) } else { e.x = tx; e.y = ty }
+    if (d > e.v) { e.x += tdiv(e.v * dx, d); e.y += tdiv(e.v * dy, d) } else { e.x = tx; e.y = ty }
     if (boxHitsCircle(b, e.x, e.y, BEE_R)) { die(b, 'bee', w.hives.find((q) => q.id === e.id)?.by ?? null); return true }
   }
   return false
@@ -1381,7 +1451,11 @@ export function cartX(cart: { every: number }, t: number): number | null {
 /** 물 펌프가 걸음 t에 뿜는가 */
 export const pumpOn = (t: number) => { const p = mod(t, PUMP_PERIOD); return t >= PUMP_ON && p >= PUMP_ON && p < PUMP_OFF }
 /** 돌팔매가 걸음 t에 쏘기 직전이라 떠는가 */
-export const stoneWarn = (t: number) => t >= STONE_FIRST - STONE_WARN && mod(t - STONE_FIRST, STONE_EVERY) >= STONE_EVERY - STONE_WARN
+/** 발사 예고(v14): 돌팔매·나뭇잎 날리개·물 펌프는 쏘기 직전 이만큼 화면에 예고한다(그림만, 판정과 무관) */
+export const FIRE_WARN = STONE_WARN
+export const stoneWarn = (t: number) => t >= STONE_FIRST - FIRE_WARN && mod(t - STONE_FIRST, STONE_EVERY) >= STONE_EVERY - FIRE_WARN
+export const gliderWarn = (t: number) => t >= GLIDER_FIRST - FIRE_WARN && mod(t - GLIDER_FIRST, GLIDER_EVERY) >= GLIDER_EVERY - FIRE_WARN
+export const pumpWarn = (t: number) => t >= PUMP_ON - FIRE_WARN && mod(t - PUMP_ON, PUMP_PERIOD) >= PUMP_PERIOD - FIRE_WARN
 /** 물속인가 */
 function inWater(w: World, b: Body): boolean {
   const l = floorDiv(b.x - HW, C)
@@ -1472,7 +1546,7 @@ function wind(w: World, b: Body) {
     const dy = o.y * C + C / 2 - (b.y - tdiv(h, 2))
     const d = isqrt(dx * dx + dy * dy)
     if (d >= HOLE_R || d === 0) continue
-    const a = tdiv(HOLE_PULL * (HOLE_R - d), HOLE_R)
+    const a = holePull(d)
     b.vx += tdiv(a * dx, d)
     b.vy += tdiv(a * dy, d)
   }

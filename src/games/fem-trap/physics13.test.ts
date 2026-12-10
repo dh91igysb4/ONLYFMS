@@ -3,8 +3,8 @@ import { describe, expect, test } from 'vitest'
 import { COLS, ROWS, T_ROCK, type MapDef } from './maps.ts'
 import { ITEMS, type Placed } from './items.ts'
 import {
-  ARROW_FIRST, C, CANNON_FIRST, CART_V, CART_W, CORPSE_TICKS, FLING_X, GLIDER_FIRST, GLIDER_V, GLIDER_W, H, HW, ICICLE_FIRST, InputRecorder,
-  JET_FUEL, KEY_J, KEY_L, KEY_R, PLANT_DELAY, PUMP_ON, STONE_FIRST, TIRE_PERIOD, WATCH_TICKS,
+  ARROW_FIRST, BEE_COUNT, C, CANNON_FIRST, FIRE_WARN, GLIDER_EVERY, PUMP_PERIOD, gliderWarn, pumpWarn, CART_V, CART_W, CORPSE_TICKS, FLING_X, GLIDER_FIRST, GLIDER_V, GLIDER_W, H, HW, ICICLE_FIRST, InputRecorder,
+  BOX_DELAY, JET_FUEL, KEY_J, KEY_L, KEY_R, PLANT_DELAY, PLANT_HIT, PUMP_ON, STONE_FIRST, TIRE_PERIOD, WATCH_TICKS,
   buildWorld, crumbleWear, moverAt, moverLive, pickThere, replayAll, resimulate, spawn, step, stoneWarn, stuckIn, tireSolid, type Body, type World,
 } from './physics.ts'
 
@@ -30,6 +30,17 @@ describe('쏘는 사물', () => {
     expect(arrow.end).toMatchObject({ kind: 'dead', by: 3, how: 'arrow' })
     expect(ball.end).toMatchObject({ kind: 'dead', by: 3, how: 'bullet' })
     expect(arrow.end!.t - ARROW_FIRST).toBeLessThan((ball.end!.t - CANNON_FIRST) / 1.5)
+  })
+  test('발사 예고(v14): 돌팔매·나뭇잎 날리개·물 펌프는 쏘기 직전 FIRE_WARN걸음 동안 예고하고, 쏘는 중에는 예고하지 않는다', () => {
+    for (const [warn, fireAt] of [[stoneWarn, STONE_FIRST], [gliderWarn, GLIDER_FIRST], [pumpWarn, PUMP_ON]] as const) {
+      expect(warn(fireAt - FIRE_WARN - 1)).toBe(false)
+      expect(warn(fireAt - FIRE_WARN)).toBe(true)
+      expect(warn(fireAt - 1)).toBe(true)
+      expect(warn(fireAt)).toBe(false)
+    }
+    expect(gliderWarn(GLIDER_FIRST + GLIDER_EVERY - 1)).toBe(true)
+    expect(pumpWarn(PUMP_ON + PUMP_PERIOD - 1)).toBe(true)
+    expect(pumpWarn(PUMP_ON + 10)).toBe(false)
   })
   test('돌팔매: 떨며 알린 뒤 아주 빠른 돌', () => {
     expect(stoneWarn(0)).toBe(false)
@@ -95,23 +106,49 @@ describe('움직이는 사물', () => {
 })
 
 describe('건드리면 움직이는 함정', () => {
-  test('깜짝 꽃: 앞 2칸에 들어오면 잠시 뒤 앞 1.5칸을 문다', () => {
+  test('깜짝 꽃(v14, 원작식): 둘레 2칸에 오면 깜짝 놀랐다가 앞 2칸을 후려친다, 뒤에서 건드리면 앞만 치고 쉬는 동안 지나갈 수 있다', () => {
+    expect(PLANT_DELAY).toBeGreaterThanOrEqual(30)
     const w = buildWorld(flat(), [P('plant', 5, 19, 0, 2)])
-    const near = run(w, () => 0, 100, at(w, 6 * C + C / 2, 20 * C))
+    // 앞에 서 있으면 놀란 뒤 맞는다
+    const near = run(w, () => 0, 200, at(w, 7 * C + C / 2, 20 * C))
     expect(near.end).toMatchObject({ kind: 'dead', by: 2, how: 'bite' })
     expect(near.end!.t).toBe(PLANT_DELAY + 1)
-    const far = run(w, () => 0, 100, at(w, 8 * C - 2 * 256, 20 * C))
+    // 앞 2칸 밖은 맞지 않는다
+    const far = run(w, () => 0, 200, at(w, 8 * C + 2 * 256 + 6 * 256, 20 * C))
     expect(far.end).toBeNull()
+    // 뒤(왼쪽)에서 다가가도 놀라지만, 앞으로만 치므로 뒤에 있으면 산다
+    const behind = run(w, () => 0, 200, at(w, 4 * C - 6 * 256, 20 * C))
+    expect(behind.end).toBeNull()
+    expect(behind.trig[1]).toBeDefined()
+    // 뒤에서 놀라게 한 뒤 치고 난 쉬는 틈에 넘어가면 산다
+    const sneak = at(w, 4 * C - 6 * 256, 20 * C)
+    run(w, (t) => (t < PLANT_DELAY + PLANT_HIT + 2 ? 0 : t < PLANT_DELAY + PLANT_HIT + 4 ? KEY_J | KEY_R : KEY_R), PLANT_DELAY + PLANT_HIT + 60, sneak)
+    expect(sneak.x).toBeGreaterThan(8 * C)
+    expect(sneak.end).toBeNull()
   })
-  test('펀치 상자: 앞에 오면 밀쳐 낸다(죽이지는 않는다)', () => {
-    expect(ITEMS.boxer.trap).toBe(false)
-    const w = buildWorld(flat(), [P('boxer', 5, 19, 0, 2)])
-    const b = at(w, 6 * C + C / 2, 20 * C)
-    let top = 0
-    for (let i = 0; i < 12; i++) { step(w, b, 0); top = Math.max(top, b.vx) }
+  test('펀치 상자(v14, 원작식): 주먹 쪽을 뺀 양옆 두 면의 발판을 건드리면 주먹이 나가 앞 2칸을 치고, 맞으면 탈락한다', () => {
+    expect(ITEMS.boxer.trap).toBe(true)
+    // 왼쪽을 치는 상자(돌림 2): 발판은 윗면·밑면
+    const w = buildWorld(flat(), [P('boxer', 10, 19, 2, 2)])
+    const front = () => at(w, 10 * C - HW, 20 * C)
+    // 앞에 서 있기만 하면 아무 일도 없다(앞면은 발판이 아니다)
+    const alone = run(w, () => 0, 200, front())
+    expect(alone.end).toBeNull()
+    // 뒷면(오른쪽)을 건드려도 나가지 않는다
+    const back = run(w, () => KEY_L, 200, at(w, 11 * C + HW, 20 * C))
+    expect(back.end).toBeNull()
+    expect(back.hitAt[1] ?? []).toEqual([])
+    // 다른 사람이 윗면 발판을 밟으면 앞에 선 사람이 맞는다(발판 기록은 함께 쓴다)
+    const a = front()
+    const b = at(w, 10 * C + C / 2, 19 * C)
+    b.hitAt = a.hitAt
+    for (let t = 0; t < BOX_DELAY + 5 && !a.end; t++) { step(w, a, 0); step(w, b, 0) }
+    expect(a.end).toMatchObject({ kind: 'dead', by: 2, how: 'punch' })
+    expect(a.end!.t).toBe(BOX_DELAY + 1)
     expect(b.end).toBeNull()
-    expect(top).toBeGreaterThanOrEqual(FLING_X - 100)
-    expect(b.ground).toBe(false)
+    // 시체는 날아간다
+    for (let t = 0; t < 6; t++) step(w, a, 0)
+    expect(a.vx).toBeLessThan(-FLING_X / 2)
   })
   test('벌집: 건드리면 벌이 쫓아와 쏜다, 걷기보다 느려서 달아날 수 있다', () => {
     const w = buildWorld(flat(), [P('hive', 8, 19, 0, 3)])
@@ -119,7 +156,30 @@ describe('건드리면 움직이는 함정', () => {
     expect(stay.end).toMatchObject({ kind: 'dead', by: 3, how: 'bee' })
     const away = run(w, (t) => (t < 50 ? KEY_R : KEY_L), 120)
     expect(away.end).toBeNull()
-    expect(away.bees.length).toBe(1)
+    expect(away.bees.length).toBe(BEE_COUNT)
+  })
+  test('벌집(v14): 벌 여섯 마리가 나오고, 한 번 나오면 그 라운드 동안 빈 벌집이라 뒤에 온 사람은 괜찮다', () => {
+    expect(BEE_COUNT).toBe(6)
+    const w = buildWorld(flat(), [P('hive', 8, 19, 0, 3)])
+    // 첫 사람이 건드려 벌이 나온다
+    const first = run(w, (t) => (t < 50 ? KEY_R : KEY_L), 60)
+    expect(first.bees).toHaveLength(6)
+    expect(new Set(first.bees.map((e) => `${e.x},${e.y}`)).size).toBe(6)
+    // 같은 기록을 함께 쓰는 둘째 사람은 나중에 건드려도 벌이 없다
+    const second = spawn(w.map)
+    second.hitAt = first.hitAt
+    for (let t = 0; t < 70; t++) step(w, second, 0)
+    for (let t = 0; t < 400 && !second.end; t++) step(w, second, second.t < 120 ? KEY_R : 0)
+    expect(second.bees).toHaveLength(0)
+    expect(second.end).toBeNull()
+    // 함께 돌리면: 먼저 닿은 좌석만 벌에 쏘이고, 뒤에 지나간 좌석은 산다
+    const go = rec((t) => (t < 300 ? KEY_R : 0), 300)
+    const late = rec((t) => (t < 30 ? 0 : KEY_R), 330)
+    const [a, b] = replayAll(w, [go, late])
+    expect(a).toMatchObject({ end: 'dead' })
+    expect(b === null || b.end !== 'dead').toBe(true)
+    // 다음 라운드에는 다시 벌이 찬다(주운 것처럼 사라지지 않는다)
+    expect(crumbleWear(w, [go, late]).taken.has(1)).toBe(false)
   })
   test('물 펌프: 물줄기는 몸을 밀고, 그 안에서는 뛰지 못한다', () => {
     const w = buildWorld(flat(), [P('pump', 5, 19, 0)])

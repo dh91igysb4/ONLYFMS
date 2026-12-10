@@ -7,7 +7,7 @@ import {
   crumbleWear,
   ACC_AIR, ACC_GROUND, AIR_MAX, C, CANNON_FIRST, FALL_MAX, GLUE_JUMP_V, SPRING_SIDE_VX, SPRING_SIDE_VY, replayAll, resimulate, CRUMBLE_DELAY, DOOR_PERIOD, DOOR_SHUT, FLAME_OFF, FLAME_ON, FLIP_PERIOD, GRAV, H, HC, HW, InputRecorder,
   JUMP_V, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, LAUNCH_HOLD, LAUNCH_VX, LAUNCH_VY, RUN_MAX, WALK_MAX, PORTAL_OPEN, PORTAL_PERIOD, RUN_TICKS, SPIN_R, SPRING_V, TRIG_DELAY,
-  flameDir, WALLJUMP_VX, WALLJUMP_VY, WIND_DOWN, WIND_H, WIND_UP, WIND_UP_MAX, WIND_VX_MAX, WRECK_L, HOLE_R, buildWorld, bulletsAt, launcherLoaded, doorShut, flameOn, heightOf, isin, isqrt, replay, sawPos, spawn, spinPos, step,
+  flameDir, holePull, HOLE_PULL, WALLJUMP_VX, WALLJUMP_VY, WIND_DOWN, WIND_H, WIND_UP, WIND_UP_MAX, WIND_VX_MAX, WRECK_L, HOLE_R, buildWorld, bulletsAt, launcherLoaded, doorShut, flameOn, heightOf, isin, isqrt, replay, sawPos, spawn, spinPos, step,
   validRle, wreckPos, flipRect, flipSide, sawRail, type World, moverAt, stuckIn, MOVER_LEN, MOVER_PERIOD, WHEEL_R, WHEEL_W,
 } from './physics.ts'
 import { checkPlace } from './items.ts'
@@ -408,6 +408,14 @@ describe('사물', () => {
     expect(hub(0).end).toMatchObject({ kind: 'dead', by: 2, how: 'spin' })
     expect(hub(KEY_D).end).toBeNull()
   })
+  test('소용돌이 끌어당김(v14): 가운데 힘은 그대로, 거리에 따라 덜 줄고(1 − (d/R)²), 끝에서 0', () => {
+    expect(holePull(0)).toBe(HOLE_PULL)
+    expect(HOLE_PULL).toBe(170)
+    expect(holePull(HOLE_R)).toBe(0)
+    // 칸마다(반지름 4칸): 170 → 159 → 127 → 74 → 0 (v13 곧은 감소: 170 → 127 → 85 → 42 → 0)
+    expect([0, 1, 2, 3, 4].map((k) => holePull(k * C))).toEqual([170, 159, 127, 74, 0])
+    for (let d = 0; d < HOLE_R; d += 256) expect(holePull(d)).toBeGreaterThanOrEqual(Math.trunc((HOLE_PULL * (HOLE_R - d)) / HOLE_R))
+  })
   test('소용돌이: 위에서 떨어지면 빨려 들어가 탈락', () => {
     const w = buildWorld(m, [P('hole', 20, 10, 0, 2)])
     const b = spawn(m)
@@ -509,9 +517,9 @@ describe('사물', () => {
     for (let t = 0; t < DOOR_PERIOD && !b.end; t++) step(w, b, 0)
     expect(b.end).toMatchObject({ kind: 'dead', by: 2, how: 'door' })
   })
-  test('캐논(2×2칸): 닿으면 들어갔다가 오른쪽 위로 튀어나간다. 높이·각도는 v5(1725, 3750)와 같다', () => {
-    expect(Math.abs(apex(LAUNCH_VY, GRAV) / apex(3750, 115) - 1)).toBeLessThan(0.005)
-    expect(Math.abs(LAUNCH_VX / LAUNCH_VY - 1725 / 3750)).toBeLessThan(0.001)
+  test('캐논(2×2칸): 닿으면 들어갔다가 오른쪽 위로 45°로 튀어나간다. 속력은 v6(1332, 2895)와 같다(v14)', () => {
+    expect(LAUNCH_VX).toBe(LAUNCH_VY)
+    expect(Math.abs(Math.hypot(LAUNCH_VX, LAUNCH_VY) / Math.hypot(1332, 2895) - 1)).toBeLessThan(0.001)
     const w = buildWorld(m, [P('launcher', 8, 14)])
     const b = spawn(m)
     let t0 = -1

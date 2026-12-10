@@ -12,7 +12,7 @@ import { DEFAULT_GOAL, MAP_CHOICES, logic } from './logic.ts'
 import { CELL_U, MAP_NAMES, getMap } from './maps.ts'
 import { BOMB_RADIUS, ITEMS, checkPlace, isBomb, itemCells, type ItemId, type Placed } from './items.ts'
 import {
-  CRUMBLE_DELAY, InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, RUN_TICKS, addTouch, buildWorld, heightOf, resimulate, spawn, step,
+  BOX_DELAY, CRUMBLE_DELAY, InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, RUN_TICKS, addTouch, buildWorld, heightOf, resimulate, spawn, step,
   type Body, type How, type World,
 } from './physics.ts'
 import { CAP_STEPS, RUN_DELAY_MS, finalReport, initMatch, picksPer, ranks, roundTotal, toPlace, type MatchState } from './match.ts'
@@ -41,7 +41,7 @@ const HOW_TEXT: Record<How, string> = {
   spike: '가시에 찔렸습니다', saw: '톱날에 맞았습니다', bullet: '대포알에 맞았습니다', ball: '가시 공에 찔렸습니다', flip: '뒤집개 가시에 찔렸습니다',
   flame: '불에 탔습니다', spin: '회전 톱에 맞았습니다', hole: '소용돌이에 빨려 들어갔습니다', door: '문에 끼었습니다', trig: '숨은 가시에 찔렸습니다', wreck: '쇠공에 맞았습니다',
   arrow: '화살에 맞았습니다', stone: '돌에 맞았습니다', prop: '프로펠러에 닿았습니다', bite: '꽃에 물렸습니다', bee: '벌에 쏘였습니다',
-  crush: '판자에 끼었습니다', icicle: '고드름에 맞았습니다', cart: '광차에 치였습니다',
+  crush: '판자에 끼었습니다', icicle: '고드름에 맞았습니다', cart: '광차에 치였습니다', punch: '주먹에 맞았습니다',
 }
 /** 사후 골인(v13) */
 const POST_TEXT = '시체가 골에 들어가 사후 골인했습니다!'
@@ -369,8 +369,10 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
           for (let i = 0; i + 1 < Math.min(p.c.length, 128); i += 2) {
             const id = p.c[i]
             const at = p.c[i + 1]
-            const pick = run!.world.picks.some((q) => q.id === id)
-            if (!Number.isInteger(id) || !Number.isInteger(at) || at < 0 || (run!.world.hp[id] === undefined && !pick)) continue
+            // 줍는 것(v13)·벌집(v14)은 가장 먼저 닿은 사람 것
+            const pick = run!.world.picks.some((q) => q.id === id) || run!.world.hives.some((q) => q.id === id)
+            const boxer = run!.world.boxers.some((q) => q.id === id)
+            if (!Number.isInteger(id) || !Number.isInteger(at) || at < 0 || (run!.world.hp[id] === undefined && !pick && !boxer)) continue
             const key = `${id}:${at}`
             if (seen.has(key)) continue
             seen.add(key)
@@ -379,7 +381,14 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
               const k = body.mine.findIndex((v, j) => j % 2 === 0 && v === id)
               const myAt = k >= 0 ? body.mine[k + 1] : Infinity
               addTouch(run!.world, body, id, at)
-              if (body.got.includes(id) && (at < myAt || (at === myAt && seat < me)) && !run!.sent) resim = true
+              const mine = body.got.includes(id) || body.bees.some((e) => e.id === id)
+              if (mine && (at < myAt || (at === myAt && seat < me)) && !run!.sent) resim = true
+              continue
+            }
+            // 펀치 상자 발판(v14): 남이 건드린 소식이 늦어 주먹이 이미 나갔어야 했으면 다시 돌린다
+            if (boxer) {
+              addTouch(run!.world, body, id, at)
+              if (at + BOX_DELAY <= body.t && !run!.sent && (!body.end || body.corpse > 0)) resim = true
               continue
             }
             const was = body.crumble[id]
