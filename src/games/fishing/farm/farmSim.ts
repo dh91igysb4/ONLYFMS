@@ -38,7 +38,7 @@ import { buyAnimal, tend } from './animals.ts'
 import { build, canBuild, farmInvest } from './build.ts'
 import { harvestBed, plantBed, sellItems } from './crops.ts'
 import {
-  ANIMALS, BED_SIZE, CROPS, FACILITIES, GOODS, MACHINES, QUEUE_SLOTS, RECIPES,
+  ANIMALS, BED_SIZE, BEDS_PER_STEP, CROPS, FACILITIES, GOODS, MACHINES, QUEUE_SLOTS, RECIPES,
   type AnimalId, type CropId, type FacilityId, type ItemId, type RecipeId,
 } from './data.ts'
 import { runMachine } from './machines.ts'
@@ -99,11 +99,13 @@ function spotOf(g: ReturnType<typeof newFishingGear>) {
 /** 인수인계 cropFor(cadence 1): 하루 한 번 방문에 맞춘 칸별 작물 */
 function cropFor(farm: FarmState, i: number): CropId {
   if (!farm.built.includes('stove')) return 'pumpkin'
-  if (farm.plots.length === 6) return (['pumpkin', 'pumpkin', 'pumpkin', 'pumpkin', 'potato', 'radish'] as const)[i]
+  // v49부터 이랑이 2줄씩 열린다: 옛 표(6·12·18칸)의 칸 하나가 새 밭의 두 칸을 맡는다
+  const k = Math.floor(i / 2)
+  if (farm.plots.length === 12) return (['pumpkin', 'pumpkin', 'pumpkin', 'pumpkin', 'potato', 'radish'] as const)[k]
   return ([
     'pumpkin', 'pumpkin', 'pumpkin', 'pumpkin', 'pumpkin', 'pumpkin', 'potato', 'radish', 'carrot', 'onion', 'tomato', 'wheat',
     'pumpkin', 'pumpkin', 'pumpkin', 'tomato', 'wheat', 'berry',
-  ] as const)[i]
+  ] as const)[k]
 }
 
 const isCrop = (k: string): k is CropId => Object.hasOwn(CROPS, k)
@@ -175,13 +177,13 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       gold += r.pay
       seconds += 12
     }
-    /** 짓기: 표 순서대로 지을 수 있는 시설을 모두(밭 확장은 씨앗값 6칸 몫을 더 남긴다) */
+    /** 짓기: 표 순서대로 지을 수 있는 시설을 모두(밭 확장은 씨앗값 새 칸 몫을 더 남긴다) */
     const buildAll = () => {
       for (let again = true; again;) {
         again = false
         for (const f of FACILITIES) {
           if (!('ok' in canBuild(farm, isle, f.id))) continue
-          const extra = f.id === 'field12' || f.id === 'field18' ? BED_SIZE * 800 : 0
+          const extra = f.id === 'field12' || f.id === 'field18' ? BED_SIZE * BEDS_PER_STEP * 800 : 0
           if (gold < f.gold + reserve() + extra) continue
           const r = build(farm, isle, f.id)
           farm = r.farm
@@ -198,7 +200,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       let min = 0
       for (const f of FACILITIES) {
         if (!('ok' in canBuild(farm, isle, f.id))) continue
-        const need = f.gold + reserve() + (f.id === 'field12' || f.id === 'field18' ? BED_SIZE * 800 : 0)
+        const need = f.gold + reserve() + (f.id === 'field12' || f.id === 'field18' ? BED_SIZE * BEDS_PER_STEP * 800 : 0)
         if (min === 0 || need < min) min = need
       }
       return min

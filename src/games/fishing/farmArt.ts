@@ -1,6 +1,6 @@
 // 내 농장 그림(개인 농장 설계 §8). 자체 디자인 픽셀, 글자 하나가 픽셀 하나('.' = 투명). 캔버스 내부 색은 낚시 캔버스 예외.
 // 갈린 흙(16×16), 작물 8종 × 4단계(씨앗·새싹·자람·다 자람, 16×16, 흙 위에 얹는다), 공사 예정지 표지판(16×16),
-// 창고(32×32, 2×2칸), 설비 5곳(32×32), 우리 3곳(64×48, 4×3칸), 닭·소·돼지(16×16).
+// 창고(72×84, 3×3칸), 설비 5곳(72×72, 3×2칸), 우리 3곳(96×96, 6×4칸), 닭·소·돼지(16×16). 건물 그림은 farmBuildings.ts.
 // farmScene이 농장 상태로 그릴 자리를 정하고 장면(scene.ts)이 덧그린다. 설비·우리 그림은 아래 작은 붓(paint)으로 짠다.
 import { ANIMALS, MACHINES, type AnimalId, type CropId, type FacilityId } from './farm/data.ts'
 import { FARM_BEDS, FARM_SITE_IDS, FARM_SITES, FARM_STORAGE, farmBeds, farmCropCells, type FarmCropCell } from './maps/farm.ts'
@@ -423,7 +423,7 @@ export type FarmScene = {
 }
 
 const TILE_PX = 16
-/** 우리(64×48) 안 가축이 걷는 곳: 옆 울타리 안쪽, 우리집·여물통 앞에서 앞 울타리 뒤까지(farmBuildings.ts PEN_YARD). overlap: 마리마다 맡은 가로 몫이 옆과 겹치는 픽셀 */
+/** 우리(96×64 자리) 안 가축이 걷는 곳: 옆 울타리 안쪽, 우리집·여물통 앞에서 앞 울타리 뒤까지(farmBuildings.ts PEN_YARD). overlap: 마리마다 맡은 가로 몫이 옆과 겹치는 픽셀 */
 const YARD = { ...PEN_YARD, size: 16, overlap: 6 }
 
 /** 아직 안 간 이랑과 안 지은 시설 자리에는 공사 예정지 표지판(자리 아래 줄 가운데 왼쪽) */

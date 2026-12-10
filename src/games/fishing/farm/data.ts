@@ -12,16 +12,16 @@ type FeedRecipeId = 'chickenFeed' | 'cowFeed' | 'pigFeed'
 /** 창고에 쌓이는 품목. 사료는 창고 품목이 아니다(따로 센다). */
 export type ItemId = CropId | GoodsId | Exclude<RecipeId, FeedRecipeId>
 
-/** §4.2 작물. minutes는 실제 시간(분). */
-export const CROPS: Record<CropId, { label: string; minutes: number; seed: number; sale: number; plots: 6 | 12 | 18 }> = {
-  radish: { label: '무', minutes: 20, seed: 150, sale: 350, plots: 6 },
-  wheat: { label: '밀', minutes: 120, seed: 210, sale: 560, plots: 6 },
-  potato: { label: '감자', minutes: 240, seed: 400, sale: 1280, plots: 6 },
-  pumpkin: { label: '호박', minutes: 1200, seed: 800, sale: 2400, plots: 6 },
-  carrot: { label: '당근', minutes: 360, seed: 440, sale: 1390, plots: 12 },
-  onion: { label: '양파', minutes: 480, seed: 550, sale: 1440, plots: 12 },
-  tomato: { label: '토마토', minutes: 600, seed: 650, sale: 1600, plots: 12 },
-  berry: { label: '딸기', minutes: 960, seed: 750, sale: 2120, plots: 18 },
+/** §4.2 작물. minutes는 실제 시간(분). plots: 밭이 이만큼(12 처음·24 밭 확장1·36 밭 확장2) 넓어야 심는다(v49부터 이랑 2줄씩) */
+export const CROPS: Record<CropId, { label: string; minutes: number; seed: number; sale: number; plots: 12 | 24 | 36 }> = {
+  radish: { label: '무', minutes: 20, seed: 150, sale: 350, plots: 12 },
+  wheat: { label: '밀', minutes: 120, seed: 210, sale: 560, plots: 12 },
+  potato: { label: '감자', minutes: 240, seed: 400, sale: 1280, plots: 12 },
+  pumpkin: { label: '호박', minutes: 1200, seed: 800, sale: 2400, plots: 12 },
+  carrot: { label: '당근', minutes: 360, seed: 440, sale: 1390, plots: 24 },
+  onion: { label: '양파', minutes: 480, seed: 550, sale: 1440, plots: 24 },
+  tomato: { label: '토마토', minutes: 600, seed: 650, sale: 1600, plots: 24 },
+  berry: { label: '딸기', minutes: 960, seed: 750, sale: 2120, plots: 36 },
 }
 
 /** §4.4 시설(표 순서). harvestDays: 수확한 날 조건, 없으면 0. */
@@ -31,12 +31,12 @@ export const FACILITIES: readonly {
 }[] = [
   { id: 'stove', label: '조리대', gold: 18000, wood: 8, stone: 6, iron: 0, needs: [], harvestDays: 1 },
   { id: 'coop', label: '닭장', gold: 26000, wood: 14, stone: 9, iron: 0, needs: ['stove'], harvestDays: 0 },
-  { id: 'field12', label: '밭 12칸', gold: 70000, wood: 0, stone: 0, iron: 0, needs: [], harvestDays: 7 },
+  { id: 'field12', label: '밭 24칸', gold: 70000, wood: 0, stone: 0, iron: 0, needs: [], harvestDays: 7 },
   { id: 'mill', label: '사료 분쇄기', gold: 16000, wood: 10, stone: 8, iron: 0, needs: ['coop'], harvestDays: 0 },
   { id: 'oven', label: '오븐', gold: 42000, wood: 8, stone: 16, iron: 4, needs: ['field12'], harvestDays: 0 },
   { id: 'barn', label: '외양간', gold: 58000, wood: 20, stone: 14, iron: 4, needs: ['field12'], harvestDays: 0 },
   { id: 'dairy', label: '유제품 가공기', gold: 46000, wood: 10, stone: 12, iron: 6, needs: ['barn'], harvestDays: 0 },
-  { id: 'field18', label: '밭 18칸', gold: 280000, wood: 0, stone: 0, iron: 0, needs: ['field12'], harvestDays: 21 },
+  { id: 'field18', label: '밭 36칸', gold: 280000, wood: 0, stone: 0, iron: 0, needs: ['field12'], harvestDays: 21 },
   { id: 'pen', label: '돼지우리', gold: 78000, wood: 26, stone: 19, iron: 8, needs: ['field18', 'barn'], harvestDays: 0 },
   { id: 'smoker', label: '훈제기', gold: 62000, wood: 10, stone: 18, iron: 8, needs: ['pen', 'oven'], harvestDays: 0 },
 ]
@@ -88,7 +88,11 @@ export const MACHINES: readonly FacilityId[] = ['stove', 'oven', 'dairy', 'smoke
 export const QUEUE_SLOTS = 2
 export const STOCK_CAP = 999
 export const BED_SIZE = 6
-export const START_SEEDS: Partial<Record<CropId, number>> = { radish: 6 }
+/** 처음 갈린 이랑 수와 밭 확장(field12·field18) 하나가 여는 이랑 수(v49: 2줄씩, 모두 6줄 = 36칸) */
+export const BEDS_PER_STEP = 2
+/** 밭 확장 단계(지은 field12·field18 수)별 밭 칸 수 */
+export const FIELD_PLOTS = [12, 24, 36] as const
+export const START_SEEDS: Partial<Record<CropId, number>> = { radish: 12 }
 
 function isCrop(id: ItemId): id is CropId {
   return id in CROPS

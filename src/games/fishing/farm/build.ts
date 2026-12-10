@@ -1,6 +1,6 @@
 // 농장 시설 짓기 규칙(개인 농장 설계 2026-12-04 §4.4). 순수 함수만 — logic.ts를 import하지 않는다.
 // 실패하면 { error }를 돌려주고 받은 값은 건드리지 않는다. JWD(지갑)는 부르는 쪽이 확인·차감한다.
-import { BED_SIZE, FACILITIES, type FacilityId } from './data.ts'
+import { BED_SIZE, BEDS_PER_STEP, FACILITIES, type FacilityId } from './data.ts'
 import { MAT_VALUE } from '../invest.ts'
 import type { Mats } from '../isleEcon.ts'
 import type { FarmState } from './state.ts'
@@ -24,7 +24,7 @@ export function canBuild(farm: FarmState, isle: { mats: Mats }, id: FacilityId, 
   return { ok: true }
 }
 
-/** 재료를 차감하고 시설을 더한다. 밭 12·18칸은 빈 칸 6개를 덧붙인다. canBuild가 ok일 때만 부른다 */
+/** 재료를 차감하고 시설을 더한다. 밭 확장(field12·field18)은 이랑 BEDS_PER_STEP줄의 빈 칸을 덧붙인다. canBuild가 ok일 때만 부른다 */
 export function build<I extends { mats: Mats }>(farm: FarmState, isle: I, id: FacilityId): { farm: FarmState; isle: I } {
   const f = facilityOf(id)!
   const grow = id === 'field12' || id === 'field18'
@@ -32,7 +32,7 @@ export function build<I extends { mats: Mats }>(farm: FarmState, isle: I, id: Fa
     farm: {
       ...farm,
       built: [...farm.built, id],
-      plots: grow ? [...farm.plots, ...Array.from({ length: BED_SIZE }, () => null)] : farm.plots,
+      plots: grow ? [...farm.plots, ...Array.from({ length: BED_SIZE * BEDS_PER_STEP }, () => null)] : farm.plots,
     },
     isle: { ...isle, mats: { ...isle.mats, wood: isle.mats.wood - f.wood, stone: isle.mats.stone - f.stone, iron: isle.mats.iron - f.iron } },
   }

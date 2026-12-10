@@ -1462,7 +1462,8 @@ export const logic: WorldLogic<State, Action, View> = {
   // 47: 집·작업대 옮기기(moveHouse 5,000 JWD·moveBench, 세이브 isle.housePos·benchPos), 꾸미기 잔디밭(lawn)·돌길(stonePath) 추가, 옛 돌길(path)은 이름이 흙길
   // 46: 내 섬 집 칸을 3×2에서 5×3으로 키움(문 18×28픽셀, 작업대 한 칸 오른쪽). 새 집 칸에 놓였던 꾸미기는 migrate(replayDeco)가 보관함으로
   // 48: 냉장고 늘리기(buyFridge, 세이브 fridgeTier: 1만 JWD 20칸·3만 30칸·10만 40칸). 옛 세이브는 1단계 15칸, 투자액에 더한다
-  version: 48,
+  // 49: 농장 이랑이 2줄씩 열린다(처음 12칸, field12 24칸, field18 36칸, 무 씨앗 12개). 작물 잠금도 12·24·36칸. migrateFarm이 옛 밭을 앞에 두고 빈 칸을 붙인다
+  version: 49,
   wallet: true,
   init,
   migrate,

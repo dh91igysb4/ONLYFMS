@@ -27,7 +27,7 @@ import type { FloorView } from './mine/floors.ts'
 import { FarmBedPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage, withObject } from './FarmPanels.tsx'
 import { farmScene, type FarmScene } from './farmArt.ts'
 import { FARM_ARRIVAL, ISLE_FROM_FARM, bedOfFixture, farmBeds, siteOfFixture } from './maps/farm.ts'
-import { ANIMAL_LABELS, CROPS, FACILITIES, GOODS, RECIPES, itemLabel, type AnimalId, type CropId, type FacilityId, type GoodsId, type ItemId, type RecipeId } from './farm/data.ts'
+import { ANIMAL_LABELS, BEDS_PER_STEP, CROPS, FACILITIES, GOODS, RECIPES, itemLabel, type AnimalId, type CropId, type FacilityId, type GoodsId, type ItemId, type RecipeId } from './farm/data.ts'
 import { isPenFacility } from './farm/animals.ts'
 import { isMachine } from './farm/machines.ts'
 import type { FarmState } from './farm/state.ts'
@@ -1420,7 +1420,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         setNotice(null)
         setFarmBed(bed)
         setMenu('farmBed')
-      } else openSite(bed === 1 ? 'field12' : 'field18')
+      } else openSite(bed < 2 * BEDS_PER_STEP ? 'field12' : 'field18')
       return
     }
     const site = siteOfFixture(id)

@@ -699,13 +699,13 @@ describe('농장 맵 (개인 농장 §8)', () => {
     for (const t of allTiles(map)) if (onBorder(map, t)) expect(isWalkable(map, t.tx, t.ty, ALL_AREAS_OPEN), `(${t.tx},${t.ty})`).toBe(false)
   })
 
-  it('고정물: 이랑 3개·시설 자리 8개·창고', () => {
+  it('고정물: 이랑 6개·시설 자리 8개·창고', () => {
     expect([...new Set(fixtureIds)].sort()).toEqual(
-      ['bed-0', 'bed-1', 'bed-2', 'site-barn', 'site-coop', 'site-dairy', 'site-mill', 'site-oven', 'site-pen', 'site-smoker', 'site-stove', 'storage'].sort(),
+      ['bed-0', 'bed-1', 'bed-2', 'bed-3', 'bed-4', 'bed-5', 'site-barn', 'site-coop', 'site-dairy', 'site-mill', 'site-oven', 'site-pen', 'site-smoker', 'site-stove', 'storage'].sort(),
     )
     expect(fixtureIds.filter((id) => id === 'bed-0')).toHaveLength(6)
-    expect(FARM_SITES.field12).toBe(FARM_BEDS[1])
-    expect(FARM_SITES.field18).toBe(FARM_BEDS[2])
+    expect(FARM_SITES.field12).toBe(FARM_BEDS[2])
+    expect(FARM_SITES.field18).toBe(FARM_BEDS[4])
   })
 
   it('고정물 앞 칸은 걷는 칸이고 보는 칸은 못 걷는 자리(x)이며, interactionAt이 그 고정물을 준다', () => {
@@ -753,10 +753,12 @@ describe('농장 맵 (개인 농장 §8)', () => {
 
   it('farmBeds·bedOfFixture·siteOfFixture', () => {
     const f = newFarm()
-    expect(farmBeds(f)).toBe(1)
-    expect(farmBeds({ plots: Array(12).fill(null) })).toBe(2)
-    expect(farmBeds({ plots: Array(18).fill(null) })).toBe(3)
+    expect(farmBeds(f)).toBe(2)
+    expect(farmBeds({ plots: Array(24).fill(null) })).toBe(4)
+    expect(farmBeds({ plots: Array(36).fill(null) })).toBe(6)
     expect(bedOfFixture('bed-2')).toBe(2)
+    expect(bedOfFixture('bed-5')).toBe(5)
+    expect(bedOfFixture('bed-6')).toBeNull()
     expect(bedOfFixture('storage')).toBeNull()
     expect(siteOfFixture('site-coop')).toBe('coop')
     expect(siteOfFixture('site-field12')).toBeNull()
