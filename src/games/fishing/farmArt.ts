@@ -1,11 +1,12 @@
 // 내 농장 그림(개인 농장 설계 §8). 자체 디자인 픽셀, 글자 하나가 픽셀 하나('.' = 투명). 캔버스 내부 색은 낚시 캔버스 예외.
 // 갈린 흙(16×16), 작물 8종 × 4단계(씨앗·새싹·자람·다 자람, 16×16, 흙 위에 얹는다), 공사 예정지 표지판(16×16),
-// 창고(72×84, 3×3칸), 설비 5곳(72×72, 3×2칸), 우리 3곳(96×96, 6×4칸), 닭·소·돼지(16×16). 건물 그림은 farmBuildings.ts.
+// 창고(72×84, 3×3칸), 설비 5곳(72×72, 3×2칸), 우리 3곳(96×96, 6×4칸), 닭(10×11)·돼지(24×15)·소(32×22). 건물 그림은 farmBuildings.ts.
 // farmScene이 농장 상태로 그릴 자리를 정하고 장면(scene.ts)이 덧그린다. 설비·우리 그림은 아래 작은 붓(paint)으로 짠다.
 import { ANIMALS, MACHINES, type AnimalId, type CropId, type FacilityId } from './farm/data.ts'
 import { FARM_BEDS, FARM_SITE_IDS, FARM_SITES, FARM_STORAGE, farmBeds, farmCropCells, type FarmCropCell } from './maps/farm.ts'
 import type { FarmState } from './farm/state.ts'
 import { FARM_BUILDING_ART, PEN_YARD } from './farmBuildings.ts'
+import { paint, type Brush } from './brush.ts'
 
 type Art = { w: number; h: number; rows: string[]; palette: Record<string, string> }
 const art = (palette: Record<string, string>, rows: string[]): Art => ({ w: rows[0].length, h: rows.length, rows, palette })
@@ -298,61 +299,89 @@ const FARM_SIGN = art({ k: '#3b2a1e', w: '#d9b27a', W: '#b88a52', p: '#8b5a2b', 
 
 export { paint, type Brush } from './brush.ts'
 
-/** 가축(16×16, 오른쪽을 본다. 왼쪽은 뒤집어 그린다) */
-const CHICKEN_ART = art({ k: '#2a2135', w: '#f7f4ec', W: '#cfc8b8', r: '#d8343a', y: '#f2a93b' }, [
-  '................',
-  '................',
-  '................',
-  '................',
-  '..........rr....',
-  '.........rwwk...',
-  '.........wwkwy..',
-  '.........wwwwyy.',
-  '...k.....wwww...',
-  '..kwk...wwww....',
-  '..kwwwwwwwwww...',
-  '...wwwwwwwwWw...',
-  '...wWwwwwwWWw...',
-  '....wwWWWWWw....',
-  '......y..y......',
-  '.....yy.yy......',
-])
-const COW_ART = art({ k: '#2a2135', w: '#f4f1ea', b: '#3a3236', p: '#e8a0a8', y: '#e8d9a8' }, [
-  '................',
-  '................',
-  '................',
-  '............y.y.',
-  '...........kwwwk',
-  '.kkkkkkkkkkwkwwk',
-  'kwwwbbwwwwwwwwpk',
-  'kwwbbbwwwbbwwwpk',
-  'kwwbbwwwbbbwwkk.',
-  'kwwwwwwwwbbwwk..',
-  'kwwwwwwwwwwwwk..',
-  '.kwwkkkkkkwwk...',
-  '.kwk.....kwk....',
-  '.kwk.....kwk....',
-  '.kbk.....kbk....',
-  '................',
-])
-const PIG_ART = art({ k: '#2a2135', p: '#f2a7b0', P: '#d9808c' }, [
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '.........k.k....',
-  '..kkkkkkkpkpk...',
-  '.kppppppppppkk..',
-  'kpppPpppppkpPPk.',
-  'kpppppppppppPPk.',
-  'kppppppppppppk..',
-  '.kpPPPPPPPPPpk..',
-  '..kpk....kpk....',
-  '..kpk....kpk....',
-  '..kkk....kkk....',
-  '................',
-])
+/**
+ * 가축(오른쪽을 본다. 왼쪽은 뒤집어 그린다). 캐릭터(키 24 ≈ 1.7 m)와 같은 비례(1픽셀 ≈ 7 cm)로,
+ * 읽히도록 닭만 조금 키웠다: 닭 10×11(실제 약 40 cm), 돼지 24×15(몸길이 약 1.5 m), 소 32×22(어깨높이 약 1.4 m·몸길이 약 2.2 m).
+ * 모양을 붓으로 칠한 뒤 바깥 둘레에 1픽셀 외곽선(k)을 두른다.
+ */
+function outlined(b: Brush, w: number, h: number): string[] {
+  const g = b.done().map((r) => r.split(''))
+  const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && g[y][x] !== '.' && g[y][x] !== 'K'
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (g[y][x] !== '.') continue
+    if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) g[y][x] = 'K'
+  }
+  return g.map((r) => r.join('').replaceAll('K', 'k'))
+}
+function blob(b: Brush, cx: number, cy: number, rx: number, ry: number, c: string): void {
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+    const dy = (y - cy) / ry
+    if (Math.abs(dy) > 1) continue
+    const half = rx * Math.sqrt(1 - dy * dy)
+    const x0 = Math.round(cx - half)
+    const x1 = Math.round(cx + half)
+    if (x1 >= x0) b.fill(x0, y, x1 - x0 + 1, 1, c)
+  }
+}
+function chickenArt(): Art {
+  const W = 10
+  const H = 11
+  const b = paint(W, H)
+  blob(b, 4, 6, 3.5, 2.5, 'w')
+  b.fill(1, 3, 2, 3, 'w').dots([[1, 2]], 'w')
+  b.fill(6, 2, 2, 4, 'w')
+  b.fill(6, 1, 2, 1, 'r').dots([[7, 0]], 'r')
+  b.dots([[7, 3]], 'k').dots([[8, 3]], 'y').dots([[7, 5]], 'r')
+  b.fill(3, 6, 3, 1, 'W').fill(2, 8, 4, 1, 'W').dots([[6, 7]], 'W')
+  b.dots([[3, 9], [5, 9], [3, 10], [5, 10], [6, 10]], 'y')
+  return art({ k: '#2a2135', w: '#f7f4ec', W: '#cfc8b8', r: '#d8343a', y: '#f2a93b' }, outlined(b, W, H))
+}
+function pigArt(): Art {
+  const W = 24
+  const H = 15
+  const b = paint(W, H)
+  // 먼 다리(그늘색) → 몸 → 머리 → 가까운 다리
+  for (const x of [5, 15]) b.fill(x, 10, 2, 4, 'P')
+  blob(b, 10.5, 7, 9, 4.5, 'p')
+  blob(b, 18.5, 6.5, 3.5, 3.5, 'p')
+  b.fill(21, 5, 2, 3, 'n').dots([[22, 6]], 'P').dots([[22, 5]], 'k')
+  b.fill(17, 2, 2, 2, 'P').dots([[18, 1]], 'P')
+  b.dots([[19, 5]], 'k')
+  b.fill(4, 10, 14, 1, 'P').fill(6, 11, 10, 1, 'P')
+  b.fill(13, 8, 4, 1, 'P')
+  for (const x of [3, 12]) b.fill(x, 11, 2, 3, 'p').dots([[x, 13], [x + 1, 13]], 'h')
+  b.dots([[5, 13], [6, 13], [15, 13], [16, 13]], 'h')
+  b.dots([[1, 5], [0, 4], [1, 3]], 'P')
+  return art({ k: '#2a2135', p: '#f2a7b0', P: '#d9808c', n: '#f7c4cb', h: '#8a5a50' }, outlined(b, W, H))
+}
+function cowArt(): Art {
+  const W = 32
+  const H = 22
+  const b = paint(W, H)
+  // 먼 다리 → 몸 → 무늬 → 젖 → 목·머리 → 가까운 다리 → 꼬리
+  for (const x of [7, 21]) b.fill(x, 13, 3, 7, 'W').fill(x, 20, 3, 1, 'h')
+  blob(b, 13.5, 8.5, 11.5, 5.5, 'w')
+  b.fill(4, 4, 18, 4, 'w')
+  blob(b, 8, 6.5, 3.5, 2.5, 'b')
+  blob(b, 16, 9, 3, 2.5, 'b')
+  blob(b, 21, 5.5, 2, 1.5, 'b')
+  b.fill(3, 9, 2, 3, 'b')
+  b.fill(4, 13, 18, 1, 'W')
+  b.fill(9, 14, 4, 2, 'u').dots([[9, 16], [12, 16]], 'u')
+  b.fill(23, 4, 3, 7, 'w')
+  blob(b, 27, 6, 3, 3.5, 'w')
+  b.fill(27, 8, 4, 3, 'u').dots([[30, 9]], 'k')
+  b.dots([[28, 5]], 'k')
+  b.fill(24, 3, 2, 2, 'b').dots([[23, 4]], 'b')
+  b.dots([[26, 1], [26, 2], [29, 1], [29, 2]], 'y')
+  b.fill(27, 3, 2, 1, 'b')
+  for (const x of [4, 18]) b.fill(x, 13, 3, 7, 'w').fill(x, 20, 3, 1, 'h').fill(x, 15, 3, 1, x === 4 ? 'b' : 'w')
+  b.fill(1, 5, 1, 9, 'W').fill(0, 13, 2, 3, 'b')
+  return art({ k: '#2a2135', w: '#f4f1ea', W: '#cfc8bc', b: '#3a3236', u: '#e8a0a8', y: '#e8d9a8', h: '#2a2135' }, outlined(b, W, H))
+}
+const CHICKEN_ART = chickenArt()
+const COW_ART = cowArt()
+const PIG_ART = pigArt()
 
 /** 설비 위 "다 됨" 말풍선(12×12): 흰 말풍선 안 김 나는 그릇 */
 const DONE_ART = art({ k: '#2a2135', w: '#fffaf0', b: '#d8483a', B: '#a8322a', e: '#9aa0a6' }, [
@@ -424,7 +453,9 @@ export type FarmScene = {
 
 const TILE_PX = 16
 /** 우리(96×64 자리) 안 가축이 걷는 곳: 옆 울타리 안쪽, 우리집·여물통 앞에서 앞 울타리 뒤까지(farmBuildings.ts PEN_YARD). overlap: 마리마다 맡은 가로 몫이 옆과 겹치는 픽셀 */
-const YARD = { ...PEN_YARD, size: 16, overlap: 6 }
+const YARD = { ...PEN_YARD, overlap: 6 }
+/** 마당에서 발(그림 아래 끝)이 오는 줄: 자리 위 끝에서 PEN_YARD.top + 16 ~ 자리 높이 − PEN_YARD.bottom */
+const YARD_FEET_TOP = PEN_YARD.top + 16
 
 /** 아직 안 간 이랑과 안 지은 시설 자리에는 공사 예정지 표지판(자리 아래 줄 가운데 왼쪽) */
 const signAt = (r: TileRect): FarmProp => ({ sprite: 'farm-sign', tx: r.tx + Math.floor((r.w - 1) / 2), ty: r.ty + r.h - 1, w: 1, h: 1 })
@@ -444,20 +475,23 @@ export function farmScene(farm: Pick<FarmState, 'plots' | 'built' | 'animals'> &
     const x = r.tx * TILE_PX
     const y = r.ty * TILE_PX
     const x0 = x + YARD.left
-    const x1 = x + r.w * TILE_PX - YARD.right - YARD.size
+    // 크기가 다른 가축: 가로는 그림 폭만큼 오른쪽 끝을 당기고, 세로는 발이 같은 줄 범위에 오게 그림 높이만큼 올린다
+    const art = ANIMAL_ART[mine[0]?.kind ?? 'chicken']
+    const x1 = Math.max(x0, x + r.w * TILE_PX - YARD.right - art.w)
     const slice = (x1 - x0) / Math.max(1, mine.length)
     // 세 마리 이상이면 앞뒤도 번갈아 나눈다(짝수 번째는 뒤쪽, 홀수 번째는 앞쪽 몫, 가운데 YARD.overlap/2 겹침)
-    const ya = y + YARD.top
-    const yb = y + r.h * TILE_PX - YARD.bottom - YARD.size
-    const split = mine.length >= 3
+    const ya = y + YARD_FEET_TOP - art.h
+    const yb = y + r.h * TILE_PX - YARD.bottom - art.h
+    // 큰 가축(소·돼지)은 두 마리만 돼도 가로 몫이 그림 폭보다 좁아 겹쳐 보이므로 앞뒤로도 나눈다
+    const split = mine.length >= 3 || (mine.length === 2 && slice < art.w)
     const mid = (ya + yb) / 2
     mine.forEach((a, i) => animals.push({
       id: a.id,
       kind: a.kind,
       box: {
-        x0: Math.max(x0, Math.floor(x0 + i * slice - YARD.overlap)),
+        x0: Math.max(x0, Math.floor(x0 + i * slice - (split ? 0 : YARD.overlap))),
         y0: split && i % 2 === 1 ? Math.floor(mid - YARD.overlap / 2) : ya,
-        x1: Math.min(x1, Math.ceil(x0 + (i + 1) * slice + YARD.overlap)),
+        x1: Math.min(x1, Math.ceil(x0 + (i + 1) * slice + (split ? 0 : YARD.overlap))),
         y1: split && i % 2 === 0 ? Math.ceil(mid + YARD.overlap / 2) : yb,
       },
       base: (r.ty + r.h) * TILE_PX,
