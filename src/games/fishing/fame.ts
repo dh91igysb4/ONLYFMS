@@ -6,8 +6,8 @@ import { SPECIES } from './data.ts'
 import type { FameSlot } from './map.ts'
 
 export const FAME_ROW = 1
-export const FAME_SITE_TX = 22
-export const FAME_SITE_MAX = 13
+export const FAME_SITE_TX = 21
+export const FAME_SITE_MAX = 14
 const RECORD_FRAMES: readonly { tx: number; key: string }[] = [{ tx: 18, key: 'total_earned' }, { tx: 19, key: 'dex' }, { tx: 20, key: 'challenges' }]
 const MOUNT = { tx: 16, key: 'biggest' }
 
