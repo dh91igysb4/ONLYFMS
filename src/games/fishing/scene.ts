@@ -5,6 +5,7 @@
 // 마을 후원자 동상 명판의 이름은 캔버스에 쓰지 않고 친구 이름표처럼 HTML 글자로 띄운다(Game.tsx, statuePlateAt).
 // 캔버스 내부 색은 theme 토큰 규칙의 승인된 예외(설계 §5)다.
 import { STATUE_TILE, VAULT_TILES } from './maps/village.ts'
+import { neighboursOf, viewBounds, type Neighbour } from './neighbours.ts'
 import { LIGHTHOUSE_STAGES, PLINTH_TOP } from './lighthouseArt.ts'
 import { HALL2_GALLERY_RIGHT, HALL2_PEDESTALS, HALL2_THEME_FLOOR, HALL2_WINGS } from './maps/hall2.ts'
 import type { FacilityId } from './facility.ts'
@@ -1303,6 +1304,32 @@ export function releaseSceneCache(): void {
   flatCache = null
   if (fogCache) fogCache.canvas.width = fogCache.canvas.height = 0
   fogCache = null
+  pruneNeighbourCaches([])
+}
+
+/** 이웃 맵(돌려 보는 시점에서 맵 끝 너머) 땅 캐시: 지금 맵 캐시와 따로 맵마다 하나(물결 두 장) */
+const nbCaches = new Map<string, Cache>()
+function neighbourCache(map: MapDef): Cache {
+  let c = nbCaches.get(map.id)
+  if (!c || c.gfx.map !== map) {
+    disposeCache(c ?? null)
+    const gfx: MapGfx = { map, ground: computeGround(map, 'high'), tide: 'high', field: shoreField(map, 'high'), stumps: stumpSet(map), flat: true }
+    const first = renderFrame(gfx, 0)
+    c = { gfx, frames: first ? [first] : null }
+    nbCaches.set(map.id, c)
+  } else if (c.frames && c.frames.length < 2) {
+    const second = renderFrame(c.gfx, 1)
+    if (second) c.frames.push(second)
+  }
+  return c
+}
+/** 지금 이웃이 아닌 맵의 캐시를 놓아 준다 */
+function pruneNeighbourCaches(keep: readonly string[]): void {
+  for (const [id, c] of nbCaches) {
+    if (keep.includes(id)) continue
+    disposeCache(c)
+    nbCaches.delete(id)
+  }
 }
 
 /**
@@ -1885,12 +1912,19 @@ const PEN_H = 64
 const PEN_FRONT = 30
 const PEN_FENCE = 3
 
+/** 이웃 맵을 그릴 투영: 같은 돌림·같은 화면 자리에서 이웃 맵 좌표 (x, y)가 이 맵의 (x + ox, y + oy)에 오게 */
+function shiftProj(p: Proj, n: Neighbour): Proj {
+  return { ...p, px: p.px - n.ox, py: p.py - n.oy }
+}
+
 /** 돌려 보는 맵 그리기: 땅(땅만 그린 캐시)을 돌려 깔고, 서 있는 것·사람을 돌린 깊이 순으로 세워 그린다 */
 function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number, w: number, h: number): void {
   const t = s.tMs
   const k = waterFrame(t)
   const view = viewOf(deg)
-  const p = rotProj(s.player.pos, deg, w, h, { w: s.map.w * TILE, h: s.map.h * TILE })
+  const p = rotProj(s.player.pos, deg, w, h, viewBounds(s.map))
+  const nbs = neighboursOf(s.map)
+  pruneNeighbourCaches(nbs.map((n) => n.map.id))
   ctx.imageSmoothingEnabled = false
   const dyn = s.dyn ?? STATIC_DYNAMIC
   const { gfx, frames } = mapCache(s.map, dyn.tide, true)
@@ -1898,6 +1932,20 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
   ctx.fillStyle =
     (tileAt(s.map, 0, 0) === 'tree' ? spriteColor('tile-tree', 2, 8) : spriteColor('water-0', 0, 0)) ?? '#3b7fb8'
   ctx.fillRect(0, 0, w, h)
+
+  // 이웃 맵(출구 너머로 실제로 이어진 맵)의 땅: 같은 돌림으로 이웃 자리만큼 옮겨 깐다
+  for (const n of nbs) {
+    const pn = shiftProj(p, n)
+    const c = neighbourCache(n.map)
+    ctx.save()
+    try {
+      ctx.transform(...groundMatrix(pn))
+      if (c.frames) ctx.drawImage(c.frames[k] ?? c.frames[0], 0, 0)
+      else drawStatic(ctx, c.gfx, k, 0, 0, n.map.w - 1, n.map.h - 1)
+    } finally {
+      ctx.restore()
+    }
+  }
 
   // 땅: 맵 캐시를 돌리고 세로로 눌러 깐다(정수 배율 캔버스라 돌린 픽셀이 화면 해상도로 보인다)
   ctx.save()
@@ -1923,6 +1971,17 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
   if (b && rodHeld) drawBobber(ctx, s, b, tip)
 
   const statics = collectUprights(s, gfx, p, view, t)
+  // 이웃 맵의 나무·바위 등: 이웃 자리 기준으로 모은 뒤 사람 판정에 쓰는 땅 사각형만 이 맵 좌표로 옮긴다
+  for (const n of nbs) {
+    const pn = shiftProj(p, n)
+    const c = neighbourCache(n.map)
+    const nbScene: WorldScene = { ...s, map: n.map, farm: undefined, facilities: undefined, vault: undefined, teleporterOn: false }
+    for (const u of collectUprights(nbScene, c.gfx, pn, view, t)) {
+      if (u.box.x > w || u.box.x + u.box.w < 0 || u.box.y > h || u.box.y + u.box.h < 0) continue
+      const mv = (r: GroundRect): GroundRect => ({ ...r, x: r.x + n.ox, y: r.y + n.oy })
+      statics.push({ ...u, rect: mv(u.rect), foot: u.foot ? mv(u.foot) : undefined })
+    }
+  }
   statics.sort((a, c) => a.key - c.key)
   const actors: Actor[] = []
   const personBox = (x: number, y: number): Box2 => ({ x, y, w: PLAYER_W, h: PLAYER_H })

@@ -253,7 +253,7 @@ describe('drawWorld without an offscreen canvas (direct drawing)', () => {
     expect(names(777)).toEqual(a)
   })
 
-  test('the hall exterior is drawn bottom-aligned on its building rect (ground pass + depth pass over people behind it), and vertical fence runs use tile-fence-v', () => {
+  test('the hall exterior is drawn bottom-aligned on its building rect (ground pass + depth pass over people behind it), ', () => {
     const size = { w: 320, h: 480 }
     const p = player(SPAWN.pos)
     const s = scene('idle', p, size)
@@ -264,8 +264,16 @@ describe('drawWorld without an offscreen canvas (direct drawing)', () => {
     expect(halls).toHaveLength(2)
     expect([halls[1].x, halls[1].y]).toEqual([halls[0].x, halls[0].y])
     expect([halls[0].x, halls[0].y]).toEqual([4 * 16 - s.camera.x, 8 * 16 - SPRITES['hall-exterior'].h - s.camera.y])
-    // 맵 (3, 10)은 위아래에만 울타리가 있다
-    const v = ctx.sprites.find((c) => c.name === 'tile-fence-v' && c.x === 3 * 16 - s.camera.x && c.y === 10 * 16 - s.camera.y)
+  })
+
+  test('vertical fence runs use tile-fence-v', () => {
+    const size = { w: 160, h: 160 }
+    const m = defineMap('river', [',,,,,', ',,|,,', ',,|,,', ',,|,,', ',,,,,'])
+    const s = { ...scene('idle', player(tileCentre(0, 0)), size), map: m }
+    const ctx = new RecordingCtx()
+    drawWorld(asCtx(ctx), s, size)
+    // (2, 2)는 위아래에만 울타리가 있다
+    const v = ctx.sprites.find((c) => c.name === 'tile-fence-v' && c.x === 2 * 16 - s.camera.x && c.y === 2 * 16 - s.camera.y)
     expect(v).toBeDefined()
   })
 
