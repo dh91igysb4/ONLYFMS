@@ -412,24 +412,28 @@ def dorm2():
     m.box(0, BX0, DD, DBAL, DG - 3, DTOP, 'm')
 
     def curtain(P, a0, a1, mulls):
-        z0, z1 = DG, DTOP - 4
+        """둥근 회색 틀 안 격자 유리(사용자 사진): 세로 창살 + 층마다·층 가운데 가로 창살, 어두운 유리에 위쪽만 밝게"""
+        z0, z1 = DG + 2, DTOP - 6
         for z in range(z0, z1):
             t = (z - z0) / (z1 - z0)
-            P(a0, a1, z, z + 1, 'g' if t < 0.18 else ('G' if t < 0.55 else ('j' if t < 0.88 else 'J')))
-        for z in range(z0 + 5, z1 - 4):
-            a = a0 + 3 + (z - z0) // 3
-            if a + 2 <= a1 - 1:
-                P(a, a + 2, z, z + 1, 'i')
-        for k in range(1, 3):
+            P(a0, a1, z, z + 1, 'g' if t < 0.45 else ('G' if t < 0.8 else 'j'))
+        for k in range(3):
             zf = DG + k * DF
-            P(a0, a1, zf - 2, zf, 'M'); P(a0, a1, zf - 2, zf - 1, 'N')
+            if k:
+                P(a0, a1, zf - 2, zf + 1, 'm'); P(a0, a1, zf - 2, zf - 1, 'N')
+            P(a0, a1, zf + 12, zf + 13, 'm')
+            P(a0 + 2, a0 + 4, zf + 15, zf + 19, 'J')
         for a in mulls:
-            P(a, a + 1, z0, z1, 'N')
-        P(a0 - 1, a0, z0, z1, 'N'); P(a1, a1 + 1, z0, z1, 'N')
-        P(a0 - 1, a1 + 1, z0 - 1, z0, 'l'); P(a0, a1, z1 - 1, z1, 'N')
-    curtain(lambda a0, a1, z0, z1, c: m.paint(a0, a1, DBAL - 1, DBAL, z0, z1, c), 4, BX0 - 4, (14, 23))
+            P(a, a + 1, z0, z1, 'm')
+        P(a0 - 1, a0, z0, z1, 'N'); P(a1, a1 + 1, z0, z1, 'N'); P(a0, a1, z1 - 1, z1, 'N')
+        for (a, z) in ((a0, z0), (a1 - 1, z0), (a0, z1 - 1), (a1 - 1, z1 - 1)):   # 유리 모서리 둥글게
+            P(a, a + 1, z, z + 1, 'm')
+    curtain(lambda a0, a1, z0, z1, c: m.paint(a0, a1, DBAL - 1, DBAL, z0, z1, c), 6, BX0 - 5, (18,))
     m.paint(0, 1, 40, DD, DG - 3, DTOP, 'm')
-    curtain(lambda a0, a1, z0, z1, c: m.paint(0, 1, a0, a1, z0, z1, c), 44, DBAL - 3, (55,))
+    curtain(lambda a0, a1, z0, z1, c: m.paint(0, 1, a0, a1, z0, z1, c), 46, DBAL - 4, (56,))
+    for (dx, dz) in ((0, 0), (1, 0), (0, 1)):                                    # 틀 바깥 왼쪽 모서리 둥글게(위·아래)
+        m.carve(dx, dx + 1, DD, DBAL, DG - 3 + dz, DG - 2 + dz)
+        m.carve(dx, dx + 1, DD, DBAL, DTOP - 1 - dz, DTOP - dz)
 
     # 1층: 초록 틀 유리 띠와 유리문 둘, 뒤 창
     for a0 in range(34, 180, 17):
