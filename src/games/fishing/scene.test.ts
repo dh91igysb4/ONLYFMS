@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { SPRITES, drawSprite, drawSpriteData } from './sprites.ts'
 import { decodeOutfit, playerSprites } from './outfit.ts'
-import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, blastSprite, drawWorld, hudLayout, hudSide, mineFloorDecor, mineWallDecor, releaseSceneCache, statuePlateAt, type Box, type Phase, type WorldScene } from './scene.ts'
+import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, blastSprite, drawWorld, shipOf, hudLayout, hudSide, mineFloorDecor, mineWallDecor, releaseSceneCache, statuePlateAt, type Box, type Phase, type WorldScene } from './scene.ts'
 import type { BarParams } from './minigame.ts'
 import { TILE, castTarget, defineMap, pierEnd, tileAt, type Facing, type Opened, type Vec } from './map.ts'
 import { DEFAULT_AREAS, type AreaId } from './data.ts'
 import { STATUE_TILE, VAULT_FRONT, VAULT_TILES, VILLAGE } from './maps/village.ts'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { CAVE } from './maps/cave.ts'
+import { WRECK } from './maps/wreck.ts'
 import { mineMapOf, type FloorView } from './mine/floors.ts'
 import { genFloor } from './mine/gen.ts'
 import { HALL } from './maps/hall.ts'
@@ -2044,5 +2045,22 @@ describe('숲 벌목 그루터기(자원 역할 나누기 2026-12-07 §4.1)', ()
     expect(whole.names).not.toContain('node-stump')
     expect(cut.names).toContain('node-stump')
     expect(cut.top).toBeLessThan(whole.top)
+  })
+})
+
+describe('shipOf (돌려 보는 시점의 난파선 윤곽)', () => {
+  test('갑판 구멍은 바다로 남기고, 옆판 칸에 걸친 윤곽에만 난간을 세운다', () => {
+    const ship = shipOf(WRECK)!
+    expect(ship.outline.length).toBeGreaterThan(100)
+    // 갑판 가운데 뚫린 구멍(바다에서 닿지 않는 물 칸)
+    expect([...ship.holes].length).toBeGreaterThan(0)
+    for (const h of ship.holes) {
+      const [x, y] = h.split(',').map(Number)
+      expect(tileAt(WRECK, x, y)).toBe('water')
+    }
+    const rails = ship.edges.filter((e) => e.rail).length
+    expect(rails).toBeGreaterThan(0)
+    expect(rails).toBeLessThan(ship.edges.length)
+    expect(shipOf(VILLAGE)).toBeNull()
   })
 })
