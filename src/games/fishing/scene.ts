@@ -26,7 +26,7 @@ import { FOAM_BAND, SAND_BAND, SHORE_LINE, WET_BAND, shoreBands, shoreClassAt, s
 import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from './footprints.ts'
 import { formatClock, isSnow, nightLevel, type Conditions, type Tide } from './clock.ts'
 import { FACILITY_SIZE } from './facility.ts'
-import { ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenFacing, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
+import { ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
 import { ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
 
 export type Phase = 'idle' | 'charging' | 'waiting' | 'bite' | 'fighting' | 'caught' | 'lost'
@@ -231,6 +231,12 @@ export const ROD_TIP: Readonly<Record<string, [number, number]>> = {
   'player-reel-up': [14, 0],
   'player-cast-side': [0, 0],
   'player-reel-side': [15, 16],
+  // 대각: 서기·던지기·감기는 앞·뒤 그림과 낚싯대 자리가 같다
+  'player-idle-dr': [15, 5],
+  'player-cast-dr': [5, 0],
+  'player-reel-dr': [15, 23],
+  'player-cast-ur': [3, 0],
+  'player-reel-ur': [14, 0],
 }
 
 // 세로 트랙(fighting): 트랙 + 틈 + 진행 게이지를 hudSide 쪽 가장자리에 둔다
@@ -1348,10 +1354,18 @@ export function hudLayout(playerScreenX: number, w: number, h: number, hudTop: n
 }
 
 type Pose = { name: string; flipX: boolean }
+type PoseDir = { dir: 'down' | 'up' | 'side' | 'dr' | 'ur'; flipX: boolean }
 
-function poseFor(phase: Phase, p: Player, swingMs: number | null = null): Pose {
-  const dir = p.facing === 'left' || p.facing === 'right' ? 'side' : p.facing
-  const flipX = p.facing === 'left'
+/** 화면 8방향(screenDir8) → 그림 방향. 왼쪽 셋은 오른쪽 그림을 뒤집는다 */
+const DIR8: readonly PoseDir[] = [
+  { dir: 'side', flipX: false }, { dir: 'dr', flipX: false }, { dir: 'down', flipX: false }, { dir: 'dr', flipX: true },
+  { dir: 'side', flipX: true }, { dir: 'ur', flipX: true }, { dir: 'up', flipX: false }, { dir: 'ur', flipX: false },
+]
+
+/** pd: 돌려 보는 시점의 8방향 그림 방향(없으면 바라보는 쪽 네 방향) */
+function poseFor(phase: Phase, p: Pick<Player, 'facing' | 'moving' | 'walkMs'>, swingMs: number | null = null, pd?: PoseDir): Pose {
+  const dir = pd?.dir ?? (p.facing === 'left' || p.facing === 'right' ? 'side' : p.facing)
+  const flipX = pd ? pd.flipX : p.facing === 'left'
   const suffix = dir === 'down' ? '' : `-${dir}`
   if (phase === 'charging' || phase === 'waiting' || phase === 'bite') return { name: `player-cast${suffix}`, flipX }
   if (phase === 'fighting') return { name: `player-reel${suffix}`, flipX }
@@ -1855,7 +1869,7 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     ctx.restore()
   }
 
-  const pose = poseFor(s.phase, { ...s.player, facing: screenFacing(s.player.facing, deg) }, s.swingMs)
+  const pose = poseFor(s.phase, s.player, s.swingMs, DIR8[screenDir8(s.player.facing, s.player.heading, deg)])
   const shake = s.phase === 'fighting' ? (Math.floor(t / 90) % 2 === 0 ? -1 : 1) : 0
   const me = project(p, Math.round(s.player.pos.x), Math.round(s.player.pos.y))
   const px = Math.round(me.x) - PLAYER_W / 2 + shake
@@ -1876,8 +1890,8 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     const ox = Math.round(sp.x) - PLAYER_W / 2
     const oy = Math.round(sp.y) - PLAYER_H
     if (ox + PLAYER_W < 0 || ox > w || oy + PLAYER_H < 0 || oy > h) continue
-    const seen = { ...o, facing: screenFacing(o.facing, deg) }
-    actors.push({ at: o.pos, key: turned(p, o.pos.x, o.pos.y).y - 0.001, box: personBox(ox, oy), mine: false, draw: () => drawPeer(ctx, seen, ox, oy) })
+    const pd = DIR8[screenDir8(o.facing, undefined, deg)]
+    actors.push({ at: o.pos, key: turned(p, o.pos.x, o.pos.y).y - 0.001, box: personBox(ox, oy), mine: false, draw: () => drawPeer(ctx, o, ox, oy, pd) })
   }
   for (const a of s.farm?.animals ?? []) {
     const ap = animalPos(a.id, a.box, t)
@@ -2511,8 +2525,8 @@ function drawHeld(ctx: CanvasRenderingContext2D, species: string, cx: number, to
 }
 
 /** 친구 캐릭터: 낚시 중이면 던진 자세, 아니면 내 캐릭터와 같은 대기·걷기 규칙. 찌·줄은 그리지 않는다 */
-function drawPeer(ctx: CanvasRenderingContext2D, o: ScenePeer, px: number, py: number): void {
-  const pose = poseFor(o.act === 'fish' ? 'waiting' : 'idle', o, o.swingMs)
+function drawPeer(ctx: CanvasRenderingContext2D, o: ScenePeer, px: number, py: number, pd?: PoseDir): void {
+  const pose = poseFor(o.act === 'fish' ? 'waiting' : 'idle', o, o.swingMs, pd)
   rect(ctx, px + 3, py + PLAYER_H - 2, 10, 3, C.groundShadow)
   const flip = pose.flipX ? { flipX: true } : undefined
   const dressed = playerSprites(o.outfit, o.held)[pose.name]

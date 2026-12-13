@@ -1,5 +1,5 @@
 // 캐릭터가 든 도구 그림(도끼·곡괭이·삽)과 서기·걷기의 쥔 낚싯대(ROD_HOLD). 화면 전용 순수 자료. outfit.ts가 원래 낚싯대 대신 이 덧그림을 칠한다.
-// 좌표: hold(서기·걷기)는 그 방향 대기 그림(player-idle-down / -up / -side) 좌표로 그리고 자세의 머리 이동(POSE_FRAMES)만큼 옮긴다.
+// 좌표: hold(서기·걷기)는 그 방향 대기 그림(player-idle-down / -up / -side, 대각은 앞·뒤와 같다) 좌표로 그리고 자세의 머리 이동(POSE_FRAMES)만큼 옮긴다.
 // raise(player-cast*)·strike(player-reel*)는 그 자세 그림 자체 좌표다(한 장뿐이라 옮기지 않는다).
 // 손 자리는 그 자세의 낚싯대가 몸과 닿는 칸이고, 도구는 손에서 낚싯대 방향으로 짧게 뻗는다. 손 칸은 비워 손이 자루를 쥔 것처럼 보이게 한다.
 // 옆 방향은 오른쪽을 보는 그림이다(왼쪽은 장면이 뒤집는다). 글자: w·W 나무 자루, m·M 쇠 머리, k 외곽선(캐릭터 외곽선 색).
@@ -58,7 +58,14 @@ const SHOVEL_HOLD_DOWN = L(8,
   '.............wWw',
 )
 
-export const TOOL_ART: Readonly<Record<ToolArtId, Readonly<Record<ToolPose, Readonly<Record<Dir, Layer>>>>>> = {
+type Dir3 = Exclude<Dir, 'dr' | 'ur'>
+/**
+ * 대각 그림(dr·ur)은 몸통·손 자리가 앞·뒤 그림과 같아서(sprites.ts) 도구도 앞·뒤 덧그림을 그대로 쓴다:
+ * 앞대각 = 앞, 뒤대각 = 뒤(서기·걷기는 대각 몸통이 손을 같은 칸 x14·x1에 둔다, 던지기·감기는 앞·뒤 그림에 얼굴만 바꿨다)
+ */
+const withDiag = (m: Readonly<Record<Dir3, Layer>>): Readonly<Record<Dir, Layer>> => ({ ...m, dr: m.down, ur: m.up })
+
+const TOOL_ART3: Readonly<Record<ToolArtId, Readonly<Record<ToolPose, Readonly<Record<Dir3, Layer>>>>>> = {
   axe: {
     hold: {
       down: AXE_HOLD_DOWN,
@@ -282,6 +289,10 @@ export const TOOL_ART: Readonly<Record<ToolArtId, Readonly<Record<ToolPose, Read
   },
 }
 
+export const TOOL_ART: Readonly<Record<ToolArtId, Readonly<Record<ToolPose, Readonly<Record<Dir, Layer>>>>>> = Object.fromEntries(
+  Object.entries(TOOL_ART3).map(([id, poses]) => [id, { hold: withDiag(poses.hold), raise: withDiag(poses.raise), strike: withDiag(poses.strike) }]),
+) as Record<ToolArtId, Record<ToolPose, Record<Dir, Layer>>>
+
 /**
  * 낚싯대 들기(서기·걷기). 던지기·감기 그림은 원래 낚싯대 그대로이고(줄 끝 ROD_TIP), 서기·걷기만 원래 대를 지우고 이 덧그림으로 쥔다.
  * 좌표는 그 자세 그림 좌표 그대로다: 앞·뒤 걷기는 몸통이 대기 그림과 같고, 옆은 outfit.ts가 팔을 걷기 0 자리(손 x10, 17·18행)로 맞춘다.
@@ -304,7 +315,7 @@ const ROD_HOLD_DOWN = L(5,
   '..............Rk',
   '..............R.',
 )
-export const ROD_HOLD: Readonly<Record<Dir, Layer>> = {
+export const ROD_HOLD: Readonly<Record<Dir, Layer>> = withDiag({
   down: ROD_HOLD_DOWN,
   up: mirror(ROD_HOLD_DOWN),
   side: L(8,
@@ -320,7 +331,7 @@ export const ROD_HOLD: Readonly<Record<Dir, Layer>> = {
     '..........ss....',
     '..........sk....',
   ),
-}
+})
 
 /** 도구 칸(DOM) 아이콘: 세운 도구 16×16. 낚싯대 칸은 기존 낚싯대 그림(rod-1)을 쓴다. sprites.ts SPRITES에 'tool-<id>'로 들어간다 */
 const ICON_PALETTE: Readonly<Record<string, string>> = { ...TOOL_COLORS, k: '#2b2118' }

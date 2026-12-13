@@ -2,17 +2,19 @@
 // 전부 자체 디자인 16px 픽셀 아트. 캔버스 내부 색은 theme 토큰 규칙의 승인된 예외(낚시 캔버스 내부 색)다.
 // 유니폼은 색 배합·무늬만 쓴다. 엠블럼·로고·글자는 없다(16px 몸판에 그릴 칸도 없다).
 //
-// 덧그림(Layer)은 그 방향 대기 그림(player-idle-down / -up / -side) 좌표로 그린다. y는 첫 줄의 행 번호, 각 줄은 16칸.
+// 덧그림(Layer)은 그 방향 대기 그림(player-idle-down / -up / -side / -dr / -ur) 좌표로 그린다. y는 첫 줄의 행 번호, 각 줄은 16칸.
 // 글자: '.' 그대로 둠, 'k' 외곽선, 'a'·'A' 머리색(밝은·그늘), 's' 피부, 그 밖의 글자는 그 품목 palette의 색.
 // 낚시 장면은 옷 입힌 그림을 그대로 그리고, 왼쪽은 옆 그림을 좌우로 뒤집는다.
 
 export type Layer = { y: number; rows: readonly string[] }
-export type Dir = 'down' | 'up' | 'side'
+/** dr = 앞대각(아래-오른쪽), ur = 뒤대각(위-오른쪽). 대각 덧그림이 없으면 dr은 down, ur은 up 덧그림을 쓴다(outfit.ts layerOf) */
+export type Dir = 'down' | 'up' | 'side' | 'dr' | 'ur'
 /**
  * under: 모자를 써도 그리는 첫 줄(기본 7 = 머리띠 아래).
  * hatted: 모자를 썼을 때 대신 쓰는 덧그림(통째로 그린다). 옆으로 부푸는 머리(뽀글·양갈래)가 모자 챙처럼 보이지 않게 얼굴 옆에 붙인다
  */
-export type Layers = { down: Layer; up?: Layer; side?: Layer; under?: number; hatted?: { down: Layer; up?: Layer; side?: Layer } }
+export type DirLayers = { down: Layer; up?: Layer; side?: Layer; dr?: Layer; ur?: Layer }
+export type Layers = DirLayers & { under?: number; hatted?: DirLayers }
 
 /** 상의 무늬. 좌표는 머리 위치 기준이라 걸음에 몸이 1px 내려가도 무늬가 흔들리지 않는다 */
 export type Pattern = 'stripeH' | 'stripeV' | 'check'
@@ -32,7 +34,7 @@ export type HatArt =
   | { kind: 'beanie'; palette: { h: string; H: string; p: string; c: string } | null }
   /** 비니를 벗기고(짧은 머리) 아무것도 쓰지 않는다 */
   | { kind: 'none' }
-  | { kind: 'overlay'; palette: Readonly<Record<string, string>>; layers: Layers }
+  | { kind: 'overlay'; palette: Readonly<Record<string, string>>; layers: DirLayers }
 
 const L = (y: number, ...rows: string[]): Layer => ({ y, rows })
 
@@ -175,6 +177,14 @@ export const HAT_ART: Readonly<Record<string, HatArt>> = {
         '...knnnnnnnnk...',
         '...knnnnnnnnkkk.',
         '...knnnnnnnNNNNk',
+      ),
+      // 앞대각: 챙이 오른쪽 앞으로 비스듬히
+      dr: L(2,
+        '.....kkkkkk.....',
+        '....knnnnnnk....',
+        '...knnnnwnnnk...',
+        '...knnnnnnnnkk..',
+        '...knNNNNNNNNNk.',
       ),
     },
   },
@@ -414,6 +424,14 @@ export const HAIR_ART: Readonly<Record<string, Layers | null>> = {
       'kak.............',
       '.kak............',
       '..k.............',
+    ),
+    // 앞대각: 꽁지가 뒤(왼쪽)로
+    dr: L(5,
+      '..kk............',
+      '.kak............',
+      'kaak............',
+      'kak.............',
+      '.kk.............',
     ),
   },
   bun: { down: BUN },

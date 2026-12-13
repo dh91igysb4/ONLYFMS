@@ -11,7 +11,7 @@ const color = (sp: Sprite, x: number, y: number): string | null => {
   return ch === undefined || ch === '.' ? null : sp.palette[ch]
 }
 const ART = { hat: HAT_ART, top: TOP_ART, bottom: BOTTOM_ART, hair: HAIR_ART, hairColor: HAIR_COLORS, rodSkin: ROD_ART } as const
-const IDLE = { down: 'player-idle-down', up: 'player-idle-up', side: 'player-idle-side' } as const
+const IDLE = { down: 'player-idle-down', up: 'player-idle-up', side: 'player-idle-side', dr: 'player-idle-dr', ur: 'player-idle-ur' } as const
 /** 낚싯대를 손에 쥐는 서기·걷기 그림(던지기·감기 빼고) */
 const HOLD_POSES = POSES.filter((n) => !n.startsWith('player-cast') && !n.startsWith('player-reel'))
 const RODS = new Set(['r', 'R', 'g'])
@@ -179,7 +179,7 @@ describe('든 도구 그림', () => {
 
   test('던지기·감기 그림의 낚싯대는 원래 그림 그대로다(줄 끝 ROD_TIP) — 스킨은 대 칸 색만 바꾼다', () => {
     const casts = POSES.filter((n) => !HOLD_POSES.includes(n))
-    expect(casts).toHaveLength(6)
+    expect(casts).toHaveLength(10)
     for (const [id, skin] of Object.entries(ROD_ART)) {
       const s = playerSprites({ ...DEFAULT_OUTFIT, rodSkin: id }, 'rod')
       for (const name of casts) {
@@ -200,7 +200,7 @@ describe('든 도구 그림', () => {
   })
 
   test('서기·걷기에서는 낚싯대를 손에 쥔다: 손잡이 바로 아래 주먹이 팔과 이어지고, 대·주먹이 한 덩어리다', () => {
-    expect(HOLD_POSES).toHaveLength(10) // player-idle(=idle-down) + 서기 3 + 걷기 6
+    expect(HOLD_POSES).toHaveLength(16) // 대각 6장 + player-idle(=idle-down) + 서기 3 + 걷기 6
     const pal = SPRITES['player-idle-down'].palette
     const skin = pal.s
     const rodC = new Set([pal.r, pal.R, pal.g])

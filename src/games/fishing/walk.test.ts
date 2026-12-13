@@ -71,6 +71,16 @@ describe('stepWalk', () => {
     expect(Math.hypot(p.pos.x - start.x, p.pos.y - start.y)).toBeLessThan(WALK_SPEED + 0.5)
   })
 
+  it('걸은 쪽(heading, 8방향)을 기억하고 멈춰도 남는다', () => {
+    const s = Math.SQRT1_2
+    let p = stepWalk(VILLAGE, player(center(open!.tx, open!.ty)), { x: s, y: s }, 20, ALL_AREAS_OPEN)
+    expect(p.heading).toBe(1)
+    p = stepWalk(VILLAGE, p, { x: -s, y: -s }, 20, ALL_AREAS_OPEN)
+    expect(p.heading).toBe(5)
+    p = stepWalk(VILLAGE, p, { x: 0, y: 0 }, 20, ALL_AREAS_OPEN)
+    expect(p.heading).toBe(5)
+  })
+
   it('신발 배율: speed 1.75면 같은 입력·시간의 이동 거리가 1.75배', () => {
     const start = player(center(open!.tx, open!.ty))
     const a = stepWalk(VILLAGE, start, { x: 1, y: 0 }, 40, ALL_AREAS_OPEN)

@@ -72,6 +72,19 @@ export function screenFacing(f: Facing, deg: number): Facing {
   return x > 0 ? 'right' : 'left'
 }
 
+const FACING_STEP: Readonly<Record<Facing, number>> = { right: 0, down: 2, left: 4, up: 6 }
+
+/**
+ * 사람이 화면에서 보이는 쪽 0..7(0 = 오른쪽, 2 = 아래, 4 = 왼쪽, 6 = 위, 시계 방향 45°씩).
+ * heading(땅 기준 8방향, 걸은 쪽)이 바라보는 쪽과 45° 안이면 그것을, 아니면(그 뒤 자동으로 돌아섰으면) 바라보는 쪽을 쓴다
+ */
+export function screenDir8(f: Facing, heading: number | undefined, deg: number): number {
+  const fs = FACING_STEP[f]
+  const d = heading === undefined ? 4 : (((heading - fs) % 8) + 8) % 8
+  const world = d <= 1 || d >= 7 ? heading! : fs
+  return (((world + viewOf(deg)) % 8) + 8) % 8
+}
+
 /** 각도에 가장 가까운 그림 방향 0..7 */
 export function viewOf(deg: number): number {
   return ((Math.round(deg / 45) % 8) + 8) % 8
