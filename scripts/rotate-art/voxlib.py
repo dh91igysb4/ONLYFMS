@@ -50,8 +50,9 @@ class Model:
 GRASS = (hexc('#7fae54'), hexc('#78a64f'), hexc('#6f9a49'))
 
 
-def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=True, shadow=(5, 4), outline=(0x3b, 0x2a, 0x1e), transparent=False, height=1.0, keep=None, ground=True):
-    """height: 높이 배율(화면 y = y'*K - z*height). keep: 그릴 복셀만 True인 배열(없으면 모두)"""
+def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=True, shadow=(5, 4), outline=(0x3b, 0x2a, 0x1e), transparent=False, height=1.0, keep=None, ground=True, diag_fix=False):
+    """height: 높이 배율(화면 y = y'*K - z*height). keep: 그릴 복셀만 True인 배열(없으면 모두).
+    diag_fix: 대각선 시점에서 y면이 x면 명암으로 얼룩지는 것을 고친다(섬·농장 그림은 옛 결과를 지키려고 꺼 둔다)"""
     X, Y, Z = m.X, m.Y, m.Z
     solid = m.solid if keep is None else (m.solid & keep)
     CX, CY = center if center else (X / 2, Y / 2)
@@ -94,6 +95,18 @@ def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=Tru
                     dz = iz[h] != pz_[h]
                     dxm = (ix[h] != px_[h]) & ~dz
                     dym = (iy[h] != py_[h]) & ~dz & ~dxm
+                    if diag_fix:
+                        # 대각선 시점에서는 한 걸음에 x·y 칸이 함께 바뀐다. x만 바뀐 칸이 비어 있고 y만 바뀐 칸이 차 있으면 y면으로 들어온 것이다
+                        both = np.nonzero(dxm & (iy[h] != py_[h]))[0]
+                        if both.size:
+                            hb = h[both]
+                            def filled(ax, ay):
+                                inside = (ax >= 0) & (ax < X) & (ay >= 0) & (ay < Y)
+                                r = np.zeros(ax.size, bool)
+                                r[inside] = solid[ax[inside], ay[inside], iz[hb][inside]]
+                                return r
+                            sw = both[~filled(ix[hb], py_[hb]) & filled(px_[hb], iy[hb])]
+                            dxm[sw] = False; dym[sw] = True
                     fn[dxm] = 0; fn[dym] = 0
                     fn[dxm, 0] = np.sign(px_[h][dxm] - ix[h][dxm])
                     fn[dym, 1] = np.sign(py_[h][dym] - iy[h][dym])

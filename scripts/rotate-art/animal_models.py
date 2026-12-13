@@ -29,15 +29,15 @@ def chicken():
     m = Model(14, 10, 14, {'w': '#f7f4ec', 'W': '#cfc8b8', 'r': '#d8343a', 'y': '#f2a93b', 'k': K_OUT})
     cy = 5
     legs(m, [5, 7], [cy - 1, cy + 1], 3, 'y', w=1)
-    ellipsoid(m, 6, cy, 5.5, 3.6, 2.4, 2.6, 'w')         # 몸
+    ellipsoid(m, 6, cy, 5.5, 4.0, 3.6, 3.0, 'w')         # 몸(앞에서 봐도 통통하게: 실제 폭보다 넓다)
     m.paint(3, 9, 0, 10, 3, 5, 'W')                       # 배 그늘
-    ellipsoid(m, 2.6, cy, 7.2, 1.4, 1.6, 2.2, 'w')        # 꽁지
-    ellipsoid(m, 9.2, cy, 8.4, 1.6, 1.5, 1.8, 'w')        # 머리
+    ellipsoid(m, 2.4, cy, 7.6, 1.6, 2.4, 2.4, 'w')        # 꽁지
+    ellipsoid(m, 9.2, cy, 8.6, 1.8, 2.0, 2.0, 'w')        # 머리
     m.box(9, 11, cy - 1, cy + 1, 10, 11, 'r')             # 볏
     m.put(10, cy - 1, 11, 'r'); m.put(9, cy, 11, 'r')
     m.box(11, 12, cy - 1, cy + 1, 8, 9, 'y')              # 부리
     m.box(10, 11, cy - 1, cy + 1, 7, 8, 'r')              # 턱볏
-    m.put(10, cy - 2, 9, 'k'); m.put(10, cy + 1, 9, 'k')  # 눈
+    m.put(10, cy - 2, 9, 'k'); m.put(10, cy + 2, 9, 'k')  # 눈
     return m
 
 

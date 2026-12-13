@@ -1,7 +1,7 @@
 """섬·농장 8방향 그림 묶음을 만든다: python3 scripts/rotate-art/build.py
 
-복셀 모델(isle_models·farm_models·coop_model·animal_models)을 8방향(45°씩)으로 그려 그림 묶음 두 장
-public/fishing/rot/{isle,farm}.png 와 칸 자리 표 src/games/fishing/rotArt.ts(생성 파일)를 쓴다.
+복셀 모델(isle_models·farm_models·coop_model·animal_models·hall_model)을 8방향(45°씩)으로 그려 그림 묶음
+public/fishing/rot/{isle,farm,village}.png 와 칸 자리 표 src/games/fishing/rotArt.ts(생성 파일)를 쓴다.
 투영은 voxlib.py 머리말: screen_x = x', screen_y = y' * K - z (x' y' = 카메라 각도만큼 돌린 땅 좌표).
 각 그림의 기준점(ax, ay)은 모델 바닥 가운데가 그림 안에서 놓이는 자리다(게임은 자리 사각형 가운데를 여기에 맞춘다).
 """
@@ -19,6 +19,7 @@ import isle_models  # noqa: E402
 import farm_models  # noqa: E402
 import coop_model  # noqa: E402
 import animal_models  # noqa: E402
+import village_models  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT_PNG = os.path.join(ROOT, 'public', 'fishing', 'rot')
@@ -47,7 +48,14 @@ for kind in farm_models.CROPS:
     for stage in range(4):
         FARM[f'crop-{kind}-{stage}'] = ((lambda k=kind, s=stage: farm_models.crop(k, s)), (28, 40), -28, (1, 1))
 
-SHEETS = {'isle': ISLE, 'farm': FARM}
+# 마을: 회관(사진의 실제 건물을 모티브로 한 모델, hall_model.py). 마을의 나무·바위는 섬 그림을 같이 쓴다
+VILLAGE = {
+    **village_models.ALL,
+}
+
+SHEETS = {'isle': ISLE, 'farm': FARM, 'village': VILLAGE}
+# 대각선 명암 얼룩 고침(voxlib.render diag_fix): 새 그림 묶음만 켠다(섬·농장은 옛 결과 그대로)
+DIAG_FIX = {'village'}
 # 높이 배율(화면 y = y'*K - z*HEIGHT). 땅을 K배로 누르는 정사영 카메라(내려다보는 각 asin K ≈ 38°)라면 높이는 cos = sqrt(1 - K²) ≈ 0.785배다.
 # 2026-12-14 사용자: 1배는 "높이가 너무 높다" → 이 값으로 맞춤. 캐릭터·가축(옛 그림)은 그대로라 상대적으로 조금 커 보인다
 HEIGHT = float(np.sqrt(1 - voxlib.K ** 2))
@@ -92,7 +100,7 @@ def render_one(job):
     top = -int(np.ceil(m.Z * HEIGHT + r * voxlib.K)) - 3
     size = (2 * r + 2, -top + int(np.ceil(r * voxlib.K)) + 4)
     im = voxlib.render(m, view, size=size, top=top, grid=False, shadow=None if front else shadow, transparent=True,
-                       height=HEIGHT, keep=keep, ground=not front)
+                       height=HEIGHT, keep=keep, ground=not front, diag_fix=sheet in DIAG_FIX)
     a = np.asarray(im)
     ys, xs = np.nonzero(a[:, :, 3])
     if xs.size == 0:
@@ -143,7 +151,7 @@ def main():
         '// 칸: [x, y, 폭, 높이, 기준 x, 기준 y]. 기준점 = 모델 바닥 가운데(게임은 자리 사각형 가운데를 여기에 맞춘다).',
         '',
         'export type RotFrame = readonly [number, number, number, number, number, number]',
-        "export type RotSheet = 'isle' | 'farm'",
+        'export type RotSheet = ' + ' | '.join(f"'{s}'" for s in SHEETS),
         'export const ROT_SHEETS: Readonly<Record<RotSheet, string>> = {',
         *[f"  {s}: '/fishing/rot/{s}.png'," for s in SHEETS],
         '}',
@@ -160,7 +168,7 @@ def main():
         'export const ROT_FOOT: Readonly<Record<string, readonly [number, number, number, number]>> = {',
     ]
     for name in sorted(frames):
-        if name.endswith('-front') or name.startswith(('crop-', 'animal-')):
+        if name.endswith('-front') or name.startswith(('crop-', 'animal-', 'fence-')):
             continue
         fn = SHEETS[frames[name][0]][name][0]
         r = ', '.join(f'{v:g}' for v in foot_rect(fn()))
