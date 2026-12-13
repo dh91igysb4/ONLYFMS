@@ -454,6 +454,20 @@ const FURN_BED = furn(paint(16, 32)
   .fill(2, 15, 12, 13, 'r').fill(12, 15, 2, 13, 'R').fill(2, 27, 12, 1, 'R').dots([[5, 18], [9, 18], [7, 21], [5, 24], [9, 24]], 'R').fill(2, 15, 12, 1, 'k')
   .fill(2, 28, 12, 2, 'T').fill(2, 29, 12, 1, 'w').fill(1, 31, 14, 1, 'k').fill(2, 30, 12, 1, 'W'))
 
+// 돌린 침대(2×1칸, 32×20, v50): 머리판이 왼쪽, 베개·이불이 오른쪽으로 눕는다. 윗면(매트리스)과 앞 옆판이 보인다
+const FURN_BED_R = furn(paint(32, 20)
+  // 머리판(왼쪽, 위로 솟음)
+  .fill(1, 0, 5, 17, 'w').box(0, 0, 7, 18, 'k').fill(1, 1, 1, 16, 'h').fill(2, 1, 3, 14, 'T').fill(5, 1, 1, 16, 'W').dots([[3, 4], [3, 12]], 'y')
+  // 매트리스 윗면: 베개(흰)·접힌 흰 천·이불(붉은), 발 쪽 나무 테
+  .box(6, 3, 26, 12, 'k')
+  .fill(7, 4, 6, 10, 'l').fill(7, 13, 6, 1, 'L').fill(7, 8, 6, 2, 'L').fill(12, 4, 1, 10, 'L')
+  .fill(13, 4, 3, 10, 'l').fill(15, 4, 1, 10, 'L')
+  .fill(16, 4, 13, 10, 'r').fill(16, 12, 13, 2, 'R').fill(28, 4, 1, 10, 'R').dots([[19, 6], [23, 6], [21, 9], [19, 11], [25, 9]], 'R').fill(16, 4, 1, 10, 'k')
+  .fill(29, 4, 2, 10, 'T').fill(30, 4, 1, 10, 'w')
+  // 앞 옆판과 다리
+  .fill(6, 15, 26, 2, 'w').fill(7, 16, 24, 1, 'W').fill(6, 17, 26, 1, 'k').box(6, 14, 26, 4, 'k')
+  .fill(7, 18, 2, 2, 'D').fill(29, 18, 2, 2, 'D').fill(1, 18, 4, 2, 'D'))
+
 const FURN_CHAIR = furn(paint(16, 16)
   // 등받이: 위 가로대와 살 셋
   .fill(4, 1, 8, 2, 'T').fill(4, 1, 8, 1, 'h').box(3, 0, 10, 4, 'k')
@@ -475,6 +489,17 @@ const FURN_TABLE = furn(paint(32, 18)
   .fill(1, 12, 30, 2, 'w').fill(1, 13, 30, 1, 'W').fill(0, 14, 32, 1, 'k')
   .fill(2, 15, 2, 2, 'W').fill(28, 15, 2, 2, 'W').box(1, 14, 4, 4, 'k').box(27, 14, 4, 4, 'k').fill(2, 15, 1, 2, 'w').fill(28, 15, 1, 2, 'w')
   .fill(12, 15, 8, 1, 'D'))
+
+// 돌린 식탁(1×2칸, 16×34, v50): 세로로 긴 윗판과 가운데 식탁보, 찻잔 둘·꽃병, 앞 띠, 다리 넷
+const FURN_TABLE_R = furn(paint(16, 34)
+  .fill(1, 2, 14, 25, 'T').fill(1, 2, 14, 1, 'h').box(0, 1, 16, 27, 'k')
+  .fill(3, 6, 1, 5, 'w').fill(11, 20, 1, 5, 'w')
+  .fill(4, 2, 8, 25, 'l').fill(4, 26, 8, 1, 'L').fill(4, 2, 1, 25, 'L').fill(11, 2, 1, 25, 'L')
+  .fill(7, 12, 2, 4, 'b').box(6, 11, 4, 6, 'k').dots([[7, 10], [8, 9], [6, 9], [9, 10]], 'r').dots([[7, 9], [8, 10]], 'g')
+  .fill(6, 5, 4, 2, 'l').box(5, 4, 6, 4, 'k').dots([[10, 5]], 'k').fill(6, 21, 4, 2, 'l').box(5, 20, 6, 4, 'k').dots([[10, 21]], 'k')
+  .fill(1, 28, 14, 2, 'w').fill(1, 29, 14, 1, 'W').fill(0, 30, 16, 1, 'k')
+  .fill(2, 31, 2, 2, 'W').fill(12, 31, 2, 2, 'W').box(1, 30, 4, 4, 'k').box(11, 30, 4, 4, 'k').fill(2, 31, 1, 2, 'w').fill(12, 31, 1, 2, 'w')
+  .fill(5, 31, 6, 1, 'D'))
 
 const FURN_SHELF = (() => {
   const b = paint(16, 16)
@@ -593,6 +618,20 @@ const DECO_BENCH = deco(paint(32, 20)
   .fill(14, 15, 4, 3, 'I').box(13, 14, 6, 5, 'k')
   .fill(0, 19, 32, 1, 'h'))
 
+/** 돌린 벤치(1×2칸, 16×36, v50): 세로로 놓인 벤치를 옆에서 비스듬히 본 모습. 왼쪽 등받이 판자 셋, 앉는 판(윗면), 위아래 쇠 팔걸이·다리 */
+const DECO_BENCH_R = deco(paint(16, 36)
+  // 등받이(왼쪽, 위로 솟는다): 세로 판자 둘
+  .fill(1, 1, 4, 28, 'T').fill(1, 1, 1, 28, 'h').fill(3, 1, 1, 28, 'k').fill(4, 1, 1, 28, 'w').box(0, 0, 6, 30, 'k')
+  // 앉는 판(윗면, 판자 셋)과 앞 옆면
+  .fill(6, 7, 9, 24, 'T').fill(6, 7, 9, 1, 'h').fill(9, 7, 1, 24, 'w').fill(12, 7, 1, 24, 'w').box(5, 6, 11, 26, 'k')
+  .fill(6, 32, 9, 1, 'w').fill(6, 33, 9, 1, 'W').fill(5, 34, 11, 1, 'k').fill(5, 32, 1, 2, 'k').fill(15, 32, 1, 2, 'k')
+  // 쇠 팔걸이(위·아래 끝, 등받이에서 앉는 판 앞까지)
+  .fill(1, 5, 14, 2, 'i').fill(1, 5, 14, 1, 'j').box(0, 4, 16, 4, 'k')
+  .fill(1, 26, 14, 2, 'i').fill(1, 26, 14, 1, 'j').box(0, 25, 16, 4, 'k')
+  // 다리
+  .fill(1, 30, 2, 4, 'I').box(0, 29, 4, 6, 'k').fill(13, 34, 2, 1, 'I').fill(7, 34, 2, 1, 'I')
+  .fill(0, 35, 16, 1, 'h'))
+
 /** 가로등: 작은 지붕 → 유리 등롱(안 불빛) → 긴 쇠 기둥(가운데 고리 장식) → 받침 */
 function streetLamp(b: Brush, glass: string, glow: string, rim: string, cap: string): Brush {
   b.fill(7, 0, 2, 1, 'k').fill(6, 1, 4, 1, cap).fill(5, 2, 6, 1, cap).dots([[6, 1]], 'h').dots([[5, 1], [10, 1], [4, 2], [11, 2]], 'k').fill(5, 3, 6, 1, 'k')
@@ -686,8 +725,10 @@ export const HOUSE_ART: Record<string, Art> = {
   house: house(),
   manor: manor(),
   'furn-bed': FURN_BED,
+  'furn-bed-r': FURN_BED_R,
   'furn-chair': FURN_CHAIR,
   'furn-table': FURN_TABLE,
+  'furn-table-r': FURN_TABLE_R,
   'furn-shelf': tallen(FURN_SHELF, 3, 8, 1),
   'furn-plant': FURN_PLANT,
   'furn-lamp': tallen(FURN_LAMP, 9, 10, 7),
@@ -698,6 +739,7 @@ export const HOUSE_ART: Record<string, Art> = {
   'deco-stonePath': DECO_STONE_PATH,
   'deco-fence': DECO_FENCE,
   'deco-bench': DECO_BENCH,
+  'deco-bench-r': DECO_BENCH_R,
   'deco-lamp': tallen(DECO_LAMP, 9, 10, 14),
   'deco-crystalLamp': tallen(DECO_CRYSTAL_LAMP, 9, 10, 12),
   'deco-memorialLamp': tallen(DECO_MEMORIAL_LAMP, 9, 10, 12),

@@ -11,12 +11,13 @@ import { syncTags, type Tag } from './peerTags.ts'
 import { BRAG_MS, bragCard, CHAT_GAP_MS, CHAT_MAX, CHAT_MS, cleanChat, EMOTE_MS, EMOTES, encodeBrag, encodeChat, encodeEmote, parseShow, type EmoteId, type Show } from './show.ts'
 import { SPRITES } from './sprites.ts'
 import { AREAS, BAGS, FRIDGES, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
-import { HOUSE_MOVE_COST, HOUSE_SPAN, canDecorate, canMoveTo, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape, type TilePos } from './isle.ts'
+import { HOUSE_MOVE_COST, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape, type TilePos } from './isle.ts'
 import { choppedToday, forestMap } from './chop.ts'
-import { canPlace, furnSpan, type FurnId, type Placed } from './home.ts'
-import { anchorFor } from './span.ts'
-import { BoatPanel, DecoPanel, FurnPanel, IsleChoosePanel, sameGroundHint, WorkbenchPanel } from './IslePanels.tsx'
-import { decoAt, decoSpan, type DecoId, type DecoPlaced } from './deco.ts'
+import type { Placed } from './home.ts'
+import { BoatPanel, IsleChoosePanel, WorkbenchPanel } from './IslePanels.tsx'
+import { EditBar, type EditUi } from './EditBar.tsx'
+import { brushList, buildGhost, moveGhost, moveTo, nudge, select, targetAt, targetSpan, turn, type Brush, type EditPlace, type Ghost } from './placing.ts'
+import type { DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
 import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, mineOn, type BaitKind } from './research.ts'
 import { EnergyBar, MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
@@ -47,10 +48,10 @@ import { HALL_ELEVATOR_ENTRY } from './maps/hall.ts'
 import { PREVIEW_ISLE_KEY, fishSellPrice, teleporterOpen, type Action, type DiscardAt, type Fish, type PendingView, type View } from './logic.ts'
 import { barParams, barResult, gaugeAt, initBar, stepBar, type Bar, type BarParams } from './minigame.ts'
 import { conditionsAt, nextTideChange, tideAt, type Conditions } from './clock.ts'
-import { drawWorld, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type ScenePeer } from './scene.ts'
+import { drawWorld, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type SceneGhost, type ScenePeer } from './scene.ts'
 import { spriteDataUrl } from './sprites.ts'
 import {
-  addHole, castTarget, interactionAt, interactionNear, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileAt, tileOf,
+  addHole, castTarget, interactionAt, interactionNear, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileOf,
   type FameSlot, type Facing, type Interaction, type MapDef, type MapDynamic, type Opened, type TileFacing, type Vec,
 } from './map.ts'
 import { mapFor } from './maps/index.ts'
@@ -340,6 +341,9 @@ const TIDE_WARN_TEXT = '곧 밀물입니다'
 const TIDE_IN_TEXT = '밀물이 들어와 물가로 나왔습니다'
 const REFROZE_TEXT = '구멍이 다시 얼었습니다'
 const TIDE_NOTICE_MS = 3000
+/** 꾸미기 도면 편집: 이만큼(css px) 끌어야 화면 옮기기로 본다(그보다 짧으면 칸 누르기), 방향키로 화면을 미는 속도(논리 px/ms) */
+const EDIT_DRAG_PX = 6
+const EDIT_PAN_PX_PER_MS = 0.25
 /** 폭탄 연출: 심지가 타는 시간과 터지는 시간(합 2초, 설계 §4.3). 요청은 놓는 순간 보내고 연출과 응답이 둘 다 끝나면 맵을 바꾼다 */
 const BOMB_FUSE_MS = 1600
 const BOMB_SHOW_MS = 2000
@@ -400,6 +404,7 @@ const FISHING_MESSAGES: Record<string, string> = {
   no_house: '집을 먼저 지어 주세요',
   no_furn: '보관함에 그 가구가 없습니다',
   bad_spot: '거기는 놓을 수 없습니다',
+  bad_rot: '그 물건은 돌릴 수 없습니다',
   room_full: '방에 더 놓을 수 없습니다',
   no_furn_here: '거기에 가구가 없습니다',
   furn_full: '보관함이 가득 찼습니다(종류마다 최대 99)',
@@ -801,25 +806,11 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const frontRaw = interactionAt(rt.map, rt.player.pos, rt.player.facing, areas, dyn)
     rt.hereFacing = rt.player.facing
     const usable = (i: NonNullable<Interaction>): boolean =>
-      !(rt.owner !== null && isFixtureAct(i)) && !(i.kind === 'mineDoor' && !mineOn())
+      !(rt.owner !== null && isFixtureAct(i)) && !(i.kind === 'mineDoor' && !mineOn()) && i.kind !== 'furnSpot' && i.kind !== 'furn'
     // 남의 섬에서는 고정물(텐트 안내 등) 행동이 없다. 갱도 입구는 광산 플래그가 켜져야 쓸 수 있다(꺼져 있으면 서버 행동이 모두 feature_off)
     let at: Interaction = frontRaw && usable(frontRaw) ? frontRaw : null
-    // 집 안 빈 칸: 규칙(canPlace)에 맞는 칸만 놓기
-    if (at?.kind === 'furnSpot') {
-      const sh = ownShapeOf(viewRef.current?.isle)
-      if (!sh || !canPlace(sh.house ?? 0, sh.placed ?? [], at.tx, at.ty)) return null
-    }
-    // 꾸미기 모드(내 섬, 다른 행동이 없을 때): 앞 칸의 꾸미기는 치우기, 놓을 수 있는 땅은 놓기
-    if (!at && decoModeRef.current && rt.map.id === 'isle' && rt.owner === null) {
-      const sh = ownShapeOf(viewRef.current?.isle)
-      const { tx, ty } = standTile(rt.map, rt.player.pos)
-      const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[rt.player.facing]
-      const fx = tx + dx
-      const fy = ty + dy
-      if (sh?.deco && decoAt(sh.deco, fx, fy)) return { kind: 'decoHere', tx: fx, ty: fy }
-      // 길 칸에는 흙길이, 꽃 칸에는 꽃밭이 안 되므로 둘 중 하나라도 되면 놓을 칸이다(나머지 꾸미기는 보관함 창이 칸마다 가린다)
-      if (sh && (canDecorate(sh, fx, fy, 'path') || canDecorate(sh, fx, fy, 'flowers'))) return { kind: 'decoSpot', tx: fx, ty: fy }
-    }
+    // 집 안 가구는 걸어가 놓지 않고 꾸미기 도면 편집으로 놓는다(2026-12-13)
+    if (at?.kind === 'furnSpot' || at?.kind === 'furn') at = null
     // 내 섬의 개간 구역 나무·바위: 왜 못 캐는지 알려 준다
     if (!at && rt.map.id === 'isle' && rt.owner === null) {
       const sh = ownShapeOf(viewRef.current?.isle)
@@ -1082,7 +1073,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (at?.kind === 'node') rt.openPress = { key, at: interactionKey(at) }
       return
     }
-    if (rt.busy || rt.trans || rt.drill || menuRef.current || !viewRef.current) return
+    if (rt.busy || rt.trans || rt.drill || menuRef.current || !viewRef.current || editRef.current) return
     switch (rt.phase) {
       case 'idle': {
         if (source !== 'action') break
@@ -1186,18 +1177,6 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         if (at.dir === 'up') leaveMine()
         // 곡괭이질 직후·출구가 막 나온 직후의 누르기는 연타로 보고 내려가지 않는다
         else if (performance.now() >= rt.mineDownAfter) void mineDown()
-      } else if (at.kind === 'furnSpot') {
-        setNotice(null)
-        furnSpotRef.current = { tx: at.tx, ty: at.ty, facing: rt.player.facing }
-        setMenu('furn')
-      } else if (at.kind === 'furn') {
-        void pickUpFurn(at.tx, at.ty)
-      } else if (at.kind === 'decoSpot') {
-        setNotice(null)
-        furnSpotRef.current = { tx: at.tx, ty: at.ty, facing: rt.player.facing }
-        setMenu('deco')
-      } else if (at.kind === 'decoHere') {
-        void ownAct({ type: 'undecorate', tx: at.tx, ty: at.ty })
       } else if (at.kind === 'workbench') {
         setNotice(null)
         setMenu('workbench')
@@ -1852,8 +1831,6 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
 
   // ------------------------------------------------------------ 내 섬 C: 집(설계 2026-11-26-my-isle-c §4.5)
-  /** 가구 놓기 창을 연 빈 칸 */
-  const furnSpotRef = useRef<{ tx: number; ty: number; facing: Facing } | null>(null)
   /** 서버 상태를 바꾸는 집 행동: 성공하면 내 섬·집 맵을 새 상태로 */
   async function ownAct(payload: Action, after?: () => void) {
     setNotice(null)
@@ -1866,76 +1843,245 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
     }
   }
-  /** 앞 칸이 막혔을 때 발이 걸치지 않게 서 있는 칸 가운데로 옮긴다(가구·꾸미기를 놓은 뒤) */
-  const snapToTile = () => {
-    const t = standTile(rt.map, rt.player.pos)
-    rt.player = { ...rt.player, pos: { x: t.tx * TILE + TILE / 2, y: t.ty * TILE + TILE / 2 }, moving: false, walkMs: 0 }
+
+  // ------------------------------------------------------------ 꾸미기 도면 편집(2026-12-13)
+  // 「꾸미기」를 누르면 캐릭터는 멈추고 칸 격자가 깔린다. 칸을 눌러 만들기(보관함 물건 놓기)·편집(놓인 것·집·작업대 옮기기, 돌리기)·
+  // 삭제(보관함으로)를 한다. 끌면 화면이 움직이고(「연속」을 켜면 끌어서 연달아 놓기·지우기), 방향키도 화면을 민다.
+  /** 내 섬이나 내 집 안에 있는가(「꾸미기」 단추가 보인다) */
+  const [onOwnIsle, setOnOwnIsle] = useState(false)
+  type EditDrag = { x: number; y: number; cam: { x: number; y: number }; moved: boolean }
+  const editRef = useRef<{ map: string; cam: { x: number; y: number }; cursor: TilePos | null; ui: EditUi; drag: EditDrag | null; painted: string | null } | null>(null)
+  const [editUi, setEditUi] = useState<EditUi | null>(null)
+  /** 마지막으로 그린 카메라(화면 왼쪽 위의 월드 좌표). 누른 자리를 칸으로 바꿀 때 쓴다 */
+  const camRef = useRef({ x: 0, y: 0 })
+  /** 편집 요청은 차례로 보낸다(연달아 놓을 때 앞 요청의 결과를 보고 다음을 판단한다) */
+  const editQ = useRef<Promise<void>>(Promise.resolve())
+  const syncOwnIsle = () => {
+    const own = (rt.map.id === 'isle' || rt.map.id === 'home') && rt.owner === null
+    setOnOwnIsle(own)
+    if (editRef.current && (!own || editRef.current.map !== rt.map.id)) endEdit()
   }
-  /** 앞 칸에 가구 id를 놓을 왼쪽 위 칸(여러 칸 가구는 캐릭터 반대쪽으로 뻗는다). 못 놓으면 null */
-  const furnAnchor = (id: FurnId) => {
-    const spot = furnSpotRef.current
+  function setUi(patch: Partial<EditUi>) {
+    const e = editRef.current
+    if (!e) return
+    e.ui = { ...e.ui, ...patch }
+    setEditUi(e.ui)
+  }
+  function editPlace(): EditPlace | null {
     const sh = ownShapeOf(viewRef.current?.isle)
-    if (!spot || !sh) return null
-    return anchorFor(furnSpan(id), spot, spot.facing, (tx, ty) => canPlace(sh.house ?? 0, sh.placed ?? [], tx, ty, id))
+    if (!sh || rt.owner !== null) return null
+    if (rt.map.id === 'isle') return { where: 'isle', shape: sh }
+    if (rt.map.id === 'home') return { where: 'home', level: sh.house ?? 0, placed: sh.placed ?? [] }
+    return null
   }
-  /** 앞 칸에 꾸미기 id를 놓을 왼쪽 위 칸. 못 놓으면 null */
-  const decoAnchor = (id: DecoId) => {
-    const spot = furnSpotRef.current
-    const sh = ownShapeOf(viewRef.current?.isle)
-    if (!spot || !sh) return null
-    return anchorFor(decoSpan(id), spot, spot.facing, (tx, ty) => canDecorate(sh, tx, ty, id))
+  const meTile = () => standTile(rt.map, rt.player.pos)
+  function startEdit() {
+    if (!editPlace() || rt.phase !== 'idle' || rt.trans || rt.drill) return
+    dropInput()
+    rt.player = { ...rt.player, moving: false, walkMs: 0 }
+    const ui: EditUi = { tab: 'build', brush: null, sel: null, swipe: false }
+    editRef.current = { map: rt.map.id, cam: { x: rt.player.pos.x, y: rt.player.pos.y }, cursor: null, ui, drag: null, painted: null }
+    setEditUi(ui)
+    setNotice(null)
+    closeMenu()
   }
-  const placeFurn = (id: FurnId) => {
-    const spot = furnAnchor(id)
-    if (!spot) return
-    void ownAct({ type: 'place', id, tx: spot.tx, ty: spot.ty }, () => {
-      snapToTile()
-      if (menuRef.current === 'furn') closeMenu()
+  function endEdit() {
+    editRef.current = null
+    setEditUi(null)
+    clearMove()
+  }
+  function editAct(make: () => Action | null) {
+    editQ.current = editQ.current.then(async () => {
+      if (!alive.current || !editRef.current) return
+      const payload = make()
+      if (!payload) return
+      try {
+        await act(payload)
+        if (alive.current) refreshOwnPlace()
+      } catch (e) {
+        if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
+      }
     })
   }
-  const pickUpFurn = (tx: number, ty: number) => void ownAct({ type: 'pickUp', tx, ty })
-  // 내 섬 D: 꾸미기 모드(내 섬에서만 버튼이 보인다)
-  const decoModeRef = useRef(false)
-  const [decoMode, setDecoMode] = useState(false)
-  const [onOwnIsle, setOnOwnIsle] = useState(false)
-  const syncOwnIsle = () => {
-    const own = rt.map.id === 'isle' && rt.owner === null
-    setOnOwnIsle(own)
-    if (!own && decoModeRef.current) {
-      decoModeRef.current = false
-      setDecoMode(false)
+  /** 만들기: 붓을 칸 t(왼쪽 위)에 놓는다. 끌어서 놓는 중(swiping)에는 못 놓는 칸을 조용히 건너뛴다 */
+  function editPlaceAt(t: TilePos, swiping: boolean) {
+    const b = editRef.current?.ui.brush
+    if (!b) {
+      if (!swiping) flashInfo('아래 줄에서 놓을 물건을 고르세요', TIDE_NOTICE_MS)
+      return
+    }
+    editAct(() => {
+      const p = editPlace()
+      const isle = viewRef.current?.isle
+      if (!p || !isle) return null
+      const left = b.kind === 'deco' ? isle.decoBox?.[b.id] ?? 0 : isle.furniture?.[b.id] ?? 0
+      if (left < 1) {
+        if (editRef.current?.ui.brush?.id === b.id) setUi({ brush: null })
+        return null
+      }
+      if (!buildGhost(p, b, t, meTile()).ok) {
+        if (!swiping) setNotice({ kind: 'error', text: fishingMessage('bad_spot') })
+        return null
+      }
+      const rot = b.rot === 1 ? { rot: 1 as const } : {}
+      return b.kind === 'deco' ? { type: 'decorate', id: b.id, tx: t.tx, ty: t.ty, ...rot } : { type: 'place', id: b.id, tx: t.tx, ty: t.ty, ...rot }
+    })
+  }
+  /** 삭제: 칸 t의 꾸미기·가구를 보관함으로(집·작업대는 치우지 않는다) */
+  function editDeleteAt(t: TilePos, swiping: boolean) {
+    const p = editPlace()
+    const hit = p && targetAt(p, t.tx, t.ty)
+    if (!hit) return
+    if (hit.kind === 'house' || hit.kind === 'bench') {
+      if (!swiping) flashInfo('집·작업대는 치울 수 없습니다. 편집에서 옮겨 주세요', TIDE_NOTICE_MS)
+      return
+    }
+    editAct(() => {
+      const q = editPlace()
+      const now = q && targetAt(q, t.tx, t.ty)
+      if (!now || now.kind !== hit.kind) return null
+      return now.kind === 'deco' ? { type: 'undecorate', tx: t.tx, ty: t.ty } : { type: 'pickUp', tx: t.tx, ty: t.ty }
+    })
+  }
+  /** 칸을 눌렀다(끌지 않고 뗐다) */
+  function editTap(t: TilePos) {
+    const e = editRef.current
+    if (!e) return
+    e.cursor = t
+    if (e.ui.tab === 'build') return editPlaceAt(t, false)
+    if (e.ui.tab === 'delete') return editDeleteAt(t, false)
+    const p = editPlace()
+    if (!p) return
+    const hit = targetAt(p, t.tx, t.ty)
+    const sel = e.ui.sel
+    if (!sel) {
+      if (hit) setUi({ sel: select(hit) })
+      return
+    }
+    const same = hit && hit.kind === sel.target.kind && hit.tx === sel.target.tx && hit.ty === sel.target.ty
+    // 다른 물건을 누르면 그것을 고르고, 빈 칸(또는 고른 물건 자리)을 누르면 미리보기가 그 칸으로 간다
+    if (hit && !same) setUi({ sel: select(hit) })
+    else if (!same) setUi({ sel: moveTo(sel, t.tx, t.ty) })
+  }
+  function editRotate() {
+    const e = editRef.current
+    if (!e) return
+    if (e.ui.tab === 'edit' && e.ui.sel) setUi({ sel: turn(e.ui.sel) })
+    else if (e.ui.tab === 'build' && e.ui.brush) {
+      const b = e.ui.brush
+      const next = turn({ target: { ...b, tx: 0, ty: 0 }, at: { tx: 0, ty: 0 }, rot: b.rot })
+      setUi({ brush: { ...b, rot: next.rot } })
     }
   }
-  /**
-   * 집·작업대 옮기기(v47): 앞 칸(꾸미기 놓을 칸)이 집 문 자리 / 작업대 자리가 된다. 옮긴 뒤 내가 선 칸이 집·작업대에 덮이면 안 된다.
-   * 옮길 자리(집은 왼쪽 위 칸). 못 옮기면 null
-   */
-  const moveSpot = (what: 'house' | 'bench'): TilePos | null => {
-    const spot = furnSpotRef.current
-    const sh = ownShapeOf(viewRef.current?.isle)
-    if (!spot || !sh) return null
-    const me = standTile(rt.map, rt.player.pos)
-    if (what === 'bench') return canMoveTo(sh, { bench: spot }) ? { tx: spot.tx, ty: spot.ty } : null
-    const at = { tx: spot.tx - 2, ty: spot.ty - (HOUSE_SPAN[1] - 1) }
-    const inside = me.tx >= at.tx && me.tx < at.tx + HOUSE_SPAN[0] && me.ty >= at.ty && me.ty < at.ty + HOUSE_SPAN[1]
-    return !inside && canMoveTo(sh, { house: at }) ? at : null
+  function editConfirm() {
+    const sel = editRef.current?.ui.sel
+    const p = editPlace()
+    if (!sel || !p) return
+    if (!moveGhost(p, sel, meTile()).ok) {
+      setNotice({ kind: 'error', text: fishingMessage('bad_spot') })
+      return
+    }
+    const t = sel.target
+    const { tx, ty } = sel.at
+    const rot = sel.rot === 1 ? { rot: 1 as const } : {}
+    const payload: Action = t.kind === 'deco' ? { type: 'moveDeco', fx: t.tx, fy: t.ty, tx, ty, ...rot }
+      : t.kind === 'furn' ? { type: 'moveFurn', fx: t.tx, fy: t.ty, tx, ty, ...rot }
+        : t.kind === 'house' ? { type: 'moveHouse', tx, ty, price: HOUSE_MOVE_COST } : { type: 'moveBench', tx, ty }
+    setUi({ sel: null })
+    editAct(() => payload)
   }
-  const moveStructure = (what: 'house' | 'bench') => {
-    const at = moveSpot(what)
-    if (!at) return
-    void ownAct(what === 'house' ? { type: 'moveHouse', tx: at.tx, ty: at.ty, price: HOUSE_MOVE_COST } : { type: 'moveBench', tx: at.tx, ty: at.ty }, () => {
-      snapToTile()
-      if (menuRef.current === 'deco') closeMenu()
-      setNotice({ kind: 'info', text: what === 'house' ? '집을 옮겼습니다' : '작업대를 옮겼습니다' })
-    })
+  /** Esc: 고른 것이 있으면 내려놓고, 없으면 편집을 끝낸다 */
+  function editEsc() {
+    const e = editRef.current
+    if (!e) return
+    if (e.ui.sel) setUi({ sel: null })
+    else endEdit()
   }
-  const placeDeco = (id: DecoId) => {
-    const spot = decoAnchor(id)
-    if (!spot) return
-    void ownAct({ type: 'decorate', id, tx: spot.tx, ty: spot.ty }, () => {
-      snapToTile()
-      if (menuRef.current === 'deco') closeMenu()
-    })
+  /** 화면 위 자리 → 칸 */
+  function tileOfPointer(el: HTMLCanvasElement, clientX: number, clientY: number): TilePos {
+    const r = el.getBoundingClientRect()
+    const x = (clientX - r.left) * (el.width / Math.max(1, r.width)) + camRef.current.x
+    const y = (clientY - r.top) * (el.height / Math.max(1, r.height)) + camRef.current.y
+    return { tx: Math.floor(x / TILE), ty: Math.floor(y / TILE) }
+  }
+  const swipeOn = (e: { ui: EditUi }) => e.ui.swipe && e.ui.tab !== 'edit'
+  function editSwipeAt(t: TilePos) {
+    const e = editRef.current
+    if (!e) return
+    const k = `${t.tx},${t.ty}`
+    if (e.painted === k) return
+    e.painted = k
+    e.cursor = t
+    if (e.ui.tab === 'build') editPlaceAt(t, true)
+    else editDeleteAt(t, true)
+  }
+  function editPointerDown(el: HTMLCanvasElement, clientX: number, clientY: number) {
+    const e = editRef.current
+    if (!e) return
+    const t = tileOfPointer(el, clientX, clientY)
+    e.cursor = t
+    e.drag = { x: clientX, y: clientY, cam: { ...e.cam }, moved: false }
+    e.painted = null
+    if (swipeOn(e)) editSwipeAt(t)
+  }
+  function editPointerMove(el: HTMLCanvasElement, clientX: number, clientY: number) {
+    const e = editRef.current
+    if (!e) return
+    const t = tileOfPointer(el, clientX, clientY)
+    const d = e.drag
+    if (!d) {
+      e.cursor = t
+      return
+    }
+    if (swipeOn(e)) return editSwipeAt(t)
+    const dx = clientX - d.x
+    const dy = clientY - d.y
+    if (!d.moved && Math.hypot(dx, dy) < EDIT_DRAG_PX) return
+    d.moved = true
+    const k = el.width / Math.max(1, el.getBoundingClientRect().width)
+    e.cam = clampEditCam(d.cam.x - dx * k, d.cam.y - dy * k)
+  }
+  function editPointerUp(el: HTMLCanvasElement, clientX: number, clientY: number) {
+    const e = editRef.current
+    if (!e) return
+    const d = e.drag
+    e.drag = null
+    e.painted = null
+    if (d && !d.moved && !swipeOn(e)) editTap(tileOfPointer(el, clientX, clientY))
+  }
+  const clampEditCam = (x: number, y: number) => ({
+    x: Math.max(0, Math.min(rt.map.w * TILE, x)),
+    y: Math.max(0, Math.min(rt.map.h * TILE, y)),
+  })
+  /** 장면에 그릴 편집 미리보기 */
+  function editGhosts(): SceneGhost[] {
+    const e = editRef.current
+    const p = editPlace()
+    if (!e || !p) return []
+    const me = meTile()
+    const toned = (g: Ghost): SceneGhost => ({ at: g.at, span: g.span, tone: g.ok ? 'ok' : 'bad', sprite: g.sprite })
+    const sel = e.ui.tab === 'edit' ? e.ui.sel : null
+    if (sel) {
+      const t = sel.target
+      const out: SceneGhost[] = [{ at: { tx: t.tx, ty: t.ty }, span: targetSpan(t), tone: 'sel', sprite: null }]
+      const moved = sel.at.tx !== t.tx || sel.at.ty !== t.ty || sel.rot !== ((t.kind === 'deco' || t.kind === 'furn') ? t.rot : 0)
+      if (moved) out.push(toned(moveGhost(p, sel, me)))
+      return out
+    }
+    const c = e.cursor
+    if (!c) return []
+    if (e.ui.tab === 'build' && e.ui.brush) return [toned(buildGhost(p, e.ui.brush, c, me))]
+    const hit = targetAt(p, c.tx, c.ty)
+    if (hit) return [{ at: { tx: hit.tx, ty: hit.ty }, span: targetSpan(hit), tone: e.ui.tab === 'delete' ? 'bad' : 'aim', sprite: null }]
+    return [{ at: c, span: [1, 1], tone: 'aim', sprite: null }]
+  }
+  /** 편집 중 방향키로 화면을 민다 */
+  function stepEditCam(dt: number) {
+    const e = editRef.current
+    if (!e || menuRef.current) return
+    const v = keysVector(rt.keys)
+    if (v.x === 0 && v.y === 0) return
+    e.cam = clampEditCam(e.cam.x + v.x * EDIT_PAN_PX_PER_MS * dt, e.cam.y + v.y * EDIT_PAN_PX_PER_MS * dt)
   }
 
   async function chooseIsle(layout: IsleLayoutId) {
@@ -2037,6 +2183,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     stepDrill(dt)
     if (rt.trans) {
       stepTransition(dt)
+    } else if (editRef.current) {
+      stepEditCam(dt)
     } else if (rt.phase === 'idle' && !menuRef.current && !rt.drill) {
       const input = rt.stick.x !== 0 || rt.stick.y !== 0 ? rt.stick : keysVector(rt.keys)
       // 걸으면 휘두르기가 끊긴다(자랑 동작과 같다)
@@ -2065,7 +2213,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const size = { w: fit.w, h: fit.h }
     const fishing = rt.phase === 'waiting' || rt.phase === 'bite' || rt.phase === 'fighting' || rt.phase === 'lost'
     const { pos } = rt.player
-    const camera = cameraFor(rt.map, { x: Math.round(pos.x), y: Math.round(pos.y) }, size)
+    const ed = editRef.current
+    const camera = cameraFor(rt.map, ed ? { x: Math.round(ed.cam.x), y: Math.round(ed.cam.y) } : { x: Math.round(pos.x), y: Math.round(pos.y) }, size)
+    camRef.current = camera
     // 자랑·이모트 끝내기: 시간이 지나면, 자랑은 걷거나 낚시를 시작하면 바로
     const sh = showRef.current
     const castingNow = rt.phase === 'charging' || rt.phase === 'waiting' || rt.phase === 'bite' || rt.phase === 'fighting'
@@ -2109,6 +2259,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       ...bombScene(now),
       vault: rt.map.id === 'village' ? sceneVaultOf(vaultRef.current) : undefined,
       farm: rt.map.id === 'farm' && viewRef.current?.farm ? farmSceneNow(viewRef.current.farm, Date.now() + rt.offset) : undefined,
+      edit: ed ? { ghosts: editGhosts() } : undefined,
     }, size)
   }
 
@@ -2232,8 +2383,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     } else if (k === 'emote') setEmoteOpen((o) => !o)
     else toggleMenu(k)
   }
-  const handlers = useRef({ press, release, frame, toggleMap, closePanel, hotkey, pickTool, bombKey })
-  handlers.current = { press, release, frame, toggleMap, closePanel, hotkey, pickTool, bombKey }
+  const handlers = useRef({ press, release, frame, toggleMap, closePanel, hotkey, pickTool, bombKey, editRotate, editEsc, editConfirm })
+  handlers.current = { press, release, frame, toggleMap, closePanel, hotkey, pickTool, bombKey, editRotate, editEsc, editConfirm }
 
   // ------------------------------------------------------------ 효과
   // 창이 열리거나 다른 창으로 바뀌면 초점을 창으로(키보드·화면 읽기 사용자가 창 안에서 시작한다). 닫으면 closeMenu가 게임으로 돌린다
@@ -2459,6 +2610,28 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     }
     window.addEventListener('keydown', esc, true)
     return () => window.removeEventListener('keydown', esc, true)
+  }, [])
+  // 꾸미기 도면 편집 단축키(e.code라 한글 입력에서도): R 돌리기, Enter 옮기기 확정, Esc 고른 것 내려놓기 → 편집 끝내기.
+  // 창이 열려 있으면 창이 먼저다. Esc는 캡처 단계에서 멈춰 전체화면 나가기로 새지 않게 한다
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (!editRef.current || menuRef.current || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target
+      if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select') !== null)) return
+      if (e.code === 'KeyR') {
+        e.preventDefault()
+        handlers.current.editRotate()
+      } else if (e.key === 'Enter' && !(t instanceof HTMLElement && t.closest('button'))) {
+        e.preventDefault()
+        handlers.current.editConfirm()
+      } else if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        handlers.current.editEsc()
+      }
+    }
+    window.addEventListener('keydown', down, true)
+    return () => window.removeEventListener('keydown', down, true)
   }, [])
   // 단축키(e.code라 한글 입력 상태에서도): M 지도, E 가방, V 내 밸리, Q 도감, G 과제(다시 누르면 닫기), T 말 입력칸, Y 이모트, 1~4 도구 칸, B 폐광 폭탄.
   // 입력칸에서 칠 때·낚시 중·다른 창이 열려 있을 때는 무시한다(말·이모트·도구는 창이 열려 있어도 된다)
@@ -2941,14 +3114,33 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               } catch {
                 /* 포인터 캡처를 못 해도 입력은 받는다 */
               }
+              if (editRef.current) {
+                editPointerDown(e.currentTarget, e.clientX, e.clientY)
+                return
+              }
               handlers.current.press('canvas', `canvas:${e.pointerId}`)
             }}
-            onPointerUp={(e) => handlers.current.release(`canvas:${e.pointerId}`)}
-            onPointerCancel={(e) => handlers.current.release(`canvas:${e.pointerId}`)}
-            onLostPointerCapture={(e) => handlers.current.release(`canvas:${e.pointerId}`)}
+            onPointerMove={(e) => {
+              if (editRef.current) editPointerMove(e.currentTarget, e.clientX, e.clientY)
+            }}
+            onPointerUp={(e) => {
+              if (editRef.current) editPointerUp(e.currentTarget, e.clientX, e.clientY)
+              else handlers.current.release(`canvas:${e.pointerId}`)
+            }}
+            onPointerCancel={(e) => {
+              if (editRef.current) editRef.current.drag = null
+              else handlers.current.release(`canvas:${e.pointerId}`)
+            }}
+            onLostPointerCapture={(e) => {
+              if (editRef.current) editRef.current.drag = null
+              else handlers.current.release(`canvas:${e.pointerId}`)
+            }}
+            onPointerLeave={() => {
+              if (editRef.current && !editRef.current.drag) editRef.current.cursor = null
+            }}
           />
           <div className="fish-peer-tags" ref={tagsRef} aria-hidden="true" />
-          {touch && !menu && (
+          {touch && !menu && !editUi && (
             <Controls
               onMove={(v) => {
                 rt.stick = v
@@ -3137,17 +3329,6 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               {menu === 'farmPen' && view.farm && (
                 <FarmPenPanel farm={view.farm} facility={farmSite} now={serverNow} gold={view.gold} busy={busy} onTend={tendPen} onBuy={buyFarmAnimal} />
               )}
-              {menu === 'deco' && (
-                <DecoPanel
-                  box={view.isle?.decoBox ?? {}}
-                  busy={busy}
-                  allowed={(id) => decoAnchor(id) !== null}
-                  hint={sameGroundHint(view.isle?.decoBox ?? {}, furnSpotRef.current ? tileAt(rt.map, furnSpotRef.current.tx, furnSpotRef.current.ty) : null)}
-                  onPick={placeDeco}
-                  move={{ house: moveSpot('house') !== null, bench: moveSpot('bench') !== null, gold: view.gold, onMove: moveStructure }}
-                />
-              )}
-              {menu === 'furn' && <FurnPanel furniture={view.isle?.furniture ?? {}} busy={busy} allowed={(id) => furnAnchor(id) !== null} onPick={placeFurn} />}
               {menu === 'workbench' && view.isle && !(view.isle.tools && view.isle.mats && view.isle.furniture && view.isle.decoBox && typeof view.isle.house === 'number') && (
                 <p className="muted">게임이 새 버전으로 바뀌는 중입니다. 잠시 뒤 새로고침해 주세요</p>
               )}
@@ -3232,7 +3413,29 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
             ))}
           </div>
         )}
-        <div className="fish-hands">
+        {editUi && (() => {
+          const p = editPlace()
+          const sel = editUi.sel
+          return (
+            <EditBar
+              ui={editUi}
+              list={p ? brushList(p, view.isle?.decoBox ?? {}, view.isle?.furniture ?? {}) : []}
+              home={rt.map.id === 'home'}
+              busy={busy}
+              canConfirm={!!(p && sel && moveGhost(p, sel, meTile()).ok)}
+              gold={view.gold}
+              onTab={(t) => setUi({ tab: t, sel: null })}
+              onBrush={(b: Brush) => setUi({ brush: editUi.brush?.id === b.id && editUi.brush.kind === b.kind ? editUi.brush : b })}
+              onRotate={editRotate}
+              onSwipe={() => setUi({ swipe: !editUi.swipe })}
+              onNudge={(dx, dy) => sel && setUi({ sel: nudge(sel, dx, dy) })}
+              onConfirm={editConfirm}
+              onCancel={() => setUi({ sel: null })}
+              onClose={endEdit}
+            />
+          )
+        })()}
+        <div className="fish-hands" hidden={!!editUi}>
           {/* 광산 층 이름: 폰에서는 게임 위 줄이 숨겨지므로 늘 보이는 아래 줄에 둔다 */}
           {floorTitle && <strong className="fish-floor">{floorTitle}</strong>}
           {floorTitle && view.mine && <EnergyBar energy={mineEnergy(view.mine)} max={view.mine.energyMax} />}
@@ -3283,11 +3486,11 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
             {onOwnIsle && (
               <button
                 type="button"
-                className={`btn btn-sm ${decoMode ? 'btn-primary' : 'btn-ghost'}`}
-                aria-pressed={decoMode}
+                className={`btn btn-sm ${editUi ? 'btn-primary' : 'btn-ghost'}`}
+                aria-pressed={!!editUi}
                 onClick={() => {
-                  decoModeRef.current = !decoModeRef.current
-                  setDecoMode(decoModeRef.current)
+                  if (editRef.current) endEdit()
+                  else startEdit()
                   focusGame()
                 }}
               >

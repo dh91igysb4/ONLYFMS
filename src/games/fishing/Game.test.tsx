@@ -289,6 +289,17 @@ const pointer = (type: 'down' | 'move' | 'up', el: Element, pointerId: number, x
   else fireEvent.pointerUp(el, init)
 }
 
+/** 꾸미기 도면 편집: 캔버스의 칸 (tx, ty) 가운데를 누르고 뗀다(캔버스 css 크기 = 논리 크기로 둔다) */
+const tapTile = (tx: number, ty: number, id = 7) => {
+  const c = screen.getByLabelText('펨타듀 밸리') as HTMLCanvasElement
+  c.getBoundingClientRect = () => ({ left: 0, top: 0, x: 0, y: 0, width: c.width, height: c.height, right: c.width, bottom: c.height, toJSON: () => ({}) }) as DOMRect
+  const cam = lastScene().camera
+  const x = tx * TILE + TILE / 2 - cam.x
+  const y = ty * TILE + TILE / 2 - cam.y
+  pointer('down', c, id, x, y)
+  pointer('up', c, id, x, y)
+}
+
 /** 마을회관 자판기(상점) 앞 */
 const VENDING: At = { area: 'hall', pos: tileCenter(2, 2), facing: 'left' }
 /** 자판기 앞에서 스페이스로 상점을 열고, 유령 클릭 방지 시간(300ms)을 넘긴다 */
@@ -4224,31 +4235,42 @@ describe('내 섬 C단계: 집 (설계 2026-11-26-my-isle-c §4.5)', () => {
     expect(tileOf(lastScene().player.pos)).toEqual({ tx: b.doorTx, ty: b.ty + b.h })
   })
 
-  test('집 안 빈 바닥 앞 "놓기" → 가구 고르기 창 → place 요청, 놓은 가구 앞 "치우기" → pickUp', async () => {
+  test('집 안 가구는 꾸미기 도면 편집으로: 만들기 탭에서 고르고 칸을 누르면 place, 삭제 탭에서 누르면 pickUp. 걸어가 놓기는 없다', async () => {
     stubTouch()
     const isle = { ...newIsle('twin'), house: 1, furniture: { chair: 1 } }
     const view = makeView({ isle })
     await mount(view, { area: 'home', pos: tileCenter(1, 3), facing: 'up' })
     await advance(50)
-    expect(lastScene().map).toBe(homeMap('twin', 1))
-    expect(actionButton()).toHaveTextContent('놓기')
-    pointer('down', actionButton(), 3)
-    pointer('up', actionButton(), 3)
-    await advance(300)
-    const panel = screen.getByRole('region', { name: '가구 놓기' })
+    expect(actionButton()).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '꾸미기' }))
+    await advance(50)
+    const bar = screen.getByRole('region', { name: '꾸미기 도면 편집' })
+    fireEvent.click(within(bar).getByRole('option', { name: /의자/ }))
     const placed = { ...isle, furniture: {}, placed: [{ id: 'chair' as const, tx: 1, ty: 2 }] }
     route({ place: () => ok({ ...view, isle: placed }) })
-    fireEvent.click(within(panel).getByRole('button', { name: '의자 1개' }))
+    tapTile(1, 2)
     await flush()
     expect(calls('place')[0]).toMatchObject({ payload: { type: 'place', id: 'chair', tx: 1, ty: 2 } })
     await advance(50)
     expect(lastScene().map).toBe(homeMap('twin', 1, placed.placed))
-    expect(actionButton()).toHaveTextContent('치우기')
+    fireEvent.click(within(bar).getByRole('tab', { name: '삭제' }))
     route({ pickUp: () => ok({ ...view, isle }) })
-    pointer('down', actionButton(), 4)
-    pointer('up', actionButton(), 4)
+    tapTile(1, 2)
     await flush()
     expect(calls('pickUp')[0]).toMatchObject({ payload: { type: 'pickUp', tx: 1, ty: 2 } })
+  })
+
+  test('도면 편집: 캐릭터가 선 칸에는 막는 가구를 놓지 않는다', async () => {
+    const isle = { ...newIsle('twin'), house: 1, furniture: { chair: 1 } }
+    await mount(makeView({ isle }), { area: 'home', pos: tileCenter(2, 3), facing: 'up' })
+    await advance(50)
+    fireEvent.click(screen.getByRole('button', { name: '꾸미기' }))
+    await advance(50)
+    fireEvent.click(within(screen.getByRole('region', { name: '꾸미기 도면 편집' })).getByRole('option', { name: /의자/ }))
+    tapTile(2, 3)
+    await flush()
+    expect(calls('place')).toHaveLength(0)
+    expect(screen.getByText('거기는 놓을 수 없습니다')).toBeInTheDocument()
   })
 
   test('집이 있는 섬·집 안에서 큰 지도를 열면 마을 선착장 자리(죽지 않는다)', async () => {
@@ -4262,26 +4284,6 @@ describe('내 섬 C단계: 집 (설계 2026-11-26-my-isle-c §4.5)', () => {
     await advance(50)
     fireEvent.click(screen.getByRole('button', { name: '지도' }))
     expect(within(screen.getByRole('region', { name: '지도' })).getByRole('tab', { selected: true })).toHaveTextContent('바닷가 마을')
-  })
-
-  test('경계 가까이 서서 앞 칸에 가구를 놓아도 갇히지 않는다(칸 가운데로 옮긴다)', async () => {
-    const isle = { ...newIsle('twin'), house: 1, furniture: { chair: 1 } }
-    const view = makeView({ isle })
-    await mount(view, { area: 'home', pos: { x: 2 * TILE + TILE / 2, y: 4 * TILE + 1 }, facing: 'up' })
-    await advance(50)
-    press()
-    release()
-    await advance(300)
-    const placed = { ...isle, furniture: {}, placed: [{ id: 'chair' as const, tx: 2, ty: 3 }] }
-    route({ place: () => ok({ ...view, isle: placed }) })
-    fireEvent.click(within(screen.getByRole('region', { name: '가구 놓기' })).getByRole('button', { name: '의자 1개' }))
-    await flush()
-    await advance(50)
-    expect(lastScene().player.pos).toEqual(tileCenter(2, 4))
-    key('ArrowRight', true)
-    await advance(300)
-    key('ArrowRight', false)
-    expect(lastScene().player.pos.x).toBeGreaterThan(tileCenter(2, 4).x)
   })
 
   test('옛 서버(v23, 집 값 없음)여도 작업대 창이 죽지 않는다', async () => {
@@ -4350,63 +4352,91 @@ describe('내 섬 C단계: 집 (설계 2026-11-26-my-isle-c §4.5)', () => {
 
 describe('내 섬 D단계: 바깥 꾸미기 (설계 2026-11-26-my-isle-d §4.5)', () => {
   const arr = isleArrival('twin')
-  const spot = { tx: arr.tx - 2, ty: arr.ty - 1 }
-  const at: At = { area: 'isle', pos: tileCenter(spot.tx, spot.ty + 1), facing: 'up' }
   beforeEach(() => {
     roomGate.joins = []
     vi.mocked(worldPlayers).mockReset().mockResolvedValue([])
   })
 
-  test('꾸미기 버튼은 내 섬에서만, 켜면 빈 땅 앞 "놓기" → 고르기 창 → decorate, 놓은 것 앞 "치우기"', async () => {
-    stubTouch()
+  /** 도착 칸 둘레에서 돌린 벤치(1×2)를 놓을 수 있고 도착 칸을 덮지 않는 칸 */
+  const benchSpot = (isle: View['isle']) => {
+    for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+      const tx = arr.tx + dx
+      const ty = arr.ty + dy
+      if (tx === arr.tx && (ty === arr.ty || ty + 1 === arr.ty)) continue
+      if (canDecorate(isle as never, tx, ty, 'bench', 1)) return { tx, ty }
+    }
+    throw new Error('no spot')
+  }
+  const AT_ARR: At = { area: 'isle', pos: tileCenter(arr.tx, arr.ty), facing: 'up' }
+
+  test('꾸미기 버튼은 내 섬에서만, 누르면 도면 편집: 물건을 고르고 R로 돌려 칸을 누르면 decorate(rot 1)', async () => {
     const isle = { ...newIsle('twin'), decoBox: { bench: 1 } }
     const view = makeView({ isle })
-    await mount(view, at)
+    await mount(view, AT_ARR)
     await advance(50)
-    expect(actionButton()).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(screen.getByRole('button', { name: '꾸미기' }))
     await advance(50)
-    expect(actionButton()).toHaveTextContent('놓기')
-    pointer('down', actionButton(), 3)
-    pointer('up', actionButton(), 3)
-    await advance(300)
-    const deco = [{ id: 'bench' as const, ...spot }]
+    const bar = screen.getByRole('region', { name: '꾸미기 도면 편집' })
+    fireEvent.click(within(bar).getByRole('option', { name: /벤치/ }))
+    fireEvent.keyDown(window, { code: 'KeyR', key: 'r' })
+    await advance(20)
+    const at = benchSpot(isle)
+    const deco = [{ id: 'bench' as const, ...at, rot: 1 as const }]
     route({ decorate: () => ok({ ...view, isle: { ...isle, decoBox: {}, deco } }) })
-    fireEvent.click(within(screen.getByRole('region', { name: '꾸미기 놓기' })).getByRole('button', { name: '벤치 1개' }))
+    tapTile(at.tx, at.ty)
     await flush()
-    expect(calls('decorate')[0]).toMatchObject({ payload: { type: 'decorate', id: 'bench', ...spot } })
+    expect(calls('decorate')[0]).toMatchObject({ payload: { type: 'decorate', id: 'bench', ...at, rot: 1 } })
     await advance(50)
     expect(lastScene().map).toBe(isleMap('twin', 0, 0, deco))
-    expect(actionButton()).toHaveTextContent('치우기')
-    route({ undecorate: () => ok({ ...view, isle }) })
-    pointer('down', actionButton(), 4)
-    pointer('up', actionButton(), 4)
-    await flush()
-    expect(calls('undecorate')[0]).toMatchObject({ payload: { type: 'undecorate', ...spot } })
+    // 미리보기는 놓인 그림 위에 그려진다
+    expect(lastScene().edit?.ghosts.length).toBeGreaterThan(0)
   })
 
-  test('꾸미기 모드: 옆 칸에 다른 대상(고정물·문)이 있어도 앞 칸 꾸미기(놓기)가 그대로', async () => {
-    stubTouch()
-    const isle = { ...newIsle('twin'), decoBox: { bench: 1 } }
-    const m = isleMap('twin', 0)
-    const dirs = [['up', 0, -1], ['right', 1, 0], ['down', 0, 1], ['left', -1, 0]] as const
-    let found: At | null = null
-    for (let ty = 0; ty < m.h && !found; ty++) {
-      for (let tx = 0; tx < m.w && !found; tx++) {
-        if (feetBlocked(m, tileCenter(tx, ty).x, tileCenter(tx, ty).y, new Set(DEFAULT_AREAS))) continue
-        for (const [f, dx, dy] of dirs) {
-          if (!canDecorate(isle as never, tx + dx, ty + dy, 'path') && !canDecorate(isle as never, tx + dx, ty + dy, 'flowers')) continue
-          const sideTarget = dirs.some(([g]) => g !== f && ![null, 'fish', 'drill'].includes(interactionAt(m, tileCenter(tx, ty), g, ALL_AREAS_OPEN)?.kind ?? null))
-          if (sideTarget && interactionAt(m, tileCenter(tx, ty), f, ALL_AREAS_OPEN) === null) found = { area: 'isle', pos: tileCenter(tx, ty), facing: f }
-        }
-      }
-    }
-    expect(found).not.toBeNull()
-    await mount(makeView({ isle }), found)
+  test('도면 편집 편집 탭: 놓인 벤치를 누르고 화살표로 민 뒤 「여기로 옮기기」 → moveDeco, Esc로 끝내기', async () => {
+    const at = benchSpot(newIsle('twin'))
+    const isle = { ...newIsle('twin'), deco: [{ id: 'bench' as const, ...at, rot: 1 as const }] }
+    const view = makeView({ isle })
+    await mount(view, AT_ARR)
     await advance(50)
     fireEvent.click(screen.getByRole('button', { name: '꾸미기' }))
     await advance(50)
-    expect(actionButton()).toHaveTextContent('놓기')
+    const bar = screen.getByRole('region', { name: '꾸미기 도면 편집' })
+    fireEvent.click(within(bar).getByRole('tab', { name: '편집' }))
+    tapTile(at.tx, at.ty + 1)
+    await advance(20)
+    expect(within(bar).getByText('벤치')).toBeInTheDocument()
+    // 놓을 수 있는 방향으로 한 칸
+    const dirs = [['왼쪽으로', -1, 0], ['오른쪽으로', 1, 0], ['위로', 0, -1], ['아래로', 0, 1]] as const
+    const rest = { ...isle, deco: [] }
+    const dir = dirs.find(([, dx, dy]) => {
+      const tx = at.tx + dx
+      const ty = at.ty + dy
+      const coversMe = tx === arr.tx && (ty === arr.ty || ty + 1 === arr.ty)
+      return !coversMe && canDecorate(rest as never, tx, ty, 'bench', 1)
+    })!
+    fireEvent.click(within(bar).getByRole('button', { name: dir[0] }))
+    route({ moveDeco: () => ok(view) })
+    fireEvent.click(within(bar).getByRole('button', { name: '여기로 옮기기' }))
+    await flush()
+    expect(calls('moveDeco')[0]).toMatchObject({ payload: { type: 'moveDeco', fx: at.tx, fy: at.ty, tx: at.tx + dir[1], ty: at.ty + dir[2], rot: 1 } })
+    fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' })
+    await advance(20)
+    expect(screen.queryByRole('region', { name: '꾸미기 도면 편집' })).not.toBeInTheDocument()
+    expect(lastScene().edit).toBeUndefined()
+  })
+
+  test('도면 편집 중에는 방향키가 캐릭터 대신 화면을 민다', async () => {
+    await mount(makeView({ isle: newIsle('twin') }), AT_ARR)
+    await advance(50)
+    fireEvent.click(screen.getByRole('button', { name: '꾸미기' }))
+    await advance(50)
+    const before = lastScene()
+    key('ArrowLeft', true)
+    await advance(400)
+    key('ArrowLeft', false)
+    await advance(20)
+    expect(lastScene().player.pos).toEqual(before.player.pos)
+    expect(lastScene().camera.x).toBeLessThan(before.camera.x)
   })
 
   test('마을에서는 꾸미기 버튼이 없다', async () => {

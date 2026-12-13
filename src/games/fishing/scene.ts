@@ -82,8 +82,62 @@ export type WorldScene = {
   bombAt?: { tx: number; ty: number } | null
   /** 폐광: 터지는 연출. 가운데 칸과 진행(t 0..1). 없으면 null·생략 */
   blast?: { tx: number; ty: number; t: number } | null
+  /** 꾸미기 도면 편집(placing.ts): 칸 격자를 깔고 미리보기(놓일 칸 테두리와 반투명 그림)를 그린다. 없으면 생략 */
+  edit?: { ghosts: readonly SceneGhost[] }
   /** 마을 금고(마을 맵에서만 그린다): 등대 단계(0~5)와 동상에 세울 기여 1위(이름·프로필 캐릭터 값). 없으면 0단계·빈 받침대 */
   vault?: SceneVault
+}
+
+/** 도면 편집 미리보기: 왼쪽 위 칸·칸 수·색조(ok 초록, bad 빨강, aim 흰 테두리만, sel 고른 물건의 지금 자리 금빛)·덧그릴 그림 */
+export type SceneGhost = { at: { tx: number; ty: number }; span: readonly [number, number]; tone: 'ok' | 'bad' | 'aim' | 'sel'; sprite: string | null }
+
+const GHOST_TONE = {
+  ok: ['rgba(120, 230, 120, 0.36)', '#8af08a'],
+  bad: ['rgba(240, 90, 80, 0.30)', '#ff7a6e'],
+  aim: ['rgba(255, 255, 255, 0.12)', '#ffffffcc'],
+  sel: ['rgba(255, 210, 90, 0.30)', '#ffd75a'],
+} as const
+
+/** 도면 편집 격자: 보이는 칸 경계에 옅은 선 */
+function drawGrid(ctx: CanvasRenderingContext2D, cam: { x: number; y: number }, w: number, h: number, mapW: number, mapH: number): void {
+  ctx.save()
+  try {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
+    const x0 = Math.max(0, Math.floor(cam.x / TILE))
+    const x1 = Math.min(mapW, Math.ceil((cam.x + w) / TILE))
+    const y0 = Math.max(0, Math.floor(cam.y / TILE))
+    const y1 = Math.min(mapH, Math.ceil((cam.y + h) / TILE))
+    for (let tx = x0; tx <= x1; tx++) ctx.fillRect(tx * TILE, y0 * TILE, 1, (y1 - y0) * TILE)
+    for (let ty = y0; ty <= y1; ty++) ctx.fillRect(x0 * TILE, ty * TILE, (x1 - x0) * TILE, 1)
+  } finally {
+    ctx.restore()
+  }
+}
+
+/** 놓기 미리보기(월드 좌표, 캐릭터·물건 위): 칸 채우기와 1px 테두리, 그림은 반투명으로 놓일 자리(칸 아래 끝·가로 가운데)에 */
+function drawGhost(ctx: CanvasRenderingContext2D, g: SceneGhost, tMs: number): void {
+  const [w, h] = g.span
+  const x = g.at.tx * TILE
+  const y = g.at.ty * TILE
+  const [fill, line] = GHOST_TONE[g.tone]
+  const sp = g.sprite ? SPRITES[g.sprite] : undefined
+  ctx.save()
+  try {
+    if (sp && (g.tone === 'ok' || g.tone === 'bad')) {
+      ctx.globalAlpha = 0.55
+      drawSprite(ctx, g.sprite!, x + Math.floor((w * TILE - sp.w) / 2), y + h * TILE - sp.h, 1)
+      ctx.globalAlpha = 1
+    }
+    ctx.fillStyle = fill
+    ctx.fillRect(x, y, w * TILE, h * TILE)
+    // 테두리는 천천히 깜빡여 바닥과 구분한다
+    ctx.globalAlpha = 0.7 + 0.3 * Math.sin(tMs / 180)
+    ctx.strokeStyle = line
+    ctx.lineWidth = 1
+    ctx.strokeRect(x + 0.5, y + 0.5, w * TILE - 1, h * TILE - 1)
+  } finally {
+    ctx.restore()
+  }
 }
 
 /** 장면에 넘기는 금고 값(플랫폼 VaultView에서 단계와 1위의 이름·캐릭터만) */
@@ -1577,6 +1631,10 @@ export function drawWorld(ctx: CanvasRenderingContext2D, s: WorldScene, size: Sc
   try {
     drawFootprints(ctx, s.tMs)
     drawWorldLayer(ctx, s, pose, px, py, cam, w, h)
+    if (s.edit) {
+      drawGrid(ctx, cam, w, h, s.map.w, s.map.h)
+      for (const g of s.edit.ghosts) drawGhost(ctx, g, s.tMs)
+    }
   } finally {
     ctx.restore()
   }

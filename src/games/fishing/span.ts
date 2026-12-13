@@ -5,6 +5,10 @@ import type { Facing } from './map.ts'
 /** 차지하는 칸 수 [가로, 세로] */
 export type Span = readonly [number, number]
 export const ONE: Span = [1, 1]
+/** 돌림(v50): 0 그대로, 1 90° 돌려 가로·세로 칸 수를 바꾼다. 돌릴 수 있는 것은 칸 수가 다른 여러 칸 물건뿐 */
+export type Rot = 0 | 1
+/** 돌림을 넣은 칸 수 */
+export const rotSpan = (span: Span, rot: Rot | undefined): Span => (rot === 1 ? [span[1], span[0]] : span)
 
 /** (tx, ty)에서 시작해 span만큼 차지하는 칸들 */
 export function spanTiles(tx: number, ty: number, span: Span): { tx: number; ty: number }[] {
