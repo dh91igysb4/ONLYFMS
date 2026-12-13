@@ -1,4 +1,4 @@
-"""무인도·난파선 8방향 모델(1복셀 = 그림 1픽셀 ≈ 7 cm, 캐릭터 키 24). 팔레트는 옛 그림(tile-palm·tile-mast·갑판)을 따른다."""
+"""무인도·난파선 8방향 모델(야자수·부러진 돛대, 난파선 선체·난간은 scene.ts가 윤곽으로 그린다. 1복셀 = 그림 1픽셀 ≈ 7 cm, 캐릭터 키 24). 팔레트는 옛 그림(tile-palm·tile-mast·갑판)을 따른다."""
 import math
 import numpy as np
 from voxlib import Model
@@ -83,39 +83,7 @@ def mast():
     return m
 
 
-# 난파선 옆판(난간): 칸 가운데에서 이웃 옆판 칸 쪽으로 뻗는 벽. 방향 0 북, 1 북동, … 7 북서(+y = 남)
-DIRS = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]
-RAIL_H = 10
-
-
-def hull_arm(d):
-    m = Model(16, 16, RAIL_H + 1, PAL)
-    ex, ey = 8 + DIRS[d][0] * 8, 8 + DIRS[d][1] * 8
-    for x in range(16):
-        for y in range(16):
-            px, py = x + 0.5, y + 0.5
-            vx, vy = ex - 8, ey - 8
-            t = max(0, min(1, ((px - 8) * vx + (py - 8) * vy) / (vx * vx + vy * vy)))
-            dist = math.hypot(px - 8 - vx * t, py - 8 - vy * t)
-            if dist <= 1.6:
-                for z in range(RAIL_H):
-                    c = 'w' if (z // 2) % 2 == 0 else 'W'
-                    m.box(x, x + 1, y, y + 1, z, z + 1, c)
-                m.box(x, x + 1, y, y + 1, RAIL_H - 1, RAIL_H, 'L')
-    return m
-
-
-def hull_post():
-    """이웃 옆판이 없는 칸(외톨이)과 꺾인 자리를 메우는 기둥"""
-    m = Model(16, 16, RAIL_H + 2, PAL)
-    m.box(6, 10, 6, 10, 0, RAIL_H + 1, 'W')
-    m.box(6, 10, 6, 10, RAIL_H, RAIL_H + 1, 'L')
-    return m
-
-
 ALL = {
     'palm': (palm, None, None, (3, 2)),
     'mast': (mast, None, None, (3, 2)),
-    'hull-post': (hull_post, None, None, (1, 1)),
-    **{f'hull-{d}': ((lambda k=d: hull_arm(k)), None, None, (1, 1)) for d in range(8)},
 }

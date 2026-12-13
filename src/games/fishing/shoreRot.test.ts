@@ -7,9 +7,9 @@ import { buildingSolid, footprintAt, shoreField } from './shore.ts'
 import { ROT_ART, ROT_FOOT } from './rotArt.ts'
 
 describe('모델 발밑 막음', () => {
-  it('세우는 그림마다 발밑 사각형이 있다(우리 앞 장·작물·가축·칸으로 막는 울타리·난파선 옆판 제외)', () => {
+  it('세우는 그림마다 발밑 사각형이 있다(우리 앞 장·작물·가축·칸으로 막는 울타리제외)', () => {
     for (const name of Object.keys(ROT_ART)) {
-      if (name.endsWith('-front') || name.startsWith('crop-') || name.startsWith('fence-') || name.startsWith('hull-') || name.startsWith('animal-')) continue
+      if (name.endsWith('-front') || name.startsWith('crop-') || name.startsWith('fence-') || name.startsWith('animal-')) continue
       const f = ROT_FOOT[name]
       expect(f, name).toBeDefined()
       expect(f[2] - f[0], name).toBeGreaterThanOrEqual(4)

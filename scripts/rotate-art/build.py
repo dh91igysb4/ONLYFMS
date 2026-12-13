@@ -54,7 +54,7 @@ VILLAGE = {
     **village_models.ALL,
 }
 
-# 무인도·난파선: 야자수·부러진 돛대·난파선 옆판(이웃 옆판 쪽 팔 hull-<방향>, island_models.py)
+# 무인도·난파선: 야자수·부러진 돛대(island_models.py)
 ISLAND = {
     **island_models.ALL,
 }
@@ -174,7 +174,7 @@ def main():
         'export const ROT_FOOT: Readonly<Record<string, readonly [number, number, number, number]>> = {',
     ]
     for name in sorted(frames):
-        if name.endswith('-front') or name.startswith(('crop-', 'animal-', 'fence-', 'hull-')):
+        if name.endswith('-front') or name.startswith(('crop-', 'animal-', 'fence-')):
             continue
         fn = SHEETS[frames[name][0]][name][0]
         r = ', '.join(f'{v:g}' for v in foot_rect(fn()))
