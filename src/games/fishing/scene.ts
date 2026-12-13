@@ -2002,10 +2002,10 @@ export function shipOf(map: MapDef): Ship | null {
   return ship
 }
 
-/** 난파선 잔해 자리(옆판 칸 n, maps/wreck.ts) */
-const WRECK_DEBRIS: readonly (readonly [string, number, number])[] = [
-  ['wreck-barrel', 20, 9], ['wreck-barrel2', 29, 12], ['wreck-crate', 19, 14], ['wreck-rope', 29, 14],
-  ['wreck-barrel', 20, 19], ['wreck-planks', 28, 21], ['wreck-crate', 28, 23], ['wreck-barrel2', 20, 22],
+/** 난파선 잔해: [모델, 칸 줄, 쪽(-1 왼쪽·1 오른쪽)] → 그 줄 그쪽 끝 옆판 칸(못 걷는 칸, maps/wreck.ts) */
+const WRECK_DEBRIS: readonly (readonly [string, number, -1 | 1])[] = [
+  ['wreck-barrel', 9, -1], ['wreck-barrel2', 12, 1], ['wreck-crate', 14, -1], ['wreck-rope', 15, 1],
+  ['wreck-barrel', 19, -1], ['wreck-planks', 21, 1], ['wreck-crate', 23, 1], ['wreck-barrel2', 22, -1],
 ]
 /** 땅 장: 배 칸 자리를 바다로 깐 뒤 윤곽 안을 갑판 판자로 덮는다(구멍 칸은 바다) */
 function drawShipDeck(ctx: CanvasRenderingContext2D, map: MapDef, k: number): void {
@@ -2821,7 +2821,10 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
   out.push(...shipRails(map, p))
   // 난파선 잔해(나무통·부서진 상자·밧줄 더미·널 조각): 옆판 칸(못 걷는 칸)에서 갑판 쪽으로 조금 당겨 세운다
   if (map.id === 'wreck') {
-    for (const [name, tx, ty] of WRECK_DEBRIS) {
+    for (const [name, ty, sg] of WRECK_DEBRIS) {
+      let tx = -1
+      for (let x = 0; x < map.w; x++) if (tileAt(map, x, ty) === 'hull' && (tx < 0 || sg > 0)) tx = x
+      if (tx < 0) continue
       const r = tileRect(tx, ty)
       const cx = (WRECK_HULL.x0 + (ty + 0.5 - WRECK_HULL.y0) * WRECK_HULL.tilt) * TILE
       const pull = Math.sign(cx - (r.x + r.w / 2)) * 4
