@@ -572,7 +572,8 @@ def research():
     court = (xs >= 82) & (xs < 131) & (ys >= 64) & (ys < 168)
     top = np.zeros((RX, RY), int)
     top[court] = G; top[atrium] = RWING - F; top[wing] = RWING
-    top[wing & (ys >= 150)] = RWING - F                   # 날개 남쪽 끝은 한 단 더 낮다
+    top[wing & (ys >= 130)] = RWING - F                   # 날개는 남쪽으로 계단처럼 한 층씩 내려간다(항공 사진)
+    top[wing & (ys >= 170)] = RWING - 2 * F
     top[head | bar] = RTOP
     reg = np.zeros((RX, RY), 'U1'); reg[:] = ' '
     reg[court] = 'c'; reg[atrium] = 'a'; reg[wing] = 'w'; reg[head] = 'h'; reg[bar] = 'b'
@@ -785,36 +786,47 @@ def council():
     return m
 
 
-# 우정1관: 3.1칸 × 9.2칸, 붉은 벽돌 4층 + 초록 평지붕, 북서쪽에 짙은 우진각 지붕 동, 서쪽에 층층이 둥근 흰 발코니
+# 우정1관: 3.1칸 × 9.2칸. 붉은 벽돌 4층(운동장 쪽 기준, 나무위키: 3층 + 반지하) + 흰 돌 띠 + 둘씩 짝지은 아치 창, 초록 평지붕,
+# 서쪽에 한 층 더 높은 벽돌 탑(초록 우진각 지붕, ref-stairs-brick)과 그 옆 층층이 둥근 흰 발코니, 지붕 가운데 작은 옥탑
 def dorm1():
-    m = Model(50 + 30, 147 + 8, 150, PAL); o = 4; bx = 22
+    m = Model(50 + 30, 147 + 8, 160, PAL); o = 4; bx = 22
     T4 = G + 3 * F
 
     def bricks(x0, x1, y0, y1, z1):
         for z in range(0, z1, 3):
             m.paint(x0, x1, y0, y1, z, z + 1, 'L')
+        for z in range(G, z1, F):
+            m.paint(x0, x1, y0, y1, z - 2, z, 'h')
     m.box(bx, bx + 50, o, o + 147, 0, T4, 'I'); bricks(bx, bx + 50, o, o + 147, T4)
     m.paint(bx, bx + 50, o, o + 147, 0, 3, 'W')
-    for z in [3] + list(range(G, T4 - 12, F)):            # 아치 창(동·남·서)
+    for z in [3] + list(range(G, T4 - 12, F)):            # 둘씩 짝지은 아치 창(동·서·남)
         zb = z + 5
-        for a in range(o + 6, o + 138, 11):
+        for a in range(o + 6, o + 136, 17):
             for xx in (bx + 49, bx):
-                m.paint(xx, xx + 1, a, a + 6, zb, zb + 12, 'g'); m.paint(xx, xx + 1, a + 1, a + 5, zb + 12, zb + 13, 'g')
-                m.paint(xx, xx + 1, a, a + 6, zb + 9, zb + 12, 'j'); m.paint(xx, xx + 1, a + 3, a + 4, zb, zb + 13, 'h')
-        for a in range(bx + 5, bx + 42, 11):
-            m.paint(a, a + 6, o + 146, o + 147, zb, zb + 12, 'g'); m.paint(a + 1, a + 5, o + 146, o + 147, zb + 12, zb + 13, 'g')
-            m.paint(a + 3, a + 4, o + 146, o + 147, zb, zb + 13, 'h')
-    _flat(m, bx, bx + 50, o + 44, o + 147, T4, rim='I')
-    m.box(bx - 10, bx + 34, o + 4, o + 48, 0, T4 + 4, 'I'); bricks(bx - 10, bx + 34, o + 4, o + 48, T4 + 4)   # 북서 동
-    _flat(m, bx, bx + 50, o, o + 44, T4, rim='I')
-    _hip(m, bx - 10, bx + 34, o + 4, o + 48, T4 + 4, 14, 'z', 'Z', over=2)
-    for z in range(G, T4 + 1, F):                         # 둥근 발코니(서쪽, 3단)
-        for x in range(bx - 14, bx):
-            for y in range(o + 60, o + 100):
-                if ((x - bx) / 13.0) ** 2 + ((y - (o + 80)) / 19.0) ** 2 <= 1:
+                for d in (0, 7):
+                    m.paint(xx, xx + 1, a + d, a + d + 5, zb, zb + 11, 'g'); m.paint(xx, xx + 1, a + d + 1, a + d + 4, zb + 11, zb + 13, 'g')
+                    m.paint(xx, xx + 1, a + d, a + d + 5, zb + 8, zb + 11, 'j')
+        for a in range(bx + 6, bx + 40, 17):
+            for d in (0, 7):
+                m.paint(a + d, a + d + 5, o + 146, o + 147, zb, zb + 11, 'g'); m.paint(a + d + 1, a + d + 4, o + 146, o + 147, zb + 11, zb + 13, 'g')
+    _flat(m, bx, bx + 50, o, o + 147, T4, rim='I')
+    m.box(bx + 14, bx + 36, o + 60, o + 84, T4, T4 + 10, '7'); m.paint(bx + 14, bx + 36, o + 60, o + 84, T4 + 9, T4 + 10, 'h')   # 옥탑
+    tx0, tx1, ty0, ty1, TT = bx - 12, bx + 22, o + 36, o + 80, T4 + F
+    m.box(tx0, tx1, ty0, ty1, 0, TT, 'I'); bricks(tx0, tx1, ty0, ty1, TT)     # 서쪽 탑
+    m.paint(tx0, tx1, ty0, ty1, TT - 3, TT, 'h')
+    for z in range(G, TT - 12, F):
+        m.paint(tx0 + 6, tx0 + 12, ty1 - 1, ty1, z + 6, z + 18, 'g'); m.paint(tx0, tx0 + 1, ty0 + 14, ty0 + 30, z + 6, z + 18, 'g')
+    _hip(m, tx0, tx1, ty0, ty1, TT, 12, 'x', 'X', over=3)
+    for z in range(G, T4 + 1, F):                         # 둥근 흰 발코니(탑 남서쪽, 3단)
+        for x in range(bx - 16, bx):
+            for y in range(o + 76, o + 112):
+                e = ((x - bx) / 15.0) ** 2 + ((y - (o + 94)) / 17.0) ** 2
+                if e <= 1:
                     m.box(x, x + 1, y, y + 1, z - 2, z, 'H')
-                    if ((x - bx) / 13.0) ** 2 + ((y - (o + 80)) / 19.0) ** 2 > 0.72 and z < T4:
-                        m.box(x, x + 1, y, y + 1, z, z + 6, 'h')
+                    if e > 0.7 and z < T4:
+                        m.box(x, x + 1, y, y + 1, z, z + 7, 'h')
+                    elif z < T4 and x == bx - 1:
+                        m.box(x, x + 1, y, y + 1, z, z + 18, 'g')
     return m
 
 
