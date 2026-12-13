@@ -84,8 +84,8 @@ export const CANDIDATES: readonly Cand[] = [
   },
   { id: 'd-perfect', tier: 'easy', n: [3, 5], ok: always },
   { id: 'd-sell', tier: 'easy', n: [20, 40], ok: always },
-  // 숲에서 나무 베기(v41, 섬 자원 칸 대신): 나무는 섬 재료라 섬을 고른 사람만
-  { id: 'd-gather', tier: 'easy', n: [3, 6], ok: (s) => !!s.isle && s.areas.includes('forest'), extra: (s) => ({ isle: { [lowestIsle(s)]: 2 } }) },
+  // 숲 벌목 미니게임에서 N번 베기(v51, 그 전은 나무 3~6그루): 나무는 섬 재료라 섬을 고른 사람만
+  { id: 'd-gather', tier: 'easy', n: [40, 70], ok: (s) => !!s.isle && s.areas.includes('forest'), extra: (s) => ({ isle: { [lowestIsle(s)]: 2 } }) },
   { id: 'd-potion', tier: 'easy', n: [10, 10], ok: (_s, c) => c.stage === 2 && featureOn('alchemy') },
   { id: 'd-uncommon', tier: 'normal', n: [4, 8], ok: always, extra: () => ({ meal: 3 }) },
   { id: 'd-big', tier: 'normal', n: [3, 5], ok: always },
@@ -291,7 +291,7 @@ function step(t: DailyTask, e: GoalEvent): DailyTask {
     case 'd-grind':
       return e.k === 'meal' ? inc(e.n) : t
     case 'd-gather':
-      return e.k === 'chop' ? inc(1) : t
+      return e.k === 'chop' ? inc(e.cuts) : t
     case 'd-extract':
       return e.k === 'extract' ? inc(e.n) : t
     case 'd-research':
@@ -399,7 +399,7 @@ export function taskText(t: Pick<DailyTask, 'id' | 'target' | 'area' | 'spot' | 
     case 'd-species': return `오늘의 어종: ${sp} 잡기`
     case 'd-perfect': return `퍼펙트 ${t.target}번`
     case 'd-sell': return `물고기 ${t.target}마리 팔기`
-    case 'd-gather': return `숲에서 나무 ${t.target}그루 베기`
+    case 'd-gather': return `숲 벌목에서 ${t.target}번 베기`
     case 'd-potion': return `포션을 마신 채 ${t.target}마리`
     case 'd-uncommon': return `드묾 이상 ${t.target}마리`
     case 'd-big': return `크기 상위 30% 물고기 ${t.target}마리`

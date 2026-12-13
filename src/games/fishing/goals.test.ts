@@ -4,7 +4,9 @@ import { conditionsAt } from './clock.ts'
 import { DEFAULT_AREAS, MIN_FIGHT_MS, RODS, SPECIES, type AreaId } from './data.ts'
 import { logic, newIsle, type State } from './logic.ts'
 import { newMine, type MineFloor, type MineObj } from './mine/state.ts'
-import { applyStats, migrateStats, newStats, type GoalEvent } from './stats.ts'
+import { applyStats, kstDayOf, migrateStats, newStats, type GoalEvent } from './stats.ts'
+import { chopSeed, treeOfDay } from './chop.ts'
+import { steadyChopLog } from './testFixtures.ts'
 import { goalEvents } from './goalEvents.ts'
 import {
   CANDIDATES, INCOME_REF, TIERS, allDoneReward, baseReward, dailyRng, ensureDaily, grantReward, migrateDaily, newDaily, progressDaily, rainOnDay,
@@ -92,14 +94,17 @@ describe('숲 벌목·폐광 캐기 사건(자원 역할 나누기 2026-12-07 §
   const act = (s: State, a: Record<string, unknown>) => ok(logic.apply(s, a as never, { now: T, rng: () => 0.99, gold: 0 }))
   it('chop은 chop, 곡괭이로 물체를 깨면 dig 사건, 업적 자원 캐기(gathers)는 둘 다 세고 옛 횟수에 이어 센다', () => {
     const s0 = withIsle([[3, 3, 'rock', 1]])
-    const c = act(s0, { type: 'chop', id: 't0' })
-    expect(goalEvents(s0, c.state, { type: 'chop', id: 't0' }, c.result, T)).toEqual([{ k: 'chop' }])
+    const day = kstDayOf(T)
+    const chopA = { type: 'chop', id: treeOfDay(day).id, log: steadyChopLog(chopSeed(day), 285, 40) }
+    const c = act(s0, chopA)
+    expect(goalEvents(s0, c.state, chopA, c.result, T)).toEqual([{ k: 'chop', cuts: 40, base: 14 }])
     const hit = { type: 'mineHit', tx: 3, ty: 3, at: { tx: 3, ty: 4 } }
     const d = act(c.state, hit)
     expect(goalEvents(c.state, d.state, hit, d.result, T)).toEqual([{ k: 'dig' }])
-    expect(applyStats({ ...newStats(), gathers: 40 }, [{ k: 'chop' }, { k: 'dig' }, { k: 'chop' }], T).gathers).toBe(43)
-    expect(achvValue({ ...d.state, stats: applyStats(newStats(), [{ k: 'chop' }, { k: 'dig' }], T) }, 'a-gather')).toBe(2)
-    expect(c.state.stats.gathers - s0.stats.gathers).toBe(1)
+    // v51: 벌목 한 판은 기본 나무 수만큼 센다
+    expect(applyStats({ ...newStats(), gathers: 40 }, [{ k: 'chop', cuts: 40, base: 14 }, { k: 'dig' }, { k: 'chop', cuts: 3, base: 1 }], T).gathers).toBe(56)
+    expect(achvValue({ ...d.state, stats: applyStats(newStats(), [{ k: 'chop', cuts: 6, base: 2 }, { k: 'dig' }], T) }, 'a-gather')).toBe(3)
+    expect(c.state.stats.gathers - s0.stats.gathers).toBe(14)
     expect(d.state.stats.gathers - c.state.stats.gathers).toBe(1)
   })
   it('깨지지 않은 곡괭이질·잡초는 세지 않고, 폭탄은 깬 잡초 아닌 물체 수만큼', () => {
@@ -115,13 +120,13 @@ describe('숲 벌목·폐광 캐기 사건(자원 역할 나누기 2026-12-07 §
     expect(goalEvents(b0, b.state, bomb, b.result, T)).toEqual([{ k: 'dig' }, { k: 'dig' }, { k: 'dig' }])
     expect(b.state.stats.gathers - b0.stats.gathers).toBe(3)
   })
-  it('d-gather는 숲에서 나무 베기: chop만 센다, 섬을 고른 사람에게만 나온다', () => {
-    const mk = (): State => base({ isle: newIsle('crescent'), daily: { ...newDaily(), day: '2026-11-28', tasks: [{ id: 'd-gather', tier: 'easy', target: 2, progress: 0, done: false, reward: { meal: 3 } }] } })
-    let o = progressDaily(mk(), [{ k: 'dig' }, { k: 'chop' }], T)
-    expect(o.state.daily.tasks[0].progress).toBe(1)
-    o = progressDaily(o.state, [{ k: 'chop' }], T)
+  it('d-gather는 숲 벌목에서 N번 베기: chop의 벤 횟수만 센다, 섬을 고른 사람에게만 나온다', () => {
+    const mk = (): State => base({ isle: newIsle('crescent'), daily: { ...newDaily(), day: '2026-11-28', tasks: [{ id: 'd-gather', tier: 'easy', target: 50, progress: 0, done: false, reward: { meal: 3 } }] } })
+    let o = progressDaily(mk(), [{ k: 'dig' }, { k: 'chop', cuts: 30, base: 10 }], T)
+    expect(o.state.daily.tasks[0].progress).toBe(30)
+    o = progressDaily(o.state, [{ k: 'chop', cuts: 25, base: 8 }], T)
     expect(o.state.daily.tasks[0].done).toBe(true)
-    expect(taskText({ id: 'd-gather', target: 4 })).toBe('숲에서 나무 4그루 베기')
+    expect(taskText({ id: 'd-gather', target: 40 })).toBe('숲 벌목에서 40번 베기')
     let seen = false
     for (let i = 0; i < 400 && !seen; i++) seen = ensureDaily(base({ isle: newIsle('crescent') }), T, dailyRng(`g${i}`)).daily.tasks.some((t) => t.id === 'd-gather')
     expect(seen).toBe(true)

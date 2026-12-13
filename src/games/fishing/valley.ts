@@ -3,7 +3,6 @@
 import { ISLE_LAYOUTS } from './data.ts'
 import { kstDay, type View } from './logic.ts'
 import { ISLE_ZONES, HOUSE_MAX } from './isleEcon.ts'
-import { CHOP_TREES } from './chop.ts'
 import { FACILITIES } from './farm/data.ts'
 import { animalReady } from './farm/animals.ts'
 import { MINE_FLOORS, GEM_IDS } from './mine/data.ts'
@@ -51,8 +50,9 @@ export function valleySummary(view: Pick<View, 'isle' | 'farm' | 'mine'>, now: n
     cleared: i.cleared,
     zones: ISLE_ZONES,
     tools: { axe: i.tools?.axe ?? 1, pick: i.tools?.pick ?? 1, shovel: i.tools?.shovel ?? 1 },
-    chopped: i.gathered?.day === today ? i.gathered.ids.length : 0,
-    trees: CHOP_TREES.length,
+    // v51: 하루 한 그루(오늘의 나무)
+    chopped: i.gathered?.day === today && i.gathered.ids.length > 0 ? 1 : 0,
+    trees: 1,
   }
   const f = view.farm ?? null
   let farm: FarmSummary | null = null

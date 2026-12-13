@@ -22,7 +22,7 @@ export function ValleyPanel({ view, now, farmOn }: Props) {
   if (v.farm && v.farm.animalsReady > 0) todo.push(`거둘 생산물이 있는 가축 ${v.farm.animalsReady}마리`)
   if (v.farm && v.farm.jobsDone > 0) todo.push(`다 된 설비 일 ${v.farm.jobsDone}개`)
   if (v.farm && v.farm.empty > 0) todo.push(`빈 밭 ${v.farm.empty}칸`)
-  if (v.isle && v.isle.chopped < v.isle.trees) todo.push(`숲에서 오늘 벨 나무 ${v.isle.trees - v.isle.chopped}그루`)
+  if (v.isle && v.isle.chopped < v.isle.trees) todo.push('숲에서 오늘의 나무 베기')
   return (
     <section className="fish-panel-body fish-valley" aria-label="내 밸리">
       <Card title="오늘 할 일" done={todo.length > 0}>
@@ -38,7 +38,7 @@ export function ValleyPanel({ view, now, farmOn }: Props) {
             <li>{`${v.isle.name} · ${v.isle.house}`}{v.isle.houseLevel < v.isle.houseMax ? ` (${v.isle.houseLevel}/${v.isle.houseMax}단계)` : ' (최고 단계)'}</li>
             <li>{`개간 ${v.isle.cleared}/${v.isle.zones}구역`}</li>
             <li>{`도구 도끼 ${v.isle.tools.axe} · 곡괭이 ${v.isle.tools.pick} · 삽 ${v.isle.tools.shovel}단계`}</li>
-            <li>{`오늘 벌목 ${v.isle.chopped}/${v.isle.trees}그루 (숲)`}</li>
+            <li>{`오늘의 나무 (숲) ${v.isle.chopped >= v.isle.trees ? '벰' : '안 벰'}`}</li>
           </ul>
         ) : (
           <p className="muted">아직 내 섬이 없습니다. 마을 선착장에서 배를 타고 섬을 고릅니다</p>

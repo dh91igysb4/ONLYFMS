@@ -368,7 +368,7 @@ export type Action =
   // 내 섬(v22): 섬 모양 고르기(한 번만, 무료)
   | { type: 'isleChoose'; layout: string }
   // 내 섬 B(v23): 도구 올리기, 다음 구역 개간. 숲 벌목(v41, 하루 한 번 나무마다; v40까지의 섬 자원 칸 gather는 없앴다)
-  | { type: 'chop'; id: string }
+  | { type: 'chop'; id: string; log: number[] }
   | { type: 'craft'; tool: string; tier: number; price: number }
   | { type: 'clear'; zone: number; price: number }
   // 내 섬 C(v24): 집 짓기, 가구 만들기·놓기·치우기
@@ -1472,7 +1472,10 @@ export const logic: WorldLogic<State, Action, View> = {
   // 49: 농장 이랑이 2줄씩 열린다(처음 12칸, field12 24칸, field18 36칸, 무 씨앗 12개). 작물 잠금도 12·24·36칸. migrateFarm이 옛 밭을 앞에 두고 빈 칸을 붙인다
   // 50: 돌려 놓기(place·decorate의 rot 1, 세이브 placed·deco의 rot). 침대 2×1·탁자 1×2·벤치 1×2로도 놓는다. 옛 세이브는 그대로(rot 없음).
   //     도면 편집의 옮기기 moveDeco·moveFurn(놓인 물건을 한 번에 다른 칸·돌림으로)
-  version: 50,
+  // 51: 벌목 미니게임 — 31그루가 KST 날짜마다 하나씩 돌아가며 켜지고(chop.ts treeOfDay), chop은 입력 기록 log를 받아 서버가 다시 돌린다
+  //     (chopGame.ts: 30초, 점점 빨리 주는 기력, 잘못 베면 0.5초 멈칫). 나무 = min(35, ⌊벤 횟수 × 35/100⌋) × 도끼 단계, 넘친 몫은 버린다.
+  //     데일리 d-gather는 벤 횟수, 업적 자원 캐기는 기본 나무 수만큼 센다. 세이브 형식 변화 없음(isle.gathered는 그날 나무 id 하나)
+  version: 51,
   wallet: true,
   init,
   migrate,
@@ -1521,11 +1524,11 @@ function isleChoose(state: State, a: Record<string, unknown>): Out {
   return { state: { ...state, isle: newIsle(layout.id) } }
 }
 
-/** 숲 벌목(v41, chop.ts): 오늘 처음 베는 나무면 나무 +도끼 단계 */
+/** 숲 벌목(v51, chop.ts·chopGame.ts): 오늘의 나무에서 한 미니게임 입력 기록을 다시 돌려 나무를 준다 */
 function chop(state: State, a: Record<string, unknown>, now: number): Out {
   if (state.pending) return { error: 'busy' }
-  const r = chopTree(state.isle, a.id, now)
-  return 'error' in r ? r : { state: { ...state, isle: r.isle }, result: { res: 'wood', n: r.n } }
+  const r = chopTree(state.isle, a.id, a.log, now)
+  return 'error' in r ? r : { state: { ...state, isle: r.isle }, result: { res: 'wood', n: r.n, base: r.base, cuts: r.cuts, misses: r.misses } }
 }
 
 /** 작업대에서 도구를 한 단계 올린다 */
