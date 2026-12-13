@@ -29,7 +29,7 @@ import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from '
 import { formatClock, isSnow, nightLevel, type Conditions, type Tide } from './clock.ts'
 import { FACILITY_SIZE } from './facility.ts'
 import { ROT_FOOT_MAPS, ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
-import { ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
+import { HALL_PLACE, ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
 import { PEN_YARD } from './farmBuildings.ts'
 
 export type Phase = 'idle' | 'charging' | 'waiting' | 'bite' | 'fighting' | 'caught' | 'lost'
@@ -2177,13 +2177,64 @@ const isBlockKind = (k: TileKind | null): boolean => k === 'cliff' || k === 'cav
 /** 블록으로 세우는 칸인가: 절벽·동굴 벽 등, 집 안은 가구 아닌 벽, 배경 그림 실내(마을회관)는 막는 칸 모두 */
 function isBlockAt(map: MapDef, tx: number, ty: number): boolean {
   const k = tileAt(map, tx, ty)
-  if (k === 'wall') return map.backdrop !== null || (map.id === 'home' && propAt(map, tx, ty) === undefined)
+  if (k === 'wall') return map.backdrop !== null ? !hallKeep(map).has(ty * map.w + tx) : map.id === 'home' && propAt(map, tx, ty) === undefined
   return isBlockKind(k)
+}
+
+// ── 돌려 보는 시점의 마을회관 1·2층 ─────────────────────────────
+// 바닥은 위에서 본 그림(hall-floor·gallery-floor, scripts/hall-art/floor.py), 가구는 8방향 모델(rotArt HALL_PLACE),
+// 벽은 HALL_WALL_H 블록(옆면은 벽지·징두리·걸레받이를 그리고 액자·창·엘리베이터 문을 붙인다), 방 유리벽은 세운 유리 판.
+// 방 안을 가리는 앞쪽 벽(카메라 반대쪽으로 몇 칸 안에 바닥이 있는 벽)은 HALL_CUT_H로 낮게 잘라 보인다
+const HALL_WALL_H = 30
+const HALL_CUT_H = 4
+const GLASS_H = 26
+const hallLevel = (map: MapDef): 'hall' | 'hall2' | null => (map.id === 'hall' || map.id === 'hall2' ? map.id : null)
+const hallPlaced = (map: MapDef) => {
+  const lv = hallLevel(map)
+  return lv ? HALL_PLACE.filter((e) => e[1] === lv || e[1] === 'both') : []
+}
+/** 가구가 덮는 칸(칸 번호): 블록으로 세우지 않는다(바닥 그림도 바닥으로 그렸다, hall_in_models.keep_tiles와 같은 규칙) */
+const keepCache = new WeakMap<MapDef, Set<number>>()
+function hallKeep(map: MapDef): Set<number> {
+  let out = keepCache.get(map)
+  if (out) return out
+  out = new Set()
+  for (const [, , x, y, w, h] of hallPlaced(map)) {
+    for (let ty = Math.floor(y / TILE); ty <= Math.floor((y + h) / TILE); ty++) {
+      for (let tx = Math.floor(x / TILE); tx <= Math.floor((x + w) / TILE); tx++) {
+        const cx = tx * TILE + TILE / 2
+        const cy = ty * TILE + TILE / 2
+        if (cx >= x - 3 && cx <= x + w + 3 && cy >= y - 3 && cy <= y + h + 3) out.add(ty * map.w + tx)
+      }
+    }
+  }
+  keepCache.set(map, out)
+  return out
+}
+/** 앞쪽 벽인가: 칸 가운데에서 카메라 반대쪽으로 6칸 안에 블록 아닌 칸(바닥·가구)이 있으면 그 벽이 방을 가린다 */
+function hallCut(map: MapDef, p: Proj, tx: number, ty: number): boolean {
+  const o = turned(p, 0, 0).y
+  let ax = -(turned(p, 1, 0).y - o)
+  let ay = -(turned(p, 0, 1).y - o)
+  const n = Math.hypot(ax, ay) || 1
+  ax /= n
+  ay /= n
+  const cx = tx * TILE + TILE / 2
+  const cy = ty * TILE + TILE / 2
+  for (let d = 8; d <= 6 * TILE; d += 4) {
+    const nx = Math.floor((cx + ax * d) / TILE)
+    const ny = Math.floor((cy + ay * d) / TILE)
+    if (nx === tx && ny === ty) continue
+    if (tileAt(map, nx, ny) === null) return false
+    if (!isBlockAt(map, nx, ny)) return true
+  }
+  return false
 }
 /** 배경 그림 실내의 블록 높이: 맵 테두리에 닿은 막는 칸 덩이는 벽, 나머지는 가구 */
 const blockHeights = new WeakMap<MapDef, Uint8Array>()
-function blockHeightAt(map: MapDef, tx: number, ty: number): number {
+function blockHeightAt(map: MapDef, tx: number, ty: number, p?: Proj): number {
   if (!map.backdrop) return BLOCK_H
+  if (hallLevel(map)) return p && hallCut(map, p, tx, ty) ? HALL_CUT_H : HALL_WALL_H
   let hs = blockHeights.get(map)
   if (!hs) {
     hs = new Uint8Array(map.w * map.h).fill(FURN_H)
@@ -2233,7 +2284,8 @@ const SIDES: readonly { dx: number; dy: number; a: [number, number]; b: [number,
  * 블록들. top은 윗면 무늬를 뜰 땅 장(맵 좌표 캔버스), 없으면 칸마다 drawStatic.
  * 이웃 칸이 더 낮은 블록이면 그 높이 차만큼 앞면을 세운다(실내 벽 옆 가구)
  */
-function rockBlocks(map: MapDef, src: Cache, p: Proj, k: number, top: CanvasImageSource | null = null): Upright[] {
+type WallFace = (c: CanvasRenderingContext2D, tx: number, ty: number, dx: number, dy: number, h: number) => void
+function rockBlocks(map: MapDef, src: Cache, p: Proj, k: number, top: CanvasImageSource | null = null, wallFace: WallFace | null = null): Upright[] {
   const out: Upright[] = []
   const frame = top ?? (src.frames ? (src.frames[k] ?? src.frames[0]) : null)
   const m = groundMatrix(p)
@@ -2241,7 +2293,7 @@ function rockBlocks(map: MapDef, src: Cache, p: Proj, k: number, top: CanvasImag
     for (let tx = 0; tx < map.w; tx++) {
       if (!isBlockAt(map, tx, ty)) continue
       const kind = tileAt(map, tx, ty)!
-      const H = blockHeightAt(map, tx, ty)
+      const H = blockHeightAt(map, tx, ty, p)
       const x0 = tx * TILE
       const y0 = ty * TILE
       const cs = [project(p, x0, y0), project(p, x0 + TILE, y0), project(p, x0, y0 + TILE), project(p, x0 + TILE, y0 + TILE)]
@@ -2251,16 +2303,16 @@ function rockBlocks(map: MapDef, src: Cache, p: Proj, k: number, top: CanvasImag
       const maxY = Math.ceil(Math.max(...cs.map((c) => c.y)))
       const c0 = turned(p, x0 + TILE / 2, y0 + TILE / 2)
       // 앞면: 바깥(블록이 아닌 칸·더 낮은 블록, 맵 밖은 블록으로 친다) 쪽 변 가운데 카메라 쪽을 보는 것
-      const faces: { a: Vec; b: Vec; shade: number; south: boolean; lo: number }[] = []
+      const faces: { a: Vec; b: Vec; shade: number; south: boolean; lo: number; dx: number; dy: number }[] = []
       for (const sd of SIDES) {
         const nx = tx + sd.dx
         const ny = ty + sd.dy
         if (tileAt(map, nx, ny) === null) continue
-        const lo = isBlockAt(map, nx, ny) ? blockHeightAt(map, nx, ny) : 0
+        const lo = isBlockAt(map, nx, ny) ? blockHeightAt(map, nx, ny, p) : 0
         if (lo >= H) continue
         const n = turned(p, x0 + TILE / 2 + sd.dx, y0 + TILE / 2 + sd.dy)
         if (n.y - c0.y <= 0.01) continue
-        faces.push({ a: project(p, x0 + sd.a[0] * TILE, y0 + sd.a[1] * TILE), b: project(p, x0 + sd.b[0] * TILE, y0 + sd.b[1] * TILE), shade: n.x - c0.x, south: sd.dy === 1, lo })
+        faces.push({ a: project(p, x0 + sd.a[0] * TILE, y0 + sd.a[1] * TILE), b: project(p, x0 + sd.b[0] * TILE, y0 + sd.b[1] * TILE), shade: n.x - c0.x, south: sd.dy === 1, lo, dx: sd.dx, dy: sd.dy })
       }
       const art = blockFace(map, kind, tx, ty, k)
       const decor = map.id === 'mine' && kind === 'cave-wall' ? mineWallDecor(map, tx, ty) : null
@@ -2282,7 +2334,8 @@ function rockBlocks(map: MapDef, src: Cache, p: Proj, k: number, top: CanvasImag
             c.clip()
             // 변 따라 u(0..16), 위에서 아래로 v(0..H)
             c.transform((f.b.x - f.a.x) / TILE, (f.b.y - f.a.y) / TILE, 0, 1, f.a.x, f.a.y - H)
-            if (!art) {
+            if (!art && wallFace) wallFace(c, tx, ty, f.dx, f.dy, H)
+            else if (!art) {
               // 배경 그림 실내: 윗면 칸의 아래 줄 픽셀을 세로로 늘여 벽·가구 옆면으로
               if (frame) c.drawImage(frame, x0, y0 + TILE - 1, TILE, 1, 0, 0, TILE, fh)
             } else if (mouth) {
@@ -2295,7 +2348,8 @@ function rockBlocks(map: MapDef, src: Cache, p: Proj, k: number, top: CanvasImag
             }
             // 카메라 기준 왼쪽 위 빛: 오른쪽을 보는 면은 어둡게, 왼쪽을 보는 면은 조금 밝게(옆면 늘임은 늘 조금 어둡게)
             const sh2 = Math.max(-1, Math.min(1, f.shade))
-            c.fillStyle = sh2 > 0 ? `rgba(0,0,0,${(0.28 * sh2 + (art ? 0 : 0.2)).toFixed(3)})` : `rgba(${art ? '255,255,255' : '0,0,0'},${(art ? -0.08 * sh2 : 0.12).toFixed(3)})`
+            const lit = art !== null || wallFace !== null
+            c.fillStyle = sh2 > 0 ? `rgba(0,0,0,${(0.28 * sh2 + (lit ? 0 : 0.2)).toFixed(3)})` : `rgba(${lit ? '255,255,255' : '0,0,0'},${(lit ? -0.08 * sh2 : 0.12).toFixed(3)})`
             c.fillRect(0, 0, TILE, H)
           } finally {
             c.restore()
@@ -2325,6 +2379,164 @@ function rockBlocks(map: MapDef, src: Cache, p: Proj, k: number, top: CanvasImag
         }
       } })
     }
+  }
+  return out
+}
+
+const HALL_C = {
+  wall: '#efe6d6', wallD: '#e2d7c4', wain: '#b48d63', wainD: '#9c7752', rail: '#7f6044', base: '#4f3d2c',
+  g2wall: '#ddd3c2', g2wain: '#7a2327', g2rail: '#c9a54a',
+  frame: '#7d8892', glass: '#bfe3f0', glassL: '#e9f7fc', steel: '#9aa3ab', steelD: '#6b737b', lamp: '#ffd36a',
+  paint: ['#6fa8c8', '#c98a5a', '#7cb36a', '#b48ac8'],
+  pane: 'rgba(196,232,244,0.32)', paneEdge: 'rgba(150,200,220,0.75)', post: '#8f99a2', door: '#8a5a3a', doorD: '#6a4329',
+} as const
+/** 회관 벽 옆면(면 좌표: u 0..16 변 따라 보는 사람 왼쪽→오른쪽, v 0..h 위→아래) */
+function hallWallFace(s: WorldScene): WallFace {
+  const lv = hallLevel(s.map)
+  const theme = s.gallery?.theme ? THEME_LOOK[s.gallery.theme.id] : null
+  const up = lv === 'hall2' ? (theme?.wall ?? HALL_C.g2wall) : HALL_C.wall
+  const wain = lv === 'hall2' ? (theme?.wallDark ?? HALL_C.g2wain) : HALL_C.wain
+  const rail = lv === 'hall2' ? HALL_C.g2rail : HALL_C.rail
+  return (c, tx, ty, dx, dy, h) => {
+    rect(c, 0, 0, TILE, h, up)
+    if (h < 12) {
+      rect(c, 0, h - 2, TILE, 2, HALL_C.base)
+      return
+    }
+    rect(c, 0, h - 10, TILE, 10, wain)
+    rect(c, 0, h - 11, TILE, 1, rail)
+    rect(c, 0, h - 2, TILE, 2, HALL_C.base)
+    // 면 좌표로 맵 좌표 그림 옮기기: 남쪽 면은 u = x, 서쪽 면은 u = y, 동쪽 면은 u = 거꾸로 y
+    const along = (draw: (c: CanvasRenderingContext2D) => void, axis: 'x' | 'y') => {
+      c.save()
+      try {
+        c.translate(-(axis === 'x' ? tx : ty) * TILE, 0)
+        draw(c)
+      } finally {
+        c.restore()
+      }
+    }
+    if (dy === 1) {
+      // 명예의 전당 액자(1층 위 벽 x16~34, drawFame의 칸 그대로 면 위 4px에)
+      if (lv === 'hall' && ty === FAME_ROW && tx >= 16 && s.fame) {
+        const fame = s.fame
+        along((c) => {
+          c.translate(0, 4 - FAME_ROW * TILE)
+          drawFame(c, fame)
+        }, 'x')
+        return
+      }
+      // 창: 1층은 바깥 벽(맨 윗줄) 칸마다, 2층은 HALL2_WINDOWS 두 칸 폭
+      if (ty === 0 && lv === 'hall' && tx % 2 === 0 && tx < 35) {
+        rect(c, 2, 5, 12, 10, HALL_C.frame)
+        rect(c, 3, 6, 10, 8, HALL_C.glass)
+        rect(c, 4, 7, 3, 1, HALL_C.glassL)
+        rect(c, 7, 6, 1, 8, HALL_C.frame)
+      }
+      if (ty === 0 && lv === 'hall2') {
+        along((c) => {
+          for (const wx of HALL2_WINDOWS) {
+            rect(c, wx + 2, 4, 2 * TILE - 4, 12, HALL_C.frame)
+            rect(c, wx + 3, 5, 2 * TILE - 6, 10, HALL_C.glass)
+            rect(c, wx + 4, 6, 6, 1, HALL_C.glassL)
+            rect(c, wx + TILE - 1, 5, 2, 10, HALL_C.frame)
+          }
+        }, 'x')
+      }
+      // 1층 로비 게시판·시계
+      if (lv === 'hall' && ty === 0 && tx === 5) {
+        rect(c, 1, 5, 14, 10, '#8a5a3a')
+        rect(c, 2, 6, 12, 8, '#c9a77a')
+        rect(c, 3, 7, 4, 3, '#f4f1ea'); rect(c, 8, 8, 5, 4, '#f2e27a'); rect(c, 4, 11, 3, 2, '#9fd0e0')
+      }
+      if (lv === 'hall' && ty === 0 && tx === 7) {
+        rect(c, 4, 4, 8, 8, '#4a5058'); rect(c, 5, 5, 6, 6, '#f4f1ea'); rect(c, 8, 6, 1, 3, '#2a2135'); rect(c, 8, 8, 2, 1, '#2a2135')
+      }
+    }
+    // 엘리베이터 문(x38 서쪽 면 y3~5, 두 층 같다): u = y
+    if (dx === -1 && tx === 38 && ty >= 3 && ty <= 5) {
+      along((c) => {
+        const y0 = 3 * TILE + 6
+        const y1 = 6 * TILE - 6
+        rect(c, y0 - 2, 3, y1 - y0 + 4, h - 5, HALL_C.steelD)
+        rect(c, y0, 6, y1 - y0, h - 8, HALL_C.steel)
+        rect(c, (y0 + y1) / 2, 6, 1, h - 8, HALL_C.steelD)
+        rect(c, (y0 + y1) / 2 - 2, 1, 4, 2, HALL_C.lamp)
+      }, 'y')
+    }
+    // 2층 왼쪽 벽 액자(x0 동쪽 면, HALL2_FRAME_ROWS): 면 u는 y를 거꾸로
+    if (lv === 'hall2' && dx === 1 && tx === 0 && HALL2_FRAME_ROWS.includes(ty)) {
+      const i = HALL2_FRAME_ROWS.indexOf(ty)
+      rect(c, 2, 4, 12, 11, HALL_C.g2rail)
+      rect(c, 3, 5, 10, 9, HALL_C.paint[i % HALL_C.paint.length])
+      rect(c, 4, 10, 8, 3, '#3f6b30')
+    }
+  }
+}
+/** 방 유리벽(map.walls 변): 칸 한 변마다 세운 유리 판 + 쇠 기둥, 잠긴 방 문 자리는 나무 문 */
+function hallGlass(map: MapDef, p: Proj): Upright[] {
+  const out: Upright[] = []
+  const doors = map.id === 'hall' ? new Set(['h11:11', 'h11:12', 'h11:21', 'h11:22']) : new Set<string>()
+  const seg = (ax: number, ay: number, bx: number, by: number, door: boolean) => {
+    const a = project(p, ax, ay)
+    const b = project(p, bx, by)
+    const rect2: GroundRect = { x: Math.min(ax, bx) - 0.5, y: Math.min(ay, by) - 0.5, w: Math.abs(bx - ax) + 1, h: Math.abs(by - ay) + 1 }
+    const key = turned(p, (ax + bx) / 2, (ay + by) / 2).y
+    const H = door ? GLASS_H - 4 : GLASS_H
+    out.push({ rect: rect2, key, box: { x: Math.floor(Math.min(a.x, b.x)) - 2, y: Math.floor(Math.min(a.y, b.y)) - GLASS_H - 2, w: Math.ceil(Math.abs(b.x - a.x)) + 4, h: Math.ceil(Math.abs(b.y - a.y)) + GLASS_H + 4 }, draw: (c) => {
+      if (door) {
+        quadBand(c, a, b, -H, 0, HALL_C.door)
+        quadBand(c, a, b, -H, -H + 1, HALL_C.doorD)
+        quadBand(c, a, b, -H / 2, -H / 2 + 1, HALL_C.doorD)
+      } else {
+        quadBand(c, a, b, -GLASS_H, 0, HALL_C.pane)
+        quadBand(c, a, b, -GLASS_H, -GLASS_H + 1, HALL_C.paneEdge)
+        quadBand(c, a, b, -2, 0, HALL_C.post)
+      }
+      c.fillStyle = HALL_C.post
+      c.fillRect(Math.round(a.x) - 1, Math.round(a.y) - GLASS_H, 2, GLASS_H)
+    } })
+  }
+  // walls 키: 'v:x,y' = x 선의 y칸 변, 'h:x,y' = y 선의 x칸 변(map.ts)
+  for (const key of map.walls) {
+    const [kind, rest] = key.split(':')
+    const [a, b] = rest.split(',').map(Number)
+    if (kind === 'v') seg(a * TILE, b * TILE, a * TILE, (b + 1) * TILE, false)
+    else seg(a * TILE, b * TILE, (a + 1) * TILE, b * TILE, doors.has(`h${b}:${a}`))
+  }
+  return out
+}
+/** 회관 가구: 8방향 모델을 놓인 자리 가운데에, 앞이 face 쪽을 보게(그림 방향 (8 - face) % 8 옮김). 2층 받침대 위에는 전시 유리 상자 + 물고기 */
+function hallFurniture(s: WorldScene, p: Proj, view: number): Upright[] {
+  const out: Upright[] = []
+  const exhibits = new Map((s.gallery?.exhibits ?? []).map((e) => [`${e.tx},${e.ty}`, e.species]))
+  for (const [name, , x, y, w, h, face] of hallPlaced(s.map)) {
+    const r: GroundRect = { x, y, w, h }
+    const u = uprightOf(p, view, r, name, null, (8 - face) % 8)
+    if (!u) continue
+    if (name.startsWith('hall-pedestal')) {
+      const tx = Math.floor((x + w / 2) / TILE)
+      const ty = Math.floor((y + h / 2) / TILE)
+      const sp = exhibits.get(`${tx},${ty}`)
+      const fish = sp ? SPRITES[`fish-${sp}`] : undefined
+      if (fish && sp) {
+        const c0 = project(p, x + w / 2, y + h / 2)
+        const iw = Math.max(fish.w, TILE - 4)
+        const ih = Math.max(fish.h, TILE - 4)
+        const bx = Math.round(c0.x - iw / 2)
+        const by = Math.round(c0.y - 13 - ih - 2)
+        const d = u.draw
+        u.box = { x: Math.min(u.box.x, bx - 1), y: Math.min(u.box.y, by - 1), w: Math.max(u.box.w, iw + 2), h: u.box.y + u.box.h - Math.min(u.box.y, by - 1) }
+        u.draw = (c) => {
+          d(c)
+          rect(c, bx - 1, by - 1, iw + 2, ih + 3, GALLERY_C.glassEdge)
+          rect(c, bx, by, iw, ih + 1, GALLERY_C.glass)
+          drawSprite(c, `fish-${sp}`, bx + Math.floor((iw - fish.w) / 2), by + Math.floor((ih - fish.h) / 2), 1)
+          rect(c, bx + 1, by + 1, 1, ih - 2, '#ffffff')
+        }
+      }
+    }
+    out.push(u)
   }
   return out
 }
@@ -2499,7 +2711,11 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
     push(u)
   }
   out.push(...shipRails(map, p))
-  out.push(...rockBlocks(map, src, p, waterFrame(t), top))
+  out.push(...rockBlocks(map, src, p, waterFrame(t), top, hallLevel(map) ? hallWallFace(s) : null))
+  if (hallLevel(map)) {
+    out.push(...hallGlass(map, p))
+    out.push(...hallFurniture(s, p, view))
+  }
   out.push(...wallFixtures(s, p))
   // 순간이동기·마을 등대·동상: 아직 8방향 그림이 없어 옛 그림을 자리 아래 끝에 세운다
   // 순간이동기(켜지면 등롱이 밝은 모델)·마을 등대(금고 단계)·후원자 동상 받침: 8방향 모델
@@ -2693,6 +2909,16 @@ function roomCanvas(s: WorldScene, frame: CanvasImageSource | null): HTMLCanvasE
   if (!c) return null
   c.imageSmoothingEnabled = false
   c.clearRect(0, 0, w, h)
+  const lv = hallLevel(s.map)
+  if (lv) {
+    // 마을회관: 위에서 본 바닥(벽·가구·액자·전시는 세워 그린다), 2층은 테마 바닥과 확장 전 공사 테이프만
+    drawSprite(c, lv === 'hall' ? 'hall-floor' : 'gallery-floor', 0, 0, 1)
+    if (s.gallery) {
+      if (s.gallery.theme?.floor) drawThemeFloor(c, s.gallery.theme.id)
+      drawGallery(c, { ...s.gallery, exhibits: [], theme: null })
+    }
+    return roomCv
+  }
   c.drawImage(frame, 0, 0)
   if (s.fame) drawFame(c, s.fame)
   if (s.gallery) drawGallery(c, s.gallery)
