@@ -26,7 +26,7 @@ import { FOAM_BAND, SAND_BAND, SHORE_LINE, WET_BAND, shoreBands, shoreClassAt, s
 import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from './footprints.ts'
 import { formatClock, isSnow, nightLevel, type Conditions, type Tide } from './clock.ts'
 import { FACILITY_SIZE } from './facility.ts'
-import { ROT_K, groundMatrix, inFront, project, rotFootRect, rotProj, screenFacing, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
+import { ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenFacing, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
 import { ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
 
 export type Phase = 'idle' | 'charging' | 'waiting' | 'bite' | 'fighting' | 'caught' | 'lost'
@@ -1887,6 +1887,16 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     const foot = { x: ap.x + sp.w / 2, y: ap.y + sp.h }
     const sc = project(p, foot.x, foot.y)
     const hop = ap.moving && Math.floor(t / WALK_FRAME_MS) % 2 ? 1 : 0
+    // 8방향 가축 그림: 걷는 방향과 카메라 방향으로 고른다(기준점 = 몸 가운데 바닥 = 발 자리)
+    const art = ROT_ART[name]
+    const im = art ? rotImage(art.sheet) : null
+    if (art && im) {
+      const [fx, fy, fw, fh, ax, ay] = art.views[headingView(view, ap.dx, ap.dy, ap.flip)]
+      const x = Math.round(sc.x - ax)
+      const y = Math.round(sc.y - ay)
+      actors.push({ at: foot, key: turned(p, foot.x, foot.y).y, box: { x, y, w: fw, h: fh }, mine: false, draw: () => ctx.drawImage(im, fx, fy, fw, fh, x, y - hop, fw, fh) })
+      continue
+    }
     const x = Math.round(sc.x - sp.w / 2)
     const y = Math.round(sc.y) - sp.h
     actors.push({ at: foot, key: turned(p, foot.x, foot.y).y, box: { x, y, w: sp.w, h: sp.h }, mine: false, draw: () => {

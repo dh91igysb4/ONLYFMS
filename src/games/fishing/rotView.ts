@@ -80,6 +80,15 @@ export function viewOf(deg: number): number {
 export type GroundRect = { x: number; y: number; w: number; h: number }
 
 /**
+ * 땅에서 (dx, dy) 쪽을 보는 것(가축처럼 +x를 보는 모델)을 카메라 방향 view에서 볼 때 쓸 그림 번호.
+ * 모델을 φ만큼 돌려 세운 것을 각도 θ로 보면 돌리지 않은 모델을 θ + φ로 본 것과 같다. 방향이 없으면 flip이면 −x, 아니면 +x
+ */
+export function headingView(view: number, dx: number, dy: number, flip = false): number {
+  const step = dx === 0 && dy === 0 ? (flip ? 4 : 0) : Math.round(Math.atan2(dy, dx) / (Math.PI / 4))
+  return (((view + step) % 8) + 8) % 8
+}
+
+/**
  * 8방향 그림 name을 자리 사각형 r 가운데에 세웠을 때 모델 발밑(월드 px). 그림이 없으면 null.
  * turned: 90° 돌려 놓은 꾸미기('-r', 그림은 두 방향 옮긴 것 = 땅에서 (x, y) → (−y, x))
  */

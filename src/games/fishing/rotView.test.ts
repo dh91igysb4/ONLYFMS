@@ -97,3 +97,16 @@ describe('그림 묶음', () => {
     }
   })
 })
+
+describe('headingView', () => {
+  it('걷는 방향과 카메라 방향을 더한다', async () => {
+    const { headingView } = await import('./rotView.ts')
+    expect(headingView(0, 1, 0)).toBe(0)
+    expect(headingView(0, 0, 1)).toBe(2) // 아래(카메라 쪽)로 걷기
+    expect(headingView(0, -1, 0)).toBe(4)
+    expect(headingView(3, 0, -1)).toBe(1)
+    expect(headingView(7, 1, 1)).toBe(0)
+    expect(headingView(2, 0, 0, true)).toBe(6)
+    expect(headingView(2, 0, 0)).toBe(2)
+  })
+})
