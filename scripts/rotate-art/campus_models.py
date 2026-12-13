@@ -48,12 +48,15 @@ def main_hall():
         g = np.full((wx.size, 3), np.nan, np.float32)
         ins = (wx >= 96) & (wx < 404) & (wy >= 78) & (wy < MY)
         ins |= (wx >= 0) & (wx < WB) & (wy >= LF) & (wy < MY)
+        cell = (wx >= 291) & (wx < 387) & (wy >= 87) & (wy < 119)
         bx, by = np.floor(wx / 8), np.floor(wy / 4)
         tone = ((bx * 5 + by * 11 + bx * by) % 4).astype(int)
         cols = np.array([hexc(c) for c in ('#d4a3a0', '#cc9a97', '#d9aca6', '#c9a09c')], np.float32)
         g[ins] = cols[tone[ins]]
         line = ins & (((np.floor(wy) % 4) == 0) | ((np.floor(wx) % 8) == 0))
         g[line] *= 0.93
+        dirt = np.array([hexc(c) for c in ('#7d6a52', '#71604a', '#86735a', '#6c5b46')], np.float32)
+        g[cell] = dirt[tone[cell]]
         return g
     m.ground = ground
 
@@ -358,14 +361,28 @@ def main_hall():
                 m.box(x, x + 1, y, y + 1, 0, 2, 'P' if (x // 6 + y // 4) % 2 else 'p')
             elif r < 50:
                 m.box(x, x + 1, y, y + 1, 0, 1, 'q')
-    # 오른쪽 동 앞 화단·관목
-    for x0 in (312, 344):
+    # 오른쪽 동 앞 화단·관목(동쪽 반은 쇠틀 마당이라 비운다)
+    for x0 in (232, 260):
         m.box(x0, x0 + 26, RF + 6, RF + 12, 0, 3, 'o'); m.paint(x0, x0 + 26, RF + 6, RF + 12, 0, 1, 'O')
         for x in range(x0 + 1, x0 + 25):
             for y in range(RF + 7, RF + 11):
                 hgt = 4 + ((x * 7 + y * 3) % 5 > 1) + (x // 4) % 2
                 for z in range(3, 3 + hgt):
                     m.put(x, y, z, 'V' if z == 2 + hgt and (x + y) % 3 else ('e' if z < 5 else 'v'))
+    # 동쪽 동 앞 ㄷ자 쇠틀 마당(드론 영상 22초): 회색 콘크리트 보와 기둥이 세 칸 네모 틀을 이루고 칸 안은 트인 정원(실제는 한 단 낮은 땅),
+    # 건물 쪽 왼쪽 두 칸 위에는 반투명 초록 덮개. 보 높이는 영상 눈대중(추정)
+    PX0, PX1, PY0, PY1, PZ = 288, 390, 84, 122, 18
+    cells = [PX0 + k * (PX1 - PX0) // 3 for k in range(4)]
+    for (a0, a1, b0, b1) in [(PX0, PX1, PY0, PY0 + 3), (PX0, PX1, PY1 - 3, PY1)] + [(c - 1, c + 2, PY0, PY1) for c in cells[1:3]] + [(PX0, PX0 + 3, PY0, PY1), (PX1 - 3, PX1, PY0, PY1)]:
+        m.carve(a0, a1, b0, b1, 0, PZ + 2)
+        m.box(a0, a1, b0, b1, PZ - 4, PZ, 'm'); m.paint(a0, a1, b0, b1, PZ - 1, PZ, 'l'); m.paint(a0, a1, b0, b1, PZ - 4, PZ - 3, 'M')
+    for c in cells:
+        for b in (PY0, PY1 - 3):
+            cc = min(max(c - 1, PX0), PX1 - 3)
+            m.box(cc, cc + 3, b, b + 3, 0, PZ - 4, 'm')
+    for x in range(PX0 + 3, cells[2] - 1):
+        for y in range(PY0 + 3, PY0 + 13):
+            m.put(x, y, PZ - 2, '=' if (x // 3) % 4 else '+')
     return m
 
 # ---------------------------------------------------------------- 우정2관
