@@ -35,7 +35,7 @@ GX0, GX1 = 170, 184    # 유리 계단실
 TCX, TCY, TR = 202.0, 60.0, 19.0   # 원통 탑 중심·반지름
 TTOP = TOP + 16
 DOOR0, DOOR1 = 145, 159
-LD0, LD1 = 20, 38      # 왼쪽 끝 면 출입구(y 범위)
+LD0, LD1 = 5, 19       # 정면 왼쪽 출입구(x 범위)
 BAYS = [(BX0 + i * 23, BX0 + (i + 1) * 23) for i in range(6)]
 SUNROOMS = {(1, 3), (2, 0)}   # (위층 번호 0~2, 칸 번호): 발코니를 유리로 막은 방
 
@@ -160,20 +160,20 @@ def hall():
     glass(0, 1, 30, BAL - 3, G + 2, TOP - 8, a_is_x=False)
     window('L', 8, G + 5, h=15); window('L', 8, G + F + 5, h=15); window('L', 8, G + 2 * F + 5, h=15)
 
-    # ---- 왼쪽 끝 면 1층 출입구(2026-12-14 사용자): 바닥 밖으로 못 나가므로 4칸 들어간 문간으로 만든다
-    m.carve(0, 4, LD0, LD1, 0, 31)
-    m.box(0, 4, LD0, LD1, 0, 1, 'w')
-    m.paint(4, 5, LD0, LD1, 1, 31, 'F')
-    m.paint(4, 5, LD0 + 1, LD1 - 1, 1, 29, 'g')
+    # ---- 정면 왼쪽 출입구(2026-12-14 사용자): 왼쪽 유리 상자 아래 1층, 유리 두 짝 문 + 작은 금속 차양
+    f = BAL - 1
+    m.paint(LD0 - 1, LD1 + 1, f, BAL, 0, 31, 'F')
+    m.paint(LD0, LD1, f, BAL, 0, 29, 'g')
     mid = (LD0 + LD1) // 2
-    m.paint(4, 5, LD0 + 2, mid - 1, 3, 28, 'G'); m.paint(4, 5, mid + 1, LD1 - 2, 3, 28, 'G')
-    m.paint(4, 5, LD0 + 2, mid - 1, 3, 10, 'g'); m.paint(4, 5, mid + 1, LD1 - 2, 3, 10, 'g')
-    m.paint(4, 5, mid - 1, mid + 1, 1, 29, 'F')
-    m.paint(4, 5, mid - 2, mid - 1, 12, 17, 'l'); m.paint(4, 5, mid + 1, mid + 2, 12, 17, 'l')
-    m.paint(4, 5, LD0 + 3, LD0 + 5, 21, 26, 'i')
-    m.paint(0, 1, LD0 - 3, LD1 + 3, 31, 35, 'm'); m.paint(0, 1, LD0 - 3, LD1 + 3, 31, 32, 'M')   # 문 위 금속 띠
-    m.paint(0, 1, LD1 + 4, LD1 + 9, 13, 21, 'B'); m.paint(0, 1, LD1 + 5, LD1 + 8, 15, 16, 'b'); m.paint(0, 1, LD1 + 5, LD1 + 8, 18, 19, 'b')
-    m.paint(0, 1, LD0 - 5, LD0 - 3, 20, 24, 'K'); m.paint(0, 1, LD0 - 5, LD0 - 3, 24, 25, 'F')
+    m.paint(LD0 + 1, mid - 1, f, BAL, 2, 28, 'G'); m.paint(mid + 1, LD1 - 1, f, BAL, 2, 28, 'G')
+    m.paint(LD0 + 1, mid - 1, f, BAL, 2, 9, 'g'); m.paint(mid + 1, LD1 - 1, f, BAL, 2, 9, 'g')
+    m.paint(mid - 1, mid + 1, f, BAL, 0, 29, 'F')
+    m.paint(mid - 2, mid - 1, f, BAL, 12, 17, 'l'); m.paint(mid + 1, mid + 2, f, BAL, 12, 17, 'l')
+    m.paint(LD0 + 2, LD0 + 4, f, BAL, 21, 26, 'i')
+    m.box(0, BX0 + 2, BAL, BAL + 7, 31, 34, 'm')                 # 차양
+    m.paint(0, BX0 + 2, BAL, BAL + 7, 31, 32, 'M'); m.paint(0, BX0 + 2, BAL, BAL + 7, 33, 34, 'l')
+    m.box(LD0 - 3, LD1 + 3, BAL, BAL + 4, 0, 2, 'w'); m.box(LD0 - 3, LD1 + 3, BAL + 4, BAL + 7, 0, 1, 'W')   # 계단
+    m.paint(1, 3, f, BAL, 20, 24, 'K'); m.paint(1, 3, f, BAL, 24, 25, 'F')   # 등
 
     # ---- 유리 계단실(몸통과 원통 탑 사이, 남색 틀)
     m.box(GX0, GX1, D, BAL, G - 4, TOP, 'j')
