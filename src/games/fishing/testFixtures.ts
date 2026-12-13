@@ -2,6 +2,7 @@
 // SPECIES·AREAS·UNLOCKS 배열·객체를 그 자리에서 바꾸고 afterEach에서 되돌린다. 운영 코드는 import하지 않는다.
 import { afterEach, beforeEach } from 'vitest'
 import { AREAS, SPECIES, UNLOCKS, type AreaDef, type AreaId, type Species } from './data.ts'
+import { CHOP_GAME, branchAt, newChopSim, press, type Side } from './chopGame.ts'
 
 export type TempData = { species?: Species[]; areas?: AreaDef[]; unlocks?: Partial<Record<string, { price: number; name: string; minRod?: AreaDef['minRod'] }>> }
 
@@ -86,4 +87,16 @@ export function withSpeciesPrefix(n: number): void {
     ;(SPECIES as Species[]).push(...cut)
     cut = []
   })
+}
+
+/** 벌목 미니게임 기록: gapMs 간격으로 맞는 쪽만 누른다(시간이 다 되거나 기력이 바닥날 때까지). 기본 285ms ≈ 초당 3.5번 → 만점 */
+export function steadyChopLog(seed: number, gapMs = 285, max = Infinity): number[] {
+  const log: number[] = []
+  let s = newChopSim()
+  for (let t = gapMs; !s.over && t < CHOP_GAME.durationMs && log.length / 2 < max; t += gapMs) {
+    const side = (1 - branchAt(seed, s.cuts)) as Side
+    log.push(t, side)
+    s = press(s, seed, t, side)
+  }
+  return log
 }

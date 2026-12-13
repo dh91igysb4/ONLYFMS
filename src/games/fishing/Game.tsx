@@ -9,15 +9,16 @@ import { joinWorldRoom, type WorldRoom } from '../../platform/world/room.ts'
 import { joinWorldPresence, type OnlinePeer, type WorldPresence } from '../../platform/world/presence.ts'
 import { syncTags, type Tag } from './peerTags.ts'
 import { BRAG_MS, bragCard, CHAT_GAP_MS, CHAT_MAX, CHAT_MS, cleanChat, EMOTE_MS, EMOTES, encodeBrag, encodeChat, encodeEmote, parseShow, type EmoteId, type Show } from './show.ts'
-import { SPRITES } from './sprites.ts'
+import { SPRITES, type Sprite } from './sprites.ts'
 import { AREAS, BAGS, FRIDGES, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
 import { HOUSE_MOVE_COST, HOUSE_SPAN, canDecorate, canMoveTo, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape, type TilePos } from './isle.ts'
-import { choppedToday, forestMap } from './chop.ts'
+import { chopSeed, choppedToday, forestMap, treeOfDay } from './chop.ts'
+import { ChopPanel, type ChopResult } from './ChopPanel.tsx'
 import { canPlace, furnSpan, type FurnId, type Placed } from './home.ts'
 import { anchorFor } from './span.ts'
 import { BoatPanel, DecoPanel, FurnPanel, IsleChoosePanel, sameGroundHint, WorkbenchPanel } from './IslePanels.tsx'
 import { decoAt, decoSpan, type DecoId, type DecoPlaced } from './deco.ts'
-import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
+import { ISLE_ZONES, MAT_CAP, type ToolId } from './isleEcon.ts'
 import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, mineOn, type BaitKind } from './research.ts'
 import { EnergyBar, MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
 import { MINE_BAD_SPOT, MINE_DOOR_FRONT, MINE_DOWN_GUARD_MS, bombNote, castArea, exitNote, floorHeader, floorLabel, hitResultNote } from './mine/nav.ts'
@@ -71,7 +72,7 @@ import { FridgePanel } from './FridgePanel.tsx'
 import { allBoards, boardIndexFor, fameFrames, type FameFrame } from './fame.ts'
 import { loadHallOfFame, type HallOfFame } from '../../platform/world/hallOfFame.ts'
 import { releaseMinimapCache } from './minimap.ts'
-import { decodeOutfit, normalizeOutfit } from './outfit.ts'
+import { decodeOutfit, normalizeOutfit, playerSprites } from './outfit.ts'
 import { encodeSwing, heldOf, parseSwing, SWING_BEAT_MS, swings, TOOLS, toolFor, withHeld, type HeldTool } from './tools.ts'
 import { ValleyPanel } from './ValleyPanel.tsx'
 import { ToolBar, type ToolTiers } from './ToolBar.tsx'
@@ -155,7 +156,7 @@ export function availableHeight(innerH: number, stageTop: number, belowH: number
 }
 
 /** unlock: 잠긴 문·선착장 앞에서 연 지역 해금 창, teleport: 순간이동기 앞에서 연 창, challenges: 도전과제 목록, map: 큰 지도 */
-type Menu = 'gallery' | 'bag' | 'valley' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault'
+type Menu = 'gallery' | 'bag' | 'valley' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault' | 'chop'
 /** 열린 뒤 잠깐 누르기·클릭을 막는 창(서 있는 자리에서 행동으로 여는 창) */
 const outfitMemo = new WeakMap<object, Outfit>()
 /** 서버 view의 옷차림(모르는 id는 기본값). view 객체마다 한 번만 정리해 매 프레임 새 객체를 만들지 않는다 */
@@ -384,7 +385,9 @@ const FISHING_MESSAGES: Record<string, string> = {
   fridge_full: '냉장고가 가득 찼습니다',
   bag_full: '가방이 가득 찼습니다',
   gathered: '오늘은 다 캤습니다',
-  chopped: '오늘은 이미 벤 나무입니다',
+  chopped: '오늘은 이미 나무를 벴습니다',
+  not_today: '날이 바뀌어 다른 나무가 켜졌습니다',
+  bad_log: '벌목 기록이 올바르지 않습니다',
   bad_tree: '벨 수 없는 나무입니다. 새로고침해 주세요',
   already_repaired: '갱도는 이미 보수했습니다',
   mats_full: '재료가 가득 찼습니다(최대 999)',
@@ -1175,7 +1178,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         // 휘두르기를 시작하는 동시에 요청을 보낸다(응답을 기다리지 않는다, §4.2.1)
         if (swings(rt.tool)) rt.swingAt = performance.now()
         if (rt.map.id === 'mine') mineInput('hit')
-        else if (rt.map.id === 'forest') void chopForest(at.id)
+        // 숲 오늘의 나무(v51): 한 번 휘두르며 벌목 미니게임 창을 연다
+        else if (rt.map.id === 'forest') openChop(at.id)
       } else if (at.kind === 'mineDoor') {
         setNotice(null)
         setMenu(viewRef.current?.mine ? 'mineFloor' : 'mineRepair')
@@ -1311,7 +1315,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
   /** 지금 있는(또는 갈) 섬·집의 맵 값: 남의 섬이면 구경 값, 아니면 내 서버 상태 */
   /** 숲 맵: 오늘 벤 나무(그 뷰의 섬 기록, 섬이 없으면 없음)를 뺀 벌목 나무 nodes. 날짜는 서버와 같은 한국 시간 하루 */
-  const forestNow = (v: View | null | undefined) => forestMap(choppedToday(v?.isle, Date.now() + rt.offset))
+  const forestNow = (v: View | null | undefined) => forestMap(kstDayOf(Date.now() + rt.offset), choppedToday(v?.isle, Date.now() + rt.offset))
   /** 지금 섬(내 섬 또는 구경하는 섬)의 시설 외형. 남의 섬은 publicView의 facilities(옛 서버면 없음) */
   const facilitiesHere = () => {
     if (rt.owner !== null) {
@@ -1556,27 +1560,38 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
 
   // ------------------------------------------------------------ 내 섬 B(설계 2026-11-26-my-isle-b §5.5)
-  /** 숲 벌목 나무 베기(v41). 섬이 없으면 요청하지 않고 안내만 한다(나무는 섬 재료) */
-  async function chopForest(id: string) {
+  /** 벌목 미니게임(v51): 오늘의 나무 id와 그 나무 날짜의 가지 씨앗. 창이 열려 있는 동안 둔다 */
+  const [chopAt, setChopAt] = useState<{ id: string; seed: number } | null>(null)
+  /** 숲 오늘의 나무 앞에서 행동: 섬이 없으면 안내만, 있으면 미니게임 창 */
+  function openChop(id: string) {
     setNotice(null)
     if (!viewRef.current?.isle) {
       flashInfo('내 섬을 고르면 나무를 벨 수 있습니다', TIDE_NOTICE_MS)
       return
     }
+    const day = kstDayOf(Date.now() + rt.offset)
+    // 자정을 막 넘겨 지도가 어제 나무를 보이면 어제 씨앗(서버도 2분 동안 어제 나무로 받는다)
+    const treeDay = treeOfDay(day).id === id ? day : kstDayOf(Date.now() + rt.offset - 86_400_000)
+    setChopAt({ id, seed: chopSeed(treeDay) })
+    setMenu('chop')
+  }
+  /** 벌목 기록을 보내고 받은 나무를 돌려준다. 벤 나무는 그루터기가 된 숲 맵으로 바꾼다 */
+  async function submitChop(id: string, log: number[]): Promise<ChopResult | null> {
     try {
-      const res = await act<{ res: 'wood'; n: number }>({ type: 'chop', id })
-      if (!alive.current || !res.result) return
-      flashInfo(`나무 +${res.result.n}`, TIDE_NOTICE_MS)
-      // 벤 나무가 그루터기가 된 숲 맵으로 바꾼다(맵 모양은 같아 서 있는 칸은 그대로)
+      const res = await act<{ res: 'wood' } & ChopResult>({ type: 'chop', id, log })
+      if (!alive.current) return null
       if (rt.map.id === 'forest' && !rt.trans) rt.map = forestNow(res.view)
+      return res.result ?? null
     } catch (e) {
-      if (!alive.current) return
-      // 이미 벤 나무(다른 창·낡은 화면): 서버 상태를 다시 받아 그 나무가 그루터기인 맵으로 바꾼다
-      if (codeOf(e) === 'chopped') {
+      if (!alive.current) return null
+      // 이미 벴거나 날이 바뀌었다(다른 창·낡은 화면): 서버 상태를 다시 받아 숲 맵을 맞춘다
+      const code = codeOf(e)
+      if (code === 'chopped' || code === 'not_today') {
         await reload()
         if (alive.current && rt.map.id === 'forest' && !rt.trans) rt.map = forestNow(viewRef.current)
       }
-      if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
+      if (alive.current) setNotice({ kind: 'error', text: fishingMessage(code) })
+      return null
     }
   }
   // ------------------------------------------------------------ 폐광(탐험 개편 설계 2026-12-08-mine-explore-design.md §4.1~4.4)
@@ -2912,9 +2927,14 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const unlockName = unlockTarget ? AREAS.find((a) => a.id === unlockTarget)?.name ?? unlockTarget : ''
   const PANEL_TITLES: Record<Menu, string> = {
     gallery: '전시관', bag: '가방', valley: '내 밸리', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
-    mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구', vault: '마을 금고',
+    mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구', vault: '마을 금고', chop: '오늘의 나무',
   }
   const panelTitle = menu ? PANEL_TITLES[menu] : ''
+  // 벌목 창 캐릭터: 내 옷을 입고 도끼를 든 옆모습(서기·들기·내려치기). 창이 열렸을 때만 만든다
+  const chopHero = (): Record<'idle' | 'raise' | 'strike', Sprite> => {
+    const set = playerSprites(outfitOf(view), 'axe')
+    return { idle: set['player-idle-side'], raise: set['player-cast-side'], strike: set['player-reel-side'] }
+  }
   const placeNow = placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'farm' ? rt.owner ?? userId : null, rt.floor)
   const placeLabel = placeName(placeNow, { selfId: userId, players: islePlayers }) ?? areaNameOf(rt.map.id as AreaId)
 
@@ -3117,6 +3137,18 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   resume={rt.map.id !== 'mine' ? view.mine.here?.floor ?? null : null}
                   busy={busy}
                   onGo={(to) => void liftTo(to)}
+                />
+              )}
+              {menu === 'chop' && chopAt && view.isle && (
+                <ChopPanel
+                  key={chopAt.id}
+                  seed={chopAt.seed}
+                  axe={view.isle.tools.axe}
+                  wood={view.isle.mats.wood}
+                  woodCap={MAT_CAP}
+                  hero={chopHero()}
+                  onSubmit={(log) => submitChop(chopAt.id, log)}
+                  onClose={closeMenu}
                 />
               )}
               {menu === 'vault' && (vault === null && vaultLoading ? (

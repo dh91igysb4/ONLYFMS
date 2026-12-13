@@ -307,7 +307,7 @@ export function simulateFarm(opts: FarmSimOptions): FarmSimResult {
       }
       sell(items)
     }
-    // 7. 숲 벌목(logic.ts chop 규칙): 벌목 나무마다 KST 하루 한 번 나무 +도끼 단계, 999까지
+    // 7. 숲 벌목(v51 미니게임, chop.ts): 하루 한 판에 기본 나무 0~35 × 도끼 단계. 시뮬레이션은 보통 사람(초당 약 3번, 기본 31개 ≈ CHOP_TREES.length)으로 잡는다
     const today = kstDate(now)
     if (isle.gatheredDay !== today) {
       isle.gatheredDay = today

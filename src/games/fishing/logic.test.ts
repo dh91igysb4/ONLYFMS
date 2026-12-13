@@ -13,7 +13,7 @@ import { econInvest } from './invest.ts'
 import { challengeMatches, decayedSale, discardFee, kstDay, sellRatePct, soldToday, LAST_GOLD_IN_SAVE, logic, pickPool, price, progressChallenges, rollCatch, PREVIEW_AREAS_KEY, PREVIEW_ISLE_KEY, sellPrice, sizePercentile, teleporterOpen, type Action, type CastCtx, type Fish, type IsleState, type Pending, type State, type View } from './logic.ts'
 import { newEcon } from './research.ts'
 import { newGallery } from './gallery.ts'
-import { M1_FIXTURE, SPECIES_BEFORE_EXPANSION, TMP_DEEP, TMP_FLAT, TMP_MYTH, withSpeciesPrefix, withTempData } from './testFixtures.ts'
+import { M1_FIXTURE, SPECIES_BEFORE_EXPANSION, TMP_DEEP, TMP_FLAT, TMP_MYTH, steadyChopLog, withSpeciesPrefix, withTempData } from './testFixtures.ts'
 
 const seedBytes = (n: number): Uint8Array => new Uint8Array(32).map((_, i) => (i * 7 + n) & 255)
 const byId = (id: string) => SPECIES.find((s) => s.id === id)!
@@ -423,7 +423,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(49)
+    expect(logic.version).toBe(51)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -2278,7 +2278,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(49)
+    expect(logic.version).toBe(51)
   })
 })
 
@@ -2511,27 +2511,37 @@ describe('내 섬 A단계(v22, 내 섬 설계 §5)', () => {
 describe('내 섬 B단계 (v23, 설계 2026-11-26-my-isle-b §5.3)', () => {
   const isle = (over: Partial<typeof ISLE0> = {}) => ({ ...ISLE0, ...over })
   const DAY = 86_400_000
-  it('chop(숲 벌목, v41): 나무 +도끼 단계, 결과는 { res: wood, n }, 오늘 벤 나무는 isle.gathered', () => {
-    const r = ok(play(fresh({ isle: isle({ tools: { axe: 2, pick: 1, shovel: 1 } }) }), { type: 'chop', id: 't0' }, ctx()))
-    expect(r.state.isle!.mats).toEqual({ wood: 2, stone: 0, iron: 0, crystal: 0, goldOre: 0 })
+  // T0은 KST 1970-01-01 → 그날 나무 t0, 다음 날 t1(chop.ts treeOfDay)
+  const LOG0 = steadyChopLog(0)
+  it('chop(숲 벌목, v51): 기록을 다시 돌려 나무 = 기본 × 도끼 단계, 결과는 { res: wood, n, base, cuts, misses }', () => {
+    const r = ok(play(fresh({ isle: isle({ tools: { axe: 2, pick: 1, shovel: 1 } }) }), { type: 'chop', id: 't0', log: LOG0 }, ctx()))
+    expect(r.state.isle!.mats).toEqual({ wood: 70, stone: 0, iron: 0, crystal: 0, goldOre: 0 })
     expect(r.state.isle!.gathered).toEqual({ day: kstDay(T0), ids: ['t0'] })
-    expect(r.result).toEqual({ res: 'wood', n: 2 })
+    expect(r.result).toMatchObject({ res: 'wood', n: 70, base: 35, misses: 0 })
     expect(r.gold ?? 0).toBe(0)
   })
-  it('chop 오류: 섬 없음·모르는 나무·오늘 벰·상한·낚는 중, 섬 채집 gather는 없다', () => {
-    expect(err(play(fresh(), { type: 'chop', id: 't0' }, ctx()))).toBe('no_isle')
-    expect(err(play(fresh({ isle: isle() }), { type: 'chop', id: 'c1' }, ctx()))).toBe('bad_tree')
-    const once = ok(play(fresh({ isle: isle() }), { type: 'chop', id: 't0' }, ctx())).state
-    expect(err(play(once, { type: 'chop', id: 't0' }, ctx()))).toBe('chopped')
-    expect(err(play(fresh({ isle: isle({ mats: { wood: 999, stone: 0, iron: 0, crystal: 0, goldOre: 0 } }) }), { type: 'chop', id: 't0' }, ctx()))).toBe('mats_full')
-    expect(err(play(withPending({ isle: isle() }), { type: 'chop', id: 't0' }, ctx()))).toBe('busy')
+  it('chop 오류: 섬 없음·모르는 나무·오늘 나무 아님·기록 형식·오늘 벰·낚는 중, 섬 채집 gather는 없다', () => {
+    expect(err(play(fresh(), { type: 'chop', id: 't0', log: LOG0 }, ctx()))).toBe('no_isle')
+    expect(err(play(fresh({ isle: isle() }), { type: 'chop', id: 'c1', log: LOG0 }, ctx()))).toBe('bad_tree')
+    expect(err(play(fresh({ isle: isle() }), { type: 'chop', id: 't5', log: LOG0 }, ctx()))).toBe('not_today')
+    expect(err(play(fresh({ isle: isle() }), { type: 'chop', id: 't0' } as unknown as Action, ctx()))).toBe('bad_log')
+    const once = ok(play(fresh({ isle: isle() }), { type: 'chop', id: 't0', log: LOG0 }, ctx())).state
+    expect(err(play(once, { type: 'chop', id: 't0', log: LOG0 }, ctx()))).toBe('chopped')
+    expect(err(play(withPending({ isle: isle() }), { type: 'chop', id: 't0', log: LOG0 }, ctx()))).toBe('busy')
     expect(err(play(fresh({ isle: isle() }), { type: 'gather', id: 'c1' } as unknown as Action, ctx()))).toBe('bad_action')
   })
-  it('날이 바뀌면 다시 벤다(지난 날 기록은 비운다)', () => {
-    const once = ok(play(fresh({ isle: isle() }), { type: 'chop', id: 't0' }, ctx())).state
-    const next = ok(play(once, { type: 'chop', id: 't0' }, ctx(T0 + DAY)))
-    expect(next.state.isle!.gathered).toEqual({ day: kstDay(T0 + DAY), ids: ['t0'] })
-    expect(next.state.isle!.mats.wood).toBe(2)
+  it('날이 바뀌면 그날 나무(t1)를 다시 벤다', () => {
+    const once = ok(play(fresh({ isle: isle() }), { type: 'chop', id: 't0', log: LOG0 }, ctx())).state
+    const next = ok(play(once, { type: 'chop', id: 't1', log: steadyChopLog(1) }, ctx(T0 + DAY)))
+    expect(next.state.isle!.gathered).toEqual({ day: kstDay(T0 + DAY), ids: ['t1'] })
+    expect(next.state.isle!.mats.wood).toBe(70)
+  })
+  it('v51 이전 세이브: 벌목 기록 형식이 같아 그대로 읽는다', () => {
+    const old = { ...fresh({ isle: isle({ gathered: { day: kstDay(T0), ids: ['t3', 't9'] } }) }), v: 49 }
+    const m = logic.migrate(old as never, 49)
+    expect(m.isle!.gathered).toEqual({ day: kstDay(T0), ids: ['t3', 't9'] })
+    // 오늘 나무(t0)는 아직 안 벤 것으로 보지 않는다: 그날 이미 벤 기록이 있으면 오늘은 끝
+    expect(err(play(m, { type: 'chop', id: 't0', log: LOG0 }, ctx()))).toBe('chopped')
   })
   it('craft: 2단계 나무10·철5·4,000G, 3단계 나무20·철15·16,000G; 오류', () => {
     const rich = isle({ mats: { wood: 100, stone: 0, iron: 100, crystal: 0, goldOre: 0 } })
@@ -2857,7 +2867,7 @@ describe('광산 철광석 1개 (v38)', () => {
   it('v37 세이브는 그대로 옮겨진다', () => {
     const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
     expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
-    expect(logic.version).toBe(49)
+    expect(logic.version).toBe(51)
   })
 })
 
@@ -2865,7 +2875,7 @@ describe('판매 감쇠 첫 구간 200마리 (v43)', () => {
   it('v42 세이브는 그대로 옮겨진다(세이브 형식 변화 없음)', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 42)).toEqual(raw)
-    expect(logic.version).toBe(49)
+    expect(logic.version).toBe(51)
   })
 })
 
@@ -2873,7 +2883,7 @@ describe('마을 금고 후원 (v39)', () => {
   it('v38 세이브는 그대로 옮겨진다', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 38)).toEqual(raw)
-    expect(logic.version).toBe(49)
+    expect(logic.version).toBe(51)
   })
 })
 

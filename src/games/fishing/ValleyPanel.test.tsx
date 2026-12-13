@@ -21,7 +21,7 @@ describe('ValleyPanel (내 밸리 창)', () => {
     const todo = screen.getByRole('region', { name: '오늘 할 일' })
     expect(within(todo).getByText('밭에 다 자란 작물 1칸')).toBeInTheDocument()
     expect(within(todo).getByText('빈 밭 5칸')).toBeInTheDocument()
-    expect(within(todo).getByText(/숲에서 오늘 벨 나무/)).toBeInTheDocument()
+    expect(within(todo).getByText(/숲에서 오늘의 나무 베기/)).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: '내 섬' })).getByText('개간 0/8구역')).toBeInTheDocument()
   })
 

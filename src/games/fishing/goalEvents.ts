@@ -39,9 +39,13 @@ export function goalEvents(prev: State, next: State, action: unknown, result: un
       break
     }
     // 숲 벌목(v41)과 폐광 물체 깨기(v42): 업적 a-gather(자원 캐기)는 둘 다, 데일리 d-gather는 벌목만 센다
-    case 'chop':
-      out.push({ k: 'chop' })
+    case 'chop': {
+      // v51: 한 판 = 사건 하나(벤 횟수 cuts, 기본 나무 base)
+      const cuts = typeof r.cuts === 'number' ? r.cuts : 0
+      const base = typeof r.base === 'number' ? r.base : 0
+      out.push({ k: 'chop', cuts, base })
       break
+    }
     // 곡괭이질·폭탄으로 깬 물체 가운데 잡초가 아닌 것마다 dig(같은 층의 전후 물체 차이로 센다)
     case 'mineHit':
     case 'mineBomb': {

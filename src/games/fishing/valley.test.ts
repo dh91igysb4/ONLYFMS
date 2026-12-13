@@ -3,7 +3,6 @@ import { valleySummary } from './valley.ts'
 import { kstDay, newIsle } from './logic.ts'
 import { newFarm } from './farm/state.ts'
 import { newMine } from './mine/state.ts'
-import { CHOP_TREES } from './chop.ts'
 import { FACILITIES } from './farm/data.ts'
 import { MINE_FLOORS, ENERGY_DAY, energyMax } from './mine/data.ts'
 import { mineView } from './mine/actions.ts'
@@ -15,10 +14,10 @@ describe('valleySummary (내 밸리 창)', () => {
     expect(valleySummary({ isle: null, farm: null, mine: null }, NOW)).toEqual({ isle: null, farm: null, mine: null })
   })
 
-  test('섬: 이름·집·개간·도구, 오늘 벤 나무만 센다(어제 기록은 0)', () => {
+  test('섬: 이름·집·개간·도구, 오늘의 나무를 벴는지(어제 기록은 0)', () => {
     const isle = { ...newIsle('twin'), cleared: 3, house: 1, tools: { axe: 2, pick: 1, shovel: 3 }, gathered: { day: kstDay(NOW), ids: ['t0', 't1'] } }
     const s = valleySummary({ isle, farm: null, mine: null }, NOW).isle!
-    expect(s).toMatchObject({ name: '쌍둥이 만 섬', house: '오두막', houseLevel: 1, cleared: 3, tools: { axe: 2, pick: 1, shovel: 3 }, chopped: 2, trees: CHOP_TREES.length })
+    expect(s).toMatchObject({ name: '쌍둥이 만 섬', house: '오두막', houseLevel: 1, cleared: 3, tools: { axe: 2, pick: 1, shovel: 3 }, chopped: 1, trees: 1 })
     const old = { ...isle, gathered: { day: '2000-01-01', ids: ['t0'] } }
     expect(valleySummary({ isle: old, farm: null, mine: null }, NOW).isle!.chopped).toBe(0)
   })

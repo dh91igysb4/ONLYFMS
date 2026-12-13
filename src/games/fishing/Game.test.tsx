@@ -14,7 +14,8 @@ import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { ALL_AREAS_OPEN, TILE, exitAt, interactionAt, interactionNear, pierEnd, tileOf, type Facing, type MapDef, type Vec } from './map.ts'
 import { VILLAGE } from './maps/village.ts'
 import { ISLE_FARM_DOCK, canDecorate, isleArrival, isleMap, isleZoneTiles } from './isle.ts'
-import { CHOP_TREES, forestMap } from './chop.ts'
+import { CHOP_TREES, chopSeed, forestMap, treeOfDay } from './chop.ts'
+import { branchAt } from './chopGame.ts'
 import { kstDayOf } from './stats.ts'
 import { FARM_ARRIVAL, FARM_BEDS, FARM_MAP, FARM_SITES } from './maps/farm.ts'
 import { newFarm, type FarmState } from './farm/state.ts'
@@ -109,6 +110,7 @@ vi.mock('../index.ts', async (importOriginal) => {
   return { ...orig, getWorld: (id: string) => { const w = orig.getWorld(id); return w && { ...w, manifest: { ...w.manifest, hidden: roomGate.hidden } } } }
 })
 vi.mock('./scene.ts', () => ({ drawWorld: vi.fn(), releaseSceneCache: vi.fn(), galleryScene: vi.fn(() => ({ exhibits: [], tape: [], theme: null })), SCENE_W: 160, SCENE_H: 240, statuePlateAt: () => ({ x: 9 * 16 + 8, y: 25 * 16 }) }))
+vi.mock('./chopArt.ts', async (orig) => ({ ...(await orig<typeof import('./chopArt.ts')>()), drawChop: vi.fn() }))
 /** 명예의 전당 불러오기(플랫폼). 테스트마다 결과를 정한다 */
 const fameGate = vi.hoisted(() => ({ load: null as null | ((game: string, admin: boolean) => Promise<unknown>) }))
 vi.mock('../../platform/world/hallOfFame.ts', () => ({
@@ -236,10 +238,11 @@ const key = (code: string, down: boolean) =>
 const POS_KEY = 'fishing-pos:u1'
 const tileCenter = (tx: number, ty: number): Vec => ({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 })
 type At = { pos: Vec; facing: Facing; area?: AreaId }
-/** 숲 벌목 나무(앞에서부터 옆에 설 칸이 있는 첫 나무) 옆 칸에서 그 나무를 본다 */
+/** 숲 오늘의 나무(v51) 옆 칸에서 그 나무를 본다 */
 function nearChop(): At & { tree: (typeof CHOP_TREES)[number] } {
-  const m = forestMap([])
-  for (const tree of CHOP_TREES) {
+  const day = kstDayOf(Date.now())
+  const m = forestMap(day, [])
+  for (const tree of [treeOfDay(day)]) {
     for (const [f, dx, dy] of [['up', 0, 1], ['down', 0, -1], ['left', 1, 0], ['right', -1, 0]] as const) {
       const p = tileCenter(tree.tx + dx, tree.ty + dy)
       if (!feetBlocked(m, p.x, p.y, new Set(DEFAULT_AREAS))) return { area: 'forest', pos: p, facing: f, tree }
@@ -3872,46 +3875,88 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     vi.mocked(worldPlayers).mockReset().mockResolvedValue([])
   })
 
-  test('숲 벌목 나무 앞: 행동 버튼 베기 → chop 요청, 안내 "나무 +1", 벤 나무는 그루터기', async () => {
+  test('숲 오늘의 나무 앞: 행동 버튼 베기 → 벌목 창, 시작 뒤 좌우로 베고 끝나면 chop(log), 결과·그루터기', async () => {
     stubTouch()
     const at = nearChop()
-    const view = makeView({ areas: ['village', 'forest'], isle: newIsle('crescent') })
+    const day = kstDayOf(Date.now())
+    const seed = chopSeed(day)
+    const view = makeView({ areas: ['village', 'forest'], isle: { ...newIsle('crescent'), tools: { axe: 2, pick: 1, shovel: 1 } } })
     await mount(view, at)
     await advance(50)
     expect(actionButton()).toHaveTextContent('베기')
-    const after = { ...newIsle('crescent'), mats: { wood: 1, stone: 0, iron: 0, crystal: 0, goldOre: 0 }, gathered: { day: kstDayOf(Date.now()), ids: [at.tree.id] } }
-    route({ chop: () => ok({ ...view, isle: after }, { res: 'wood', n: 1 }) })
     pointer('down', actionButton(), 3)
     pointer('up', actionButton(), 3)
+    await advance(50)
+    expect(screen.getByRole('heading', { name: '오늘의 나무' })).toBeInTheDocument()
+    expect(calls('chop')).toHaveLength(0)
+    fireEvent.click(screen.getByRole('button', { name: '시작' }))
+    await advance(20)
+    // 맞는 쪽(가지 반대) 셋, 틀린 쪽 하나, 키보드 A·D와 ←→
+    const right = (k: number) => (1 - branchAt(seed, k)) as 0 | 1
+    const code = (side: 0 | 1, alt: boolean) => (side === 0 ? (alt ? 'KeyA' : 'ArrowLeft') : alt ? 'KeyD' : 'ArrowRight')
+    for (let k = 0; k < 3; k++) {
+      fireEvent.keyDown(window, { code: code(right(k), k % 2 === 1) })
+      await advance(150)
+    }
+    fireEvent.keyDown(window, { code: code((1 - right(3)) as 0 | 1, false) })
+    await advance(100)
+    expect(screen.getByText('멈칫!')).toBeInTheDocument()
+    expect(document.querySelector('.fish-chop-count')).toHaveTextContent('3')
+    const after = { ...view.isle!, mats: { wood: 2, stone: 0, iron: 0, crystal: 0, goldOre: 0 }, gathered: { day, ids: [at.tree.id] } }
+    route({ chop: () => ok({ ...view, isle: after }, { res: 'wood', n: 2, base: 1, cuts: 3, misses: 1 }) })
+    // 아무것도 안 하면 기력이 바닥나 끝나고 기록을 보낸다
+    await advance(10_000)
     await flush()
-    expect(calls('chop')[0]).toMatchObject({ payload: { type: 'chop', id: at.tree.id } })
-    expect(screen.getByText('나무 +1')).toBeInTheDocument()
+    const sent = calls('chop')
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ payload: { type: 'chop', id: at.tree.id } })
+    const log = (sent[0] as unknown as { payload: { log: number[] } }).payload.log
+    expect(log).toHaveLength(8)
+    expect(log.filter((_, i) => i % 2 === 1)).toEqual([right(0), right(1), right(2), 1 - right(3)])
+    expect(screen.getByText('나무 +1 × 도끼 2 = 2')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '확인' }))
     await advance(50)
     expect(lastScene().map.stumps).toEqual([{ tx: at.tree.tx, ty: at.tree.ty }])
-    expect(lastScene().map.nodes.some((n) => n.id === at.tree.id)).toBe(false)
+    expect(lastScene().map.nodes).toEqual([])
   })
 
-  test('옆 칸 나무: 반대쪽을 보고 있어도 행동 이름표 베기, 누르면 나무 쪽으로 돌아서서 chop', async () => {
+  test('옆 칸 나무: 반대쪽을 보고 있어도 행동 이름표 베기, 누르면 나무 쪽으로 돌아서서 벌목 창', async () => {
     stubTouch()
     const near = nearChop()
+    const fm = forestMap(kstDayOf(Date.now()), [])
     // 앞 칸에 대상이 없는 다른 방향(옆 칸 나무만 닿는다)
-    const opposite = (['up', 'right', 'down', 'left'] as const).find((f) => interactionAt(forestMap([]), near.pos, f, ALL_AREAS_OPEN) === null)!
+    const opposite = (['up', 'right', 'down', 'left'] as const).find((f) => interactionAt(fm, near.pos, f, ALL_AREAS_OPEN) === null)!
     const at = { area: near.area, pos: near.pos, facing: opposite } as At
     const view = makeView({ areas: ['village', 'forest'], isle: newIsle('crescent') })
-    const want = interactionNear(forestMap([]), at.pos, opposite, ALL_AREAS_OPEN) as { at: { kind: 'node'; id: string }; facing: Facing }
+    const want = interactionNear(fm, at.pos, opposite, ALL_AREAS_OPEN) as { at: { kind: 'node'; id: string }; facing: Facing }
     expect(want.at.kind).toBe('node')
     await mount(view, at)
     await advance(50)
     expect(actionButton()).toHaveTextContent('베기')
     expect(lastScene().player.facing).toBe(opposite)
-    route({ chop: () => ok({ ...view, isle: newIsle('crescent') }, { res: 'wood', n: 1 }) })
     pointer('down', actionButton(), 3)
     pointer('up', actionButton(), 3)
-    await flush()
-    expect(calls('chop')[0]).toMatchObject({ payload: { type: 'chop', id: want.at.id } })
     await advance(50)
+    expect(screen.getByRole('heading', { name: '오늘의 나무' })).toBeInTheDocument()
     expect(lastScene().player.facing).toBe(want.facing)
     expect(want.facing).not.toBe(opposite)
+  })
+
+  test('판 도중 창을 닫으면 그때까지의 기록을 보낸다', async () => {
+    const view = makeView({ areas: ['village', 'forest'], isle: newIsle('crescent') })
+    const at = nearChop()
+    await mount(view, at)
+    await advance(50)
+    press()
+    release()
+    await advance(50)
+    fireEvent.click(screen.getByRole('button', { name: '시작' }))
+    await advance(200)
+    route({ chop: () => ok(view, { res: 'wood', n: 0, base: 0, cuts: 0, misses: 0 }) })
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }))
+    await flush()
+    expect(calls('chop')).toHaveLength(1)
+    expect(calls('chop')[0]).toMatchObject({ payload: { type: 'chop', id: at.tree.id, log: [] } })
   })
 
   test('섬을 고르기 전에는 벌목 나무 앞에서 안내만, 요청은 없고 반짝이도 없다', async () => {
@@ -3946,29 +3991,36 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     for (const k of ['node-stump', 'node-stone', 'node-iron']) expect([SPRITES[k].w, SPRITES[k].h]).toEqual([16, 16])
   })
 
-  test('내 섬에는 자원 칸이 없고, 숲 장면은 오늘 안 벤 벌목 나무만 반짝이(readyNodes)', async () => {
+  test('내 섬에는 자원 칸이 없고, 숲 장면은 오늘의 나무 하나만 반짝이(readyNodes), 벴으면 그루터기', async () => {
     await mount(makeView({ isle: newIsle('crescent') }), SAND)
     await advance(50)
     expect(lastScene().readyNodes).toBeUndefined()
     cleanup()
-    const today = { ...newIsle('crescent'), gathered: { day: kstDayOf(Date.now()), ids: ['t0'] } }
+    const t = treeOfDay(kstDayOf(Date.now()))
+    await mount(makeView({ areas: ['village', 'forest'], isle: newIsle('crescent') }), nearChop())
+    await advance(50)
+    expect(lastScene().readyNodes!.map((n) => [n.tx, n.ty])).toEqual([[t.tx, t.ty]])
+    cleanup()
+    const today = { ...newIsle('crescent'), gathered: { day: kstDayOf(Date.now()), ids: [t.id] } }
     await mount(makeView({ areas: ['village', 'forest'], isle: today }), nearChop())
     await advance(50)
-    const ready = lastScene().readyNodes!
-    expect(ready.length).toBe(CHOP_TREES.length - 1)
-    expect(ready.some((n) => n.tx === CHOP_TREES[0].tx && n.ty === CHOP_TREES[0].ty)).toBe(false)
-    expect(lastScene().map.stumps).toEqual([{ tx: CHOP_TREES[0].tx, ty: CHOP_TREES[0].ty }])
+    expect(lastScene().readyNodes ?? []).toEqual([])
+    expect(lastScene().map.stumps).toEqual([{ tx: t.tx, ty: t.ty }])
   })
 
-  test('오늘 이미 벤 나무면 안내', async () => {
+  test('오늘 이미 벴으면(다른 창) 판을 보낸 뒤 안내', async () => {
     const view = makeView({ areas: ['village', 'forest'], isle: newIsle('crescent') })
     await mount(view, nearChop())
     await advance(50)
     route({ chop: () => Promise.reject(new ApiError('chopped', 400)), load: () => ok(view) })
     press()
     release()
+    await advance(50)
+    fireEvent.click(screen.getByRole('button', { name: '시작' }))
+    await advance(10_000)
     await flush()
-    expect(screen.getByText('오늘은 이미 벤 나무입니다')).toBeInTheDocument()
+    expect(screen.getByText('오늘은 이미 나무를 벴습니다')).toBeInTheDocument()
+    expect(screen.getByText('나무를 받지 못했습니다')).toBeInTheDocument()
   })
 
   test('작업대: 재료·도구·개간 탭, 도구 올리기와 개간 요청, 개간하면 넓어진 섬', async () => {
@@ -4042,30 +4094,24 @@ describe('도구 칸: 자동 바꿔 들기·휘두르기·친구 전송 (밸리 
     vi.mocked(worldPlayers).mockReset().mockResolvedValue([])
   })
 
-  test('벌목 나무 앞에서 한 번 누르면 도끼로 바꿔 들고 바로 벌목 요청을 보낸다', async () => {
+  test('오늘의 나무 앞에서 한 번 누르면 도끼로 바꿔 들고 휘두르며 벌목 창을 연다(요청은 판이 끝난 뒤)', async () => {
     const at = nearChop()
     const view = makeView(FOREST_VIEW)
     await mount(view, at)
     await advance(50)
     expect(lastScene().held).toBe('rod')
-    let resolveGather: (v: { view: View; result: unknown; server_now: number }) => void = () => {}
-    route({ chop: () => new Promise((r) => { resolveGather = r }) })
     press()
     release()
-    // 응답을 기다리지 않고 휘두르기와 요청이 함께 시작한다
-    expect(calls('chop')).toHaveLength(1)
-    expect(calls('chop')[0]).toMatchObject({ payload: { type: 'chop', id: at.tree.id } })
     await advance(20)
+    expect(calls('chop')).toHaveLength(0)
+    expect(screen.getByRole('heading', { name: '오늘의 나무' })).toBeInTheDocument()
     expect(lastScene().held).toBe('axe')
     expect(lastScene().swingMs).toBeGreaterThanOrEqual(0)
     expect(lastScene().swingMs).toBeLessThan(150)
     expect(screen.getByRole('button', { name: /도끼/ })).toHaveAttribute('aria-pressed', 'true')
-    resolveGather({ view, result: { res: 'wood', n: 1 }, server_now: Date.now() })
-    await flush()
     await advance(400)
     expect(lastScene().swingMs ?? null).toBeNull()
     expect(lastScene().held).toBe('axe')
-    expect(calls('chop')).toHaveLength(1)
   })
 
   test('걸으면 휘두르기가 끊긴다', async () => {
@@ -4073,11 +4119,14 @@ describe('도구 칸: 자동 바꿔 들기·휘두르기·친구 전송 (밸리 
     const at = nearChop()
     await mount(view, at)
     await advance(50)
-    route({ chop: () => ok(view, { res: 'wood', n: 1 }) })
     press()
     release()
     await advance(20)
     expect(lastScene().swingMs).toBeGreaterThanOrEqual(0)
+    // 시작 전 창은 닫아도 기록을 보내지 않는다
+    fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' })
+    await advance(10)
+    expect(calls('chop')).toHaveLength(0)
     const back = { up: 'ArrowDown', down: 'ArrowUp', left: 'ArrowRight', right: 'ArrowLeft' }[at.facing]
     key(back, true)
     await advance(30)
@@ -4144,7 +4193,6 @@ describe('도구 칸: 자동 바꿔 들기·휘두르기·친구 전송 (밸리 
     await advance(50)
     expect(JSON.parse(lastTick().outfit)).toEqual(DEFAULT_OUTFIT)
     expect(lastTick().show).toBeUndefined()
-    route({ chop: () => ok(view, { res: 'wood', n: 1 }) })
     press()
     release()
     await advance(30)
@@ -4178,7 +4226,6 @@ describe('도구 칸: 자동 바꿔 들기·휘두르기·친구 전송 (밸리 
     await advance(20)
     const emoteShow = lastTick().show
     expect(emoteShow).toMatch(/^e:/)
-    route({ chop: () => ok(view, { res: 'wood', n: 1 }) })
     press()
     release()
     await advance(30)

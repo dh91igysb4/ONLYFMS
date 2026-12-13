@@ -32,7 +32,7 @@ export type GoalEvent =
   | { k: 'miss' }
   | { k: 'sell'; n: number; income: number; soldBefore: number }
   | { k: 'meal'; n: number }
-  | { k: 'chop' }
+  | { k: 'chop'; cuts: number; base: number }
   | { k: 'dig' }
   | { k: 'teleport' }
   | { k: 'trash'; n: number }
@@ -146,7 +146,10 @@ export function applyStats(s0: Stats, events: readonly GoalEvent[], now: number)
         break
       }
       // 자원 캐기 횟수(업적 a-gather): 숲 벌목 + 폐광 바위(v41, 그 전 섬 자원 칸 횟수는 그대로 이어 센다)
+      // v51: 벌목 한 판은 기본 나무 수만큼(예전 하루 31그루 × 1번과 비슷한 속도)
       case 'chop':
+        s = { ...s, gathers: s.gathers + e.base }
+        break
       case 'dig':
         s = { ...s, gathers: s.gathers + 1 }
         break
