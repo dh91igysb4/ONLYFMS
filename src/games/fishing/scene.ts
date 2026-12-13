@@ -2536,14 +2536,41 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
   }
   const bd = map.building
   if (bd) push(uprightOf(p, view, tileRect(bd.tx, bd.ty, bd.w, bd.h), map.buildingSprite, map.buildingSprite))
+  // 섬 시설(바다 위 등대·온천·관측소): 8방향 모델, 밤에는 불 켠 모델. 온천 김·등대 빛줄기는 화면에 덧그린다
   for (const f of s.facilities ?? []) {
     const sz = FACILITY_SIZE[f.id]
     const r = tileRect(f.tx, f.ty, sz.w, sz.h)
-    const c = project(p, r.x + r.w / 2, r.y + r.h / 2)
-    const x = Math.round(c.x - r.w / 2)
-    const y = Math.round(c.y + (r.h * ROT_K) / 2 - r.h)
     const night = nightLevel(s.cond.gameMinute)
-    out.push({ rect: r, key: turned(p, r.x + r.w / 2, r.y + r.h / 2).y, box: { x, y: y - 3 * TILE, w: r.w, h: r.h + 3 * TILE }, draw: (c) => drawFacility(c, f.id, x, y, t, night) })
+    const lit = night > 0.2 && f.id !== 'spring'
+    const u = uprightOf(p, view, r, `fac-${f.id}${lit ? '-on' : ''}`, null)
+    if (!u) continue
+    const c0 = project(p, r.x + r.w / 2, r.y + r.h / 2)
+    const d = u.draw
+    if (f.id === 'spring') {
+      u.draw = (c) => {
+        d(c)
+        for (let k = 0; k < 3; k++) {
+          const ph = (t / 1600 + k / 3) % 1
+          if (ph >= 0.85) continue
+          const sx = Math.round(c0.x - 4 + k * 4 + Math.sin(t / 500 + k) * 1.5)
+          const sy = Math.round(c0.y - 4 - ph * 16)
+          c.fillStyle = FAC_C.steam
+          c.fillRect(sx, sy, 4, 3)
+          c.fillRect(sx + 1, sy - 1, 2, 1)
+        }
+      }
+    } else if (f.id === 'lighthouse' && lit) {
+      u.draw = (c) => {
+        d(c)
+        // 등롱(모델 높이 약 49복셀 × 0.785)에서 좌우로 번갈아 뻗는 빛줄기
+        const ly = Math.round(c0.y - 38)
+        const dir = Math.sin(t / 700) >= 0 ? 1 : -1
+        const len = 10 + Math.round(Math.abs(Math.sin(t / 700)) * 22)
+        c.fillStyle = FAC_C.beam
+        for (let k = 0; k < len; k += 2) c.fillRect(dir > 0 ? c0.x + 4 + k : c0.x - 6 - k, ly - Math.floor(k / 6), 2, 2 + Math.floor(k / 6) * 2)
+      }
+    }
+    push(u)
   }
   const farm = s.farm
   if (farm) {

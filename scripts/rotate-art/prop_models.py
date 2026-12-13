@@ -341,6 +341,69 @@ def chest():
     return m
 
 
+# ─────────── 섬 시설(바다 위, 자리 3×3·4×3칸) ───────────
+def _islet(m, cx, cy, rx, ry, h, top, side):
+    """바다 위 바위·모래 섬: 아래는 넓고 위는 둥글게"""
+    blob(m, cx, cy, 0, rx, ry, h, lambda x, y, z, nz: top if nz > 0.5 else side)
+
+
+def fac_lighthouse(on=False):
+    pal = {'r': '#7d7a83', 'R': '#55525c', 'x': '#a3a0a8', 'w': '#f4f1ea', 'd': '#c8443c', 'D': '#93302b', 'i': '#3b3f4a', 'g': '#fff2a8' if on else '#9fb7c4'}
+    m = Model(48, 48, 64, pal)
+    _islet(m, 24, 26, 20, 17, 7, 'x', 'r')
+    for z in range(5, 44):
+        rr = 6.5 - (z - 5) * 1.5 / 39
+        ell(m, 24, 26, rr, rr, z, z + 1, 'w' if ((z - 5) // 7) % 2 == 0 else 'd')
+    m.box(23, 26, 31, 33, 6, 14, 'i')
+    ell(m, 24, 26, 8, 8, 44, 46, 'i')
+    ell(m, 24, 26, 4.5, 4.5, 46, 53, 'g')
+    for z in range(53, 58):
+        rr = max(0.8, 6 - (z - 53) * 1.3)
+        ell(m, 24, 26, rr, rr, z, z + 1, 'D')
+    return m
+
+
+def fac_spring():
+    pal = {'s': '#e9d6a3', 'S': '#cdb47c', 'g': '#79b55a', 'G': '#4f8a3c', 'o': '#9a948a', 'O': '#c4beb2', 'p': '#5cc6c8', 'P': '#9be3e0',
+           't': '#7a5634', 'l': '#3f7f46', 'b': '#f2a6c0', 'B': '#e98aaa'}
+    m = Model(64, 48, 40, pal)
+    _islet(m, 32, 24, 30, 21, 5, 'g', 'S')
+    for x in range(64):
+        for y in range(48):
+            if ((x + 0.5 - 34) / 13) ** 2 + ((y + 0.5 - 26) / 9) ** 2 <= 1:
+                inner = ((x + 0.5 - 34) / 10.5) ** 2 + ((y + 0.5 - 26) / 6.8) ** 2 <= 1
+                top = int(np.nonzero(m.solid[x, y])[0].max()) + 1 if m.solid[x, y].any() else 0
+                if inner:
+                    m.carve(x, x + 1, y, y + 1, top - 2, top)
+                    m.box(x, x + 1, y, y + 1, top - 3, top - 2, 'P' if (x * 3 + y) % 11 == 0 else 'p')
+                else:
+                    m.box(x, x + 1, y, y + 1, top, top + 2, 'O' if (x + y) % 3 else 'o')
+    ell(m, 12, 16, 1.6, 1.6, 4, 20, 't')
+    blob(m, 12, 16, 24, 9, 8, 6, lambda x, y, z, nz: ('b' if (x * 7 + y * 3 + z) % 6 == 0 else ('B' if (x + y * 5 + z) % 9 == 0 else ('l' if nz < 0.3 else 'G'))))
+    m.box(50, 54, 36, 40, 4, 7, 'o'); m.box(49, 55, 37, 39, 7, 8, 'O')
+    return m
+
+
+def fac_observatory(on=False):
+    pal = {'n': '#4a5262', 'N': '#6d778a', 'd': '#9fd6ee', 'D': '#5a9fc0', 'L': '#d9f2fb', 'y': '#ffd36a' if on else '#5a9fc0'}
+    m = Model(64, 48, 36, pal)
+    ell(m, 32, 24, 27, 20, 0, 3, 'n')
+    ell(m, 32, 24, 25, 18.5, 3, 4, 'N')
+    r = 22
+    for x in range(64):
+        for y in range(48):
+            for z in range(4, 4 + r):
+                d = ((x + 0.5 - 32) / r) ** 2 + ((y + 0.5 - 24) / (r * 0.78)) ** 2 + ((z - 4 + 0.5) / (r * 1.0)) ** 2
+                if 0.86 <= d <= 1:
+                    n = np.array([x + 0.5 - 32, (y + 0.5 - 24) / 0.78, z - 4]); n /= np.linalg.norm(n) + 1e-9
+                    rib = abs(x + 0.5 - 32) < 1 or abs(y + 0.5 - 24) < 1 or z in (10, 16)
+                    m.box(x, x + 1, y, y + 1, z, z + 1, 'n' if rib else ('L' if n[2] > 0.8 else 'd'), n)
+    for a in (-0.6, 0, 0.6):  # 둥근 창(앞쪽 둘레)
+        x, y = int(32 + np.sin(a) * 25), int(24 + np.cos(a) * 18)
+        m.box(x - 2, x + 2, y - 1, y + 1, 1, 4, 'n'); m.box(x - 1, x + 1, y, y + 1, 2, 3, 'y')
+    return m
+
+
 ALL = {
     'reed': (reed, None, None, (1, 1)),
     'reed-snow': ((lambda: reed(True)), None, None, (1, 1)),
@@ -353,6 +416,11 @@ ALL = {
     'teleporter-on': ((lambda: teleporter(True)), None, None, (3, 2)),
     **{f'lighthouse-{s}': ((lambda s=s: lighthouse(s)), None, None, (5, 4)) for s in range(6)},
     'sign': (sign, None, None, (2, 1)),
+    'fac-lighthouse': (fac_lighthouse, None, None, (4, 3)),
+    'fac-lighthouse-on': ((lambda: fac_lighthouse(True)), None, None, (4, 3)),
+    'fac-spring': (fac_spring, None, None, (4, 3)),
+    'fac-observatory': (fac_observatory, None, None, (0, 0)),
+    'fac-observatory-on': ((lambda: fac_observatory(True)), None, None, (0, 0)),
     'plinth': (plinth, None, None, (2, 1)),
     **{f'furn-{k}': (f, None, None, (2, 1)) for k, f in (('bed', bed), ('chair', chair), ('table', table), ('shelf', shelf), ('plant', plant),
                                                         ('lamp', lamp), ('stove', stove), ('wardrobe', wardrobe), ('clock', clock), ('chest', chest))},
