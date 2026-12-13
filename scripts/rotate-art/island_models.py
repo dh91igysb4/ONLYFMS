@@ -183,6 +183,128 @@ def planks():
     return m
 
 
+# 원양 어선(마을 ↔ 무인도 ↔ 난파선 선착장): 길이 160(약 11 m)·폭 44(약 3 m). +x가 뱃머리. 흰 선체에 파란 띠·붉은 배밑(물에 잠긴 줄 z 0~2),
+# 뒤쪽 조타실(창·지붕 위 레이더·안테나), 가운데 돛대(가로대·등·깃발)와 양옆 붐, 앞 갑판 양망기·어창 뚜껑·상자, 뒤 갑판 그물 더미,
+# 뱃전 따라 주황 부표와 검은 타이어 방현재
+SHIP = {
+    'k': '#2b2a33', 'w': '#eef0ec', 'W': '#c9cdd0', 'v': '#2f5f9e', 'V': '#244a7c', 'r': '#a8473c', 'R': '#7d332c',
+    'd': '#7d8a7a', 'D': '#5f6b5d', 'e': '#9aa697', 'c': '#3a4250', 'C': '#596273',
+    'g': '#3f4a54', 'b': '#7ec3e6', 'B': '#cdeefa', 'y': '#e9c94a', 'o': '#f08a3c', 'O': '#c4632a',
+    'n': '#3f7a5a', 'N': '#2c5a42', 'u': '#6a6f76', 'U': '#4a4e55', 'x': '#d84a3c', 'l': '#c9a46a', 't': '#232327',
+}
+
+
+def trawler():
+    L, Bm = 160, 44
+    deck0 = 18                       # 갑판 높이(배 가운데)
+    m = Model(L, Bm, 96, SHIP)
+    cy = Bm // 2
+    tops = {}
+    for x in range(L):
+        t = (x + 0.5) / L
+        half = (Bm / 2 - 0.5) * (min(1.0, (1 - t) / 0.42) ** 0.55 if t > 0.58 else 1.0)
+        if t < 0.03:
+            half *= 0.93
+        if half < 1:
+            continue
+        sheer = deck0 + int(round(9 * max(0.0, (t - 0.55) / 0.45) ** 1.6)) + (1 if t < 0.05 else 0)
+        tops[x] = (half, sheer)
+        for y in range(Bm):
+            d = abs(y + 0.5 - cy)
+            if d > half:
+                continue
+            shell = d > half - 2 or x == 0
+            m.box(x, x + 1, y, y + 1, 0, sheer, 'w' if shell else 'D')
+            if shell:
+                m.paint(x, x + 1, y, y + 1, 0, 3, 'r')
+                m.paint(x, x + 1, y, y + 1, 3, 4, 'R')
+                m.paint(x, x + 1, y, y + 1, sheer - 7, sheer - 4, 'v')
+                m.paint(x, x + 1, y, y + 1, sheer - 4, sheer - 3, 'V')
+                m.box(x, x + 1, y, y + 1, sheer, sheer + 4, 'w')        # 뱃전 벽
+                m.paint(x, x + 1, y, y + 1, sheer + 3, sheer + 4, 'c')   # 뱃전 윗테
+            else:
+                m.paint(x, x + 1, y, y + 1, sheer - 1, sheer, 'd' if (x // 6) % 2 else 'e')  # 갑판 널
+    # 조타실(뒤쪽): 벽·창·지붕
+    x0, x1, y0, y1, z0 = 18, 60, 9, Bm - 9, deck0
+    m.box(x0, x1, y0, y1, z0, z0 + 26, 'w')
+    m.paint(x0, x1, y0, y1, z0, z0 + 3, 'W')
+    for (a0, a1) in ((x1 - 1, x1),):
+        m.paint(a0, a1, y0 + 2, y1 - 2, z0 + 13, z0 + 22, 'g')       # 앞 창 띠(뱃머리 쪽)
+        for yy in range(y0 + 3, y1 - 3, 7):
+            m.paint(a0, a1, yy, yy + 5, z0 + 14, z0 + 21, 'b')
+            m.paint(a0, a1, yy, yy + 2, z0 + 18, z0 + 21, 'B')
+    for yy in (y0, y1 - 1):                                          # 옆 창
+        for xx in range(x0 + 6, x1 - 6, 11):
+            m.paint(xx - 1, xx + 8, yy, yy + 1, z0 + 13, z0 + 22, 'g')
+            m.paint(xx, xx + 7, yy, yy + 1, z0 + 14, z0 + 21, 'b')
+            m.paint(xx, xx + 2, yy, yy + 1, z0 + 18, z0 + 21, 'B')
+    m.paint(x0, x0 + 1, y0 + 14, y0 + 22, z0 + 1, z0 + 18, 'C')        # 뒷문
+    m.box(x0 - 3, x1 + 4, y0 - 2, y1 + 2, z0 + 26, z0 + 28, 'W')      # 지붕(처마)
+    m.paint(x0 - 3, x1 + 4, y0 - 2, y1 + 2, z0 + 27, z0 + 28, 'w')
+    m.box(x0 + 8, x0 + 30, y0 + 6, y1 - 6, z0 + 28, z0 + 31, 'W')     # 지붕 위 난간 받침
+    m.box(x0 + 16, x0 + 19, cy - 1, cy + 2, z0 + 31, z0 + 46, 'u')    # 레이더 기둥
+    m.box(x0 + 9, x0 + 27, cy - 1, cy + 1, z0 + 46, z0 + 48, 'k')     # 레이더 막대
+    m.box(x0 + 26, x0 + 27, y0 + 3, y0 + 4, z0 + 28, z0 + 58, 'U')    # 안테나
+    m.box(x0 + 26, x0 + 27, y1 - 4, y1 - 3, z0 + 28, z0 + 52, 'U')
+    m.put(x0 + 26, y0 + 3, z0 + 58, 'x')
+    m.box(x0 - 1, x0 + 2, cy - 2, cy + 2, z0 + 28, z0 + 36, 'k')      # 굴뚝
+    m.paint(x0 - 1, x0 + 2, cy - 2, cy + 2, z0 + 33, z0 + 35, 'x')
+    # 돛대(가운데): 기둥·가로대·등·깃발, 양옆 붐(비스듬히)
+    mx = 88
+    m.box(mx, mx + 3, cy - 1, cy + 2, deck0, deck0 + 70, 'u')
+    m.paint(mx, mx + 1, cy - 1, cy + 2, deck0, deck0 + 70, 'U')
+    m.box(mx, mx + 3, 6, Bm - 6, deck0 + 54, deck0 + 56, 'u')
+    for yy in (6, Bm - 7):
+        m.box(mx, mx + 3, yy, yy + 1, deck0 + 50, deck0 + 56, 'U')
+        m.put(mx + 1, yy, deck0 + 49, 'y')
+    m.box(mx, mx + 3, cy - 1, cy + 2, deck0 + 70, deck0 + 72, 'y')
+    m.box(mx + 3, mx + 13, cy, cy + 1, deck0 + 62, deck0 + 68, 'x')   # 깃발
+    m.box(mx + 3, mx + 13, cy, cy + 1, deck0 + 64, deck0 + 66, 'w')
+    for side in (-1, 1):                                              # 붐: 돛대 밑에서 바깥 위로
+        for i in range(34):
+            yy = int(round(cy + side * (2 + i * 0.55)))
+            zz = deck0 + 6 + int(round(i * 0.9))
+            m.box(mx - 1 + i // 3, mx + 2 + i // 3, yy, yy + 1, zz, zz + 2, 'U')
+        ye = int(round(cy + side * (2 + 33 * 0.55)))
+        for zz in range(deck0 + 4, deck0 + 36, 4):                    # 붐 끝에서 늘어진 줄
+            m.put(mx + 11, ye, zz, 'l')
+    # 앞 갑판: 양망기 드럼·어창 뚜껑·상자·밧줄 똬리
+    m.box(104, 116, cy - 8, cy + 8, deck0, deck0 + 4, 'U')
+    m.box(106, 114, cy - 9, cy + 9, deck0 + 4, deck0 + 11, 'x')
+    m.paint(106, 114, cy - 9, cy + 9, deck0 + 7, deck0 + 8, 'R')
+    m.box(66, 84, cy - 10, cy + 10, deck0, deck0 + 3, 'C')            # 어창 뚜껑
+    m.paint(67, 83, cy - 9, cy + 9, deck0 + 2, deck0 + 3, 'c')
+    for (bx, by, c) in ((122, 8, 'b'), (122, 16, 'y'), (130, 10, 'b'), (122, 8, 'b')):
+        m.box(bx, bx + 7, by, by + 7, deck0 + 2, deck0 + 8, c)
+        m.paint(bx, bx + 7, by, by + 7, deck0 + 7, deck0 + 8, 'B' if c == 'b' else 'O')
+    for i in range(24):                                               # 밧줄 똬리
+        a = i / 24 * 2 * math.pi
+        m.put(int(134 + 4 * math.cos(a)), int(cy + 8 + 4 * math.sin(a)), deck0 + 2, 'l')
+    # 뒤 갑판: 그물 더미(초록)와 부표
+    for x in range(2, 17):
+        for y in range(6, Bm - 6):
+            hgt = 3 + int(3 * math.sin(x * 0.7) * math.cos(y * 0.5) + 3)
+            m.box(x, x + 1, y, y + 1, deck0, deck0 + hgt, 'n' if (x + y) % 3 else 'N')
+    for (bx, by) in ((6, 10), (12, 30), (4, 24)):
+        m.box(bx, bx + 3, by, by + 3, deck0 + 6, deck0 + 9, 'o')
+    # 뱃전 따라 부표·방현 타이어
+    for x in range(30, 140, 14):
+        if x not in tops:
+            continue
+        half, sheer = tops[x]
+        for side in (-1, 1):
+            y = int(round(cy + side * (half + 0.5))) - (1 if side > 0 else 0)
+            y = min(max(y, 0), Bm - 1)
+            if (x // 14) % 2:
+                m.box(x, x + 4, y, y + 1, sheer - 9, sheer - 3, 't')
+                m.paint(x + 1, x + 3, y, y + 1, sheer - 8, sheer - 4, 'k')
+            else:
+                m.box(x, x + 3, y, y + 1, sheer - 1, sheer + 2, 'o')
+    # 이물 닻
+    m.box(150, 153, int(cy + 12), int(cy + 13), deck0 + 2, deck0 + 9, 'k')
+    return m
+
+
 ALL = {
     'palm': (palm, None, None, (3, 2)),
     'mast': (mast, None, None, (3, 2)),
@@ -191,4 +313,5 @@ ALL = {
     'wreck-crate': (crate, None, None, (3, 2)),
     'wreck-rope': (rope, None, None, (3, 2)),
     'wreck-planks': (planks, None, None, (3, 2)),
+    'trawler': (trawler, None, None, (0, 0)),
 }

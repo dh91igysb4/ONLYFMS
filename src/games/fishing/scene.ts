@@ -14,7 +14,7 @@ import { OBJ_HP, type ObjKind } from './mine/data.ts'
 import { animalPos, animalSprite, cropSprite, facilitySprite, soilSprite, type FarmMachine, type FarmScene } from './farmArt.ts'
 import { THEME_LOOK, themeLook, type Gallery, type ThemeId } from './gallery.ts'
 import { effectiveBarSize, surgePhase, type Bar, type BarParams } from './minigame.ts'
-import { STATIC_DYNAMIC, TILE, defineMap, propAt, tileAt, type Facing, type MapDef, type MapDynamic, type MapProp, type NodeKind, type Opened, type Rect, type TileKind, type Vec } from './map.ts'
+import { ALL_AREAS_OPEN, STATIC_DYNAMIC, TILE, defineMap, isWalkable, propAt, tileAt, type Dock, type Facing, type MapDef, type MapDynamic, type MapProp, type NodeKind, type Opened, type Rect, type TileKind, type Vec } from './map.ts'
 import type { Player } from './walk.ts'
 import { SPRITES, drawSprite, drawSpriteData, type Sprite } from './sprites.ts'
 import { homeTileLayers } from './homeTiles.ts'
@@ -1273,6 +1273,25 @@ function drawStatic(ctx: CanvasRenderingContext2D, g: MapGfx, k: number, tx0: nu
   const y1 = Math.min(map.h - 1, ty1)
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) drawTile(ctx, g, tx, ty, k)
   if (g.flat) drawShipDeck(ctx, map, k)
+  // 돌려 보는 시점: 부두·선착장 판자를 붙은 땅 칸으로 반 칸 더 깐다(둥글게 깎인 물가와 판자 끝 사이에 물 틈이 보이지 않게)
+  if (g.flat) {
+    for (let ty = y0; ty <= y1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) {
+        const kind = tileAt(map, tx, ty)
+        if (kind !== 'pier' && kind !== 'dock') continue
+        const name = kind === 'pier' ? 'pier-plank' : 'dock-plank'
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const nk = tileAt(map, tx + dx, ty + dy)
+          if (nk === null || nk === 'pier' || nk === 'dock' || !isWalkable(map, tx + dx, ty + dy, ALL_AREAS_OPEN)) continue
+          const H = TILE / 2
+          // 판자 무늬를 이어 붙이도록 같은 그림의 반쪽을 옆 칸 안쪽에 그린다
+          const part = dx > 0 ? { row0: 0, row1: TILE, col0: 0, col1: H } : dx < 0 ? { row0: 0, row1: TILE, col0: H, col1: TILE }
+            : dy > 0 ? { row0: 0, row1: H, col0: 0, col1: TILE } : { row0: H, row1: TILE, col0: 0, col1: TILE }
+          drawSpritePart(ctx, name, (tx + dx) * TILE, (ty + dy) * TILE, part)
+        }
+      }
+    }
+  }
   // 부두 꾸밈은 옆·아래 칸으로 삐져나오므로 한 칸 넓게 본다
   for (let ty = Math.max(0, y0 - 1); ty <= Math.min(map.h - 1, y1 + 1); ty++) {
     for (let tx = Math.max(0, x0 - 1); tx <= Math.min(map.w - 1, x1 + 1); tx++) {
@@ -2229,6 +2248,51 @@ function quadBand(ctx: CanvasRenderingContext2D, a: Vec, b: Vec, y0: number, y1:
   ctx.fill()
 }
 
+// ── 선착장에 댄 배 ─────────────────────────────────────────────
+// 바다를 건너는 선착장(마을 ↔ 무인도 ↔ 난파선)은 원양 어선, 내 섬·농장의 짧은 뱃길은 나룻배. 모델은 +x가 뱃머리이고 [길이, 폭](px)
+const BOATS = { trawler: [160, 44], rowboat: [40, 18] } as const
+const SEA_MAPS = new Set(['village', 'island', 'wreck'])
+const FACE_VEC: Readonly<Record<Facing, Vec>> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
+type Mooring = { model: keyof typeof BOATS; rect: GroundRect; shift: number }
+const mooringCache = new WeakMap<Dock, Mooring>()
+/**
+ * 배를 댈 자리. 선착장(앞 칸 front에서 이어진 dock·pier 칸)이 바라보는 쪽과 수직이면 옆에 나란히(고물은 앞 칸의 땅 쪽 끝, 뱃머리는 바다 쪽),
+ * 같은 쪽이면 선착장 끝에 이어 바다 쪽으로. 배 칸(dock.boat)은 쓰지 않는다(그림만, 걷기·타기는 칸 그대로)
+ */
+function mooringOf(map: MapDef, dock: Dock): Mooring {
+  const hit = mooringCache.get(dock)
+  if (hit) return hit
+  const model: Mooring['model'] = SEA_MAPS.has(map.id) ? 'trawler' : 'rowboat'
+  const [L, B] = BOATS[model]
+  const f = dock.front
+  const dir = FACE_VEC[f.facing]
+  const cx = f.tx * TILE + TILE / 2
+  const cy = f.ty * TILE + TILE / 2
+  const pier = (dx: number, dy: number) => isPierKind(tileAt(map, f.tx + dx, f.ty + dy)) || isWalkable(map, f.tx + dx, f.ty + dy, ALL_AREAS_OPEN)
+  // 선착장 축과 바다 쪽(sea): 앞 칸 앞뒤(바라보는 쪽에 수직인 축)로 이어진 쪽이 땅
+  const perp = { x: dir.y, y: dir.x }
+  let sea: Vec
+  let at: Vec
+  if (pier(perp.x, perp.y) !== pier(-perp.x, -perp.y)) {
+    sea = pier(perp.x, perp.y) ? { x: -perp.x, y: -perp.y } : perp
+    const side = TILE / 2 + 3 + B / 2
+    // 고물을 앞 칸의 땅 쪽 끝에서 조금 뒤에 두고 바다 쪽으로 길이만큼
+    const along = L / 2 - TILE / 2 - 6
+    at = { x: cx + dir.x * side + sea.x * along, y: cy + dir.y * side + sea.y * along }
+  } else {
+    sea = dir
+    const off = TILE / 2 + 3 + L / 2
+    at = { x: cx + dir.x * off, y: cy + dir.y * off }
+  }
+  const horiz = sea.x !== 0
+  const rect = { x: at.x - (horiz ? L : B) / 2, y: at.y - (horiz ? B : L) / 2, w: horiz ? L : B, h: horiz ? B : L }
+  // 뱃머리 방향 g(0 남·2 동·4 북·6 서) → 그림 돌림(+x를 보는 모델은 동쪽이 돌림 0)
+  const g = sea.y > 0 ? 0 : sea.x > 0 ? 2 : sea.y < 0 ? 4 : 6
+  const m = { model, rect, shift: (10 - g) % 8 }
+  mooringCache.set(dock, m)
+  return m
+}
+
 /** 난간 조각들(사람과 앞뒤를 맞춰 세운다) */
 function shipRails(map: MapDef, p: Proj): Upright[] {
   const ship = shipOf(map)
@@ -2794,10 +2858,12 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
       else if (kind === 'fence') push(uprightOf(p, view, tileRect(tx, ty), `fence-${fenceMask(map, tx, ty)}`, 'tile-fence'))
     }
   }
-  // 선착장 나룻배(8방향 모델, 물 타일과 같은 박자로 1px 출렁인다)
+  // 선착장 배(8방향 모델, 물 타일과 같은 박자로 1px 출렁인다): 선착장 옆이나 끝에 대고 바다 쪽으로 뱃머리
   for (const dock of map.docks) {
-    const u = uprightOf(p, view, tileRect(dock.boat.tx, dock.boat.ty, Math.ceil(SPRITES.boat.w / TILE), 1), 'rowboat', 'boat')
+    const m = mooringOf(map, dock)
+    const u = uprightOf(p, view, m.rect, m.model, 'boat', m.shift)
     if (!u) continue
+    u.foot = m.rect
     const bob = waterFrame(t)
     const d = u.draw
     u.draw = (c) => {
