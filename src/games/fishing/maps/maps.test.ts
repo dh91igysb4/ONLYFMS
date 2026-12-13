@@ -650,7 +650,8 @@ describe('산정 호수·난파선 맵', () => {
     expect(wreck.docks.map((d) => d.target)).toEqual(['island'])
     expect(wreck.spots).toEqual({ water: 'wreck', deep: 'abyss' })
     for (const k of ['water', 'deep', 'deck', 'hull', 'mast', 'dock'] as const) expect(kindsOf(wreck).has(k), k).toBe(true)
-    expect(bfs(wreck, fromIsland).size).toBeGreaterThan(150)
+    // 갑판 폭 7칸(PR 329, 정면에서 찌그러지지 않게 좁힘)
+    expect(bfs(wreck, fromIsland).size).toBeGreaterThan(100)
   })
 
   it('난파선: 심해 옆 걷는 칸은 모두 선미(갑판 맨 아래 줄)다 — 갑판 끝에서만 심해가 보인다', () => {

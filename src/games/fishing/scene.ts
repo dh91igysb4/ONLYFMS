@@ -14,7 +14,7 @@ import { OBJ_HP, type ObjKind } from './mine/data.ts'
 import { animalPos, animalSprite, cropSprite, facilitySprite, soilSprite, type FarmMachine, type FarmScene } from './farmArt.ts'
 import { THEME_LOOK, themeLook, type Gallery, type ThemeId } from './gallery.ts'
 import { effectiveBarSize, surgePhase, type Bar, type BarParams } from './minigame.ts'
-import { STATIC_DYNAMIC, TILE, defineMap, propAt, tileAt, type Facing, type MapDef, type MapDynamic, type MapProp, type NodeKind, type Opened, type Rect, type TileKind, type Vec } from './map.ts'
+import { ALL_AREAS_OPEN, STATIC_DYNAMIC, TILE, defineMap, isWalkable, propAt, tileAt, type Dock, type Facing, type MapDef, type MapDynamic, type MapProp, type NodeKind, type Opened, type Rect, type TileKind, type Vec } from './map.ts'
 import type { Player } from './walk.ts'
 import { SPRITES, drawSprite, drawSpriteData, type Sprite } from './sprites.ts'
 import { homeTileLayers } from './homeTiles.ts'
@@ -28,6 +28,7 @@ import { FOAM_BAND, SAND_BAND, SHORE_LINE, WET_BAND, shoreBands, shoreClassAt, s
 import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from './footprints.ts'
 import { formatClock, isSnow, nightLevel, type Conditions, type Tide } from './clock.ts'
 import { FACILITY_SIZE } from './facility.ts'
+import { forestShown, treeSpots } from './forestGaps.ts'
 import { ROT_FOOT_MAPS, ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
 import { HALL_PLACE, ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
 import { PEN_YARD } from './farmBuildings.ts'
@@ -1272,6 +1273,25 @@ function drawStatic(ctx: CanvasRenderingContext2D, g: MapGfx, k: number, tx0: nu
   const y1 = Math.min(map.h - 1, ty1)
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) drawTile(ctx, g, tx, ty, k)
   if (g.flat) drawShipDeck(ctx, map, k)
+  // 돌려 보는 시점: 부두·선착장 판자를 붙은 땅 칸으로 반 칸 더 깐다(둥글게 깎인 물가와 판자 끝 사이에 물 틈이 보이지 않게)
+  if (g.flat) {
+    for (let ty = y0; ty <= y1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) {
+        const kind = tileAt(map, tx, ty)
+        if (kind !== 'pier' && kind !== 'dock') continue
+        const name = kind === 'pier' ? 'pier-plank' : 'dock-plank'
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const nk = tileAt(map, tx + dx, ty + dy)
+          if (nk === null || nk === 'pier' || nk === 'dock' || !isWalkable(map, tx + dx, ty + dy, ALL_AREAS_OPEN)) continue
+          const H = TILE / 2
+          // 판자 무늬를 이어 붙이도록 같은 그림의 반쪽을 옆 칸 안쪽에 그린다
+          const part = dx > 0 ? { row0: 0, row1: TILE, col0: 0, col1: H } : dx < 0 ? { row0: 0, row1: TILE, col0: H, col1: TILE }
+            : dy > 0 ? { row0: 0, row1: H, col0: 0, col1: TILE } : { row0: H, row1: TILE, col0: 0, col1: TILE }
+          drawSpritePart(ctx, name, (tx + dx) * TILE, (ty + dy) * TILE, part)
+        }
+      }
+    }
+  }
   // 부두 꾸밈은 옆·아래 칸으로 삐져나오므로 한 칸 넓게 본다
   for (let ty = Math.max(0, y0 - 1); ty <= Math.min(map.h - 1, y1 + 1); ty++) {
     for (let tx = Math.max(0, x0 - 1); tx <= Math.min(map.w - 1, x1 + 1); tx++) {
@@ -1809,11 +1829,6 @@ function uprightOf(p: Proj, view: number, r: GroundRect, name: string | null, fa
 
 const tileRect = (tx: number, ty: number, w = 1, h = 1): GroundRect => ({ x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE })
 
-/**
- * 숲 칸(나무)의 배치: 나무 그림은 칸보다 훨씬 커서(잎 지름 약 22px) 칸마다 세우면 빽빽하다.
- * 줄 순서로 보며 두 칸 안에 이미 세운 나무가 없을 때만 나무(가끔 건너뜀, ±3px 비켜 세움), 나머지는 덤불 두 가지.
- * 맵 가장자리처럼 나무 칸이 한 줄뿐인 곳도 같은 규칙이다. 칸 번호(ty * w + tx) → 그림
- */
 /** 나무·바위 모양 가짓수(scripts/rotate-art/isle_models.py TREE_VARIANTS·ROCK_VARIANTS): 0번은 이름 그대로, 나머지는 <이름>-<번호> */
 const TREE_VARIANTS = 6
 const ROCK_VARIANTS = 4
@@ -1822,26 +1837,23 @@ const variantOf = (name: string, n: number, tx: number, ty: number): string => {
   const v = hash(tx * 31 + 11, ty * 17 + 5) % n
   return v ? `${name}-${v}` : name
 }
-type ForestSpot = { kind: 'tree' | 'bush' | 'bush2'; dx: number; dy: number }
+type ForestSpot = { kind: 'tree' | 'gap'; dx: number; dy: number }
 const forestCache = new WeakMap<MapDef, Map<number, ForestSpot>>()
+/**
+ * 숲 나무 칸 가운데 나무를 세울 칸(조금 비켜 세운다). 빈 칸을 연 맵(forestGaps.ts openForest)은 안쪽 나무 칸 모두와 테두리 줄 일부,
+ * 그 밖(맵 바깥으로 늘인 맵 등)은 같은 띄우기 규칙(treeSpots)으로 고른 칸. 나머지(테두리·바깥)는 빈 풀밭으로 그리고 걷기는 칸 그대로다.
+ */
 function forestOf(map: MapDef): Map<number, ForestSpot> {
   let out = forestCache.get(map)
   if (out) return out
   out = new Map()
-  const isTree = (x: number, y: number) => tileAt(map, x, y) === 'tree'
-  const shown = (x: number, y: number) => out!.get(y * map.w + x)?.kind === 'tree'
+  const shown = forestShown(map) ?? treeSpots(map)
   for (let ty = 0; ty < map.h; ty++) {
     for (let tx = 0; tx < map.w; tx++) {
-      if (!isTree(tx, ty)) continue
+      if (tileAt(map, tx, ty) !== 'tree') continue
+      const i = ty * map.w + tx
       const h = hash(tx * 7 + 3, ty * 13 + 5)
-      // 무리 속(이웃 8칸이 모두 나무)인지: 무리 밖 외톨이 나무는 그대로 둔다
-      let crowd = 0
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && isTree(tx + dx, ty + dy)) crowd++
-      // 이미 본 칸 가운데 두 칸 안(체비쇼프 거리)에 나무가 있으면 덤불
-      let near = false
-      for (let dy = -2; dy <= 0 && !near; dy++) for (let dx = -2; dx <= 2 && !near; dx++) if ((dy < 0 || dx < 0) && shown(tx + dx, ty + dy)) near = true
-      const tree = crowd <= 2 || (!near && h % 5 !== 0)
-      out.set(ty * map.w + tx, tree ? { kind: 'tree', dx: (h % 7) - 3, dy: ((h >> 3) % 7) - 3 } : { kind: h % 2 ? 'bush' : 'bush2', dx: 0, dy: 0 })
+      out.set(i, shown.has(i) ? { kind: 'tree', dx: (h % 7) - 3, dy: ((h >> 3) % 7) - 3 } : { kind: 'gap', dx: 0, dy: 0 })
     }
   }
   forestCache.set(map, out)
@@ -2234,6 +2246,51 @@ function quadBand(ctx: CanvasRenderingContext2D, a: Vec, b: Vec, y0: number, y1:
   ctx.closePath()
   ctx.fillStyle = c
   ctx.fill()
+}
+
+// ── 선착장에 댄 배 ─────────────────────────────────────────────
+// 바다를 건너는 선착장(마을 ↔ 무인도 ↔ 난파선)은 원양 어선, 내 섬·농장의 짧은 뱃길은 나룻배. 모델은 +x가 뱃머리이고 [길이, 폭](px)
+const BOATS = { trawler: [160, 44], rowboat: [40, 18] } as const
+const SEA_MAPS = new Set(['village', 'island', 'wreck'])
+const FACE_VEC: Readonly<Record<Facing, Vec>> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
+type Mooring = { model: keyof typeof BOATS; rect: GroundRect; shift: number }
+const mooringCache = new WeakMap<Dock, Mooring>()
+/**
+ * 배를 댈 자리. 선착장(앞 칸 front에서 이어진 dock·pier 칸)이 바라보는 쪽과 수직이면 옆에 나란히(고물은 앞 칸의 땅 쪽 끝, 뱃머리는 바다 쪽),
+ * 같은 쪽이면 선착장 끝에 이어 바다 쪽으로. 배 칸(dock.boat)은 쓰지 않는다(그림만, 걷기·타기는 칸 그대로)
+ */
+function mooringOf(map: MapDef, dock: Dock): Mooring {
+  const hit = mooringCache.get(dock)
+  if (hit) return hit
+  const model: Mooring['model'] = SEA_MAPS.has(map.id) ? 'trawler' : 'rowboat'
+  const [L, B] = BOATS[model]
+  const f = dock.front
+  const dir = FACE_VEC[f.facing]
+  const cx = f.tx * TILE + TILE / 2
+  const cy = f.ty * TILE + TILE / 2
+  const pier = (dx: number, dy: number) => isPierKind(tileAt(map, f.tx + dx, f.ty + dy)) || isWalkable(map, f.tx + dx, f.ty + dy, ALL_AREAS_OPEN)
+  // 선착장 축과 바다 쪽(sea): 앞 칸 앞뒤(바라보는 쪽에 수직인 축)로 이어진 쪽이 땅
+  const perp = { x: dir.y, y: dir.x }
+  let sea: Vec
+  let at: Vec
+  if (pier(perp.x, perp.y) !== pier(-perp.x, -perp.y)) {
+    sea = pier(perp.x, perp.y) ? { x: -perp.x, y: -perp.y } : perp
+    const side = TILE / 2 + 3 + B / 2
+    // 고물을 앞 칸의 땅 쪽 끝에서 조금 뒤에 두고 바다 쪽으로 길이만큼
+    const along = L / 2 - TILE / 2 - 6
+    at = { x: cx + dir.x * side + sea.x * along, y: cy + dir.y * side + sea.y * along }
+  } else {
+    sea = dir
+    const off = TILE / 2 + 3 + L / 2
+    at = { x: cx + dir.x * off, y: cy + dir.y * off }
+  }
+  const horiz = sea.x !== 0
+  const rect = { x: at.x - (horiz ? L : B) / 2, y: at.y - (horiz ? B : L) / 2, w: horiz ? L : B, h: horiz ? B : L }
+  // 뱃머리 방향 g(0 남·2 동·4 북·6 서) → 그림 돌림(+x를 보는 모델은 동쪽이 돌림 0)
+  const g = sea.y > 0 ? 0 : sea.x > 0 ? 2 : sea.y < 0 ? 4 : 6
+  const m = { model, rect, shift: (10 - g) % 8 }
+  mooringCache.set(dock, m)
+  return m
 }
 
 /** 난간 조각들(사람과 앞뒤를 맞춰 세운다) */
@@ -2745,7 +2802,7 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
       // 나무·야자수는 칸마다 다른 쪽을 보게 돌려 세운다(모두 같은 모습으로 줄지어 서지 않게, 발밑은 가운데라 그대로)
       const turn = hash(tx, ty) % 8
       if (kind === 'tree' && !gfx.stumps.has(`${tx},${ty}`)) {
-        // 빽빽한 숲: 나무 사이를 띄우고(이웃 8칸에 나무가 없을 때만, 조금 비켜 세움) 나머지 나무 칸은 덤불(걷기 막음은 칸 그대로)
+        // 빽빽한 숲: 띄엄띄엄 세운 나무만(forestOf, 나무 없는 칸은 대개 걷는 풀밭으로 열었다)
         // 섬·마을처럼 걷기 막음이 나무 발밑(모델)인 맵은 그대로 칸 가운데
         const f = ROT_FOOT_MAPS.has(map.id) ? undefined : forestOf(map).get(ty * map.w + tx)
         if (f === undefined || f.kind === 'tree') {
@@ -2801,10 +2858,12 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
       else if (kind === 'fence') push(uprightOf(p, view, tileRect(tx, ty), `fence-${fenceMask(map, tx, ty)}`, 'tile-fence'))
     }
   }
-  // 선착장 나룻배(8방향 모델, 물 타일과 같은 박자로 1px 출렁인다)
+  // 선착장 배(8방향 모델, 물 타일과 같은 박자로 1px 출렁인다): 선착장 옆이나 끝에 대고 바다 쪽으로 뱃머리
   for (const dock of map.docks) {
-    const u = uprightOf(p, view, tileRect(dock.boat.tx, dock.boat.ty, Math.ceil(SPRITES.boat.w / TILE), 1), 'rowboat', 'boat')
+    const m = mooringOf(map, dock)
+    const u = uprightOf(p, view, m.rect, m.model, 'boat', m.shift)
     if (!u) continue
+    u.foot = m.rect
     const bob = waterFrame(t)
     const d = u.draw
     u.draw = (c) => {
