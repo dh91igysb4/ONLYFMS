@@ -402,6 +402,13 @@ def main_hall():
                     m.paint(xx, xx + 1, a, a + 7, z + 7, z + 18, 'F'); m.paint(xx, xx + 1, a + 1, a + 6, z + 8, z + 17, 'G')
     for k in range(5):                                    # 동쪽 별동 지붕 실외기(드론 22초)
         _ac(m, 336 + k * 12, BY - 28, G + 2 * F + 1)
+    # 서쪽 별동 뒤 파란 지붕 단층 건물(위성: x 246~301 맨 뒤, 드론 23초: 흰 벽 + 하늘색 박공 지붕)
+    m.box(244, 300, 1, 22, 0, G, 'H'); m.paint(244, 300, 1, 22, 0, 3, 'W')
+    for a in range(250, 296, 10):
+        m.paint(a, a + 5, 21, 22, 8, 20, 'F'); m.paint(a + 1, a + 4, 21, 22, 9, 19, 'g')
+    for y in range(0, 23):
+        h = int(min(y, 22 - y) * 0.6)
+        m.box(242, 302, y, y + 1, G, G + h + 1, 'J' if y % 3 else 'j')
     return m
 
 
