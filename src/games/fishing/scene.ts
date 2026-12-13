@@ -986,9 +986,10 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   else if (kind === 'deck') {
     drawSprite(ctx, hash(tx, ty) % 3 === 0 ? 'deck-plank-b' : 'deck-plank', x, y, 1)
     const up = tileAt(g.map, tx, ty - 1)
-    if (up === 'water' || up === 'deep') drawSprite(ctx, 'deck-rail', x, y, 1)
+    if (!g.flat && (up === 'water' || up === 'deep')) drawSprite(ctx, 'deck-rail', x, y, 1)
   }
-  else if (kind === 'hull') drawSprite(ctx, hullSide(g.map, tx, ty) ? 'tile-hull-v' : 'tile-hull', x, y, 1)
+  // 돌려 보는 시점: 옆판 칸 바닥은 갑판이고 옆판은 drawWorldRot이 세워 그린다(hull-<방향>)
+  else if (kind === 'hull') drawSprite(ctx, g.flat ? 'deck-plank' : hullSide(g.map, tx, ty) ? 'tile-hull-v' : 'tile-hull', x, y, 1)
 }
 
 const isRockWall = (k: TileKind | null): boolean => k === 'cliff' || k === 'cave-wall'
@@ -1788,6 +1789,22 @@ function fenceMask(map: MapDef, tx: number, ty: number): number {
   return (f(0, -1) ? 1 : 0) | (f(1, 0) ? 2 : 0) | (f(0, 1) ? 4 : 0) | (f(-1, 0) ? 8 : 0)
 }
 
+/**
+ * 난파선 옆판 칸에서 세울 그림: 이웃 옆판 칸 쪽 팔 hull-<방향>(땅 기준 0 북, 1 북동 … 7 북서, 이어진 벽이 된다).
+ * 대각선 이웃은 그 사이 두 곧은 칸이 모두 옆판이 아닐 때만 잇는다(삼각형 겹침 막기). 이웃이 없으면 기둥 하나
+ */
+const HULL_DIRS: readonly (readonly [number, number])[] = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]
+export function hullArms(map: MapDef, tx: number, ty: number): string[] {
+  const h = (dx: number, dy: number) => tileAt(map, tx + dx, ty + dy) === 'hull'
+  const out: string[] = []
+  HULL_DIRS.forEach(([dx, dy], d) => {
+    if (!h(dx, dy)) return
+    if (dx !== 0 && dy !== 0 && (h(dx, 0) || h(0, dy))) return
+    out.push(`hull-${d}`)
+  })
+  return out.length ? out : ['hull-post']
+}
+
 /** 맵·농장에서 세워 그릴 것을 모은다 */
 function collectUprights(s: WorldScene, gfx: MapGfx, p: Proj, view: number, t: number): Upright[] {
   const out: Upright[] = []
@@ -1801,6 +1818,8 @@ function collectUprights(s: WorldScene, gfx: MapGfx, p: Proj, view: number, t: n
       if (kind === null) continue
       const tall = TALL_SPRITE[kind]
       if (kind === 'tree' && !gfx.stumps.has(`${tx},${ty}`)) push(uprightOf(p, view, tileRect(tx, ty), 'tree', 'tile-tree'))
+      else if (kind === 'palm' || kind === 'mast') push(uprightOf(p, view, tileRect(tx, ty), kind, TALL_SPRITE[kind] ?? null))
+      else if (kind === 'hull') for (const arm of hullArms(map, tx, ty)) push(uprightOf(p, view, tileRect(tx, ty), arm, null))
       else if (tall && kind !== 'tree') push(uprightOf(p, view, tileRect(tx, ty), null, tall))
       else if (kind === 'rock') {
         // 물 위 바위는 옛 그림, 땅 위 바위는 8방향 그림

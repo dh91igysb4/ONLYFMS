@@ -341,7 +341,7 @@ function rotTileFoot(f: ShoreField, tx: number, ty: number, kind: TileKind): Rec
   const map = f.map
   if (!ROT_MAPS.has(map.id)) return undefined
   let foot: Box | null = null
-  if (kind === 'tree') foot = rotFoot(map, 'tree', tx * TILE, ty * TILE, TILE, TILE)
+  if (kind === 'tree' || kind === 'palm' || kind === 'mast') foot = rotFoot(map, kind, tx * TILE, ty * TILE, TILE, TILE)
   else if (kind === 'bench') foot = rotFoot(map, 'workbench', tx * TILE, ty * TILE, TILE, TILE)
   // 물 위 바위는 옛 그림(scene.ts collectUprights)
   else if (kind === 'rock' && f.ground[ty * map.w + tx] !== 'water') foot = rotFoot(map, 'rock', tx * TILE, ty * TILE, TILE, TILE)
