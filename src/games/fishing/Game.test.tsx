@@ -190,7 +190,7 @@ beforeEach(() => {
   })
   vi.setSystemTime(1_700_000_000_000)
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
-    () => ({}) as unknown as CanvasRenderingContext2D,
+    () => ({ setTransform: vi.fn() }) as unknown as CanvasRenderingContext2D,
   )
   worldMock.mockReset()
   localStorage.clear()
@@ -829,7 +829,7 @@ describe('fishing Game', () => {
     }
   })
 
-  test('the canvas backing store is fitScene w×h and the scene is drawn at that size', async () => {
+  test('the canvas backing store is fitScene w×h times the scale and the scene is drawn at w×h', async () => {
     // 폰: 무대 너비 390, 남은 높이 650 - 82 - 8 = 560
     const restore = stubStage({ width: 390, top: 82, innerH: 650 })
     try {
@@ -837,8 +837,9 @@ describe('fishing Game', () => {
       const fit = fitScene(390, 560)
       expect(fit).toEqual({ scale: 2, w: 195, h: 280 })
       const c = canvas() as HTMLCanvasElement
-      expect(c.width).toBe(fit.w)
-      expect(c.height).toBe(fit.h)
+      // 화면 해상도로 그린다(돌려 보는 땅이 화면 픽셀로 보이게). 장면은 논리 크기 w×h
+      expect(c.width).toBe(fit.w * fit.scale)
+      expect(c.height).toBe(fit.h * fit.scale)
       expect(c.style.width).toBe(`${fit.w * fit.scale}px`)
       expect(c.style.height).toBe(`${fit.h * fit.scale}px`)
       await advance(100)
@@ -905,15 +906,15 @@ describe('fishing Game', () => {
     const restore = stubStage({ width: 390, height: 700, top: 82, innerH: 650 })
     try {
       await mount()
-      expect((canvas() as HTMLCanvasElement).height).toBe(280) // 보통: 남은 높이 560
+      expect((canvas() as HTMLCanvasElement).height).toBe(560) // 보통: 남은 높이 560(논리 280 × 2)
       fireEvent.click(screen.getByRole('button', { name: '전체화면' }))
       const fit = fitFullscreen(390, 700)
       expect(fit).toEqual({ scale: 2, w: 195, h: 350 })
       const c = canvas() as HTMLCanvasElement
-      expect([c.width, c.height]).toEqual([fit.w, fit.h])
+      expect([c.width, c.height]).toEqual([fit.w * fit.scale, fit.h * fit.scale])
       expect(c.style.height).toBe('700px')
       fireEvent.keyDown(window, { key: 'Escape' })
-      expect((canvas() as HTMLCanvasElement).height).toBe(280)
+      expect((canvas() as HTMLCanvasElement).height).toBe(560)
     } finally {
       restore()
     }
@@ -3026,7 +3027,7 @@ describe('큰 지도', () => {
 describe('옷장', () => {
   beforeEach(() => {
     // 옷장 미리보기 캔버스: 칠하기만 받아 주고, 작은 그림 PNG는 가짜 주소
-    vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation(() => ({ fillRect: vi.fn() }) as unknown as CanvasRenderingContext2D)
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockImplementation(() => ({ fillRect: vi.fn(), setTransform: vi.fn() }) as unknown as CanvasRenderingContext2D)
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:thumb')
   })
   test('마을회관 9번 방 행거 앞: 행동 옷 가게 → 옷장, 사기는 buyWear, 입기는 wear; 상점에는 옷 가게 버튼이 없다', async () => {
@@ -3951,6 +3952,39 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     pointer('up', actionButton(), 3)
     await advance(50)
     expect(screen.getByText('작업대에서 개간하면 치울 수 있습니다. 나무는 숲에서 베고 돌·철은 폐광에서 캐 주세요')).toBeInTheDocument()
+  })
+
+  test('내 섬은 Z·X·↺↻로 시점을 45°씩 돌리고, 걷기 입력은 화면 기준이다', async () => {
+    await mount(makeView({ isle: newIsle('crescent') }), { area: 'isle', pos: tileCenter(24, 28), facing: 'up' })
+    await advance(50)
+    expect(lastScene().rot).toEqual({ deg: 0 })
+    fireEvent.keyDown(window, { code: 'KeyX', key: 'x' })
+    await advance(300)
+    expect(lastScene().rot).toEqual({ deg: 45 })
+    expect(localStorage.getItem('fishing-rot-view')).toBe('1')
+    fireEvent.click(screen.getByRole('button', { name: '시점 오른쪽으로 돌리기' }))
+    await advance(300)
+    expect(lastScene().rot).toEqual({ deg: 90 })
+    // 90°: 화면 위(↑)는 땅의 서쪽(왼쪽)
+    const before = lastPlayer().pos
+    fireEvent.keyDown(window, { code: 'ArrowUp', key: 'ArrowUp' })
+    await advance(200)
+    fireEvent.keyUp(window, { code: 'ArrowUp', key: 'ArrowUp' })
+    const after = lastPlayer().pos
+    expect(after.x).toBeLessThan(before.x - 4)
+    expect(Math.abs(after.y - before.y)).toBeLessThan(1)
+    fireEvent.keyDown(window, { code: 'KeyZ', key: 'z' })
+    fireEvent.click(screen.getByRole('button', { name: '시점 왼쪽으로 돌리기' }))
+    await advance(600)
+    expect(lastScene().rot).toEqual({ deg: 0 })
+  })
+
+  test('마을은 돌려 보지 않는다(돌리기 단추 없음)', async () => {
+    localStorage.setItem('fishing-rot-view', '3')
+    await mount()
+    await advance(50)
+    expect(lastScene().rot).toBeUndefined()
+    expect(screen.queryByRole('button', { name: '시점 왼쪽으로 돌리기' })).toBeNull()
   })
 
   test('그루터기·폐광 바위 그림이 있다(16×16)', () => {

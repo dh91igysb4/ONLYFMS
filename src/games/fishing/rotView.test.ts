@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest'
+import { ROT_K, groundMatrix, inFront, makeProj, project, rotateInput, screenFacing, stepAngle, unproject, viewOf } from './rotView.ts'
+import { ROT_ART } from './rotArt.ts'
+
+const near = (a: number, b: number) => expect(a).toBeCloseTo(b, 6)
+
+describe('회전 투영', () => {
+  it('0°는 세로만 ROT_K배로 누른다', () => {
+    const p = makeProj(0, { x: 100, y: 100 }, { x: 50, y: 60 })
+    const s = project(p, 116, 132)
+    near(s.x, 66)
+    near(s.y, 60 + 32 * ROT_K)
+  })
+
+  it('각도가 커지면 땅이 화면에서 시계 방향으로 돈다(동쪽 점이 아래로)', () => {
+    const p = makeProj(90, { x: 0, y: 0 }, { x: 0, y: 0 })
+    const s = project(p, 10, 0)
+    near(s.x, 0)
+    near(s.y, 10 * ROT_K)
+  })
+
+  it('unproject는 project의 역', () => {
+    for (const deg of [0, 45, 90, 135, 180, 225, 270, 315, 22.5]) {
+      const p = makeProj(deg, { x: 37, y: -12 }, { x: 160, y: 90 })
+      const s = project(p, 75, 41)
+      const w = unproject(p, s.x, s.y)
+      near(w.x, 75)
+      near(w.y, 41)
+    }
+  })
+
+  it('캔버스 변환은 project와 같다', () => {
+    const p = makeProj(135, { x: 300, y: 200 }, { x: 160, y: 90 })
+    const [a, b, c, d, e, f] = groundMatrix(p)
+    const s = project(p, 333, 222)
+    near(a * 333 + c * 222 + e, s.x)
+    near(b * 333 + d * 222 + f, s.y)
+  })
+})
+
+describe('입력 돌리기', () => {
+  it('화면 위로 미는 입력은 화면에서 위로 간다', () => {
+    for (const deg of [0, 45, 90, 180, 270, 315]) {
+      const p = makeProj(deg, { x: 0, y: 0 }, { x: 0, y: 0 })
+      const w = rotateInput({ x: 0, y: -1 }, deg)
+      const s = project(p, w.x, w.y)
+      near(s.x, 0)
+      expect(s.y).toBeLessThan(0)
+      near(Math.hypot(w.x, w.y), 1)
+    }
+  })
+
+  it('보이는 쪽은 화면 기준 네 방향', () => {
+    expect(screenFacing('down', 0)).toBe('down')
+    expect(screenFacing('right', 90)).toBe('down')
+    expect(screenFacing('down', 90)).toBe('left')
+    expect(screenFacing('up', 180)).toBe('down')
+    // 대각선은 위·아래
+    expect(screenFacing('right', 45)).toBe('down')
+  })
+})
+
+describe('각도', () => {
+  it('그림 방향은 가장 가까운 45° 단위', () => {
+    expect(viewOf(0)).toBe(0)
+    expect(viewOf(44)).toBe(1)
+    expect(viewOf(-45)).toBe(7)
+    expect(viewOf(360 + 90)).toBe(2)
+  })
+
+  it('목표까지 일정한 빠르기로 간다', () => {
+    expect(stepAngle(0, 45, 125)).toBeCloseTo(22.5)
+    expect(stepAngle(0, 45, 1000)).toBe(45)
+    expect(stepAngle(90, 45, 250)).toBe(45)
+  })
+})
+
+describe('깊이', () => {
+  const house = { x: 0, y: 0, w: 80, h: 48 }
+  it('0°에서 집 아래(앞) 사람은 앞, 위(뒤) 사람은 뒤', () => {
+    const p = makeProj(0, { x: 40, y: 24 }, { x: 0, y: 0 })
+    expect(inFront(p, { x: 40, y: 60 }, house)).toBe(true)
+    expect(inFront(p, { x: 40, y: -10 }, house)).toBe(false)
+  })
+
+  it('180°면 반대', () => {
+    const p = makeProj(180, { x: 40, y: 24 }, { x: 0, y: 0 })
+    expect(inFront(p, { x: 40, y: 60 }, house)).toBe(false)
+    expect(inFront(p, { x: 40, y: -10 }, house)).toBe(true)
+  })
+
+  it('사각형 안(우리 안 가축)은 늘 앞', () => {
+    const p = makeProj(45, { x: 0, y: 0 }, { x: 0, y: 0 })
+    expect(inFront(p, { x: 10, y: 10 }, house)).toBe(true)
+  })
+})
+
+describe('그림 묶음', () => {
+  it('모든 그림이 8방향', () => {
+    for (const [name, a] of Object.entries(ROT_ART)) {
+      expect(a.views.length, name).toBe(8)
+      for (const f of a.views) expect(f[2] > 0 && f[3] > 0, name).toBe(true)
+    }
+  })
+})
