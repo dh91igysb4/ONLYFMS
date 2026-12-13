@@ -1890,12 +1890,13 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
   const t = s.tMs
   const k = waterFrame(t)
   const view = viewOf(deg)
-  const p = rotProj(s.player.pos, deg, w, h)
+  const p = rotProj(s.player.pos, deg, w, h, { w: s.map.w * TILE, h: s.map.h * TILE })
   ctx.imageSmoothingEnabled = false
   const dyn = s.dyn ?? STATIC_DYNAMIC
   const { gfx, frames } = mapCache(s.map, dyn.tide, true)
-  // 맵 밖은 바다
-  ctx.fillStyle = spriteColor('water-0', 0, 0) ?? '#3b7fb8'
+  // 맵 밖: 테두리가 숲(마을)이면 짙은 나뭇잎 색, 아니면 바다
+  ctx.fillStyle =
+    (tileAt(s.map, 0, 0) === 'tree' ? spriteColor('tile-tree', 2, 8) : spriteColor('water-0', 0, 0)) ?? '#3b7fb8'
   ctx.fillRect(0, 0, w, h)
 
   // 땅: 맵 캐시를 돌리고 세로로 눌러 깐다(정수 배율 캔버스라 돌린 픽셀이 화면 해상도로 보인다)

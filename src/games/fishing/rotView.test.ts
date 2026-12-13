@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ROT_K, groundMatrix, inFront, makeProj, project, rotateInput, screenDir8, screenFacing, unproject, viewOf } from './rotView.ts'
+import { ROT_K, groundMatrix, inFront, makeProj, project, rotateInput, rotProj, screenDir8, screenFacing, unproject, viewOf } from './rotView.ts'
 import { ROT_ART } from './rotArt.ts'
 
 const near = (a: number, b: number) => expect(a).toBeCloseTo(b, 6)
@@ -118,5 +118,32 @@ describe('사람 8방향(screenDir8)', () => {
     expect(screenDir8('up', 1, 0)).toBe(6) // 걸은 뒤 위로 돌아섬 → 위
     expect(screenDir8('down', 2, 45)).toBe(3) // 카메라를 45° 돌리면 아래가 왼쪽 아래로
     expect(screenDir8('left', 5, 90)).toBe(7)
+  })
+})
+
+describe('rotProj 맵 끝 당기기', () => {
+  const map = { w: 768, h: 576 }
+  it('맵 가운데에서는 캐릭터가 기준점이다', () => {
+    const p = rotProj({ x: 384, y: 288 }, 0, 320, 240, map)
+    expect([p.px, p.py]).toEqual([384, 288])
+  })
+  it('0°에서 맵 위·왼쪽 끝 밖은 화면에 들어오지 않는다', () => {
+    const p = rotProj({ x: 20, y: 20 }, 0, 320, 240, map)
+    const tl = project(p, 0, 0)
+    const br = project(p, 768, 576)
+    expect(tl.x).toBeLessThanOrEqual(0.5)
+    expect(tl.y).toBeLessThanOrEqual(0.5)
+    expect(br.x).toBeGreaterThanOrEqual(319.5)
+    expect(br.y).toBeGreaterThanOrEqual(239.5)
+  })
+  it('90°·180°에서도 아래·오른쪽 끝 밖이 들어오지 않는다', () => {
+    for (const deg of [90, 180, 270]) {
+      const p = rotProj({ x: 760, y: 570 }, deg, 320, 240, map)
+      const xs = [project(p, 0, 0), project(p, 768, 0), project(p, 0, 576), project(p, 768, 576)]
+      expect(Math.min(...xs.map((q) => q.x))).toBeLessThanOrEqual(0.5)
+      expect(Math.max(...xs.map((q) => q.x))).toBeGreaterThanOrEqual(319.5)
+      expect(Math.min(...xs.map((q) => q.y))).toBeLessThanOrEqual(0.5)
+      expect(Math.max(...xs.map((q) => q.y))).toBeGreaterThanOrEqual(239.5)
+    }
   })
 })

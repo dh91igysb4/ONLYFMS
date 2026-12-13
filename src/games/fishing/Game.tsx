@@ -2270,7 +2270,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const ed = editRef.current
     const camera = cameraFor(rt.map, ed ? { x: Math.round(ed.cam.x), y: Math.round(ed.cam.y) } : { x: Math.round(pos.x), y: Math.round(pos.y) }, size)
     camRef.current = camera
-    const proj = rotOn ? rotProj(rt.player.pos, rt.rotDeg, size.w, size.h) : null
+    const proj = rotOn ? rotProj(rt.player.pos, rt.rotDeg, size.w, size.h, { w: rt.map.w * TILE, h: rt.map.h * TILE }) : null
     const toScreen = (x: number, y: number) => (proj ? project(proj, x, y) : { x: x - Math.round(camera.x), y: y - Math.round(camera.y) })
     // 자랑·이모트 끝내기: 시간이 지나면, 자랑은 걷거나 낚시를 시작하면 바로
     const sh = showRef.current
