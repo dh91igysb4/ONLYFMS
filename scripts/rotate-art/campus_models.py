@@ -986,34 +986,9 @@ def moongate():
     return m
 
 
-# 융합과학교육원(학교 밖 건물, 항공 사진): 왼쪽 흰 4층 동(초록 지붕·흰 돔) + 오른쪽 5층 동(파란 지붕) + 사이 회색 원통 계단실, 끝에 파란 세로 띠
-def edu():
-    m = Model(336 + 8, 144 + 8, 170, PAL); o = 4
-    _walls(m, o, o + 200, o + 40, o + 144, G + 3 * F, 'H', 's', step=13, ww=8)
-    _flat(m, o, o + 200, o + 40, o + 144, G + 3 * F)
-    _walls(m, o + 214, o + 336, o, o + 144, G + 4 * F, 'l', 'm', step=13, ww=8)
-    _flat(m, o + 214, o + 336, o, o + 144, G + 4 * F, c='C', c2='B')
-    m.paint(o, o + 6, o + 143, o + 144, 3, G + 3 * F, 'B'); m.paint(o + 194, o + 200, o + 143, o + 144, 3, G + 3 * F, 'B')
-    for x in range(o + 196, o + 220):
-        for y in range(o + 118, o + 144):
-            dx, dy = x + 0.5 - (o + 208), y + 0.5 - (o + 131)
-            if dx * dx + dy * dy <= 144:
-                r = math.hypot(dx, dy)
-                m.box(x, x + 1, y, y + 1, 0, G + 4 * F + 8, 'm' if int(math.atan2(dy, dx) * 12) % 5 else 'M', n=np.array([dx / max(r, 1), dy / max(r, 1), 0]))
-    for x in range(o + 86, o + 114):
-        for y in range(o + 78, o + 106):
-            dx, dy = x + 0.5 - (o + 100), y + 0.5 - (o + 92)
-            r2 = dx * dx + dy * dy
-            if r2 <= 169:
-                m.box(x, x + 1, y, y + 1, G + 3 * F + 1, G + 3 * F + 5, 'H')
-                for z in range(G + 3 * F + 5, G + 3 * F + 6 + int(math.sqrt(169 - r2) * 0.8)):
-                    nn = np.array([dx, dy, (z - G - 3 * F - 4.5) / 0.8]); m.put(x, y, z, 'H' if dx + dy < 4 else 'l', n=nn / np.linalg.norm(nn))
-    return m
-
-
 ALL = {'campus-main': (main_hall, None, None, (28, 8)), 'campus-dorm2': (dorm2, None, None, (15.5, 5)), 'campus-research': (research, None, None, (12, 18)),
        'campus-study': (study, None, None, (4.7, 14.5)), 'campus-dining': (dining, None, None, (7, 9)), 'campus-council': (council, None, None, (4.8, 2.8)),
        'campus-dorm1': (dorm1, None, None, (3.1, 9.2)), 'campus-areum': (areum, None, None, (7.3, 7.2)), 'campus-changjo': (changjo, None, None, (7.5, 12)),
        'campus-greenclub': (greenclub, None, None, (5.2, 9.5)), 'campus-library': (library, None, None, (5.5, 8.2)),
        'campus-gate': (gate, None, None, (6, 2.5)), 'campus-pavilion': (pavilion, None, None, (2.5, 2.5)), 'campus-lion': (lion, None, None, (1, 1)),
-       'campus-moongate': (moongate, None, None, (5, 1.25)), 'campus-edu': (edu, None, None, (21, 9))}
+       'campus-moongate': (moongate, None, None, (5, 1.25))}
