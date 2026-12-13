@@ -28,7 +28,7 @@ import { FOAM_BAND, SAND_BAND, SHORE_LINE, WET_BAND, shoreBands, shoreClassAt, s
 import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from './footprints.ts'
 import { formatClock, isSnow, nightLevel, type Conditions, type Tide } from './clock.ts'
 import { FACILITY_SIZE } from './facility.ts'
-import { ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
+import { ROT_FOOT_MAPS, ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
 import { ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
 import { PEN_YARD } from './farmBuildings.ts'
 
@@ -1281,7 +1281,8 @@ function drawStatic(ctx: CanvasRenderingContext2D, g: MapGfx, k: number, tx0: nu
   // 부두 꾸밈은 옆·아래 칸으로 삐져나오므로 한 칸 넓게 본다
   for (let ty = Math.max(0, y0 - 1); ty <= Math.min(map.h - 1, y1 + 1); ty++) {
     for (let tx = Math.max(0, x0 - 1); tx <= Math.min(map.w - 1, x1 + 1); tx++) {
-      if (tileAt(map, tx, ty) === 'pier') drawPierExtras(ctx, g, tx, ty)
+      // 돌려 보는 시점(땅만 그린 장)은 기둥·옆면을 drawPierSkirts가 입체로 그린다
+      if (tileAt(map, tx, ty) === 'pier' && !g.flat) drawPierExtras(ctx, g, tx, ty)
     }
   }
   // 건물 외관(마을회관·텐트): 건물 사각형 왼쪽 아래에 맞춰(위로는 사각형을 넘을 수 있다)
@@ -1814,6 +1815,37 @@ function uprightOf(p: Proj, view: number, r: GroundRect, name: string | null, fa
 
 const tileRect = (tx: number, ty: number, w = 1, h = 1): GroundRect => ({ x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE })
 
+/**
+ * 숲 칸(나무)의 배치: 나무 그림은 칸보다 훨씬 커서(잎 지름 약 22px) 칸마다 세우면 빽빽하다.
+ * 줄 순서로 보며 두 칸 안에 이미 세운 나무가 없을 때만 나무(가끔 건너뜀, ±3px 비켜 세움), 나머지는 덤불 두 가지.
+ * 맵 가장자리처럼 나무 칸이 한 줄뿐인 곳도 같은 규칙이다. 칸 번호(ty * w + tx) → 그림
+ */
+type ForestSpot = { kind: 'tree' | 'bush' | 'bush2'; dx: number; dy: number }
+const forestCache = new WeakMap<MapDef, Map<number, ForestSpot>>()
+function forestOf(map: MapDef): Map<number, ForestSpot> {
+  let out = forestCache.get(map)
+  if (out) return out
+  out = new Map()
+  const isTree = (x: number, y: number) => tileAt(map, x, y) === 'tree'
+  const shown = (x: number, y: number) => out!.get(y * map.w + x)?.kind === 'tree'
+  for (let ty = 0; ty < map.h; ty++) {
+    for (let tx = 0; tx < map.w; tx++) {
+      if (!isTree(tx, ty)) continue
+      const h = hash(tx * 7 + 3, ty * 13 + 5)
+      // 무리 속(이웃 8칸이 모두 나무)인지: 무리 밖 외톨이 나무는 그대로 둔다
+      let crowd = 0
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && isTree(tx + dx, ty + dy)) crowd++
+      // 이미 본 칸 가운데 두 칸 안(체비쇼프 거리)에 나무가 있으면 덤불
+      let near = false
+      for (let dy = -2; dy <= 0 && !near; dy++) for (let dx = -2; dx <= 2 && !near; dx++) if ((dy < 0 || dx < 0) && shown(tx + dx, ty + dy)) near = true
+      const tree = crowd <= 2 || (!near && h % 5 !== 0)
+      out.set(ty * map.w + tx, tree ? { kind: 'tree', dx: (h % 7) - 3, dy: ((h >> 3) % 7) - 3 } : { kind: h % 2 ? 'bush' : 'bush2', dx: 0, dy: 0 })
+    }
+  }
+  forestCache.set(map, out)
+  return out
+}
+
 /** 울타리 칸의 이웃 비트(땅 기준 북 1·동 2·남 4·서 8). 그림 fence-<비트>는 땅 기준 모델이라 카메라 방향은 그림이 맡는다 */
 function fenceMask(map: MapDef, tx: number, ty: number): number {
   const f = (dx: number, dy: number) => tileAt(map, tx + dx, ty + dy) === 'fence'
@@ -2015,6 +2047,56 @@ function drawShipSkirts(ctx: CanvasRenderingContext2D, map: MapDef, p: Proj): vo
     for (let y = 3; y < SKIRT_H - 1; y += 4) quadBand(ctx, a, b, y, y + 1, SHIP_C.plank)
     quadBand(ctx, a, b, 0, 1.5, SHIP_C.lip)
     quadBand(ctx, a, b, SKIRT_H - 1.5, SKIRT_H, SHIP_C.foam)
+  }
+}
+
+/** 부두·선착장 판자 칸: 물 쪽 변 가운데 카메라 쪽을 보는 것에 아래로 판자 옆면, 그 변 끝마다 물속으로 내려가는 기둥 */
+const PIER_D = 6
+const PIER_POST = 11
+const PIER_C = { face: '#8b5a2b', faceD: '#62401f', post: '#4a3020', postL: '#6a4428', foam: 'rgba(232,244,248,0.7)' }
+const isPierKind = (k: TileKind | null): boolean => k === 'pier' || k === 'dock'
+function drawPierSkirts(ctx: CanvasRenderingContext2D, map: MapDef, p: Proj): void {
+  const faces: { a: Vec; b: Vec; key: number }[] = []
+  const posts: { at: Vec; key: number }[] = []
+  const seen = new Set<string>()
+  for (let ty = 0; ty < map.h; ty++) {
+    for (let tx = 0; tx < map.w; tx++) {
+      if (!isPierKind(tileAt(map, tx, ty))) continue
+      const x0 = tx * TILE
+      const y0 = ty * TILE
+      const c0 = turned(p, x0 + TILE / 2, y0 + TILE / 2)
+      for (const sd of SIDES) {
+        const nk = tileAt(map, tx + sd.dx, ty + sd.dy)
+        if (nk === null || isPierKind(nk) || !WATER_GROUND.has(nk)) continue
+        const n = turned(p, x0 + TILE / 2 + sd.dx, y0 + TILE / 2 + sd.dy)
+        if (n.y - c0.y <= 0.01) continue
+        faces.push({ a: project(p, x0 + sd.a[0] * TILE, y0 + sd.a[1] * TILE), b: project(p, x0 + sd.b[0] * TILE, y0 + sd.b[1] * TILE), key: n.y })
+        // 기둥: 보이는 옆면의 두 끝(같은 모서리는 한 번), 판자 밑으로 물속까지
+        for (const e of [sd.a, sd.b]) {
+          const wx = x0 + e[0] * TILE
+          const wy = y0 + e[1] * TILE
+          const id = `${wx},${wy}`
+          if (seen.has(id)) continue
+          seen.add(id)
+          posts.push({ at: project(p, wx, wy), key: turned(p, wx, wy).y })
+        }
+      }
+    }
+  }
+  faces.sort((u, v) => u.key - v.key)
+  for (const { a, b } of faces) {
+    quadBand(ctx, a, b, 0, PIER_D, PIER_C.face)
+    quadBand(ctx, a, b, PIER_D - 1.5, PIER_D, PIER_C.faceD)
+    quadBand(ctx, a, b, PIER_D, PIER_D + 1, PIER_C.foam)
+  }
+  posts.sort((u, v) => u.key - v.key)
+  for (const { at } of posts) {
+    ctx.fillStyle = PIER_C.post
+    ctx.fillRect(Math.round(at.x) - 1, Math.round(at.y), 3, PIER_POST)
+    ctx.fillStyle = PIER_C.postL
+    ctx.fillRect(Math.round(at.x) - 1, Math.round(at.y), 1, PIER_POST)
+    ctx.fillStyle = PIER_C.foam
+    ctx.fillRect(Math.round(at.x) - 2, Math.round(at.y) + PIER_POST - 1, 5, 1)
   }
 }
 
@@ -2286,7 +2368,15 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
       const tall = tallOf(map)[kind]
       // 나무·야자수는 칸마다 다른 쪽을 보게 돌려 세운다(모두 같은 모습으로 줄지어 서지 않게, 발밑은 가운데라 그대로)
       const turn = hash(tx, ty) % 8
-      if (kind === 'tree' && !gfx.stumps.has(`${tx},${ty}`)) push(shaded(uprightOf(p, view, tileRect(tx, ty), 'tree', 'tile-tree', turn)))
+      if (kind === 'tree' && !gfx.stumps.has(`${tx},${ty}`)) {
+        // 빽빽한 숲: 나무 사이를 띄우고(이웃 8칸에 나무가 없을 때만, 조금 비켜 세움) 나머지 나무 칸은 덤불(걷기 막음은 칸 그대로)
+        // 섬·마을처럼 걷기 막음이 나무 발밑(모델)인 맵은 그대로 칸 가운데
+        const f = ROT_FOOT_MAPS.has(map.id) ? undefined : forestOf(map).get(ty * map.w + tx)
+        if (f === undefined || f.kind === 'tree') {
+          const r = tileRect(tx, ty)
+          push(shaded(uprightOf(p, view, f ? { ...r, x: r.x + f.dx, y: r.y + f.dy } : r, 'tree', 'tile-tree', turn)))
+        } else push(shaded(uprightOf(p, view, tileRect(tx, ty), f.kind, 'tile-tree', turn)))
+      }
       else if (kind === 'palm') push(shaded(uprightOf(p, view, tileRect(tx, ty), kind, TALL_SPRITE[kind] ?? null, turn)))
       else if (kind === 'mast') push(uprightOf(p, view, tileRect(tx, ty), kind, TALL_SPRITE[kind] ?? null))
       else if (tall && kind !== 'tree') push(kind === 'reed' ? uprightOf(p, view, tileRect(tx, ty), null, tall) : shaded(uprightOf(p, view, tileRect(tx, ty), null, tall)))
@@ -2314,6 +2404,23 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
       } else if (kind === 'bench') push(uprightOf(p, view, tileRect(tx, ty), 'workbench', 'workbench'))
       else if (kind === 'fence') push(uprightOf(p, view, tileRect(tx, ty), `fence-${fenceMask(map, tx, ty)}`, 'tile-fence'))
     }
+  }
+  // 선착장 나룻배(8방향 모델, 물 타일과 같은 박자로 1px 출렁인다)
+  for (const dock of map.docks) {
+    const u = uprightOf(p, view, tileRect(dock.boat.tx, dock.boat.ty, Math.ceil(SPRITES.boat.w / TILE), 1), 'rowboat', 'boat')
+    if (!u) continue
+    const bob = waterFrame(t)
+    const d = u.draw
+    u.draw = (c) => {
+      c.save()
+      c.translate(0, bob)
+      try {
+        d(c)
+      } finally {
+        c.restore()
+      }
+    }
+    push(u)
   }
   out.push(...shipRails(map, p))
   out.push(...rockBlocks(map, src, p, waterFrame(t), top))
@@ -2546,7 +2653,7 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     if (ground) ctx.drawImage(ground, 0, 0)
     else drawStatic(ctx, gfx, k, 0, 0, s.map.w - 1, s.map.h - 1)
     if (s.farm) drawFarmGround(ctx, s.farm, 0, 0, s.map.w - 1, s.map.h - 1, false)
-    drawPlaces(ctx, s, k, 0, 0, s.map.w - 1, s.map.h - 1)
+    drawPlaces(ctx, s, k, 0, 0, s.map.w - 1, s.map.h - 1, true)
     // 땅에 붙은 것: 얼음 구멍·뚫는 금, 모래 발자국, 폐광의 내려가는 사다리·구멍과 놓인 폭탄
     drawHoles(ctx, s, k, 0, 0, s.map.w - 1, s.map.h - 1)
     updateFootprints(gfx, s)
@@ -2559,6 +2666,7 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
   }
 
   drawShipSkirts(ctx, s.map, p)
+  drawPierSkirts(ctx, s.map, p)
 
   const pose = poseFor(s.phase, s.player, s.swingMs, DIR8[screenDir8(s.player.facing, s.player.heading, deg)])
   const shake = s.phase === 'fighting' ? (Math.floor(t / 90) % 2 === 0 ? -1 : 1) : 0
@@ -2718,7 +2826,7 @@ const rectInView = (r: Rect, tx0: number, ty0: number, tx1: number, ty1: number)
  * 무너진 다리는 칸마다 물(물결 박자 그대로)을 깔고 끊긴 판자를 얹는다. 돌무더기는 캐시의 바닥 위에 바로 얹는다.
  * 같은 그림이 줄지어 보이지 않게 칸마다 좌우를 번갈아 뒤집는다.
  */
-function drawPlaces(ctx: CanvasRenderingContext2D, s: WorldScene, k: number, tx0: number, ty0: number, tx1: number, ty1: number): void {
+function drawPlaces(ctx: CanvasRenderingContext2D, s: WorldScene, k: number, tx0: number, ty0: number, tx1: number, ty1: number, rot = false): void {
   for (const gate of s.map.gates) {
     if (s.opened.has(gate.area) || !rectInView(gate.tiles, tx0, ty0, tx1, ty1)) continue
     const { tiles } = gate
@@ -2733,6 +2841,8 @@ function drawPlaces(ctx: CanvasRenderingContext2D, s: WorldScene, k: number, tx0
     }
   }
   const boatW = Math.ceil(SPRITES.boat.w / TILE)
+  // 돌려 보는 시점은 나룻배를 8방향 모델로 세운다(collectUprights)
+  if (rot) return
   for (const dock of s.map.docks) {
     if (!rectInView({ tx: dock.boat.tx, ty: dock.boat.ty, w: boatW, h: 1 }, tx0, ty0, tx1, ty1)) continue
     // 물 타일과 같은 박자로 1px 출렁인다

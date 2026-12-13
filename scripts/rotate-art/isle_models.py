@@ -390,6 +390,29 @@ def tree():
     return m
 
 
+def bush(seed=0):
+    """덤불(숲 안쪽 나무 사이): 키 약 15(1 m), 잎 덩어리 셋, 나무와 같은 잎 색"""
+    pal = {'g': '#5aa04a', 'G': '#3d7a35', 'q': '#86c46a', 'k': '#2f5a2a', 'T': '#5a3b24'}
+    m = Model(22, 22, 18, pal)
+    rng = np.random.default_rng(11 + seed)
+    blobs = [(11, 11, 6, 7.5), (7 + seed, 13, 5, 5.5), (15, 8 + seed, 6, 5.5)]
+    for x in range(22):
+        for y in range(22):
+            for z in range(18):
+                for (cx, cy, cz, r) in blobs:
+                    d = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 + ((z + 0.5 - cz) * 1.15) ** 2
+                    if d <= r * r:
+                        nz = (z + 0.5 - cz) / r
+                        c = 'q' if nz > 0.5 else ('g' if nz > -0.3 else 'G')
+                        if rng.random() < 0.14:
+                            c = 'G' if c != 'G' else 'k'
+                        m.box(x, x + 1, y, y + 1, z, z + 1, c)
+                        n = np.array([x + 0.5 - cx, y + 0.5 - cy, (z + 0.5 - cz) * 1.15]); n /= np.linalg.norm(n) + 1e-9
+                        m.rnorm[x, y, z] = n
+                        break
+    return m
+
+
 def rock():
     pal = {'s': '#b3b7ba', 'S': '#80868b', 'x': '#d6d9dc', 'k': '#5a6066'}
     m = Model(16, 16, 12, pal)
@@ -430,6 +453,41 @@ def dock():
     for x in (0, 13):
         m.box(x, x + 3, 13, 16, 0, 8, 'D')
     m.box(0, 16, 13, 15, 2, 4, 'W')
+    return m
+
+
+def rowboat():
+    """선착장 나룻배: 길이 38(+x가 뱃머리)·폭 16·뱃전 높이 8. 속이 빈 판자 선체 + 가로 앉을판 둘 + 노 한 쌍, 바닥 z 0은 물에 잠긴 줄"""
+    pal = {'w': '#9a6236', 'W': '#7a4a26', 'T': '#c08a55', 'D': '#5a3a20', 'i': '#6a4428', 'r': '#e8e0cc', 'o': '#b88a52'}
+    L, B, Hh = 40, 18, 9
+    m = Model(L, B, Hh + 2, pal)
+    cy = B / 2
+    for x in range(L):
+        t = (x + 0.5) / L
+        # 뒤는 뭉툭(고물판), 앞은 뾰족
+        half = 7.6 * (min(1.0, (1 - t) / 0.42) ** 0.6 if t > 0.58 else 1.0) * (0.86 if t < 0.06 else 1.0)
+        if half < 0.8:
+            continue
+        for y in range(B):
+            d = abs(y + 0.5 - cy)
+            if d > half:
+                continue
+            rise = 0 if t > 0.12 else 0
+            top = Hh + (1 if t > 0.86 else 0)
+            m.box(x, x + 1, y, y + 1, 0, 2, 'D')                 # 바닥
+            if d > half - 1.2 or x == 0:
+                m.box(x, x + 1, y, y + 1, 2, top, 'w')            # 뱃전 판자
+                m.paint(x, x + 1, y, y + 1, top - 1, top, 'T')    # 뱃전 윗테
+                m.paint(x, x + 1, y, y + 1, 4, 5, 'W')            # 판자 이음
+            else:
+                m.box(x, x + 1, y, y + 1, 2, 3, 'i')              # 안쪽 바닥판
+    for x0 in (12, 24):                                            # 앉을판
+        m.box(x0, x0 + 3, 2, B - 2, 5, 6, 'T')
+        m.paint(x0, x0 + 3, 2, B - 2, 5, 6, 'T')
+    m.box(30, 34, 6, 12, 3, 4, 'r')                               # 접은 그물
+    for y in (4, 13):                                              # 노(뱃전에 걸친 채 안쪽으로)
+        m.box(8, 30, y, y + 1, 6, 7, 'o')
+        m.box(6, 10, y, y + 1, 5, 6, 'D')
     return m
 
 
@@ -585,6 +643,9 @@ ALL = {
     'workbench': (workbench, (32, 36), -24, (2, 1)),
     'tree': (tree, (40, 72), -62, (3, 2)),
     'rock': (rock, (28, 26), -16, (2, 1)),
+    'bush': (bush, None, None, (2, 1)),
+    'rowboat': (rowboat, None, None, (0, 0)),
+    'bush2': ((lambda: bush(1)), None, None, (2, 1)),
     'flowers': (flowers, (28, 24), -14, (0, 0)),
     'dock': (dock, (32, 30), -18, (0, 0)),
     'fence': (fence, (28, 32), -22, (2, 1)),

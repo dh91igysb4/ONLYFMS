@@ -35,6 +35,9 @@ ISLE = {
     'workbench': isle_models.ALL['workbench'],
     'tree': isle_models.ALL['tree'],
     'rock': isle_models.ALL['rock'],
+    'bush': isle_models.ALL['bush'],
+    'bush2': isle_models.ALL['bush2'],
+    'rowboat': isle_models.ALL['rowboat'],
     **{f'deco-{k}': isle_models.ALL[k] for k in ('fence', 'bench', 'lamp', 'crystalLamp', 'memorialLamp', 'mailbox', 'pot', 'flag', 'statue', 'fountain')},
 }
 FARM = {
