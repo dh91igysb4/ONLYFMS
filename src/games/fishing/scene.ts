@@ -5,6 +5,8 @@
 // 마을 후원자 동상 명판의 이름은 캔버스에 쓰지 않고 친구 이름표처럼 HTML 글자로 띄운다(Game.tsx, statuePlateAt).
 // 캔버스 내부 색은 theme 토큰 규칙의 승인된 예외(설계 §5)다.
 import { STATUE_TILE, VAULT_TILES } from './maps/village.ts'
+import { WRECK_HULL } from './maps/wreck.ts'
+import { neighboursOf, viewBounds, type Neighbour } from './neighbours.ts'
 import { LIGHTHOUSE_STAGES, PLINTH_TOP } from './lighthouseArt.ts'
 import { HALL2_GALLERY_RIGHT, HALL2_PEDESTALS, HALL2_THEME_FLOOR, HALL2_WINGS } from './maps/hall2.ts'
 import type { FacilityId } from './facility.ts'
@@ -901,10 +903,14 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     if (g.map.id === 'mine') {
       drawRockWall(ctx, g, tx, ty, 'mine')
       const decor = mineWallDecor(g.map, tx, ty)
-      if (decor) drawSprite(ctx, decor, x, y, 1)
+      if (decor && !g.flat) drawSprite(ctx, decor, x, y, 1)
     } else drawRockWall(ctx, g, tx, ty, 'cave')
   }
-  else if (kind === 'cave-mouth') drawSprite(ctx, 'tile-cave-mouth', x, y, 1)
+  else if (kind === 'cave-mouth') {
+    // 돌려 보는 시점: 입구 칸도 절벽 블록(입구 그림은 블록 앞면에)
+    if (g.flat) drawRockWall(ctx, g, tx, ty, g.map.snowy ? 'snow' : 'cliff')
+    else drawSprite(ctx, 'tile-cave-mouth', x, y, 1)
+  }
   else if (kind === 'falls') drawSprite(ctx, `falls-${(k + tx) % 2}`, x, y, 1)
   else if (ground === 'water') {
     // 칸마다 위상을 어긋나게 해서 물결이 한꺼번에 깜빡이지 않게. 다리 밑은 강물, 바위 밑은 둘레의 물
@@ -948,7 +954,7 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     if (bands) drawShorePixels(ctx, g, tx, ty, k, bands)
   }
   // 바로 위가 바위 벽이면 벽이 바닥에 드리운 그림자
-  if (kind !== 'cliff' && kind !== 'cave-wall' && kind !== 'cave-mouth' && kind !== 'falls' && isRockWall(tileAt(g.map, tx, ty - 1))) drawSprite(ctx, 'rock-shadow', x, y, 1)
+  if (!g.flat && kind !== 'cliff' && kind !== 'cave-wall' && kind !== 'cave-mouth' && kind !== 'falls' && isRockWall(tileAt(g.map, tx, ty - 1))) drawSprite(ctx, 'rock-shadow', x, y, 1)
 
   const tall = TALL_SPRITE[kind]
   // 돛대는 갑판 위에 선다
@@ -985,9 +991,9 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   else if (kind === 'deck') {
     drawSprite(ctx, hash(tx, ty) % 3 === 0 ? 'deck-plank-b' : 'deck-plank', x, y, 1)
     const up = tileAt(g.map, tx, ty - 1)
-    if (up === 'water' || up === 'deep') drawSprite(ctx, 'deck-rail', x, y, 1)
+    if (!g.flat && (up === 'water' || up === 'deep')) drawSprite(ctx, 'deck-rail', x, y, 1)
   }
-  else if (kind === 'hull') drawSprite(ctx, hullSide(g.map, tx, ty) ? 'tile-hull-v' : 'tile-hull', x, y, 1)
+  else if (kind === 'hull' && !g.flat) drawSprite(ctx, hullSide(g.map, tx, ty) ? 'tile-hull-v' : 'tile-hull', x, y, 1)
 }
 
 const isRockWall = (k: TileKind | null): boolean => k === 'cliff' || k === 'cave-wall'
@@ -1010,6 +1016,15 @@ function drawRockWall(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: 
   }
   const sx = ((tx % 8) + 8) % 8
   const edge = ROCK_EDGE[theme]
+  // 땅만 그린 장(돌려 보는 시점): 벽은 drawWorldRot이 블록으로 세우므로 여기서는 윗면 무늬와 바깥 테두리만
+  if (g.flat) {
+    drawSprite(ctx, `rocktop-${theme}-${sx}-${((ty % 2) + 2) % 2}`, x, y, 1)
+    if (!wall(0, -1)) rect(ctx, x, y, TILE, 1, edge.dark)
+    if (!wall(0, 1)) rect(ctx, x, y + TILE - 1, TILE, 1, edge.dark)
+    if (!wall(-1, 0)) rect(ctx, x, y, 1, TILE, edge.dark)
+    if (!wall(1, 0)) rect(ctx, x + TILE - 1, y, 1, TILE, edge.dark)
+    return
+  }
   const openBelow = !wall(0, 1)
   const face = cliffy || openBelow || !wall(0, 2)
   if (face) {
@@ -1245,6 +1260,7 @@ function drawStatic(ctx: CanvasRenderingContext2D, g: MapGfx, k: number, tx0: nu
   const x1 = Math.min(map.w - 1, tx1)
   const y1 = Math.min(map.h - 1, ty1)
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) drawTile(ctx, g, tx, ty, k)
+  if (g.flat) drawShipDeck(ctx, map, k)
   // 부두 꾸밈은 옆·아래 칸으로 삐져나오므로 한 칸 넓게 본다
   for (let ty = Math.max(0, y0 - 1); ty <= Math.min(map.h - 1, y1 + 1); ty++) {
     for (let tx = Math.max(0, x0 - 1); tx <= Math.min(map.w - 1, x1 + 1); tx++) {
@@ -1303,6 +1319,32 @@ export function releaseSceneCache(): void {
   flatCache = null
   if (fogCache) fogCache.canvas.width = fogCache.canvas.height = 0
   fogCache = null
+  pruneNeighbourCaches([])
+}
+
+/** 이웃 맵(돌려 보는 시점에서 맵 끝 너머) 땅 캐시: 지금 맵 캐시와 따로 맵마다 하나(물결 두 장) */
+const nbCaches = new Map<string, Cache>()
+function neighbourCache(map: MapDef): Cache {
+  let c = nbCaches.get(map.id)
+  if (!c || c.gfx.map !== map) {
+    disposeCache(c ?? null)
+    const gfx: MapGfx = { map, ground: computeGround(map, 'high'), tide: 'high', field: shoreField(map, 'high'), stumps: stumpSet(map), flat: true }
+    const first = renderFrame(gfx, 0)
+    c = { gfx, frames: first ? [first] : null }
+    nbCaches.set(map.id, c)
+  } else if (c.frames && c.frames.length < 2) {
+    const second = renderFrame(c.gfx, 1)
+    if (second) c.frames.push(second)
+  }
+  return c
+}
+/** 지금 이웃이 아닌 맵의 캐시를 놓아 준다 */
+function pruneNeighbourCaches(keep: readonly string[]): void {
+  for (const [id, c] of nbCaches) {
+    if (keep.includes(id)) continue
+    disposeCache(c)
+    nbCaches.delete(id)
+  }
 }
 
 /**
@@ -1761,8 +1803,379 @@ function fenceMask(map: MapDef, tx: number, ty: number): number {
   return (f(0, -1) ? 1 : 0) | (f(1, 0) ? 2 : 0) | (f(0, 1) ? 4 : 0) | (f(-1, 0) ? 8 : 0)
 }
 
+// ── 돌려 보는 시점의 난파선 ─────────────────────────────────────
+// 배 칸(갑판·옆판·돛대 + 갑판 안 구멍)의 바깥 테두리를 매끈하게 다듬은 배 윤곽으로 그린다(그림만, 걷기는 칸 그대로):
+// 땅 장은 윤곽 안을 갑판 판자로 덮고(구멍은 물), 카메라 쪽 뱃전은 윤곽에서 아래로 SKIRT_H 판자 벽(물 위로 솟은 선체),
+// 옆판 칸에 걸친 윤곽에는 갑판 위로 RAIL_H 난간을 세운다(사람과 앞뒤를 맞추는 짧은 조각들). 옆판이 빠진 틈은 난간이 없다
+const SKIRT_H = 14
+const RAIL_H = 8
+const SHIP_C = { wood: '#5a3b24', plank: '#6a4628', lip: '#b48a58', foam: 'rgba(232,244,248,0.75)', rail: '#7a5233', cap: '#d1ab74', post: '#4a3020' }
+const isShipTile = (k: TileKind | null): boolean => k === 'deck' || k === 'hull' || k === 'mast'
+type ShipEdge = { a: Vec; b: Vec; n: Vec; rail: boolean }
+type Ship = { outline: Vec[]; holes: Set<string>; edges: ShipEdge[] }
+const shipCache = new WeakMap<MapDef, Ship | null>()
+
+export function shipOf(map: MapDef): Ship | null {
+  if (shipCache.has(map)) return shipCache.get(map) ?? null
+  let ship: Ship | null = null
+  const key = (x: number, y: number) => `${x},${y}`
+  const inShip = new Set<string>()
+  for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) if (isShipTile(tileAt(map, tx, ty))) inShip.add(key(tx, ty))
+  if (inShip.size) {
+    // 구멍: 맵 가장자리 바다에서 닿지 않는 바다 칸
+    const sea = new Set<string>()
+    const q: [number, number][] = []
+    for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) {
+      if ((tx === 0 || ty === 0 || tx === map.w - 1 || ty === map.h - 1) && !inShip.has(key(tx, ty))) { sea.add(key(tx, ty)); q.push([tx, ty]) }
+    }
+    while (q.length) {
+      const [x, y] = q.pop()!
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy
+        if (nx < 0 || ny < 0 || nx >= map.w || ny >= map.h) continue
+        const k = key(nx, ny)
+        if (sea.has(k) || inShip.has(k)) continue
+        sea.add(k)
+        q.push([nx, ny])
+      }
+    }
+    const holes = new Set<string>()
+    const region = new Set(inShip)
+    for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) {
+      const k = key(tx, ty)
+      if (!inShip.has(k) && !sea.has(k)) { holes.add(k); region.add(k) }
+    }
+    // 바깥 테두리(시계 방향, 안쪽이 오른쪽): 칸 변을 이어 가장 긴 고리
+    const next = new Map<string, [number, number]>()
+    for (const k of region) {
+      const [x, y] = k.split(',').map(Number)
+      if (!region.has(key(x, y - 1))) next.set(key(x, y), [x + 1, y])
+      if (!region.has(key(x + 1, y))) next.set(key(x + 1, y), [x + 1, y + 1])
+      if (!region.has(key(x, y + 1))) next.set(key(x + 1, y + 1), [x, y + 1])
+      if (!region.has(key(x - 1, y))) next.set(key(x, y + 1), [x, y])
+    }
+    let loop: [number, number][] = []
+    const seen = new Set<string>()
+    for (const start of next.keys()) {
+      if (seen.has(start)) continue
+      const pts: [number, number][] = []
+      let cur = start
+      while (!seen.has(cur) && next.has(cur)) {
+        seen.add(cur)
+        const [x, y] = cur.split(',').map(Number)
+        pts.push([x, y])
+        const [nx, ny] = next.get(cur)!
+        cur = key(nx, ny)
+      }
+      if (pts.length > loop.length) loop = pts
+    }
+    // 윤곽 점(시계 방향, 2px 남짓 간격): 선체 모양이 있는 맵(난파선)은 그 곡선, 아니면 칸 테두리
+    const dense: Vec[] = []
+    if (map.id === 'wreck') {
+      const { x0, y0, tilt, rows } = WRECK_HULL
+      const hwAt = (y: number) => {
+        for (let i = 0; i + 1 < rows.length; i++) {
+          const [ya, ha] = rows[i]
+          const [yb, hb] = rows[i + 1]
+          if (y <= yb) return ha + ((hb - ha) * (y - ya)) / (yb - ya)
+        }
+        return rows[rows.length - 1][1]
+      }
+      const ys: number[] = []
+      for (let y: number = rows[0][0]; y <= rows[rows.length - 1][0] + 1e-9; y += 0.125) ys.push(y)
+      // 옆판 띠 바깥쪽 4분의 1 선(가운데에서 hw − 0.25칸)
+      const side = (y: number, sg: number) => ({ x: (x0 + (y - y0) * tilt + sg * Math.max(0, hwAt(y) - 0.25)) * TILE, y: y * TILE })
+      for (const y of ys) dense.push(side(y, 1))
+      for (const y of [...ys].reverse()) dense.push(side(y, -1))
+    } else {
+      for (let i = 0; i < loop.length; i++) {
+        const [ux, uy] = loop[i]
+        const [vx, vy] = loop[(i + 1) % loop.length]
+        for (let j = 0; j < TILE / 2; j++) dense.push({ x: (ux + ((vx - ux) * j * 2) / TILE) * TILE, y: (uy + ((vy - uy) * j * 2) / TILE) * TILE })
+      }
+    }
+    // 고리를 따라 가우스로 흐리게 해 칸 계단을 고르고(칸 테두리일 때만 깎인 만큼 바깥으로 3px 민다)
+    const N = dense.length
+    const SIG = map.id === 'wreck' ? 2 : 6
+    const W = SIG * 3
+    const wt: number[] = []
+    for (let d = -W; d <= W; d++) wt.push(Math.exp(-(d * d) / (2 * SIG * SIG)))
+    const wsum = wt.reduce((u, v) => u + v, 0)
+    let pts: Vec[] = []
+    for (let i = 0; i < N; i++) {
+      let x = 0
+      let y = 0
+      for (let d = -W; d <= W; d++) {
+        const q = dense[(i + d + N) % N]
+        x += q.x * wt[d + W]
+        y += q.y * wt[d + W]
+      }
+      pts.push({ x: x / wsum, y: y / wsum })
+    }
+    pts = pts.filter((_, i) => i % 2 === 0)
+    const push = map.id === 'wreck' ? 0 : 3
+    pts = pts.map((q, i) => {
+      const u = pts[(i - 1 + pts.length) % pts.length]
+      const v = pts[(i + 1) % pts.length]
+      const len = Math.hypot(v.x - u.x, v.y - u.y) || 1
+      return { x: q.x + ((v.y - u.y) / len) * push, y: q.y - ((v.x - u.x) / len) * push }
+    })
+    // 난간이 없는 틈: 갑판·돛대 칸이 배 밖(바다·선착장)과 맞닿은 변의 가운데
+    const gaps: Vec[] = []
+    for (const k of inShip) {
+      const [x, y] = k.split(',').map(Number)
+      if (tileAt(map, x, y) === 'hull') continue
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!region.has(key(x + dx, y + dy))) gaps.push({ x: (x + 0.5 + dx / 2) * TILE, y: (y + 0.5 + dy / 2) * TILE })
+      }
+    }
+    // 조각: 길이 8 이하로 자른 변. 바깥 법선은 진행 방향 왼쪽(시계 방향 고리라 안쪽이 오른쪽)
+    const edges: ShipEdge[] = []
+    for (let i = 0; i < pts.length; i++) {
+      const u = pts[i], v = pts[(i + 1) % pts.length]
+      const len = Math.hypot(v.x - u.x, v.y - u.y)
+      if (len < 1e-6) continue
+      const n = { x: (v.y - u.y) / len, y: -(v.x - u.x) / len }
+      const parts = Math.max(1, Math.ceil(len / 8))
+      for (let j = 0; j < parts; j++) {
+        const a = { x: u.x + ((v.x - u.x) * j) / parts, y: u.y + ((v.y - u.y) * j) / parts }
+        const b = { x: u.x + ((v.x - u.x) * (j + 1)) / parts, y: u.y + ((v.y - u.y) * (j + 1)) / parts }
+        const mx = (a.x + b.x) / 2
+        const my = (a.y + b.y) / 2
+        edges.push({ a, b, n, rail: !gaps.some((g) => Math.hypot(g.x - mx, g.y - my) < 10) })
+      }
+    }
+    ship = { outline: pts, holes, edges }
+  }
+  shipCache.set(map, ship)
+  return ship
+}
+
+/** 땅 장: 배 칸 자리를 바다로 깐 뒤 윤곽 안을 갑판 판자로 덮는다(구멍 칸은 바다) */
+function drawShipDeck(ctx: CanvasRenderingContext2D, map: MapDef, k: number): void {
+  const ship = shipOf(map)
+  if (!ship) return
+  // 배 칸 밑은 그 줄 바다(맵 왼쪽 끝 칸)와 같은 물
+  const sea = (tx: number, ty: number) => `${waterSpriteAt(map, isShipTile(tileAt(map, tx, ty)) ? 0 : tx, ty)}-${(k + tx + ty * 3) % 2}`
+  // 배 칸과 그 둘레 바다 칸(칸 모양에 맞춘 물가 거품을 지운다)을 맨바다로 다시 깐다
+  const near = (tx: number, ty: number) => {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (isShipTile(tileAt(map, tx + dx, ty + dy))) return true
+    return false
+  }
+  for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) {
+    const kind = tileAt(map, tx, ty)
+    if (isShipTile(kind) || ((kind === 'water' || kind === 'deep') && !ship.holes.has(`${tx},${ty}`) && near(tx, ty))) drawSprite(ctx, sea(tx, ty), tx * TILE, ty * TILE, 1)
+  }
+  ctx.save()
+  ctx.beginPath()
+  ship.outline.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)))
+  ctx.closePath()
+  ctx.clip()
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  for (const q of ship.outline) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y) }
+  for (let ty = Math.floor(y0 / TILE); ty <= Math.floor(y1 / TILE); ty++) for (let tx = Math.floor(x0 / TILE); tx <= Math.floor(x1 / TILE); tx++) {
+    if (ship.holes.has(`${tx},${ty}`)) continue
+    drawSprite(ctx, hash(tx, ty) % 3 === 0 ? 'deck-plank-b' : 'deck-plank', tx * TILE, ty * TILE, 1)
+  }
+  ctx.restore()
+}
+
+/** 카메라 쪽을 보는 뱃전 판자 벽(땅 위, 사람보다 먼저) */
+function drawShipSkirts(ctx: CanvasRenderingContext2D, map: MapDef, p: Proj): void {
+  const ship = shipOf(map)
+  if (!ship) return
+  const vis: { a: Vec; b: Vec; key: number }[] = []
+  for (const e of ship.edges) {
+    const mx = (e.a.x + e.b.x) / 2
+    const my = (e.a.y + e.b.y) / 2
+    const m = turned(p, mx, my)
+    if (turned(p, mx + e.n.x, my + e.n.y).y <= m.y + 0.05) continue
+    vis.push({ a: project(p, e.a.x, e.a.y), b: project(p, e.b.x, e.b.y), key: m.y })
+  }
+  vis.sort((u, v) => u.key - v.key)
+  for (const { a, b } of vis) {
+    quadBand(ctx, a, b, 0, SKIRT_H, SHIP_C.wood)
+    for (let y = 3; y < SKIRT_H - 1; y += 4) quadBand(ctx, a, b, y, y + 1, SHIP_C.plank)
+    quadBand(ctx, a, b, 0, 1.5, SHIP_C.lip)
+    quadBand(ctx, a, b, SKIRT_H - 1.5, SKIRT_H, SHIP_C.foam)
+  }
+}
+
+/** 화면 선분 a-b를 세로로 y0~y1만큼 내린 띠(음수면 위로) */
+function quadBand(ctx: CanvasRenderingContext2D, a: Vec, b: Vec, y0: number, y1: number, c: string): void {
+  ctx.beginPath()
+  ctx.moveTo(a.x, a.y + y0); ctx.lineTo(b.x, b.y + y0); ctx.lineTo(b.x + 0.01, b.y + y1); ctx.lineTo(a.x + 0.01, a.y + y1)
+  ctx.closePath()
+  ctx.fillStyle = c
+  ctx.fill()
+}
+
+/** 난간 조각들(사람과 앞뒤를 맞춰 세운다) */
+function shipRails(map: MapDef, p: Proj): Upright[] {
+  const ship = shipOf(map)
+  if (!ship) return []
+  const out: Upright[] = []
+  for (const e of ship.edges) {
+    if (!e.rail) continue
+    const a = project(p, e.a.x, e.a.y)
+    const b = project(p, e.b.x, e.b.y)
+    const mx = (e.a.x + e.b.x) / 2
+    const my = (e.a.y + e.b.y) / 2
+    const rect = { x: Math.min(e.a.x, e.b.x), y: Math.min(e.a.y, e.b.y), w: Math.max(1, Math.abs(e.b.x - e.a.x)), h: Math.max(1, Math.abs(e.b.y - e.a.y)) }
+    const bx = Math.floor(Math.min(a.x, b.x)) - 1
+    const by = Math.floor(Math.min(a.y, b.y)) - RAIL_H - 1
+    out.push({ rect, key: turned(p, mx, my).y, box: { x: bx, y: by, w: Math.ceil(Math.abs(b.x - a.x)) + 3, h: Math.ceil(Math.abs(b.y - a.y)) + RAIL_H + 3 }, draw: (c) => {
+      quadBand(c, a, b, -RAIL_H, 0, SHIP_C.rail)
+      quadBand(c, a, b, -RAIL_H / 2, -RAIL_H / 2 + 1, SHIP_C.plank)
+      quadBand(c, a, b, -RAIL_H - 1, -RAIL_H + 0.5, SHIP_C.cap)
+      c.fillStyle = SHIP_C.post
+      c.fillRect(Math.round(a.x) - 0.5, a.y - RAIL_H - 1, 1.5, RAIL_H + 1)
+    } })
+  }
+  return out
+}
+
+// ── 돌려 보는 시점의 절벽·동굴 벽 ───────────────────────────────
+// 절벽·동굴 벽·폭포·동굴 입구 칸은 BLOCK_H 높이의 블록으로 세운다(그림만, 걷기는 칸 그대로).
+// 칸마다 하나의 서 있는 것: 카메라 쪽을 보는 바깥 변에 앞면(바위 앞면 그림을 변 따라 비스듬히 늘여 붙임)을 세우고
+// 땅 장의 그 칸(윗면 무늬)을 BLOCK_H만큼 올려 덮는다. 높이가 모두 같아 칸 앞뒤 순서만으로 서로 맞게 가린다
+const BLOCK_H = 24
+const isBlockKind = (k: TileKind | null): boolean => k === 'cliff' || k === 'cave-wall' || k === 'falls' || k === 'cave-mouth'
+/** 블록 앞면 그림(위·아래 두 조각, 한 조각 16줄) */
+function blockFace(map: MapDef, kind: TileKind, tx: number, ty: number, k: number): [string, string] {
+  if (kind === 'falls') return [`falls-${(k + tx) % 2}`, `falls-${(k + tx + 1) % 2}`]
+  const theme: RockTheme = kind === 'cave-wall' ? (map.id === 'mine' ? 'mine' : 'cave') : map.snowy ? 'snow' : 'cliff'
+  const sx = (((tx + ty) % 8) + 8) % 8
+  return [`rock-${theme}-${sx}-0`, `rock-${theme}-${sx}-1`]
+}
+const SIDES: readonly { dx: number; dy: number; a: [number, number]; b: [number, number] }[] = [
+  { dx: 0, dy: 1, a: [0, 1], b: [1, 1] },
+  { dx: 0, dy: -1, a: [1, 0], b: [0, 0] },
+  { dx: 1, dy: 0, a: [1, 1], b: [1, 0] },
+  { dx: -1, dy: 0, a: [0, 0], b: [0, 1] },
+]
+function rockBlocks(map: MapDef, src: Cache, p: Proj, k: number): Upright[] {
+  const out: Upright[] = []
+  const frame = src.frames ? (src.frames[k] ?? src.frames[0]) : null
+  const m = groundMatrix(p)
+  for (let ty = 0; ty < map.h; ty++) {
+    for (let tx = 0; tx < map.w; tx++) {
+      const kind = tileAt(map, tx, ty)
+      if (!kind || !isBlockKind(kind)) continue
+      const x0 = tx * TILE
+      const y0 = ty * TILE
+      const cs = [project(p, x0, y0), project(p, x0 + TILE, y0), project(p, x0, y0 + TILE), project(p, x0 + TILE, y0 + TILE)]
+      const minX = Math.floor(Math.min(...cs.map((c) => c.x)))
+      const maxX = Math.ceil(Math.max(...cs.map((c) => c.x)))
+      const minY = Math.floor(Math.min(...cs.map((c) => c.y))) - BLOCK_H
+      const maxY = Math.ceil(Math.max(...cs.map((c) => c.y)))
+      const c0 = turned(p, x0 + TILE / 2, y0 + TILE / 2)
+      // 앞면: 바깥(블록이 아닌 칸, 맵 밖은 블록으로 친다) 쪽 변 가운데 카메라 쪽을 보는 것
+      const faces: { a: Vec; b: Vec; shade: number; south: boolean }[] = []
+      for (const sd of SIDES) {
+        const nb = tileAt(map, tx + sd.dx, ty + sd.dy)
+        if (nb === null || isBlockKind(nb)) continue
+        const n = turned(p, x0 + TILE / 2 + sd.dx, y0 + TILE / 2 + sd.dy)
+        if (n.y - c0.y <= 0.01) continue
+        faces.push({ a: project(p, x0 + sd.a[0] * TILE, y0 + sd.a[1] * TILE), b: project(p, x0 + sd.b[0] * TILE, y0 + sd.b[1] * TILE), shade: n.x - c0.x, south: sd.dy === 1 })
+      }
+      const [top, bottom] = blockFace(map, kind, tx, ty, k)
+      const decor = map.id === 'mine' && kind === 'cave-wall' ? mineWallDecor(map, tx, ty) : null
+      const mouth = kind === 'cave-mouth'
+      // 이웃 블록 쪽으로 한 픽셀 더 그려 칸 사이 틈을 막는다
+      const sw = TILE + (isBlockKind(tileAt(map, tx + 1, ty)) ? 1 : 0)
+      const sh = TILE + (isBlockKind(tileAt(map, tx, ty + 1)) ? 1 : 0)
+      out.push({ rect: tileRect(tx, ty), key: c0.y, box: { x: minX, y: minY, w: maxX - minX, h: maxY - minY }, draw: (c) => {
+        for (const f of faces) {
+          c.save()
+          try {
+            c.beginPath()
+            c.moveTo(f.a.x, f.a.y)
+            c.lineTo(f.b.x, f.b.y)
+            c.lineTo(f.b.x, f.b.y - BLOCK_H)
+            c.lineTo(f.a.x, f.a.y - BLOCK_H)
+            c.closePath()
+            c.clip()
+            // 변 따라 u(0..16), 위에서 아래로 v(0..BLOCK_H): 위 조각은 아래 8줄만 보이게 올려 붙인다
+            c.transform((f.b.x - f.a.x) / TILE, (f.b.y - f.a.y) / TILE, 0, 1, f.a.x, f.a.y - BLOCK_H)
+            if (mouth) {
+              drawSprite(c, 'tile-cave-mouth', 0, BLOCK_H - TILE, 1)
+              drawSprite(c, top, 0, BLOCK_H - 2 * TILE, 1)
+            } else {
+              drawSprite(c, top, 0, BLOCK_H - 2 * TILE, 1)
+              drawSprite(c, bottom, 0, BLOCK_H - TILE, 1)
+              if (decor && f.south) drawSprite(c, decor, 0, BLOCK_H - TILE, 1)
+            }
+            // 카메라 기준 왼쪽 위 빛: 오른쪽을 보는 면은 어둡게, 왼쪽을 보는 면은 조금 밝게
+            const sh2 = Math.max(-1, Math.min(1, f.shade))
+            c.fillStyle = sh2 > 0 ? `rgba(0,0,0,${(0.28 * sh2).toFixed(3)})` : `rgba(255,255,255,${(-0.08 * sh2).toFixed(3)})`
+            c.fillRect(0, 0, TILE, BLOCK_H)
+          } finally {
+            c.restore()
+          }
+          // 아래 끝 그늘 선
+          c.strokeStyle = 'rgba(0,0,0,0.35)'
+          c.lineWidth = 1
+          c.beginPath()
+          c.moveTo(f.a.x, f.a.y - 0.5)
+          c.lineTo(f.b.x, f.b.y - 0.5)
+          c.stroke()
+        }
+        // 윗면: 땅 장의 그 칸을 BLOCK_H 올려 깐다
+        c.save()
+        try {
+          c.translate(0, -BLOCK_H)
+          c.transform(...m)
+          if (frame) c.drawImage(frame, x0, y0, sw, sh, x0, y0, sw, sh)
+          else {
+            c.beginPath()
+            c.rect(x0, y0, sw, sh)
+            c.clip()
+            drawStatic(c, src.gfx, k, tx, ty, tx, ty)
+          }
+        } finally {
+          c.restore()
+        }
+      } })
+    }
+  }
+  return out
+}
+
+/**
+ * 벽에 붙은 고정물(폐광 사다리·엘리베이터, 동굴 갱도 입구): 고정물 앞 칸과 벽 칸 사이 변의 가운데에 옛 그림을 세운다.
+ * 그 변이 카메라 반대쪽을 보면 블록 뒤라 그리지 않는다
+ */
+function wallFixtures(s: WorldScene, p: Proj): Upright[] {
+  const out: Upright[] = []
+  for (const f of s.map.fixtures) {
+    const k = f.act.kind
+    if (k !== 'ladder' && k !== 'mineLift' && k !== 'mineDoor') continue
+    if (f.act.kind === 'ladder' && f.act.dir === 'down') continue
+    const { tx, ty, facing } = f.front
+    const { dx, dy } = FIXTURE_STEP[facing]
+    const name = k === 'mineDoor' ? (s.mineOpen ? 'mine-door-open' : 'mine-door-broken') : k === 'mineLift' ? 'mine-lift' : 'mine-ladder-up'
+    const sp = SPRITES[name]
+    if (!sp) continue
+    // 갱도 입구는 2칸 폭(앞 칸이 왼쪽 칸)
+    const span = k === 'mineDoor' ? 2 : 1
+    const fx0 = (tx + 0.5 + dx * 0.5) * TILE + ((span - 1) * TILE) / 2
+    const fy0 = (ty + 0.5 + dy * 0.5) * TILE
+    const front = turned(p, (tx + 0.5) * TILE, (ty + 0.5) * TILE)
+    const back = turned(p, (tx + dx + 0.5) * TILE, (ty + dy + 0.5) * TILE)
+    if (front.y <= back.y) continue
+    const c = project(p, fx0, fy0)
+    const x = Math.round(c.x - sp.w / 2)
+    const y = Math.round(c.y) - Math.min(sp.h, BLOCK_H + 8)
+    const r = tileRect(tx + dx, ty + dy, span, 1)
+    out.push({ rect: r, key: turned(p, fx0, fy0).y, box: { x, y, w: sp.w, h: sp.h }, draw: (cx) => drawSprite(cx, name, x, y, 1) })
+  }
+  return out
+}
+
 /** 맵·농장에서 세워 그릴 것을 모은다 */
-function collectUprights(s: WorldScene, gfx: MapGfx, p: Proj, view: number, t: number): Upright[] {
+function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: number): Upright[] {
+  const gfx = src.gfx
   const out: Upright[] = []
   const push = (u: Upright | null) => {
     if (u) out.push(u)
@@ -1774,15 +2187,36 @@ function collectUprights(s: WorldScene, gfx: MapGfx, p: Proj, view: number, t: n
       if (kind === null) continue
       const tall = TALL_SPRITE[kind]
       if (kind === 'tree' && !gfx.stumps.has(`${tx},${ty}`)) push(uprightOf(p, view, tileRect(tx, ty), 'tree', 'tile-tree'))
+      else if (kind === 'palm' || kind === 'mast') push(uprightOf(p, view, tileRect(tx, ty), kind, TALL_SPRITE[kind] ?? null))
       else if (tall && kind !== 'tree') push(uprightOf(p, view, tileRect(tx, ty), null, tall))
       else if (kind === 'rock') {
+        const node = nodeAt(map, tx, ty)
+        // 폐광의 나온 사다리·구멍 칸은 땅에 그렸다
+        if (map.id === 'mine' && isMineExitTile(map, tx, ty)) continue
+        // 자원 바위(폐광 바위·광석): 옛 그림을 세우고 깎였으면 금을 덧그린다
+        if (node) {
+          const name = ROCK_SPRITE[node.kind as ObjKind] ?? 'node-stone'
+          const u = uprightOf(p, view, tileRect(tx, ty), null, name)
+          const max = OBJ_HP[node.kind as ObjKind]
+          if (u && node.hp !== undefined && max !== undefined && node.hp < max) {
+            const d = u.draw
+            u.draw = (c) => {
+              d(c)
+              drawSprite(c, 'node-crack', u.box.x, u.box.y + u.box.h - TILE, 1)
+            }
+          }
+          push(u)
+        }
         // 물 위 바위는 옛 그림, 땅 위 바위는 8방향 그림
-        if (groundAt(gfx, tx, ty) === 'water') push(uprightOf(p, view, tileRect(tx, ty), null, 'rock'))
+        else if (groundAt(gfx, tx, ty) === 'water') push(uprightOf(p, view, tileRect(tx, ty), null, 'rock'))
         else push(uprightOf(p, view, tileRect(tx, ty), 'rock', 'tile-rock'))
       } else if (kind === 'bench') push(uprightOf(p, view, tileRect(tx, ty), 'workbench', 'workbench'))
       else if (kind === 'fence') push(uprightOf(p, view, tileRect(tx, ty), `fence-${fenceMask(map, tx, ty)}`, 'tile-fence'))
     }
   }
+  out.push(...shipRails(map, p))
+  out.push(...rockBlocks(map, src, p, waterFrame(t)))
+  out.push(...wallFixtures(s, p))
   // 순간이동기·마을 등대·동상: 아직 8방향 그림이 없어 옛 그림을 자리 아래 끝에 세운다
   const tp = map.teleporter
   if (tp) {
@@ -1885,19 +2319,41 @@ const PEN_H = 64
 const PEN_FRONT = 30
 const PEN_FENCE = 3
 
+/** 이웃 맵을 그릴 투영: 같은 돌림·같은 화면 자리에서 이웃 맵 좌표 (x, y)가 이 맵의 (x + ox, y + oy)에 오게 */
+function shiftProj(p: Proj, n: Neighbour): Proj {
+  return { ...p, px: p.px - n.ox, py: p.py - n.oy }
+}
+
 /** 돌려 보는 맵 그리기: 땅(땅만 그린 캐시)을 돌려 깔고, 서 있는 것·사람을 돌린 깊이 순으로 세워 그린다 */
 function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number, w: number, h: number): void {
   const t = s.tMs
   const k = waterFrame(t)
   const view = viewOf(deg)
-  const p = rotProj(s.player.pos, deg, w, h, { w: s.map.w * TILE, h: s.map.h * TILE })
+  const p = rotProj(s.player.pos, deg, w, h, viewBounds(s.map))
+  const nbs = neighboursOf(s.map)
+  pruneNeighbourCaches(nbs.map((n) => n.map.id))
   ctx.imageSmoothingEnabled = false
   const dyn = s.dyn ?? STATIC_DYNAMIC
   const { gfx, frames } = mapCache(s.map, dyn.tide, true)
   // 맵 밖: 테두리가 숲(마을)이면 짙은 나뭇잎 색, 아니면 바다
+  // 동굴·폐광(실내)은 바위 윗면 색
   ctx.fillStyle =
-    (tileAt(s.map, 0, 0) === 'tree' ? spriteColor('tile-tree', 2, 8) : spriteColor('water-0', 0, 0)) ?? '#3b7fb8'
+    (s.map.indoor ? spriteColor(`rocktop-${s.map.id === 'mine' ? 'mine' : 'cave'}-0-0`, 2, 2) : tileAt(s.map, 0, 0) === 'tree' ? spriteColor('tile-tree', 2, 8) : spriteColor('water-0', 0, 0)) ?? '#3b7fb8'
   ctx.fillRect(0, 0, w, h)
+
+  // 이웃 맵(출구 너머로 실제로 이어진 맵)의 땅: 같은 돌림으로 이웃 자리만큼 옮겨 깐다
+  for (const n of nbs) {
+    const pn = shiftProj(p, n)
+    const c = neighbourCache(n.map)
+    ctx.save()
+    try {
+      ctx.transform(...groundMatrix(pn))
+      if (c.frames) ctx.drawImage(c.frames[k] ?? c.frames[0], 0, 0)
+      else drawStatic(ctx, c.gfx, k, 0, 0, n.map.w - 1, n.map.h - 1)
+    } finally {
+      ctx.restore()
+    }
+  }
 
   // 땅: 맵 캐시를 돌리고 세로로 눌러 깐다(정수 배율 캔버스라 돌린 픽셀이 화면 해상도로 보인다)
   ctx.save()
@@ -1907,9 +2363,18 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     else drawStatic(ctx, gfx, k, 0, 0, s.map.w - 1, s.map.h - 1)
     if (s.farm) drawFarmGround(ctx, s.farm, 0, 0, s.map.w - 1, s.map.h - 1, false)
     drawPlaces(ctx, s, k, 0, 0, s.map.w - 1, s.map.h - 1)
+    // 땅에 붙은 것: 얼음 구멍·뚫는 금, 모래 발자국, 폐광의 내려가는 사다리·구멍과 놓인 폭탄
+    drawHoles(ctx, s, k, 0, 0, s.map.w - 1, s.map.h - 1)
+    updateFootprints(gfx, s)
+    drawFootprints(ctx, t)
+    const e = s.map.mineExit
+    if (e) drawSprite(ctx, e.hole ? 'mine-hole' : 'mine-ladder-down', e.tx * TILE, e.ty * TILE, 1)
+    if (s.bombAt) drawSprite(ctx, 'bomb', s.bombAt.tx * TILE, s.bombAt.ty * TILE, 1)
   } finally {
     ctx.restore()
   }
+
+  drawShipSkirts(ctx, s.map, p)
 
   const pose = poseFor(s.phase, s.player, s.swingMs, DIR8[screenDir8(s.player.facing, s.player.heading, deg)])
   const shake = s.phase === 'fighting' ? (Math.floor(t / 90) % 2 === 0 ? -1 : 1) : 0
@@ -1922,7 +2387,18 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
   const b = bw ? { x: Math.round(bw.x), y: Math.round(bw.y) } : null
   if (b && rodHeld) drawBobber(ctx, s, b, tip)
 
-  const statics = collectUprights(s, gfx, p, view, t)
+  const statics = collectUprights(s, { gfx, frames }, p, view, t)
+  // 이웃 맵의 나무·바위 등: 이웃 자리 기준으로 모은 뒤 사람 판정에 쓰는 땅 사각형만 이 맵 좌표로 옮긴다
+  for (const n of nbs) {
+    const pn = shiftProj(p, n)
+    const c = neighbourCache(n.map)
+    const nbScene: WorldScene = { ...s, map: n.map, farm: undefined, facilities: undefined, vault: undefined, teleporterOn: false }
+    for (const u of collectUprights(nbScene, c, pn, view, t)) {
+      if (u.box.x > w || u.box.x + u.box.w < 0 || u.box.y > h || u.box.y + u.box.h < 0) continue
+      const mv = (r: GroundRect): GroundRect => ({ ...r, x: r.x + n.ox, y: r.y + n.oy })
+      statics.push({ ...u, rect: mv(u.rect), foot: u.foot ? mv(u.foot) : undefined })
+    }
+  }
   statics.sort((a, c) => a.key - c.key)
   const actors: Actor[] = []
   const personBox = (x: number, y: number): Box2 => ({ x, y, w: PLAYER_W, h: PLAYER_H })
@@ -2002,6 +2478,12 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     const u = statics[i]
     if (u.box.x < w && u.box.x + u.box.w > 0 && u.box.y < h && u.box.y + u.box.h > 0) u.draw(ctx)
     drawActors(after[i])
+  }
+  // 폭탄 터지는 연출: 칸 가운데에 화면 그대로(돌리지 않는다)
+  if (s.blast) {
+    const bc = project(p, (s.blast.tx + 0.5) * TILE, (s.blast.ty + 0.5) * TILE)
+    const half = (5 * TILE) / 2
+    drawSprite(ctx, blastSprite(s.blast.t), Math.round(bc.x - half), Math.round(bc.y - half), 1)
   }
   // 내 캐릭터를 가린 것(뒤에 선 큰 건물 등)이 있으면 가린 자리에만 캐릭터 실루엣을 옅게 비춘다
   const mineAt = after.findIndex((l) => l.some((a) => a.mine))

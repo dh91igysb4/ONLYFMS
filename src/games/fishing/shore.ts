@@ -5,7 +5,7 @@ import { ALL_AREAS_OPEN, STATIC_DYNAMIC, isWalkable, propAt, tileAt, TILE, type 
 import { computeGround, type Ground } from './ground.ts'
 import { SPRITES } from './sprites.ts'
 import type { Tide } from './clock.ts'
-import { ROT_MAPS, rotFootRect } from './rotView.ts'
+import { ROT_FOOT_MAPS, rotFootRect } from './rotView.ts'
 
 /** 그리는 물가선 */
 export const SHORE_LINE = 0.5
@@ -103,7 +103,7 @@ type Box = { x0: number; y0: number; x1: number; y1: number }
  * 그림은 자리 사각형 가운데에 모델 가운데를 맞춰 세우므로(scene.ts uprightOf) 막음도 모델 발밑 사각형(rotFootRect)을 같은 자리에 둔다
  */
 function rotFoot(map: MapDef, name: string, x: number, y: number, w: number, h: number, turned = false): Box | null {
-  if (!ROT_MAPS.has(map.id)) return null
+  if (!ROT_FOOT_MAPS.has(map.id)) return null
   const r = rotFootRect(name, { x, y, w, h }, turned)
   return r ? { x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h } : null
 }
@@ -339,9 +339,9 @@ export function footprintAt(f: ShoreField, tx: number, ty: number): Rect | null 
 /** 돌려 보는 맵의 물체 칸: 모델 발밑을 이 칸으로 자른 사각형(칸 안 px). 8방향 그림이 아니면 undefined, 칸에 안 걸치면 null */
 function rotTileFoot(f: ShoreField, tx: number, ty: number, kind: TileKind): Rect | null | undefined {
   const map = f.map
-  if (!ROT_MAPS.has(map.id)) return undefined
+  if (!ROT_FOOT_MAPS.has(map.id)) return undefined
   let foot: Box | null = null
-  if (kind === 'tree') foot = rotFoot(map, 'tree', tx * TILE, ty * TILE, TILE, TILE)
+  if (kind === 'tree' || kind === 'palm' || kind === 'mast') foot = rotFoot(map, kind, tx * TILE, ty * TILE, TILE, TILE)
   else if (kind === 'bench') foot = rotFoot(map, 'workbench', tx * TILE, ty * TILE, TILE, TILE)
   // 물 위 바위는 옛 그림(scene.ts collectUprights)
   else if (kind === 'rock' && f.ground[ty * map.w + tx] !== 'water') foot = rotFoot(map, 'rock', tx * TILE, ty * TILE, TILE, TILE)

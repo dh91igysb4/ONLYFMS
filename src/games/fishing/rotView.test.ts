@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ROT_K, groundMatrix, inFront, makeProj, project, rotateInput, rotProj, screenDir8, screenFacing, unproject, viewOf } from './rotView.ts'
+import { ROT_FOOT_MAPS, ROT_K, ROT_MAPS, groundMatrix, inFront, makeProj, project, rotateInput, rotProj, screenDir8, screenFacing, unproject, viewOf } from './rotView.ts'
 import { ROT_ART } from './rotArt.ts'
 
 const near = (a: number, b: number) => expect(a).toBeCloseTo(b, 6)
@@ -122,7 +122,7 @@ describe('사람 8방향(screenDir8)', () => {
 })
 
 describe('rotProj 맵 끝 당기기', () => {
-  const map = { w: 768, h: 576 }
+  const map = [{ x: 0, y: 0, w: 768, h: 576 }]
   it('맵 가운데에서는 캐릭터가 기준점이다', () => {
     const p = rotProj({ x: 384, y: 288 }, 0, 320, 240, map)
     expect([p.px, p.py]).toEqual([384, 288])
@@ -145,5 +145,30 @@ describe('rotProj 맵 끝 당기기', () => {
       expect(Math.min(...xs.map((q) => q.y))).toBeLessThanOrEqual(0.5)
       expect(Math.max(...xs.map((q) => q.y))).toBeGreaterThanOrEqual(239.5)
     }
+  })
+})
+
+describe('rotProj 반 픽셀 맞춤', () => {
+  it('대각선에서도 땅 변환의 옮김이 정수다(땅과 세운 그림이 같이 움직인다)', () => {
+    for (const deg of [45, 135, 225, 315]) {
+      for (const x of [100, 101.3, 250.7]) {
+        const p = rotProj({ x, y: 200 }, deg, 320, 240, [{ x: 0, y: 0, w: 768, h: 576 }])
+        const [, , , , e, f] = groundMatrix(p)
+        expect(Math.abs(e - Math.round(e))).toBeLessThan(1e-9)
+        expect(Math.abs(f - Math.round(f))).toBeLessThan(1e-9)
+        expect(Math.abs(p.cx - 160)).toBeLessThanOrEqual(0.5)
+      }
+    }
+  })
+})
+
+describe('돌려 보는 맵', () => {
+  it('실외·동굴·폐광은 모두 돌리고 마을회관·집 안은 아직 아니다', () => {
+    for (const id of ['isle', 'farm', 'village', 'island', 'wreck', 'river', 'forest', 'lake', 'summit', 'tideflat', 'swamp', 'cave', 'mine']) expect(ROT_MAPS.has(id)).toBe(true)
+    for (const id of ['hall', 'hall2', 'home']) expect(ROT_MAPS.has(id)).toBe(false)
+  })
+  it('모델 발밑으로 막는 맵은 돌려 보는 맵 가운데 처음 다섯뿐이다(나머지는 칸 그대로 막는다)', () => {
+    expect([...ROT_FOOT_MAPS].sort()).toEqual(['farm', 'island', 'isle', 'village', 'wreck'])
+    for (const id of ROT_FOOT_MAPS) expect(ROT_MAPS.has(id)).toBe(true)
   })
 })

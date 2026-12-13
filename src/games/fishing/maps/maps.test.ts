@@ -266,7 +266,7 @@ describe('마을', () => {
   })
 
   it('북쪽 출구는 강, 서쪽 끝 출구는 갯벌로 간다', () => {
-    expect(village.exits.map((e) => [exitSide(e), e.target])).toEqual([['n', 'river'], ['w', 'tideflat'], ['at', 'hall']])
+    expect(village.exits.map((e) => [exitSide(e), e.target])).toEqual([['n', 'river'], ['w', 'tideflat'], ['at', 'hall'], ['at', 'hall']])
   })
 
   it('선착장 하나(→ 섬): 잠긴 상태에서 걸어서 front에 닿고 그 자리·방향이 dock, front는 부두 끝이 아니다', () => {
