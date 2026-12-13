@@ -27,6 +27,8 @@ import { manifest as duelRacerManifest } from './duel-racer/manifest.ts'
 import { logic as duelRacerLogic } from './duel-racer/logic.ts'
 import { manifest as aimRangeManifest } from './aim-range/manifest.ts'
 import { logic as aimRangeLogic } from './aim-range/logic.ts'
+import { manifest as treeChopManifest } from './tree-chop/manifest.ts'
+import { logic as treeChopLogic } from './tree-chop/logic.ts'
 import { manifest as femTrapManifest } from './fem-trap/manifest.ts'
 import { logic as femTrapLogic } from './fem-trap/logic.ts'
 
@@ -40,6 +42,7 @@ export const games: GameModule[] = [
   { manifest: careerQuizManifest, logic: careerQuizLogic },
   { manifest: missing11Manifest, logic: missing11Logic },
   { manifest: aimRangeManifest, logic: aimRangeLogic },
+  { manifest: treeChopManifest, logic: treeChopLogic },
 ]
 
 export function getGame(id: string): GameModule | undefined {

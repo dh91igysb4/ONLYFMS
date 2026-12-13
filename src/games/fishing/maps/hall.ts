@@ -23,7 +23,7 @@ const FIXTURES: Fixture[] = [
   at(18, 2, 'up', { kind: 'fame', slot: { group: 'record', key: 'total_earned' } }),
   at(19, 2, 'up', { kind: 'fame', slot: { group: 'record', key: 'dex' } }),
   at(20, 2, 'up', { kind: 'fame', slot: { group: 'record', key: 'challenges' } }),
-  ...Array.from({ length: 13 }, (_, i) => at(22 + i, 2, 'up', { kind: 'fame', slot: { group: 'site', index: i } })),
+  ...Array.from({ length: 14 }, (_, i) => at(21 + i, 2, 'up', { kind: 'fame', slot: { group: 'site', index: i } })),
   // 7번 방 노트북 두 대 → 게임 목록
   at(16, 11, 'down', { kind: 'laptop' }),
   at(18, 14, 'down', { kind: 'laptop' }),

@@ -65,18 +65,21 @@ export const newChopSim = (): ChopSim => ({ t: 0, e: E_MAX, cuts: 0, misses: 0, 
 /** 기력 0..1(화면 막대) */
 export const energyOf = (s: ChopSim): number => Math.max(0, s.e) / E_MAX
 
-/** 시각 t까지 기력을 줄인다. 시간이 다 됐거나 기력이 바닥나면 끝 */
-export function advance(s: ChopSim, t: number): ChopSim {
+/**
+ * 시각 t까지 기력을 줄인다. 시간(dur)이 다 됐거나 기력이 바닥나면 끝.
+ * dur: 판 최대 길이. 밸리는 CHOP_GAME.durationMs, 미니게임 「나무 베기」(tree-chop)는 무한 모드라 안전 상한을 넘긴다.
+ */
+export function advance(s: ChopSim, t: number, dur: number = CHOP_GAME.durationMs): ChopSim {
   if (s.over) return s
-  const to = Math.min(t, CHOP_GAME.durationMs)
+  const to = Math.min(t, dur)
   if (to <= s.t) return s
   const e = s.e - (DRAIN_LIN * (to - s.t) + (to * to - s.t * s.t))
-  return { ...s, t: to, e, over: e <= 0 || to >= CHOP_GAME.durationMs }
+  return { ...s, t: to, e, over: e <= 0 || to >= dur }
 }
 
 /** 시각 t에 side를 누른다. 끝났거나 멈칫 중이거나 앞 입력과 너무 가까우면 무시 */
-export function press(s0: ChopSim, seed: number, t: number, side: Side): ChopSim {
-  const s = advance(s0, t)
+export function press(s0: ChopSim, seed: number, t: number, side: Side, dur: number = CHOP_GAME.durationMs): ChopSim {
+  const s = advance(s0, t, dur)
   if (s.over || t < s.t || t < s.stunUntil || t - s.last < CHOP_GAME.minGapMs) return s
   if (side !== branchAt(seed, s.cuts)) return { ...s, last: t, cuts: s.cuts + 1, e: Math.min(E_MAX, s.e + E_GAIN) }
   return { ...s, last: t, misses: s.misses + 1, stunUntil: t + CHOP_GAME.stunMs }
