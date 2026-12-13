@@ -21,7 +21,7 @@ PAL = {
     'x': '#5c9a78', 'X': '#4f8a6a', 'y': '#74ad8c',                   # 초록 방수 지붕
     'B': '#1f4f86', 'b': '#173a66', 'C': '#4a82c2', 'U': '#6e5346', 'u': '#5d463b',   # 연구센터 파란 유리·갈색 덱
     'c': '#e9dfb0', 'a': '#cfc391', 'z': '#4a4f57', 'Z': '#3b4047', 'A': '#7a3f3a', 'Y': '#693430',   # 누런 벽·짙은 기와·붉은 갈색 지붕
-    'I': '#a5523d', 'L': '#8c4433', '1': '#a9d6a0', '2': '#93c48c', '3': '#2f8f62',                 # 붉은 벽돌·연초록 둥근 지붕·그물
+    'I': '#a5523d', 'L': '#8c4433', '1': '#a9d6a0', '2': '#93c48c', '3': '#3fae7c',                 # 붉은 벽돌·연초록 둥근 지붕·그물
     '4': '#6fb8a6', '5': '#a6dccb', '6': '#3f8372', '7': '#e7b3ad', '8': '#c9a27a', '9': '#b08a66',   # 초록빛 유리·분홍 난간벽·황토 벽돌
     '!': '#c27f6c', '@': '#a96b5b', '#': '#3f6b52', '$': '#4f7d62',   # 우정1관 연분홍 벽돌·줄눈, 짙은 초록 경사 처마
     '%': '#6b4a33', '&': '#5a3a2c', '*': '#4c3025', '+': '#c9ced2', '=': '#6fb48a', '?': '#bdb8ae', '^': '#a29d93', '(': '#b5473a', ')': '#9a3a30',
@@ -158,14 +158,14 @@ def main_hall():
     for a in range(4, GX1, 6):
         m.paint(a, a + 1, GY0, GY1 + 1, GH + 1, GH + 2, 'j')
     # 서쪽 끝 세모 벽돌 벽 둘(정면을 보는 판, 서쪽 끝이 가장 높고 오른쪽으로 내려감, 위쪽에 둥근 구멍). 뒤 것이 더 높다
-    for (fy, fx0, fx1, peak, hx, hz) in ((40, 0, 34, 34, 10, 14), (10, 4, 44, 46, 12, 20)):
+    for (fy, fx0, fx1, peak, hx, hz) in ((36, 0, 34, 40, 11, 24), (6, 4, 44, 50, 13, 30)):
         for x in range(fx0, fx1):
-            top = WT + 6 + int((peak - 6) * (fx1 - x) / float(fx1 - fx0))
+            top = WT + 20 + int((peak - 20) * (fx1 - x) / float(fx1 - fx0))
             for z in range(WT, top):
-                if math.hypot(x + 0.5 - (fx0 + hx), z + 0.5 - (WT + hz)) < 5:
+                if math.hypot(x + 0.5 - (fx0 + hx), z + 0.5 - (WT + hz)) < 6:
                     continue
                 c = 'Q' if z % 3 == 0 else ('r' if (x + (z // 3 % 2) * 4) % 8 == 0 else 'R')
-                m.box(x, x + 1, fy, fy + 4, z, z + 1, c)
+                m.box(x, x + 1, fy, fy + 8, z, z + 1, c)
     # 지붕 태양광(기둥 위에 앞으로 기운 큰 판 하나)·실외기
     for y in range(24, 52):
         z = WT + 5 + (52 - y) // 2
@@ -297,20 +297,20 @@ def main_hall():
                 if z >= TTOP: c = 'm' if z < TTOP + 5 else 'l'   # 위 끝 콘크리트 띠
                 m.box(x, x + 1, y, y + 1, z, z + 1, c, n=nv)
     # 흰 핀: 탑 둘레 앞쪽 반원에 7개. 납작한 띠(폭 4, 두께 2)가 땅에서 벽을 따라 오르다 위에서 바깥으로 휘어 탑보다 높이 솟는다
-    for k in range(7):
-        ang = math.radians(0 + k * 30)                    # 0° = +x(오른쪽), 90° = 앞
+    for k in range(5):
+        ang = math.radians(20 + k * 35)                    # 0° = +x(오른쪽), 90° = 앞
         ux, uy = math.cos(ang), math.sin(ang)
         vx, vy = -uy, ux
-        top = FIN - (k % 2) * 10
+        top = TTOP + 14 - (k % 2) * 6
         for z in range(0, top):
-            t = z / FIN
-            out = TR + 1.5 + (0 if t < 0.55 else 11 * ((t - 0.55) / 0.45) ** 2)
-            for d in np.arange(0, 2.5, 0.5):
-                for w in np.arange(-2.0, 2.01, 0.5):
+            t = z / top
+            out = TR + 1.0 + (0 if t < 0.8 else 4 * ((t - 0.8) / 0.2) ** 2)
+            for d in np.arange(0, 1.5, 0.5):
+                for w in np.arange(-1.0, 1.01, 0.5):
                     px = TCX + ux * (out + d) + vx * w
                     py = TCY + uy * (out + d) + vy * w
                     c = 'H' if d < 1.5 else 'm'
-                    if abs(w) > 1.6: c = 'l'
+                    if abs(w) > 0.8: c = 'l'
                     m.put(int(px), int(py), z, c, n=np.array([ux, uy, 0.0]))
     # 탑 1층 유리문(앞)
     for x in range(int(TCX) - 7, int(TCX) + 7):
@@ -767,15 +767,41 @@ def study():
     return m
 
 
-# 식당: 7칸 × 9칸, 누런 벽 2층 + 짙은 기와 우진각 지붕, 북쪽은 실외기 놓인 초록 평지붕
+# 식당: 7칸 × 9칸. 드론 영상 34초(남쪽 위에서): 2층 몸통은 회색 콘크리트 틀 + 창 아래 갈색 벽돌 칸, 그 위 가운데를 짙은 기와 우진각 지붕이 덮고
+# 남쪽(본관 쪽)은 난간 두른 초록 평지붕 마당, 북쪽은 실외기·환기통이 놓인 초록 평지붕. 1층 남쪽 가운데 유리 출입구(위치는 사진 해상도상 추정)
 def dining():
     m = Model(112 + 8, 144 + 8, 110, PAL); o = 4
-    _walls(m, o, o + 112, o + 36, o + 144, G + F, 'c', 'a', step=14, ww=8)
-    _hip(m, o, o + 112, o + 36, o + 144, G + F, 26, 'z', 'Z')
-    _walls(m, o, o + 112, o, o + 36, G + F - 6, 'c', 'a', faces='new')
-    _flat(m, o, o + 112, o, o + 36, G + F - 6)
-    for a in range(o + 10, o + 100, 11):
-        _ac(m, a, o + 8, G + F - 6)
+    H2 = G + F
+    m.box(o, o + 112, o, o + 144, 0, H2, 'm'); m.paint(o, o + 112, o, o + 144, 0, 3, 'W')
+    m.paint(o, o + 112, o, o + 144, G - 1, G, 'M'); m.paint(o, o + 112, o, o + 144, H2 - 2, H2, 'l')
+    for z in (3, G):
+        for a in range(o + 4, o + 104, 14):
+            for (yy, P) in ((o + 143, lambda a0, a1, z0, z1, c: m.paint(a0, a1, o + 143, o + 144, z0, z1, c)),
+                            (o, lambda a0, a1, z0, z1, c: m.paint(a0, a1, o, o + 1, z0, z1, c))):
+                P(a, a + 10, z + 1, z + 8, 'R'); P(a, a + 10, z + 8, z + 19, 'F'); P(a + 1, a + 9, z + 9, z + 18, 'g'); P(a + 5, a + 6, z + 9, z + 18, 'F')
+        for a in range(o + 4, o + 136, 14):
+            for xx in (o, o + 111):
+                m.paint(xx, xx + 1, a, a + 10, z + 1, z + 8, 'R'); m.paint(xx, xx + 1, a, a + 10, z + 8, z + 19, 'F'); m.paint(xx, xx + 1, a + 1, a + 9, z + 9, z + 18, 'g')
+    m.paint(o + 46, o + 66, o + 143, o + 144, 0, G - 6, 'F'); m.paint(o + 47, o + 65, o + 143, o + 144, 0, G - 7, 'n')   # 출입구
+    m.box(o + 42, o + 70, o + 144, o + 149, G - 6, G - 3, 'l')
+    _hip(m, o + 6, o + 106, o + 30, o + 118, H2, 22, 'z', 'Z', over=3, slope=0.5)
+    _flat(m, o, o + 112, o + 118, o + 144, H2, rim=None)
+    _flat(m, o, o + 112, o, o + 30, H2, rim=None)
+    for x in range(o, o + 112):                           # 남쪽 마당 난간
+        for (y, on) in ((o + 143, True), (o, True)):
+            m.put(x, y, H2 + 6, 'H')
+            if x % 4 == 0:
+                for z in range(H2 + 1, H2 + 6): m.put(x, y, z, 'H')
+    for y in list(range(o + 118, o + 144)) + list(range(o, o + 30)):
+        for x in (o, o + 111):
+            m.put(x, y, H2 + 6, 'H')
+            if y % 4 == 0:
+                for z in range(H2 + 1, H2 + 6): m.put(x, y, z, 'H')
+    for a in range(o + 10, o + 60, 11):
+        _ac(m, a, o + 8, H2)
+    for a in (o + 70, o + 80):                            # 흰 환기 상자·굴뚝
+        m.box(a, a + 8, o + 6, o + 16, H2 + 1, H2 + 12, 'l')
+    m.box(o + 96, o + 99, o + 10, o + 13, H2 + 1, H2 + 30, 'M')
     return m
 
 
@@ -841,14 +867,15 @@ def dorm1():
         P(a, a + 5, zb - 1, zb, 'h')
     E = lambda a0, a1, z0, z1, c: m.paint(bx + 49, bx + 50, a0, a1, z0, z1, c)
     Wf = lambda a0, a1, z0, z1, c: m.paint(bx, bx + 1, a0, a1, z0, z1, c)
-    bays = [o + 4 + 23 * k for k in range(7)]            # 동쪽 벽돌 기둥 자리(6칸)
+    bays = [o + 4 + 15 * k for k in range(9)]            # 동쪽: 북쪽부터 아치 창 8칸, 창 사이마다 벽돌 기둥(사진), 남쪽 끝 약 1.3칸은 창 없는 벽
     for z in [3] + list(range(G, T4 - 12, F)):
         zb = z + 5
-        for k in range(6):
-            a = bays[k] + 5
-            arch(E, a, zb); arch(E, a + 8, zb)
+        for k in range(8):
+            a = bays[k] + 3
+            for dd in (0, 4):
+                arch(E, a + dd, zb)
             if bays[k] > o + 80:
-                arch(Wf, a, zb); arch(Wf, a + 8, zb)
+                arch(Wf, a, zb); arch(Wf, a + 4, zb)
     for yb in bays:                                       # 동쪽 벽돌 기둥(2 튀어나옴)
         m.box(bx + 50, bx + 52, yb - 1, yb + 2, 0, T4, '!'); bricks(bx + 50, bx + 52, yb - 1, yb + 2, 0, T4)
     # 남쪽 끝: 둥근 벽돌 기둥 둘 + 유리 현관(차양)
@@ -862,9 +889,9 @@ def dorm1():
                     for z in range(T4 + 2):
                         c = 'h' if (z % F) in (G % F - 2, G % F - 1) and z >= G - 2 else ('@' if z % 3 == 0 else '!')
                         m.put(x, y, z, c, n=nv if r > 4.5 else None)
-    m.paint(bx + 12, bx + 38, L - 1, L, 0, G - 6, 'F'); m.paint(bx + 13, bx + 37, L - 1, L, 0, G - 7, 'n')
-    for a in range(bx + 13, bx + 37, 6):
-        m.paint(a, a + 1, L - 1, L, 0, G - 7, 'F')
+    m.paint(bx + 9, bx + 41, L - 1, L, 0, G - 2, 'F'); m.paint(bx + 10, bx + 40, L - 1, L, 0, G - 3, 'n'); m.paint(bx + 10, bx + 40, L - 1, L, G - 10, G - 3, 'G')
+    for a in range(bx + 10, bx + 40, 6):
+        m.paint(a, a + 1, L - 1, L, 0, G - 3, 'F')
     m.box(bx + 10, bx + 40, L, L + 5, G - 6, G - 3, 'l'); m.paint(bx + 10, bx + 40, L, L + 5, G - 6, G - 5, 'M')
     # 경사 처마(맨사드)를 두른 초록 평지붕
     for x in range(bx - 2, bx + 52):
@@ -939,18 +966,19 @@ def areum():
             m.paint(a, a + 3, FY - 1, FY, 3, T3, 'm')
     # 가운데 오른쪽 초록 격자 유리 계단실(앞으로 3 나옴)
     gx0, gx1 = o + 66, o + 84
-    m.box(gx0, gx1, FY, FY + 3, 0, T3 + 2, 'm')
-    for z in range(4, T3 - 2):
+    m.paint(gx0, gx1, FY - 1, FY, 0, T3, 'm'); m.carve(gx0 + 2, gx1 - 2, FY - 4, FY, 3, T3 - 2)
+    for z in range(3, T3 - 2):
         for x in range(gx0 + 2, gx1 - 2):
             c = 'N' if (x - gx0) % 5 == 2 or z % 8 == 0 else ('4' if z < T3 * 0.6 else '5')
-            m.put(x, FY + 2, z, c)
-    m.paint(gx0 + 4, gx1 - 4, FY + 2, FY + 3, 0, 20, 'F'); m.paint(gx0 + 5, gx1 - 5, FY + 2, FY + 3, 0, 19, 'n')
+            m.put(x, FY - 5, z, c)
+    m.paint(gx0 + 4, gx1 - 4, FY - 5, FY - 4, 3, 20, 'F'); m.paint(gx0 + 5, gx1 - 5, FY - 5, FY - 4, 3, 19, 'n')
+    m.box(gx0 - 2, gx1 + 2, FY, FY + 6, G - 6, G - 3, 'l')
     # 지붕: 앞을 덮는 큰 우진각 + 뒤쪽 낮은 지붕 둘
-    _hip(m, o + 70, o + 123, o + 1, o + 34, T3, 12, 'A', 'Y', over=2)
-    _hip(m, o + 40, o + 123, o + 31, o + 58, T3, 15, 'A', 'Y', over=2)
-    _hip(m, o, o + 123, o + 55, FY, T3, 20, 'A', 'Y', over=3)
+    _hip(m, o + 70, o + 123, o + 1, o + 34, T3, 9, 'A', 'Y', over=2, slope=0.4)
+    _hip(m, o + 40, o + 123, o + 31, o + 58, T3, 11, 'A', 'Y', over=2, slope=0.4)
+    _hip(m, o, o + 123, o + 55, FY, T3, 14, 'A', 'Y', over=3, slope=0.4)
     for (x, y) in ((o + 14, o + 70), (o + 56, o + 66), (o + 92, o + 64), (o + 100, o + 14), (o + 52, o + 40)):   # 하늘색 환기구
-        m.box(x, x + 4, y, y + 4, T3 + 8, T3 + 13, 'J')
+        m.box(x, x + 4, y, y + 4, T3 + 5, T3 + 10, 'J')
     m.box(o + 72, o + 86, o + 22, o + 34, T3, T3 + 10, 'l')    # 뒤 날개 위 실외기 자리
     for k in range(2):
         _ac(m, o + 73, o + 22 + k * 6, T3 + 10)
@@ -1045,6 +1073,7 @@ def greenclub():
             h = int(d * 0.5)
             back = y < (cy0 + cy1) / 2
             m.box(x, x + 1, y, y + 1, CH, CH + h + 1, 'Z' if x % 4 == 0 else 'z', n=np.array([0, -0.45 if back else 0.45, 0.9]))
+    m.box(68, 84, cy1, cy1 + 4, 0, 20, 'H'); m.paint(71, 81, cy1 + 3, cy1 + 4, 0, 16, 'l'); m.paint(75, 77, cy1 + 3, cy1 + 4, 0, 16, 'm')   # 흰 현관
     # 붉은 우진각 지붕 건물
     rx0, rx1, ry0, ry1, RH = 86, 140, 176, 226, 26
     m.carve(rx0 - 3, rx1 + 3, ry0 - 3, ry1 + 3, 0, 60)
@@ -1074,7 +1103,7 @@ def library():
     m.box(o + 34, o + 56, o + 131, o + 136, G - 6, G - 3, 'M')   # 현관 차양
     m.paint(o + 38, o + 52, o + 130, o + 131, 3, G - 7, 'F'); m.paint(o + 39, o + 51, o + 130, o + 131, 3, G - 8, 'n'); m.paint(o + 45, o + 46, o + 130, o + 131, 3, G - 8, 'F')
     _flat(m, o, o + 88, o, o + 131, T3, rim='l')
-    m.box(o, o + 44, o + 96, o + 131, T3, T3 + 12, 'm'); _flat(m, o, o + 44, o + 96, o + 131, T3 + 12, rim='l')
+    m.box(o, o + 44, o + 96, o + 131, T3, T3 + 12, 'l'); _flat(m, o, o + 44, o + 96, o + 131, T3 + 12, rim='l')
     for k in range(4):
         _ac(m, o + 14 + (k % 2) * 9, o + 30 + (k // 2) * 8, T3); _ac(m, o + 40 + (k % 2) * 9, o + 44 + (k // 2) * 8, T3); _ac(m, o + 62, o + 70 + k * 7, T3)
     for x in range(o + 60, o + 76):                       # 흰 관측 돔
@@ -1093,34 +1122,41 @@ def library():
 def gate():
     m = Model(96, 20, 40, PAL)
 
-    def slab(x0, x1, za, zb, y0=6, y1=11):
+    def slab(x0, x1, za, zb, y0=4, y1=13):
         for x in range(x0, x1):
             t = (x - x0 + 0.5) / (x1 - x0)
             zt = int(za + (zb - za) * t)
             m.box(x, x + 1, y0, y1, 0, zt, '?')
             m.paint(x, x + 1, y0, y1, zt - 1, zt, '^'); m.paint(x, x + 1, y0, y1, 0, 2, '^')
         m.paint(x0, x0 + 1, y0, y1, 0, 60, '^'); m.paint(x1 - 1, x1, y0, y1, 0, 60, '^')
-    slab(4, 13, 30, 22); slab(15, 21, 15, 10, 7, 10)
-    slab(83, 92, 22, 30); slab(75, 81, 10, 15, 7, 10)
+    slab(4, 13, 30, 22); slab(15, 21, 15, 10, 6, 11)
+    slab(83, 92, 22, 30); slab(75, 81, 10, 15, 6, 11)
     return m
 
 
-# 정자: 버스 주차장 옆(드론 영상 57초·안내도). 네모난 갈색 우진각(모임) 지붕, 기둥 사이는 사방이 트였고 낮은 나무 마루와 난간만 있다
+# 정자: 버스 주차장 옆(나무위키 「정자 및 주변」 사진·드론 영상 57초). 육각 평면, 갈색 육모 지붕(꼭대기 뾰족), 기둥 사이는 트였고 낮은 마루와 난간만 있다
 def pavilion():
-    m = Model(40, 40, 36, PAL)
-    m.box(7, 33, 7, 33, 0, 3, 'o'); m.paint(7, 33, 7, 33, 2, 3, 'O')
-    posts = [(8, 8), (19, 8), (30, 8), (8, 19), (30, 19), (8, 30), (19, 30), (30, 30)]
-    for (x, y) in posts:
+    m = Model(40, 40, 40, PAL)
+    hexd = lambda dx, dy: max(abs(dx) * 0.866 + abs(dy) * 0.5, abs(dy))
+    for x in range(40):
+        for y in range(40):
+            dx, dy = x + 0.5 - 20, y + 0.5 - 20
+            r = hexd(dx, dy)
+            if r < 13:
+                m.box(x, x + 1, y, y + 1, 0, 3, 'o')
+            if 11.5 <= r < 12.5 and not (dy > 9 and abs(dx) < 4):
+                m.put(x, y, 8, '%')
+                if (x + y) % 3 == 0: m.box(x, x + 1, y, y + 1, 3, 8, '%')
+            if r < 18:
+                h = int((18 - r) * 0.7)
+                m.box(x, x + 1, y, y + 1, 19, 20 + h, 'u' if int(r) % 4 == 0 else 'U')
+            if r < 12.5:
+                m.put(x, y, 18, '%')
+    for k in range(6):
+        ang = math.radians(k * 60 + 30)
+        x, y = int(round(19 + 11.5 * math.cos(ang))), int(round(19 + 11.5 * math.sin(ang)))
         m.box(x, x + 2, y, y + 2, 3, 19, '%')
-    for a in range(8, 32):                                # 난간(앞쪽 가운데는 드나드는 틈)
-        for (x, y) in ((a, 8), (a, 31), (8, a), (31, a)):
-            if y == 31 and 16 <= x < 24:
-                continue
-            m.put(x, y, 8, '%')
-            if a % 3 == 0: m.box(x, x + 1, y, y + 1, 3, 8, '%')
-    m.box(7, 33, 7, 33, 18, 19, '%')
-    _hip(m, 8, 32, 8, 32, 19, 10, 'U', 'u', over=5, slope=0.6)
-    m.box(19, 21, 19, 21, 29, 32, 'k')
+    m.box(19, 21, 19, 21, 32, 35, 'k')
     return m
 
 
