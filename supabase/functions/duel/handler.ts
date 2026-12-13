@@ -41,6 +41,8 @@ export type DuelView = {
   rating_change?: { before: number; after: number }
   /** 끝난 판돈 대국에서 내 장부 기준 실제 금액: 맡긴 양·받은 지급·받은 환불 (계정 삭제 같은 경우에도 맞게) */
   stake_settled?: { staked: number; payout: number; refund: number }
+  /** 참가자가 아닌 관전자의 화면(조작 불가, viewer = null) */
+  spectator?: true
 }
 
 type Status = 'waiting' | 'active' | 'finished' | 'void'
@@ -376,6 +378,10 @@ async function buildView(tx: Tx, m: MatchRow, me: Me, logic: Logic | undefined, 
     winner: m.winner === 0 || m.winner === 1 ? m.winner : null,
     end_reason: m.end_reason,
     final_scores: m.final_scores && m.final_scores.length === 2 ? [m.final_scores[0], m.final_scores[1]] : null,
+  }
+  if (!isMember(m, me.id)) {
+    v.spectator = true
+    return v
   }
   const [rc] = await tx<{ before: number; after: number }[]>`
     select before, after from public.duel_rating_changes where match_id = ${m.id} and user_id = ${me.id}`
@@ -719,6 +725,9 @@ async function cancel(tx: Tx, deps: DuelDeps, reg: Registry, me: Me, id: string)
 
 async function viewAction(tx: Tx, deps: DuelDeps, reg: Registry, me: Me, id: string): Promise<TxResult> {
   const now = deps.now()
+  // 참가자가 아니면 관전: 잠그지 않고 읽기만 한다(관전자가 많아도 두는 사람의 행 잠금과 겨루지 않는다)
+  const [peek] = await tx.unsafe<MatchRow[]>(`select ${MATCH_COLS} from public.duel_matches where id = $1`, [id])
+  if (peek && !isMember(peek, me.id)) return { out: await spectate(tx, reg, me, peek, now) }
   const r = await loadMember(tx, reg, me, id)
   if ('fail' in r) return { out: r.fail }
   const { m, game } = r
@@ -731,6 +740,17 @@ async function viewAction(tx: Tx, deps: DuelDeps, reg: Registry, me: Me, id: str
     if (changed) return changed
   }
   return { out: out(200, await buildView(tx, m, me, game?.logic, now)) }
+}
+
+/**
+ * 관전(2026-12-13): 시작한 대국은 id를 아는 승인 사용자 누구나 본다(공개·초대 모두, 숨김 게임은 관리자만).
+ * 대기 대국은 참가 화면(join)으로 들어가므로 not_player. 관전자는 viewer = null 화면만 받고 아무것도 바꾸지 않는다
+ * (만료·버전 무효 정리는 참가자 요청이 한다). 조작 행동은 모두 loadMember·seatOf에서 403이다.
+ */
+async function spectate(tx: Tx, reg: Registry, me: Me, m: MatchRow, now: number): Promise<Out> {
+  if (m.status === 'waiting') return err(403, 'not_player')
+  if (!me.admin && (await isHidden(tx, m.game_id))) return err(404, 'not_found')
+  return out(200, await buildView(tx, m, me, reg.getDuel(m.game_id)?.logic, now))
 }
 
 // ---------------------------------------------------------------- move

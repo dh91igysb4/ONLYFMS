@@ -220,6 +220,8 @@ type View = {
   end_reason: string | null
   final_scores: [number, number] | null
   rating_change?: { before: number; after: number }
+  stake_settled?: unknown
+  spectator?: true
 }
 
 function t(name: string, fn: () => Promise<void>) {
@@ -536,11 +538,12 @@ t('join_rules', async () => {
   const full = await call(c3, { action: 'join', match_id: id }, T0 + 2 * SEC)
   assert.equal(full.status, 409)
   assert.equal(full.body.error, 'full')
-  // 제3자는 view를 받지 않는다
+  // 참가 거절 응답에는 view를 싣지 않는다
   assert.equal(full.body.view, undefined)
+  // 제3자는 view 요청으로 관전한다(아래 spectate_*)
   const nv = await call(c3, { action: 'view', match_id: id }, T0 + 2 * SEC)
-  assert.equal(nv.status, 403)
-  assert.equal(nv.body.error, 'not_player')
+  assert.equal(nv.status, 200)
+  assert.equal((nv.body as unknown as View).spectator, true)
 
   const nf = await call(c3, { action: 'join', code: 'zzzzzzzzzz' }, T0)
   assert.equal(nf.status, 404)
@@ -983,6 +986,79 @@ t('join_hidden_checked_before_full', async () => {
   const r = await call(u, { action: 'join', match_id: cr.body.match_id }, T0)
   assert.equal(r.status, 404)
   assert.equal(r.body.error, 'unknown_game')
+})
+
+t('spectate_view_only', async () => {
+  // 초대 대국도 id를 아는 승인 사용자는 관전한다(관전 설계 2026-12-13)
+  const s = await started({ game: 'coin-ended', visibility: 'invite' })
+  const c3 = await user()
+  const v = await call(c3, { action: 'view', match_id: s.id }, T0 + 2 * SEC)
+  assert.equal(v.status, 200)
+  const view = v.body as unknown as View & { view: { viewer: unknown; ended: unknown } }
+  assert.equal(view.spectator, true)
+  assert.equal(view.my_seat, null)
+  assert.equal(view.to_move, 0)
+  // 진행 중에도 관전자는 viewer = null 화면
+  assert.equal(view.view.viewer, null)
+  assert.equal(view.view.ended, false)
+  assert.equal(view.stake_settled, undefined)
+  // 참가자에게는 spectator가 없다
+  const pv = await call(s.first, { action: 'view', match_id: s.id }, T0 + 2 * SEC)
+  assert.equal((pv.body as unknown as View).spectator, undefined)
+
+  // 조작은 모두 403, 대국은 그대로
+  const before = await row(s.id)
+  const mv = await move(c3, s.id, 0, { type: 'pick', n: 5 }, T0 + 2 * SEC)
+  assert.equal(mv.status, 403)
+  assert.equal(mv.body.error, 'not_player')
+  for (const action of ['resign', 'cancel', 'tick']) {
+    const r = await call(c3, { action, match_id: s.id }, T0 + 10 * MIN)
+    assert.equal(r.status, 403, action)
+    assert.equal(r.body.error, 'not_player', action)
+  }
+  const after = await row(s.id)
+  assert.equal(after.status, 'active')
+  assert.equal(after.action_no, before.action_no)
+  assert.equal(after.state.picks[0], null)
+
+  // 관전은 마감이 지나도 대국을 바꾸지 않는다
+  const late = await call(c3, { action: 'view', match_id: s.id }, T0 + 10 * MIN)
+  assert.equal(late.status, 200)
+  assert.equal((await row(s.id)).action_no, before.action_no)
+
+  // 끝난 대국도 본다
+  await move(s.first, s.id, 0, { type: 'pick', n: 5 }, T0 + 3 * SEC)
+  await move(s.second, s.id, 1, { type: 'pick', n: 3 }, T0 + 4 * SEC)
+  const done = await call(c3, { action: 'view', match_id: s.id }, T0 + 5 * SEC)
+  assert.equal(done.status, 200)
+  assert.equal((done.body as unknown as View).status, 'finished')
+  assert.equal((done.body as unknown as View & { view: { ended: unknown } }).view.ended, true)
+})
+
+t('spectate_rules', async () => {
+  const a = await user()
+  const c3 = await user()
+  // 대기 대국은 참가 화면으로: 관전 아님
+  const cr = await create(a, T0, { visibility: 'public' })
+  const w = await call(c3, { action: 'view', match_id: cr.body.match_id }, T0)
+  assert.equal(w.status, 403)
+  assert.equal(w.body.error, 'not_player')
+  // 승인 안 된 사람은 볼 수 없다
+  const s = await started({ visibility: 'public' })
+  const pending = await user('pending')
+  assert.notEqual((await call(pending, { action: 'view', match_id: s.id }, T0 + 2 * SEC)).status, 200)
+  // 숨김 게임은 관리자만
+  const admin1 = await user('approved', true)
+  const admin2 = await user('approved', true)
+  const admin3 = await user('approved', true)
+  const h = await create(admin1, T0, { game: 'coin-hidden' })
+  assert.equal((await call(admin2, { action: 'join', match_id: h.body.match_id }, T0)).status, 200)
+  const hv = await call(c3, { action: 'view', match_id: h.body.match_id }, T0 + SEC)
+  assert.equal(hv.status, 404)
+  assert.equal(hv.body.error, 'not_found')
+  const av = await call(admin3, { action: 'view', match_id: h.body.match_id }, T0 + SEC)
+  assert.equal(av.status, 200)
+  assert.equal((av.body as unknown as View).spectator, true)
 })
 
 t('join_code_case_insensitive', async () => {
