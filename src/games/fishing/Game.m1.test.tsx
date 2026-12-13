@@ -102,7 +102,7 @@ async function mount(at: { area: AreaId; pos: Vec; facing: Facing }, view = make
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'Date', 'performance'] })
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({}) as unknown as CanvasRenderingContext2D)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({ setTransform: vi.fn() }) as unknown as CanvasRenderingContext2D)
   worldMock.mockReset()
   localStorage.clear()
   vi.mocked(drawWorld).mockClear()

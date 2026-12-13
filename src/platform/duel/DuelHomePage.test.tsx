@@ -376,3 +376,22 @@ test('home_practice: hidden realtime games are hidden from non-admins (public on
   expect(screen.queryByRole('region', { name: '혼자 연습' })).toBeNull()
   expect(screen.queryByRole('link', { name: /레이싱/ })).toBeNull()
 })
+
+test('home_live_list: public live matches open in spectate mode (관전 2026-12-13)', async () => {
+  rpcMock.mockResolvedValue({
+    ...empty,
+    live: [item({ id: 'lv1', status: 'active', players: [{ id: 'u2', handle: 'son', rating: 1010 }, { id: 'u3', handle: 'kim', rating: 990 }] })],
+  })
+  renderHome()
+  await flush()
+  const sec = screen.getByRole('region', { name: '진행 중 대국' })
+  expect(within(sec).getByText('son vs kim')).toBeInTheDocument()
+  fireEvent.click(within(sec).getByText('관전 ›'))
+  expect(screen.getByTestId('where').textContent).toBe('/duel/lv1')
+})
+
+test('home_live_list: empty or missing live list', async () => {
+  renderHome()
+  await flush()
+  expect(screen.getByText('관전할 수 있는 대국이 없습니다')).toBeInTheDocument()
+})

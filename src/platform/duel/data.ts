@@ -24,7 +24,8 @@ export type DuelListItem = {
   end_reason: string | null
   final_scores: [number, number] | null
 }
-export type DuelList = { lobby: DuelListItem[]; mine: DuelListItem[]; recent: DuelListItem[]; due: string[] }
+/** live: 관전할 수 있는 진행 중 공개 대국(20261213160718_duel_spectate.sql). 옛 DB면 없음 */
+export type DuelList = { lobby: DuelListItem[]; mine: DuelListItem[]; recent: DuelListItem[]; due: string[]; live?: DuelListItem[] }
 
 export const POLL_MS = 5000
 const CLOCK_MS = 1000
@@ -60,6 +61,17 @@ export type DuelMatch = {
   report(payload: unknown): void
   resign(): void
   cancel(): void
+  /** 지금 이 대국을 보는 관전자 수(Realtime 프레즌스, 표시용) */
+  spectators: number
+}
+
+/** 채널 프레즌스 상태에서 관전자(s: true) 수를 센다(탭마다 한 명, u가 있으면 같은 u는 한 명) */
+export function countSpectators(state: Record<string, { s?: unknown; u?: unknown }[]>): number {
+  const who = new Set<string>()
+  for (const [key, metas] of Object.entries(state)) {
+    for (const m of metas) if (m?.s === true) who.add(typeof m.u === 'string' ? m.u : key)
+  }
+  return who.size
 }
 
 export function useDuelMatch(id: string): DuelMatch {
@@ -67,6 +79,9 @@ export function useDuelMatch(id: string): DuelMatch {
   const [error, setError] = useState<string | null>(null)
   const [fatal, setFatal] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [spectators, setSpectators] = useState(0)
+  /** 이 대국의 신호 채널(프레즌스로 관전자를 알린다)과 구독 완료 여부 */
+  const channelRef = useRef<{ ch: ReturnType<typeof supabase.channel>; joined: boolean; tracked: boolean } | null>(null)
   const viewRef = useRef<DuelView | null>(null)
   const busyRef = useRef(false)
   const alive = useRef(true)
@@ -84,12 +99,14 @@ export function useDuelMatch(id: string): DuelMatch {
   /** 요청을 보낸 시점의 대국이 아직 이 화면의 대국인가 */
   const current = useCallback((g: number, forId: string) => alive.current && g === gen.current && forId === idRef.current, [])
 
+  const trackSpectatorRef = useRef<() => void>(() => {})
   const apply = useCallback((v: DuelView) => {
     if (!alive.current || v.match_id !== idRef.current) return
     if (!isNewer(v, viewRef.current)) return
     syncFromView(v.server_now)
     viewRef.current = v
     setView(v)
+    if (v.spectator === true) trackSpectatorRef.current()
   }, [])
 
   // 화면만 서버 상태로 맞춘다. 실패는 조용히 넘기고 다음 폴링이 다시 맞춘다.
@@ -201,6 +218,20 @@ export function useDuelMatch(id: string): DuelMatch {
       })
   }, [apply, current])
 
+  /** 관전자면(서버가 spectator로 알려 준 뒤) 채널에 한 번 track한다 */
+  const trackSpectator = useCallback(() => {
+    const slot = channelRef.current
+    const v = viewRef.current
+    if (!slot || !slot.joined || slot.tracked || !v || v.spectator !== true || v.match_id !== idRef.current) return
+    slot.tracked = true
+    try {
+      const t = (slot.ch as unknown as { track?(p: unknown): unknown }).track?.({ s: true })
+      void Promise.resolve(t).catch(() => {})
+    } catch { /* ignore */ }
+  }, [])
+
+  trackSpectatorRef.current = trackSpectator
+
   // 대국이 바뀌면 처음부터
   useEffect(() => {
     alive.current = true
@@ -215,14 +246,29 @@ export function useDuelMatch(id: string): DuelMatch {
     setError(null)
     setFatal(null)
     setBusy(false)
+    setSpectators(0)
     void refresh()
 
     let channel: ReturnType<typeof supabase.channel> | null = null
     try {
-      channel = supabase
-        .channel(`duel:${id}`)
+      // 프레즌스 키는 탭마다 따로(관전자만 track한다). 실패해도 대국 진행과는 무관하다
+      const key = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(Math.random())
+      const ch = supabase.channel(`duel:${id}`, { config: { presence: { key } } })
+      channel = ch
+      const slot = { ch, joined: false, tracked: false }
+      channelRef.current = slot
+      ch.on('presence', { event: 'sync' }, () => {
+        try {
+          const st = (ch as unknown as { presenceState(): Record<string, { s?: unknown; u?: unknown }[]> }).presenceState()
+          if (alive.current && idRef.current === id) setSpectators(countSpectators(st))
+        } catch { /* ignore */ }
+      })
         .on('broadcast', { event: 'update' }, () => { void refresh() })
         .subscribe((status: string) => {
+          if (status === 'SUBSCRIBED') {
+            slot.joined = true
+            trackSpectator()
+          }
           // 실패해도 5초 폴링이 계속 맞춘다
           if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.warn('duel: realtime', status)
         })
@@ -238,11 +284,12 @@ export function useDuelMatch(id: string): DuelMatch {
     return () => {
       alive.current = false
       clearInterval(poll)
+      channelRef.current = null
       if (channel) {
         try { void supabase.removeChannel(channel) } catch { /* ignore */ }
       }
     }
-  }, [id, refresh])
+  }, [id, refresh, trackSpectator])
 
   // 남은 시간 표시와 마감 확인
   const live = view?.status === 'active'
@@ -296,7 +343,7 @@ export function useDuelMatch(id: string): DuelMatch {
   const resign = useCallback(() => { void send({ action: 'resign' }) }, [send])
   const cancel = useCallback(() => { void send({ action: 'cancel' }) }, [send])
 
-  return { view, error, fatal, busy, act, report, resign, cancel }
+  return { view, error, fatal, busy, act, report, resign, cancel, spectators }
 }
 
 /** 남은 시간(ms). 서버 시계로 보정한다 */

@@ -137,3 +137,13 @@ describe('stickman Game', () => {
     expect(y).toBe(-1000)
   })
 })
+
+describe('spectator (mySeat null, 관전 2026-12-13)', () => {
+  test('shows whose turn it is and offers no controls that act', () => {
+    const p = props(base(), { mySeat: null })
+    render(<Game {...p} />)
+    expect(screen.getByText(/차례입니다/)).toBeInTheDocument()
+    for (const b of screen.queryAllByRole('button')) if (!/전체화면/.test(b.textContent ?? '')) fireEvent.click(b)
+    expect(p.onAction).not.toHaveBeenCalled()
+  })
+})

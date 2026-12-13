@@ -39,6 +39,8 @@ export type DuelView = {
   rating_change?: { before: number; after: number }
   /** 끝난 판돈 대국의 내 장부 기준 금액(맡김·지급·환불). 옛 함수면 없음 */
   stake_settled?: { staked: number; payout: number; refund: number }
+  /** 참가자가 아닌 관전자의 화면(조작 불가, viewer = null). 옛 함수면 없음 */
+  spectator?: true
 }
 
 /** duel({action:'create'})의 응답 */

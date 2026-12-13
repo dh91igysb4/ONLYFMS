@@ -144,7 +144,7 @@ async function enterFloor(floorView: FloorView, mine: Partial<MineView> = {}) {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'Date', 'performance'] })
   vi.setSystemTime(1_700_000_000_000)
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({}) as unknown as CanvasRenderingContext2D)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({ setTransform: vi.fn() }) as unknown as CanvasRenderingContext2D)
   worldMock.mockReset()
   localStorage.clear()
   vi.mocked(drawWorld).mockClear()

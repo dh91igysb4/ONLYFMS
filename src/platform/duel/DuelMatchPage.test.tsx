@@ -6,6 +6,9 @@ import type { ReactNode } from 'react'
 // ---- 가짜 Realtime 채널
 type Handler = () => void
 let broadcastHandler: Handler | null = null
+let presenceHandler: Handler | null = null
+let presence: Record<string, { s?: unknown }[]> = {}
+const tracked: unknown[] = []
 let subscribeStatus = 'SUBSCRIBED'
 let channelThrows = false
 const removeChannel = vi.fn()
@@ -13,8 +16,14 @@ const channelMock = vi.fn((name: string) => {
   if (channelThrows) throw new Error('realtime unavailable')
   const ch = {
     name,
-    on: vi.fn((_type: string, _filter: unknown, cb: Handler) => { broadcastHandler = cb; return ch }),
+    on: vi.fn((type: string, _filter: unknown, cb: Handler) => {
+      if (type === 'presence') presenceHandler = cb
+      else broadcastHandler = cb
+      return ch
+    }),
     subscribe: vi.fn((cb?: (s: string) => void) => { cb?.(subscribeStatus); return ch }),
+    presenceState: () => presence,
+    track: vi.fn((p: unknown) => { tracked.push(p); return Promise.resolve('ok') }),
   }
   return ch
 })
@@ -144,6 +153,9 @@ beforeEach(() => {
   removeChannel.mockClear()
   channelMock.mockClear()
   broadcastHandler = null
+  presenceHandler = null
+  presence = {}
+  tracked.length = 0
   subscribeStatus = 'SUBSCRIBED'
   channelThrows = false
   boardMissing = false
@@ -649,4 +661,43 @@ test('a report that keeps failing on the network is retried until it lands (최�
   await advance(60_000)
   expect(calls('report')).toHaveLength(4)
   expect(rtProps!.result).toEqual({ winner: 0, void: false, scores: [4300, 4500] })
+})
+
+test('spectator: neutral status line, no move or resign, tracks presence (관전 2026-12-13)', async () => {
+  current = dv({ my_seat: null, to_move: 1, spectator: true, visibility: 'invite' })
+  renderAt()
+  await flush()
+  expect(screen.getByText('관전 중 · son 차례')).toBeInTheDocument()
+  expect(screen.getByText('관전')).toBeInTheDocument()
+  expect(screen.queryByText('내 차례')).toBeNull()
+  expect(screen.queryByText('상대 차례')).toBeNull()
+  expect(screen.queryByRole('button', { name: '기권' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '관전 링크 복사' })).toBeNull()
+  fireEvent.click(screen.getByText('둔다'))
+  await flush()
+  expect(calls('move')).toHaveLength(0)
+  // 마감이 지나도 관전자는 tick을 보내지 않는다
+  current = dv({ my_seat: null, to_move: 1, spectator: true, turn_deadline: new Date(Date.now() - 1000).toISOString() })
+  await advance(5000)
+  expect(calls('tick')).toHaveLength(0)
+  expect(tracked).toEqual([{ s: true }])
+})
+
+test('spectator result names the winner and offers no rematch', async () => {
+  current = dv({ my_seat: null, spectator: true, status: 'finished', winner: 1, end_reason: 'normal', final_scores: [100, 120] })
+  renderAt()
+  await flush()
+  expect(screen.getByText('son 승')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /재대결/ })).toBeNull()
+})
+
+test('players see the spectator count and a spectate link; players do not track', async () => {
+  renderAt()
+  await flush()
+  expect(screen.getByRole('button', { name: '관전 링크 복사' })).toBeInTheDocument()
+  expect(screen.queryByText(/관전 \d+명/)).toBeNull()
+  presence = { a: [{ s: true }], b: [{ s: true }], c: [{}] }
+  await act(async () => { presenceHandler?.() })
+  expect(screen.getByText('관전 2명')).toBeInTheDocument()
+  expect(tracked).toEqual([])
 })

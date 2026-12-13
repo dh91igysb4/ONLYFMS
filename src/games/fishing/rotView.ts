@@ -1,0 +1,126 @@
+// 섬·농장 8방향 회전 시점(화면 전용, 서버·세이브와 무관). 순수 함수만.
+// 투영은 scripts/rotate-art/voxlib.py와 같다: 땅 좌표를 카메라 각도만큼 돌린 (x', y')에서
+// 화면 x = x', 화면 y = y' × ROT_K − 높이. 각도가 커지면 땅이 화면에서 시계 방향으로 돈다.
+import type { Facing } from './map.ts'
+
+/** 땅 세로 눌림(사용자 결정 2026-12-14, 그림 묶음과 같은 값) */
+export const ROT_K = 0.62
+/** 돌려 볼 수 있는 맵 */
+export const ROT_MAPS: ReadonlySet<string> = new Set(['isle', 'farm'])
+/** 한 번(45°) 도는 시간 */
+export const ROT_TURN_MS = 250
+/** 컴퓨터 회전 키(e.code). Q·E는 도감·가방이라 Z·X를 쓴다 */
+export const ROT_KEYS: Readonly<Record<string, -1 | 1>> = { KeyZ: -1, KeyX: 1 }
+
+export type Vec2 = { x: number; y: number }
+/** 투영: 각도(도), 땅 기준점(월드 px), 그 점이 놓일 화면 자리 */
+export type Proj = { deg: number; cos: number; sin: number; px: number; py: number; cx: number; cy: number }
+
+export function makeProj(deg: number, pivot: Vec2, center: Vec2): Proj {
+  const a = (deg * Math.PI) / 180
+  return { deg, cos: Math.cos(a), sin: Math.sin(a), px: pivot.x, py: pivot.y, cx: center.x, cy: center.y }
+}
+
+/** 돌려 보는 맵의 투영: 캐릭터 발(pos)을 화면 가운데에서 캐릭터 반 키(12)만큼 아래에 둔다 */
+export function rotProj(pos: Vec2, deg: number, w: number, h: number): Proj {
+  return makeProj(deg, { x: Math.round(pos.x), y: Math.round(pos.y) }, { x: Math.round(w / 2), y: Math.round(h / 2 + 12) })
+}
+
+/** 땅 점(월드 px)의 돌린 좌표 (x', y'), 눌리기 전 */
+export function turned(p: Proj, x: number, y: number): Vec2 {
+  const dx = x - p.px
+  const dy = y - p.py
+  return { x: p.cos * dx - p.sin * dy, y: p.sin * dx + p.cos * dy }
+}
+
+/** 땅 점 → 화면 점(높이 0) */
+export function project(p: Proj, x: number, y: number): Vec2 {
+  const t = turned(p, x, y)
+  return { x: p.cx + t.x, y: p.cy + t.y * ROT_K }
+}
+
+/** 화면 점 → 땅 점(높이 0) */
+export function unproject(p: Proj, sx: number, sy: number): Vec2 {
+  const a = sx - p.cx
+  const b = (sy - p.cy) / ROT_K
+  return { x: p.px + p.cos * a + p.sin * b, y: p.py - p.sin * a + p.cos * b }
+}
+
+/** 캔버스 변환(a, b, c, d, e, f): 월드 땅 좌표를 화면으로 */
+export function groundMatrix(p: Proj): [number, number, number, number, number, number] {
+  const { cos: c, sin: s } = p
+  return [c, s * ROT_K, -s, c * ROT_K, p.cx - (c * p.px - s * p.py), p.cy - ROT_K * (s * p.px + c * p.py)]
+}
+
+/** 화면 기준 입력(위 = 화면 위) → 땅 방향. 길이는 그대로 */
+export function rotateInput(v: Vec2, deg: number): Vec2 {
+  if (v.x === 0 && v.y === 0) return v
+  const a = (deg * Math.PI) / 180
+  const c = Math.cos(a)
+  const s = Math.sin(a)
+  return { x: c * v.x + s * v.y, y: -s * v.x + c * v.y }
+}
+
+const FACING_VEC: Readonly<Record<Facing, Vec2>> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }
+
+/** 땅에서 바라보는 쪽 → 화면에서 보이는 쪽(가장 가까운 네 방향, 대각선이면 위·아래) */
+export function screenFacing(f: Facing, deg: number): Facing {
+  const v = FACING_VEC[f]
+  const a = (deg * Math.PI) / 180
+  const x = Math.cos(a) * v.x - Math.sin(a) * v.y
+  const y = Math.sin(a) * v.x + Math.cos(a) * v.y
+  if (Math.abs(y) >= Math.abs(x) - 1e-6) return y > 0 ? 'down' : 'up'
+  return x > 0 ? 'right' : 'left'
+}
+
+/** 각도에 가장 가까운 그림 방향 0..7 */
+export function viewOf(deg: number): number {
+  return ((Math.round(deg / 45) % 8) + 8) % 8
+}
+
+/** 각도를 목표로 dt만큼 옮긴다(45°에 ROT_TURN_MS) */
+export function stepAngle(deg: number, target: number, dtMs: number): number {
+  const step = (45 * Math.max(0, dtMs)) / ROT_TURN_MS
+  if (Math.abs(target - deg) <= step) return target
+  return deg + Math.sign(target - deg) * step
+}
+
+export type GroundRect = { x: number; y: number; w: number; h: number }
+
+/**
+ * 서 있는 사람(땅 점 a)이 자리 사각형 r(월드 px)의 그림보다 앞에 그려지는가.
+ * 화면 세로줄 x'(a)에서 사각형이 차지하는 y' 구간의 가운데보다 사람이 앞(카메라 쪽)이면 앞이다.
+ * 사람이 사각형 안이면(우리 안 가축) 늘 앞이다. 세로줄이 사각형 밖이면 가장 가까운 모서리 줄로 본다.
+ */
+export function inFront(p: Proj, a: Vec2, r: GroundRect): boolean {
+  if (a.x >= r.x && a.x <= r.x + r.w && a.y >= r.y && a.y <= r.y + r.h) return true
+  const pt = turned(p, a.x, a.y)
+  const cs = [turned(p, r.x, r.y), turned(p, r.x + r.w, r.y), turned(p, r.x + r.w, r.y + r.h), turned(p, r.x, r.y + r.h)]
+  let lo = Infinity
+  let hi = -Infinity
+  for (const c of cs) {
+    lo = Math.min(lo, c.x)
+    hi = Math.max(hi, c.x)
+  }
+  const x = Math.min(hi, Math.max(lo, pt.x))
+  let y0 = Infinity
+  let y1 = -Infinity
+  for (let i = 0; i < 4; i++) {
+    const u = cs[i]
+    const v = cs[(i + 1) % 4]
+    const dx = v.x - u.x
+    if (Math.abs(dx) < 1e-9) {
+      if (Math.abs(u.x - x) < 1e-6) {
+        y0 = Math.min(y0, u.y, v.y)
+        y1 = Math.max(y1, u.y, v.y)
+      }
+      continue
+    }
+    const t = (x - u.x) / dx
+    if (t < -1e-9 || t > 1 + 1e-9) continue
+    const y = u.y + t * (v.y - u.y)
+    y0 = Math.min(y0, y)
+    y1 = Math.max(y1, y)
+  }
+  return pt.y > (y0 + y1) / 2
+}

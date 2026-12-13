@@ -1,7 +1,7 @@
 // 낚시 마을 장면 그리기(설계 §4.5, §6.1). 타일맵을 카메라로 잘라 그리고, 그 위에 찌·캐릭터·나무 윗부분·HUD를 얹는다.
 // 좌표: 월드 픽셀(맵 왼쪽 위 = 0,0), 화면 = 월드 - camera. 캐릭터 pos는 발 중앙.
 // 캔버스는 CSS로 정수 배 확대하고 image-rendering: pixelated, ctx.imageSmoothingEnabled = false.
-// 그리기는 fillRect만 쓴다(정적 레이어 캐시를 화면에 옮길 때만 drawImage). HUD 시계 글자도 픽셀 숫자 스프라이트다.
+// 그리기는 fillRect만 쓴다(정적 레이어 캐시를 화면에 옮길 때와 돌려 보는 맵의 8방향 그림 묶음(rotArt.ts)만 drawImage). HUD 시계 글자도 픽셀 숫자 스프라이트다.
 // 마을 후원자 동상 명판의 이름은 캔버스에 쓰지 않고 친구 이름표처럼 HTML 글자로 띄운다(Game.tsx, statuePlateAt).
 // 캔버스 내부 색은 theme 토큰 규칙의 승인된 예외(설계 §5)다.
 import { STATUE_TILE, VAULT_TILES } from './maps/village.ts'
@@ -25,6 +25,9 @@ import { computeGround, ON_NEIGHBOUR_GROUND, WATER_GROUND, type Ground } from '.
 import { FOAM_BAND, SAND_BAND, SHORE_LINE, WET_BAND, shoreBands, shoreClassAt, shoreField, type ShoreField } from './shore.ts'
 import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from './footprints.ts'
 import { formatClock, isSnow, nightLevel, type Conditions, type Tide } from './clock.ts'
+import { FACILITY_SIZE } from './facility.ts'
+import { ROT_K, groundMatrix, inFront, project, rotProj, screenFacing, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
+import { ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
 
 export type Phase = 'idle' | 'charging' | 'waiting' | 'bite' | 'fighting' | 'caught' | 'lost'
 /** tMs: 애니메이션 시계(ms). 계속 늘어나기만 하면 된다. gauge는 0~1. camera는 화면 왼쪽 위의 월드 좌표. */
@@ -82,8 +85,64 @@ export type WorldScene = {
   bombAt?: { tx: number; ty: number } | null
   /** 폐광: 터지는 연출. 가운데 칸과 진행(t 0..1). 없으면 null·생략 */
   blast?: { tx: number; ty: number; t: number } | null
+  /** 꾸미기 도면 편집(placing.ts): 칸 격자를 깔고 미리보기(놓일 칸 테두리와 반투명 그림)를 그린다. 없으면 생략 */
+  edit?: { ghosts: readonly SceneGhost[] }
+  /** 돌려 보는 시점(rotView.ts, 섬·농장): 카메라 각도(도). 있으면 camera 대신 캐릭터를 화면 가운데에 두고 땅을 돌려 그린다 */
+  rot?: { deg: number }
   /** 마을 금고(마을 맵에서만 그린다): 등대 단계(0~5)와 동상에 세울 기여 1위(이름·프로필 캐릭터 값). 없으면 0단계·빈 받침대 */
   vault?: SceneVault
+}
+
+/** 도면 편집 미리보기: 왼쪽 위 칸·칸 수·색조(ok 초록, bad 빨강, aim 흰 테두리만, sel 고른 물건의 지금 자리 금빛)·덧그릴 그림 */
+export type SceneGhost = { at: { tx: number; ty: number }; span: readonly [number, number]; tone: 'ok' | 'bad' | 'aim' | 'sel'; sprite: string | null }
+
+const GHOST_TONE = {
+  ok: ['rgba(120, 230, 120, 0.36)', '#8af08a'],
+  bad: ['rgba(240, 90, 80, 0.30)', '#ff7a6e'],
+  aim: ['rgba(255, 255, 255, 0.12)', '#ffffffcc'],
+  sel: ['rgba(255, 210, 90, 0.30)', '#ffd75a'],
+} as const
+
+/** 도면 편집 격자: 보이는 칸 경계에 옅은 선 */
+function drawGrid(ctx: CanvasRenderingContext2D, cam: { x: number; y: number }, w: number, h: number, mapW: number, mapH: number): void {
+  ctx.save()
+  try {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
+    const x0 = Math.max(0, Math.floor(cam.x / TILE))
+    const x1 = Math.min(mapW, Math.ceil((cam.x + w) / TILE))
+    const y0 = Math.max(0, Math.floor(cam.y / TILE))
+    const y1 = Math.min(mapH, Math.ceil((cam.y + h) / TILE))
+    for (let tx = x0; tx <= x1; tx++) ctx.fillRect(tx * TILE, y0 * TILE, 1, (y1 - y0) * TILE)
+    for (let ty = y0; ty <= y1; ty++) ctx.fillRect(x0 * TILE, ty * TILE, (x1 - x0) * TILE, 1)
+  } finally {
+    ctx.restore()
+  }
+}
+
+/** 놓기 미리보기(월드 좌표, 캐릭터·물건 위): 칸 채우기와 1px 테두리, 그림은 반투명으로 놓일 자리(칸 아래 끝·가로 가운데)에 */
+function drawGhost(ctx: CanvasRenderingContext2D, g: SceneGhost, tMs: number): void {
+  const [w, h] = g.span
+  const x = g.at.tx * TILE
+  const y = g.at.ty * TILE
+  const [fill, line] = GHOST_TONE[g.tone]
+  const sp = g.sprite ? SPRITES[g.sprite] : undefined
+  ctx.save()
+  try {
+    if (sp && (g.tone === 'ok' || g.tone === 'bad')) {
+      ctx.globalAlpha = 0.55
+      drawSprite(ctx, g.sprite!, x + Math.floor((w * TILE - sp.w) / 2), y + h * TILE - sp.h, 1)
+      ctx.globalAlpha = 1
+    }
+    ctx.fillStyle = fill
+    ctx.fillRect(x, y, w * TILE, h * TILE)
+    // 테두리는 천천히 깜빡여 바닥과 구분한다
+    ctx.globalAlpha = 0.7 + 0.3 * Math.sin(tMs / 180)
+    ctx.strokeStyle = line
+    ctx.lineWidth = 1
+    ctx.strokeRect(x + 0.5, y + 0.5, w * TILE - 1, h * TILE - 1)
+  } finally {
+    ctx.restore()
+  }
 }
 
 /** 장면에 넘기는 금고 값(플랫폼 VaultView에서 단계와 1위의 이름·캐릭터만) */
@@ -378,7 +437,8 @@ export function mineWallDecor(map: MapDef, tx: number, ty: number): string | nul
 
 /** 그리기에 쓰는 맵 + 계산해 둔 땅. tide는 진흙 그림을 정한다(물때 없는 맵은 늘 'high') */
 /** stumps: 맵의 그루터기 칸(map.stumps, 숲 벌목) */
-type MapGfx = { map: MapDef; ground: readonly (Ground | null)[]; tide: Tide; field: ShoreField; stumps: ReadonlySet<string> }
+/** flat: 돌려 보는 맵(rotView.ts)의 땅만 그린 장. 나무·바위·작업대·꾸미기·건물처럼 서 있는 것은 빼고 따로 세워 그린다 */
+type MapGfx = { map: MapDef; ground: readonly (Ground | null)[]; tide: Tide; field: ShoreField; stumps: ReadonlySet<string>; flat?: boolean }
 
 const NO_STUMPS: ReadonlySet<string> = new Set()
 const STUMPS = new WeakMap<MapDef, ReadonlySet<string>>()
@@ -886,6 +946,8 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   const tall = TALL_SPRITE[kind]
   // 돛대는 갑판 위에 선다
   if (kind === 'mast') drawSprite(ctx, 'deck-plank', x, y, 1)
+  // 땅만 그린 장: 서 있는 것(나무·바위·작업대·꾸미기)은 drawWorldRot이 세워 그린다
+  if (g.flat && (tall || kind === 'rock' || kind === 'bench' || kind === 'deco')) return
   if (tall) {
     // 숲에서 오늘 벤 벌목 나무는 그루터기(나무 윗부분도 그리지 않는다)
     if (kind === 'tree' && g.stumps.has(`${tx},${ty}`)) drawSprite(ctx, 'node-stump', x, y, 1)
@@ -1185,7 +1247,7 @@ function drawStatic(ctx: CanvasRenderingContext2D, g: MapGfx, k: number, tx0: nu
   // 건물 외관(마을회관·텐트): 건물 사각형 왼쪽 아래에 맞춰(위로는 사각형을 넘을 수 있다)
   const b = map.building
   const art = SPRITES[map.buildingSprite]
-  if (b && art) {
+  if (b && art && !g.flat) {
     const right = b.tx + b.w - 1
     const bottom = b.ty + b.h - 1
     if (b.tx <= x1 && right >= x0 && b.ty <= y1 && bottom >= y0) {
@@ -1203,6 +1265,8 @@ function drawStatic(ctx: CanvasRenderingContext2D, g: MapGfx, k: number, tx0: nu
  */
 type Cache = { gfx: MapGfx; frames: HTMLCanvasElement[] | null }
 let cache: Cache | null = null
+/** 돌려 보는 맵의 땅만 그린 캐시(따로 둔다: 편집으로 돌아가면 보통 캐시를 쓴다) */
+let flatCache: Cache | null = null
 
 function renderFrame(g: MapGfx, k: number): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null
@@ -1228,6 +1292,8 @@ function disposeCache(c: Cache | null): void {
 export function releaseSceneCache(): void {
   disposeCache(cache)
   cache = null
+  disposeCache(flatCache)
+  flatCache = null
   if (fogCache) fogCache.canvas.width = fogCache.canvas.height = 0
   fogCache = null
 }
@@ -1236,22 +1302,25 @@ export function releaseSceneCache(): void {
  * 물때 맵은 물때마다 따로 만든다(바뀔 때 한 번 — 실제 4~8분에 한 번, 동시에 하나만 가진다).
  * 물때 없는 맵은 늘 'high'로 본다(진흙이 없으니 그림은 같다).
  */
-function mapCache(map: MapDef, tide: Tide = 'high'): Cache {
+function mapCache(map: MapDef, tide: Tide = 'high', flat = false): Cache {
   const t: Tide = map.tidal ? tide : 'high'
-  if (!cache || cache.gfx.map.id !== map.id || cache.gfx.map !== map || cache.gfx.tide !== t) {
-    disposeCache(cache)
-    const gfx: MapGfx = { map, ground: computeGround(map, t), tide: t, field: shoreField(map, t), stumps: stumpSet(map) }
+  let c = flat ? flatCache : cache
+  if (!c || c.gfx.map.id !== map.id || c.gfx.map !== map || c.gfx.tide !== t) {
+    disposeCache(c)
+    const gfx: MapGfx = { map, ground: computeGround(map, t), tide: t, field: shoreField(map, t), stumps: stumpSet(map), flat }
     const first = renderFrame(gfx, 0)
-    cache = { gfx, frames: first ? [first] : null }
-  } else if (cache.frames && cache.frames.length < 2) {
-    const second = renderFrame(cache.gfx, 1)
-    if (second) cache.frames.push(second)
+    c = { gfx, frames: first ? [first] : null }
+  } else if (c.frames && c.frames.length < 2) {
+    const second = renderFrame(c.gfx, 1)
+    if (second) c.frames.push(second)
     else {
-      disposeCache(cache)
-      cache.frames = null
+      disposeCache(c)
+      c.frames = null
     }
   }
-  return cache
+  if (flat) flatCache = c
+  else cache = c
+  return c
 }
 
 // ── 캐릭터 ──────────────────────────────────────────────────────
@@ -1549,6 +1618,10 @@ function drawFootprints(ctx: CanvasRenderingContext2D, tMs: number): void {
 export function drawWorld(ctx: CanvasRenderingContext2D, s: WorldScene, size: SceneSize): void {
   const w = Math.max(1, Math.floor(size.w) || 0)
   const h = Math.max(1, Math.floor(size.h) || 0)
+  if (s.rot) {
+    drawWorldRot(ctx, s, s.rot.deg, w, h)
+    return
+  }
   const cam = { x: Math.round(s.camera.x), y: Math.round(s.camera.y) }
   const k = waterFrame(s.tMs)
   ctx.imageSmoothingEnabled = false
@@ -1577,26 +1650,36 @@ export function drawWorld(ctx: CanvasRenderingContext2D, s: WorldScene, size: Sc
   try {
     drawFootprints(ctx, s.tMs)
     drawWorldLayer(ctx, s, pose, px, py, cam, w, h)
+    if (s.edit) {
+      drawGrid(ctx, cam, w, h, s.map.w, s.map.h)
+      for (const g of s.edit.ghosts) drawGhost(ctx, g, s.tMs)
+    }
   } finally {
     ctx.restore()
   }
 
+  drawOverlay(ctx, s, Math.round(s.player.pos.x) - cam.x, Math.round(s.player.pos.y) - cam.y, w, h)
+}
+
+/** 장면 위 화면 좌표 덧그림(날씨·밤·안개·빛고리·HUD·페이드). sx·sy = 화면에서 캐릭터 발 가운데 */
+function drawOverlay(ctx: CanvasRenderingContext2D, s: WorldScene, screenX: number, sy: number, w: number, h: number): void {
+  const dyn = s.dyn ?? STATIC_DYNAMIC
+  const top = sy - PLAYER_H
   // 실내(동굴 등)에는 비·눈이 오지 않고 밤 색조도 없다. 시계는 그대로
-  const screenX = Math.round(s.player.pos.x) - cam.x
   if (!s.map.indoor) {
     drawPrecipitation(ctx, s.cond, s.tMs, w, h, s.map.snowy)
     drawNightTint(ctx, s.cond, w, h)
   }
   // 안개는 밤 색조 다음, HUD 앞. 캐릭터 몸 가운데를 맑은 둘레의 중심으로
-  if (s.map.fog) drawFog(ctx, s.cond, screenX, Math.round(s.player.pos.y) - cam.y - PLAYER_H / 2, w, h)
+  if (s.map.fog) drawFog(ctx, s.cond, screenX, sy - PLAYER_H / 2, w, h)
   const flash = s.mythicFlashMs
-  if (flash != null && flash >= 0 && flash < MYTHIC_FLASH_MS) drawMythicRing(ctx, flash, screenX, Math.round(s.player.pos.y) - cam.y - PLAYER_H / 2)
+  if (flash != null && flash >= 0 && flash < MYTHIC_FLASH_MS) drawMythicRing(ctx, flash, screenX, sy - PLAYER_H / 2)
 
   // HUD (화면 좌표)
   const hud = hudLayout(screenX, w, h, s.hudTop)
-  if (s.phase === 'charging') drawGauge(ctx, s.gauge, screenX, py - cam.y, w, h)
+  if (s.phase === 'charging') drawGauge(ctx, s.gauge, screenX, top, w, h)
   if (s.phase === 'fighting' && s.bar && s.barParams) drawTrack(ctx, s.bar, s.barParams, s.tMs, hud.track)
-  drawOutcome(ctx, s, screenX, py - cam.y, w)
+  drawOutcome(ctx, s, screenX, top, w)
   // 시계는 낚시 트랙의 반대쪽 위, 모든 단계에서
   drawClock(ctx, s.cond, hud.clock, s.map.snowy)
   if (s.map.tidal) drawTideIcon(ctx, dyn.tide, hud.clock)
@@ -1605,6 +1688,243 @@ export function drawWorld(ctx: CanvasRenderingContext2D, s: WorldScene, size: Sc
     ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, s.fade)})`
     ctx.fillRect(0, 0, w, h)
   }
+}
+
+// ── 돌려 보는 시점(섬·농장, rotView.ts) ─────────────────────────
+
+const rotImages: Partial<Record<RotSheet, HTMLImageElement>> = {}
+/** 8방향 그림 묶음. 아직 안 받았으면 null(그동안은 옛 그림을 세워 그린다) */
+function rotImage(sheet: RotSheet): HTMLImageElement | null {
+  if (typeof Image === 'undefined') return null
+  let im = rotImages[sheet]
+  if (!im) {
+    im = new Image()
+    im.src = ROT_SHEETS[sheet]
+    rotImages[sheet] = im
+  }
+  return im.complete && im.naturalWidth > 0 ? im : null
+}
+
+type Box2 = { x: number; y: number; w: number; h: number }
+/** 세워 그리는 것: 자리 사각형(월드 px, 깊이 판정), 깊이 값(돌린 y'), 화면 상자, 그리기 */
+type Upright = { rect: GroundRect; key: number; box: Box2; draw: (c: CanvasRenderingContext2D) => void }
+type Actor = { at: Vec; key: number; box: Box2; mine: boolean; draw: () => void }
+
+const overlaps = (a: Box2, b: Box2): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+
+/**
+ * 자리 사각형 r에 세울 그림: 8방향 그림 name(shift만큼 돌린 방향)이 있으면 그것, 없으면 옛 그림 fallback을
+ * 사각형 가운데 아래에 세운다(돌려도 같은 그림). 둘 다 없으면 null
+ */
+function uprightOf(p: Proj, view: number, r: GroundRect, name: string | null, fallback: string | null, shift = 0): Upright | null {
+  const c = project(p, r.x + r.w / 2, r.y + r.h / 2)
+  const key = turned(p, r.x + r.w / 2, r.y + r.h / 2).y
+  const art = name ? ROT_ART[name] : undefined
+  const im = art ? rotImage(art.sheet) : null
+  if (art && im) {
+    const [fx, fy, fw, fh, ax, ay] = art.views[(view + shift) % 8]
+    const x = Math.round(c.x - ax)
+    const y = Math.round(c.y - ay)
+    return { rect: r, key, box: { x, y, w: fw, h: fh }, draw: (c) => c.drawImage(im, fx, fy, fw, fh, x, y, fw, fh) }
+  }
+  const sp = fallback ? SPRITES[fallback] : undefined
+  if (!sp || !fallback) return null
+  const x = Math.round(c.x - sp.w / 2)
+  const y = Math.round(c.y + (r.h * ROT_K) / 2 - sp.h)
+  return { rect: r, key, box: { x, y, w: sp.w, h: sp.h }, draw: (c) => drawSprite(c, fallback, x, y, 1) }
+}
+
+const tileRect = (tx: number, ty: number, w = 1, h = 1): GroundRect => ({ x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE })
+
+/** 맵·농장에서 세워 그릴 것을 모은다 */
+function collectUprights(s: WorldScene, gfx: MapGfx, p: Proj, view: number, t: number): Upright[] {
+  const out: Upright[] = []
+  const push = (u: Upright | null) => {
+    if (u) out.push(u)
+  }
+  const { map } = s
+  for (let ty = 0; ty < map.h; ty++) {
+    for (let tx = 0; tx < map.w; tx++) {
+      const kind = tileAt(map, tx, ty)
+      if (kind === null) continue
+      const tall = TALL_SPRITE[kind]
+      if (kind === 'tree' && !gfx.stumps.has(`${tx},${ty}`)) push(uprightOf(p, view, tileRect(tx, ty), 'tree', 'tile-tree'))
+      else if (tall && kind !== 'tree') push(uprightOf(p, view, tileRect(tx, ty), null, tall))
+      else if (kind === 'rock') {
+        // 물 위 바위는 옛 그림, 땅 위 바위는 8방향 그림
+        if (groundAt(gfx, tx, ty) === 'water') push(uprightOf(p, view, tileRect(tx, ty), null, 'rock'))
+        else push(uprightOf(p, view, tileRect(tx, ty), 'rock', 'tile-rock'))
+      } else if (kind === 'bench') push(uprightOf(p, view, tileRect(tx, ty), 'workbench', 'workbench'))
+    }
+  }
+  // 꾸미기(돌려 놓은 것 '-r'은 같은 그림을 두 방향(90°) 옮겨 쓴다). 걷는 꾸미기(돌길 덧그림)는 땅에 그렸다
+  for (const pr of map.props) {
+    if (tileAt(map, pr.tx, pr.ty) === 'path') continue
+    const [w, h] = pr.span ?? [1, 1]
+    const turnedArt = pr.sprite.endsWith('-r')
+    const name = turnedArt ? pr.sprite.slice(0, -2) : pr.sprite
+    push(uprightOf(p, view, tileRect(pr.tx, pr.ty, w, h), name, pr.sprite, turnedArt ? 2 : 0))
+  }
+  const bd = map.building
+  if (bd) push(uprightOf(p, view, tileRect(bd.tx, bd.ty, bd.w, bd.h), map.buildingSprite, map.buildingSprite))
+  for (const f of s.facilities ?? []) {
+    const sz = FACILITY_SIZE[f.id]
+    const r = tileRect(f.tx, f.ty, sz.w, sz.h)
+    const c = project(p, r.x + r.w / 2, r.y + r.h / 2)
+    const x = Math.round(c.x - r.w / 2)
+    const y = Math.round(c.y + (r.h * ROT_K) / 2 - r.h)
+    const night = nightLevel(s.cond.gameMinute)
+    out.push({ rect: r, key: turned(p, r.x + r.w / 2, r.y + r.h / 2).y, box: { x, y: y - 3 * TILE, w: r.w, h: r.h + 3 * TILE }, draw: (c) => drawFacility(c, f.id, x, y, t, night) })
+  }
+  const farm = s.farm
+  if (farm) {
+    for (const pr of farm.props) {
+      // 우리 앞 울타리는 8방향 우리 그림에 들어 있다
+      if (pr.sprite.endsWith('-front') && ROT_ART[pr.sprite.slice(0, -6)]) continue
+      push(uprightOf(p, view, tileRect(pr.tx, pr.ty, pr.w, pr.h), pr.sprite, pr.sprite))
+    }
+    for (const c of farm.crops) {
+      const name = cropSprite(c.crop, c.stage)
+      push(uprightOf(p, view, tileRect(c.tx, c.ty), name, null))
+    }
+  }
+  return out
+}
+
+let xray: { covers: HTMLCanvasElement; me: HTMLCanvasElement } | null = null
+/** 가린 것들의 불투명 픽셀 위에만 캐릭터 실루엣을 반투명으로 */
+function drawXray(ctx: CanvasRenderingContext2D, covers: readonly Upright[], s: WorldScene, pose: Pose, px: number, py: number): void {
+  if (typeof document === 'undefined') return
+  xray ??= { covers: document.createElement('canvas'), me: document.createElement('canvas') }
+  const { covers: a, me: b } = xray
+  a.width = b.width = PLAYER_W
+  a.height = b.height = PLAYER_H
+  const ca = a.getContext('2d')
+  const cb = b.getContext('2d')
+  if (!ca || !cb) return
+  ca.imageSmoothingEnabled = cb.imageSmoothingEnabled = false
+  // 실루엣을 따로 그린 뒤 가린 것 그림에 한 번에 source-in으로 얹는다(fillRect마다 source-in이면 나머지가 지워진다)
+  const flip = pose.flipX ? { flipX: true } : undefined
+  const dressed = s.outfit ? playerSprites(s.outfit, s.held)[pose.name] : undefined
+  if (dressed) drawSpriteData(cb, dressed, 0, 0, 1, { ...flip, silhouette: true })
+  else drawSprite(cb, pose.name, 0, 0, 1, { ...flip, silhouette: true })
+  ca.save()
+  ca.translate(-px, -py)
+  for (const u of covers) u.draw(ca)
+  ca.restore()
+  ca.globalCompositeOperation = 'source-in'
+  ca.drawImage(b, 0, 0)
+  ca.globalCompositeOperation = 'source-over'
+  ctx.save()
+  ctx.globalAlpha = 0.5
+  ctx.drawImage(a, px, py)
+  ctx.restore()
+}
+
+/** 돌려 보는 맵 그리기: 땅(땅만 그린 캐시)을 돌려 깔고, 서 있는 것·사람을 돌린 깊이 순으로 세워 그린다 */
+function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number, w: number, h: number): void {
+  const t = s.tMs
+  const k = waterFrame(t)
+  const view = viewOf(deg)
+  const p = rotProj(s.player.pos, deg, w, h)
+  ctx.imageSmoothingEnabled = false
+  const dyn = s.dyn ?? STATIC_DYNAMIC
+  const { gfx, frames } = mapCache(s.map, dyn.tide, true)
+  // 맵 밖은 바다
+  ctx.fillStyle = spriteColor('water-0', 0, 0) ?? '#3b7fb8'
+  ctx.fillRect(0, 0, w, h)
+
+  // 땅: 맵 캐시를 돌리고 세로로 눌러 깐다(정수 배율 캔버스라 돌린 픽셀이 화면 해상도로 보인다)
+  ctx.save()
+  try {
+    ctx.transform(...groundMatrix(p))
+    if (frames) ctx.drawImage(frames[k] ?? frames[0], 0, 0)
+    else drawStatic(ctx, gfx, k, 0, 0, s.map.w - 1, s.map.h - 1)
+    if (s.farm) drawFarmGround(ctx, s.farm, 0, 0, s.map.w - 1, s.map.h - 1, false)
+    drawPlaces(ctx, s, k, 0, 0, s.map.w - 1, s.map.h - 1)
+  } finally {
+    ctx.restore()
+  }
+
+  const pose = poseFor(s.phase, { ...s.player, facing: screenFacing(s.player.facing, deg) }, s.swingMs)
+  const shake = s.phase === 'fighting' ? (Math.floor(t / 90) % 2 === 0 ? -1 : 1) : 0
+  const me = project(p, Math.round(s.player.pos.x), Math.round(s.player.pos.y))
+  const px = Math.round(me.x) - PLAYER_W / 2 + shake
+  const py = Math.round(me.y) - PLAYER_H
+  const rodHeld = (s.held ?? 'rod') === 'rod'
+  const tip = rodHeld ? rodTip(pose, px, py) : null
+  const bw = s.bobber ? project(p, s.bobber.x, s.bobber.y) : null
+  const b = bw ? { x: Math.round(bw.x), y: Math.round(bw.y) } : null
+  if (b && rodHeld) drawBobber(ctx, s, b, tip)
+
+  const statics = collectUprights(s, gfx, p, view, t)
+  statics.sort((a, c) => a.key - c.key)
+  const actors: Actor[] = []
+  const personBox = (x: number, y: number): Box2 => ({ x, y, w: PLAYER_W, h: PLAYER_H })
+  actors.push({ at: s.player.pos, key: turned(p, s.player.pos.x, s.player.pos.y).y, box: personBox(px, py), mine: true, draw: () => drawPlayer(ctx, s, pose, px, py, tip) })
+  for (const o of s.others ?? []) {
+    const sp = project(p, Math.round(o.pos.x), Math.round(o.pos.y))
+    const ox = Math.round(sp.x) - PLAYER_W / 2
+    const oy = Math.round(sp.y) - PLAYER_H
+    if (ox + PLAYER_W < 0 || ox > w || oy + PLAYER_H < 0 || oy > h) continue
+    const seen = { ...o, facing: screenFacing(o.facing, deg) }
+    actors.push({ at: o.pos, key: turned(p, o.pos.x, o.pos.y).y - 0.001, box: personBox(ox, oy), mine: false, draw: () => drawPeer(ctx, seen, ox, oy) })
+  }
+  for (const a of s.farm?.animals ?? []) {
+    const ap = animalPos(a.id, a.box, t)
+    const name = animalSprite(a.kind)
+    const sp = SPRITES[name]
+    if (!sp) continue
+    const foot = { x: ap.x + sp.w / 2, y: ap.y + sp.h }
+    const sc = project(p, foot.x, foot.y)
+    const hop = ap.moving && Math.floor(t / WALK_FRAME_MS) % 2 ? 1 : 0
+    const x = Math.round(sc.x - sp.w / 2)
+    const y = Math.round(sc.y) - sp.h
+    actors.push({ at: foot, key: turned(p, foot.x, foot.y).y, box: { x, y, w: sp.w, h: sp.h }, mine: false, draw: () => {
+      rect(ctx, x + 2, y + sp.h - 2, sp.w - 4, 2, C.groundShadow)
+      drawSprite(ctx, name, x, y - hop, 1, ap.flip ? { flipX: true } : undefined)
+    } })
+  }
+  // 사람은 화면에서 겹치는 서 있는 것 가운데 자기가 앞에 서는 마지막 것 바로 뒤에 그린다
+  const after: Actor[][] = statics.map(() => [])
+  const first: Actor[] = []
+  for (const a of actors) {
+    let idx = -1
+    for (let i = 0; i < statics.length; i++) if (overlaps(statics[i].box, a.box) && inFront(p, a.at, statics[i].rect)) idx = i
+    ;(idx < 0 ? first : after[idx]).push(a)
+  }
+  const drawActors = (list: Actor[]) => {
+    list.sort((a, c) => a.key - c.key || Number(a.mine) - Number(c.mine))
+    for (const a of list) a.draw()
+  }
+  drawActors(first)
+  for (let i = 0; i < statics.length; i++) {
+    const u = statics[i]
+    if (u.box.x < w && u.box.x + u.box.w > 0 && u.box.y < h && u.box.y + u.box.h > 0) u.draw(ctx)
+    drawActors(after[i])
+  }
+  // 내 캐릭터를 가린 것(뒤에 선 큰 건물 등)이 있으면 가린 자리에만 캐릭터 실루엣을 옅게 비춘다
+  const mineAt = after.findIndex((l) => l.some((a) => a.mine))
+  const meBox = personBox(px, py)
+  const covers = statics.filter((u, i) => i > mineAt && overlaps(u.box, meBox))
+  if (covers.length > 0) drawXray(ctx, covers, s, pose, px, py)
+
+  // 설비 상태(그림 위 끝), 든 물고기, 입질 느낌표: 모든 것 위
+  for (const m of s.farm?.machines ?? []) {
+    const c = project(p, (m.tx + m.w / 2) * TILE, (m.ty + m.h / 2) * TILE)
+    const art = ROT_ART[facilitySprite(m.id)]
+    const up = art && rotImage(art.sheet) ? art.views[view][5] : (SPRITES[facilitySprite(m.id)]?.h ?? m.h * TILE)
+    drawMachineStateAt(ctx, m, Math.round(c.x), Math.round(c.y - up), t)
+  }
+  if (s.holding) drawHeld(ctx, s.holding, Math.round(me.x), py, t)
+  for (const o of s.others ?? []) {
+    if (!o.holding) continue
+    const sp = project(p, Math.round(o.pos.x), Math.round(o.pos.y))
+    drawHeld(ctx, o.holding, Math.round(sp.x), Math.round(sp.y) - PLAYER_H, t)
+  }
+  if (b && s.phase === 'bite') drawSprite(ctx, 'bang', b.x + 3, b.y - 28 - (Math.floor(t / 120) % 2), 2)
+
+  drawOverlay(ctx, s, Math.round(me.x), Math.round(me.y), w, h)
 }
 
 /** 타일 사각형이 화면 타일 범위 [tx0..tx1]×[ty0..ty1]과 겹치는가 */
@@ -1981,27 +2301,8 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   drawHoles(ctx, s, waterFrame(t), tx0, ty0, tx1, ty1)
 
   // 물 위 요소(물결·찌·줄)는 캐릭터보다 먼저
-  if (b && rodHeld) {
-    if (s.phase === 'waiting') {
-      ripple(ctx, b.x, b.y + 2, 3 + ((t % 1400) / 1400) * 7, C.ripple)
-    } else if (s.phase === 'bite') {
-      ripple(ctx, b.x, b.y + 2, 4 + ((t % 500) / 500) * 4, C.ripple)
-      ripple(ctx, b.x, b.y + 2, 9 + ((t % 500) / 500) * 4, C.foam)
-    } else if (s.phase === 'lost') {
-      ripple(ctx, b.x, b.y + 1, 5 + ((t % 1200) / 1200) * 8, C.ripple)
-    }
-    if (s.phase === 'waiting' || s.phase === 'bite') {
-      const bob = s.phase === 'waiting' ? Math.floor(t / WATER_FRAME_MS) % 2 : 2 // 입질 때는 쑥 잠긴다
-      if (tip) line(ctx, tip[0], tip[1], b.x, b.y - 5 + bob, C.line)
-      drawSprite(ctx, 'bobber', b.x - 3, b.y - 5 + bob, 1)
-    } else if (s.phase === 'fighting') {
-      // 찌는 물속, 줄 끝에서 물보라가 좌우로 튄다
-      const fx = b.x + Math.round(Math.sin(t / 260) * 6)
-      ripple(ctx, fx, b.y, 6 + ((t % 400) / 400) * 3, C.ripple)
-      if (tip) line(ctx, tip[0], tip[1], fx, b.y - 1, C.line)
-      drawSprite(ctx, 'splash', fx - 4, b.y - 4 + (Math.floor(t / 120) % 2), 1)
-    }
-  }
+  if (b && rodHeld) drawBobber(ctx, s, b, tip)
+
 
   // 캐릭터와 서 있는 것들(나무·야자수 윗부분, 순간이동기 탑): 기준선이 캐릭터 발 이하면 캐릭터 뒤(먼저), 아니면 앞
   const tall: { key: number; draw: () => void }[] = []
@@ -2096,6 +2397,30 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   }
 }
 
+/** 찌·물결·줄(b = 찌 자리, tip = 낚싯대 끝. 같은 좌표계) */
+function drawBobber(ctx: CanvasRenderingContext2D, s: WorldScene, b: Vec, tip: [number, number] | null): void {
+  const t = s.tMs
+  if (s.phase === 'waiting') {
+    ripple(ctx, b.x, b.y + 2, 3 + ((t % 1400) / 1400) * 7, C.ripple)
+  } else if (s.phase === 'bite') {
+    ripple(ctx, b.x, b.y + 2, 4 + ((t % 500) / 500) * 4, C.ripple)
+    ripple(ctx, b.x, b.y + 2, 9 + ((t % 500) / 500) * 4, C.foam)
+  } else if (s.phase === 'lost') {
+    ripple(ctx, b.x, b.y + 1, 5 + ((t % 1200) / 1200) * 8, C.ripple)
+  }
+  if (s.phase === 'waiting' || s.phase === 'bite') {
+    const bob = s.phase === 'waiting' ? Math.floor(t / WATER_FRAME_MS) % 2 : 2 // 입질 때는 쑥 잠긴다
+    if (tip) line(ctx, tip[0], tip[1], b.x, b.y - 5 + bob, C.line)
+    drawSprite(ctx, 'bobber', b.x - 3, b.y - 5 + bob, 1)
+  } else if (s.phase === 'fighting') {
+    // 찌는 물속, 줄 끝에서 물보라가 좌우로 튄다
+    const fx = b.x + Math.round(Math.sin(t / 260) * 6)
+    ripple(ctx, fx, b.y, 6 + ((t % 400) / 400) * 3, C.ripple)
+    if (tip) line(ctx, tip[0], tip[1], fx, b.y - 1, C.line)
+    drawSprite(ctx, 'splash', fx - 4, b.y - 4 + (Math.floor(t / 120) % 2), 1)
+  }
+}
+
 const FARM_C = { stake: '#8b5a2b', stakeTop: '#3b2a1e', rope: '#efe0b0', steam: '#eef2f5cc' }
 
 /** 설비 위: done이면 "다 됨" 말풍선(오르내림), busy면 가운데에서 김 세 줄기가 차례로 오르며 옅어진다 */
@@ -2103,6 +2428,11 @@ function drawMachineState(ctx: CanvasRenderingContext2D, m: FarmMachine, t: numb
   const cx = m.tx * TILE + (m.w * TILE) / 2
   // 그림이 자리보다 높으면 그림 위 끝 기준(지붕 위)
   const top = (m.ty + m.h) * TILE - (SPRITES[facilitySprite(m.id)]?.h ?? m.h * TILE)
+  drawMachineStateAt(ctx, m, cx, top, t)
+}
+
+/** 설비 상태를 그림 위 끝(cx 가운데, top 위 끝)에 */
+function drawMachineStateAt(ctx: CanvasRenderingContext2D, m: FarmMachine, cx: number, top: number, t: number): void {
   if (m.state === 'done') {
     drawSprite(ctx, 'farm-done', cx - 6, top - 12 - (Math.floor(t / 500) % 2), 1)
     return
@@ -2130,13 +2460,13 @@ function drawFootprint(ctx: CanvasRenderingContext2D, r: Rect): void {
 }
 
 /** 농장 바닥: 공사 예정지 테두리, 갈린 이랑 흙과 그 위 작물(단계 그림). 캐릭터보다 먼저 */
-function drawFarmGround(ctx: CanvasRenderingContext2D, f: FarmScene, tx0: number, ty0: number, tx1: number, ty1: number): void {
+function drawFarmGround(ctx: CanvasRenderingContext2D, f: FarmScene, tx0: number, ty0: number, tx1: number, ty1: number, crops = true): void {
   for (const r of f.footprints) if (rectInView(r, tx0, ty0, tx1, ty1)) drawFootprint(ctx, r)
   for (const r of f.soil) {
     if (!rectInView(r, tx0, ty0, tx1, ty1)) continue
     for (let ty = r.ty; ty < r.ty + r.h; ty++) for (let tx = r.tx; tx < r.tx + r.w; tx++) drawSprite(ctx, soilSprite(tx - r.tx, r.w), tx * TILE, ty * TILE, 1)
   }
-  for (const c of f.crops) {
+  if (crops) for (const c of f.crops) {
     if (c.tx < tx0 || c.tx > tx1 || c.ty < ty0 || c.ty > ty1) continue
     drawSprite(ctx, cropSprite(c.crop, c.stage), c.tx * TILE, c.ty * TILE, 1)
   }

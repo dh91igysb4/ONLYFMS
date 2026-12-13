@@ -335,3 +335,19 @@ describe('two-player-football Game', () => {
     expect(getDuelComponent('two-player-football')).toBe(Game)
   })
 })
+
+describe('spectator (mySeat null, 관전 2026-12-13)', () => {
+  test('pick phase: neutral waiting text, no lineup editor', () => {
+    const s = logic.init(rng0, { goals: '3' })
+    render(<Game {...props(logic.view(s, null), { mySeat: null, toMove: 0 })} />)
+    expect(screen.getByText('선수들이 팀과 진형을 고르는 중입니다')).toBeInTheDocument()
+  })
+  test('play phase: board renders and a drag sends nothing', () => {
+    const p = props(logic.view(playing(), null), { mySeat: null })
+    render(<Game {...p} />)
+    const c = canvas()
+    fireEvent.pointerDown(c, { clientX: 10, clientY: 10, pointerId: 1 })
+    fireEvent.pointerUp(window, { clientX: 40, clientY: 40, pointerId: 1 })
+    expect(p.onAction).not.toHaveBeenCalled()
+  })
+})

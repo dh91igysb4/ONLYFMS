@@ -3032,3 +3032,61 @@ describe('집·작업대 옮기기, 잔디밭·돌길 (v47)', () => {
     expect(logic.migrate({ ...logic.init(), isle: isle() }, 46).isle!.housePos).toBeUndefined()
   })
 })
+
+describe('돌려 놓기·도면 편집 옮기기 (v50)', () => {
+  const isle = (over: Record<string, unknown> = {}) => ({ ...ISLE0, ...over }) as NonNullable<State['isle']>
+  /** 초승달 섬에서 돌린 벤치(1×2)를 놓을 수 있는 첫 칸 */
+  const benchAt = (() => {
+    for (let ty = 20; ty < 32; ty++) for (let tx = 8; tx < 30; tx++) if (canDecorate({ layout: 'crescent' }, tx, ty, 'bench', 1) && canDecorate({ layout: 'crescent' }, tx, ty + 2, 'bench', 1)) return { tx, ty }
+    throw new Error('no spot')
+  })()
+  it('decorate rot 1: 벤치는 세로 1×2로 놓이고 세이브에 rot이 남는다. 돌릴 수 없는 꾸미기는 bad_rot', () => {
+    const s0 = fresh({ isle: isle({ decoBox: { bench: 1, lamp: 1 } }) })
+    const r = ok(play(s0, { type: 'decorate', id: 'bench', ...benchAt, rot: 1 }, ctx()))
+    expect(r.state.isle!.deco).toEqual([{ id: 'bench', ...benchAt, rot: 1 }])
+    // 아래 칸도 덮는다(치우기는 덮은 칸 어디서나)
+    const back = ok(play(r.state, { type: 'undecorate', tx: benchAt.tx, ty: benchAt.ty + 1 }, ctx()))
+    expect(back.state.isle!.deco).toEqual([])
+    expect(err(play(s0, { type: 'decorate', id: 'lamp', ...benchAt, rot: 1 }, ctx()))).toBe('bad_rot')
+    expect(err(play(s0, { type: 'decorate', id: 'bench', ...benchAt, rot: 2 } as never, ctx()))).toBe('bad_rot')
+  })
+  it('place rot 1: 침대는 가로 2×1, 탁자는 세로 1×2', () => {
+    const s0 = fresh({ isle: isle({ house: 1, furniture: { bed: 1, table: 1, chair: 1 } }) })
+    const r = ok(play(s0, { type: 'place', id: 'bed', tx: 1, ty: 2, rot: 1 }, ctx()))
+    expect(r.state.isle!.placed).toEqual([{ id: 'bed', tx: 1, ty: 2, rot: 1 }])
+    // 침대 오른쪽 칸(2,2)이 찼다
+    expect(err(play(r.state, { type: 'place', id: 'chair', tx: 2, ty: 2 }, ctx()))).toBe('bad_spot')
+    const t = ok(play(r.state, { type: 'place', id: 'table', tx: 5, ty: 2, rot: 1 }, ctx()))
+    expect(t.state.isle!.placed[1]).toEqual({ id: 'table', tx: 5, ty: 2, rot: 1 })
+    expect(err(play(s0, { type: 'place', id: 'chair', tx: 1, ty: 2, rot: 1 }, ctx()))).toBe('bad_rot')
+  })
+  it('moveDeco: 놓인 꾸미기를 한 번에 옮기고 돌린다. 못 놓는 자리면 바뀌지 않는다', () => {
+    const s0 = fresh({ isle: isle({ deco: [{ id: 'bench', ...benchAt, rot: 1 }] }) })
+    const to = { tx: benchAt.tx, ty: benchAt.ty + 2 }
+    const r = ok(play(s0, { type: 'moveDeco', fx: benchAt.tx, fy: benchAt.ty + 1, ...to, rot: 1 }, ctx()))
+    expect(r.state.isle!.deco).toEqual([{ id: 'bench', ...to, rot: 1 }])
+    expect(r.state.isle!.decoBox).toEqual({})
+    // 자기 자리와 겹쳐 한 칸 내리기도 된다(자기 칸은 비운 것으로 본다)
+    const one = ok(play(s0, { type: 'moveDeco', fx: benchAt.tx, fy: benchAt.ty, tx: benchAt.tx, ty: benchAt.ty + 1, rot: 1 }, ctx()))
+    expect(one.state.isle!.deco[0]).toMatchObject({ ty: benchAt.ty + 1 })
+    const a = isleArrival('crescent')
+    expect(err(play(s0, { type: 'moveDeco', fx: benchAt.tx, fy: benchAt.ty, tx: a.tx, ty: a.ty }, ctx()))).toBe('bad_spot')
+    expect(err(play(s0, { type: 'moveDeco', fx: 0, fy: 0, ...to }, ctx()))).toBe('no_deco_here')
+  })
+  it('moveFurn: 가구를 옮기고 돌린다', () => {
+    const s0 = fresh({ isle: isle({ house: 1, placed: [{ id: 'bed', tx: 1, ty: 2 }] }) })
+    const r = ok(play(s0, { type: 'moveFurn', fx: 1, fy: 3, tx: 3, ty: 2, rot: 1 }, ctx()))
+    expect(r.state.isle!.placed).toEqual([{ id: 'bed', tx: 3, ty: 2, rot: 1 }])
+    expect(err(play(s0, { type: 'moveFurn', fx: 1, fy: 2, tx: 0, ty: 2 }, ctx()))).toBe('bad_spot')
+    expect(err(play(s0, { type: 'moveFurn', fx: 4, fy: 4, tx: 3, ty: 2 }, ctx()))).toBe('no_furn_here')
+  })
+  it('migrate: rot은 돌릴 수 있는 것의 1만 남고, 옛 세이브(rot 없음)는 그대로', () => {
+    const raw = isle({ house: 1, placed: [{ id: 'bed', tx: 1, ty: 2, rot: 1 }, { id: 'chair', tx: 4, ty: 4, rot: 1 }], deco: [{ id: 'bench', ...benchAt, rot: 1 }, { id: 'lamp', tx: benchAt.tx + 3, ty: benchAt.ty, rot: 1 }] })
+    const m = logic.migrate(JSON.parse(JSON.stringify({ ...logic.init(), isle: raw })), logic.version).isle!
+    expect(m.placed).toEqual([{ id: 'bed', tx: 1, ty: 2, rot: 1 }, { id: 'chair', tx: 4, ty: 4 }])
+    expect(m.deco[0]).toEqual({ id: 'bench', ...benchAt, rot: 1 })
+    expect(m.deco.slice(1).every((d) => d.rot === undefined)).toBe(true)
+    const old = isle({ house: 1, placed: [{ id: 'bed', tx: 1, ty: 2 }] })
+    expect(logic.migrate({ ...logic.init(), isle: old }, 49).isle!.placed).toEqual([{ id: 'bed', tx: 1, ty: 2 }])
+  })
+})

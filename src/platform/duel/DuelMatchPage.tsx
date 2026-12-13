@@ -87,6 +87,27 @@ function WaitingInvite({ matchId, initialCode }: { matchId: string; initialCode?
   return <p className="muted">초대 링크를 불러오는 중…</p>
 }
 
+/** 진행 중인 내 대국의 관전 링크(대국 주소). 초대 대국도 이 링크를 받은 사람은 관전한다 */
+function SpectateLink({ matchId }: { matchId: string }) {
+  const [msg, setMsg] = useState('')
+  function copy() {
+    const url = `${location.origin}/duel/${matchId}`
+    try {
+      const p = navigator.clipboard?.writeText(url)
+      if (!p) return setMsg(url)
+      p.then(() => setMsg('관전 링크를 복사했습니다'), () => setMsg(url))
+    } catch {
+      setMsg(url)
+    }
+  }
+  return (
+    <div className="row">
+      <button type="button" className="btn btn-ghost" onClick={copy}>관전 링크 복사</button>
+      {msg && <span className="muted" role="status">{msg}</span>}
+    </div>
+  )
+}
+
 /** 끝난 대국의 내 판돈 결과 (지갑 설계 §9) */
 function StakeLine({ v }: { v: DuelView }) {
   const o = stakeOutcome(v)
@@ -219,7 +240,7 @@ export function DuelMatchPage() {
   const loc = useLocation()
   const navigate = useNavigate()
   const { profile } = useAuth()
-  const { view: v, error, fatal, busy, act, report, resign, cancel } = useDuelMatch(id)
+  const { view: v, error, fatal, busy, act, report, resign, cancel, spectators } = useDuelMatch(id)
   const [rematchBusy, setRematchBusy] = useState(false)
   const [rematchError, setRematchError] = useState<string | null>(null)
   const rematching = useRef(false)
@@ -297,6 +318,10 @@ export function DuelMatchPage() {
           {myTurn ? '내 차례' : '상대 차례'}
         </p>
       )}
+      {v.status === 'active' && !mine && !realtime && v.to_move !== null && (
+        <p className="duel-status" role="status">{`관전 중 · ${nameOf(v, v.to_move)} 차례`}</p>
+      )}
+      {v.status === 'active' && mine && !realtime && <SpectateLink matchId={v.match_id} />}
     </>
   )
   const result = finished && (
@@ -312,6 +337,8 @@ export function DuelMatchPage() {
           <span className="badge">{v.rated ? '랭크' : '친선'}</span>
           {!realtime && <span className="badge">턴 {v.turn_seconds}초</span>}
           {stakeOf(v) > 0 && <span className="badge">판돈 {formatGold(stakeOf(v))}</span>}
+          {v.spectator && <span className="badge">관전</span>}
+          {spectators > 0 && v.status === 'active' && <span className="badge">관전 {spectators}명</span>}
         </div>
       </div>
       {!boardShown && head}

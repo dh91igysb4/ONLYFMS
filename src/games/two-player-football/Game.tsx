@@ -283,7 +283,11 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
           />
         ) : (
           <p className="tpf-wait">
-            {finished ? '경기가 끝났습니다' : v.phase === 'pick' ? '상대가 팀과 진형을 고르는 중입니다' : '상대가 진형을 다시 배치하는 중입니다'}
+            {finished
+              ? '경기가 끝났습니다'
+              : mySeat === null
+                ? v.phase === 'pick' ? '선수들이 팀과 진형을 고르는 중입니다' : '선수들이 진형을 다시 배치하는 중입니다'
+                : v.phase === 'pick' ? '상대가 팀과 진형을 고르는 중입니다' : '상대가 진형을 다시 배치하는 중입니다'}
           </p>
         )
       ) : (

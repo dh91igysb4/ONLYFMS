@@ -5,7 +5,7 @@ import { HOUSE_NAMES } from './valley.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { WorldPlayer } from '../../lib/api.ts'
 import { ISLE_LAYOUTS, type IsleLayoutId } from './data.ts'
-import { HOUSE_MOVE_COST, isleMap } from './isle.ts'
+import { isleMap } from './isle.ts'
 import { HOUSE_MAX, ISLE_ZONES, TOOL_IDS, TOOL_MAX, TOOL_MAX_NO_MINE, clearCost, houseCost, houseNeedsCleared, toolCost, zoneNeeds, MAT_KEYS, MAT_LABEL, hasMats, type Cost, type Mats, type ToolId } from './isleEcon.ts'
 import { BOMB_CAP, BOMB_COST } from './mine/data.ts'
 import { mineOn } from './research.ts'
@@ -13,7 +13,6 @@ import { FURNITURE, type FurnId } from './home.ts'
 import { DECOS, type DecoId } from './deco.ts'
 import { LAMP_NEED } from './patron.ts'
 import type { IsleState } from './logic.ts'
-import type { TileKind } from './map.ts'
 
 type BoatProps = {
   busy: boolean
@@ -224,66 +223,6 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
             )
           })}
         </ul>
-      )}
-    </section>
-  )
-}
-
-/** 섬 꾸미기 놓기 창: 보관함의 꾸미기를 골라 앞 칸에 놓는다 */
-type MoveProps = { house: boolean; bench: boolean; gold: number; onMove: (what: 'house' | 'bench') => void }
-export function DecoPanel({ box, busy, allowed = () => true, hint = null, onPick, move }: { box: Partial<Record<DecoId, number>>; busy: boolean; allowed?: (id: DecoId) => boolean; hint?: string | null; onPick: (id: DecoId) => void; move?: MoveProps }) {
-  const have = DECOS.filter((d) => (box[d.id] ?? 0) > 0)
-  // 집 옮기기는 값이 있어 한 번 더 눌러야 옮긴다
-  const [sure, setSure] = useState(false)
-  return (
-    <section className="fish-panel-body fish-furn" aria-label="꾸미기 놓기">
-      {have.length === 0 ? (
-        <p className="muted">보관함이 비었습니다. 작업대에서 꾸미기를 만들어 주세요</p>
-      ) : (
-        <div className="fish-furn-list">
-          {have.map((d) => (
-            <button key={d.id} type="button" className="btn btn-ghost btn-sm" disabled={busy || !allowed(d.id)} onClick={() => onPick(d.id)}>{`${d.name} ${box[d.id]}개`}</button>
-          ))}
-        </div>
-      )}
-      {hint && have.length > 0 && <p className="fish-shop-note">{hint}</p>}
-      {move && (
-        <>
-          <p className="muted">앞 칸이 집 문 자리(집은 그 위로 5×3칸)나 작업대 자리가 됩니다. 빈 땅이어야 합니다</p>
-          <div className="fish-furn-list">
-            <button type="button" className={`btn btn-sm ${sure ? 'btn-primary' : 'btn-ghost'}`} disabled={busy || !move.house || move.gold < HOUSE_MOVE_COST} onClick={() => (sure ? move.onMove('house') : setSure(true))}>
-              {sure ? `한 번 더 누르면 옮깁니다 (${HOUSE_MOVE_COST.toLocaleString('ko-KR')} JWD)` : `집을 여기로 옮기기 (${HOUSE_MOVE_COST.toLocaleString('ko-KR')} JWD)`}
-            </button>
-            <button type="button" className="btn btn-ghost btn-sm" disabled={busy || !move.bench} onClick={() => move.onMove('bench')}>작업대를 여기로 옮기기</button>
-          </div>
-          {move.house && move.gold < HOUSE_MOVE_COST && <p className="fish-shop-note">JWD가 부족합니다</p>}
-        </>
-      )}
-    </section>
-  )
-}
-
-/** 보관함 창 안내: 앞 칸이 이미 길(풀·꽃)인데 흙길(잔디밭·꽃밭)을 가졌으면 왜 못 고르는지 알린다. 해당 없으면 null */
-export function sameGroundHint(box: Partial<Record<DecoId, number>>, ground: TileKind | null): string | null {
-  if (ground === 'path' && (box.path ?? 0) > 0) return '이미 길인 칸이라 흙길은 놓을 수 없습니다'
-  if (ground === 'grass' && (box.lawn ?? 0) > 0) return '이미 풀밭인 칸이라 잔디밭은 놓을 수 없습니다'
-  if (ground === 'flower' && (box.flowers ?? 0) > 0) return '이미 꽃밭인 칸이라 꽃밭은 놓을 수 없습니다'
-  return null
-}
-
-/** 집 안 가구 놓기 창: 보관함의 가구를 골라 앞 칸에 놓는다(그 자리에 못 놓는 가구는 꺼진다: 침대·탁자는 두 칸이 비어야 한다) */
-export function FurnPanel({ furniture, busy, allowed = () => true, onPick }: { furniture: Partial<Record<FurnId, number>>; busy: boolean; allowed?: (id: FurnId) => boolean; onPick: (id: FurnId) => void }) {
-  const have = FURNITURE.filter((f) => (furniture[f.id] ?? 0) > 0)
-  return (
-    <section className="fish-panel-body fish-furn" aria-label="가구 놓기">
-      {have.length === 0 ? (
-        <p className="muted">보관함이 비었습니다. 섬 작업대에서 가구를 만들어 주세요</p>
-      ) : (
-        <div className="fish-furn-list">
-          {have.map((f) => (
-            <button key={f.id} type="button" className="btn btn-ghost btn-sm" disabled={busy || !allowed(f.id)} onClick={() => onPick(f.id)}>{`${f.name} ${furniture[f.id]}개`}</button>
-          ))}
-        </div>
       )}
     </section>
   )

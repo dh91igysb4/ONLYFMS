@@ -57,7 +57,7 @@ beforeEach(() => {
 })
 
 describe('폐광 탐험 행동(v42)', () => {
-  it('logic.version 49', () => {
+  it('logic.version 51', () => {
     expect(logic.version).toBe(51)
   })
   it('보수: 나무 20을 쓰고 체력 하루치로 연다. 두 번은 안 된다', () => {
