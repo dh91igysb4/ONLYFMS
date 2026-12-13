@@ -1,6 +1,8 @@
 """학교 캠퍼스 건물 복셀 모델(사용자 안내도 모티브, 2026-12-14). 로고·글자는 그리지 않는다.
-1복셀 = 그림 1픽셀, 앞면 = y 큰 쪽, 층 높이는 1층 30·위층 24(본관·우정2관 공통).
+1복셀 = 그림 1픽셀, 앞면 = y 큰 쪽. 그리는 단위의 층 높이는 1층 30·위층 24(본관·우정2관 공통)이고,
+다 그린 뒤 _real_height가 높이를 REAL_H(0.7)배로 줄여 실제 비율(위층 16.8복셀 ≈ 3.7 m)로 맞춘다.
 """
+import functools
 import math
 import numpy as np
 from voxlib import Model, hexc
@@ -1290,6 +1292,45 @@ def moongate():
     for x in range(tx0, tx1):                             # 양옆 아래 가로대
         m.put(x, ty0, 3, '+'); m.put(x, ty1 - 1, 3, '+')
     return m
+
+
+# ---------------------------------------------------------------- 실제 높이
+# 드론 23초 화면을 운동장 선으로 푼 카메라로 재면 우정2관 위층이 16.6복셀(3.65 m)인데 그리는 단위는 24다(약 1.45배).
+# 그린 모델을 세로 10층마다 3층씩 빼서 0.7배로 줄인다. 빼는 층은 바로 아래 층과 가장 같은 층(벽 가운데)이라
+# 1복셀 띠·창틀 같은 경계는 남는다. 가로(위성 바닥)는 그대로다.
+REAL_H = 0.7
+
+
+def _real_height(m, keep=7, block=10):
+    sol, col = m.solid, m.col
+    diff = np.zeros(m.Z)
+    for z in range(1, m.Z):
+        a, b = sol[:, :, z], sol[:, :, z - 1]
+        diff[z] = (a != b).sum() + ((col[:, :, z] != col[:, :, z - 1]).any(-1) & a & b).sum()
+    order = (5, 2, 8, 3, 7, 1, 9, 4, 6, 0)                 # 값이 같으면 띄엄띄엄 뺀다
+    drop = []
+    for z0 in range(0, m.Z, block):
+        zs = [z for z in range(z0, min(z0 + block, m.Z)) if z > 0]
+        n = int(round(len(range(z0, min(z0 + block, m.Z))) * (block - keep) / block))
+        zs.sort(key=lambda z: (diff[z], order.index(z - z0)))
+        drop += zs[:n]
+    ks = np.array(sorted(set(range(m.Z)) - set(drop)))
+    n = Model(m.X, m.Y, len(ks), PAL)
+    n.solid, n.col, n.rnorm = sol[:, :, ks].copy(), col[:, :, ks].copy(), m.rnorm[:, :, ks].copy()
+    n.ground = m.ground
+    return n
+
+
+def _realize(fn):
+    @functools.wraps(fn)
+    def build():
+        return _real_height(fn())
+    return build
+
+
+for _n in ('main_hall', 'dorm2', 'research', 'study', 'dining', 'council', 'dorm1', 'areum', 'changjo', 'greenclub', 'library',
+           'gate', 'pavilion', 'lion', 'moongate'):
+    globals()[_n] = _realize(globals()[_n])
 
 
 ALL = {'campus-main': (main_hall, None, None, (28, 9.5)), 'campus-dorm2': (dorm2, None, None, (15.5, 5)), 'campus-research': (research, None, None, (12, 18)),
