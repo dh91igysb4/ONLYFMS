@@ -30,13 +30,13 @@ BAL = 64               # 발코니 바깥 끝
 G = 36                 # 1층 높이
 F = 30                 # 위층 높이
 TOP = G + 3 * F        # 벽 위 끝 = 126
-BX0, BX1 = 22, 160     # 발코니 가로 범위(왼쪽 유리 상자 ~ 오른쪽 금속 기둥)
+BX0, BX1 = 34, 160     # 발코니 가로 범위(왼쪽 유리 상자 ~ 오른쪽 금속 기둥)
 GX0, GX1 = 170, 184    # 유리 계단실
 TCX, TCY, TR = 202.0, 60.0, 19.0   # 원통 탑 중심·반지름
 TTOP = TOP + 16
 DOOR0, DOOR1 = 145, 159
-LD0, LD1 = 5, 19       # 정면 왼쪽 출입구(x 범위)
-BAYS = [(BX0 + i * 23, BX0 + (i + 1) * 23) for i in range(6)]
+LD0, LD1 = 10, 24      # 정면 왼쪽 출입구(x 범위)
+BAYS = [(BX0 + i * 21, BX0 + (i + 1) * 21) for i in range(6)]
 SUNROOMS = {(1, 3), (2, 0)}   # (위층 번호 0~2, 칸 번호): 발코니를 유리로 막은 방
 
 
@@ -113,7 +113,7 @@ def hall():
                     m.paint(xx, xx + 1, D, BAL, z, z + F - 4, 'n')
                 m.paint(b0 + 2, b1 - 2, BAL - 1, BAL, z, z + 1, 'n')
                 continue
-            window('F', b0 + 4, z + 1, w=15, h=21)
+            window('F', b0 + 3, z + 1, w=15, h=21)
             m.paint(b0 + 1, b0 + 2, D - 1, D, z, z + F - 4, 'M')     # 홈통
             if k == 0 and i in (1, 2, 4):                             # 2층 발코니 실외기
                 m.box(b0 + 1, b0 + 4, D, D + 4, z, z + 5, 'a'); m.paint(b0 + 1, b0 + 4, D + 3, D + 4, z + 1, z + 4, 'A')
@@ -137,43 +137,62 @@ def hall():
             m.box(BX1 - 3 + d, BX1, BAL - 1, BAL, z + d, z + d + 1, 'm')
             m.box(BX1 - 3 + d, BX1, BAL - 1, BAL, z + F - 5 - d, z + F - 4 - d, 'm')
 
-    # ---- 왼쪽 끝 유리 상자(금속 틀): 2~4층, 1층은 돌 기둥
-    m.box(0, BX0, D, BAL, 0, TOP, 'm')
-    m.paint(0, BX0, D, BAL, 0, 5, 'w'); m.paint(0, BX0, D, BAL, 0, 1, 'W')
-    m.paint(0, 1, 0, D, G - 4, TOP, 'm')                      # 왼쪽 끝 면은 금속판
-    for zz in range(G + 6, TOP, 10):
-        m.paint(0, 1, 0, BAL, zz, zz + 1, 'M')
-    def glass(x0, x1, y0, y1, z0, z1, hstep=10, vstep=6, a_is_x=True):
+    # ---- 왼쪽 끝 유리 상자(사진: 둥근 모서리 회색 금속 틀 안에 2~4층 통유리, 모퉁이를 돌아 옆면까지).
+    # 1층은 벽돌 벽이 안으로 들어가 있고 상자가 그 위로 6칸 튀어나와 출입구 차양이 된다
+    m.box(0, BX0, D, BAL, G - 4, TOP, 'm')
+    for dx, dz in ((0, 0), (1, 0), (0, 1)):          # 틀 아래 왼쪽 모서리 둥글게
+        m.carve(dx, dx + 1, D, BAL, G - 4 + dz, G - 3 + dz)
+
+    def curtain(P, a0, a1, mulls):
+        """틀 안 통유리. P(a0, a1, z0, z1, 색) = 그 면에 칠하기. 위는 밝고 아래는 어두운 하늘 비침 + 비스듬한 반짝임"""
+        z0, z1 = G, TOP - 5
+        for z in range(z0, z1):
+            t = (z - z0) / (z1 - z0)
+            P(a0, a1, z, z + 1, 'g' if t < 0.18 else ('G' if t < 0.55 else ('j' if t < 0.88 else 'J')))
+        for z in range(z0 + 5, z1 - 4):
+            a = a0 + 3 + (z - z0) // 3
+            if a + 2 <= a1 - 1:
+                P(a, a + 2, z, z + 1, 'i')
+        for k in range(3):
+            zf = G + k * F
+            P(a0, a1, zf + 14, zf + 15, 'N')                       # 층 가운데 가로 창살
+            if k:
+                P(a0, a1, zf - 3, zf, 'M'); P(a0, a1, zf - 3, zf - 2, 'N')   # 층 바닥 띠
+        for a in mulls:
+            P(a, a + 1, z0, z1, 'N')
+        P(a0 - 1, a0, z0, z1, 'N'); P(a1, a1 + 1, z0, z1, 'N')     # 틀 안쪽 그늘
+        P(a0 - 1, a1 + 1, z0 - 1, z0, 'l'); P(a0, a1, z1 - 1, z1, 'N')
+        P(a0, a0 + 1, z0, z0 + 1, 'm'); P(a1 - 1, a1, z0, z0 + 1, 'm')   # 유리 모서리 둥글게
+        P(a0, a0 + 1, z1 - 1, z1, 'm'); P(a1 - 1, a1, z1 - 1, z1, 'm')
+
+    curtain(lambda a0, a1, z0, z1, c: m.paint(a0, a1, BAL - 1, BAL, z0, z1, c), 4, BX0 - 4, (13, 21))
+    m.paint(0, 1, 36, D, G - 4, TOP, 'm')                         # 옆면 틀(몸통 쪽)
+    curtain(lambda a0, a1, z0, z1, c: m.paint(0, 1, a0, a1, z0, z1, c), 40, BAL - 4, (50,))
+
+    def glass(x0, x1, y0, y1, z0, z1, hstep=10, vstep=6):
         m.paint(x0, x1, y0, y1, z0, z1, 'j')
         m.paint(x0, x1, y0, y1, z0, z0 + (z1 - z0) // 3, 'G')
         for zz in range(z0, z1, hstep):
             m.paint(x0, x1, y0, y1, zz, zz + 1, 'n')
             m.paint(x0, x1, y0, y1, zz + 6, zz + 9, 'J')
         m.paint(x0, x1, y0, y1, z1 - 1, z1, 'n')
-        rng = range(x0, x1, vstep) if a_is_x else range(y0, y1, vstep)
-        for a in rng:
-            if a_is_x: m.paint(a, a + 1, y0, y1, z0, z1, 'n')
-            else: m.paint(x0, x1, a, a + 1, z0, z1, 'n')
-        if a_is_x: m.paint(x1 - 1, x1, y0, y1, z0, z1, 'n')
-        else: m.paint(x0, x1, y1 - 1, y1, z0, z1, 'n')
-    glass(3, BX0 - 3, BAL - 1, BAL, G + 2, TOP - 8)
-    glass(0, 1, 30, BAL - 3, G + 2, TOP - 8, a_is_x=False)
-    window('L', 8, G + 5, h=15); window('L', 8, G + F + 5, h=15); window('L', 8, G + 2 * F + 5, h=15)
+        for a in range(x0, x1, vstep):
+            m.paint(a, a + 1, y0, y1, z0, z1, 'n')
+        m.paint(x1 - 1, x1, y0, y1, z0, z1, 'n')
+    for k in range(3):
+        window('L', 12, G + k * F + 5, h=15)
 
-    # ---- 정면 왼쪽 출입구(2026-12-14 사용자): 왼쪽 유리 상자 아래 1층, 유리 두 짝 문 + 작은 금속 차양
-    f = BAL - 1
-    m.paint(LD0 - 1, LD1 + 1, f, BAL, 0, 31, 'F')
-    m.paint(LD0, LD1, f, BAL, 0, 29, 'g')
+    # ---- 정면 왼쪽 출입구(2026-12-14 사용자): 유리 상자 아래 들어간 벽돌 벽에 유리 두 짝 문, 계단, 등
+    face('F', LD0 - 2, LD1 + 2, 0, 31, 'F')
+    face('F', LD0, LD1, 0, 29, 'g')
     mid = (LD0 + LD1) // 2
-    m.paint(LD0 + 1, mid - 1, f, BAL, 2, 28, 'G'); m.paint(mid + 1, LD1 - 1, f, BAL, 2, 28, 'G')
-    m.paint(LD0 + 1, mid - 1, f, BAL, 2, 9, 'g'); m.paint(mid + 1, LD1 - 1, f, BAL, 2, 9, 'g')
-    m.paint(mid - 1, mid + 1, f, BAL, 0, 29, 'F')
-    m.paint(mid - 2, mid - 1, f, BAL, 12, 17, 'l'); m.paint(mid + 1, mid + 2, f, BAL, 12, 17, 'l')
-    m.paint(LD0 + 2, LD0 + 4, f, BAL, 21, 26, 'i')
-    m.box(0, BX0 + 2, BAL, BAL + 7, 31, 34, 'm')                 # 차양
-    m.paint(0, BX0 + 2, BAL, BAL + 7, 31, 32, 'M'); m.paint(0, BX0 + 2, BAL, BAL + 7, 33, 34, 'l')
-    m.box(LD0 - 3, LD1 + 3, BAL, BAL + 4, 0, 2, 'w'); m.box(LD0 - 3, LD1 + 3, BAL + 4, BAL + 7, 0, 1, 'W')   # 계단
-    m.paint(1, 3, f, BAL, 20, 24, 'K'); m.paint(1, 3, f, BAL, 24, 25, 'F')   # 등
+    face('F', LD0 + 1, mid - 1, 2, 28, 'G'); face('F', mid + 1, LD1 - 1, 2, 28, 'G')
+    face('F', LD0 + 1, mid - 1, 2, 9, 'g'); face('F', mid + 1, LD1 - 1, 2, 9, 'g')
+    face('F', mid - 1, mid + 1, 0, 29, 'F')
+    face('F', mid - 2, mid - 1, 12, 17, 'l'); face('F', mid + 1, mid + 2, 12, 17, 'l')
+    face('F', LD0 + 2, LD0 + 4, 21, 26, 'i')
+    m.box(LD0 - 4, LD1 + 4, D, D + 4, 0, 2, 'w'); m.box(LD0 - 4, LD1 + 4, D + 4, D + 7, 0, 1, 'W')   # 계단
+    face('F', LD0 - 6, LD0 - 4, 20, 24, 'K'); face('F', LD0 - 6, LD0 - 4, 24, 25, 'F')   # 등
 
     # ---- 유리 계단실(몸통과 원통 탑 사이, 남색 틀)
     m.box(GX0, GX1, D, BAL, G - 4, TOP, 'j')
@@ -212,12 +231,12 @@ def hall():
 
     # ---- 1층 앞: 초록 틀 유리 띠(왼쪽), 벽돌 입구, 넓은 금속 차양
     face('F', BX0, 124, 5, 12, 'w')
-    for a0 in range(26, 120, 19):
-        face('F', a0, a0 + 17, 12, 31, 'T')
-        face('F', a0 + 1, a0 + 16, 13, 30, 'G')
-        face('F', a0 + 1, a0 + 16, 13, 19, 'g')
-        face('F', a0 + 8, a0 + 9, 13, 30, 'u')
-        face('F', a0 + 1, a0 + 16, 24, 25, 'u')
+    for a0 in range(38, 118, 17):
+        face('F', a0, a0 + 15, 12, 31, 'T')
+        face('F', a0 + 1, a0 + 14, 13, 30, 'G')
+        face('F', a0 + 1, a0 + 14, 13, 19, 'g')
+        face('F', a0 + 7, a0 + 8, 13, 30, 'u')
+        face('F', a0 + 1, a0 + 14, 24, 25, 'u')
         face('F', a0 + 3, a0 + 5, 26, 29, 'i')
     m.box(120, GX1 + 6, D, D + 13, 32, 36, 'm')                   # 차양
     m.paint(120, GX1 + 6, D, D + 13, 32, 33, 'M'); m.paint(120, GX1 + 6, D, D + 13, 35, 36, 'l')
@@ -241,7 +260,7 @@ def hall():
                     m.put(x, y, z, 'V' if z == 3 + h and (x + y) % 3 else ('e' if z < 6 else 'v'))
                 if (x * 13 + y * 5) % 17 == 0:
                     m.put(x, y, 4 + h, 'P' if x % 2 else 'p')
-    planter(26, 70); planter(76, 120)
+    planter(38, 76); planter(82, 120)
 
     # ---- 지붕: 초록 방수 바닥 + 낮은 금속 턱 + 흰 난간
     roof = np.zeros((X, Y), bool)
