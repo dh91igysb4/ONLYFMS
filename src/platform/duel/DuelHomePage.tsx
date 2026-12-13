@@ -307,6 +307,20 @@ export function DuelHomePage() {
                 })}
               </section>
 
+              <section className="fm-panel" aria-label="진행 중 대국">
+                <h3 className="fm-panel-head">진행 중 대국</h3>
+                {(list.live ?? []).length === 0 && <p className="fm-empty">관전할 수 있는 대국이 없습니다</p>}
+                {(list.live ?? []).map((m) => (
+                  <Link key={m.id} to={`/duel/${m.id}`} className="fm-row">
+                    <span className="fm-row-main">
+                      <span className="fm-row-title">{`${m.players[0]?.handle ?? '알 수 없음'} vs ${m.players[1]?.handle ?? '알 수 없음'}`}</span>
+                      <span className="fm-row-sub">{meta(m)}</span>
+                    </span>
+                    <span className="fm-row-go">관전 ›</span>
+                  </Link>
+                ))}
+              </section>
+
               <section className="fm-panel" aria-label="최근 결과">
                 <h3 className="fm-panel-head">최근 결과</h3>
                 {list.recent.length === 0 ? <p className="fm-empty">아직 끝난 대국이 없습니다</p> : (

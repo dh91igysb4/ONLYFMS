@@ -153,3 +153,12 @@ describe('yacht Game', () => {
     expect(b.container.querySelectorAll('td[aria-current="true"]')).toHaveLength(0)
   })
 })
+
+describe('spectator (mySeat null, 관전 2026-12-13)', () => {
+  test('renders both sheets without roll controls', () => {
+    const p = props({ ...base, dice: [1, 2, 3, 4, 5], rolls: 1 }, { mySeat: null, toMove: 0 })
+    render(<Game {...p} />)
+    for (const b of screen.queryAllByRole('button')) fireEvent.click(b)
+    expect(p.onAction).not.toHaveBeenCalled()
+  })
+})

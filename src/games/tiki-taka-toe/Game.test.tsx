@@ -195,3 +195,13 @@ describe('tiki-taka-toe Game', () => {
     expect(screen.getByText(/나나: 턴 넘김/)).toBeTruthy()
   })
 })
+
+describe('spectator (mySeat null, 관전 2026-12-13)', () => {
+  test('cells are not playable and no offer buttons', () => {
+    const p = props(base(), { mySeat: null })
+    render(<Game {...p} />)
+    fireEvent.click(cellBtn(0))
+    expect(p.onAction).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /무승부/ })).toBeNull()
+  })
+})

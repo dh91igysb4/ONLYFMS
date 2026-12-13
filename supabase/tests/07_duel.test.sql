@@ -2,7 +2,7 @@
 -- 한 트랜잭션 안에서 now()는 고정이다. 대국 행은 슈퍼유저(= Edge Function의 소유자 연결)로 직접 넣는다.
 -- 게임 id는 등록부와 무관한 테스트용 문자열(g-*)을 쓰고, 숨김 게임 확인에만 yacht를 쓴다.
 begin;
-select plan(101);
+select plan(107);
 -- 요트는 공개됐지만(마이그레이션 yacht_public), 숨김 게임 규칙을 검사하려고 이 트랜잭션 안에서만 다시 숨긴다.
 insert into public.hidden_games (game_id) values ('yacht') on conflict do nothing;
 
@@ -333,6 +333,35 @@ select is((select e -> 'players' from jsonb_array_elements(public.duel_list() ->
   'duel_list: players in seat order with rating');
 select ok(not exists (select 1 from jsonb_array_elements(public.duel_list() -> 'mine') e where e ? 'state' or e ? 'invite_code'),
   'duel_list: items carry no state or invite_code');
+
+-- live(관전, 2026-12-13): 진행 중 공개 대국 중 내가 두지 않는 것. 초대 대국·숨김 게임(비관리자)은 빠진다
+select is(public.duel_list() -> 'live', '[]'::jsonb, 'duel_list live: my own matches are not listed');
+reset role;
+insert into public.duel_matches
+  (id, game_id, logic_version, rated, visibility, invite_code, status, created_by, players,
+   turn_seconds, turn_deadline, created_at, started_at) values
+  ('f0000000-0000-0000-0000-000000000009', 'yacht', 1, true, 'public', null, 'active', :'u4',
+     array[:'u4', :'u2']::uuid[], 60, now() + interval '1 minute', now() - interval '2 minutes', now() - interval '1 minute');
+set local role authenticated;
+set local request.jwt.claims = :'C3';
+select is((select jsonb_agg(e ->> 'id') from jsonb_array_elements(public.duel_list() -> 'live') e),
+  '["f0000000-0000-0000-0000-000000000004","f0000000-0000-0000-0000-000000000005"]'::jsonb,
+  'duel_list live: public active matches of others, invite (03) excluded, hidden yacht excluded');
+select ok(not exists (select 1 from jsonb_array_elements(public.duel_list() -> 'live') e where e ? 'state' or e ? 'invite_code'),
+  'duel_list live: items carry no state or invite_code');
+set local request.jwt.claims = :'ADM';
+select ok(public.duel_list() -> 'live' @> '[{"id":"f0000000-0000-0000-0000-000000000009"}]',
+  'duel_list live: admin sees hidden game match');
+reset role;
+update public.duel_matches set status = 'void', end_reason = 'void', ended_at = now()
+ where id = 'f0000000-0000-0000-0000-000000000009';
+select is((select count(*)::int from public.duel_matches where id = 'f0000000-0000-0000-0000-000000000009' and status = 'void'), 1,
+  'duel_list live: fixture 09 retired');
+set local role authenticated;
+set local request.jwt.claims = :'ADM';
+select ok(not (public.duel_list() -> 'live' @> '[{"id":"f0000000-0000-0000-0000-000000000009"}]'),
+  'duel_list live: finished matches are not listed');
+set local request.jwt.claims = :'C1';
 
 -- ---------------------------------------------------------------- hidden game
 select ok(not (public.duel_list() -> 'lobby' @> '[{"id":"f0000000-0000-0000-0000-000000000008"}]'),
