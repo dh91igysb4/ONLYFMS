@@ -23,13 +23,15 @@ PAL = {
     'K': '#ffd36a',
     'x': '#5c9a78', 'X': '#4f8a6a', 'y': '#74ad8c',                   # 초록 방수 지붕
     'B': '#1f4f86', 'b': '#173a66', 'C': '#4a82c2', 'U': '#6e5346', 'u': '#5d463b',   # 연구센터 파란 유리·갈색 덱
-    'c': '#e9dfb0', 'a': '#cfc391', 'z': '#4a4f57', 'Z': '#3b4047', 'A': '#7a3f3a', 'Y': '#693430',   # 누런 벽·짙은 기와·붉은 갈색 지붕
-    'I': '#a5523d', 'L': '#8c4433', '1': '#a9d6a0', '2': '#93c48c', '3': '#3fae7c',                 # 붉은 벽돌·연초록 둥근 지붕·그물
+    'c': '#e4c784', 'a': '#c8a865', 'z': '#4a4f57', 'Z': '#3b4047', 'A': '#7a3f3a', 'Y': '#693430',   # 누런 벽·짙은 기와·붉은 갈색 지붕
+    'I': '#a5523d', 'L': '#8c4433', '1': '#a3c4a9', '2': '#8cae95', '3': '#3fae7c',                 # 붉은 벽돌·연초록 둥근 지붕·그물
     '4': '#6fb8a6', '5': '#a6dccb', '6': '#3f8372', '7': '#e7b3ad', '8': '#c9a27a', '9': '#b08a66',   # 초록빛 유리·분홍 난간벽·황토 벽돌
     '!': '#c27f6c', '@': '#a96b5b', '#': '#3f6b52', '$': '#4f7d62',   # 우정1관 연분홍 벽돌·줄눈, 짙은 초록 경사 처마
     '%': '#6b4a33', '&': '#5a3a2c', '*': '#4c3025', '+': '#c9ced2', '=': '#6fb48a', '?': '#bdb8ae', '^': '#a29d93', '(': '#b5473a', ')': '#9a3a30',
     '[': '#6b5953', ']': '#574843', '{': '#7a6862',                   # 본관 서쪽 동 회갈색 벽돌(드론 52초 중앙값 104,88,84)
     '<': '#6e3a2c', '>': '#5c3024',                                   # 식당 창 아래 갈색 벽돌
+    '/': '#77575b', ':': '#664a4e',                                   # 아름관 지붕(드론 30초 중앙값 117,92,100: 회보랏빛 갈색)
+    ';': '#5f6b70', ',': '#4f5a5f',                                   # 우정1관 탑 지붕(드론 30초 96,109,113: 짙은 회색)
     '0': '#2c3238', '-': '#cdd1d3', '_': '#7c868c',                   # 짙은 창 유리·흰 창틀·회색 금속 차양
     's': '#e4e6e3', 'S': '#cfd2cf', 'd': '#2f4f86', 'D': '#4a6fae',   # 흰 골판 지붕·태양광
 }
@@ -736,8 +738,8 @@ def research():
                 m.box(x, x + 1, y, y + 1, t, t + 1, 'x' if (x * 7 + y * 13) % 41 else 'X')
     # 태양광(긴 동 서쪽 가장자리 따라 긴 줄, 낮게 기움)
     for y in range(84, 262):
-        for x in range(5, 30):
-            z = RTOP + 3 + (30 - x) // 8
+        for x in range(5, 37):                            # 위성: 긴 동 폭의 약 40%
+            z = RTOP + 3 + (37 - x) // 8
             m.box(x, x + 1, y, y + 1, RTOP + 1, z + 1, 'N'); m.paint(x, x + 1, y, y + 1, z, z + 1, 'D' if x % 8 == 5 or y % 9 == 0 else 'd')
     # 둥근 은색 천창(태양광 동쪽)
     for x in range(34, 78):
@@ -746,7 +748,7 @@ def research():
             if hz > 0:
                 m.box(x, x + 1, y, y + 1, RTOP + 1, RTOP + 1 + hz, 'l' if y % 6 else 'm', n=np.array([(x - 56) / 22.0, 0, 0.8]))
     # 은색 돔(머리 지붕, 흰 원통 받침)
-    DCX, DCY, DR = 62.0, 58.0, 13.0
+    DCX, DCY, DR = 62.0, 58.0, 16.0                       # 위성: 지름 약 32복셀, 드론 14초: 반짝이는 은색
     for x in range(int(DCX - DR), int(DCX + DR) + 1):
         for y in range(int(DCY - DR), int(DCY + DR) + 1):
             dx, dy = x + 0.5 - DCX, y + 0.5 - DCY
@@ -757,13 +759,14 @@ def research():
             hz = int(math.sqrt(DR * DR - r2))
             for z in range(RTOP + 6, RTOP + 6 + hz + 1):
                 nn = np.array([dx, dy, z - RTOP - 6 + 0.5]); nn = nn / np.linalg.norm(nn)
-                m.put(x, y, z, 'N' if abs(dx) < 1.5 and dy > 0 else ('l' if (dx + dy) < -5 else 'm'), n=nn)
+                hl = dx + dy - (z - RTOP - 6) * 0.6
+                m.put(x, y, z, 'N' if abs(dx) < 1.0 and dy > 0 else ('h' if hl < -12 else ('l' if hl < -4 else ('m' if hl < 6 else 'M'))), n=nn)
     return m
 
 
 # ---------------------------------------------------------------- 나머지 건물(공용 도구)
 # 바닥 크기·모양은 위성사진(돌린 것), 벽·지붕은 드론 영상 22~32초(운동장 둘레)와 34~44초(본관 서쪽)를 따른다.
-def _walls(m, x0, x1, y0, y1, z1, wall, line, faces='nsew', step=12, ww=6, glass='g', g0=None):
+def _walls(m, x0, x1, y0, y1, z1, wall, line, faces='nsew', step=12, ww=6, glass='g', g0=None, fr='F'):
     """벽 상자 + 층마다 창(면마다). 층 높이는 G·F"""
     m.box(x0, x1, y0, y1, 0, z1, wall)
     m.paint(x0, x1, y0, y1, 0, 3, 'W')
@@ -773,14 +776,14 @@ def _walls(m, x0, x1, y0, y1, z1, wall, line, faces='nsew', step=12, ww=6, glass
         zb = z + 6
         for a in range(x0 + 5, x1 - ww - 3, step):
             if 's' in faces:
-                m.paint(a, a + ww, y1 - 1, y1, zb, zb + 12, 'F'); m.paint(a + 1, a + ww - 1, y1 - 1, y1, zb + 1, zb + 11, glass); m.paint(a + 1, a + ww - 1, y1 - 1, y1, zb + 8, zb + 11, 'j')
+                m.paint(a, a + ww, y1 - 1, y1, zb, zb + 12, fr); m.paint(a + 1, a + ww - 1, y1 - 1, y1, zb + 1, zb + 11, glass); m.paint(a + 1, a + ww - 1, y1 - 1, y1, zb + 8, zb + 11, 'j')
             if 'n' in faces:
-                m.paint(a, a + ww, y0, y0 + 1, zb, zb + 12, 'F'); m.paint(a + 1, a + ww - 1, y0, y0 + 1, zb + 1, zb + 11, glass)
+                m.paint(a, a + ww, y0, y0 + 1, zb, zb + 12, fr); m.paint(a + 1, a + ww - 1, y0, y0 + 1, zb + 1, zb + 11, glass)
         for a in range(y0 + 5, y1 - ww - 3, step):
             if 'e' in faces:
-                m.paint(x1 - 1, x1, a, a + ww, zb, zb + 12, 'F'); m.paint(x1 - 1, x1, a + 1, a + ww - 1, zb + 1, zb + 11, glass); m.paint(x1 - 1, x1, a + 1, a + ww - 1, zb + 8, zb + 11, 'j')
+                m.paint(x1 - 1, x1, a, a + ww, zb, zb + 12, fr); m.paint(x1 - 1, x1, a + 1, a + ww - 1, zb + 1, zb + 11, glass); m.paint(x1 - 1, x1, a + 1, a + ww - 1, zb + 8, zb + 11, 'j')
             if 'w' in faces:
-                m.paint(x0, x0 + 1, a, a + ww, zb, zb + 12, 'F'); m.paint(x0, x0 + 1, a + 1, a + ww - 1, zb + 1, zb + 11, glass)
+                m.paint(x0, x0 + 1, a, a + ww, zb, zb + 12, fr); m.paint(x0, x0 + 1, a + 1, a + ww - 1, zb + 1, zb + 11, glass)
 
 
 def _flat(m, x0, x1, y0, y1, z, c='x', c2='X', rim='H', lip=2, rh=3):
@@ -819,7 +822,7 @@ def _ac(m, x, y, z):
 def study():
     m = Model(76 + 14, 232 + 8, 130, PAL); o = 4
     T3 = G + 2 * F
-    _walls(m, o, o + 76, o, o + 212, T3, 'c', 'a', glass='J')   # 위성 겹침: 기와 지붕 길이 약 13.3칸
+    _walls(m, o, o + 76, o, o + 212, T3, 'c', 'a', glass='0', fr='H', step=14, ww=11)   # 위성 겹침: 기와 지붕 길이 약 13.3칸. 나무위키: 누런 벽, 넓은 흰 틀 창
     for z in (G, G + F):                                  # 복도 판 + 난간벽
         m.box(o + 76, o + 81, o + 4, o + 208, z - 2, z, 'a')
         m.box(o + 80, o + 81, o + 4, o + 208, z, z + 9, 'c'); m.paint(o + 80, o + 81, o + 4, o + 208, z + 8, z + 9, 'h')
@@ -827,7 +830,7 @@ def study():
     for a in range(o + 4, o + 208, 23):
         m.box(o + 79, o + 81, a, a + 2, 0, T3, 'c')
     _hip(m, o, o + 81, o, o + 212, T3, 22, 'z', 'Z')
-    _walls(m, o, o + 76, o + 212, o + 232, G + F, 'c', 'a', faces='sew', glass='J')
+    _walls(m, o, o + 76, o + 212, o + 232, G + F, 'c', 'a', faces='sew', glass='0', fr='H', step=14, ww=11)
     _flat(m, o, o + 76, o + 212, o + 232, G + F)
     for y in range(o + 216, o + 229):                     # 초록 유리 차양(평지붕 위)
         m.box(o + 12, o + 60, y, y + 1, G + F + 5, G + F + 6, 'T' if y % 5 else 't')
@@ -994,7 +997,7 @@ def dorm1():
         for z in range(TT - 16, TT - 6):
             if math.hypot(x + 0.5 - (tx0 + 10), z + 0.5 - (TT - 11)) < 3:
                 m.paint(x, x + 1, ty1 - 1, ty1, z, z + 1, 'n')
-    _hip(m, tx0, tx1, ty0, ty1, TT, 11, '#', '$', over=3)
+    _hip(m, tx0, tx1, ty0, ty1, TT, 11, ';', ',', over=3)   # 드론 30초는 짙은 회색(지상 사진은 초록, 영상을 따름)
     # 서쪽 면 3단 흰 둥근 발코니(높은 동 바로 남쪽): 위성에서 몸통 서쪽 벽·높은 동 남쪽 벽 모서리를 중심으로 한 부채꼴(반지름 약 30),
     # 사진(ref-stairs-brick)에서 층마다 흰 난간벽 띠, 맨 위는 초록 둥근 경사 지붕
     CXB, CYB, RB = bx + 0.0, ty1 + 0.0, 30.0
@@ -1053,12 +1056,12 @@ def areum():
     m.box(gx0 - 2, gx1 + 2, FY, FY + 6, G - 6, G - 3, 'l')
     # 지붕: 앞을 덮는 큰 우진각 + 뒤쪽 낮은 지붕 둘
     # 위성 겹침: 붉은 갈색 지붕은 앞쪽 x 0~95와 오른쪽 뒤 날개(y 1~62)
-    _hip(m, o + 70, o + 123, o + 1, o + 62, T3, 11, 'A', 'Y', over=2, slope=0.4)
-    _hip(m, o + 40, o + 95, o + 31, o + 58, T3, 11, 'A', 'Y', over=2, slope=0.4)
-    _hip(m, o, o + 95, o + 55, FY, T3, 14, 'A', 'Y', over=3, slope=0.4)
+    _hip(m, o + 70, o + 123, o + 1, o + 62, T3, 11, '/', ':', over=2, slope=0.4)
+    _hip(m, o + 40, o + 95, o + 31, o + 58, T3, 11, '/', ':', over=2, slope=0.4)
+    _hip(m, o, o + 95, o + 55, FY, T3, 14, '/', ':', over=3, slope=0.4)
 
     for (x, y) in ((o + 14, o + 70), (o + 56, o + 66), (o + 92, o + 64), (o + 100, o + 14), (o + 52, o + 40)):   # 하늘색 환기구
-        m.box(x, x + 4, y, y + 4, T3 + 5, T3 + 10, 'J')
+        m.box(x, x + 4, y, y + 4, T3 + 5, T3 + 10, 'C')   # 드론 30초: 파란 환기구
     m.box(o + 72, o + 86, o + 22, o + 34, T3, T3 + 10, 'l')    # 뒤 날개 위 실외기 자리
     for k in range(2):
         _ac(m, o + 73, o + 22 + k * 6, T3 + 10)
