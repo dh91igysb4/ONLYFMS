@@ -333,15 +333,15 @@ def main_hall():
 
 # ---------------------------------------------------------------- 우정2관
 # 드론 영상(2021-03-15, 약 25~31초)의 실제 모습 + 위성사진 비율(길이 15.3칸 × 깊이 4.5칸).
-# 바닥 248×80, 4층(1층 30 + 위층 24×3 = 102). 주황 벽돌 몸통 x 0~208·y 0~64, 2~4층 앞에 회색 금속 틀 발코니(y 64~70)와 난간,
-# 왼쪽 끝 회색 틀 유리 상자, 1층은 초록 틀 유리 띠, 오른쪽 끝 검은 돌 원통 탑(중심 226, 56, 반지름 20, 지붕보다 높고 윗면 초록),
+# 바닥 248×80, 4층(1층 30 + 위층 24×3 = 102). 주황 벽돌 몸통 x 0~244·y 0~64, 2~4층 앞에 회색 금속 틀 발코니(y 64~70)와 난간,
+# 왼쪽 끝 회색 틀 유리 상자, 1층은 초록 틀 유리 띠, 오른쪽 앞 모서리에 반쯤 박힌 검은 돌 원통 탑(중심 224, 58, 반지름 20, 지붕보다 높고 윗면 초록, 오른쪽 앞에 세로 창 줄),
 # 초록 방수 평지붕. 마을회관(hall_model)과 같은 건물이 모티브지만 회관은 마을 칸(14×5)에 맞춘 비율·문 배치라 따로 그린다. 색은 회관 팔레트.
 DX, DY, DZ = 248, 80, 140
 DD, DBAL = 64, 70
 DG, DF = 30, 24
 DTOP = DG + 3 * DF        # 102
-DBODY = 208
-DTC = (226.0, 56.0, 20.0)
+DBODY = 244
+DTC = (224.0, 58.0, 20.0)
 DTTOP = DTOP + 14
 
 
@@ -381,7 +381,8 @@ def dorm2():
         m.paint(a + w // 2, a + w // 2 + 1, y, y + 1, z + 1, z + h - 1, 'F')
         m.paint(a + 2, a + 4, y, y + 1, z + h - 4, z + h - 2, 'i')
 
-    BX0, BX1 = 36, 200
+    BX0, BX1 = 36, 190
+    SX0, SX1 = 198, 206      # 발코니 틀과 탑 사이 어두운 유리 계단실
     for k in range(3):
         z = DG + k * DF
         # 층 띠(금속판)와 발코니 바닥·흰 난간
@@ -390,19 +391,22 @@ def dorm2():
         m.box(BX0, BX1, DD, DBAL, z - 3, z, 'm')
         m.paint(BX0, BX1, DD, DBAL, z - 3, z - 2, 'M'); m.paint(BX0, BX1, DD, DBAL, z - 1, z, 'l')
         for x in range(BX0, BX1):
-            for zz in range(z, z + 7):
-                m.put(x, DBAL - 1, zz, 'H' if x % 2 == 0 else 'N')
-            m.put(x, DBAL - 1, z + 7, 'H')
+            if x % 5 == 0:                       # 얇은 난간: 살은 드문드문, 위 가로대만 이어진다(뒤 벽·창이 보이게)
+                for zz in range(z, z + 6):
+                    m.put(x, DBAL - 1, zz, 'H')
+            m.put(x, DBAL - 1, z + 6, 'H'); m.put(x, DBAL - 1, z + 3, 'N')
         for a in range(BX0 + 4, BX1 - 14, 20):
             win(DD - 1, a, z + 1, w=15, h=18)
             m.paint(a - 2, a - 1, DD - 1, DD, z, z + DF - 3, 'M')
+            if (a // 20 + k) % 2 == 0:               # 발코니 실외기
+                m.box(a + 16, a + 19, DD, DD + 3, z, z + 5, 'a'); m.paint(a + 16, a + 19, DD + 2, DD + 3, z + 1, z + 4, 'A')
         for a in range(8, DBODY - 14, 20):
             win(0, a, z + 4)
     # 지붕 처마 띠, 발코니 오른쪽 끝 금속 기둥
-    m.box(0, DBODY, DD, DBAL + 1, DTOP - 4, DTOP, 'm'); m.paint(0, DBODY, DD, DBAL + 1, DTOP - 4, DTOP - 3, 'M')
-    m.box(BX1, DBODY, DD, DBAL, DG - 3, DTOP, 'm')
+    m.box(0, SX1, DD, DBAL + 1, DTOP - 4, DTOP, 'm'); m.paint(0, SX1, DD, DBAL + 1, DTOP - 4, DTOP - 3, 'M')
+    m.box(BX1, SX0, DD, DBAL, DG - 3, DTOP, 'm')
     for zz in range(DG, DTOP, 10):
-        m.paint(BX1, DBODY, DD, DBAL, zz, zz + 1, 'M')
+        m.paint(BX1, SX0, DD, DBAL, zz, zz + 1, 'M')
 
     # 왼쪽 끝 유리 상자(회색 틀 + 통유리, 옆면까지)
     m.box(0, BX0, DD, DBAL, DG - 3, DTOP, 'm')
@@ -428,11 +432,11 @@ def dorm2():
     curtain(lambda a0, a1, z0, z1, c: m.paint(0, 1, a0, a1, z0, z1, c), 44, DBAL - 3, (55,))
 
     # 1층: 초록 틀 유리 띠와 유리문 둘, 뒤 창
-    for a0 in range(34, 196, 17):
+    for a0 in range(34, 180, 17):
         if 96 <= a0 <= 112:
             continue
-        m.paint(a0, a0 + 15, DD - 1, DD, 8, 25, 'T'); m.paint(a0 + 1, a0 + 14, DD - 1, DD, 9, 24, 'G')
-        m.paint(a0 + 1, a0 + 14, DD - 1, DD, 9, 14, 'g'); m.paint(a0 + 7, a0 + 8, DD - 1, DD, 9, 24, 'u')
+        m.paint(a0, a0 + 15, DD - 1, DD, 8, 25, 'F'); m.paint(a0 + 1, a0 + 14, DD - 1, DD, 9, 24, 'G')
+        m.paint(a0 + 1, a0 + 14, DD - 1, DD, 9, 14, 'g'); m.paint(a0 + 7, a0 + 8, DD - 1, DD, 9, 24, 'F')
     for d0 in (10, 100):
         m.paint(d0 - 1, d0 + 15, DD - 1, DD, 0, 26, 'F'); m.paint(d0, d0 + 14, DD - 1, DD, 0, 24, 'g')
         m.paint(d0 + 1, d0 + 6, DD - 1, DD, 2, 23, 'G'); m.paint(d0 + 8, d0 + 13, DD - 1, DD, 2, 23, 'G')
@@ -464,26 +468,30 @@ def dorm2():
                     c = 'n' if (z % 10 == 0 or ang < 20 or ang > 50) else ('J' if z % 10 > 6 else ('G' if z < DTTOP * 0.4 else 'j'))
                 if z >= DTTOP - 2: c = 't'
                 m.box(x, x + 1, y, y + 1, z, z + 1, c, n=nv)
-    # 몸통과 탑 사이 유리 계단실
-    m.box(DBODY, int(cx - R) + 4, 30, DD, 0, DTOP, 'j')
-    for zz in range(0, DTOP, 10):
-        m.paint(DBODY, int(cx - R) + 4, DD - 1, DD, zz, zz + 1, 'n'); m.paint(DBODY, int(cx - R) + 4, DD - 1, DD, zz + 6, zz + 9, 'J')
+    # 발코니 틀과 탑 사이 어두운 유리 계단실, 그 아래 출입구 차양
+    m.paint(SX0, SX1, DD - 1, DD, DG - 3, DTOP - 4, 'F')
+    for zz in range(DG, DTOP - 6, 8):
+        m.paint(SX0 + 1, SX1 - 1, DD - 1, DD, zz, zz + 6, 'g'); m.paint(SX0 + 1, SX1 - 1, DD - 1, DD, zz + 4, zz + 6, 'G')
+    m.box(178, 206, DD, DD + 12, DG - 4, DG - 1, 'm'); m.paint(178, 206, DD, DD + 12, DG - 4, DG - 3, 'M')
+    m.paint(184, 198, DD - 1, DD, 0, 24, 'F'); m.paint(185, 190, DD - 1, DD, 2, 23, 'G'); m.paint(192, 197, DD - 1, DD, 2, 23, 'G')
 
-    # 지붕: 초록 방수 + 낮은 금속 턱, 옥탑·실외기
+    # 지붕: 초록 방수 + 낮은 금속 턱, 뒤 오른쪽 흰 옥탑·뒤 왼쪽 흰 턱·실외기
     for x in range(DBODY):
-        for y in range(DBAL + 1):
-            edge = x < 2 or x >= DBODY - 2 or y < 2 or y >= DBAL - 1
-            if edge:
+        for y in range(DBAL + 1 if x < SX1 else DD):
+            if math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= R:
+                continue
+            ymax = (DBAL if x < SX1 else DD - 1)
+            if x < 2 or x >= DBODY - 2 or y < 2 or y >= ymax - 1:
                 m.box(x, x + 1, y, y + 1, DTOP, DTOP + 3, 'm'); m.paint(x, x + 1, y, y + 1, DTOP + 2, DTOP + 3, 'l')
             else:
                 c = 'x'
                 if (x // 40 + y // 32) % 2 == 0 and (x * 31 + y * 17) % 97 < 9: c = 'X'
                 if x % 52 == 26 or y == 34: c = 'Y'
                 m.box(x, x + 1, y, y + 1, DTOP, DTOP + 1, c)
-    m.box(DBODY, int(cx - R) + 4, 30, DD, DTOP, DTOP + 1, 'M')
-    m.box(20, 44, 16, 36, DTOP + 1, DTOP + 13, 'm'); m.box(19, 45, 15, 37, DTOP + 13, DTOP + 15, 'M')
-    for x0 in (70, 84, 140):
-        m.box(x0, x0 + 9, 8, 14, DTOP + 1, DTOP + 7, 'a'); m.paint(x0, x0 + 9, 13, 14, DTOP + 2, DTOP + 6, 'A')
+    m.box(204, 238, 4, 22, DTOP + 1, DTOP + 12, 'a'); m.paint(204, 238, 21, 22, DTOP + 1, DTOP + 11, 'A'); m.paint(204, 238, 4, 22, DTOP + 11, DTOP + 12, 'l')
+    m.box(2, 40, 2, 8, DTOP + 1, DTOP + 7, 'a'); m.paint(2, 40, 7, 8, DTOP + 1, DTOP + 6, 'A')
+    for x0 in (90, 104):
+        m.box(x0, x0 + 9, 8, 14, DTOP + 1, DTOP + 6, 'a'); m.paint(x0, x0 + 9, 13, 14, DTOP + 2, DTOP + 5, 'A')
     return m
 
 
