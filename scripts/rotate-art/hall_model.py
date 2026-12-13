@@ -82,7 +82,7 @@ def hall():
         face(side, a + w // 2 + 1, a + w - 1, z + 2, z + h - 1, 'c')
         face(side, a + 2, a + 4, z + h - 5, z + h - 2, 'i')
 
-    # 기단, 층 띠(금속판), 뒤·옆 창
+    # 기단, 층 띠(금속판), 뒤 창(오른쪽 끝 면은 창 없는 벽돌 벽: 2026-12-14 사용자)
     for side, length in (('F', X), ('B', X), ('L', D), ('R', D)):
         face(side, 0, length, 0, 5, 'w'); face(side, 0, length, 0, 1, 'W')
         for k in range(3):
@@ -93,12 +93,8 @@ def hall():
         z = G + k * F + 5
         for a in range(10, X - 14, 23):
             window('B', a, z, h=15)
-        for a in (10, 34):
-            window('R', a, z, h=15)
     for a in range(10, X - 20, 23):
         window('B', a, 10, h=17)
-    for a in (10, 34):
-        window('R', a, 10, h=17)
 
     # ---- 앞 발코니: 층마다 금속판 바닥 띠 + 흰 난간, 벽에는 발코니 문창
     for k in range(3):
