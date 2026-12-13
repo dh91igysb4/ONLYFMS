@@ -42,6 +42,32 @@ function useMyOutfit(): Outfit {
   return outfit
 }
 
+/** 그림 1픽셀을 화면 몇 픽셀로 키울지: 부모 폭과 남은 화면 높이에 맞는 가장 큰 정수 배율(픽셀 아트가 고르게 보이도록) */
+const CHROME_PX = 132 // 기력 줄 + 단추 줄 + 틈
+function useFitScale(ref: React.RefObject<HTMLElement | null>): number {
+  const [k, setK] = useState(3)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const fit = () => {
+      const w = el.parentElement?.clientWidth ?? el.clientWidth
+      const top = el.getBoundingClientRect().top + window.scrollY
+      const h = window.innerHeight - Math.max(0, Math.min(top, window.innerHeight / 2)) - CHROME_PX
+      const next = Math.max(1, Math.floor(Math.min(w / CHOP_W, h / CHOP_H)))
+      setK((cur) => (cur === next ? cur : next))
+    }
+    fit()
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit)
+    if (el.parentElement) ro?.observe(el.parentElement)
+    window.addEventListener('resize', fit)
+    return () => {
+      ro?.disconnect()
+      window.removeEventListener('resize', fit)
+    }
+  }, [ref])
+  return k
+}
+
 type Hud = { cuts: number; misses: number; energy: number; sec: number; stunned: boolean }
 
 export function Game({ publicState, finished, score, onAction }: GameProps) {
@@ -51,6 +77,8 @@ export function Game({ publicState, finished, score, onAction }: GameProps) {
   const [started, setStarted] = useState(false)
   const [hud, setHud] = useState<Hud>({ cuts: ps.cuts, misses: ps.misses, energy: energyOf(simOf(ps)), sec: 0, stunned: false })
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const rootRef = useRef<HTMLElement | null>(null)
+  const k = useFitScale(rootRef)
   const g = useRef({
     sim: simOf(ps) as ChopSim,
     start: 0,
@@ -160,7 +188,7 @@ export function Game({ publicState, finished, score, onAction }: GameProps) {
   })
 
   return (
-    <section className="tc">
+    <section className="tc" ref={rootRef} style={{ width: CHOP_W * k }}>
       <div className="tc-row">
         <span>기력</span>
         <div className="tc-bar" role="progressbar" aria-label="기력" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hud.energy * 100)}>
@@ -168,7 +196,7 @@ export function Game({ publicState, finished, score, onAction }: GameProps) {
         </div>
         <span className="tc-sec">{`${hud.sec}초`}</span>
       </div>
-      <div className="tc-stage">
+      <div className="tc-stage" style={{ width: CHOP_W * k, height: CHOP_H * k }}>
         <canvas ref={canvasRef} width={CHOP_W} height={CHOP_H} aria-label="나무 베기" />
         {started && <div className="tc-count">{hud.cuts}</div>}
         {started && !finished && hud.stunned && <div className="tc-stun">멈칫!</div>}
