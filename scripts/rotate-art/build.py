@@ -21,6 +21,7 @@ import coop_model  # noqa: E402
 import animal_models  # noqa: E402
 import village_models  # noqa: E402
 import island_models  # noqa: E402
+import prop_models  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT_PNG = os.path.join(ROOT, 'public', 'fishing', 'rot')
@@ -64,9 +65,12 @@ ISLAND = {
     **island_models.ALL,
 }
 
-SHEETS = {'isle': ISLE, 'farm': FARM, 'village': VILLAGE, 'island': ISLAND}
+# 옛 그림을 세우던 것들(갈대·고사목·눈 소나무·폐광 바위·순간이동기·등대 단계·표지판·동상 받침·집 가구, prop_models.py)
+PROPS = {('farm-sign' if k == 'sign' else k): v for k, v in prop_models.ALL.items()}
+
+SHEETS = {'isle': ISLE, 'farm': FARM, 'village': VILLAGE, 'island': ISLAND, 'props': PROPS}
 # 대각선 명암 얼룩 고침(voxlib.render diag_fix): 새 그림 묶음만 켠다(섬·농장은 옛 결과 그대로)
-DIAG_FIX = {'village', 'island'}
+DIAG_FIX = {'village', 'island', 'props'}
 # 높이 배율(화면 y = y'*K - z*HEIGHT). 땅을 K배로 누르는 정사영 카메라(내려다보는 각 asin K ≈ 38°)라면 높이는 cos = sqrt(1 - K²) ≈ 0.785배다.
 # 2026-12-14 사용자: 1배는 "높이가 너무 높다" → 이 값으로 맞춤. 캐릭터·가축(옛 그림)은 그대로라 상대적으로 조금 커 보인다
 HEIGHT = float(np.sqrt(1 - voxlib.K ** 2))

@@ -889,12 +889,6 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
       const prop = propAt(g.map, tx, ty)
       if (kind === 'wall' && prop === undefined) drawSprite(ctx, 'home-wall-bottom', x, y, 1)
       else drawSprite(ctx, 'home-floor', x, y, 1)
-      // 누운 가구(침대)는 바닥에 그린다: 덮은 칸의 마지막 칸을 그릴 때(뒤 칸 바닥이 덮지 않게)
-      if (prop && isFlatFurn(prop)) {
-        const [sw, sh] = prop.span ?? [1, 1]
-        const sp = SPRITES[prop.sprite]
-        if (sp && tx === prop.tx + sw - 1 && ty === prop.ty + sh - 1) drawSprite(ctx, prop.sprite, prop.tx * TILE + Math.floor((sw * TILE - sp.w) / 2), (prop.ty + sh) * TILE - sp.h, 1)
-      }
       return
     }
     const layers = g.map.id === 'home' ? homeTileLayers(g.map, tx, ty) : [kind === 'floor' ? 'home-floor' : 'home-wall-upper']
@@ -2352,22 +2346,47 @@ function wallFixtures(s: WorldScene, p: Proj): Upright[] {
     if (!sp) continue
     // 갱도 입구는 2칸 폭(앞 칸이 왼쪽 칸)
     const span = k === 'mineDoor' ? 2 : 1
-    const fx0 = (tx + 0.5 + dx * 0.5) * TILE + ((span - 1) * TILE) / 2
-    const fy0 = (ty + 0.5 + dy * 0.5) * TILE
     const front = turned(p, (tx + 0.5) * TILE, (ty + 0.5) * TILE)
     const back = turned(p, (tx + dx + 0.5) * TILE, (ty + dy + 0.5) * TILE)
     if (front.y <= back.y) continue
-    const c = project(p, fx0, fy0)
-    const x = Math.round(c.x - sp.w / 2)
-    const y = Math.round(c.y) - Math.min(sp.h, BLOCK_H + 8)
-    const r = tileRect(tx + dx, ty + dy, span, 1)
-    out.push({ rect: r, key: turned(p, fx0, fy0).y, box: { x, y, w: sp.w, h: sp.h }, draw: (cx) => drawSprite(cx, name, x, y, 1) })
+    // 벽 블록의 앞 칸 쪽 면(rockBlocks와 같은 변 끝, u는 보는 사람 왼쪽 → 오른쪽)에 그림을 붙인다
+    const sd = SIDES.find((q) => q.dx === -dx && q.dy === -dy)!
+    const wx = tx + dx
+    const wy = ty + dy
+    const a = project(p, (wx + sd.a[0]) * TILE, (wy + sd.a[1]) * TILE)
+    const b = project(p, (wx + (span - 1) * (dy !== 0 ? 1 : 0) + sd.b[0]) * TILE, (wy + sd.b[1]) * TILE)
+    const fw = span * TILE
+    const H = BLOCK_H
+    const r = tileRect(wx, wy, span, 1)
+    const mx = (wx + span / 2) * TILE - (dx * TILE) / 2
+    const my = (wy + 0.5) * TILE - (dy * TILE) / 2
+    const minX = Math.floor(Math.min(a.x, b.x))
+    const minY = Math.floor(Math.min(a.y, b.y)) - H
+    out.push({ rect: r, key: turned(p, mx, my).y, box: { x: minX, y: minY, w: Math.ceil(Math.abs(b.x - a.x)) + 2, h: Math.ceil(Math.abs(b.y - a.y)) + H + 2 }, draw: (c) => {
+      c.save()
+      try {
+        c.beginPath()
+        c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(b.x, b.y - H); c.lineTo(a.x, a.y - H)
+        c.closePath()
+        c.clip()
+        c.transform((b.x - a.x) / fw, (b.y - a.y) / fw, 0, 1, a.x, a.y - H)
+        drawSprite(c, name, Math.round((fw - sp.w) / 2), H - sp.h, 1)
+        // 면 방향 명암(rockBlocks와 같은 빛)
+        const sh = Math.max(-1, Math.min(1, front.x - back.x))
+        if (sh < 0) {
+          c.fillStyle = `rgba(0,0,0,${(-0.28 * sh).toFixed(3)})`
+          c.fillRect(0, 0, fw, H)
+        }
+      } finally {
+        c.restore()
+      }
+    } })
   }
   return out
 }
 
-/** 돌려 보는 집 안에서 바닥에 눕혀 그리는 가구 */
-const isFlatFurn = (p: MapProp): boolean => p.sprite === 'furn-bed' || p.sprite === 'furn-bed-r'
+/** 동상 받침 모델(prop_models.plinth) 윗면 높이(화면 px): 13복셀 × 0.785 */
+const PLINTH_Z = 10
 /** 땅에 그림자를 드리울 서 있는 것(나무·바위 등) */
 const shaded = (u: Upright | null): Upright | null => (u ? { ...u, shadow: true } : null)
 /** 옛 그림을 세운 것의 그림자: 화면에서 발밑 가운데에 납작한 타원. 8방향 그림에 구운 그림자처럼 카메라 오른쪽 뒤로 조금 민다 */
@@ -2417,7 +2436,11 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
       }
       else if (kind === 'palm') push(shaded(uprightOf(p, view, tileRect(tx, ty), kind, TALL_SPRITE[kind] ?? null, turn)))
       else if (kind === 'mast') push(uprightOf(p, view, tileRect(tx, ty), kind, TALL_SPRITE[kind] ?? null))
-      else if (tall && kind !== 'tree') push(kind === 'reed' ? uprightOf(p, view, tileRect(tx, ty), null, tall) : shaded(uprightOf(p, view, tileRect(tx, ty), null, tall)))
+      // 갈대·고사목·눈 소나무: 8방향 모델(칸마다 다른 쪽, 눈 소나무는 두 가지 모양)
+      else if (kind === 'reed') push(uprightOf(p, view, tileRect(tx, ty), map.snowy ? 'reed-snow' : 'reed', tall ?? null, turn))
+      else if (kind === 'snowpine') push(shaded(uprightOf(p, view, tileRect(tx, ty), variantOf('snowpine', 2, tx, ty), tall ?? null, turn)))
+      else if (kind === 'deadtree') push(shaded(uprightOf(p, view, tileRect(tx, ty), 'deadtree', tall ?? null, turn)))
+      else if (tall && kind !== 'tree') push(shaded(uprightOf(p, view, tileRect(tx, ty), null, tall)))
       else if (kind === 'rock') {
         const node = nodeAt(map, tx, ty)
         // 폐광의 나온 사다리·구멍 칸은 땅에 그렸다
@@ -2425,7 +2448,7 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
         // 자원 바위(폐광 바위·광석): 옛 그림을 세우고 깎였으면 금을 덧그린다
         if (node) {
           const name = ROCK_SPRITE[node.kind as ObjKind] ?? 'node-stone'
-          const u = uprightOf(p, view, tileRect(tx, ty), null, name)
+          const u = uprightOf(p, view, tileRect(tx, ty), name, name, turn)
           const max = OBJ_HP[node.kind as ObjKind]
           if (u && node.hp !== undefined && max !== undefined && node.hp < max) {
             const d = u.draw
@@ -2437,7 +2460,22 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
           push(u)
         }
         // 물 위 바위는 옛 그림, 땅 위 바위는 8방향 그림
-        else if (groundAt(gfx, tx, ty) === 'water') push(uprightOf(p, view, tileRect(tx, ty), null, 'rock'))
+        else if (groundAt(gfx, tx, ty) === 'water') {
+          // 물 위 바위: 땅 바위 모델 + 둘레 물거품
+          const u = uprightOf(p, view, tileRect(tx, ty), variantOf('rock', ROCK_VARIANTS, tx, ty), 'rock', turn)
+          if (u) {
+            const d = u.draw
+            const c0 = project(p, tx * TILE + TILE / 2, ty * TILE + TILE / 2)
+            u.draw = (c) => {
+              c.fillStyle = 'rgba(232,244,248,0.8)'
+              c.beginPath()
+              c.ellipse(c0.x, c0.y + 1, 9, 9 * ROT_K, 0, 0, Math.PI * 2)
+              c.fill()
+              d(c)
+            }
+          }
+          push(u)
+        }
         else push(shaded(uprightOf(p, view, tileRect(tx, ty), variantOf('rock', ROCK_VARIANTS, tx, ty), 'tile-rock', turn)))
       } else if (kind === 'bench') push(uprightOf(p, view, tileRect(tx, ty), 'workbench', 'workbench'))
       else if (kind === 'fence') push(uprightOf(p, view, tileRect(tx, ty), `fence-${fenceMask(map, tx, ty)}`, 'tile-fence'))
@@ -2464,34 +2502,33 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
   out.push(...rockBlocks(map, src, p, waterFrame(t), top))
   out.push(...wallFixtures(s, p))
   // 순간이동기·마을 등대·동상: 아직 8방향 그림이 없어 옛 그림을 자리 아래 끝에 세운다
+  // 순간이동기(켜지면 등롱이 밝은 모델)·마을 등대(금고 단계)·후원자 동상 받침: 8방향 모델
   const tp = map.teleporter
-  if (tp) {
-    const r = tileRect(tp.tiles.tx, tp.tiles.ty, tp.tiles.w, tp.tiles.h)
-    const c = project(p, r.x + r.w / 2, r.y + r.h / 2)
-    const tsp = SPRITES.teleporter
-    const x = Math.round(c.x - tsp.w / 2)
-    const y = Math.round(c.y + (r.h * ROT_K) / 2 - tsp.h)
-    const k = waterFrame(t)
-    out.push({ rect: r, key: turned(p, r.x + r.w / 2, r.y + r.h / 2).y, box: { x, y, w: tsp.w, h: tsp.h }, draw: (cx) => {
-      drawSprite(cx, 'teleporter', x, y, 1)
-      if (s.teleporterOn) drawSprite(cx, `teleporter-glow-${k}`, x, y, 1)
-    } })
-  }
+  if (tp) push(uprightOf(p, view, tileRect(tp.tiles.tx, tp.tiles.ty, tp.tiles.w, tp.tiles.h), s.teleporterOn ? 'teleporter-on' : 'teleporter', 'teleporter'))
   if (map.id === 'village') {
-    push(uprightOf(p, view, tileRect(VAULT_TILES.tx, VAULT_TILES.ty, VAULT_TILES.w, VAULT_TILES.h), null, LIGHTHOUSE_SPRITE(s.vault?.stage ?? 0)))
+    const lh = LIGHTHOUSE_SPRITE(s.vault?.stage ?? 0)
+    push(uprightOf(p, view, tileRect(VAULT_TILES.tx, VAULT_TILES.ty, VAULT_TILES.w, VAULT_TILES.h), lh, lh))
     const r = tileRect(STATUE_TILE.tx, STATUE_TILE.ty)
-    const c = project(p, r.x + r.w / 2, r.y + r.h / 2)
-    const plinth = SPRITES['statue-plinth']
-    const x = Math.round(c.x - TILE / 2)
-    const bottom = Math.round(c.y + (TILE * ROT_K) / 2)
+    const u = uprightOf(p, view, r, 'plinth', 'statue-plinth')
     const top = s.vault?.top ?? null
-    out.push({ rect: r, key: turned(p, r.x + r.w / 2, r.y + r.h / 2).y, box: { x, y: bottom - plinth.h - PLAYER_H, w: TILE, h: plinth.h + PLAYER_H }, draw: (cx) => drawStatueAt(cx, top, x, bottom) })
+    const figure = top?.avatar ? statueSprite(top.avatar) : null
+    if (u && figure) {
+      // 받침 윗면(모델 높이 13복셀 × 높이 배율) 가운데에 1위 캐릭터를 세운다
+      const c = project(p, r.x + r.w / 2, r.y + r.h / 2)
+      const fx = Math.round(c.x - PLAYER_W / 2)
+      const fy = Math.round(c.y - PLINTH_Z) - PLAYER_H
+      const d = u.draw
+      u.box = { x: Math.min(u.box.x, fx), y: fy, w: Math.max(u.box.x + u.box.w, fx + PLAYER_W) - Math.min(u.box.x, fx), h: u.box.y + u.box.h - fy }
+      u.draw = (cx) => {
+        d(cx)
+        drawSpriteData(cx, figure, fx, fy, 1)
+      }
+    }
+    push(u)
   }
   // 꾸미기(돌려 놓은 것 '-r'은 같은 그림을 두 방향(90°) 옮겨 쓴다). 걷는 꾸미기(돌길 덧그림)는 땅에 그렸다
   for (const pr of map.props) {
     if (tileAt(map, pr.tx, pr.ty) === 'path') continue
-    // 침대는 누운 가구라 바닥 장에 그렸다
-    if (map.id === 'home' && isFlatFurn(pr)) continue
     const [w, h] = pr.span ?? [1, 1]
     const turnedArt = pr.sprite.endsWith('-r')
     const name = turnedArt ? pr.sprite.slice(0, -2) : pr.sprite
