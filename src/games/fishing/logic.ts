@@ -27,10 +27,10 @@ import { goalEvents } from './goalEvents.ts'
 import { ensureDaily, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
 import { achvScore, grantAchievements, hasTitle, migrateAchv, newAchv, titleText, type Achv } from './achievements.ts'
 import { LAMP_NEED, patronTitleOk, isPatronTitle } from './patron.ts'
-import { DECOS, DECO_MAX, decoAt, decoSpan, isDecoId, type DecoId, type DecoPlaced } from './deco.ts'
+import { DECOS, DECO_MAX, DECO_ROTATES, decoAt, decoSpan, isDecoId, type DecoId, type DecoPlaced } from './deco.ts'
 import { HOUSE_MAX, ISLE_ZONES, MAT_CAP, MAT_KEYS, TOOL_IDS, TOOL_MAX, clearCost, hasMats, houseCost, houseNeedsCleared, minusMats, newMats, toolCost, zoneNeeds, type Mats, type ToolId } from './isleEcon.ts'
-import { FURNITURE, ROOM_MAX, canPlace, furnAt, furnSpan, isFurnId, type FurnId, type Placed } from './home.ts'
-import { spanAnchors } from './span.ts'
+import { FURNITURE, FURN_ROTATES, ROOM_MAX, canPlace, furnAt, furnSpan, isFurnId, type FurnId, type Placed } from './home.ts'
+import { spanAnchors, type Rot } from './span.ts'
 /** 가구 종류마다 보관함 최대 개수 */
 const FURN_CAP = 99
 import {
@@ -374,12 +374,14 @@ export type Action =
   // 내 섬 C(v24): 집 짓기, 가구 만들기·놓기·치우기
   | { type: 'build'; level: number; price: number }
   | { type: 'makeFurn'; id: string; price: number }
-  | { type: 'place'; id: string; tx: number; ty: number }
+  | { type: 'place'; id: string; tx: number; ty: number; rot?: 1 }
   | { type: 'pickUp'; tx: number; ty: number }
   // 내 섬 D(v25): 바깥 꾸미기 만들기·놓기·치우기
   | { type: 'makeDeco'; id: string; price: number }
-  | { type: 'decorate'; id: string; tx: number; ty: number }
+  | { type: 'decorate'; id: string; tx: number; ty: number; rot?: 1 }
   | { type: 'undecorate'; tx: number; ty: number }
+  | { type: 'moveDeco'; fx: number; fy: number; tx: number; ty: number; rot?: 1 }
+  | { type: 'moveFurn'; fx: number; fy: number; tx: number; ty: number; rot?: 1 }
   | { type: 'moveHouse'; tx: number; ty: number; price: number }
   | { type: 'moveBench'; tx: number; ty: number }
   // 개인 농장(v33, 기능 플래그 farm): 시작·이랑 심기·거두기·출하(seen은 화면이 본 금액)·씨앗 사기
@@ -1096,6 +1098,9 @@ function numberFish(bag: Fish[], fridge: Fish[], savedNext: unknown): { bag: Fis
   return { bag: fixed.slice(0, bag.length), fridge: fixed.slice(bag.length), nextFishId: next }
 }
 
+/** 돌림 값(v50): 돌릴 수 있는 것의 1만 1, 나머지는 0 */
+const rotOf = (v: unknown, rotates: boolean): Rot => (rotates && v === 1 ? 1 : 0)
+
 /**
  * 놓인 꾸미기를 지금 섬 상태 기준으로 순서대로 다시 놓아 본다(canDecorate). 안 되는 것은 보관함으로(상한 없이 — 잃지 않게).
  * migrate와 개간(clear) 뒤에 쓴다: 개간으로 새로 생긴 땅·자원 칸을 막는 꾸미기가 남지 않게.
@@ -1105,9 +1110,10 @@ function replayDeco(shape: { layout: IsleLayoutId; cleared: number; house: numbe
   const decoBox = { ...box }
   const deco: DecoPlaced[] = []
   for (const d of list) {
+    const rot = rotOf(d.rot, DECO_ROTATES.has(d.id))
     const spots = legacy ? spanAnchors(d.tx, d.ty, decoSpan(d.id)) : [d]
-    const at = deco.length < DECO_MAX ? spots.find((p) => canDecorate({ ...shape, deco }, p.tx, p.ty, d.id)) : undefined
-    if (at) deco.push({ id: d.id, tx: at.tx, ty: at.ty })
+    const at = deco.length < DECO_MAX ? spots.find((p) => canDecorate({ ...shape, deco }, p.tx, p.ty, d.id, rot)) : undefined
+    if (at) deco.push({ id: d.id, tx: at.tx, ty: at.ty, ...(rot ? { rot } : {}) })
     else decoBox[d.id] = (decoBox[d.id] ?? 0) + 1
   }
   return { deco, decoBox }
@@ -1138,8 +1144,9 @@ function migrateIsle(raw: unknown, fromVersion: number): IsleState | null {
       // v44 이하: 1칸이던 침대·탁자가 여러 칸이 되므로 옛 칸을 덮는 자리 중 놓을 수 있는 첫 자리로 옮긴다
       const id = p.id
       const spots = !isNum(p.tx) || !isNum(p.ty) ? [] : fromVersion < 45 ? spanAnchors(p.tx, p.ty, furnSpan(id)) : [{ tx: p.tx, ty: p.ty }]
-      const at = placed.length < ROOM_MAX ? spots.find((q) => canPlace(house, placed, q.tx, q.ty, id)) : undefined
-      if (at) placed.push({ id, tx: at.tx, ty: at.ty })
+      const rot = rotOf(p.rot, FURN_ROTATES.has(id))
+      const at = placed.length < ROOM_MAX ? spots.find((q) => canPlace(house, placed, q.tx, q.ty, id, rot)) : undefined
+      if (at) placed.push({ id, tx: at.tx, ty: at.ty, ...(rot ? { rot } : {}) })
       else addFurn(id, 1)
     }
   }
@@ -1463,7 +1470,9 @@ export const logic: WorldLogic<State, Action, View> = {
   // 46: 내 섬 집 칸을 3×2에서 5×3으로 키움(문 18×28픽셀, 작업대 한 칸 오른쪽). 새 집 칸에 놓였던 꾸미기는 migrate(replayDeco)가 보관함으로
   // 48: 냉장고 늘리기(buyFridge, 세이브 fridgeTier: 1만 JWD 20칸·3만 30칸·10만 40칸). 옛 세이브는 1단계 15칸, 투자액에 더한다
   // 49: 농장 이랑이 2줄씩 열린다(처음 12칸, field12 24칸, field18 36칸, 무 씨앗 12개). 작물 잠금도 12·24·36칸. migrateFarm이 옛 밭을 앞에 두고 빈 칸을 붙인다
-  version: 49,
+  // 50: 돌려 놓기(place·decorate의 rot 1, 세이브 placed·deco의 rot). 침대 2×1·탁자 1×2·벤치 1×2로도 놓는다. 옛 세이브는 그대로(rot 없음).
+  //     도면 편집의 옮기기 moveDeco·moveFurn(놓인 물건을 한 번에 다른 칸·돌림으로)
+  version: 50,
   wallet: true,
   init,
   migrate,
@@ -1594,10 +1603,12 @@ function placeFurn(state: State, a: Record<string, unknown>): Out {
   const id = a.id
   if ((isle.furniture[id] ?? 0) < 1) return { error: 'no_furn' }
   if (isle.placed.length >= ROOM_MAX) return { error: 'room_full' }
-  if (!Number.isInteger(a.tx) || !Number.isInteger(a.ty) || !canPlace(isle.house, isle.placed, a.tx as number, a.ty as number, id)) return { error: 'bad_spot' }
+  if (a.rot !== undefined && a.rot !== 0 && !(a.rot === 1 && FURN_ROTATES.has(id))) return { error: 'bad_rot' }
+  const rot = rotOf(a.rot, true)
+  if (!Number.isInteger(a.tx) || !Number.isInteger(a.ty) || !canPlace(isle.house, isle.placed, a.tx as number, a.ty as number, id, rot)) return { error: 'bad_spot' }
   const furniture = { ...isle.furniture, [id]: (isle.furniture[id] ?? 0) - 1 }
   if (furniture[id] === 0) delete furniture[id]
-  return { state: { ...state, isle: { ...isle, furniture, placed: [...isle.placed, { id, tx: a.tx as number, ty: a.ty as number }] } } }
+  return { state: { ...state, isle: { ...isle, furniture, placed: [...isle.placed, { id, tx: a.tx as number, ty: a.ty as number, ...(rot ? { rot } : {}) }] } } }
 }
 
 /** 집 안 칸의 가구를 보관함으로 */
@@ -1638,10 +1649,12 @@ function decorate(state: State, a: Record<string, unknown>): Out {
   const id = a.id
   if ((isle.decoBox[id] ?? 0) < 1) return { error: 'no_deco' }
   if (isle.deco.length >= DECO_MAX) return { error: 'isle_full' }
-  if (!Number.isInteger(a.tx) || !Number.isInteger(a.ty) || !canDecorate(isle, a.tx as number, a.ty as number, id)) return { error: 'bad_spot' }
+  if (a.rot !== undefined && a.rot !== 0 && !(a.rot === 1 && DECO_ROTATES.has(id))) return { error: 'bad_rot' }
+  const rot = rotOf(a.rot, true)
+  if (!Number.isInteger(a.tx) || !Number.isInteger(a.ty) || !canDecorate(isle, a.tx as number, a.ty as number, id, rot)) return { error: 'bad_spot' }
   const decoBox = { ...isle.decoBox, [id]: (isle.decoBox[id] ?? 0) - 1 }
   if (decoBox[id] === 0) delete decoBox[id]
-  return { state: { ...state, isle: { ...isle, decoBox, deco: [...isle.deco, { id, tx: a.tx as number, ty: a.ty as number }] } } }
+  return { state: { ...state, isle: { ...isle, decoBox, deco: [...isle.deco, { id, tx: a.tx as number, ty: a.ty as number, ...(rot ? { rot } : {}) }] } } }
 }
 
 /** 집을 옮긴다(v47): (tx, ty)는 집 5×3칸의 왼쪽 위 칸. HOUSE_MOVE_COST JWD */
@@ -1677,6 +1690,36 @@ function undecorate(state: State, a: Record<string, unknown>): Out {
   const id = isle.deco[i].id
   if ((isle.decoBox[id] ?? 0) >= FURN_CAP) return { error: 'deco_full' }
   return { state: { ...state, isle: { ...isle, deco: isle.deco.filter((_, j) => j !== i), decoBox: { ...isle.decoBox, [id]: (isle.decoBox[id] ?? 0) + 1 } } } }
+}
+
+/**
+ * 놓인 꾸미기·가구를 옮긴다(v50, 도면 편집): (fx, fy)를 덮는 물건을 빼고 (tx, ty)에 rot으로 다시 놓을 수 있으면 한 번에 옮긴다.
+ * 못 놓으면 bad_spot이고 아무것도 바뀌지 않는다(보관함을 거치지 않으므로 보관함이 가득해도 된다)
+ */
+function moveDeco(state: State, a: Record<string, unknown>): Out {
+  const isle = state.isle
+  if (!isle) return { error: 'no_isle' }
+  const hit = Number.isInteger(a.fx) && Number.isInteger(a.fy) ? decoAt(isle.deco, a.fx as number, a.fy as number) : undefined
+  if (!hit) return { error: 'no_deco_here' }
+  if (a.rot !== undefined && a.rot !== 0 && !(a.rot === 1 && DECO_ROTATES.has(hit.id))) return { error: 'bad_rot' }
+  const rot = rotOf(a.rot, true)
+  const rest = isle.deco.filter((d) => d !== hit)
+  if (!Number.isInteger(a.tx) || !Number.isInteger(a.ty) || !canDecorate({ ...isle, deco: rest }, a.tx as number, a.ty as number, hit.id, rot)) return { error: 'bad_spot' }
+  const moved: DecoPlaced = { id: hit.id, tx: a.tx as number, ty: a.ty as number, ...(rot ? { rot } : {}) }
+  return { state: { ...state, isle: { ...isle, deco: isle.deco.map((d) => (d === hit ? moved : d)) } } }
+}
+
+function moveFurn(state: State, a: Record<string, unknown>): Out {
+  const isle = state.isle
+  if (!isle) return { error: 'no_isle' }
+  const hit = Number.isInteger(a.fx) && Number.isInteger(a.fy) ? furnAt(isle.placed, a.fx as number, a.fy as number) : undefined
+  if (!hit) return { error: 'no_furn_here' }
+  if (a.rot !== undefined && a.rot !== 0 && !(a.rot === 1 && FURN_ROTATES.has(hit.id))) return { error: 'bad_rot' }
+  const rot = rotOf(a.rot, true)
+  const rest = isle.placed.filter((p) => p !== hit)
+  if (!Number.isInteger(a.tx) || !Number.isInteger(a.ty) || !canPlace(isle.house, rest, a.tx as number, a.ty as number, hit.id, rot)) return { error: 'bad_spot' }
+  const moved: Placed = { id: hit.id, tx: a.tx as number, ty: a.ty as number, ...(rot ? { rot } : {}) }
+  return { state: { ...state, isle: { ...isle, placed: isle.placed.map((p) => (p === hit ? moved : p)) } } }
 }
 
 /** 일반 물고기 → 어분(P1, 플래그 bait). 잠긴·전설·신화는 안 된다. 하나라도 틀리면 아무것도 갈지 않는다 */
@@ -1949,6 +1992,10 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
       return moveBench(state, action)
     case 'undecorate':
       return undecorate(state, action)
+    case 'moveDeco':
+      return moveDeco(state, action)
+    case 'moveFurn':
+      return moveFurn(state, action)
     case 'grind':
       return grind(state, action)
     case 'makeBait':

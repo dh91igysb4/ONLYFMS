@@ -5,7 +5,7 @@ import { defineMap, type MapDef, type TileFacing } from './map.ts'
 import { ISLE_CRESCENT } from './maps/isle-crescent.ts'
 import { ISLE_TWIN } from './maps/isle-twin.ts'
 import type { Cost } from './isleEcon.ts'
-import { ONE, spanCovers, spanTiles, type Span } from './span.ts'
+import { ONE, rotSpan, spanCovers, spanTiles, type Rot, type Span } from './span.ts'
 
 /** 단계 1~4 방 바닥 칸 수 [가로, 세로] */
 export const HOME_ROOMS: readonly (readonly [number, number])[] = [[6, 4], [8, 5], [10, 6], [12, 7]]
@@ -29,14 +29,20 @@ export const FURNITURE: readonly Furniture[] = [
 ]
 export const isFurnId = (v: unknown): v is FurnId => typeof v === 'string' && FURNITURE.some((f) => f.id === v)
 
-export type Placed = { id: FurnId; tx: number; ty: number }
+/** 놓인 가구. rot 1은 90° 돌려 놓은 것(v50, 돌릴 수 있는 것만, 0이면 적지 않는다) */
+export type Placed = { id: FurnId; tx: number; ty: number; rot?: 1 }
 
 /** 가구가 차지하는 칸 [가로, 세로](없으면 1×1). (tx, ty)가 왼쪽 위 칸. 침대는 머리가 위, 탁자는 가로로 길다(v45) */
 export const FURN_SPAN: Readonly<Partial<Record<FurnId, Span>>> = { bed: [1, 2], table: [2, 1] }
-export const furnSpan = (id: FurnId): Span => FURN_SPAN[id] ?? ONE
+/** 돌려 놓을 수 있는 가구(v50): 침대는 가로(2×1, 머리가 왼쪽), 탁자는 세로(1×2). 그림은 furn-<id>-r */
+export const FURN_ROTATES: ReadonlySet<FurnId> = new Set<FurnId>(['bed', 'table'])
+/** 돌림을 넣은 칸 수(돌릴 수 없는 것은 rot를 무시한다) */
+export const furnSpan = (id: FurnId, rot?: Rot): Span => rotSpan(FURN_SPAN[id] ?? ONE, FURN_ROTATES.has(id) ? rot : 0)
+/** 놓인 가구의 그림 이름 */
+export const furnSprite = (p: { id: FurnId; rot?: Rot }): string => `furn-${p.id}${p.rot === 1 && FURN_ROTATES.has(p.id) ? '-r' : ''}`
 /** 칸 (x, y)를 덮고 있는 놓인 가구 */
 export const furnAt = (placed: readonly Placed[], x: number, y: number): Placed | undefined =>
-  placed.find((p) => spanCovers(p.tx, p.ty, furnSpan(p.id), x, y))
+  placed.find((p) => spanCovers(p.tx, p.ty, furnSpan(p.id, p.rot), x, y))
 
 /** 방 칸: 바닥은 x 1..fw, y 2..fh+1. 아래 벽 줄의 문(열린 바닥 칸)은 x = 1 + floor(fw/2) */
 function room(level: number) {
@@ -62,13 +68,13 @@ const DOOR_FRONT: Readonly<Record<IsleLayoutId, TileFacing>> = (() => {
 
 /**
  * 놓을 수 있는가(서버·화면 같은 규칙): 가구 id의 칸(FURN_SPAN)이 모두 방 바닥, 비어 있음, 문 칸·도착 칸 아님,
- * 놓은 뒤에도 남은 빈 바닥이 모두 도착 칸에서 이어진다(가구로 방이 끊기거나 문이 막히지 않게). id를 빼면 1칸 가구로 본다
+ * 놓은 뒤에도 남은 빈 바닥이 모두 도착 칸에서 이어진다(가구로 방이 끊기거나 문이 막히지 않게). id를 빼면 1칸 가구로 본다. rot은 돌려 놓기(v50)
  */
-export function canPlace(level: number, placed: readonly Placed[], tx: number, ty: number, id?: FurnId): boolean {
+export function canPlace(level: number, placed: readonly Placed[], tx: number, ty: number, id?: FurnId, rot?: Rot): boolean {
   if (level < 1 || level > HOME_ROOMS.length) return false
-  const tiles = spanTiles(tx, ty, id ? furnSpan(id) : ONE)
+  const tiles = spanTiles(tx, ty, id ? furnSpan(id, rot) : ONE)
   const a = homeArrival(level)
-  const taken = new Set(placed.flatMap((p) => spanTiles(p.tx, p.ty, furnSpan(p.id))).map((t) => `${t.tx},${t.ty}`))
+  const taken = new Set(placed.flatMap((p) => spanTiles(p.tx, p.ty, furnSpan(p.id, p.rot))).map((t) => `${t.tx},${t.ty}`))
   for (const t of tiles) {
     if (!inFloor(level, t.tx, t.ty) || (t.tx === a.tx && t.ty === a.ty) || taken.has(`${t.tx},${t.ty}`)) return false
   }
@@ -94,12 +100,12 @@ const MAPS = new Map<string, MapDef>()
 /** 집 안 맵(섬 모양은 나가는 문 앞 칸에만 쓴다, 집을 옮겼으면 doorFront로 넘긴다). 0단계면 null. 같은 값이면 같은 객체 */
 export function homeMap(layout: IsleLayoutId, level: number, placed: readonly Placed[] = [], doorFront: TileFacing = DOOR_FRONT[layout]): MapDef | null {
   if (level < 1 || level > HOME_ROOMS.length) return null
-  const ok = placed.filter((p) => spanTiles(p.tx, p.ty, furnSpan(p.id)).every((t) => inFloor(level, t.tx, t.ty)))
-  const k = `${layout}:${level}:${doorFront.tx},${doorFront.ty}:${ok.map((p) => `${p.id}@${p.tx},${p.ty}`).join(';')}`
+  const ok = placed.filter((p) => spanTiles(p.tx, p.ty, furnSpan(p.id, p.rot)).every((t) => inFloor(level, t.tx, t.ty)))
+  const k = `${layout}:${level}:${doorFront.tx},${doorFront.ty}:${ok.map((p) => `${p.id}${p.rot ? 'r' : ''}@${p.tx},${p.ty}`).join(';')}`
   const hit = MAPS.get(k)
   if (hit) return hit
   const r = room(level)
-  const taken = new Set(ok.flatMap((p) => spanTiles(p.tx, p.ty, furnSpan(p.id))).map((t) => `${t.tx},${t.ty}`))
+  const taken = new Set(ok.flatMap((p) => spanTiles(p.tx, p.ty, furnSpan(p.id, p.rot))).map((t) => `${t.tx},${t.ty}`))
   const rows: string[] = []
   for (let y = 0; y < r.h; y++) {
     let row = ''
@@ -114,7 +120,7 @@ export function homeMap(layout: IsleLayoutId, level: number, placed: readonly Pl
     onWorldMap: false,
     placeable: true,
     exits: [{ at: { tx: r.door.tx, ty: r.door.ty, w: 1, h: 1 }, target: 'isle', entry: doorFront }],
-    props: ok.map((p) => ({ tx: p.tx, ty: p.ty, sprite: `furn-${p.id}`, id: p.id, ...(FURN_SPAN[p.id] ? { span: FURN_SPAN[p.id] } : {}) })),
+    props: ok.map((p) => ({ tx: p.tx, ty: p.ty, sprite: furnSprite(p), id: p.id, ...(FURN_SPAN[p.id] ? { span: furnSpan(p.id, p.rot) } : {}) })),
   })
   if (MAPS.size > 64) MAPS.clear()
   MAPS.set(k, map)

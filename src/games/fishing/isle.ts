@@ -6,8 +6,8 @@ import { ISLE_CRESCENT, ISLE_CRESCENT_OPTS, ISLE_CRESCENT_ROWS } from './maps/is
 import { ISLE_TWIN, ISLE_TWIN_OPTS, ISLE_TWIN_ROWS } from './maps/isle-twin.ts'
 import { HOUSE_MAX, ISLE_ZONES } from './isleEcon.ts'
 import { homeArrival, type Placed } from './home.ts'
-import { DECO_SPAN, decoAt, decoSpan, decoWalkable, type DecoId, type DecoPlaced } from './deco.ts'
-import { spanTiles } from './span.ts'
+import { DECO_SPAN, decoAt, decoSpan, decoSprite, decoWalkable, type DecoId, type DecoPlaced } from './deco.ts'
+import { spanTiles, type Rot } from './span.ts'
 import { FARM_ARRIVAL } from './maps/farm.ts'
 
 const ISLE_BASE: Readonly<Record<IsleLayoutId, { map: MapDef; rows: readonly string[]; opts: MapOpts }>> = {
@@ -206,14 +206,14 @@ export function isleMap(layout: IsleLayoutId, cleared = 0, house = 0, deco: read
   const def = isleDefaults(layout)
   const hp = pos.house ?? def.house
   const bp = pos.bench ?? def.bench
-  const k = `${layout}:${c}:${h}:${farmDock ? 1 : 0}:${hp.tx},${hp.ty}:${bp.tx},${bp.ty}:${deco.map((d) => `${d.id}@${d.tx},${d.ty}`).join(';')}`
+  const k = `${layout}:${c}:${h}:${farmDock ? 1 : 0}:${hp.tx},${hp.ty}:${bp.tx},${bp.ty}:${deco.map((d) => `${d.id}${d.rot ? 'r' : ''}@${d.tx},${d.ty}`).join(';')}`
   const hit = MAPS.get(k)
   if (hit) return hit
   const base = ISLE_BASE[layout]
   const { zones, freed } = plan(layout)
   const open = new Set(freed.filter((f) => f.zone <= c).map((f) => key(f.tx, f.ty)))
   // 바깥 꾸미기(D): 길 '=', 꽃밭 'f', 막는 것 'x'(그림은 props)
-  const decoCells = new Map(deco.flatMap((d) => spanTiles(d.tx, d.ty, decoSpan(d.id)).map((t) => [key(t.tx, t.ty), d.id] as const)))
+  const decoCells = new Map(deco.flatMap((d) => spanTiles(d.tx, d.ty, decoSpan(d.id, d.rot)).map((t) => [key(t.tx, t.ty), d.id] as const)))
   const decoChar = (id: DecoId) => DECO_GROUND_CHAR[id] ?? 'x'
   // 집·작업대(v47 옮기기): 처음 자리의 칸을 풀밭으로 지우고 지금 자리에 찍는다. 꾸미기보다 먼저다(겹치면 집이 이긴다)
   const inHouse = (x: number, y: number) => x >= hp.tx && x < hp.tx + HOUSE_SPAN[0] && y >= hp.ty && y < hp.ty + HOUSE_SPAN[1]
@@ -229,7 +229,7 @@ export function isleMap(layout: IsleLayoutId, cleared = 0, house = 0, deco: read
       return (zones.get(key(x, y)) ?? Infinity) <= c || open.has(key(x, y)) ? ',' : ch
     }).join(''))
   // 막는 꾸미기와, 걸어 다니지만 그림을 덧그리는 꾸미기(돌길)는 props로
-  const props = deco.filter((d) => !decoWalkable(d.id) || DECO_OVERLAY.has(d.id)).map((d) => ({ tx: d.tx, ty: d.ty, sprite: `deco-${d.id}`, ...(DECO_SPAN[d.id] ? { span: DECO_SPAN[d.id] } : {}) }))
+  const props = deco.filter((d) => !decoWalkable(d.id) || DECO_OVERLAY.has(d.id)).map((d) => ({ tx: d.tx, ty: d.ty, sprite: decoSprite(d), ...(DECO_SPAN[d.id] ? { span: decoSpan(d.id, d.rot) } : {}) }))
   const docks = farmDock ? [...(base.opts.docks ?? []), ISLE_FARM_DOCK] : base.opts.docks
   // 고정물 앞 칸은 지금 자리 기준: 텐트 안내는 문 앞, 작업대는 그 아래 칸
   const fixtures = (base.opts.fixtures ?? []).map((f) => (f.act.kind === 'notice' ? { ...f, front: { tx: doorTx, ty: doorTy + 1, facing: 'up' as const } }
@@ -262,8 +262,8 @@ const SAME_GROUND: Readonly<Partial<Record<DecoId, string>>> = { path: 'path', f
  * 배에서 내리는 칸·고정물 앞·선착장 앞·집 문 앞 아님. 막는 것이면 놓은 뒤에도 지금 닿는 땅이 모두 닿고,
  * 맵에 자원 칸(nodes)이 있으면 그 칸마다 옆에 닿는 칸이 남아야 한다(v41부터 섬에는 없다).
  */
-export function canDecorate(shape: IsleShape, tx: number, ty: number, id: DecoId): boolean {
-  return canDecorateOn(mapOfShape(shape), shape, tx, ty, id)
+export function canDecorate(shape: IsleShape, tx: number, ty: number, id: DecoId, rot?: Rot): boolean {
+  return canDecorateOn(mapOfShape(shape), shape, tx, ty, id, rot)
 }
 
 /** 섬 상태의 맵(농장 배 없이: 규칙 판정용) */
@@ -271,9 +271,9 @@ const mapOfShape = (shape: IsleShape): MapDef =>
   isleMap(shape.layout, shape.cleared ?? 0, shape.house ?? 0, shape.deco ?? [], false, { house: shape.housePos, bench: shape.benchPos })
 
 /** canDecorate의 규칙을 주어진 섬 맵 m에서 본다(시험이 옛 자원 칸이 있던 맵과 견줄 때도 쓴다) */
-export function canDecorateOn(m: MapDef, shape: IsleShape, tx: number, ty: number, id: DecoId): boolean {
+export function canDecorateOn(m: MapDef, shape: IsleShape, tx: number, ty: number, id: DecoId, rot?: Rot): boolean {
   const deco = shape.deco ?? []
-  const tiles = spanTiles(tx, ty, decoSpan(id))
+  const tiles = spanTiles(tx, ty, decoSpan(id, rot))
   const a = isleArrival(shape.layout)
   const b = m.building
   const fronts = [a, ...m.fixtures.map((f) => f.front), ...m.docks.map((d) => d.front), ...(b ? [{ tx: b.doorTx, ty: b.ty + b.h }] : [])]
