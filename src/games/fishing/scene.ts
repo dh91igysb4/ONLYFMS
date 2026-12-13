@@ -1707,7 +1707,8 @@ function rotImage(sheet: RotSheet): HTMLImageElement | null {
 
 type Box2 = { x: number; y: number; w: number; h: number }
 /** 세워 그리는 것: 자리 사각형(월드 px, 깊이 판정), 깊이 값(돌린 y'), 화면 상자, 그리기 */
-type Upright = { rect: GroundRect; key: number; box: Box2; draw: (c: CanvasRenderingContext2D) => void }
+/** cover: 우리 앞 장. 사각형 안(마당)의 가축은 늘 이것 뒤 */
+type Upright = { rect: GroundRect; key: number; box: Box2; draw: (c: CanvasRenderingContext2D) => void; cover?: boolean }
 type Actor = { at: Vec; key: number; box: Box2; mine: boolean; draw: () => void }
 
 const overlaps = (a: Box2, b: Box2): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -1779,9 +1780,14 @@ function collectUprights(s: WorldScene, gfx: MapGfx, p: Proj, view: number, t: n
   const farm = s.farm
   if (farm) {
     for (const pr of farm.props) {
-      // 우리 앞 울타리는 8방향 우리 그림에 들어 있다
-      if (pr.sprite.endsWith('-front') && ROT_ART[pr.sprite.slice(0, -6)]) continue
-      push(uprightOf(p, view, tileRect(pr.tx, pr.ty, pr.w, pr.h), pr.sprite, pr.sprite))
+      // 우리 앞 장(<id>-front): 돌린 방향에서 마당 가운데보다 카메라 쪽 절반. 뒤 장 바로 다음에 그리고, 마당 안 가축은 그 뒤
+      const front = pr.sprite.endsWith('-front')
+      const u = uprightOf(p, view, tileRect(pr.tx, pr.ty, pr.w, pr.h), pr.sprite, front && !ROT_ART[pr.sprite] ? null : pr.sprite)
+      if (u && front) {
+        u.key += 0.01
+        u.cover = true
+      }
+      push(u)
     }
     for (const c of farm.crops) {
       const name = cropSprite(c.crop, c.stage)
@@ -1890,7 +1896,13 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
   const first: Actor[] = []
   for (const a of actors) {
     let idx = -1
-    for (let i = 0; i < statics.length; i++) if (overlaps(statics[i].box, a.box) && inFront(p, a.at, statics[i].rect)) idx = i
+    for (let i = 0; i < statics.length; i++) {
+      const u = statics[i]
+      if (!overlaps(u.box, a.box)) continue
+      const inside = a.at.x >= u.rect.x && a.at.x <= u.rect.x + u.rect.w && a.at.y >= u.rect.y && a.at.y <= u.rect.y + u.rect.h
+      if (u.cover && inside) continue
+      if (inFront(p, a.at, u.rect)) idx = i
+    }
     ;(idx < 0 ? first : after[idx]).push(a)
   }
   const drawActors = (list: Actor[]) => {

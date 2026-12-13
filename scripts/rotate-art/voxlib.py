@@ -1,4 +1,4 @@
-"""복셀 모델 → 8방향 픽셀 그림. 비스듬한 평행 투영: screen_x = x', screen_y = y'*K - z.
+"""복셀 모델 → 8방향 픽셀 그림. 비스듬한 평행 투영: screen_x = x', screen_y = y' * K - z * height.
 x' y' = 카메라 각도만큼 돌린 땅 좌표(y' 클수록 화면 아래 = 카메라 쪽), z = 높이(눌리지 않음).
 """
 import math
@@ -50,8 +50,10 @@ class Model:
 GRASS = (hexc('#7fae54'), hexc('#78a64f'), hexc('#6f9a49'))
 
 
-def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=True, shadow=(5, 4), outline=(0x3b, 0x2a, 0x1e), transparent=False):
+def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=True, shadow=(5, 4), outline=(0x3b, 0x2a, 0x1e), transparent=False, height=1.0, keep=None, ground=True):
+    """height: 높이 배율(화면 y = y'*K - z*height). keep: 그릴 복셀만 True인 배열(없으면 모두)"""
     X, Y, Z = m.X, m.Y, m.Z
+    solid = m.solid if keep is None else (m.solid & keep)
     CX, CY = center if center else (X / 2, Y / 2)
     th = math.radians(45 * view)
     c, s = math.cos(th), math.sin(th)
@@ -67,19 +69,19 @@ def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=Tru
     alpha = np.full(n, 255, np.uint8)
     depth = np.full(n, -1e9)
     nrm = np.zeros((n, 3), np.float32)
-    foot = m.solid.any(axis=2)
+    foot = solid.any(axis=2)
     prev = None
     tmax, tmin = yr.max() + 2, min(yr.min() - 2, sy0 / K - 2)
     t = tmax
     while t > tmin:
-        z = t * K - gy
+        z = (t * K - gy) / height
         wx = c * gx + s * t + CX
         wy = -s * gx + c * t + CY
         ix, iy, iz = np.floor(wx).astype(int), np.floor(wy).astype(int), np.floor(z).astype(int)
         ok = (~hit) & (z < Z) & (ix >= 0) & (ix < X) & (iy >= 0) & (iy < Y) & (iz >= 0)
         idx = np.nonzero(ok)[0]
         if idx.size:
-            h = idx[m.solid[ix[idx], iy[idx], iz[idx]]]
+            h = idx[solid[ix[idx], iy[idx], iz[idx]]]
             if h.size:
                 hit[h] = True
                 depth[h] = t
@@ -108,7 +110,7 @@ def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=Tru
                 # 투명 그림: 땅은 비우고, 모델이 칠한 바닥(마당 짚·흙)만 남긴다
                 base = np.zeros((gi.size, 3), np.float32)
                 alpha[gi] = 0
-                if m.ground is not None:
+                if m.ground is not None and ground:
                     gc = m.ground(wxg, wyg)
                     if gc is not None:
                         has = ~np.isnan(gc[:, 0])
