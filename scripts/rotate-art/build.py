@@ -35,6 +35,8 @@ ISLE = {
     'workbench': isle_models.ALL['workbench'],
     'tree': isle_models.ALL['tree'],
     'rock': isle_models.ALL['rock'],
+    **{f'tree-{i}': isle_models.ALL[f'tree-{i}'] for i in range(1, isle_models.TREE_VARIANTS)},
+    **{f'rock-{i}': isle_models.ALL[f'rock-{i}'] for i in range(1, isle_models.ROCK_VARIANTS)},
     'bush': isle_models.ALL['bush'],
     'bush2': isle_models.ALL['bush2'],
     'rowboat': isle_models.ALL['rowboat'],

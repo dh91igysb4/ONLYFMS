@@ -1820,6 +1820,14 @@ const tileRect = (tx: number, ty: number, w = 1, h = 1): GroundRect => ({ x: tx 
  * 줄 순서로 보며 두 칸 안에 이미 세운 나무가 없을 때만 나무(가끔 건너뜀, ±3px 비켜 세움), 나머지는 덤불 두 가지.
  * 맵 가장자리처럼 나무 칸이 한 줄뿐인 곳도 같은 규칙이다. 칸 번호(ty * w + tx) → 그림
  */
+/** 나무·바위 모양 가짓수(scripts/rotate-art/isle_models.py TREE_VARIANTS·ROCK_VARIANTS): 0번은 이름 그대로, 나머지는 <이름>-<번호> */
+const TREE_VARIANTS = 6
+const ROCK_VARIANTS = 4
+/** 칸마다 정해지는 모양 번호(같은 칸이면 늘 같은 모양) */
+const variantOf = (name: string, n: number, tx: number, ty: number): string => {
+  const v = hash(tx * 31 + 11, ty * 17 + 5) % n
+  return v ? `${name}-${v}` : name
+}
 type ForestSpot = { kind: 'tree' | 'bush' | 'bush2'; dx: number; dy: number }
 const forestCache = new WeakMap<MapDef, Map<number, ForestSpot>>()
 function forestOf(map: MapDef): Map<number, ForestSpot> {
@@ -2404,7 +2412,7 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
         const f = ROT_FOOT_MAPS.has(map.id) ? undefined : forestOf(map).get(ty * map.w + tx)
         if (f === undefined || f.kind === 'tree') {
           const r = tileRect(tx, ty)
-          push(shaded(uprightOf(p, view, f ? { ...r, x: r.x + f.dx, y: r.y + f.dy } : r, 'tree', 'tile-tree', turn)))
+          push(shaded(uprightOf(p, view, f ? { ...r, x: r.x + f.dx, y: r.y + f.dy } : r, variantOf('tree', TREE_VARIANTS, tx, ty), 'tile-tree', turn)))
         } else push(shaded(uprightOf(p, view, tileRect(tx, ty), f.kind, 'tile-tree', turn)))
       }
       else if (kind === 'palm') push(shaded(uprightOf(p, view, tileRect(tx, ty), kind, TALL_SPRITE[kind] ?? null, turn)))
@@ -2430,7 +2438,7 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
         }
         // 물 위 바위는 옛 그림, 땅 위 바위는 8방향 그림
         else if (groundAt(gfx, tx, ty) === 'water') push(uprightOf(p, view, tileRect(tx, ty), null, 'rock'))
-        else push(shaded(uprightOf(p, view, tileRect(tx, ty), 'rock', 'tile-rock')))
+        else push(shaded(uprightOf(p, view, tileRect(tx, ty), variantOf('rock', ROCK_VARIANTS, tx, ty), 'tile-rock', turn)))
       } else if (kind === 'bench') push(uprightOf(p, view, tileRect(tx, ty), 'workbench', 'workbench'))
       else if (kind === 'fence') push(uprightOf(p, view, tileRect(tx, ty), `fence-${fenceMask(map, tx, ty)}`, 'tile-fence'))
     }

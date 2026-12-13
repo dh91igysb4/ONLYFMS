@@ -361,30 +361,55 @@ def workbench():
     return m
 
 
-def tree():
-    """키 약 50(3.5 m). 줄기 + 둥근 잎 덩어리 세 개"""
-    pal = {'t': '#7a5233', 'T': '#5a3b24', 'g': '#5aa04a', 'G': '#3d7a35', 'q': '#86c46a', 'k': '#2f5a2a'}
-    m = Model(32, 32, 56, pal)
+# 나무 잎 색 세 가지(같은 숲에서 섞어 쓴다): 기본 · 짙은 · 연두
+TREE_PALS = [
+    {'t': '#7a5233', 'T': '#5a3b24', 'g': '#5aa04a', 'G': '#3d7a35', 'q': '#86c46a', 'k': '#2f5a2a'},
+    {'t': '#6e4a2e', 'T': '#4f3420', 'g': '#4a8f45', 'G': '#336b33', 'q': '#72b25e', 'k': '#264f28'},
+    {'t': '#80583a', 'T': '#5e4028', 'g': '#69ab4c', 'G': '#4a8538', 'q': '#99cf6e', 'k': '#3a682c'},
+]
+TREE_VARIANTS = 6
+
+
+def tree(seed=0):
+    """키 약 50(3.5 m). 줄기 + 둥근 잎 덩어리. seed 0은 처음 그림 그대로, 1~는 키·줄기 기울기·잎 덩어리 자리·잎 색이 조금씩 다르다"""
+    pal = TREE_PALS[0 if seed == 0 else seed % 3]
+    m = Model(36, 36, 62, pal)
+    o = 2  # 처음 그림(32칸)을 가운데로
+    if seed == 0:
+        h, lean, blobs = 26, (0, 0), [(16, 16, 36, 11), (11, 19, 30, 7.5), (21, 13, 31, 7.5), (16, 15, 45, 8)]
+    else:
+        r = np.random.default_rng(100 + seed)
+        h = int(r.integers(22, 31))
+        lean = (int(r.integers(-2, 3)), int(r.integers(-2, 3)))
+        top = h + 10
+        cx, cy = 16 + lean[0], 16 + lean[1]
+        blobs = [(cx, cy, top, float(r.uniform(9.5, 12)))]
+        for _ in range(int(r.integers(2, 4))):
+            a_ = r.uniform(0, 2 * np.pi)
+            d = r.uniform(4, 6.5)
+            blobs.append((cx + np.cos(a_) * d, cy + np.sin(a_) * d, top - r.uniform(2, 7), float(r.uniform(6, 8.5))))
+        blobs.append((cx + r.uniform(-1.5, 1.5), cy + r.uniform(-1.5, 1.5), top + r.uniform(7, 11), float(r.uniform(6, 8.5))))
     for x in range(13, 19):
         for y in range(13, 19):
             if (x + 0.5 - 16) ** 2 + (y + 0.5 - 16) ** 2 <= 7.5:
-                m.box(x, x + 1, y, y + 1, 0, 26, 't')
-    m.box(14, 16, 15, 17, 0, 1, 'T')
-    rng = np.random.default_rng(3)
-    blobs = [(16, 16, 36, 11), (11, 19, 30, 7.5), (21, 13, 31, 7.5), (16, 15, 45, 8)]
-    for x in range(32):
-        for y in range(32):
-            for z in range(56):
-                for (cx, cy, cz, r) in blobs:
-                    d = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 + ((z + 0.5 - cz) * 1.1) ** 2
-                    if d <= r * r:
-                        nz = (z + 0.5 - cz) / r
+                for z in range(h):
+                    dx = round(lean[0] * z / max(1, h))
+                    dy = round(lean[1] * z / max(1, h))
+                    m.box(x + o + dx, x + o + dx + 1, y + o + dy, y + o + dy + 1, z, z + 1, 't')
+    m.box(14 + o, 16 + o, 15 + o, 17 + o, 0, 1, 'T')
+    rng = np.random.default_rng(3 + seed * 17)
+    for x in range(36):
+        for y in range(36):
+            for z in range(62):
+                for (cx, cy, cz, r_) in blobs:
+                    d = (x + 0.5 - cx - o) ** 2 + (y + 0.5 - cy - o) ** 2 + ((z + 0.5 - cz) * 1.1) ** 2
+                    if d <= r_ * r_:
+                        nz = (z + 0.5 - cz) / r_
                         c = 'q' if nz > 0.55 else ('g' if nz > -0.2 else 'G')
                         if rng.random() < 0.12:
                             c = 'G' if c != 'G' else 'k'
                         m.box(x, x + 1, y, y + 1, z, z + 1, c)
-                        # 잎 덩어리는 둥근 법선
-                        n = np.array([x + 0.5 - cx, y + 0.5 - cy, (z + 0.5 - cz) * 1.1]); n /= np.linalg.norm(n) + 1e-9
+                        n = np.array([x + 0.5 - cx - o, y + 0.5 - cy - o, (z + 0.5 - cz) * 1.1]); n /= np.linalg.norm(n) + 1e-9
                         m.rnorm[x, y, z] = n
                         break
     return m
@@ -413,17 +438,29 @@ def bush(seed=0):
     return m
 
 
-def rock():
+ROCK_VARIANTS = 4
+
+
+def rock(seed=0):
+    """땅 위 바위. seed 0은 처음 그림, 1~는 크기·납작함·깎인 면이 다르다(같은 회색 계열)"""
     pal = {'s': '#b3b7ba', 'S': '#80868b', 'x': '#d6d9dc', 'k': '#5a6066'}
-    m = Model(16, 16, 12, pal)
-    for x in range(16):
-        for y in range(16):
-            for z in range(12):
-                d = ((x + 0.5 - 8) / 6.5) ** 2 + ((y + 0.5 - 8.5) / 5) ** 2 + ((z + 0.5) / 7) ** 2
-                if d <= 1 and not (x > 10 and z > 4):
-                    c = 'x' if z >= 5 else ('s' if z > 1 else 'S')
+    m = Model(18, 18, 13, pal)
+    if seed == 0:
+        rx, ry, rz, cx, cy, cut = 6.5, 5, 7, 9, 9.5, lambda x, z: x > 11 and z > 4
+    else:
+        r = np.random.default_rng(200 + seed)
+        rx, ry, rz = r.uniform(4.8, 7.2), r.uniform(4, 6), r.uniform(4.5, 8)
+        cx, cy = 9 + r.uniform(-0.8, 0.8), 9 + r.uniform(-0.8, 0.8)
+        side = r.integers(0, 3)
+        cut = (lambda x, z: x < 6 and z > 3) if side == 0 else (lambda x, z: x > 12 and z > 3) if side == 1 else (lambda x, z: False)
+    for x in range(18):
+        for y in range(18):
+            for z in range(13):
+                d = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 + ((z + 0.5) / rz) ** 2
+                if d <= 1 and not cut(x, z):
+                    c = 'x' if z >= rz * 0.7 else ('s' if z > 1 else 'S')
                     m.box(x, x + 1, y, y + 1, z, z + 1, c)
-                    n = np.array([(x + 0.5 - 8) / 6.5, (y + 0.5 - 8.5) / 5, (z + 0.5) / 7]); n /= np.linalg.norm(n)
+                    n = np.array([(x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry, (z + 0.5) / rz]); n /= np.linalg.norm(n)
                     m.rnorm[x, y, z] = n
     return m
 
@@ -643,6 +680,8 @@ ALL = {
     'workbench': (workbench, (32, 36), -24, (2, 1)),
     'tree': (tree, (40, 72), -62, (3, 2)),
     'rock': (rock, (28, 26), -16, (2, 1)),
+    **{f'tree-{i}': ((lambda i=i: tree(i)), None, None, (3, 2)) for i in range(1, TREE_VARIANTS)},
+    **{f'rock-{i}': ((lambda i=i: rock(i)), None, None, (2, 1)) for i in range(1, ROCK_VARIANTS)},
     'bush': (bush, None, None, (2, 1)),
     'rowboat': (rowboat, None, None, (0, 0)),
     'bush2': ((lambda: bush(1)), None, None, (2, 1)),
