@@ -5933,6 +5933,9 @@ const GATE_SNOWDRIFT = sprite({ k: '#5a7488', w: '#ffffff', a: '#eef4f8', b: '#d
   '..xxxxxxxxxxxx..',
 ])
 
+// 눈 덮인 곳(산 정상)의 갈대: 겨울에 마른 밀짚색 줄기, 이삭 위에 눈
+const TILE_REED_SNOW: Sprite = { ...TILE_REED, palette: { ...TILE_REED.palette, s: '#c4ad82', S: '#9c8660', l: '#e8dfc6', H: '#6e5038', h: '#e9eef2' } }
+
 export const SPRITES: Record<string, Sprite> = {
   'hotspring-0': HOTSPRING_0,
   'hotspring-1': HOTSPRING_1,
@@ -5957,6 +5960,7 @@ export const SPRITES: Record<string, Sprite> = {
   'marsh-lily-0': MARSH_LILY_0,
   'marsh-lily-1': MARSH_LILY_1,
   'tile-reed': TILE_REED,
+  'tile-reed-snow': TILE_REED_SNOW,
   'tile-deadtree': TILE_DEADTREE,
   'gate-driftwood': GATE_DRIFTWOOD,
   'gate-vines': GATE_VINES,
