@@ -58,53 +58,63 @@ def palm():
 
 
 def mast():
-    """부러진 돛대(실제 난파선처럼): 바래고 물때 낀 굵은 기둥이 쪼개져 끊겼고, 아래에 따개비·이끼, 찢어진 돛천이 활대에 걸려 늘어지고
-    밧줄(삭구)이 갑판으로 처진다. 땅에 닿는 건 기둥과 받침뿐이라 걷기 막음은 기둥만"""
-    m = Model(34, 34, 50, PAL)
-    cx, cy = 17, 17
+    """부러진 큰 돛대(사람 키의 약 4배, 복셀 키 약 100 ≈ 7 m): 바래고 물때 낀 굵은 기둥 위쪽이 쪼개져 끊겼고,
+    위 활대에는 크게 찢어진 돛천이 늘어지고, 아래 활대는 한쪽이 부러져 비스듬히 걸렸다. 삭구 밧줄이 뱃전 높이까지 처진다.
+    땅(갑판)에 닿는 건 기둥과 받침뿐이라 걷기 막음은 기둥만"""
+    m = Model(72, 72, 108, PAL)
+    cx, cy = 36, 36
+    R = 3.6
     rng = np.random.default_rng(5)
-    for x in range(cx - 4, cx + 4):
-        for y in range(cy - 4, cy + 4):
+    for x in range(cx - 5, cx + 5):
+        for y in range(cy - 5, cy + 5):
             d = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2
-            if d > 2.8 ** 2:
+            if d > R ** 2:
                 continue
-            # 쪼개진 끝: 한쪽이 높게 남은 들쭉날쭉한 끝
-            top = 30 + int(rng.integers(0, 6)) + (8 if x >= cx else 0) + (4 if y < cy and x >= cx else 0)
+            # 쪼개진 끝: 한쪽이 길게 남은 들쭉날쭉한 끝
+            top = 88 + int(rng.integers(0, 6)) + (12 if x >= cx else 0) + (5 if y < cy and x >= cx else 0)
             for z in range(top):
-                c = 'a' if (x + y + z // 7) % 3 else 'A'
-                if z in (12, 13, 28, 29):
-                    c = 'i'                                   # 쇠테
-                if z < 6:
+                c = 'a' if (x + y + z // 9) % 3 else 'A'
+                if z in (20, 21, 50, 51, 78, 79):
+                    c = 'i'                                     # 쇠테
+                if z < 9:
                     c = 'm' if (x * 3 + y + z) % 4 else ('z' if z % 2 else 'M')   # 이끼·따개비
                 m.box(x, x + 1, y, y + 1, z, z + 1, c)
             m.box(x, x + 1, y, y + 1, top, top + 1, 'o')       # 쪼개진 속살
             n = np.array([x + 0.5 - cx, y + 0.5 - cy, 0.0]); n /= np.linalg.norm(n) + 1e-9
             m.rnorm[x, y, :] = n
-    m.box(cx - 5, cx + 5, cy - 5, cy + 5, 0, 2, 'b')
-    for (dx, dy) in ((-5, -2), (4, 3), (-2, 4)):
-        m.box(cx + dx, cx + dx + 1, cy + dy, cy + dy + 1, 2, 3, 'z')
-    # 비스듬히 걸린 활대 + 찢어진 돛천(아래로 늘어지고 끝이 들쭉날쭉)
-    for t in np.linspace(0, 1, 70):
-        x = cx - 12 + 24 * t
-        y = cy + 3
-        z = 27 - 4 * t
-        m.box(int(x), int(x) + 2, int(y), int(y) + 2, int(z), int(z) + 2, 'W')
-    for x in range(cx - 11, cx + 9):
-        drop = 10 + int(abs(math.sin(x * 1.7)) * 7) + (x % 3)
-        zt = int(27 - 4 * (x - cx + 12) / 24)
-        for z in range(max(3, zt - drop), zt):
-            if (x * 5 + z) % 11 == 0:
+    m.box(cx - 6, cx + 6, cy - 6, cy + 6, 0, 3, 'b')
+    for (dx, dy) in ((-6, -2), (5, 3), (-2, 5), (3, -6)):
+        m.box(cx + dx, cx + dx + 1, cy + dy, cy + dy + 1, 3, 4, 'z')
+    # 위 활대(가로, 길이 60) + 크게 찢어진 돛천(아래로 늘어지며 끝이 들쭉날쭉, 군데군데 구멍)
+    YZ = 80
+    for x in range(cx - 30, cx + 28):
+        m.box(x, x + 1, cy + 4, cy + 6, YZ, YZ + 2, 'W')
+    for x in range(cx - 28, cx + 26):
+        u = (x - (cx - 28)) / 54
+        drop = 38 + int(abs(math.sin(x * 0.9)) * 14) + int(10 * math.sin(math.pi * u)) - (x % 4) * 2
+        if cx + 14 < x:
+            drop -= 18                                          # 오른쪽은 많이 찢겨 나갔다
+        for z in range(max(14, YZ - drop), YZ):
+            if (x * 7 + z * 3) % 23 == 0 or ((x // 5 + z // 6) % 9 == 0 and z < YZ - 10):
                 continue                                         # 찢어진 구멍
-            y = cy + 5 + int(math.sin(z * 0.5 + x * 0.3) * 1.2)
-            m.box(x, x + 1, y, y + 1, z, z + 1, 's' if (z + x // 3) % 4 else 'S')
-    # 처진 밧줄 두 가닥(기둥 위에서 갑판 쪽으로)
-    for (ex, ey) in ((cx - 15, cy - 12), (cx + 14, cy - 14)):
-        for t in np.linspace(0, 1, 60):
+            bulge = int(2.2 * math.sin(math.pi * (YZ - z) / max(drop, 1)) + 1.2 * math.sin(z * 0.35 + x * 0.25))
+            m.box(x, x + 1, cy + 6 + bulge, cy + 7 + bulge, z, z + 1, 's' if (z // 2 + x // 4) % 5 else 'S')
+    # 아래 활대: 한쪽이 부러져 비스듬히 매달렸다 + 작은 돛천 자락
+    for t in np.linspace(0, 1, 120):
+        x = cx - 2 - 26 * t
+        y = cy - 4
+        z = 50 - 34 * t
+        m.box(int(x), int(x) + 2, int(y), int(y) + 2, int(z), int(z) + 2, 'W')
+        if 0.3 < t < 0.85 and int(t * 120) % 2 == 0:
+            for dz in range(1, 10 + int(6 * math.sin(t * 9))):
+                if int(z) - dz > 12:
+                    m.box(int(x), int(x) + 1, int(y) - 2, int(y) - 1, int(z) - dz, int(z) - dz + 1, 'S' if dz % 3 else 's')
+    # 삭구 밧줄 넷: 기둥 위에서 뱃전(갑판 위 약 12) 쪽으로 처진다
+    for (ex, ey) in ((cx - 34, cy - 20), (cx + 33, cy - 22), (cx - 32, cy + 24), (cx + 34, cy + 18)):
+        for t in np.linspace(0, 1, 160):
             x = cx + (ex - cx) * t
             y = cy + (ey - cy) * t
-            z = 34 * (1 - t) + 1 - 6 * math.sin(math.pi * t)
-            if z < 1:
-                z = 1
+            z = 84 * (1 - t) + 12 * t - 8 * math.sin(math.pi * t)
             m.box(int(x), int(x) + 1, int(y), int(y) + 1, int(z), int(z) + 1, 'O')
     return m
 
