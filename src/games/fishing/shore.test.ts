@@ -5,7 +5,7 @@ import { SPRITES } from './sprites.ts'
 import { footprintAt, shoreBands, shoreClassAt, shoreField, wetness, SAND_BAND, WET_BAND } from './shore.ts'
 
 const map = (rows: string[], opts: Parameters<typeof defineMap>[2] = {}): MapDef =>
-  defineMap('village', rows, { spots: { water: 'shore' }, ...opts })
+  defineMap('river', rows, { spots: { water: 'shore' }, ...opts })
 const center = (m: MapDef, tx: number, ty: number) => wetness(shoreField(m, 'high'), tx * TILE + 8, ty * TILE + 8)
 
 /** 스프라이트 아래 16줄(키 큰 것) 또는 전체(16×16)의 불투명 바깥 사각형 */

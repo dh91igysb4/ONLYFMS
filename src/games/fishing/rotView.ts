@@ -7,7 +7,7 @@ import { ROT_FOOT } from './rotArt.ts'
 /** 땅 세로 눌림(사용자 결정 2026-12-14, 그림 묶음과 같은 값) */
 export const ROT_K = 0.62
 /** 돌려 볼 수 있는 맵 */
-export const ROT_MAPS: ReadonlySet<string> = new Set(['isle', 'farm'])
+export const ROT_MAPS: ReadonlySet<string> = new Set(['isle', 'farm', 'village'])
 /** 컴퓨터 회전 키(e.code). Q·E는 도감·가방이라 Z·X를 쓴다 */
 export const ROT_KEYS: Readonly<Record<string, -1 | 1>> = { KeyZ: -1, KeyX: 1 }
 

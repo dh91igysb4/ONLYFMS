@@ -4024,12 +4024,12 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     expect(lastScene().rot).toEqual({ deg: 0 })
   })
 
-  test('마을은 돌려 보지 않는다(돌리기 단추 없음)', async () => {
+  test('마을도 돌려 본다(저장한 방향 그대로, 돌리기 단추 있음)', async () => {
     localStorage.setItem('fishing-rot-view', '3')
     await mount()
     await advance(50)
-    expect(lastScene().rot).toBeUndefined()
-    expect(screen.queryByRole('button', { name: '시점 왼쪽으로 돌리기' })).toBeNull()
+    expect(lastScene().rot).toEqual({ deg: 135 })
+    expect(screen.getByRole('button', { name: '시점 왼쪽으로 돌리기' })).toBeTruthy()
   })
 
   test('그루터기·폐광 바위 그림이 있다(16×16)', () => {

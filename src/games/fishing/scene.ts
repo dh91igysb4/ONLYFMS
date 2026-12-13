@@ -28,6 +28,7 @@ import { formatClock, isSnow, nightLevel, type Conditions, type Tide } from './c
 import { FACILITY_SIZE } from './facility.ts'
 import { ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
 import { ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
+import { PEN_YARD } from './farmBuildings.ts'
 
 export type Phase = 'idle' | 'charging' | 'waiting' | 'bite' | 'fighting' | 'caught' | 'lost'
 /** tMs: 애니메이션 시계(ms). 계속 늘어나기만 하면 된다. gauge는 0~1. camera는 화면 왼쪽 위의 월드 좌표. */
@@ -953,7 +954,7 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
   // 돛대는 갑판 위에 선다
   if (kind === 'mast') drawSprite(ctx, 'deck-plank', x, y, 1)
   // 땅만 그린 장: 서 있는 것(나무·바위·작업대·꾸미기)은 drawWorldRot이 세워 그린다
-  if (g.flat && (tall || kind === 'rock' || kind === 'bench' || kind === 'deco')) return
+  if (g.flat && (tall || kind === 'rock' || kind === 'bench' || kind === 'deco' || kind === 'fence')) return
   if (tall) {
     // 숲에서 오늘 벤 벌목 나무는 그루터기(나무 윗부분도 그리지 않는다)
     if (kind === 'tree' && g.stumps.has(`${tx},${ty}`)) drawSprite(ctx, 'node-stump', x, y, 1)
@@ -1754,6 +1755,12 @@ function uprightOf(p: Proj, view: number, r: GroundRect, name: string | null, fa
 
 const tileRect = (tx: number, ty: number, w = 1, h = 1): GroundRect => ({ x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE })
 
+/** 울타리 칸의 이웃 비트(땅 기준 북 1·동 2·남 4·서 8). 그림 fence-<비트>는 땅 기준 모델이라 카메라 방향은 그림이 맡는다 */
+function fenceMask(map: MapDef, tx: number, ty: number): number {
+  const f = (dx: number, dy: number) => tileAt(map, tx + dx, ty + dy) === 'fence'
+  return (f(0, -1) ? 1 : 0) | (f(1, 0) ? 2 : 0) | (f(0, 1) ? 4 : 0) | (f(-1, 0) ? 8 : 0)
+}
+
 /** 맵·농장에서 세워 그릴 것을 모은다 */
 function collectUprights(s: WorldScene, gfx: MapGfx, p: Proj, view: number, t: number): Upright[] {
   const out: Upright[] = []
@@ -1773,7 +1780,32 @@ function collectUprights(s: WorldScene, gfx: MapGfx, p: Proj, view: number, t: n
         if (groundAt(gfx, tx, ty) === 'water') push(uprightOf(p, view, tileRect(tx, ty), null, 'rock'))
         else push(uprightOf(p, view, tileRect(tx, ty), 'rock', 'tile-rock'))
       } else if (kind === 'bench') push(uprightOf(p, view, tileRect(tx, ty), 'workbench', 'workbench'))
+      else if (kind === 'fence') push(uprightOf(p, view, tileRect(tx, ty), `fence-${fenceMask(map, tx, ty)}`, 'tile-fence'))
     }
+  }
+  // 순간이동기·마을 등대·동상: 아직 8방향 그림이 없어 옛 그림을 자리 아래 끝에 세운다
+  const tp = map.teleporter
+  if (tp) {
+    const r = tileRect(tp.tiles.tx, tp.tiles.ty, tp.tiles.w, tp.tiles.h)
+    const c = project(p, r.x + r.w / 2, r.y + r.h / 2)
+    const tsp = SPRITES.teleporter
+    const x = Math.round(c.x - tsp.w / 2)
+    const y = Math.round(c.y + (r.h * ROT_K) / 2 - tsp.h)
+    const k = waterFrame(t)
+    out.push({ rect: r, key: turned(p, r.x + r.w / 2, r.y + r.h / 2).y, box: { x, y, w: tsp.w, h: tsp.h }, draw: (cx) => {
+      drawSprite(cx, 'teleporter', x, y, 1)
+      if (s.teleporterOn) drawSprite(cx, `teleporter-glow-${k}`, x, y, 1)
+    } })
+  }
+  if (map.id === 'village') {
+    push(uprightOf(p, view, tileRect(VAULT_TILES.tx, VAULT_TILES.ty, VAULT_TILES.w, VAULT_TILES.h), null, LIGHTHOUSE_SPRITE(s.vault?.stage ?? 0)))
+    const r = tileRect(STATUE_TILE.tx, STATUE_TILE.ty)
+    const c = project(p, r.x + r.w / 2, r.y + r.h / 2)
+    const plinth = SPRITES['statue-plinth']
+    const x = Math.round(c.x - TILE / 2)
+    const bottom = Math.round(c.y + (TILE * ROT_K) / 2)
+    const top = s.vault?.top ?? null
+    out.push({ rect: r, key: turned(p, r.x + r.w / 2, r.y + r.h / 2).y, box: { x, y: bottom - plinth.h - PLAYER_H, w: TILE, h: plinth.h + PLAYER_H }, draw: (cx) => drawStatueAt(cx, top, x, bottom) })
   }
   // 꾸미기(돌려 놓은 것 '-r'은 같은 그림을 두 방향(90°) 옮겨 쓴다). 걷는 꾸미기(돌길 덧그림)는 땅에 그렸다
   for (const pr of map.props) {
@@ -1844,6 +1876,15 @@ function drawXray(ctx: CanvasRenderingContext2D, covers: readonly Upright[], s: 
   ctx.restore()
 }
 
+/** 8방향 가축 모델 바닥의 반 길이(x)·반 폭(y), 월드 px(scripts/rotate-art/animal_models.py: 닭 14×10, 돼지 26×12, 소 36×14) */
+const ANIMAL_HALF: Readonly<Record<string, readonly [number, number]>> = { chicken: [7, 5], pig: [13, 6], cow: [18, 7] }
+/** 반 길이가 이보다 크면 동서로만 선다 */
+const BIG_ANIMAL = 8
+/** 우리 자리 높이(4칸)와 입체 우리 모델(farm_models.py·coop_model.py)의 빈 마당: 위 끝에서 우리집·여물통 앞까지, 앞 울타리 안쪽까지(월드 px) */
+const PEN_H = 64
+const PEN_FRONT = 30
+const PEN_FENCE = 3
+
 /** 돌려 보는 맵 그리기: 땅(땅만 그린 캐시)을 돌려 깔고, 서 있는 것·사람을 돌린 깊이 순으로 세워 그린다 */
 function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number, w: number, h: number): void {
   const t = s.tMs
@@ -1898,19 +1939,38 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     const name = animalSprite(a.kind)
     const sp = SPRITES[name]
     if (!sp) continue
-    const foot = { x: ap.x + sp.w / 2, y: ap.y + sp.h }
-    const sc = project(p, foot.x, foot.y)
+    let foot = { x: ap.x + sp.w / 2, y: ap.y + sp.h }
     const hop = ap.moving && Math.floor(t / WALK_FRAME_MS) % 2 ? 1 : 0
     // 8방향 가축 그림: 걷는 방향과 카메라 방향으로 고른다(기준점 = 몸 가운데 바닥 = 발 자리)
     const art = ROT_ART[name]
     const im = art ? rotImage(art.sheet) : null
-    if (art && im) {
-      const [fx, fy, fw, fh, ax, ay] = art.views[headingView(view, ap.dx, ap.dy, ap.flip)]
+    const half = ANIMAL_HALF[a.kind]
+    if (art && im && half) {
+      // 마당은 옛 옆모습 그림에 맞춘 얕은 띠라 입체 몸(가운데 기준)이 울타리를 넘지 않게 몸 반 폭·반 길이만큼 안으로 당긴다.
+      // 큰 가축(길이가 마당 깊이보다 긴 소·돼지)은 땅에서 동서로만 선다(옛 그림처럼): 앞뒤로 서면 울타리를 뚫는다
+      const big = half[0] > BIG_ANIMAL
+      const [hx, hy] = big ? half : [Math.max(...half), Math.max(...half)]
+      // 세로: 옛 발 줄(우리 위 끝 + YARD_FEET_TOP ~ 아래 끝 − PEN_YARD.bottom)을 입체 우리의 빈 마당(우리집·여물통 앞 PEN_FRONT ~ 앞 울타리 안쪽)으로 늘려
+      // 앞뒤로 나눈 가축이 더 떨어져 서게 하고, 몸 반 폭만큼 안으로 당긴다
+      const top = a.base - PEN_H
+      const o0 = top + PEN_YARD.top + 16
+      const o1 = a.base - PEN_YARD.bottom
+      const n0 = top + PEN_FRONT + hy
+      const n1 = a.base - PEN_FENCE - hy
+      const ly = (v: number) => n0 + ((v - o0) * (n1 - n0)) / Math.max(1, o1 - o0)
+      const lo = { x: a.box.x0 + sp.w / 2 + Math.max(0, hx - sp.w / 2), y: Math.max(n0, ly(a.box.y0 + sp.h)) }
+      const hi = { x: a.box.x1 + sp.w / 2 - Math.max(0, hx - sp.w / 2), y: Math.min(n1, ly(a.box.y1 + sp.h)) }
+      const clamp = (v: number, l: number, h: number) => (l > h ? (l + h) / 2 : Math.min(h, Math.max(l, v)))
+      foot = { x: Math.round(clamp(foot.x, lo.x, hi.x)), y: Math.round(clamp(ly(foot.y), lo.y, hi.y)) }
+      const sc = project(p, foot.x, foot.y)
+      const [fx, fy, fw, fh, ax, ay] = art.views[headingView(view, ap.dx, big ? 0 : ap.dy, ap.flip)]
       const x = Math.round(sc.x - ax)
       const y = Math.round(sc.y - ay)
-      actors.push({ at: foot, key: turned(p, foot.x, foot.y).y, box: { x, y, w: fw, h: fh }, mine: false, draw: () => ctx.drawImage(im, fx, fy, fw, fh, x, y - hop, fw, fh) })
+      const at = foot
+      actors.push({ at, key: turned(p, at.x, at.y).y, box: { x, y, w: fw, h: fh }, mine: false, draw: () => ctx.drawImage(im, fx, fy, fw, fh, x, y - hop, fw, fh) })
       continue
     }
+    const sc = project(p, foot.x, foot.y)
     const x = Math.round(sc.x - sp.w / 2)
     const y = Math.round(sc.y) - sp.h
     actors.push({ at: foot, key: turned(p, foot.x, foot.y).y, box: { x, y, w: sp.w, h: sp.h }, mine: false, draw: () => {
@@ -2043,10 +2103,13 @@ function statueSprite(avatar: string): Sprite | undefined {
 
 /** 받침대(칸 아래 끝에 맞춤)와 그 위 1위 캐릭터(프로필 캐릭터 값을 친구 캐릭터와 같은 합성으로). 이름은 HTML 명판(statuePlateAt) */
 function drawStatue(ctx: CanvasRenderingContext2D, top: SceneVault['top']): void {
-  const x = STATUE_TILE.tx * TILE
-  const y0 = STATUE_TILE.ty * TILE
+  drawStatueAt(ctx, top, STATUE_TILE.tx * TILE, (STATUE_TILE.ty + 1) * TILE)
+}
+
+/** 받침대 왼쪽 x·아래 끝 y에 맞춰 그린다(돌려 보는 시점은 자리 아래 끝을 돌린 화면 좌표) */
+function drawStatueAt(ctx: CanvasRenderingContext2D, top: SceneVault['top'], x: number, bottom: number): void {
   const plinth = SPRITES['statue-plinth']
-  const py = y0 + TILE - plinth.h
+  const py = bottom - plinth.h
   drawSprite(ctx, 'statue-plinth', x, py, 1)
   if (!top) return
   if (top.avatar !== null) {
