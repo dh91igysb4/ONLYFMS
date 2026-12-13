@@ -3660,14 +3660,14 @@ describe('마을회관', () => {
     expect(tileOf(lastScene().player.pos)).toEqual({ tx: 37, ty: 12 })
   })
 
-  test('마을 문으로 걸어 들어가면 회관 (4,16), 회관 아래 출구로 나가면 마을 문 앞 (13,8)', async () => {
+  test('마을 오른쪽 문으로 걸어 들어가면 회관 오른쪽 출입구 (32,16), 그 아래 출구로 나가면 오른쪽 문 앞 (13,8)', async () => {
     await mount(makeView(), { area: 'village', pos: tileCenter(13, 8), facing: 'up' })
     key('ArrowUp', true)
     await advance(400)
     key('ArrowUp', false)
     await advance(1500)
     expect(lastScene().map.id).toBe('hall')
-    expect(tileOf(lastScene().player.pos)).toEqual({ tx: 4, ty: 16 })
+    expect(tileOf(lastScene().player.pos)).toEqual({ tx: 32, ty: 16 })
     key('ArrowDown', true)
     await advance(400)
     key('ArrowDown', false)

@@ -196,7 +196,7 @@ export type MapDef = {
   rows: readonly string[]
   w: number
   h: number
-  /** 건물(마을회관) 자리(타일, 문 줄 포함). 문은 맨 아래 줄의 doorTx 열이고 걸을 수 있다(보통 안쪽 출구). 문이 없는 맵은 null */
+  /** 건물(마을회관) 자리(타일, 문 줄 포함). 문은 맨 아래 줄의 D 칸(여럿이면 대표는 가장 오른쪽 doorTx)이고 걸을 수 있다(보통 안쪽 출구). 문이 없는 맵은 null */
   building: { tx: number; ty: number; w: number; h: number; doorTx: number } | null
   spawn: { pos: Vec; facing: Facing }
   /** 물 종류(밀물 진흙 mud, 얼음 구멍 hole 포함) → 낚시 자리 id. 여기 없는 물은 낚시할 수 없다 */
@@ -339,14 +339,15 @@ function findTiles(map: MapDef, kind: TileKind): { tx: number; ty: number }[] {
 function computeBuilding(map: MapDef): MapDef['building'] {
   const doors = findTiles(map, 'door')
   if (doors.length === 0) return null
-  if (doors.length !== 1) throw new Error(`map needs exactly one door, found ${doors.length}`)
-  const parts = [...findTiles(map, 'building'), doors[0]]
+  // 문이 여럿이면(마을회관 왼쪽·오른쪽 문) 가장 오른쪽 문이 대표 문(doorSpot: 시작 위치·지도 '상점' 표시)이다
+  const main = doors.reduce((a, b) => (b.tx > a.tx ? b : a))
+  const parts = [...findTiles(map, 'building'), ...doors]
   const tx = Math.min(...parts.map((p) => p.tx))
   const ty = Math.min(...parts.map((p) => p.ty))
   const w = Math.max(...parts.map((p) => p.tx)) - tx + 1
   const h = Math.max(...parts.map((p) => p.ty)) - ty + 1
-  if (doors[0].ty !== ty + h - 1) throw new Error('building door must be in the bottom row of the building')
-  return { tx, ty, w, h, doorTx: doors[0].tx }
+  if (doors.some((d) => d.ty !== ty + h - 1)) throw new Error('building door must be in the bottom row of the building')
+  return { tx, ty, w, h, doorTx: main.tx }
 }
 
 export type MapOpts = {

@@ -66,7 +66,7 @@ export const HALL = defineMap('hall', [
   exits: [
     // 계단(x38~40 y11~16, 왼쪽 위가 열림): 열린 칸(x38 y11~13)에 들어서면 바로 2층 같은 자리 계단 앞(HALL_STAIRS)
     { at: HALL_STAIRS.at, target: 'hall2', entry: HALL_STAIRS.entry },
-    { edge: 's', from: 3, to: 5, target: 'village', entry: { tx: 13, ty: 8, facing: 'down' } },
+    { edge: 's', from: 3, to: 5, target: 'village', entry: { tx: 4, ty: 8, facing: 'down' } },
     { edge: 's', from: 31, to: 33, target: 'village', entry: { tx: 13, ty: 8, facing: 'down' } },
   ],
   walls: {

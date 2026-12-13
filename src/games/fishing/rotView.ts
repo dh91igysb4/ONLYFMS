@@ -21,23 +21,36 @@ export function makeProj(deg: number, pivot: Vec2, center: Vec2): Proj {
 }
 
 /** 돌려 보는 맵의 투영: 캐릭터 발(pos)을 화면 가운데에서 캐릭터 반 키(12)만큼 아래에 둔다.
- *  map(월드 px 크기)을 주면 옛 시점의 cameraFor처럼 돌린 맵의 바깥 사각형 밖이 화면에 들어오지 않게 기준점을 당긴다
- *  (맵이 화면보다 작은 쪽은 가운데). 대각선 시점은 맵이 마름모라 네 귀퉁이 밖이 조금 보인다. */
-export function rotProj(pos: Vec2, deg: number, w: number, h: number, map?: { w: number; h: number }): Proj {
+ *  bounds(보여도 되는 땅 사각형들, 월드 px: 이 맵과 이웃 맵 neighbours.ts)를 주면 옛 시점의 cameraFor처럼 그 바깥 사각형 밖이
+ *  화면에 들어오지 않게 기준점을 당긴다(땅이 화면보다 작은 쪽은 가운데). 대각선 시점은 맵이 마름모라 귀퉁이 밖이 조금 보인다. */
+export function rotProj(pos: Vec2, deg: number, w: number, h: number, bounds?: readonly { x: number; y: number; w: number; h: number }[]): Proj {
   const cx = Math.round(w / 2)
   const cy = Math.round(h / 2 + 12)
-  if (!map) return makeProj(deg, { x: Math.round(pos.x), y: Math.round(pos.y) }, { x: cx, y: cy })
+  if (!bounds || bounds.length === 0) return snapProj(makeProj(deg, { x: Math.round(pos.x), y: Math.round(pos.y) }, { x: cx, y: cy }))
   const a = (deg * Math.PI) / 180
   const c = Math.cos(a)
   const s = Math.sin(a)
   const rx = (x: number, y: number) => c * x - s * y
   const ry = (x: number, y: number) => s * x + c * y
-  const xs = [rx(0, 0), rx(map.w, 0), rx(0, map.h), rx(map.w, map.h)]
-  const ys = [ry(0, 0), ry(map.w, 0), ry(0, map.h), ry(map.w, map.h)]
+  const corners = bounds.flatMap((b) => [
+    [b.x, b.y],
+    [b.x + b.w, b.y],
+    [b.x, b.y + b.h],
+    [b.x + b.w, b.y + b.h],
+  ])
+  const xs = corners.map(([x, y]) => rx(x, y))
+  const ys = corners.map(([x, y]) => ry(x, y))
   const fit = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(Math.max(v, lo), hi))
   const X = fit(rx(pos.x, pos.y), Math.min(...xs) + cx, Math.max(...xs) + cx - w)
   const Y = fit(ry(pos.x, pos.y), Math.min(...ys) + cy / ROT_K, Math.max(...ys) - (h - cy) / ROT_K)
-  return makeProj(deg, { x: Math.round(c * X + s * Y), y: Math.round(-s * X + c * Y) }, { x: cx, y: cy })
+  return snapProj(makeProj(deg, { x: Math.round(c * X + s * Y), y: Math.round(-s * X + c * Y) }, { x: cx, y: cy }))
+}
+
+/** 땅 변환의 옮김(e, f)이 정수가 되게 화면 자리를 반 픽셀 안에서 민다. 땅에 선 그림은 정수 픽셀로 반올림해 그리므로,
+ *  옮김에 소수가 남으면 대각선 시점에서 카메라가 움직일 때 땅과 그림이 서로 다르게 반올림되어 흔들린다 */
+export function snapProj(p: Proj): Proj {
+  const [, , , , e, f] = groundMatrix(p)
+  return { ...p, cx: p.cx + Math.round(e) - e, cy: p.cy + Math.round(f) - f }
 }
 
 /** 땅 점(월드 px)의 돌린 좌표 (x', y'), 눌리기 전 */

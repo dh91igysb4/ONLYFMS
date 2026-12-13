@@ -54,7 +54,8 @@ export function placeMarkers(map: MapDef, opened: Opened): PlaceMarker[] {
   const out: PlaceMarker[] = []
   const coveredBy = (area: AreaId) => map.gates.some((g) => g.area === area) || map.docks.some((d) => d.target === area)
   const b = map.building
-  const atDoor = (e: MapDef['exits'][number]) => !!b && 'at' in e && e.at.tx <= b.doorTx && b.doorTx < e.at.tx + e.at.w && e.at.ty <= b.ty + b.h - 1 && b.ty + b.h - 1 < e.at.ty + e.at.h
+  // 건물 문(D 칸, 문이 여럿이면 어느 문이든)에 있는 출구
+  const atDoor = (e: MapDef['exits'][number]) => !!b && 'at' in e && tileAt(map, e.at.tx, e.at.ty) === 'door'
   for (const e of map.exits) {
     if (!opened.has(e.target) && coveredBy(e.target)) continue
     // 건물 문 출구는 '상점' 표시가 대신한다

@@ -147,14 +147,14 @@ describe('map grid', () => {
 })
 
 describe('shop', () => {
-  it('마을회관 건물은 14x7(tx4~17, ty1~7), 문은 맨 아래 줄 (13,7)', () => {
+  it('마을회관 건물은 14x7(tx4~17, ty1~7), 문은 맨 아래 줄 왼쪽 (4,7)·오른쪽 (13,7)이고 대표 문은 오른쪽', () => {
     expect(SHOP).toEqual({ tx: 4, ty: 1, w: 14, h: 7, doorTx: 13 })
     expect(SHOP.doorTx).toBeGreaterThan(SHOP.tx)
     expect(SHOP.doorTx).toBeLessThan(SHOP.tx + SHOP.w - 1)
     const doorTy = SHOP.ty + SHOP.h - 1
     for (const { tx, ty } of allTiles()) {
       const inside = tx >= SHOP.tx && tx < SHOP.tx + SHOP.w && ty >= SHOP.ty && ty < SHOP.ty + SHOP.h
-      const isDoor = tx === SHOP.doorTx && ty === doorTy
+      const isDoor = (tx === SHOP.doorTx || tx === 4) && ty === doorTy
       const expected: TileKind | null = isDoor ? 'door' : inside ? 'building' : null
       const kind = tileAt(VILLAGE, tx, ty)
       if (expected) expect(kind, `(${tx},${ty})`).toBe(expected)
@@ -376,8 +376,8 @@ describe('defineMap', () => {
     expect(() => defineMap('village', [ROW(5), ROW(4), ROW(5)])).toThrow(/row 1/)
   })
 
-  it('throws when the map has two doors', () => {
-    expect(() => defineMap('village', ['BDB,', 'BDB,', ',,,,'])).toThrow(/exactly one door/)
+  it('throws when a door is not in the bottom row of the building', () => {
+    expect(() => defineMap('village', ['BDB,', 'BDB,', ',,,,'])).toThrow(/bottom row/)
   })
 
   it('has shop null and spawns on the first walkable tile when there is no door', () => {
@@ -880,11 +880,14 @@ describe('실내 맵 엔진', () => {
 
 describe('마을회관', () => {
   const fromEntry = reachableTiles(HALL, [{ tx: 4, ty: 16 }], ALL_AREAS_OPEN)
-  it('마을 문(13,7)은 회관 출구, 들어가면 (4,16) 위', () => {
-    expect(exitAt(VILLAGE, center(13, 7))).toMatchObject({ target: 'hall', entry: { tx: 4, ty: 16, facing: 'up' } })
+  it('마을 왼쪽 문(4,7)은 회관 왼쪽 출입구 (4,16), 오른쪽 문(13,7)은 오른쪽 출입구 (32,16)', () => {
+    expect(exitAt(VILLAGE, center(4, 7))).toMatchObject({ target: 'hall', entry: { tx: 4, ty: 16, facing: 'up' } })
+    expect(exitAt(VILLAGE, center(13, 7))).toMatchObject({ target: 'hall', entry: { tx: 32, ty: 16, facing: 'up' } })
+    expect(VILLAGE.building?.doorTx).toBe(13)
   })
-  it('회관 아래 출구 두 곳은 마을 문 아래(13,8)로', () => {
-    for (const tx of [3, 5, 31, 33]) expect(exitAt(HALL, center(tx, 17)), String(tx)).toMatchObject({ target: 'village', entry: { tx: 13, ty: 8, facing: 'down' } })
+  it('회관 왼쪽 출구는 마을 왼쪽 문 아래(4,8), 오른쪽 출구는 오른쪽 문 아래(13,8)로', () => {
+    for (const tx of [3, 5]) expect(exitAt(HALL, center(tx, 17)), String(tx)).toMatchObject({ target: 'village', entry: { tx: 4, ty: 8, facing: 'down' } })
+    for (const tx of [31, 33]) expect(exitAt(HALL, center(tx, 17)), String(tx)).toMatchObject({ target: 'village', entry: { tx: 13, ty: 8, facing: 'down' } })
     expect(exitAt(HALL, center(6, 17))).toBeNull()
   })
   it('42x18, 실내, 세계 지도 밖, 배경 hall-interior', () => {
