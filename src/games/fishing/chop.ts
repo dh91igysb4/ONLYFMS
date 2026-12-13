@@ -2,11 +2,11 @@
 // v51: 숲 맵의 기존 나무 칸 가운데 정한 31그루가 KST 날짜마다 하나씩 돌아가며 켜지고(treeOfDay), 그 나무에서 하루 한 번
 // 벌목 미니게임(chopGame.ts)을 해 벤 횟수만큼 나무를 받는다. 나무는 섬 재료(isle.mats.wood)라 섬을 고르기 전에는 벨 수 없다.
 // 벤 나무 id는 세이브 isle.gathered(날짜·id 목록, 폐광 gathered와 같은 모양)에 둔다.
-// 맵 모양(걷기)은 바꾸지 않는다: 벤 나무는 그루터기로 그리기만 하고 칸은 그대로 막혀 있다.
+// 맵 모양(걷기)은 바꾸지 않는다(이 나무들은 숲 빈 칸 열기 openForest에서도 늘 나무): 벤 나무는 그루터기로 그리기만 하고 칸은 그대로 막혀 있다.
 import type { IsleState } from './logic.ts'
 import { MAT_CAP } from './isleEcon.ts'
 import type { MapDef } from './map.ts'
-import { FOREST } from './maps/forest.ts'
+import { FOREST, FOREST_CHOP_SPOTS } from './maps/forest.ts'
 import { kstDayOf } from './stats.ts'
 import { dayNumber, replayChop, woodFor } from './chopGame.ts'
 
@@ -16,11 +16,7 @@ export type ChopTree = { id: string; tx: number; ty: number }
  * 벌목 나무(고정 목록, id t0…). 숲 맵 나무 칸 가운데 걸어서 닿는 칸 옆에 있고 옆 나무 칸이 하나 이하인(오솔길·빈터에 홀로 선)
  * 나무를 위→아래, 왼쪽→오른쪽으로 골랐다(맵 가장자리 칸은 뺐다). chop.test.ts가 나무 칸·닿는 옆 칸을 지킨다.
  */
-const SPOTS: readonly (readonly [number, number])[] = [
-  [16, 5], [32, 5], [30, 6], [37, 6], [16, 7], [29, 7], [32, 7], [36, 7], [31, 9], [11, 11], [14, 11],
-  [15, 12], [18, 12], [5, 13], [15, 14], [21, 14], [7, 15], [26, 15], [28, 15], [10, 16], [14, 17],
-  [12, 20], [15, 21], [18, 21], [6, 24], [6, 26], [39, 26], [41, 26], [20, 28], [9, 31], [41, 32],
-]
+const SPOTS = FOREST_CHOP_SPOTS
 export const CHOP_TREES: readonly ChopTree[] = SPOTS.map(([tx, ty], i) => ({ id: `t${i}`, tx, ty }))
 const IDS = new Set(CHOP_TREES.map((t) => t.id))
 export const isChopTree = (id: unknown): id is string => typeof id === 'string' && IDS.has(id)

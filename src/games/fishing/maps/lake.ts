@@ -1,12 +1,13 @@
 // 산 호수 맵(lake). 순수 모듈. 강 북쪽 무너진 다리를 고치면(5,000G) 열린다.
 // 북쪽 산(절벽 c)에서 폭포(w)가 떨어지는 큰 호수(k). 호숫가 풀밭을 나무와 바위가 둘러싼다.
 import { defineMap } from '../map.ts'
+import { openForest } from '../forestGaps.ts'
 
 // 테두리는 남쪽 출구(tx 24~25의 길)와 북동쪽 산길(tx 45~46 — 산정 호수)을 빼면 나무·절벽이라 걸을 수 없다.
 // 산길은 잠긴 동안 눈더미(tx 45~46, ty 1~2)가 막는다. 앞(tx 45, ty 3)에서 위를 보면 해금 창.
 // 길(=): 남쪽 출구 → 숲길을 따라 위로 → 호수 남쪽 물가. 물가 풀밭 어디서든 호수를 보면 lake.
 // 바위(o)는 물가 장식(물속 바위는 바다색 바탕이 깔려 호수에 두지 않는다). 폭포 앞은 낚시 불가.
-export const LAKE = defineMap('lake', [
+export const LAKE = openForest(defineMap('lake', [
   'TTTTTTTTTTccccccccccccccccccwwccccccccccccTTT==T',
   'TTTTTTTTccccccccccccccccccccwwccccccccccccccT==T',
   'TTTTTTTcccccccccccccccccccccwwccccccccccccccc==T',
@@ -53,4 +54,4 @@ export const LAKE = defineMap('lake', [
   // 순간이동기: 남쪽 풀밭 길(tx 24) 동쪽. 세계 지도에서 강 북쪽
   teleporter: { tiles: { tx: 27, ty: 24, w: 2, h: 2 }, front: { tx: 27, ty: 26, facing: 'down' } },
   world: { tx: 0, ty: -68 },
-})
+}))

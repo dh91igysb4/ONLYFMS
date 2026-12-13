@@ -28,6 +28,7 @@ import { FOAM_BAND, SAND_BAND, SHORE_LINE, WET_BAND, shoreBands, shoreClassAt, s
 import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from './footprints.ts'
 import { formatClock, isSnow, nightLevel, type Conditions, type Tide } from './clock.ts'
 import { FACILITY_SIZE } from './facility.ts'
+import { forestShown, treeSpots } from './forestGaps.ts'
 import { ROT_FOOT_MAPS, ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
 import { HALL_PLACE, ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
 import { PEN_YARD } from './farmBuildings.ts'
@@ -1809,11 +1810,6 @@ function uprightOf(p: Proj, view: number, r: GroundRect, name: string | null, fa
 
 const tileRect = (tx: number, ty: number, w = 1, h = 1): GroundRect => ({ x: tx * TILE, y: ty * TILE, w: w * TILE, h: h * TILE })
 
-/**
- * 숲 칸(나무)의 배치: 나무 그림은 칸보다 훨씬 커서(잎 지름 약 22px) 칸마다 세우면 빽빽하다.
- * 줄 순서로 보며 두 칸 안에 이미 세운 나무가 없을 때만 나무(가끔 건너뜀, ±3px 비켜 세움), 나머지는 덤불 두 가지.
- * 맵 가장자리처럼 나무 칸이 한 줄뿐인 곳도 같은 규칙이다. 칸 번호(ty * w + tx) → 그림
- */
 /** 나무·바위 모양 가짓수(scripts/rotate-art/isle_models.py TREE_VARIANTS·ROCK_VARIANTS): 0번은 이름 그대로, 나머지는 <이름>-<번호> */
 const TREE_VARIANTS = 6
 const ROCK_VARIANTS = 4
@@ -1822,26 +1818,23 @@ const variantOf = (name: string, n: number, tx: number, ty: number): string => {
   const v = hash(tx * 31 + 11, ty * 17 + 5) % n
   return v ? `${name}-${v}` : name
 }
-type ForestSpot = { kind: 'tree' | 'bush' | 'bush2'; dx: number; dy: number }
+type ForestSpot = { kind: 'tree' | 'gap'; dx: number; dy: number }
 const forestCache = new WeakMap<MapDef, Map<number, ForestSpot>>()
+/**
+ * 숲 나무 칸 가운데 나무를 세울 칸(조금 비켜 세운다). 빈 칸을 연 맵(forestGaps.ts openForest)은 안쪽 나무 칸 모두와 테두리 줄 일부,
+ * 그 밖(맵 바깥으로 늘인 맵 등)은 같은 띄우기 규칙(treeSpots)으로 고른 칸. 나머지(테두리·바깥)는 빈 풀밭으로 그리고 걷기는 칸 그대로다.
+ */
 function forestOf(map: MapDef): Map<number, ForestSpot> {
   let out = forestCache.get(map)
   if (out) return out
   out = new Map()
-  const isTree = (x: number, y: number) => tileAt(map, x, y) === 'tree'
-  const shown = (x: number, y: number) => out!.get(y * map.w + x)?.kind === 'tree'
+  const shown = forestShown(map) ?? treeSpots(map)
   for (let ty = 0; ty < map.h; ty++) {
     for (let tx = 0; tx < map.w; tx++) {
-      if (!isTree(tx, ty)) continue
+      if (tileAt(map, tx, ty) !== 'tree') continue
+      const i = ty * map.w + tx
       const h = hash(tx * 7 + 3, ty * 13 + 5)
-      // 무리 속(이웃 8칸이 모두 나무)인지: 무리 밖 외톨이 나무는 그대로 둔다
-      let crowd = 0
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && isTree(tx + dx, ty + dy)) crowd++
-      // 이미 본 칸 가운데 두 칸 안(체비쇼프 거리)에 나무가 있으면 덤불
-      let near = false
-      for (let dy = -2; dy <= 0 && !near; dy++) for (let dx = -2; dx <= 2 && !near; dx++) if ((dy < 0 || dx < 0) && shown(tx + dx, ty + dy)) near = true
-      const tree = crowd <= 2 || (!near && h % 5 !== 0)
-      out.set(ty * map.w + tx, tree ? { kind: 'tree', dx: (h % 7) - 3, dy: ((h >> 3) % 7) - 3 } : { kind: h % 2 ? 'bush' : 'bush2', dx: 0, dy: 0 })
+      out.set(i, shown.has(i) ? { kind: 'tree', dx: (h % 7) - 3, dy: ((h >> 3) % 7) - 3 } : { kind: 'gap', dx: 0, dy: 0 })
     }
   }
   forestCache.set(map, out)
@@ -2745,7 +2738,7 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
       // 나무·야자수는 칸마다 다른 쪽을 보게 돌려 세운다(모두 같은 모습으로 줄지어 서지 않게, 발밑은 가운데라 그대로)
       const turn = hash(tx, ty) % 8
       if (kind === 'tree' && !gfx.stumps.has(`${tx},${ty}`)) {
-        // 빽빽한 숲: 나무 사이를 띄우고(이웃 8칸에 나무가 없을 때만, 조금 비켜 세움) 나머지 나무 칸은 덤불(걷기 막음은 칸 그대로)
+        // 빽빽한 숲: 띄엄띄엄 세운 나무만(forestOf, 나무 없는 칸은 대개 걷는 풀밭으로 열었다)
         // 섬·마을처럼 걷기 막음이 나무 발밑(모델)인 맵은 그대로 칸 가운데
         const f = ROT_FOOT_MAPS.has(map.id) ? undefined : forestOf(map).get(ty * map.w + tx)
         if (f === undefined || f.kind === 'tree') {

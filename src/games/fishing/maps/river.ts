@@ -2,13 +2,14 @@
 // 가운데를 가로로 굽이치는 강, 그 위에 나무 다리(H) 하나. 남쪽 들판은 마을로, 북쪽 들판은 서쪽 숲으로 이어진다.
 // 북쪽 절벽 사이 골짜기에는 산 호수로 가는 다리(H, 산 호수를 열기 전에는 무너진 다리).
 import { defineMap } from '../map.ts'
+import { openForest } from '../forestGaps.ts'
 
 // 테두리는 출구 세 곳(남쪽 tx 24~25, 서쪽 ty 6~7, 북쪽 tx 24~25의 길)을 빼면 나무·강물·절벽이라 걸을 수 없다.
 // 길(=): 남쪽 출구 → 위로 꺾여 다리 남단 → 다리(tx 31~32) → 북쪽 들판을 서쪽으로 → 서쪽 출구.
 //        북쪽 들판의 길(tx 24)에서 위로 → 골짜기 다리(tx 24~25, ty 2~3) → 북쪽 출구.
 // 강가 모래톱(.)과 풀밭, 다리 위 어디서든 강물을 보면 낚시. 강 속 바위(o)는 찌가 멈추는 곳.
 // 골짜기 물(ty 2)도 강물이다. 골짜기 다리 말고는 절벽이라 북쪽 출구로 가는 다른 길은 없다.
-export const RIVER = defineMap('river', [
+export const RIVER = openForest(defineMap('river', [
   'TTTTTTTTTTTTTTTTTTTccccc==ccccTTTTTTTTTTTTTTTTTT',
   'T,,T,,TT,,,,,,T,,TTccccc==ccccTT,,TTTTT,,,TT,TTT',
   'TT,,,,,,,,,f,,TT,TocrrrrHHrrrcoT,,,,,,,,,T,f,,,T',
@@ -58,4 +59,4 @@ export const RIVER = defineMap('river', [
   // 순간이동기: 다리 남쪽 들판, 강가 모래톱 아래 풀밭. 세계 지도에서 마을 바로 북쪽
   teleporter: { tiles: { tx: 39, ty: 19, w: 2, h: 2 }, front: { tx: 39, ty: 21, facing: 'down' } },
   world: { tx: 0, ty: -34 },
-})
+}))
