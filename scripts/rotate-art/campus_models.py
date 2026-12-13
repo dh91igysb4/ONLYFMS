@@ -1,6 +1,7 @@
 """학교 캠퍼스 건물 복셀 모델(사용자 안내도 모티브, 2026-12-14). 로고·글자는 그리지 않는다.
 1복셀 = 그림 1픽셀, 앞면 = y 큰 쪽. 그리는 단위의 층 높이는 1층 30·위층 24(본관·우정2관 공통)이고,
-다 그린 뒤 _real_height가 높이를 REAL_H(0.7)배로 줄여 실제 비율(위층 16.8복셀 ≈ 3.7 m)로 맞춘다.
+다 그린 뒤 _real_height가 높이를 REAL_H(0.7)배로 줄여 실제 비율로 맞추고, _upscale이 SCALE(3)배로 키운다.
+그리는 단위 1복셀 = 약 22 cm(위성 1칸 = 16복셀 = 3.5 m), 다 키운 그림 1픽셀 = 약 7.3 cm라 캐릭터(24픽셀)가 실제 사람 키다.
 """
 import functools
 import math
@@ -1321,10 +1322,31 @@ def _real_height(m, keep=7, block=10):
     return n
 
 
+# 사용자 결정(2026-12-14): 미터당 픽셀 3배 = 캐릭터 키가 실제 사람 키(1.75 m). 그리는 좌표는 그대로 두고 다 그린 모델을
+# 가로·세로·높이 모두 SCALE배로 키운다. 겹치기·지형 시안 도구는 SCALE = 1로 바꿔 옛 단위로 쓴다.
+SCALE = 3
+
+
+class _Big:
+    """키운 모델(voxlib.render가 읽는 필드만). 둥근 면 법선은 float16으로 줄여 메모리를 아낀다"""
+    def __init__(self, m, k):
+        self.X, self.Y, self.Z = m.X * k, m.Y * k, m.Z * k
+        rep = lambda a: np.repeat(np.repeat(np.repeat(a, k, 0), k, 1), k, 2)
+        self.solid = rep(m.solid)
+        self.col = rep(m.col)
+        self.rnorm = rep(m.rnorm.astype(np.float16))
+        g = m.ground
+        self.ground = None if g is None else (lambda wx, wy: g(wx / k, wy / k))
+
+
+def _upscale(m, k):
+    return m if k == 1 else _Big(m, k)
+
+
 def _realize(fn):
     @functools.wraps(fn)
     def build():
-        return _real_height(fn())
+        return _upscale(_real_height(fn()), SCALE)
     return build
 
 
@@ -1333,9 +1355,9 @@ for _n in ('main_hall', 'dorm2', 'research', 'study', 'dining', 'council', 'dorm
     globals()[_n] = _realize(globals()[_n])
 
 
-ALL = {'campus-main': (main_hall, None, None, (28, 9.5)), 'campus-dorm2': (dorm2, None, None, (15.5, 5)), 'campus-research': (research, None, None, (12, 18)),
+ALL = {_k: (_f, _a, _b, (_w * SCALE, _h * SCALE)) for _k, (_f, _a, _b, (_w, _h)) in {'campus-main': (main_hall, None, None, (28, 9.5)), 'campus-dorm2': (dorm2, None, None, (15.5, 5)), 'campus-research': (research, None, None, (12, 18)),
        'campus-study': (study, None, None, (4.7, 14.5)), 'campus-dining': (dining, None, None, (7, 9)), 'campus-council': (council, None, None, (4.8, 2.8)),
        'campus-dorm1': (dorm1, None, None, (3.1, 9.2)), 'campus-areum': (areum, None, None, (7.7, 6.75)), 'campus-changjo': (changjo, None, None, (7.5, 12.25)),
        'campus-greenclub': (greenclub, None, None, (9.4, 14.4)), 'campus-library': (library, None, None, (5.5, 8.2)),
        'campus-gate': (gate, None, None, (6, 2.5)), 'campus-pavilion': (pavilion, None, None, (2.5, 2.5)), 'campus-lion': (lion, None, None, (1, 1)),
-       'campus-moongate': (moongate, None, None, (5, 1.25))}
+       'campus-moongate': (moongate, None, None, (5, 1.25))}.items()}
