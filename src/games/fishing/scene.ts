@@ -2233,6 +2233,8 @@ function hallCut(map: MapDef, p: Proj, tx: number, ty: number): boolean {
 /** 배경 그림 실내의 블록 높이: 맵 테두리에 닿은 막는 칸 덩이는 벽, 나머지는 가구 */
 const blockHeights = new WeakMap<MapDef, Uint8Array>()
 function blockHeightAt(map: MapDef, tx: number, ty: number, p?: Proj): number {
+  // 집 안: 방을 가리는 앞쪽 벽은 회관처럼 낮게 잘라 보인다
+  if (map.id === 'home') return p && hallCut(map, p, tx, ty) ? HALL_CUT_H : BLOCK_H
   if (!map.backdrop) return BLOCK_H
   if (hallLevel(map)) return p && hallCut(map, p, tx, ty) ? HALL_CUT_H : HALL_WALL_H
   let hs = blockHeights.get(map)
