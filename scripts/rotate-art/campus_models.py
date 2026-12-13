@@ -1,5 +1,5 @@
 """학교 캠퍼스 건물 복셀 모델(사용자 안내도 모티브, 2026-12-14). 로고·글자는 그리지 않는다.
-1복셀 = 그림 1픽셀, 앞면 = y 큰 쪽, 층 높이는 회관(hall_model)과 같다(1층 36·위층 30).
+1복셀 = 그림 1픽셀, 앞면 = y 큰 쪽, 층 높이는 1층 30·위층 24(본관·우정2관 공통).
 """
 import math
 import numpy as np
@@ -23,15 +23,16 @@ PAL = {
 }
 
 # ---------------------------------------------------------------- 본관
-# 바닥 448×128(28×8칸). 왼쪽 동(x 0~112, 앞 y 92) · 잇는 동(112~148, 앞 84) · 유리 원통 탑(중심 172, 94, 반지름 26)
+# 바닥 448×128(28×8칸). 왼쪽 동(x 0~140 = 8.8칸, 앞 y 92) · 잇는 동(140~150, 앞 84) · 유리 원통 탑(중심 172, 94, 반지름 26)
 # · 오른쪽 긴 동(196~392, 앞 80, 앞면 반쯤 담쟁이) · 오른쪽 끝 유리 동(392~440, 앞 88, 앞 오른쪽 모서리 둥글게)
 MX, MY, MZ = 448, 128, 196
-G, F = 36, 30
-TOP = G + 3 * F           # 126
+G, F = 30, 24             # 우정2관과 같은 층 높이(1층 30·위층 24)
+TOP = G + 3 * F           # 102
+WB = 140                  # 왼쪽 동 폭(위성사진 8.8칸)
 LF, CF, RF, EF = 92, 84, 80, 88
 TCX, TCY, TR = 172.0, 94.0, 26.0
-TTOP = 152                 # 유리 원통 위 끝
-FIN = 186                  # 흰 핀 위 끝
+TTOP = TOP + 22                # 유리 원통 위 끝
+FIN = TOP + 48                 # 흰 핀 위 끝
 
 
 def main_hall():
@@ -40,7 +41,7 @@ def main_hall():
     def ground(wx, wy):
         g = np.full((wx.size, 3), np.nan, np.float32)
         ins = (wx >= 96) & (wx < 404) & (wy >= 78) & (wy < MY)
-        ins |= (wx >= 0) & (wx < 112) & (wy >= LF) & (wy < MY)
+        ins |= (wx >= 0) & (wx < WB) & (wy >= LF) & (wy < MY)
         bx, by = np.floor(wx / 8), np.floor(wy / 4)
         tone = ((bx * 5 + by * 11 + bx * by) % 4).astype(int)
         cols = np.array([hexc(c) for c in ('#d4a3a0', '#cc9a97', '#d9aca6', '#c9a09c')], np.float32)
@@ -76,15 +77,15 @@ def main_hall():
     def side_wins(x, y0, y1, z0, z1, step=14):
         for z in range(z0, z1, F):
             for a in range(y0 + 6, y1 - 8, step):
-                m.paint(x, x + 1, a, a + 7, z + 9, z + 21, 'F')
-                m.paint(x, x + 1, a + 1, a + 6, z + 10, z + 20, 'G')
-                m.paint(x, x + 1, a + 1, a + 6, z + 16, z + 20, 'j')
+                m.paint(x, x + 1, a, a + 7, z + 7, z + 18, 'F')
+                m.paint(x, x + 1, a + 1, a + 6, z + 8, z + 17, 'G')
+                m.paint(x, x + 1, a + 1, a + 6, z + 13, z + 17, 'j')
 
     def back_wins(x0, x1, z0, z1, step=14):
         for z in range(z0, z1, F):
             for a in range(x0 + 6, x1 - 8, step):
-                m.paint(a, a + 7, 0, 1, z + 9, z + 21, 'F')
-                m.paint(a + 1, a + 6, 0, 1, z + 10, z + 20, 'G')
+                m.paint(a, a + 7, 0, 1, z + 7, z + 18, 'F')
+                m.paint(a + 1, a + 6, 0, 1, z + 8, z + 17, 'G')
 
     def roof(x0, x1, y0, y1, z, lip=2, rim='M'):
         m.box(x0, x1, y0, y1, z, z + 1, 'x')
@@ -97,82 +98,110 @@ def main_hall():
         m.box(x0, x1, y0, y0 + lip, z, z + 3, rim); m.box(x0, x1, y1 - lip, y1, z, z + 3, rim)
         m.box(x0, x0 + lip, y0, y1, z, z + 3, rim); m.box(x1 - lip, x1, y0, y1, z, z + 3, rim)
 
-    # ---- 왼쪽 동: 앞·왼쪽 벽이 지붕 위로 솟은 난간벽, 꼭대기 층 작은 창 줄, 1층은 기둥 사이로 들어간 현관
-    brick(0, 112, 0, LF, TOP + 16)
-    m.carve(4, 112, 0, LF - 4, TOP, TOP + 16)            # 안쪽은 지붕(앞·왼 벽만 솟는다)
-    roof(4, 112, 0, LF - 4, TOP, lip=0)
-    m.box(4, 112, 0, 2, TOP, TOP + 4, 'R'); m.box(110, 112, 0, LF - 4, TOP, TOP + 4, 'R')
-    m.paint(0, 112, 0, LF, TOP + 14, TOP + 16, 'w')      # 난간벽 갓돌
-    m.paint(0, 112, 0, LF, TOP + 15, TOP + 16, 'h')
-    for z in (G - 2, G + F - 2, G + 2 * F - 2):            # 층 띠(돌)
-        front(LF, 0, 112, z, z + 2, 'w'); m.paint(0, 1, 0, LF, z, z + 2, 'w')
-    for a in range(10, 104, 12):                         # 꼭대기 층 창 줄
-        win(LF, a, G + 2 * F + 6, w=6, h=14)
-    for a in range(10, 104, 24):                         # 2·3층 띠창(앞)
-        win(LF, a, G + 8, w=14, h=14); win(LF, a, G + F + 8, w=14, h=14)
-    side_wins(0, 0, LF, G, TOP)
-    back_wins(0, 112, G, TOP)
-    # 1층: 앞 12복셀을 파내 기둥(벽돌) 사이 그늘진 현관, 안쪽은 유리벽·문, 왼쪽 모서리는 파란 유리 가게 앞
-    m.carve(26, 112, LF - 12, LF, 0, G - 2)
-    for a in (26, 52, 78, 104):
+    # ---- 왼쪽(서쪽) 동, 드론 영상 34~54초: 높은 필로티 1층(흰 둥근 기둥 2개) 위에 벽돌 벽(작은 창 한 줄 + 창 없는 벽),
+    #      초록 방수 평지붕과 초록 난간, 서쪽 뒤에 둥근 구멍 뚫린 비스듬한 벽돌 벽 둘, 왼쪽 앞 모서리에 앞으로 나온 1층 유리 상자.
+    #      전체 높이 3층(WT)은 영상에서 눈으로 잰 추정이다. 벽의 학교 이름·문장은 그리지 않는다.
+    WT = G + 2 * F
+    brick(0, WB, 0, LF, WT)
+    m.paint(0, WB, 0, LF, 0, 5, 'R')                      # 기단 돌 띠 없음(벽돌 그대로)
+    roof(0, WB, 0, LF, WT, lip=1, rim='w')
+    for a in range(4, WB - 3):                            # 초록 난간(지붕 끝에서 4 들어감): 위 가로대 + 살
+        for (x, y) in ((a, LF - 5), (a, 4)):
+            m.put(x, y, WT + 6, 'X')
+            if a % 4 == 0:
+                m.box(x, x + 1, y, y + 1, WT + 1, WT + 6, 'y')
+    for a in range(4, LF - 4):
+        for x in (4, WB - 4):
+            m.put(x, a, WT + 6, 'X')
+            if a % 4 == 0:
+                m.box(x, x + 1, a, a + 1, WT + 1, WT + 6, 'y')
+    for k in range(7):                                    # 2층 작은 창 7개(벽 가운데), 그 위는 창 없는 벽
+        win(LF, 46 + k * 12, G + 5, w=6, h=11, c='J')
+    side_wins(0, 0, LF - 30, G, G + F)
+    back_wins(0, WB, G, WT)
+    # 1층 필로티: 앞 12복셀을 파내고 흰 둥근 기둥 2개, 안쪽 벽은 벽돌 기둥 사이 어두운 문·창
+    m.carve(34, WB, LF - 12, LF, 0, G - 2)
+    for a in (66, 110):
         for dx in range(5):
             for dy in range(5):
                 if (dx in (0, 4)) and (dy in (0, 4)):
                     continue
                 m.box(a + dx, a + dx + 1, LF - 6 + dy, LF - 5 + dy, 0, G - 2, 'H' if dx < 3 else 'h')
-    for a0, a1 in ((32, 52), (58, 78), (84, 104)):
-        front(LF - 12, a0, a1, 0, G - 2, 'F')
-        front(LF - 12, a0 + 1, a1 - 1, 1, G - 6, 'g')
-        front(LF - 12, a0 + 1, a1 - 1, G - 14, G - 6, 'j')
-        front(LF - 12, (a0 + a1) // 2, (a0 + a1) // 2 + 1, 0, G - 6, 'F')
-    m.paint(26, 112, LF - 12, LF, G - 3, G - 2, 'N')     # 현관 천장 그늘
-    for z in range(1, G - 3):                            # 왼쪽 모서리 통유리(앞·옆)
-        c = 'g' if z < 10 else ('G' if z < 24 else 'J')
-        front(LF, 1, 25, z, z + 1, c); m.paint(0, 1, LF - 30, LF - 1, z, z + 1, c)
-    for a in (1, 9, 17, 24):
-        front(LF, a, a + 1, 1, G - 3, 'n')
-    for a in (LF - 30, LF - 20, LF - 10, LF - 2):
-        m.paint(0, 1, a, a + 1, 1, G - 3, 'n')
-    front(LF, 1, 25, 14, 15, 'n'); m.paint(0, 1, LF - 30, LF - 1, 14, 15, 'n')
-    for z in range(16, 26):
-        a = 4 + (z - 16) // 2
-        front(LF, a, a + 2, z, z + 1, 'i')
-
-    for j in range(10):                                   # 지붕 태양광(뒤로 비스듬히 선 판)
-        m.box(60, 92, 30 + j * 2, 32 + j * 2, TOP + 1, TOP + 12 - j, 'N')
-        m.paint(60, 92, 30 + j * 2, 32 + j * 2, TOP + 11 - j, TOP + 12 - j, 'd')
-        for a in range(60, 92, 8):
-            m.paint(a, a + 1, 30 + j * 2, 32 + j * 2, TOP + 11 - j, TOP + 12 - j, 'D')
+    for a0, a1 in ((42, 60), (76, 104), (118, 136)):
+        front(LF - 12, a0, a1, 0, G - 6, 'F')
+        front(LF - 12, a0 + 1, a1 - 1, 1, G - 7, 'g')
+        front(LF - 12, a0 + 1, a1 - 1, G - 13, G - 7, 'n')
+        front(LF - 12, (a0 + a1) // 2, (a0 + a1) // 2 + 1, 0, G - 7, 'F')
+    m.paint(34, WB, LF - 12, LF, G - 3, G - 2, 'N')       # 필로티 천장 그늘
+    # 왼쪽 앞 모서리 유리 상자(앞으로 8 나옴, 1층 높이, 옅은 청록 금속 지붕)
+    GX1, GY0, GY1, GH = 34, LF - 26, LF + 8, G - 6
+    m.box(0, GX1, GY0, GY1, 0, GH, 'g')
+    for z in range(GH):
+        c = 'n' if z < 2 else ('g' if z < 9 else ('G' if z < 18 else 'j'))
+        m.paint(0, GX1, GY1 - 1, GY1, z, z + 1, c); m.paint(0, 1, GY0, GY1, z, z + 1, c)
+        m.paint(GX1 - 1, GX1, LF, GY1, z, z + 1, c)
+    for a in range(0, GX1, 4):                            # 세로 창살(촘촘)
+        m.paint(a, a + 1, GY1 - 1, GY1, 0, GH, 'n')
+    for a in range(GY0, GY1, 4):
+        m.paint(0, 1, a, a + 1, 0, GH, 'n')
+    m.paint(0, GX1, GY1 - 1, GY1, GH - 8, GH - 7, 'n'); m.paint(0, 1, GY0, GY1, GH - 8, GH - 7, 'n')
+    m.box(0, GX1 + 2, GY0, GY1 + 2, GH, GH + 2, 'm')      # 지붕 판(처마 2)
+    m.paint(1, GX1 + 1, GY0, GY1 + 1, GH + 1, GH + 2, 'J')
+    for a in range(4, GX1, 6):
+        m.paint(a, a + 1, GY0, GY1 + 1, GH + 1, GH + 2, 'j')
+    # 서쪽 뒤 비스듬한 벽돌 벽 둘(둥근 구멍)
+    for (fx, fy0, fy1, base, hy, hz) in ((0, 22, 54, 10, 36, 11), (16, 0, 30, 18, 14, 16)):
+        for y in range(fy0, fy1):
+            top = WT + base + int((fy1 - y) * 0.7)
+            for z in range(WT, top):
+                if math.hypot(y + 0.5 - hy, z + 0.5 - (WT + hz)) < 5.5:
+                    continue
+                c = 'Q' if z % 3 == 0 else ('r' if (y + (z // 3 % 2) * 4) % 8 == 0 else 'R')
+                m.box(fx, fx + 4, y, y + 1, z, z + 1, c)
+    # 지붕 태양광(기둥 위에 앞으로 기운 큰 판 하나)·실외기
+    for y in range(24, 52):
+        z = WT + 5 + (52 - y) // 2
+        m.box(86, 122, y, y + 1, z, z + 1, 'd')
+        for a in range(86, 122, 6):
+            m.paint(a, a + 1, y, y + 1, z, z + 1, 'D')
+        if y % 7 == 3:
+            m.paint(86, 122, y, y + 1, z, z + 1, 'D')
+    for a in (90, 118):
+        m.box(a, a + 1, 26, 27, WT + 1, WT + 17, 'N'); m.box(a, a + 1, 50, 51, WT + 1, WT + 5, 'N')
+    for a in (60, 72, 100, 112):
+        m.box(a, a + 8, 8, 14, WT + 1, WT + 8, 'l'); m.paint(a, a + 8, 13, 14, WT + 2, WT + 7, 'M')
+    for (cx, cy) in ((52, LF + 5), (84, LF + 5), (96, LF + 6)):   # 필로티 앞 둥근 관목
+        for x in range(cx - 6, cx + 7):
+            for y in range(cy - 5, cy + 6):
+                for z in range(0, 10):
+                    if ((x - cx) / 6.0) ** 2 + ((y - cy) / 5.0) ** 2 + ((z - 3) / 6.5) ** 2 <= 1:
+                        m.put(x, y, z, 'V' if z > 6 and (x + y) % 3 else ('e' if z < 3 else 'v'))
     # ---- 잇는 동(왼쪽 동과 탑 사이, 조금 들어감)
-    brick(112, 150, 0, CF, TOP)
-    roof(112, 150, 0, CF, TOP)
+    brick(WB, 150, 0, CF, TOP)
+    roof(WB, 150, 0, CF, TOP)
     for z in (G - 2, G + F - 2, G + 2 * F - 2):
-        front(CF, 112, 150, z, z + 2, 'w')
-    for a in (116, 126, 136):
-        win(CF, a, G + 2 * F + 6, w=6, h=14); win(CF, a, G + F + 6, w=6, h=14)
-    m.carve(114, 148, CF - 10, CF, 0, G - 2)
-    m.box(114, 118, CF - 10, CF, 0, G - 2, 'R'); m.box(144, 148, CF - 10, CF, 0, G - 2, 'R')
-    front(CF - 10, 118, 144, 0, G - 2, 'F'); front(CF - 10, 119, 143, 1, G - 6, 'g')
-    back_wins(112, 150, G, TOP)
+        front(CF, WB, 150, z, z + 2, 'w')
+    win(CF, WB + 2, G + 2 * F + 5, w=6, h=13); win(CF, WB + 2, G + F + 5, w=6, h=13)
+    back_wins(WB, 150, G, TOP)
 
     # ---- 오른쪽 긴 동: 벽돌 3층 + 흰 띠·청록 띠창 꼭대기 층, 지붕 처마, 앞면 왼쪽 반은 담쟁이
     brick(196, 392, 0, RF, TOP)
     front(RF, 196, 392, G + 2 * F - 3, TOP, 'H')         # 꼭대기 층 흰 띠
     m.paint(196, 392, 0, 1, G + 2 * F - 3, TOP, 'H')
-    for z0 in (G + 2 * F + 6, G + 2 * F + 18):           # 띠창 두 줄
+    for z0 in (G + 2 * F + 3, G + 2 * F + 13):           # 띠창 두 줄
         front(RF, 200, 388, z0, z0 + 7, 't')
         for a in range(200, 388, 14):
             front(RF, a + 1, a + 13, z0 + 1, z0 + 6, 'T')
             front(RF, a + 2, a + 4, z0 + 4, z0 + 6, 'i')
     for z in (G, G + F):                                 # 2·3층 네모 창
         for a in range(204, 388, 14):
-            win(RF, a, z + 8, w=8, h=13)
+            win(RF, a, z + 6, w=8, h=12)
     for a in range(204, 388, 14):                        # 1층 창
         if 286 <= a <= 300:
             continue
-        win(RF, a, 10, w=8, h=14)
-    front(RF, 284, 306, 0, 30, 'F'); front(RF, 286, 304, 0, 28, 'g')   # 1층 출입문
-    front(RF, 294, 296, 0, 28, 'F'); front(RF, 287, 289, 18, 24, 'i')
+        win(RF, a, 8, w=8, h=13)
+    front(RF, 284, 306, 0, G - 4, 'F'); front(RF, 286, 304, 0, G - 6, 'g')   # 1층 출입문
+    front(RF, 294, 296, 0, G - 6, 'F'); front(RF, 287, 289, 14, 20, 'i')
     side_wins(196, 0, RF, G, TOP - F)
     back_wins(196, 392, 0, TOP - F)
     # 지붕: 앞으로 4복셀 나온 처마
@@ -189,7 +218,7 @@ def main_hall():
     for x in range(198, 304):
         top = G + 2 * F - 4 - int(10 * abs(math.sin(x / 13.0))) - (x > 280) * (x - 280)
         for z in range(4, max(top, 4)):
-            if m.solid[x, RF, z] or (280 <= x < 310 and z < 33):
+            if m.solid[x, RF, z] or (280 <= x < 310 and z < G - 2):
                 continue
             # 창 칸(틀·유리)은 비운다
             cc = m.col[x, RF - 1, z].tolist()
@@ -224,7 +253,7 @@ def main_hall():
             arc = x + (EF - y)                            # 겉면을 따라 가는 좌표
             for z in range(ETOP):
                 t = z / ETOP
-                c = 'g' if (z % 30) < 6 else ('G' if t < 0.5 else ('j' if t < 0.85 else 'J'))
+                c = 'g' if (z % F) < 5 else ('G' if t < 0.5 else ('j' if t < 0.85 else 'J'))
                 if z % 10 == 0 or arc % 9 == 0: c = 'n'
                 if (arc + z // 2) % 37 in (0, 1) and z % 10: c = 'i'
                 m.paint(x, x + 1, y, y + 1, z, z + 1, c)
@@ -278,8 +307,8 @@ def main_hall():
     # 탑 1층 유리문(앞)
     for x in range(int(TCX) - 7, int(TCX) + 7):
         y = int(TCY + math.sqrt(max(TR * TR - (x + 0.5 - TCX) ** 2, 0))) - 1
-        for z in range(0, 26):
-            c = 'F' if x in (int(TCX) - 7, int(TCX), int(TCX) + 6) or z == 25 else ('g' if z < 8 else 'G')
+        for z in range(0, 22):
+            c = 'F' if x in (int(TCX) - 7, int(TCX), int(TCX) + 6) or z == 21 else ('g' if z < 8 else 'G')
             m.paint(x, x + 1, y, y + 2, z, z + 1, c)
 
     # 탑 위 초록 돔
@@ -305,7 +334,7 @@ def main_hall():
             for z in range(TOP + 12):
                 c = 'Q' if z % 3 == 0 else ('r' if (arc + (z // 3 % 2) * 4) % 8 == 0 else 'R')
                 if z >= TOP + 10: c = 'w'
-                if r >= BR - 1.5 and arc % 16 < 5 and z % 30 in range(10, 22) and z < TOP: c = 'G'
+                if r >= BR - 1.5 and arc % 16 < 5 and (z - G) % F in range(7, 18) and G <= z < TOP: c = 'G'
                 m.box(x, x + 1, y, y + 1, z, z + 1, c, n=nv if r >= BR - 1.5 else None)
             m.box(x, x + 1, y, y + 1, TOP + 12, TOP + 13, 'x')
     for a in range(150, 196):                             # 원통과 양쪽 동을 잇는 벽
