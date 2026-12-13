@@ -1135,19 +1135,19 @@ def greenclub():
             if ex or ey:
                 for z in range(NH):
                     a = y if ex else x
-                    if (ex and py_) or (ey and px_):
-                        m.put(x, y, z, 'N')
+                    if (ex and py_) or (ey and px_):          # 나무위키 사진: 초록 철탑(격자 기둥)
+                        m.put(x, y, z, '#' if (z // 4) % 2 else '$')
                     elif a % 6 == 0 or z % 6 == 0 or z == NH - 1:
                         m.put(x, y, z, '3')
             elif (x % 6 == 0 or y % 6 == 0):
                 m.put(x, y, NH - 1, '3')
             if px_ and py_ and not (ex or ey):
-                m.put(x, y, NH - 1, 'N')
+                m.put(x, y, NH - 1, '#')
     # 클럽하우스(박공지붕, 용마루는 동서)
     cx0, cx1, cy0, cy1, CH = 22, 130, 142, 186, 24
-    m.box(cx0, cx1, cy0, cy1, 0, CH, '8'); m.paint(cx0, cx1, cy0, cy1, 0, 3, 'W')
+    m.box(cx0, cx1, cy0, cy1, 0, CH, 'I'); m.paint(cx0, cx1, cy0, cy1, 0, 3, 'W')   # 나무위키 사진: 붉은 주황 벽돌, 짙은 너와 박공지붕, 흰 문
     for z in range(0, CH, 3):
-        m.paint(cx0, cx1, cy0, cy1, z, z + 1, '9')
+        m.paint(cx0, cx1, cy0, cy1, z, z + 1, 'L')
     for a in range(cx0 + 6, cx1 - 12, 16):
         m.paint(a, a + 10, cy1 - 1, cy1, 6, 18, 'F'); m.paint(a + 1, a + 9, cy1 - 1, cy1, 7, 17, 'g')
     for x in range(cx0 - 2, cx1 + 2):
