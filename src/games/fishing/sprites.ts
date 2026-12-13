@@ -5,7 +5,7 @@
 // 마을회관 외관·실내 배경은 생성 파일 hallArt.ts(scripts/build-hall-art.py)에서 온다.
 
 import { FISH_ART } from './fishArt.ts'
-import { HALL_EXTERIOR, HALL_GALLERY, HALL_INTERIOR } from './hallArt.ts'
+import { GALLERY_FLOOR, HALL_EXTERIOR, HALL_FLOOR, HALL_GALLERY, HALL_INTERIOR } from './hallArt.ts'
 import { FARM_ART } from './farmArt.ts'
 import { LIGHTHOUSE_ART } from './lighthouseArt.ts'
 import { HOUSE_ART } from './houseArt.ts'
@@ -6206,6 +6206,8 @@ export const SPRITES: Record<string, Sprite> = {
   'mine-door-open': MINE_DOOR_OPEN,
   'hall-interior': HALL_INTERIOR,
   'hall-gallery': HALL_GALLERY,
+  'hall-floor': HALL_FLOOR,
+  'gallery-floor': GALLERY_FLOOR,
   'map-you': MAP_YOU,
   'map-spot': MAP_SPOT,
   'map-exit': MAP_EXIT,
