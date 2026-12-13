@@ -44,17 +44,35 @@ for kind in farm_models.CROPS:
         FARM[f'crop-{kind}-{stage}'] = ((lambda k=kind, s=stage: farm_models.crop(k, s)), (28, 40), -28, (1, 1))
 
 SHEETS = {'isle': ISLE, 'farm': FARM}
+# 높이 배율(화면 y = y'*K - z*HEIGHT). 땅을 K배로 누르는 정사영 카메라(내려다보는 각 asin K ≈ 38°)라면 높이는 cos = sqrt(1 - K²) ≈ 0.785배다.
+# 2026-12-14 사용자: 1배는 "높이가 너무 높다" → 이 값으로 맞춤. 캐릭터·가축(옛 그림)은 그대로라 상대적으로 조금 커 보인다
+HEIGHT = float(np.sqrt(1 - voxlib.K ** 2))
+# 우리: 마당 가운데(모델 좌표)를 지나 카메라와 수직인 면으로 뒤·앞 두 장을 그린다(가축은 그 사이). 앞 장 이름 <이름>-front
+PENS = {'farm-coop': (48, 37.5), 'farm-barn': (48, 37.5), 'farm-pen': (48, 37.5)}
+for name in PENS:
+    FARM[f'{name}-front'] = FARM[name]
 
 
 def render_one(job):
     sheet, name, view = job
     fn, _size, _top, shadow = SHEETS[sheet][name]
     m = fn()
+    keep = None
+    front = name.endswith('-front')
+    pen = PENS.get(name[:-6] if front else name)
+    if pen:
+        th = np.radians(45 * view)
+        x = np.arange(m.X)[:, None, None] + 0.5 - m.X / 2
+        y = np.arange(m.Y)[None, :, None] + 0.5 - m.Y / 2
+        yr = np.sin(th) * x + np.cos(th) * y
+        yc = np.sin(th) * (pen[0] - m.X / 2) + np.cos(th) * (pen[1] - m.Y / 2)
+        keep = np.broadcast_to((yr > yc) if front else (yr <= yc), m.solid.shape)
     # 그리기 크기는 모델 크기에서 구한다(어느 방향이든 바닥 대각선 반지름 + 그림자 + 높이가 들어간다)
     r = int(np.ceil(np.hypot(m.X, m.Y) / 2 + np.hypot(*shadow))) + 3
-    top = -int(np.ceil(m.Z + r * voxlib.K)) - 3
+    top = -int(np.ceil(m.Z * HEIGHT + r * voxlib.K)) - 3
     size = (2 * r + 2, -top + int(np.ceil(r * voxlib.K)) + 4)
-    im = voxlib.render(m, view, size=size, top=top, grid=False, shadow=shadow, transparent=True)
+    im = voxlib.render(m, view, size=size, top=top, grid=False, shadow=None if front else shadow, transparent=True,
+                       height=HEIGHT, keep=keep, ground=not front)
     a = np.asarray(im)
     ys, xs = np.nonzero(a[:, :, 3])
     if xs.size == 0:
