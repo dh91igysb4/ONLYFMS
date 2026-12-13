@@ -19,6 +19,7 @@ PAL = {
     'P': '#d4a3a0', 'p': '#c08d8a', 'q': '#e3bcb6',                   # 분홍 포장 계단
     'K': '#ffd36a',
     'x': '#5c9a78', 'X': '#4f8a6a', 'y': '#74ad8c',                   # 초록 방수 지붕
+    'B': '#1f4f86', 'b': '#173a66', 'C': '#4a82c2', 'U': '#6e5346', 'u': '#5d463b',   # 연구센터 파란 유리·갈색 덱
     's': '#e4e6e3', 'S': '#cfd2cf', 'd': '#2f4f86', 'D': '#4a6fae',   # 흰 골판 지붕·태양광
 }
 
@@ -533,4 +534,107 @@ def dorm2():
     return m
 
 
-ALL = {'campus-main': (main_hall, None, None, (28, 8)), 'campus-dorm2': (dorm2, None, None, (15.5, 5))}
+# ---------------------------------------------------------------- 과학영재연구센터
+# 드론 영상(2021-03-15, 8~20초) + 위성사진 비율(12칸 × 18칸, 긴 쪽이 남북). 바닥 192×288, 5층(30 + 24×4 = 126).
+# 북쪽 끝(캠퍼스 쪽, y 작은 쪽)은 양 모서리를 깎은 낮은 동(갈색 덱 옥상), 동쪽 가운데는 깊이 들어간 유리 안마당,
+# 동쪽·북쪽 벽은 파란 유리 띠와 흰 줄, 서쪽은 흰 벽에 작은 창. 지붕은 초록 방수 + 흰 난간벽, 은색 돔(서쪽), 둥근 은색 천창, 동쪽 가장자리 태양광 줄.
+# 남쪽 벽(게임 0° 시점의 정면)은 영상에 안 나와 흰 벽 + 창 띠로 추정했다.
+RX, RY, RZ = 192, 288, 160
+RTOP = G + 4 * F          # 126
+RDECK = RTOP - F - 6      # 북쪽 낮은 동 옥상
+RPOLY = [(44, 0), (150, 0), (192, 52), (192, 256), (162, 288), (0, 288), (0, 64)]
+
+
+def research():
+    m = Model(RX, RY, RZ, PAL)
+    xs, ys = np.meshgrid(np.arange(RX) + 0.5, np.arange(RY) + 0.5, indexing='ij')
+    ins = np.ones((RX, RY), bool)
+    n = len(RPOLY)
+    for i in range(n):                                    # 볼록 다각형 안쪽
+        (ax, ay), (bx, by) = RPOLY[i], RPOLY[(i + 1) % n]
+        ins &= ((bx - ax) * (ys - ay) - (by - ay) * (xs - ax)) >= 0
+    court = (xs > 112) & (ys > 96) & (ys < 176)           # 동쪽 안마당
+    low = ys < 96                                         # 북쪽 낮은 동
+    top = np.where(low, RDECK, RTOP)
+    top = np.where(court, G + 2 * F, top)
+    top = np.where(ins, top, 0)
+    for x in range(RX):
+        for y in range(RY):
+            if top[x, y]:
+                m.box(x, x + 1, y, y + 1, 0, int(top[x, y]), 'H')
+    # 겉면: 이웃 기둥보다 높은 면을 칠한다(면마다 양식)
+    def style(x, y, z, face):
+        fl = (z - G) // F if z >= G else -1
+        zz = (z - G) % F if z >= G else z
+        glass = face in ('e', 'n') or (court[x, y] or (x > 108 and 90 < y < 182))
+        if face == 'w' and y < 64: glass = False
+        if glass:
+            if z < 3: return 'b'
+            if z >= G and zz < 3: return 'H'              # 층마다 흰 줄
+            if z < G and z >= G - 3: return 'H'
+            c = 'B' if zz < F * 0.55 else 'C'
+            if (x + y) % 9 == 0: c = 'b'
+            if (x + y + z // 2) % 97 == 0 and zz > 12: c = 'i'
+            return c
+        if z < 4: return 'W'
+        if face == 's':                                   # 추정: 흰 벽 + 층마다 창 띠
+            if z >= G and 7 <= zz < 17 and 10 <= x < RX - 36: return 'F' if x % 12 == 10 or zz in (7, 16) else 'g'
+            if z < G and 6 <= z < 22 and 60 <= x < 120: return 'F' if x % 12 == 0 or z == 21 else 'g'
+            return 'H' if z % F else 's'
+        if z >= G and 8 <= zz < 15 and (y // 5) % 4 == 1 and fl % 2 == 0: return 'g'   # 서쪽: 작은 네모 창
+        return 'H' if z % F else 's'
+    for x in range(RX):
+        for y in range(RY):
+            t = int(top[x, y])
+            if not t:
+                continue
+            for face, (dx, dy) in (('e', (1, 0)), ('w', (-1, 0)), ('s', (0, 1)), ('n', (0, -1))):
+                ax, ay = x + dx, y + dy
+                o = int(top[ax, ay]) if 0 <= ax < RX and 0 <= ay < RY else 0
+                for z in range(o, t):
+                    m.paint(x, x + 1, y, y + 1, z, z + 1, style(x, y, z, face))
+    # 지붕: 초록 방수 + 흰 난간벽, 낮은 동은 갈색 덱, 안마당 바닥은 회색
+    p = np.pad(top, 1)
+    edge = (top > 0) & ((p[:-2, 1:-1] < top) | (p[2:, 1:-1] < top) | (p[1:-1, :-2] < top) | (p[1:-1, 2:] < top))
+    e2 = np.pad(edge, 1); rim = edge | e2[:-2, 1:-1] | e2[2:, 1:-1] | e2[1:-1, :-2] | e2[1:-1, 2:]
+    for x in range(RX):
+        for y in range(RY):
+            t = int(top[x, y])
+            if not t:
+                continue
+            if rim[x, y] and not court[x, y]:
+                m.box(x, x + 1, y, y + 1, t, t + 4, 'H'); m.paint(x, x + 1, y, y + 1, t + 3, t + 4, 'h')
+            elif court[x, y]:
+                m.box(x, x + 1, y, y + 1, t, t + 1, 'm' if (x // 8 + y // 8) % 2 else 'M')
+            elif low[x, y]:
+                m.box(x, x + 1, y, y + 1, t, t + 1, 'U' if y % 4 else 'u')
+            else:
+                m.box(x, x + 1, y, y + 1, t, t + 1, 'x' if (x * 7 + y * 13) % 41 else 'X')
+    # 태양광 줄(동쪽 가장자리, 남쪽 반): 낮게 기운 판
+    for y in range(182, 250):
+        for x in range(150, 186):
+            z = RTOP + 3 + (186 - x) // 9
+            m.box(x, x + 1, y, y + 1, RTOP + 1, z + 1, 'N'); m.paint(x, x + 1, y, y + 1, z, z + 1, 'D' if x % 9 == 0 or y % 8 == 0 else 'd')
+    # 둥근 은색 천창(가운데)
+    for x in range(84, 128):
+        for y in range(184, 236):
+            hz = int(math.sqrt(max(22 ** 2 - (x + 0.5 - 106) ** 2, 0)) * 0.45)
+            if hz > 0:
+                m.box(x, x + 1, y, y + 1, RTOP + 1, RTOP + 1 + hz, 'l' if y % 6 else 'm', n=np.array([(x - 106) / 22.0, 0, 0.8]))
+    # 은색 돔(서쪽, 흰 원통 받침 위)
+    DCX, DCY, DR = 44.0, 138.0, 15.0
+    for x in range(int(DCX - DR), int(DCX + DR) + 1):
+        for y in range(int(DCY - DR), int(DCY + DR) + 1):
+            dx, dy = x + 0.5 - DCX, y + 0.5 - DCY
+            r2 = dx * dx + dy * dy
+            if r2 > DR * DR:
+                continue
+            m.box(x, x + 1, y, y + 1, RTOP + 1, RTOP + 7, 'H')
+            hz = int(math.sqrt(DR * DR - r2))
+            for z in range(RTOP + 7, RTOP + 7 + hz + 1):
+                nn = np.array([dx, dy, z - RTOP - 7 + 0.5]); nn = nn / np.linalg.norm(nn)
+                m.put(x, y, z, 'N' if abs(dx) < 1.5 and dy > 0 else ('l' if (dx + dy) < -6 else 'm'), n=nn)
+    return m
+
+
+ALL = {'campus-main': (main_hall, None, None, (28, 8)), 'campus-dorm2': (dorm2, None, None, (15.5, 5)), 'campus-research': (research, None, None, (12, 18))}
