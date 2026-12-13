@@ -7,7 +7,12 @@ import { ROT_FOOT } from './rotArt.ts'
 /** 땅 세로 눌림(사용자 결정 2026-12-14, 그림 묶음과 같은 값) */
 export const ROT_K = 0.62
 /** 돌려 볼 수 있는 맵 */
-export const ROT_MAPS: ReadonlySet<string> = new Set(['isle', 'farm', 'village', 'island', 'wreck'])
+export const ROT_MAPS: ReadonlySet<string> = new Set(['isle', 'farm', 'village', 'island', 'wreck', 'river', 'forest', 'lake', 'summit', 'tideflat', 'swamp', 'cave', 'mine'])
+/**
+ * 걷기 막음을 칸 대신 8방향 그림의 모델 발밑으로 하는 맵(shore.ts). 나머지 돌려 보는 맵(강·숲·호수·정상·갯벌·늪·동굴·폐광)은
+ * 그림만 세우고 막음은 칸 그대로다: 나무 벽·폐광 바위 사이에 틈이 생기면 맵 끝·막힌 길을 빠져나간다
+ */
+export const ROT_FOOT_MAPS: ReadonlySet<string> = new Set(['isle', 'farm', 'village', 'island', 'wreck'])
 /** 컴퓨터 회전 키(e.code). Q·E는 도감·가방이라 Z·X를 쓴다 */
 export const ROT_KEYS: Readonly<Record<string, -1 | 1>> = { KeyZ: -1, KeyX: 1 }
 

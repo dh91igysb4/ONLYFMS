@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ROT_K, groundMatrix, inFront, makeProj, project, rotateInput, rotProj, screenDir8, screenFacing, unproject, viewOf } from './rotView.ts'
+import { ROT_FOOT_MAPS, ROT_K, ROT_MAPS, groundMatrix, inFront, makeProj, project, rotateInput, rotProj, screenDir8, screenFacing, unproject, viewOf } from './rotView.ts'
 import { ROT_ART } from './rotArt.ts'
 
 const near = (a: number, b: number) => expect(a).toBeCloseTo(b, 6)
@@ -159,5 +159,16 @@ describe('rotProj 반 픽셀 맞춤', () => {
         expect(Math.abs(p.cx - 160)).toBeLessThanOrEqual(0.5)
       }
     }
+  })
+})
+
+describe('돌려 보는 맵', () => {
+  it('실외·동굴·폐광은 모두 돌리고 마을회관·집 안은 아직 아니다', () => {
+    for (const id of ['isle', 'farm', 'village', 'island', 'wreck', 'river', 'forest', 'lake', 'summit', 'tideflat', 'swamp', 'cave', 'mine']) expect(ROT_MAPS.has(id)).toBe(true)
+    for (const id of ['hall', 'hall2', 'home']) expect(ROT_MAPS.has(id)).toBe(false)
+  })
+  it('모델 발밑으로 막는 맵은 돌려 보는 맵 가운데 처음 다섯뿐이다(나머지는 칸 그대로 막는다)', () => {
+    expect([...ROT_FOOT_MAPS].sort()).toEqual(['farm', 'island', 'isle', 'village', 'wreck'])
+    for (const id of ROT_FOOT_MAPS) expect(ROT_MAPS.has(id)).toBe(true)
   })
 })
