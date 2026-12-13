@@ -1856,9 +1856,9 @@ function fenceMask(map: MapDef, tx: number, ty: number): number {
 // 배 칸(갑판·옆판·돛대 + 갑판 안 구멍)의 바깥 테두리를 매끈하게 다듬은 배 윤곽으로 그린다(그림만, 걷기는 칸 그대로):
 // 땅 장은 윤곽 안을 갑판 판자로 덮고(구멍은 물), 카메라 쪽 뱃전은 윤곽에서 아래로 SKIRT_H 판자 벽(물 위로 솟은 선체),
 // 옆판 칸에 걸친 윤곽에는 갑판 위로 RAIL_H 난간을 세운다(사람과 앞뒤를 맞추는 짧은 조각들). 옆판이 빠진 틈은 난간이 없다
-const SKIRT_H = 14
-const RAIL_H = 8
-const SHIP_C = { wood: '#5a3b24', plank: '#6a4628', lip: '#b48a58', foam: 'rgba(232,244,248,0.75)', rail: '#7a5233', cap: '#d1ab74', post: '#4a3020' }
+const SKIRT_H = 18
+const RAIL_H = 10
+const SHIP_C = { wood: '#5a3b24', plank: '#6a4628', seam: '#3f2918', lip: '#b48a58', foam: 'rgba(232,244,248,0.75)', algae: '#3c4a2e', rail: '#7a5233', railD: '#64432a', cap: '#d1ab74', post: '#4a3020' }
 const isShipTile = (k: TileKind | null): boolean => k === 'deck' || k === 'hull' || k === 'mast'
 type ShipEdge = { a: Vec; b: Vec; n: Vec; rail: boolean }
 type Ship = { outline: Vec[]; holes: Set<string>; edges: ShipEdge[] }
@@ -2022,9 +2022,33 @@ function drawShipDeck(ctx: CanvasRenderingContext2D, map: MapDef, k: number): vo
   ctx.clip()
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const q of ship.outline) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y) }
-  for (let ty = Math.floor(y0 / TILE); ty <= Math.floor(y1 / TILE); ty++) for (let tx = Math.floor(x0 / TILE); tx <= Math.floor(x1 / TILE); tx++) {
-    if (ship.holes.has(`${tx},${ty}`)) continue
-    drawSprite(ctx, hash(tx, ty) % 3 === 0 ? 'deck-plank-b' : 'deck-plank', tx * TILE, ty * TILE, 1)
+  // 갑판 판자는 배 길이(세로) 방향: 폭 4px 널, 널마다 다른 자리에서 끊긴 이음, 색은 세 가지
+  const DECK = ['#8a5f3b', '#7f5636', '#946842']
+  for (let x = Math.floor(x0 / 4) * 4; x <= x1; x += 4) {
+    const col = Math.floor(x / 4)
+    let y = Math.floor(y0) - (hash(col, 7) % 48)
+    let i = 0
+    while (y < y1) {
+      const len = 40 + (hash(col, i) % 40)
+      ctx.fillStyle = DECK[hash(col, i + 31) % 3]
+      ctx.fillRect(x, y, 4, len)
+      ctx.fillStyle = '#6a4628'
+      ctx.fillRect(x, y + len - 1, 4, 1)
+      if (hash(col, i + 77) % 3 === 0) {
+        ctx.fillStyle = '#5a3b24'
+        ctx.fillRect(x + 1, y + 3, 1, 1)
+        ctx.fillRect(x + 1, y + len - 5, 1, 1)
+      }
+      y += len
+      i++
+    }
+    ctx.fillStyle = '#5a3b24'
+    ctx.fillRect(x + 3, Math.floor(y0), 1, Math.ceil(y1 - y0))
+  }
+  // 구멍 칸은 바다로 되돌린다
+  for (const key of ship.holes) {
+    const [tx, ty] = key.split(',').map(Number)
+    drawSprite(ctx, sea(tx, ty), tx * TILE, ty * TILE, 1)
   }
   ctx.restore()
 }
@@ -2043,8 +2067,13 @@ function drawShipSkirts(ctx: CanvasRenderingContext2D, map: MapDef, p: Proj): vo
   }
   vis.sort((u, v) => u.key - v.key)
   for (const { a, b } of vis) {
+    // 선체 옆판: 판자 줄(이음 어둡게) + 물에 잠기는 아래 띠(물때) + 물거품
     quadBand(ctx, a, b, 0, SKIRT_H, SHIP_C.wood)
-    for (let y = 3; y < SKIRT_H - 1; y += 4) quadBand(ctx, a, b, y, y + 1, SHIP_C.plank)
+    for (let y = 2; y < SKIRT_H - 4; y += 4) {
+      quadBand(ctx, a, b, y, y + 1, SHIP_C.plank)
+      quadBand(ctx, a, b, y + 3, y + 4, SHIP_C.seam)
+    }
+    quadBand(ctx, a, b, SKIRT_H - 4, SKIRT_H - 1, SHIP_C.algae)
     quadBand(ctx, a, b, 0, 1.5, SHIP_C.lip)
     quadBand(ctx, a, b, SKIRT_H - 1.5, SKIRT_H, SHIP_C.foam)
   }
@@ -2124,11 +2153,12 @@ function shipRails(map: MapDef, p: Proj): Upright[] {
     const bx = Math.floor(Math.min(a.x, b.x)) - 1
     const by = Math.floor(Math.min(a.y, b.y)) - RAIL_H - 1
     out.push({ rect, key: turned(p, mx, my).y, box: { x: bx, y: by, w: Math.ceil(Math.abs(b.x - a.x)) + 3, h: Math.ceil(Math.abs(b.y - a.y)) + RAIL_H + 3 }, draw: (c) => {
+      // 막힌 뱃전(판자 벽): 판자 줄 셋 + 위 덮개 + 이음 기둥
       quadBand(c, a, b, -RAIL_H, 0, SHIP_C.rail)
-      quadBand(c, a, b, -RAIL_H / 2, -RAIL_H / 2 + 1, SHIP_C.plank)
-      quadBand(c, a, b, -RAIL_H - 1, -RAIL_H + 0.5, SHIP_C.cap)
+      for (let y = -RAIL_H + 3; y < 0; y += 3) quadBand(c, a, b, y, y + 1, SHIP_C.railD)
+      quadBand(c, a, b, -RAIL_H - 1.5, -RAIL_H + 0.5, SHIP_C.cap)
       c.fillStyle = SHIP_C.post
-      c.fillRect(Math.round(a.x) - 0.5, a.y - RAIL_H - 1, 1.5, RAIL_H + 1)
+      c.fillRect(Math.round(a.x) - 1, a.y - RAIL_H - 1, 2, RAIL_H + 1)
     } })
   }
   return out
