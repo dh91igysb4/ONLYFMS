@@ -428,12 +428,17 @@ def dorm2():
         P(a0 - 1, a0, z0, z1, 'N'); P(a1, a1 + 1, z0, z1, 'N'); P(a0, a1, z1 - 1, z1, 'N')
         for (a, z) in ((a0, z0), (a1 - 1, z0), (a0, z1 - 1), (a1 - 1, z1 - 1)):   # 유리 모서리 둥글게
             P(a, a + 1, z, z + 1, 'm')
-    curtain(lambda a0, a1, z0, z1, c: m.paint(a0, a1, DBAL - 1, DBAL, z0, z1, c), 6, BX0 - 5, (18,))
-    m.paint(0, 1, 40, DD, DG - 3, DTOP, 'm')
-    curtain(lambda a0, a1, z0, z1, c: m.paint(0, 1, a0, a1, z0, z1, c), 46, DBAL - 4, (56,))
-    for (dx, dz) in ((0, 0), (1, 0), (0, 1)):                                    # 틀 바깥 왼쪽 모서리 둥글게(위·아래)
-        m.carve(dx, dx + 1, DD, DBAL, DG - 3 + dz, DG - 2 + dz)
-        m.carve(dx, dx + 1, DD, DBAL, DTOP - 1 - dz, DTOP - dz)
+    # ㄷ자 틀(사용자 2026-12-14): 왼쪽 기둥 + 위·아래 보가 발코니보다 앞으로 나오고 오른쪽은 열려 있다. 유리는 틀 안쪽으로 들어가 있다
+    FR = DBAL + 3
+    m.box(0, 7, DD, FR, DG - 4, DTOP, 'm')                       # 왼쪽 기둥
+    m.box(0, BX0 + 2, DD, FR, DTOP - 6, DTOP, 'm')               # 위 보
+    m.box(0, BX0 + 2, DD, FR, DG - 4, DG + 2, 'm')               # 아래 보
+    m.paint(0, BX0 + 2, DD, FR, DG - 4, DG - 3, 'M'); m.paint(7, BX0 + 2, DD, FR, DTOP - 6, DTOP - 5, 'M')
+    m.carve(7, BX0, DD + 3, DBAL, DG + 2, DTOP - 6)              # 틀 안을 파서 유리를 들인다
+    curtain(lambda a0, a1, z0, z1, c: m.paint(a0, a1, DD + 2, DD + 3, z0, z1, c), 7, BX0, (21,))
+    for (dx, dz) in ((0, 0), (1, 0), (0, 1)):                    # 틀 바깥 왼쪽 모서리 둥글게(위·아래)
+        m.carve(dx, dx + 1, DD, FR, DG - 4 + dz, DG - 3 + dz)
+        m.carve(dx, dx + 1, DD, FR, DTOP - 1 - dz, DTOP - dz)
 
     # 1층: 초록 틀 유리 띠와 유리문 둘, 뒤 창
     for a0 in range(34, 180, 17):
