@@ -1339,8 +1339,47 @@ class _Big:
         self.ground = None if g is None else (lambda wx, wy: g(wx / k, wy / k))
 
 
+def _thin(b, m, k):
+    """그린 단위 1칸 두께의 선·판을 키운 뒤 1복셀로 줄인다(k = 3일 때 가운데 한 겹만 남김).
+    - 색 선: 양옆이 모두 찬 칸이고 색이 둘 다 다르면(벽돌 줄눈·창틀·띠·창살) 바깥 두 겹을 이웃 색으로 칠한다.
+    - 세운 얇은 판·기둥: 가로로 양옆이 모두 비고 위나 아래로 이어졌으면(난간 살·유리판) 바깥 두 겹을 비운다."""
+    sol, col = m.solid, m.col
+    for ax in (2, 1, 0):
+        def sh(a, d):
+            r = np.zeros_like(a)
+            src = [slice(None)] * a.ndim; dst = [slice(None)] * a.ndim
+            if d > 0:
+                src[ax] = slice(0, -1); dst[ax] = slice(1, None)
+            else:
+                src[ax] = slice(1, None); dst[ax] = slice(0, -1)
+            r[tuple(dst)] = a[tuple(src)]
+            return r
+        sp, sn, cp, cn = sh(sol, 1), sh(sol, -1), sh(col, 1), sh(col, -1)
+        line = sol & sp & sn & (cp != col).any(-1) & (cn != col).any(-1)
+        if ax == 2:
+            plate = np.zeros_like(sol)                    # 가로 판(처마·기운 태양광)은 두께 그대로
+        else:                                             # 세운 판·기둥만(위나 아래가 이어진 칸)
+            up = np.zeros_like(sol); up[:, :, :-1] = sol[:, :, 1:]
+            dn = np.zeros_like(sol); dn[:, :, 1:] = sol[:, :, :-1]
+            plate = sol & ~sp & ~sn & (up | dn)
+        rep = lambda a: np.repeat(np.repeat(np.repeat(a, k, 0), k, 1), k, 2)
+        for j, cc in ((0, cp), (k - 1, cn)):
+            sl = [slice(None)] * 3; sl[ax] = slice(j, None, k); sl = tuple(sl)
+            # 이 겹의 모양: 다른 두 축은 k배, 이 축은 원래 크기
+            def rep2(a):
+                for o in (0, 1, 2):
+                    if o != ax:
+                        a = np.repeat(a, k, o)
+                return a
+            L, P = rep2(line), rep2(plate)
+            bc = b.col[sl]; bs = b.solid[sl]
+            bc[L] = rep2(cc)[L]
+            bs[P] = False
+    return b
+
+
 def _upscale(m, k):
-    return m if k == 1 else _Big(m, k)
+    return m if k == 1 else _thin(_Big(m, k), m, k)
 
 
 def _realize(fn):
