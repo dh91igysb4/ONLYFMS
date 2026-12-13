@@ -16,6 +16,7 @@ import { choppedToday, forestMap } from './chop.ts'
 import type { Placed } from './home.ts'
 import { BoatPanel, IsleChoosePanel, WorkbenchPanel } from './IslePanels.tsx'
 import { EditBar, type EditUi } from './EditBar.tsx'
+import { ROT_KEYS, ROT_MAPS, project, rotProj, rotateInput, stepAngle, viewOf } from './rotView.ts'
 import { brushList, buildGhost, moveGhost, moveTo, nudge, select, targetAt, targetSpan, turn, type Brush, type EditPlace, type Ghost } from './placing.ts'
 import type { DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
@@ -200,6 +201,23 @@ const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 
 const MENU_LABELS = { bag: '가방', valley: '밸리', dex: '도감', challenges: '과제', map: '지도' } as const
 /** 폐광 폭탄 키(e.code) */
 const BOMB_KEY = 'KeyB'
+/** 돌려 보는 시점 방향(0..7)은 이 브라우저에 둔다 */
+const ROT_STORE = 'fishing-rot-view'
+function loadRotView(): number {
+  try {
+    const v = Number(globalThis.localStorage?.getItem(ROT_STORE))
+    return Number.isInteger(v) && v >= 0 && v < 8 ? v : 0
+  } catch {
+    return 0
+  }
+}
+function saveRotView(v: number): void {
+  try {
+    globalThis.localStorage?.setItem(ROT_STORE, String(v))
+  } catch {
+    /* 저장 못 해도 지금 화면은 돈다 */
+  }
+}
 /** 컴퓨터 단축키(e.code → 할 일) */
 const HOTKEYS: Record<string, 'map' | 'bag' | 'valley' | 'dex' | 'challenges' | 'chat' | 'emote'> = {
   KeyM: 'map', KeyE: 'bag', KeyV: 'valley', KeyQ: 'dex', KeyG: 'challenges', KeyT: 'chat', KeyY: 'emote',
@@ -326,6 +344,9 @@ type Runtime = {
   tool: HeldTool
   /** 도끼·곡괭이를 휘두르기 시작한 시각(performance.now). 다 휘둘렀거나 걸으면 null(§4.2.1) */
   swingAt: number | null
+  /** 돌려 보는 시점(섬·농장): 지금 그리는 각도와 가는 각도(도, 45° 단위). 맵을 바꿔도 그대로 */
+  rotDeg: number
+  rotTarget: number
 }
 /** 지역 전환 페이드 한 방향의 길이 */
 const FADE_MS = 150
@@ -738,7 +759,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       offset: 0, hookServerNow: 0, bar: null, params: null, settling: false, caughtSpecies: null, lastFrame: 0, map, trans: null, fade: 0,
       holes: [], holeSet: new Set(), drill: null, tideWarnKey: null, mythicAt: null, owner: null, isleView: null, floor: 1,
       minePending: false, mineQ: null, mineDownAfter: 0, bomb: null,
-      tool: 'rod', swingAt: null,
+      tool: 'rod', swingAt: null, rotDeg: loadRotView() * 45, rotTarget: loadRotView() * 45,
     }
   })
   const [here, setHere] = useState<Interaction>(() => interactionFor(rt.map, rt.player, openedOf(null)))
@@ -1854,6 +1875,15 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const [editUi, setEditUi] = useState<EditUi | null>(null)
   /** 마지막으로 그린 카메라(화면 왼쪽 위의 월드 좌표). 누른 자리를 칸으로 바꿀 때 쓴다 */
   const camRef = useRef({ x: 0, y: 0 })
+  /** 돌리기 단추를 보이는가(섬·농장, 도면 편집이 아닐 때). 프레임이 바뀔 때만 맞춘다 */
+  const [rotShown, setRotShown] = useState(false)
+  const rotShownRef = useRef(false)
+  /** 시점을 45° 돌린다(d = -1 왼쪽, 1 오른쪽). 각도는 이 브라우저에 남긴다 */
+  const turnView = (d: -1 | 1) => {
+    if (!ROT_MAPS.has(rt.map.id) || editRef.current) return
+    rt.rotTarget += 45 * d
+    saveRotView(viewOf(rt.rotTarget))
+  }
   /** 편집 요청은 차례로 보낸다(연달아 놓을 때 앞 요청의 결과를 보고 다음을 판단한다) */
   const editQ = useRef<Promise<void>>(Promise.resolve())
   const syncOwnIsle = () => {
@@ -2000,8 +2030,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   /** 화면 위 자리 → 칸 */
   function tileOfPointer(el: HTMLCanvasElement, clientX: number, clientY: number): TilePos {
     const r = el.getBoundingClientRect()
-    const x = (clientX - r.left) * (el.width / Math.max(1, r.width)) + camRef.current.x
-    const y = (clientY - r.top) * (el.height / Math.max(1, r.height)) + camRef.current.y
+    const x = (clientX - r.left) * (fit.w / Math.max(1, r.width)) + camRef.current.x
+    const y = (clientY - r.top) * (fit.h / Math.max(1, r.height)) + camRef.current.y
     return { tx: Math.floor(x / TILE), ty: Math.floor(y / TILE) }
   }
   const swipeOn = (e: { ui: EditUi }) => e.ui.swipe && e.ui.tab !== 'edit'
@@ -2038,7 +2068,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const dy = clientY - d.y
     if (!d.moved && Math.hypot(dx, dy) < EDIT_DRAG_PX) return
     d.moved = true
-    const k = el.width / Math.max(1, el.getBoundingClientRect().width)
+    const k = fit.w / Math.max(1, el.getBoundingClientRect().width)
     e.cam = clampEditCam(d.cam.x - dx * k, d.cam.y - dy * k)
   }
   function editPointerUp(el: HTMLCanvasElement, clientX: number, clientY: number) {
@@ -2181,12 +2211,22 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const cond = conditionsAt(Date.now() + rt.offset)
     const dyn = dynAt(cond)
     stepDrill(dt)
+    // 돌려 보는 시점: 섬·농장에서 꾸미기 도면 편집이 아닐 때. 각도는 목표까지 부드럽게 돈다
+    const rotOn = ROT_MAPS.has(rt.map.id) && !editRef.current
+    if (rotOn !== rotShownRef.current) {
+      rotShownRef.current = rotOn
+      setRotShown(rotOn)
+    }
+    rt.rotDeg = stepAngle(rt.rotDeg, rt.rotTarget, dt)
+    if (rt.rotDeg === rt.rotTarget && Math.abs(rt.rotTarget) >= 360) rt.rotDeg = rt.rotTarget = ((rt.rotTarget % 360) + 360) % 360
     if (rt.trans) {
       stepTransition(dt)
     } else if (editRef.current) {
       stepEditCam(dt)
     } else if (rt.phase === 'idle' && !menuRef.current && !rt.drill) {
-      const input = rt.stick.x !== 0 || rt.stick.y !== 0 ? rt.stick : keysVector(rt.keys)
+      const raw = rt.stick.x !== 0 || rt.stick.y !== 0 ? rt.stick : keysVector(rt.keys)
+      // 돌려 보는 시점에서는 화면 기준 방향(위 = 화면 위)을 땅 방향으로 바꾼다
+      const input = rotOn ? rotateInput(raw, rt.rotDeg) : raw
       // 걸으면 휘두르기가 끊긴다(자랑 동작과 같다)
       if (input.x !== 0 || input.y !== 0) rt.swingAt = null
       rt.player = stepWalk(rt.map, rt.player, input, dt, opened, dyn, shoeSpeed(viewRef.current?.shoesTier ?? 1))
@@ -2216,6 +2256,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const ed = editRef.current
     const camera = cameraFor(rt.map, ed ? { x: Math.round(ed.cam.x), y: Math.round(ed.cam.y) } : { x: Math.round(pos.x), y: Math.round(pos.y) }, size)
     camRef.current = camera
+    const proj = rotOn ? rotProj(rt.player.pos, rt.rotDeg, size.w, size.h) : null
+    const toScreen = (x: number, y: number) => (proj ? project(proj, x, y) : { x: x - Math.round(camera.x), y: y - Math.round(camera.y) })
     // 자랑·이모트 끝내기: 시간이 지나면, 자랑은 걷거나 낚시를 시작하면 바로
     const sh = showRef.current
     const castingNow = rt.phase === 'charging' || rt.phase === 'waiting' || rt.phase === 'bite' || rt.phase === 'fighting'
@@ -2223,8 +2265,11 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     // 휘두르기는 두 박자(SWING_MS)가 지나면 끝난다
     if (rt.swingAt !== null && now - rt.swingAt >= SWING_MS) rt.swingAt = null
     const swingMs = rt.swingAt === null ? null : now - rt.swingAt
-    const others = stepOnline(camera, swingMs !== null && swings(rt.tool) ? encodeSwing(rt.tool as 'axe' | 'pick') : null)
+    const others = stepOnline(toScreen, swingMs !== null && swings(rt.tool) ? encodeSwing(rt.tool as 'axe' | 'pick') : null)
+    // 캔버스는 화면 해상도(논리 크기 × 배율)라 논리 좌표로 그리도록 배율을 건다(돌린 땅이 화면 픽셀로 보인다)
+    ctx.setTransform(fit.scale, 0, 0, fit.scale, 0, 0)
     drawWorld(ctx, {
+      rot: proj ? { deg: rt.rotDeg } : undefined,
       map: rt.map,
       phase: rt.phase,
       tMs: now,
@@ -2277,7 +2322,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
    * 같은 지역 친구: 지금 지역 방에 있게 맞추고(전환 중·첫 상태 전에는 방 없음), 내 상태를 보내고, 친구 목록과 이름표를 돌려준다.
    * 실시간 값은 그리기에만 쓴다. 시계는 Date.now()(방이 받은 시각과 같은 시계).
    */
-  function stepOnline(camera: Vec, swing: string | null): ScenePeer[] {
+  function stepOnline(toScreen: (x: number, y: number) => { x: number; y: number }, swing: string | null): ScenePeer[] {
     // 장소 키: 지역 id, 섬이면 isle-<주인 id>(내 섬이면 내 id: 손님과 같은 방). 농장은 늘 내 것이라 farm-<내 id>(남과 방을 같이 쓰지 않는다)
     // 광산은 층마다 방이 다르다(mine-<층>)
     const place = placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'home' || rt.map.id === 'farm' ? rt.owner ?? profile?.id ?? null : null, rt.floor)
@@ -2300,8 +2345,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     /** 이름표 자리(머리 위, 자랑으로 든 물고기가 있으면 그 위)와 카드·이모트 */
     const tagFor = (id: string, handle: string, x0: number, y0: number, show: Show | null, title?: string): Tag => {
       const fish = show?.kind === 'brag' ? SPRITES[`fish-${show.species}`] : undefined
-      const x = (Math.round(x0) - Math.round(camera.x)) * fit.scale
-      const y = (Math.round(y0) - PEER_H - (fish ? fish.h * 2 + 4 : 0) - Math.round(camera.y)) * fit.scale
+      const at = toScreen(Math.round(x0), Math.round(y0))
+      const x = Math.round(at.x) * fit.scale
+      const y = (Math.round(at.y) - PEER_H - (fish ? fish.h * 2 + 4 : 0)) * fit.scale
       const t: Tag = { id, handle, x, y, visible: x >= 0 && x <= fit.w * fit.scale && y >= 0 && y <= fit.h * fit.scale }
       if (show?.kind === 'brag') t.card = bragCard(show)
       if (show?.kind === 'emote') t.emote = show.char
@@ -2356,8 +2402,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const statueTop = rt.map.id === 'village' && !rt.trans ? vaultRef.current?.top ?? null : null
     if (statueTop && statueTop.handle !== '') {
       const at = statuePlateAt()
-      const x = (at.x - Math.round(camera.x)) * fit.scale
-      const y = (at.y - Math.round(camera.y)) * fit.scale
+      const sc = toScreen(at.x, at.y)
+      const x = Math.round(sc.x) * fit.scale
+      const y = Math.round(sc.y) * fit.scale
       tags.push({ id: 'vault-statue', handle: statueTop.handle, x, y, visible: x >= 0 && x <= fit.w * fit.scale && y >= 0 && y <= fit.h * fit.scale, plate: true })
     }
     if (tagsRef.current) syncTags(tagsRef.current, tags)
@@ -2403,7 +2450,6 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       for (const id of pending) window.clearTimeout(id)
       pending.clear()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId])
 
   // 화면을 떠나면 장면 배경 캐시(오프스크린 캔버스)를 놓아 준다
@@ -2433,7 +2479,6 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       document.removeEventListener('visibilitychange', onVisibility)
       savePlayer()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // 터치 입력이 있는 기기((any-pointer: coarse))에서만 조이스틱·행동 버튼을 보인다
@@ -2633,6 +2678,19 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     window.addEventListener('keydown', down, true)
     return () => window.removeEventListener('keydown', down, true)
   }, [])
+  // 시점 돌리기 Z·X(섬·농장). 입력칸·창이 열려 있을 때는 무시한다
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const d = ROT_KEYS[e.code]
+      if (!d || e.repeat || e.ctrlKey || e.metaKey || e.altKey || menuRef.current) return
+      const t = e.target
+      if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select') !== null)) return
+      e.preventDefault()
+      turnView(d)
+    }
+    window.addEventListener('keydown', down)
+    return () => window.removeEventListener('keydown', down)
+  }, [rt])
   // 단축키(e.code라 한글 입력 상태에서도): M 지도, E 가방, V 내 밸리, Q 도감, G 과제(다시 누르면 닫기), T 말 입력칸, Y 이모트, 1~4 도구 칸, B 폐광 폭탄.
   // 입력칸에서 칠 때·낚시 중·다른 창이 열려 있을 때는 무시한다(말·이모트·도구는 창이 열려 있어도 된다)
   useEffect(() => {
@@ -3104,8 +3162,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
             ref={canvasRef}
             className="fish-canvas"
             aria-label="펨타듀 밸리"
-            width={fit.w}
-            height={fit.h}
+            width={fit.w * fit.scale}
+            height={fit.h * fit.scale}
             style={{ width: fit.w * fit.scale, height: fit.h * fit.scale }}
             onPointerDown={(e) => {
               e.preventDefault()
@@ -3483,6 +3541,16 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
             >
               말
             </button>
+            {rotShown && (
+              <>
+                <button type="button" className="btn btn-sm btn-ghost" title="시점 왼쪽으로 돌리기 · 단축키 Z" aria-label="시점 왼쪽으로 돌리기" aria-keyshortcuts="Z" onClick={() => { turnView(-1); focusGame() }}>
+                  ↺
+                </button>
+                <button type="button" className="btn btn-sm btn-ghost" title="시점 오른쪽으로 돌리기 · 단축키 X" aria-label="시점 오른쪽으로 돌리기" aria-keyshortcuts="X" onClick={() => { turnView(1); focusGame() }}>
+                  ↻
+                </button>
+              </>
+            )}
             {onOwnIsle && (
               <button
                 type="button"
