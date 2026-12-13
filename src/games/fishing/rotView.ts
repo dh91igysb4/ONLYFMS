@@ -2,6 +2,7 @@
 // 투영은 scripts/rotate-art/voxlib.py와 같다: 땅 좌표를 카메라 각도만큼 돌린 (x', y')에서
 // 화면 x = x', 화면 y = y' × ROT_K − 높이 × √(1 − ROT_K²)(8방향 그림에 이미 들어 있다). 각도가 커지면 땅이 화면에서 시계 방향으로 돈다.
 import type { Facing } from './map.ts'
+import { ROT_FOOT } from './rotArt.ts'
 
 /** 땅 세로 눌림(사용자 결정 2026-12-14, 그림 묶음과 같은 값) */
 export const ROT_K = 0.62
@@ -77,6 +78,17 @@ export function viewOf(deg: number): number {
 }
 
 export type GroundRect = { x: number; y: number; w: number; h: number }
+
+/**
+ * 8방향 그림 name을 자리 사각형 r 가운데에 세웠을 때 모델 발밑(월드 px). 그림이 없으면 null.
+ * turned: 90° 돌려 놓은 꾸미기('-r', 그림은 두 방향 옮긴 것 = 땅에서 (x, y) → (−y, x))
+ */
+export function rotFootRect(name: string, r: GroundRect, turned = false): GroundRect | null {
+  const f = ROT_FOOT[name]
+  if (!f) return null
+  const [a0, b0, a1, b1] = turned ? [-f[3], f[0], -f[1], f[2]] : f
+  return { x: r.x + r.w / 2 + a0, y: r.y + r.h / 2 + b0, w: a1 - a0, h: b1 - b0 }
+}
 
 /**
  * 서 있는 사람(땅 점 a)이 자리 사각형 r(월드 px)의 그림보다 앞에 그려지는가.

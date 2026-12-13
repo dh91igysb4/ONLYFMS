@@ -51,6 +51,22 @@ HEIGHT = float(np.sqrt(1 - voxlib.K ** 2))
 PENS = {'farm-coop': (48, 37.5), 'farm-barn': (48, 37.5), 'farm-pen': (48, 37.5)}
 for name in PENS:
     FARM[f'{name}-front'] = FARM[name]
+# 걷기 막음(발밑): 바닥에서 FOOT_Z 복셀(약 42 cm) 아래에 있는 복셀의 바깥 사각형(나무는 줄기, 집은 벽).
+# 게임은 자리 사각형 가운데를 모델 가운데에 맞춰 이 사각형으로 막는다(shore.ts). 너무 가는 기둥은 FOOT_MIN까지 넓힌다
+FOOT_Z = 6
+FOOT_MIN = 4
+
+
+def foot_rect(m):
+    xs, ys = np.nonzero(m.solid[:, :, :FOOT_Z].any(axis=2))
+    x0, x1, y0, y1 = xs.min() - m.X / 2, xs.max() + 1 - m.X / 2, ys.min() - m.Y / 2, ys.max() + 1 - m.Y / 2
+    if x1 - x0 < FOOT_MIN:
+        c = (x0 + x1) / 2
+        x0, x1 = c - FOOT_MIN / 2, c + FOOT_MIN / 2
+    if y1 - y0 < FOOT_MIN:
+        c = (y0 + y1) / 2
+        y0, y1 = c - FOOT_MIN / 2, c + FOOT_MIN / 2
+    return x0, y0, x1, y1
 
 
 def render_one(job):
@@ -134,6 +150,18 @@ def main():
         vs = ', '.join('[' + ', '.join(str(int(v)) for v in f) + ']' for f in views)
         key = name if name.replace('_', '').isalnum() else f"'{name}'"
         lines.append(f"  {key}: {{ sheet: '{sheet}', views: [{vs}] }},")
+    lines.append('}')
+    lines += [
+        '// 걷기 막음 사각형 [x0, y0, x1, y1]: 모델 가운데 기준 월드 px(0° 방향, 바닥에서 약 42 cm 아래의 바깥 사각형). shore.ts가 쓴다',
+        'export const ROT_FOOT: Readonly<Record<string, readonly [number, number, number, number]>> = {',
+    ]
+    for name in sorted(frames):
+        if name.endswith('-front') or name.startswith('crop-'):
+            continue
+        fn = SHEETS[frames[name][0]][name][0]
+        r = ', '.join(f'{v:g}' for v in foot_rect(fn()))
+        key = name if name.replace('_', '').isalnum() else f"'{name}'"
+        lines.append(f'  {key}: [{r}],')
     lines.append('}')
     with open(OUT_TS, 'w') as f:
         f.write('\n'.join(lines) + '\n')

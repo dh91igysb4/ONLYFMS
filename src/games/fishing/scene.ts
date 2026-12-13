@@ -26,7 +26,7 @@ import { FOAM_BAND, SAND_BAND, SHORE_LINE, WET_BAND, shoreBands, shoreClassAt, s
 import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from './footprints.ts'
 import { formatClock, isSnow, nightLevel, type Conditions, type Tide } from './clock.ts'
 import { FACILITY_SIZE } from './facility.ts'
-import { ROT_K, groundMatrix, inFront, project, rotProj, screenFacing, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
+import { ROT_K, groundMatrix, inFront, project, rotFootRect, rotProj, screenFacing, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
 import { ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
 
 export type Phase = 'idle' | 'charging' | 'waiting' | 'bite' | 'fighting' | 'caught' | 'lost'
@@ -1708,7 +1708,8 @@ function rotImage(sheet: RotSheet): HTMLImageElement | null {
 type Box2 = { x: number; y: number; w: number; h: number }
 /** 세워 그리는 것: 자리 사각형(월드 px, 깊이 판정), 깊이 값(돌린 y'), 화면 상자, 그리기 */
 /** cover: 우리 앞 장. 사각형 안(마당)의 가축은 늘 이것 뒤 */
-type Upright = { rect: GroundRect; key: number; box: Box2; draw: (c: CanvasRenderingContext2D) => void; cover?: boolean }
+/** foot: 모델 발밑(앞뒤 판정용, 없으면 rect) */
+type Upright = { rect: GroundRect; key: number; box: Box2; draw: (c: CanvasRenderingContext2D) => void; cover?: boolean; foot?: GroundRect }
 type Actor = { at: Vec; key: number; box: Box2; mine: boolean; draw: () => void }
 
 const overlaps = (a: Box2, b: Box2): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -1726,7 +1727,9 @@ function uprightOf(p: Proj, view: number, r: GroundRect, name: string | null, fa
     const [fx, fy, fw, fh, ax, ay] = art.views[(view + shift) % 8]
     const x = Math.round(c.x - ax)
     const y = Math.round(c.y - ay)
-    return { rect: r, key, box: { x, y, w: fw, h: fh }, draw: (c) => c.drawImage(im, fx, fy, fw, fh, x, y, fw, fh) }
+    // 앞뒤는 자리 사각형 대신 모델 발밑으로 가린다(집 옆 빈 땅에 선 사람이 집 앞으로 튀어나오지 않게)
+    const foot = rotFootRect(name!, r, shift === 2) ?? undefined
+    return { rect: r, foot, key, box: { x, y, w: fw, h: fh }, draw: (c) => c.drawImage(im, fx, fy, fw, fh, x, y, fw, fh) }
   }
   const sp = fallback ? SPRITES[fallback] : undefined
   if (!sp || !fallback) return null
@@ -1901,7 +1904,7 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
       if (!overlaps(u.box, a.box)) continue
       const inside = a.at.x >= u.rect.x && a.at.x <= u.rect.x + u.rect.w && a.at.y >= u.rect.y && a.at.y <= u.rect.y + u.rect.h
       if (u.cover && inside) continue
-      if (inFront(p, a.at, u.rect)) idx = i
+      if (inFront(p, a.at, u.foot && !u.cover ? u.foot : u.rect)) idx = i
     }
     ;(idx < 0 ? first : after[idx]).push(a)
   }
