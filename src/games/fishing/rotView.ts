@@ -7,8 +7,6 @@ import type { Facing } from './map.ts'
 export const ROT_K = 0.62
 /** 돌려 볼 수 있는 맵 */
 export const ROT_MAPS: ReadonlySet<string> = new Set(['isle', 'farm'])
-/** 한 번(45°) 도는 시간 */
-export const ROT_TURN_MS = 250
 /** 컴퓨터 회전 키(e.code). Q·E는 도감·가방이라 Z·X를 쓴다 */
 export const ROT_KEYS: Readonly<Record<string, -1 | 1>> = { KeyZ: -1, KeyX: 1 }
 
@@ -76,13 +74,6 @@ export function screenFacing(f: Facing, deg: number): Facing {
 /** 각도에 가장 가까운 그림 방향 0..7 */
 export function viewOf(deg: number): number {
   return ((Math.round(deg / 45) % 8) + 8) % 8
-}
-
-/** 각도를 목표로 dt만큼 옮긴다(45°에 ROT_TURN_MS) */
-export function stepAngle(deg: number, target: number, dtMs: number): number {
-  const step = (45 * Math.max(0, dtMs)) / ROT_TURN_MS
-  if (Math.abs(target - deg) <= step) return target
-  return deg + Math.sign(target - deg) * step
 }
 
 export type GroundRect = { x: number; y: number; w: number; h: number }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ROT_K, groundMatrix, inFront, makeProj, project, rotateInput, screenFacing, stepAngle, unproject, viewOf } from './rotView.ts'
+import { ROT_K, groundMatrix, inFront, makeProj, project, rotateInput, screenFacing, unproject, viewOf } from './rotView.ts'
 import { ROT_ART } from './rotArt.ts'
 
 const near = (a: number, b: number) => expect(a).toBeCloseTo(b, 6)
@@ -66,12 +66,6 @@ describe('각도', () => {
     expect(viewOf(44)).toBe(1)
     expect(viewOf(-45)).toBe(7)
     expect(viewOf(360 + 90)).toBe(2)
-  })
-
-  it('목표까지 일정한 빠르기로 간다', () => {
-    expect(stepAngle(0, 45, 125)).toBeCloseTo(22.5)
-    expect(stepAngle(0, 45, 1000)).toBe(45)
-    expect(stepAngle(90, 45, 250)).toBe(45)
   })
 })
 

@@ -16,7 +16,7 @@ import { choppedToday, forestMap } from './chop.ts'
 import type { Placed } from './home.ts'
 import { BoatPanel, IsleChoosePanel, WorkbenchPanel } from './IslePanels.tsx'
 import { EditBar, type EditUi } from './EditBar.tsx'
-import { ROT_KEYS, ROT_MAPS, project, rotProj, rotateInput, stepAngle, viewOf } from './rotView.ts'
+import { ROT_KEYS, ROT_MAPS, project, rotProj, rotateInput, viewOf } from './rotView.ts'
 import { brushList, buildGhost, moveGhost, moveTo, nudge, select, targetAt, targetSpan, turn, type Brush, type EditPlace, type Ghost } from './placing.ts'
 import type { DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, type ToolId } from './isleEcon.ts'
@@ -2211,14 +2211,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const cond = conditionsAt(Date.now() + rt.offset)
     const dyn = dynAt(cond)
     stepDrill(dt)
-    // 돌려 보는 시점: 섬·농장에서 꾸미기 도면 편집이 아닐 때. 각도는 목표까지 부드럽게 돈다
+    // 돌려 보는 시점: 섬·농장에서 꾸미기 도면 편집이 아닐 때. 누르면 돌린 화면으로 바로 바뀐다
     const rotOn = ROT_MAPS.has(rt.map.id) && !editRef.current
     if (rotOn !== rotShownRef.current) {
       rotShownRef.current = rotOn
       setRotShown(rotOn)
     }
-    rt.rotDeg = stepAngle(rt.rotDeg, rt.rotTarget, dt)
-    if (rt.rotDeg === rt.rotTarget && Math.abs(rt.rotTarget) >= 360) rt.rotDeg = rt.rotTarget = ((rt.rotTarget % 360) + 360) % 360
+    rt.rotDeg = rt.rotTarget = ((rt.rotTarget % 360) + 360) % 360
     if (rt.trans) {
       stepTransition(dt)
     } else if (editRef.current) {
