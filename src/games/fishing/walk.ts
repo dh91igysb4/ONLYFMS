@@ -8,7 +8,8 @@ export const FEET = { w: 10, h: 6 } // pos 중심의 발 사각형
 /** 한 걸음(쪼갠 이동) 최대 거리. 발 높이(6)보다 작아야 얇은 벽을 건너뛰지 않는다. 기본 속도·최대 dt(3.6px)는 쪼개지지 않는다 */
 const MAX_SUBSTEP_PX = 4
 
-export type Player = { pos: Vec; facing: Facing; moving: boolean; walkMs: number }
+/** heading: 마지막으로 걸은 쪽(땅 기준 8방향 0 = 오른쪽, 시계 방향 45°씩). 돌려 보는 시점이 대각 그림을 고를 때만 쓴다 */
+export type Player = { pos: Vec; facing: Facing; moving: boolean; walkMs: number; heading?: number }
 export type MoveInput = { x: number; y: number } // 길이 ≤ 1
 
 const DEAD_ZONE = 0.15
@@ -120,7 +121,7 @@ export function feetBlocked(map: MapDef, x: number, y: number, opened: Opened, d
 /** speed: 신발 배율(shoeSpeed, 기본 1) */
 export function stepWalk(map: MapDef, p: Player, input: MoveInput, dtMs: number, opened: Opened, dyn: MapDynamic = STATIC_DYNAMIC, speed = 1): Player {
   const dt = Math.min(Math.max(dtMs, 0), MAX_DT_MS)
-  if (input.x === 0 && input.y === 0) return { pos: { ...p.pos }, facing: p.facing, moving: false, walkMs: 0 }
+  if (input.x === 0 && input.y === 0) return { pos: { ...p.pos }, facing: p.facing, moving: false, walkMs: 0, heading: p.heading }
 
   const dist = (WALK_SPEED * speed * dt) / 1000
   // 한 번에 MAX_SUBSTEP_PX보다 멀리 가면 쪼갠다: 얇은 유리벽(칸 사이 모서리)을 발 높이(6px)보다 큰 걸음으로 건너뛰지 않게(빠른 신발)
@@ -137,7 +138,8 @@ export function stepWalk(map: MapDef, p: Player, input: MoveInput, dtMs: number,
 
   const facing: Facing =
     Math.abs(input.x) >= Math.abs(input.y) ? (input.x < 0 ? 'left' : 'right') : input.y < 0 ? 'up' : 'down'
-  return { pos: { x, y }, facing, moving: true, walkMs: p.walkMs + dt }
+  const heading = (((Math.round(Math.atan2(input.y, input.x) / (Math.PI / 4)) % 8) + 8) % 8)
+  return { pos: { x, y }, facing, moving: true, walkMs: p.walkMs + dt, heading }
 }
 
 function cameraAxis(target: number, view: number, map: number): number {

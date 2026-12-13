@@ -5,6 +5,7 @@ import { ALL_AREAS_OPEN, STATIC_DYNAMIC, isWalkable, propAt, tileAt, TILE, type 
 import { computeGround, type Ground } from './ground.ts'
 import { SPRITES } from './sprites.ts'
 import type { Tide } from './clock.ts'
+import { ROT_MAPS, rotFootRect } from './rotView.ts'
 
 /** 그리는 물가선 */
 export const SHORE_LINE = 0.5
@@ -92,13 +93,40 @@ export function shoreField(map: MapDef, tide: Tide): ShoreField {
   return f
 }
 
-/** 건물 외관 그림(건물 사각형 왼쪽 아래에 맞춰 그린다 — scene.ts drawStatic과 같은 자리)의 막는 픽셀 */
+/** 돌려 보는 맵 건물: 사각형 옆 이 폭(px)보다 넓은 틈은 남기지 않는다 */
+const BUILDING_SIDE = 7
+
+type Box = { x0: number; y0: number; x1: number; y1: number }
+
+/**
+ * 돌려 보는 맵(섬·농장)에서 8방향 그림으로 세우는 물체의 발밑(월드 px, 끝 제외).
+ * 그림은 자리 사각형 가운데에 모델 가운데를 맞춰 세우므로(scene.ts uprightOf) 막음도 모델 발밑 사각형(rotFootRect)을 같은 자리에 둔다
+ */
+function rotFoot(map: MapDef, name: string, x: number, y: number, w: number, h: number, turned = false): Box | null {
+  if (!ROT_MAPS.has(map.id)) return null
+  const r = rotFootRect(name, { x, y, w, h }, turned)
+  return r ? { x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h } : null
+}
+
+/** 건물 외관 그림(건물 사각형 왼쪽 아래에 맞춰 그린다 — scene.ts drawStatic과 같은 자리)의 막는 픽셀.
+ * 돌려 보는 맵은 그림 대신 모델 발밑 사각형(벽)으로 막는다 */
 function buildingMask(map: MapDef): Uint8Array | null {
   const b = map.building
-  const art = b ? SPRITES[map.buildingSprite] : undefined
-  if (!b || !art) return null
+  if (!b) return null
   const w = b.w * TILE
   const h = b.h * TILE
+  const foot = rotFoot(map, map.buildingSprite, 0, 0, w, h)
+  if (foot) {
+    // 뒤쪽은 사각형 윗변까지, 옆은 옛 벽 자리(7~72열)까지는 막는다: 집 뒤·옆 좁은 틈에 들어가 건물 칸에 서지 않게(발 폭 10)
+    foot.y0 = 0
+    foot.x0 = Math.min(foot.x0, BUILDING_SIDE)
+    foot.x1 = Math.max(foot.x1, w - BUILDING_SIDE)
+    const mask = new Uint8Array(w * h)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) mask[y * w + x] = x >= foot.x0 && x < foot.x1 && y >= foot.y0 && y < foot.y1 ? 1 : 0
+    return mask
+  }
+  const art = SPRITES[map.buildingSprite]
+  if (!art) return null
   const top = h - art.h // 사각형 위쪽 기준 그림 윗줄(음수면 위로 넘친다)
   const mask = new Uint8Array(w * h)
   for (let y = 0; y < h; y++) {
@@ -308,9 +336,36 @@ export function footprintAt(f: ShoreField, tx: number, ty: number): Rect | null 
   return r
 }
 
+/** 돌려 보는 맵의 물체 칸: 모델 발밑을 이 칸으로 자른 사각형(칸 안 px). 8방향 그림이 아니면 undefined, 칸에 안 걸치면 null */
+function rotTileFoot(f: ShoreField, tx: number, ty: number, kind: TileKind): Rect | null | undefined {
+  const map = f.map
+  if (!ROT_MAPS.has(map.id)) return undefined
+  let foot: Box | null = null
+  if (kind === 'tree') foot = rotFoot(map, 'tree', tx * TILE, ty * TILE, TILE, TILE)
+  else if (kind === 'bench') foot = rotFoot(map, 'workbench', tx * TILE, ty * TILE, TILE, TILE)
+  // 물 위 바위는 옛 그림(scene.ts collectUprights)
+  else if (kind === 'rock' && f.ground[ty * map.w + tx] !== 'water') foot = rotFoot(map, 'rock', tx * TILE, ty * TILE, TILE, TILE)
+  else if (kind === 'deco') {
+    const prop = propAt(map, tx, ty)
+    if (prop) {
+      const [w, h] = prop.span ?? [1, 1]
+      const turned = prop.sprite.endsWith('-r')
+      foot = rotFoot(map, turned ? prop.sprite.slice(0, -2) : prop.sprite, prop.tx * TILE, prop.ty * TILE, w * TILE, h * TILE, turned)
+    }
+  }
+  if (!foot) return undefined
+  const x0 = Math.max(0, Math.floor(foot.x0 - tx * TILE))
+  const x1 = Math.min(TILE, Math.ceil(foot.x1 - tx * TILE))
+  const y0 = Math.max(0, Math.floor(foot.y0 - ty * TILE))
+  const y1 = Math.min(TILE, Math.ceil(foot.y1 - ty * TILE))
+  return x1 > x0 && y1 > y0 ? px(x0, x1 - 1, y0, y1 - 1) : null
+}
+
 function baseFootprint(f: ShoreField, tx: number, ty: number): Rect | null {
   const kind = tileAt(f.map, tx, ty)
   if (kind === null) return null
+  const rot = rotTileFoot(f, tx, ty, kind)
+  if (rot !== undefined) return rot
   if (kind === 'fence') {
     const fence = (dx: number, dy: number) => tileAt(f.map, tx + dx, ty + dy) === 'fence'
     return !fence(-1, 0) && !fence(1, 0) && (fence(0, -1) || fence(0, 1)) ? FENCE_V : FENCE_H

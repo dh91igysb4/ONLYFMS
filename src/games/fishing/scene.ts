@@ -26,7 +26,7 @@ import { FOAM_BAND, SAND_BAND, SHORE_LINE, WET_BAND, shoreBands, shoreClassAt, s
 import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from './footprints.ts'
 import { formatClock, isSnow, nightLevel, type Conditions, type Tide } from './clock.ts'
 import { FACILITY_SIZE } from './facility.ts'
-import { ROT_K, groundMatrix, inFront, project, rotProj, screenFacing, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
+import { ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
 import { ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
 
 export type Phase = 'idle' | 'charging' | 'waiting' | 'bite' | 'fighting' | 'caught' | 'lost'
@@ -231,6 +231,12 @@ export const ROD_TIP: Readonly<Record<string, [number, number]>> = {
   'player-reel-up': [14, 0],
   'player-cast-side': [0, 0],
   'player-reel-side': [15, 16],
+  // 대각: 서기·던지기·감기는 앞·뒤 그림과 낚싯대 자리가 같다
+  'player-idle-dr': [15, 5],
+  'player-cast-dr': [5, 0],
+  'player-reel-dr': [15, 23],
+  'player-cast-ur': [3, 0],
+  'player-reel-ur': [14, 0],
 }
 
 // 세로 트랙(fighting): 트랙 + 틈 + 진행 게이지를 hudSide 쪽 가장자리에 둔다
@@ -1348,10 +1354,18 @@ export function hudLayout(playerScreenX: number, w: number, h: number, hudTop: n
 }
 
 type Pose = { name: string; flipX: boolean }
+type PoseDir = { dir: 'down' | 'up' | 'side' | 'dr' | 'ur'; flipX: boolean }
 
-function poseFor(phase: Phase, p: Player, swingMs: number | null = null): Pose {
-  const dir = p.facing === 'left' || p.facing === 'right' ? 'side' : p.facing
-  const flipX = p.facing === 'left'
+/** 화면 8방향(screenDir8) → 그림 방향. 왼쪽 셋은 오른쪽 그림을 뒤집는다 */
+const DIR8: readonly PoseDir[] = [
+  { dir: 'side', flipX: false }, { dir: 'dr', flipX: false }, { dir: 'down', flipX: false }, { dir: 'dr', flipX: true },
+  { dir: 'side', flipX: true }, { dir: 'ur', flipX: true }, { dir: 'up', flipX: false }, { dir: 'ur', flipX: false },
+]
+
+/** pd: 돌려 보는 시점의 8방향 그림 방향(없으면 바라보는 쪽 네 방향) */
+function poseFor(phase: Phase, p: Pick<Player, 'facing' | 'moving' | 'walkMs'>, swingMs: number | null = null, pd?: PoseDir): Pose {
+  const dir = pd?.dir ?? (p.facing === 'left' || p.facing === 'right' ? 'side' : p.facing)
+  const flipX = pd ? pd.flipX : p.facing === 'left'
   const suffix = dir === 'down' ? '' : `-${dir}`
   if (phase === 'charging' || phase === 'waiting' || phase === 'bite') return { name: `player-cast${suffix}`, flipX }
   if (phase === 'fighting') return { name: `player-reel${suffix}`, flipX }
@@ -1708,7 +1722,8 @@ function rotImage(sheet: RotSheet): HTMLImageElement | null {
 type Box2 = { x: number; y: number; w: number; h: number }
 /** 세워 그리는 것: 자리 사각형(월드 px, 깊이 판정), 깊이 값(돌린 y'), 화면 상자, 그리기 */
 /** cover: 우리 앞 장. 사각형 안(마당)의 가축은 늘 이것 뒤 */
-type Upright = { rect: GroundRect; key: number; box: Box2; draw: (c: CanvasRenderingContext2D) => void; cover?: boolean }
+/** foot: 모델 발밑(앞뒤 판정용, 없으면 rect) */
+type Upright = { rect: GroundRect; key: number; box: Box2; draw: (c: CanvasRenderingContext2D) => void; cover?: boolean; foot?: GroundRect }
 type Actor = { at: Vec; key: number; box: Box2; mine: boolean; draw: () => void }
 
 const overlaps = (a: Box2, b: Box2): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -1726,7 +1741,9 @@ function uprightOf(p: Proj, view: number, r: GroundRect, name: string | null, fa
     const [fx, fy, fw, fh, ax, ay] = art.views[(view + shift) % 8]
     const x = Math.round(c.x - ax)
     const y = Math.round(c.y - ay)
-    return { rect: r, key, box: { x, y, w: fw, h: fh }, draw: (c) => c.drawImage(im, fx, fy, fw, fh, x, y, fw, fh) }
+    // 앞뒤는 자리 사각형 대신 모델 발밑으로 가린다(집 옆 빈 땅에 선 사람이 집 앞으로 튀어나오지 않게)
+    const foot = rotFootRect(name!, r, shift === 2) ?? undefined
+    return { rect: r, foot, key, box: { x, y, w: fw, h: fh }, draw: (c) => c.drawImage(im, fx, fy, fw, fh, x, y, fw, fh) }
   }
   const sp = fallback ? SPRITES[fallback] : undefined
   if (!sp || !fallback) return null
@@ -1852,7 +1869,7 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     ctx.restore()
   }
 
-  const pose = poseFor(s.phase, { ...s.player, facing: screenFacing(s.player.facing, deg) }, s.swingMs)
+  const pose = poseFor(s.phase, s.player, s.swingMs, DIR8[screenDir8(s.player.facing, s.player.heading, deg)])
   const shake = s.phase === 'fighting' ? (Math.floor(t / 90) % 2 === 0 ? -1 : 1) : 0
   const me = project(p, Math.round(s.player.pos.x), Math.round(s.player.pos.y))
   const px = Math.round(me.x) - PLAYER_W / 2 + shake
@@ -1873,8 +1890,8 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     const ox = Math.round(sp.x) - PLAYER_W / 2
     const oy = Math.round(sp.y) - PLAYER_H
     if (ox + PLAYER_W < 0 || ox > w || oy + PLAYER_H < 0 || oy > h) continue
-    const seen = { ...o, facing: screenFacing(o.facing, deg) }
-    actors.push({ at: o.pos, key: turned(p, o.pos.x, o.pos.y).y - 0.001, box: personBox(ox, oy), mine: false, draw: () => drawPeer(ctx, seen, ox, oy) })
+    const pd = DIR8[screenDir8(o.facing, undefined, deg)]
+    actors.push({ at: o.pos, key: turned(p, o.pos.x, o.pos.y).y - 0.001, box: personBox(ox, oy), mine: false, draw: () => drawPeer(ctx, o, ox, oy, pd) })
   }
   for (const a of s.farm?.animals ?? []) {
     const ap = animalPos(a.id, a.box, t)
@@ -1884,6 +1901,16 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     const foot = { x: ap.x + sp.w / 2, y: ap.y + sp.h }
     const sc = project(p, foot.x, foot.y)
     const hop = ap.moving && Math.floor(t / WALK_FRAME_MS) % 2 ? 1 : 0
+    // 8방향 가축 그림: 걷는 방향과 카메라 방향으로 고른다(기준점 = 몸 가운데 바닥 = 발 자리)
+    const art = ROT_ART[name]
+    const im = art ? rotImage(art.sheet) : null
+    if (art && im) {
+      const [fx, fy, fw, fh, ax, ay] = art.views[headingView(view, ap.dx, ap.dy, ap.flip)]
+      const x = Math.round(sc.x - ax)
+      const y = Math.round(sc.y - ay)
+      actors.push({ at: foot, key: turned(p, foot.x, foot.y).y, box: { x, y, w: fw, h: fh }, mine: false, draw: () => ctx.drawImage(im, fx, fy, fw, fh, x, y - hop, fw, fh) })
+      continue
+    }
     const x = Math.round(sc.x - sp.w / 2)
     const y = Math.round(sc.y) - sp.h
     actors.push({ at: foot, key: turned(p, foot.x, foot.y).y, box: { x, y, w: sp.w, h: sp.h }, mine: false, draw: () => {
@@ -1901,7 +1928,7 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
       if (!overlaps(u.box, a.box)) continue
       const inside = a.at.x >= u.rect.x && a.at.x <= u.rect.x + u.rect.w && a.at.y >= u.rect.y && a.at.y <= u.rect.y + u.rect.h
       if (u.cover && inside) continue
-      if (inFront(p, a.at, u.rect)) idx = i
+      if (inFront(p, a.at, u.foot && !u.cover ? u.foot : u.rect)) idx = i
     }
     ;(idx < 0 ? first : after[idx]).push(a)
   }
@@ -2498,8 +2525,8 @@ function drawHeld(ctx: CanvasRenderingContext2D, species: string, cx: number, to
 }
 
 /** 친구 캐릭터: 낚시 중이면 던진 자세, 아니면 내 캐릭터와 같은 대기·걷기 규칙. 찌·줄은 그리지 않는다 */
-function drawPeer(ctx: CanvasRenderingContext2D, o: ScenePeer, px: number, py: number): void {
-  const pose = poseFor(o.act === 'fish' ? 'waiting' : 'idle', o, o.swingMs)
+function drawPeer(ctx: CanvasRenderingContext2D, o: ScenePeer, px: number, py: number, pd?: PoseDir): void {
+  const pose = poseFor(o.act === 'fish' ? 'waiting' : 'idle', o, o.swingMs, pd)
   rect(ctx, px + 3, py + PLAYER_H - 2, 10, 3, C.groundShadow)
   const flip = pose.flipX ? { flipX: true } : undefined
   const dressed = playerSprites(o.outfit, o.held)[pose.name]

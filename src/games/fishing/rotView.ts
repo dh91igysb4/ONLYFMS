@@ -2,6 +2,7 @@
 // 투영은 scripts/rotate-art/voxlib.py와 같다: 땅 좌표를 카메라 각도만큼 돌린 (x', y')에서
 // 화면 x = x', 화면 y = y' × ROT_K − 높이 × √(1 − ROT_K²)(8방향 그림에 이미 들어 있다). 각도가 커지면 땅이 화면에서 시계 방향으로 돈다.
 import type { Facing } from './map.ts'
+import { ROT_FOOT } from './rotArt.ts'
 
 /** 땅 세로 눌림(사용자 결정 2026-12-14, 그림 묶음과 같은 값) */
 export const ROT_K = 0.62
@@ -71,12 +72,45 @@ export function screenFacing(f: Facing, deg: number): Facing {
   return x > 0 ? 'right' : 'left'
 }
 
+const FACING_STEP: Readonly<Record<Facing, number>> = { right: 0, down: 2, left: 4, up: 6 }
+
+/**
+ * 사람이 화면에서 보이는 쪽 0..7(0 = 오른쪽, 2 = 아래, 4 = 왼쪽, 6 = 위, 시계 방향 45°씩).
+ * heading(땅 기준 8방향, 걸은 쪽)이 바라보는 쪽과 45° 안이면 그것을, 아니면(그 뒤 자동으로 돌아섰으면) 바라보는 쪽을 쓴다
+ */
+export function screenDir8(f: Facing, heading: number | undefined, deg: number): number {
+  const fs = FACING_STEP[f]
+  const d = heading === undefined ? 4 : (((heading - fs) % 8) + 8) % 8
+  const world = d <= 1 || d >= 7 ? heading! : fs
+  return (((world + viewOf(deg)) % 8) + 8) % 8
+}
+
 /** 각도에 가장 가까운 그림 방향 0..7 */
 export function viewOf(deg: number): number {
   return ((Math.round(deg / 45) % 8) + 8) % 8
 }
 
 export type GroundRect = { x: number; y: number; w: number; h: number }
+
+/**
+ * 땅에서 (dx, dy) 쪽을 보는 것(가축처럼 +x를 보는 모델)을 카메라 방향 view에서 볼 때 쓸 그림 번호.
+ * 모델을 φ만큼 돌려 세운 것을 각도 θ로 보면 돌리지 않은 모델을 θ + φ로 본 것과 같다. 방향이 없으면 flip이면 −x, 아니면 +x
+ */
+export function headingView(view: number, dx: number, dy: number, flip = false): number {
+  const step = dx === 0 && dy === 0 ? (flip ? 4 : 0) : Math.round(Math.atan2(dy, dx) / (Math.PI / 4))
+  return (((view + step) % 8) + 8) % 8
+}
+
+/**
+ * 8방향 그림 name을 자리 사각형 r 가운데에 세웠을 때 모델 발밑(월드 px). 그림이 없으면 null.
+ * turned: 90° 돌려 놓은 꾸미기('-r', 그림은 두 방향 옮긴 것 = 땅에서 (x, y) → (−y, x))
+ */
+export function rotFootRect(name: string, r: GroundRect, turned = false): GroundRect | null {
+  const f = ROT_FOOT[name]
+  if (!f) return null
+  const [a0, b0, a1, b1] = turned ? [-f[3], f[0], -f[1], f[2]] : f
+  return { x: r.x + r.w / 2 + a0, y: r.y + r.h / 2 + b0, w: a1 - a0, h: b1 - b0 }
+}
 
 /**
  * 서 있는 사람(땅 점 a)이 자리 사각형 r(월드 px)의 그림보다 앞에 그려지는가.

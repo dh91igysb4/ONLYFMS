@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ROT_K, groundMatrix, inFront, makeProj, project, rotateInput, screenFacing, unproject, viewOf } from './rotView.ts'
+import { ROT_K, groundMatrix, inFront, makeProj, project, rotateInput, screenDir8, screenFacing, unproject, viewOf } from './rotView.ts'
 import { ROT_ART } from './rotArt.ts'
 
 const near = (a: number, b: number) => expect(a).toBeCloseTo(b, 6)
@@ -95,5 +95,28 @@ describe('그림 묶음', () => {
       expect(a.views.length, name).toBe(8)
       for (const f of a.views) expect(f[2] > 0 && f[3] > 0, name).toBe(true)
     }
+  })
+})
+
+describe('headingView', () => {
+  it('걷는 방향과 카메라 방향을 더한다', async () => {
+    const { headingView } = await import('./rotView.ts')
+    expect(headingView(0, 1, 0)).toBe(0)
+    expect(headingView(0, 0, 1)).toBe(2) // 아래(카메라 쪽)로 걷기
+    expect(headingView(0, -1, 0)).toBe(4)
+    expect(headingView(3, 0, -1)).toBe(1)
+    expect(headingView(7, 1, 1)).toBe(0)
+    expect(headingView(2, 0, 0, true)).toBe(6)
+    expect(headingView(2, 0, 0)).toBe(2)
+  })
+})
+
+describe('사람 8방향(screenDir8)', () => {
+  it('걸은 쪽이 바라보는 쪽과 45° 안이면 대각, 아니면 바라보는 쪽', () => {
+    expect(screenDir8('down', undefined, 0)).toBe(2)
+    expect(screenDir8('right', 1, 0)).toBe(1) // 오른쪽 아래로 걸음 → 앞대각
+    expect(screenDir8('up', 1, 0)).toBe(6) // 걸은 뒤 위로 돌아섬 → 위
+    expect(screenDir8('down', 2, 45)).toBe(3) // 카메라를 45° 돌리면 아래가 왼쪽 아래로
+    expect(screenDir8('left', 5, 90)).toBe(7)
   })
 })

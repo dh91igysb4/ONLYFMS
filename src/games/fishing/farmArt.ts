@@ -538,7 +538,8 @@ function spot(id: number, k: number, box: PixelBox): { x: number; y: number } {
  * 가축이 지금(tMs) 있는 자리: 걸음마다 STEP_MS 중 앞 WALK_MS 동안 지난 목적지에서 새 목적지로 걷고 나머지는 서 있다.
  * 결과는 그림 왼쪽 위(정수 월드 픽셀), 왼쪽으로 가면 flip, 걷는 중이면 moving.
  */
-export function animalPos(id: number, box: PixelBox, tMs: number): { x: number; y: number; flip: boolean; moving: boolean } {
+/** dx·dy: 이번 걸음의 방향(멈춰 있으면 0, 돌려 보는 시점이 8방향 그림을 고른다) */
+export function animalPos(id: number, box: PixelBox, tMs: number): { x: number; y: number; flip: boolean; moving: boolean; dx: number; dy: number } {
   const t = tMs + mix(id, 7) % STEP_MS
   const k = Math.floor(t / STEP_MS)
   const into = t - k * STEP_MS
@@ -550,5 +551,7 @@ export function animalPos(id: number, box: PixelBox, tMs: number): { x: number; 
     y: Math.round(a.y + (b.y - a.y) * u),
     flip: b.x < a.x,
     moving: u < 1 && (a.x !== b.x || a.y !== b.y),
+    dx: b.x - a.x,
+    dy: b.y - a.y,
   }
 }
