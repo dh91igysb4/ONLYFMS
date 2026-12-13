@@ -922,7 +922,98 @@ def library():
     return m
 
 
+# 교문: 항공 사진(ref-aerial 아래쪽). 길 위를 가로지르는 물결 모양 파란 지붕 띠와 받침 기둥, 옆에 파란 둥근 지붕 수위실. 글자·로고 없음
+def gate():
+    m = Model(96, 40, 50, PAL)
+    for x in range(6, 90):
+        yc = 14 + 6 * math.sin((x - 6) / 84.0 * 2 * math.pi)
+        zc = 30 + int(3 * math.sin((x - 6) / 84.0 * 2 * math.pi + 1.2))
+        for y in range(int(yc - 4), int(yc + 5)):
+            m.put(x, y, zc, 'C' if abs(y - yc) < 3 else 'B'); m.put(x, y, zc - 1, 'B')
+    for (x, y) in ((10, 16), (84, 12)):
+        m.box(x, x + 3, y, y + 3, 0, 32, 'H')
+    m.box(66, 82, 24, 38, 0, 14, 'H'); m.paint(69, 79, 37, 38, 5, 12, 'n')    # 수위실
+    for x in range(64, 84):
+        h = int(7 * math.sqrt(max(1 - ((x + 0.5 - 74) / 10.0) ** 2, 0)))
+        if h:
+            m.box(x, x + 1, 23, 39, 14, 14 + h, 'C' if x % 4 else 'B')
+    return m
+
+
+# 정자: 버스 주차장 옆(나무위키 5.9 사진). 붉은 갈색 육각 지붕, 나무 기둥
+def pavilion():
+    m = Model(40, 40, 40, PAL)
+    for k in range(6):
+        a = math.radians(k * 60 + 30)
+        x, y = int(20 + 13 * math.cos(a)), int(20 + 13 * math.sin(a))
+        m.box(x, x + 2, y, y + 2, 0, 18, 'O')
+    for x in range(40):
+        for y in range(40):
+            dx, dy = x + 0.5 - 20, y + 0.5 - 20
+            r = max(abs(dx) * 0.866 + abs(dy) * 0.5, abs(dy))    # 육각형 거리
+            if r < 18:
+                h = int((18 - r) * 0.55)
+                m.box(x, x + 1, y, y + 1, 18, 19 + h, 'Y' if int(r) % 4 == 0 else 'A')
+            if r < 13:
+                m.box(x, x + 1, y, y + 1, 0, 2, 'o')
+    return m
+
+
+# 해태 돌상: 진입로 양쪽(드론 영상 60~94초). 돌 받침 위에 앉은 돌짐승
+def lion():
+    m = Model(14, 14, 22, PAL)
+    m.box(2, 12, 2, 12, 0, 7, 'M'); m.paint(2, 12, 2, 12, 6, 7, 'm')
+    m.box(4, 10, 3, 11, 7, 13, 'W'); m.box(4, 10, 7, 12, 12, 18, 'W'); m.box(5, 9, 8, 12, 18, 19, 'w')
+    m.paint(5, 6, 11, 12, 15, 16, 'F'); m.paint(8, 9, 11, 12, 15, 16, 'F')
+    return m
+
+
+# 정원 달문: 둥근 구멍 뚫린 벽돌 담(드론 영상 78~94초)과 초록 둥근 지붕 통로
+def moongate():
+    m = Model(80, 20, 34, PAL)
+    for x in range(48, 78):
+        for z in range(0, 26 if 50 <= x < 76 else 22):
+            if math.hypot(x + 0.5 - 63, z + 0.5 - 11) < 9:
+                continue
+            m.box(x, x + 1, 8, 11, z, z + 1, 'Q' if z % 3 == 0 else 'R')
+    for x in range(2, 46):
+        for y in range(4, 16):
+            h = int(7 * math.sqrt(max(1 - ((y + 0.5 - 10) / 6.0) ** 2, 0)))
+            if h and (x % 6 == 0 or y in (4, 15)):
+                m.box(x, x + 1, y, y + 1, 0, 12, 'M')
+            if h:
+                m.put(x, y, 12 + h, 'T' if x % 6 else 't')
+    return m
+
+
+# 융합과학교육원(학교 밖 건물, 항공 사진): 왼쪽 흰 4층 동(초록 지붕·흰 돔) + 오른쪽 5층 동(파란 지붕) + 사이 회색 원통 계단실, 끝에 파란 세로 띠
+def edu():
+    m = Model(336 + 8, 144 + 8, 170, PAL); o = 4
+    _walls(m, o, o + 200, o + 40, o + 144, G + 3 * F, 'H', 's', step=13, ww=8)
+    _flat(m, o, o + 200, o + 40, o + 144, G + 3 * F)
+    _walls(m, o + 214, o + 336, o, o + 144, G + 4 * F, 'l', 'm', step=13, ww=8)
+    _flat(m, o + 214, o + 336, o, o + 144, G + 4 * F, c='C', c2='B')
+    m.paint(o, o + 6, o + 143, o + 144, 3, G + 3 * F, 'B'); m.paint(o + 194, o + 200, o + 143, o + 144, 3, G + 3 * F, 'B')
+    for x in range(o + 196, o + 220):
+        for y in range(o + 118, o + 144):
+            dx, dy = x + 0.5 - (o + 208), y + 0.5 - (o + 131)
+            if dx * dx + dy * dy <= 144:
+                r = math.hypot(dx, dy)
+                m.box(x, x + 1, y, y + 1, 0, G + 4 * F + 8, 'm' if int(math.atan2(dy, dx) * 12) % 5 else 'M', n=np.array([dx / max(r, 1), dy / max(r, 1), 0]))
+    for x in range(o + 86, o + 114):
+        for y in range(o + 78, o + 106):
+            dx, dy = x + 0.5 - (o + 100), y + 0.5 - (o + 92)
+            r2 = dx * dx + dy * dy
+            if r2 <= 169:
+                m.box(x, x + 1, y, y + 1, G + 3 * F + 1, G + 3 * F + 5, 'H')
+                for z in range(G + 3 * F + 5, G + 3 * F + 6 + int(math.sqrt(169 - r2) * 0.8)):
+                    nn = np.array([dx, dy, (z - G - 3 * F - 4.5) / 0.8]); m.put(x, y, z, 'H' if dx + dy < 4 else 'l', n=nn / np.linalg.norm(nn))
+    return m
+
+
 ALL = {'campus-main': (main_hall, None, None, (28, 8)), 'campus-dorm2': (dorm2, None, None, (15.5, 5)), 'campus-research': (research, None, None, (12, 18)),
        'campus-study': (study, None, None, (4.7, 14.5)), 'campus-dining': (dining, None, None, (7, 9)), 'campus-council': (council, None, None, (4.8, 2.8)),
        'campus-dorm1': (dorm1, None, None, (3.1, 9.2)), 'campus-areum': (areum, None, None, (7.3, 7.2)), 'campus-changjo': (changjo, None, None, (7.5, 12)),
-       'campus-greenclub': (greenclub, None, None, (5.2, 9.5)), 'campus-library': (library, None, None, (5.5, 8.2))}
+       'campus-greenclub': (greenclub, None, None, (5.2, 9.5)), 'campus-library': (library, None, None, (5.5, 8.2)),
+       'campus-gate': (gate, None, None, (6, 2.5)), 'campus-pavilion': (pavilion, None, None, (2.5, 2.5)), 'campus-lion': (lion, None, None, (1, 1)),
+       'campus-moongate': (moongate, None, None, (5, 1.25)), 'campus-edu': (edu, None, None, (21, 9))}
