@@ -9,6 +9,9 @@ PAL = {
     't': '#b48a58', 'T': '#8a6640', 'g': '#5fae4e', 'G': '#3f8a3a', 'q': '#8fd06a', 'c': '#6b4a2a',
     # 돛대·난간 나무
     'w': '#8a6038', 'W': '#6a4628', 'l': '#b48a58', 'L': '#d1ab74', 'r': '#c9b48a',
+    # 난파선: 바래고 젖은 나무·물때·따개비·찢어진 돛천·밧줄·녹슨 쇠
+    'a': '#7b6a58', 'A': '#5e5040', 'b': '#4a3d31', 'm': '#5d6b3a', 'M': '#46542c', 'z': '#d8d3c4',
+    's': '#d9cfb4', 'S': '#b8ad92', 'o': '#a88d5e', 'O': '#7d6640', 'i': '#5a4a3a', 'u': '#8a5236', 'U': '#5b3424',
 }
 
 
@@ -55,35 +58,127 @@ def palm():
 
 
 def mast():
-    """부러진 돛대: 굵은 기둥(키 약 40)이 들쭉날쭉 끊겼고 활대 조각이 걸려 있다"""
-    m = Model(28, 28, 46, PAL)
-    cx, cy = 14, 14
+    """부러진 돛대(실제 난파선처럼): 바래고 물때 낀 굵은 기둥이 쪼개져 끊겼고, 아래에 따개비·이끼, 찢어진 돛천이 활대에 걸려 늘어지고
+    밧줄(삭구)이 갑판으로 처진다. 땅에 닿는 건 기둥과 받침뿐이라 걷기 막음은 기둥만"""
+    m = Model(34, 34, 50, PAL)
+    cx, cy = 17, 17
     rng = np.random.default_rng(5)
     for x in range(cx - 4, cx + 4):
         for y in range(cy - 4, cy + 4):
             d = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2
-            if d <= 2.8 ** 2:
-                top = 34 + int(rng.integers(0, 8)) if d > 1.2 else 40
-                for z in range(top):
-                    c = 'w' if (x + y) % 3 else 'W'
-                    if z in (10, 11, 26, 27):
-                        c = 'k'
-                    m.box(x, x + 1, y, y + 1, z, z + 1, c)
-                m.box(x, x + 1, y, y + 1, top, top + 1, 'L')
-                n = np.array([x + 0.5 - cx, y + 0.5 - cy, 0.0]); n /= np.linalg.norm(n) + 1e-9
-                m.rnorm[x, y, :] = n
-    # 받침 띠
-    m.box(cx - 4, cx + 4, cy - 4, cy + 4, 0, 2, 'W')
-    # 기둥에 기대 놓인 부러진 활대 조각(땅에 닿지 않아 걷기 막음은 기둥만)
-    for t in np.linspace(0, 1, 50):
-        x = cx + 2 + 8 * t
-        y = cy + 1 + 5 * t
-        z = 24 - 16 * t
-        m.box(int(x), int(x) + 2, int(y), int(y) + 2, int(z), int(z) + 2, 'l')
+            if d > 2.8 ** 2:
+                continue
+            # 쪼개진 끝: 한쪽이 높게 남은 들쭉날쭉한 끝
+            top = 30 + int(rng.integers(0, 6)) + (8 if x >= cx else 0) + (4 if y < cy and x >= cx else 0)
+            for z in range(top):
+                c = 'a' if (x + y + z // 7) % 3 else 'A'
+                if z in (12, 13, 28, 29):
+                    c = 'i'                                   # 쇠테
+                if z < 6:
+                    c = 'm' if (x * 3 + y + z) % 4 else ('z' if z % 2 else 'M')   # 이끼·따개비
+                m.box(x, x + 1, y, y + 1, z, z + 1, c)
+            m.box(x, x + 1, y, y + 1, top, top + 1, 'o')       # 쪼개진 속살
+            n = np.array([x + 0.5 - cx, y + 0.5 - cy, 0.0]); n /= np.linalg.norm(n) + 1e-9
+            m.rnorm[x, y, :] = n
+    m.box(cx - 5, cx + 5, cy - 5, cy + 5, 0, 2, 'b')
+    for (dx, dy) in ((-5, -2), (4, 3), (-2, 4)):
+        m.box(cx + dx, cx + dx + 1, cy + dy, cy + dy + 1, 2, 3, 'z')
+    # 비스듬히 걸린 활대 + 찢어진 돛천(아래로 늘어지고 끝이 들쭉날쭉)
+    for t in np.linspace(0, 1, 70):
+        x = cx - 12 + 24 * t
+        y = cy + 3
+        z = 27 - 4 * t
+        m.box(int(x), int(x) + 2, int(y), int(y) + 2, int(z), int(z) + 2, 'W')
+    for x in range(cx - 11, cx + 9):
+        drop = 10 + int(abs(math.sin(x * 1.7)) * 7) + (x % 3)
+        zt = int(27 - 4 * (x - cx + 12) / 24)
+        for z in range(max(3, zt - drop), zt):
+            if (x * 5 + z) % 11 == 0:
+                continue                                         # 찢어진 구멍
+            y = cy + 5 + int(math.sin(z * 0.5 + x * 0.3) * 1.2)
+            m.box(x, x + 1, y, y + 1, z, z + 1, 's' if (z + x // 3) % 4 else 'S')
+    # 처진 밧줄 두 가닥(기둥 위에서 갑판 쪽으로)
+    for (ex, ey) in ((cx - 15, cy - 12), (cx + 14, cy - 14)):
+        for t in np.linspace(0, 1, 60):
+            x = cx + (ex - cx) * t
+            y = cy + (ey - cy) * t
+            z = 34 * (1 - t) + 1 - 6 * math.sin(math.pi * t)
+            if z < 1:
+                z = 1
+            m.box(int(x), int(x) + 1, int(y), int(y) + 1, int(z), int(z) + 1, 'O')
+    return m
+
+
+def barrel(lying=False):
+    """나무통(키 11 ≈ 60 cm): 바랜 널 + 녹슨 쇠테 둘, 누운 것은 한쪽 테가 빠졌다"""
+    m = Model(16, 16, 14, PAL)
+    for x in range(16):
+        for y in range(16):
+            for z in range(14):
+                if lying:
+                    r = math.hypot(y + 0.5 - 8, z + 0.5 - 6.5)
+                    ok = 2 <= x < 14 and r <= 5.2 + 0.6 * math.sin(math.pi * (x - 2) / 12)
+                    along, ring = x, x in (4, 11)
+                else:
+                    r = math.hypot(x + 0.5 - 8, y + 0.5 - 8)
+                    ok = z < 12 and r <= 4.6 + 0.6 * math.sin(math.pi * z / 12)
+                    along, ring = z, z in (2, 9)
+                if not ok:
+                    continue
+                c = ('u' if (x + y) % 3 else 'U') if ring and not (lying and x == 11) else ('a' if (x + y + z) % 4 else 'A')
+                if not lying and z == 11:
+                    c = 'o'
+                m.box(x, x + 1, y, y + 1, z, z + 1, c)
+    return m
+
+
+def crate():
+    """부서진 나무 상자: 한쪽 위 모서리가 깨져 널이 빠졌고 밧줄이 감겼다"""
+    m = Model(16, 16, 13, PAL)
+    m.box(2, 14, 2, 14, 0, 11, 'a')
+    for z in (0, 5, 10):
+        m.paint(2, 14, 2, 14, z, z + 1, 'A')
+    for x in (2, 13):
+        m.paint(x, x + 1, 2, 14, 0, 11, 'b')
+    m.carve(9, 14, 2, 8, 6, 11)
+    m.box(9, 13, 3, 7, 5, 6, 'b')
+    m.box(7, 8, 2, 14, 0, 11, 'O')
+    m.box(4, 7, 13, 15, 0, 2, 'a')                       # 떨어진 널 조각
+    return m
+
+
+def rope():
+    m = Model(14, 14, 5, PAL)
+    for r, z in ((5.5, 0), (4.5, 1), (3.5, 2), (2.6, 3)):
+        for x in range(14):
+            for y in range(14):
+                d = math.hypot(x + 0.5 - 7, y + 0.5 - 7)
+                if r - 1.1 <= d <= r:
+                    m.box(x, x + 1, y, y + 1, z, z + 1, 'o' if (x + y) % 3 else 'O')
+    return m
+
+
+def planks():
+    """갑판에 흩어진 부러진 널 조각과 돛천 자락"""
+    m = Model(22, 18, 4, PAL)
+    for (x0, y0, ln, dx, dy) in ((1, 3, 14, 1, 0.25), (6, 11, 12, 1, -0.3), (3, 7, 9, 1, 0.1)):
+        for t in range(ln):
+            x = int(x0 + t * dx)
+            y = int(y0 + t * dy)
+            m.box(x, x + 1, y, y + 3, 0 if t % 7 else 1, 1 if t % 7 else 2, 'a' if t % 4 else 'A')
+    for x in range(12, 21):
+        for y in range(2, 9):
+            if (x * 3 + y) % 7:
+                m.box(x, x + 1, y, y + 1, 0, 1 + ((x + y) % 2), 's' if (x + y) % 3 else 'S')
     return m
 
 
 ALL = {
     'palm': (palm, None, None, (3, 2)),
     'mast': (mast, None, None, (3, 2)),
+    'wreck-barrel': ((lambda: barrel(False)), None, None, (3, 2)),
+    'wreck-barrel2': ((lambda: barrel(True)), None, None, (3, 2)),
+    'wreck-crate': (crate, None, None, (3, 2)),
+    'wreck-rope': (rope, None, None, (3, 2)),
+    'wreck-planks': (planks, None, None, (3, 2)),
 }

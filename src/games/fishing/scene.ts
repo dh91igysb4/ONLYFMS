@@ -1860,7 +1860,7 @@ function fenceMask(map: MapDef, tx: number, ty: number): number {
 // 옆판 칸에 걸친 윤곽에는 갑판 위로 RAIL_H 난간을 세운다(사람과 앞뒤를 맞추는 짧은 조각들). 옆판이 빠진 틈은 난간이 없다
 const SKIRT_H = 18
 const RAIL_H = 10
-const SHIP_C = { wood: '#5a3b24', plank: '#6a4628', seam: '#3f2918', lip: '#b48a58', foam: 'rgba(232,244,248,0.75)', algae: '#3c4a2e', rail: '#7a5233', railD: '#64432a', cap: '#d1ab74', post: '#4a3020' }
+const SHIP_C = { wood: '#4f4033', plank: '#5e4d3d', seam: '#2f251c', lip: '#8a7660', foam: 'rgba(232,244,248,0.75)', algae: '#3c4a2e', rail: '#6f5f4d', railD: '#56483a', cap: '#9a8a74', post: '#3f3226' }
 const isShipTile = (k: TileKind | null): boolean => k === 'deck' || k === 'hull' || k === 'mast'
 type ShipEdge = { a: Vec; b: Vec; n: Vec; rail: boolean }
 type Ship = { outline: Vec[]; holes: Set<string>; edges: ShipEdge[] }
@@ -2002,6 +2002,11 @@ export function shipOf(map: MapDef): Ship | null {
   return ship
 }
 
+/** 난파선 잔해 자리(옆판 칸 n, maps/wreck.ts) */
+const WRECK_DEBRIS: readonly (readonly [string, number, number])[] = [
+  ['wreck-barrel', 20, 9], ['wreck-barrel2', 29, 12], ['wreck-crate', 19, 14], ['wreck-rope', 29, 14],
+  ['wreck-barrel', 20, 19], ['wreck-planks', 28, 21], ['wreck-crate', 28, 23], ['wreck-barrel2', 20, 22],
+]
 /** 땅 장: 배 칸 자리를 바다로 깐 뒤 윤곽 안을 갑판 판자로 덮는다(구멍 칸은 바다) */
 function drawShipDeck(ctx: CanvasRenderingContext2D, map: MapDef, k: number): void {
   const ship = shipOf(map)
@@ -2024,33 +2029,106 @@ function drawShipDeck(ctx: CanvasRenderingContext2D, map: MapDef, k: number): vo
   ctx.clip()
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
   for (const q of ship.outline) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y) }
-  // 갑판 판자는 배 길이(세로) 방향: 폭 4px 널, 널마다 다른 자리에서 끊긴 이음, 색은 세 가지
-  const DECK = ['#8a5f3b', '#7f5636', '#946842']
+  // 갑판 판자는 배 길이(세로) 방향: 폭 4px 널, 널마다 다른 자리에서 끊긴 이음. 실제 난파선처럼 바래고(회갈색) 젖은 얼룩이 지고,
+  // 군데군데 널이 빠져 어두운 배 속과 늑골(가로 보)이 드러난다
+  const DECK = ['#7b6a58', '#6f5f4d', '#85735f', '#6a5846']
   for (let x = Math.floor(x0 / 4) * 4; x <= x1; x += 4) {
     const col = Math.floor(x / 4)
     let y = Math.floor(y0) - (hash(col, 7) % 48)
     let i = 0
     while (y < y1) {
-      const len = 40 + (hash(col, i) % 40)
-      ctx.fillStyle = DECK[hash(col, i + 31) % 3]
-      ctx.fillRect(x, y, 4, len)
-      ctx.fillStyle = '#6a4628'
-      ctx.fillRect(x, y + len - 1, 4, 1)
-      if (hash(col, i + 77) % 3 === 0) {
-        ctx.fillStyle = '#5a3b24'
-        ctx.fillRect(x + 1, y + 3, 1, 1)
-        ctx.fillRect(x + 1, y + len - 5, 1, 1)
+      const gap = hash(col, i + 113) % 23 === 0
+      const len = gap ? 10 + (hash(col, i) % 12) : 28 + (hash(col, i) % 40)
+      if (gap) {
+        // 빠진 널: 배 속 어둠 + 늑골
+        ctx.fillStyle = '#21170f'
+        ctx.fillRect(x, y, 4, len)
+        ctx.fillStyle = '#4a3828'
+        for (let ry = y + 3; ry < y + len - 2; ry += 9) ctx.fillRect(x, ry, 4, 2)
+      } else {
+        ctx.fillStyle = DECK[hash(col, i + 31) % DECK.length]
+        ctx.fillRect(x, y, 4, len)
+        ctx.fillStyle = '#5a4a3a'
+        ctx.fillRect(x, y + len - 1, 4, 1)
+        // 나뭇결·못 자국
+        ctx.fillStyle = 'rgba(40,30,20,0.18)'
+        ctx.fillRect(x + 1 + (hash(col, i + 5) % 2), y + 4, 1, len - 10)
+        if (hash(col, i + 77) % 3 === 0) {
+          ctx.fillStyle = '#4a3a2c'
+          ctx.fillRect(x + 1, y + 2, 1, 1)
+          ctx.fillRect(x + 1, y + len - 4, 1, 1)
+        }
       }
       y += len
       i++
     }
-    ctx.fillStyle = '#5a3b24'
+    ctx.fillStyle = '#3f3226'
     ctx.fillRect(x + 3, Math.floor(y0), 1, Math.ceil(y1 - y0))
   }
+  // 젖은 얼룩·소금 자국(칸마다 정해진 자리)
+  for (let ty = Math.floor(y0 / TILE); ty <= Math.floor(y1 / TILE); ty++) {
+    for (let tx = Math.floor(x0 / TILE); tx <= Math.floor(x1 / TILE); tx++) {
+      const h = hash(tx * 13 + 3, ty * 7 + 1)
+      if (h % 4 === 0) {
+        ctx.fillStyle = 'rgba(30,24,18,0.22)'
+        ctx.beginPath()
+        ctx.ellipse(tx * TILE + (h % 16), ty * TILE + ((h >> 4) % 16), 5 + (h % 5), 3 + (h % 3), 0, 0, Math.PI * 2)
+        ctx.fill()
+      } else if (h % 7 === 1) {
+        ctx.fillStyle = 'rgba(235,232,220,0.35)'
+        ctx.fillRect(tx * TILE + (h % 12), ty * TILE + ((h >> 3) % 12), 3, 1)
+        ctx.fillRect(tx * TILE + (h % 12) + 1, ty * TILE + ((h >> 3) % 12) + 1, 2, 1)
+      }
+    }
+  }
+  // 뱃전 안쪽 가장자리의 이끼·물때
+  ctx.beginPath()
+  ship.outline.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)))
+  ctx.closePath()
+  ctx.lineWidth = 9
+  ctx.strokeStyle = 'rgba(80,96,48,0.35)'
+  ctx.stroke()
+  ctx.lineWidth = 4
+  ctx.strokeStyle = 'rgba(64,80,40,0.5)'
+  ctx.stroke()
   // 구멍 칸은 바다로 되돌린다
   for (const key of ship.holes) {
     const [tx, ty] = key.split(',').map(Number)
     drawSprite(ctx, sea(tx, ty), tx * TILE, ty * TILE, 1)
+  }
+  // 구멍 둘레: 부러진 널 끝(가시처럼 튀어나온 조각)과 구멍을 가로지르는 늑골
+  for (const key of ship.holes) {
+    const [tx, ty] = key.split(',').map(Number)
+    const X = tx * TILE
+    const Y = ty * TILE
+    ctx.fillStyle = '#3f3024'
+    ctx.fillRect(X - 1, Y + 4, TILE + 2, 2)
+    ctx.fillRect(X - 1, Y + 12, TILE + 2, 2)
+    ctx.fillStyle = '#5a4634'
+    ctx.fillRect(X - 1, Y + 4, TILE + 2, 1)
+    ctx.fillRect(X - 1, Y + 12, TILE + 2, 1)
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+      if (ship.holes.has(`${tx + dx},${ty + dy}`)) continue
+      ctx.fillStyle = DECK[(tx + ty) % DECK.length]
+      for (let j = 0; j < 4; j++) {
+        const dep = 2 + (hash(tx * 4 + j, ty * 3 + dx + dy * 2) % 5)
+        if (dy !== 0) ctx.fillRect(X + j * 4, dy < 0 ? Y : Y + TILE - dep, 3, dep)
+        else ctx.fillRect(dx < 0 ? X : X + TILE - dep, Y + j * 4, dep, 3)
+      }
+    }
+  }
+  // 고물(심해 쪽 끝)은 물에 잠겨 갑판 위로 바닷물이 차 있다(뒤로 갈수록 깊게)
+  const sink = 26.5 * TILE
+  if (y1 > sink) {
+    for (let y = Math.floor(sink); y < y1; y++) {
+      const t = Math.min(1, (y - sink) / (3.5 * TILE))
+      ctx.fillStyle = `rgba(36,96,138,${(0.18 + 0.5 * t).toFixed(3)})`
+      ctx.fillRect(Math.floor(x0), y, Math.ceil(x1 - x0) + 1, 1)
+    }
+    ctx.fillStyle = 'rgba(220,240,248,0.55)'
+    for (let y = Math.floor(sink) + 4; y < y1; y += 7) {
+      for (let x = Math.floor(x0) + (hash(y, 3) % 10); x < x1; x += 14 + (hash(x, y) % 8)) ctx.fillRect(x, y, 5, 1)
+    }
   }
   ctx.restore()
 }
@@ -2059,23 +2137,41 @@ function drawShipDeck(ctx: CanvasRenderingContext2D, map: MapDef, k: number): vo
 function drawShipSkirts(ctx: CanvasRenderingContext2D, map: MapDef, p: Proj): void {
   const ship = shipOf(map)
   if (!ship) return
-  const vis: { a: Vec; b: Vec; key: number }[] = []
-  for (const e of ship.edges) {
+  const vis: { a: Vec; b: Vec; key: number; i: number }[] = []
+  for (const [i, e] of ship.edges.entries()) {
     const mx = (e.a.x + e.b.x) / 2
     const my = (e.a.y + e.b.y) / 2
     const m = turned(p, mx, my)
     if (turned(p, mx + e.n.x, my + e.n.y).y <= m.y + 0.05) continue
-    vis.push({ a: project(p, e.a.x, e.a.y), b: project(p, e.b.x, e.b.y), key: m.y })
+    vis.push({ a: project(p, e.a.x, e.a.y), b: project(p, e.b.x, e.b.y), key: m.y, i })
   }
   vis.sort((u, v) => u.key - v.key)
-  for (const { a, b } of vis) {
-    // 선체 옆판: 판자 줄(이음 어둡게) + 물에 잠기는 아래 띠(물때) + 물거품
+  for (const { a, b, i } of vis) {
+    // 선체 옆판: 바랜 판자 줄 + 군데군데 빠진 널(배 속 어둠·늑골) + 녹물 자국 + 물에 잠기는 아래 띠(초록 물때·따개비) + 물거품
     quadBand(ctx, a, b, 0, SKIRT_H, SHIP_C.wood)
     for (let y = 2; y < SKIRT_H - 4; y += 4) {
       quadBand(ctx, a, b, y, y + 1, SHIP_C.plank)
       quadBand(ctx, a, b, y + 3, y + 4, SHIP_C.seam)
     }
-    quadBand(ctx, a, b, SKIRT_H - 4, SKIRT_H - 1, SHIP_C.algae)
+    const h = hash(i * 7 + 3, 11)
+    if (h % 6 === 0) {
+      // 빠진 널(한두 줄)
+      const y = 3 + (h % 2) * 4
+      quadBand(ctx, a, b, y, y + 4 + (h % 3 === 0 ? 4 : 0), '#1d140d')
+      ctx.fillStyle = '#4a3828'
+      ctx.fillRect(Math.round((a.x + b.x) / 2), Math.round((a.y + b.y) / 2) + y, 2, 4 + (h % 3 === 0 ? 4 : 0))
+    } else if (h % 5 === 1) {
+      ctx.fillStyle = 'rgba(150,80,40,0.45)'
+      ctx.fillRect(Math.round(a.x + (b.x - a.x) * 0.4), Math.round(a.y + (b.y - a.y) * 0.4) + 2, 1, SKIRT_H - 6)
+    }
+    quadBand(ctx, a, b, SKIRT_H - 7, SKIRT_H - 1, SHIP_C.algae)
+    quadBand(ctx, a, b, SKIRT_H - 8, SKIRT_H - 7, 'rgba(93,107,58,0.8)')
+    // 따개비
+    ctx.fillStyle = '#d8d3c4'
+    for (let k = 0; k < 3; k++) {
+      const t = ((hash(i, k + 1) % 100) + 0.5) / 100
+      ctx.fillRect(Math.round(a.x + (b.x - a.x) * t), Math.round(a.y + (b.y - a.y) * t) + SKIRT_H - 4 - (hash(i, k + 9) % 3), 1, 1)
+    }
     quadBand(ctx, a, b, 0, 1.5, SHIP_C.lip)
     quadBand(ctx, a, b, SKIRT_H - 1.5, SKIRT_H, SHIP_C.foam)
   }
@@ -2145,8 +2241,12 @@ function shipRails(map: MapDef, p: Proj): Upright[] {
   const ship = shipOf(map)
   if (!ship) return []
   const out: Upright[] = []
-  for (const e of ship.edges) {
+  for (const [i, e] of ship.edges.entries()) {
     if (!e.rail) continue
+    // 부서진 뱃전: 조각마다 높이가 다르고(들쭉날쭉) 군데군데 통째로 떨어져 나갔다
+    const h = hash(i * 5 + 1, 29)
+    if (h % 5 === 0) continue
+    const top = h % 3 === 0 ? RAIL_H - 2 - (h % 5) : RAIL_H - (h % 2)
     const a = project(p, e.a.x, e.a.y)
     const b = project(p, e.b.x, e.b.y)
     const mx = (e.a.x + e.b.x) / 2
@@ -2156,9 +2256,14 @@ function shipRails(map: MapDef, p: Proj): Upright[] {
     const by = Math.floor(Math.min(a.y, b.y)) - RAIL_H - 1
     out.push({ rect, key: turned(p, mx, my).y, box: { x: bx, y: by, w: Math.ceil(Math.abs(b.x - a.x)) + 3, h: Math.ceil(Math.abs(b.y - a.y)) + RAIL_H + 3 }, draw: (c) => {
       // 막힌 뱃전(판자 벽): 판자 줄 셋 + 위 덮개 + 이음 기둥
-      quadBand(c, a, b, -RAIL_H, 0, SHIP_C.rail)
-      for (let y = -RAIL_H + 3; y < 0; y += 3) quadBand(c, a, b, y, y + 1, SHIP_C.railD)
-      quadBand(c, a, b, -RAIL_H - 1.5, -RAIL_H + 0.5, SHIP_C.cap)
+      quadBand(c, a, b, -top, 0, SHIP_C.rail)
+      for (let y = -top + 3; y < 0; y += 3) quadBand(c, a, b, y, y + 1, SHIP_C.railD)
+      if (top >= RAIL_H - 1) quadBand(c, a, b, -top - 1.5, -top + 0.5, SHIP_C.cap)
+      else {
+        // 부러진 끝: 쪼개진 속살
+        quadBand(c, a, b, -top - 0.5, -top + 0.5, '#a88d5e')
+      }
+      quadBand(c, a, b, -3, 0, 'rgba(80,96,48,0.55)')
       c.fillStyle = SHIP_C.post
       c.fillRect(Math.round(a.x) - 1, a.y - RAIL_H - 1, 2, RAIL_H + 1)
     } })
@@ -2646,7 +2751,8 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
         if (f === undefined || f.kind === 'tree') {
           const r = tileRect(tx, ty)
           push(shaded(uprightOf(p, view, f ? { ...r, x: r.x + f.dx, y: r.y + f.dy } : r, variantOf('tree', TREE_VARIANTS, tx, ty), 'tile-tree', turn)))
-        } else push(shaded(uprightOf(p, view, tileRect(tx, ty), f.kind, 'tile-tree', turn)))
+        }
+        // 나머지 나무 칸은 빈 풀밭(2026-12-14 사용자: 덤불로 채우면 징그럽다)
       }
       else if (kind === 'palm') push(shaded(uprightOf(p, view, tileRect(tx, ty), kind, TALL_SPRITE[kind] ?? null, turn)))
       else if (kind === 'mast') push(uprightOf(p, view, tileRect(tx, ty), kind, TALL_SPRITE[kind] ?? null))
@@ -2713,6 +2819,15 @@ function collectUprights(s: WorldScene, src: Cache, p: Proj, view: number, t: nu
     push(u)
   }
   out.push(...shipRails(map, p))
+  // 난파선 잔해(나무통·부서진 상자·밧줄 더미·널 조각): 옆판 칸(못 걷는 칸)에서 갑판 쪽으로 조금 당겨 세운다
+  if (map.id === 'wreck') {
+    for (const [name, tx, ty] of WRECK_DEBRIS) {
+      const r = tileRect(tx, ty)
+      const cx = (WRECK_HULL.x0 + (ty + 0.5 - WRECK_HULL.y0) * WRECK_HULL.tilt) * TILE
+      const pull = Math.sign(cx - (r.x + r.w / 2)) * 4
+      push(uprightOf(p, view, { ...r, x: r.x + pull }, name, null, hash(tx, ty) % 8))
+    }
+  }
   out.push(...rockBlocks(map, src, p, waterFrame(t), top, hallLevel(map) ? hallWallFace(s) : null))
   if (hallLevel(map)) {
     out.push(...hallGlass(map, p))
