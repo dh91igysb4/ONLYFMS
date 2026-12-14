@@ -1,0 +1,146 @@
+"""학교 캠퍼스 3D(three.js, 게임 campus-3d)용 자료를 만든다. 사용자 결정(2026-12-14): 밸리 맵 대신 three.js 3D 캠퍼스.
+
+python3 scripts/rotate-art/campus3d.py [건물 이름 ...]   → public/campus3d/
+  b-<이름>.bin.gz : 건물 메시(복셀 겉면을 색이 같은 사각형으로 합친 것, 실제 높이 모델 = 1복셀 약 0.219 m)
+  terrain.bin.gz  : 땅 높이(1복셀 격자 → STEP 복셀 간격, Int16 = 복셀 × 4)
+  ground.jpg      : 땅 그림(campus_terrain.ground를 2048 폭으로 줄인 것)
+  scene.json      : 건물 자리·바닥 높이, 나무 자리, 드론 카메라
+좌표: x 동, y 남, z 위(복셀). 원점 = 지형 격자 왼쪽 위(위성 칸 OFF), 운동장 높이 z 0.
+"""
+import gzip
+import json
+import math
+import os
+import struct
+import sys
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(__file__))
+import campus_models as cm      # noqa: E402
+import campus_terrain as ct     # noqa: E402
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+OUT = os.path.join(ROOT, 'public', 'campus3d')
+VOX_M = 3.5 / 16                 # 1복셀(위성 1칸 = 16복셀 = 3.5 m)
+STEP = 2                         # 땅 높이 격자 간격(복셀)
+
+ART = {
+    'main': cm.main_hall, 'dorm2': cm.dorm2, 'research': cm.research, 'study': cm.study, 'dining': cm.dining, 'council': cm.council,
+    'dorm1': cm.dorm1, 'areum': cm.areum, 'changjo': cm.changjo, 'greenclub': cm.greenclub, 'library': cm.library,
+    'gate': cm.gate, 'pavilion': cm.pavilion, 'lion': cm.lion, 'moongate': cm.moongate, 'mstair': cm.main_stair,
+}
+ART_OF = {k: ('lion' if k.startswith('lion') else k) for k in ct.PLACE}
+
+
+def real_model(art):
+    """3배로 키우기 전, 실제 높이로 줄인 모델(1복셀 = VOX_M)"""
+    return cm._real_height(ART[art].__wrapped__())
+
+
+DIRS = [  # (축, 부호, 법선 번호): 0 +x 1 -x 2 +y 3 -y 4 +z 5 -z
+    (0, 1, 0), (0, -1, 1), (1, 1, 2), (1, -1, 3), (2, 1, 4), (2, -1, 5)]
+
+
+def greedy(m):
+    """겉면을 색이 같은 큰 사각형으로 합친다. 돌려주는 것: 사각형 목록 (법선, 축 위치, u0, v0, u1, v1, rgb)"""
+    sol = m.solid
+    key = (m.col[..., 0].astype(np.int32) << 16) | (m.col[..., 1].astype(np.int32) << 8) | m.col[..., 2].astype(np.int32)
+    key = np.where(sol, key + 1, 0)
+    quads = []
+    for axis, sgn, nid in DIRS:
+        k = np.moveaxis(key, axis, 0)                    # (d, u, v)
+        s = k > 0
+        nb = np.zeros_like(s)
+        if sgn > 0:
+            nb[:-1] = s[1:]
+        else:
+            nb[1:] = s[:-1]
+        face = np.where(s & ~nb, k, 0)
+        for d in range(face.shape[0]):
+            sl = face[d]
+            if not sl.any():
+                continue
+            open_ = {}                                    # (v0, v1, key) → u0
+            for u in range(sl.shape[0] + 1):
+                runs = set()
+                if u < sl.shape[0]:
+                    row = sl[u]
+                    nz = np.nonzero(row)[0]
+                    if len(nz):
+                        br = np.nonzero((np.diff(nz) != 1) | (np.diff(row[nz]) != 0))[0]
+                        starts = np.r_[nz[0], nz[br + 1]]
+                        ends = np.r_[nz[br], nz[-1]] + 1
+                        for a, b in zip(starts, ends):
+                            runs.add((int(a), int(b), int(row[a])))
+                for r in list(open_):
+                    if r not in runs:
+                        quads.append((nid, d, open_.pop(r), r[0], u, r[1], r[2] - 1))
+                for r in runs:
+                    if r not in open_:
+                        open_[r] = u
+    return quads
+
+
+def mesh_bytes(m):
+    """메시: [u32 사각형 수] 그리고 사각형마다 Int16 x0,y0,z0,x1,y1,z1(복셀 경계) + u8 법선 + u8 r,g,b (16바이트)"""
+    quads = greedy(m)
+    buf = bytearray(struct.pack('<I', len(quads)))
+    for nid, d, u0, v0, u1, v1, rgb in quads:
+        axis = DIRS[nid][0]
+        p = d + (1 if DIRS[nid][1] > 0 else 0)
+        others = [a for a in range(3) if a != axis]
+        lo, hi = [0, 0, 0], [0, 0, 0]
+        lo[axis] = hi[axis] = p
+        lo[others[0]], hi[others[0]] = u0, u1
+        lo[others[1]], hi[others[1]] = v0, v1
+        buf += struct.pack('<6h4B', *lo, *hi, nid, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255)
+    return bytes(buf), len(quads)
+
+
+def write_gz(name, data):
+    with gzip.open(os.path.join(OUT, name), 'wb', compresslevel=9) as f:
+        f.write(data)
+
+
+def main(only):
+    os.makedirs(OUT, exist_ok=True)
+    Hm = ct.heights()                                     # (PH1, PW1) 1복셀
+    scene = {'voxM': VOX_M, 'size': [ct.PW1, ct.PH1], 'step': STEP, 'buildings': [], 'trees': []}
+    for name, (X0, Y0) in ct.PLACE.items():
+        art = ART_OF[name]
+        m = real_model(art)
+        x0 = (X0 - ct.OFF) * ct.T1
+        y0 = (Y0[1] - ct.OFF) * ct.T1 - m.Y if isinstance(Y0, tuple) else (Y0 - ct.OFF) * ct.T1
+        bx = int(min(max(x0 + m.X / 2, 0), ct.PW1 - 1))
+        by = int(min(max(y0 + m.Y - 6, 0), ct.PH1 - 1))
+        z = float(Hm[by, bx])
+        scene['buildings'].append({'id': name, 'art': art, 'x': round(x0, 2), 'y': round(y0, 2), 'z': round(z, 2), 'size': [m.X, m.Y, m.Z]})
+        if (not only or art in only) and not (art == 'lion' and name != 'lion-w'):
+            data, n = mesh_bytes(m)
+            write_gz(f'b-{art}.bin.gz', data)
+            print(f'{art}: 사각형 {n}, {len(data) // 1024} KB', flush=True)
+        del m
+    for X, Y, kind in ct.trees():
+        x, y = (X - ct.OFF) * ct.T1, (Y - ct.OFF) * ct.T1
+        if 0 <= x < ct.PW1 and 0 <= y < ct.PH1:
+            scene['trees'].append([round(x, 1), round(y, 1), round(float(Hm[int(y), int(x)]), 1), kind])
+    # 드론 카메라(2021-03-15 영상 23초, match/bundle23r.py로 푼 값): opencv rvec·tvec, 좌표 (x, y, -z)
+    p = [-0.686515535, -0.247793336, -0.516768814, -885.445856, 14.5767349, 464.810919, 1238.62816]
+    scene['drone'] = [{'name': '드론 23초', 'rvec': p[0:3], 'tvec': p[3:6], 'f': p[6], 'w': 1920, 'h': 1080}]
+    with open(os.path.join(OUT, 'scene.json'), 'w') as f:
+        json.dump(scene, f, ensure_ascii=False, separators=(',', ':'))
+    if only:
+        return
+    hs = Hm[::STEP, ::STEP]
+    write_gz('terrain.bin.gz', struct.pack('<2I', hs.shape[1], hs.shape[0]) + np.round(hs * 4).astype('<i2').tobytes())
+    g = ct.ground()
+    im = Image.fromarray(np.asarray(g, np.uint8)) if not isinstance(g, Image.Image) else g
+    im = im.convert('RGB').resize((2048, round(2048 * im.height / im.width)), Image.LANCZOS)
+    im.save(os.path.join(OUT, 'ground.jpg'), quality=85)
+    print('땅', hs.shape, im.size)
+
+
+if __name__ == '__main__':
+    main(set(sys.argv[1:]))

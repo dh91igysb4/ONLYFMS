@@ -29,6 +29,8 @@ import { manifest as aimRangeManifest } from './aim-range/manifest.ts'
 import { logic as aimRangeLogic } from './aim-range/logic.ts'
 import { manifest as treeChopManifest } from './tree-chop/manifest.ts'
 import { logic as treeChopLogic } from './tree-chop/logic.ts'
+import { manifest as campus3dManifest } from './campus-3d/manifest.ts'
+import { logic as campus3dLogic } from './campus-3d/logic.ts'
 import { manifest as femTrapManifest } from './fem-trap/manifest.ts'
 import { logic as femTrapLogic } from './fem-trap/logic.ts'
 
@@ -43,6 +45,7 @@ export const games: GameModule[] = [
   { manifest: missing11Manifest, logic: missing11Logic },
   { manifest: aimRangeManifest, logic: aimRangeLogic },
   { manifest: treeChopManifest, logic: treeChopLogic },
+  { manifest: campus3dManifest, logic: campus3dLogic },
 ]
 
 export function getGame(id: string): GameModule | undefined {

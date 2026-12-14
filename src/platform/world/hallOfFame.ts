@@ -37,7 +37,7 @@ export function buildHallOfFame(raw: unknown, isAdmin: boolean): HallOfFame {
     })),
   )
 
-  const freeBoards: FameBoard[] = games.filter((g) => g.manifest.modes.free && visible(g.manifest)).map((g) => {
+  const freeBoards: FameBoard[] = games.filter((g) => g.manifest.modes.free && g.manifest.fame !== false && visible(g.manifest)).map((g) => {
     const id = g.manifest.id
     const score = g.manifest.freeStats === 'score'
     const rows = free.filter((x) => x.game_id === id && x.by === (score ? 'best' : 'wins'))
