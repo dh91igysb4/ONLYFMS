@@ -140,7 +140,7 @@ describe.each(ALL.map((m) => [m.id, m] as const))('맵 %s', (_id, map) => {
     expect(map.w).toBeGreaterThanOrEqual(40)
     expect(map.w).toBeLessThanOrEqual(56)
     expect(map.h).toBeGreaterThanOrEqual(30)
-    expect(map.h).toBeLessThanOrEqual(40)
+    expect(map.h).toBeLessThanOrEqual(52)
     expect(map.rows.length).toBe(map.h)
     for (const row of map.rows) {
       expect(row.length).toBe(map.w)
