@@ -5,7 +5,6 @@ import { isleDoorFront, isleMap, type IsleShape } from '../isle.ts'
 import { homeMap } from '../home.ts'
 import { mineMapOf, type FloorView } from '../mine/floors.ts'
 import type { MapDef } from '../map.ts'
-import { CAMPUS } from './campus.ts'
 import { CAVE } from './cave.ts'
 import { FARM_MAP } from './farm.ts'
 import { FOREST } from './forest.ts'
@@ -21,7 +20,7 @@ import { VILLAGE } from './village.ts'
 import { WRECK } from './wreck.ts'
 
 export const MAPS: Readonly<Partial<Record<AreaId, MapDef>>> = {
-  village: VILLAGE, river: RIVER, forest: FOREST, lake: LAKE, cave: CAVE, island: ISLAND, tideflat: TIDEFLAT, swamp: SWAMP, summit: SUMMIT, wreck: WRECK, hall: HALL, hall2: HALL2, farm: FARM_MAP, campus: CAMPUS,
+  village: VILLAGE, river: RIVER, forest: FOREST, lake: LAKE, cave: CAVE, island: ISLAND, tideflat: TIDEFLAT, swamp: SWAMP, summit: SUMMIT, wreck: WRECK, hall: HALL, hall2: HALL2, farm: FARM_MAP,
 }
 
 /** 지역의 맵. 광산(mine)은 서버가 만든 층(mineFloor, view의 here)이 있을 때만 그 맵. 내 섬·집 안은 섬 상태(shape)가 있을 때만 그 맵(집 0단계면 집 안 없음), 다른 지역은 shape를 무시한다. 맵이 없으면 null. */

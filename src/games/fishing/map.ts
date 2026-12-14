@@ -4,7 +4,6 @@
 
 import { AREAS, type AreaId } from './data.ts'
 import type { Tide } from './clock.ts'
-import { elevWalls, type Elev } from './elev.ts'
 
 export const TILE = 16
 
@@ -237,8 +236,6 @@ export type MapDef = {
   placeable: boolean
   /** 건물 외관 스프라이트(건물 사각형 왼쪽 아래에 맞춰 그린다). 기본 마을회관 'hall-exterior', 내 섬은 'tent' */
   buildingSprite: string
-  /** 땅 높이 표(높이 있는 맵, elev.ts). 없으면 평지. 높이가 끊기는 변은 walls에 들어 있다 */
-  elev?: Elev
 }
 
 export function tileAt(map: MapDef, tx: number, ty: number): TileKind | null {
@@ -357,7 +354,7 @@ export type MapOpts = {
   spots?: MapDef['spots']; exits?: Exit[]; gates?: Gate[]; docks?: Dock[]; indoor?: boolean
   world?: MapDef['world']; teleporter?: Teleporter
   tidal?: boolean; fog?: boolean; snowy?: boolean
-  walls?: WallSpec; fixtures?: Fixture[]; onWorldMap?: boolean; backdrop?: string; buildingSprite?: string; nodes?: MapNode[]; props?: MapProp[]; placeable?: boolean; mineExit?: MapDef['mineExit']; elev?: Elev
+  walls?: WallSpec; fixtures?: Fixture[]; onWorldMap?: boolean; backdrop?: string; buildingSprite?: string; nodes?: MapNode[]; props?: MapProp[]; placeable?: boolean; mineExit?: MapDef['mineExit']
 }
 
 const rectInside = (map: MapDef, r: Rect): boolean =>
@@ -409,15 +406,13 @@ export function defineMap(id: AreaId, rows: readonly string[], opts: MapOpts = {
     spots: opts.spots ?? {}, exits: opts.exits ?? [], gates: opts.gates ?? [], docks: opts.docks ?? [], indoor: opts.indoor ?? false,
     world: opts.world ?? { tx: 0, ty: 0 }, teleporter: opts.teleporter ?? null,
     tidal: opts.tidal ?? false, fog: opts.fog ?? false, snowy: opts.snowy ?? false,
-    walls: opts.elev ? new Set([...wallKeys(opts.walls), ...elevWalls(opts.elev)]) : wallKeys(opts.walls), fixtures: opts.fixtures ?? [], onWorldMap: opts.onWorldMap ?? true, backdrop: opts.backdrop ?? null,
+    walls: wallKeys(opts.walls), fixtures: opts.fixtures ?? [], onWorldMap: opts.onWorldMap ?? true, backdrop: opts.backdrop ?? null,
     buildingSprite: opts.buildingSprite ?? 'hall-exterior',
     nodes: opts.nodes ?? [],
     ...(opts.mineExit ? { mineExit: opts.mineExit } : {}),
     props: opts.props ?? [],
     placeable: opts.placeable ?? false,
-    ...(opts.elev ? { elev: opts.elev } : {}),
   }
-  if (opts.elev && (opts.elev.w !== w || opts.elev.h !== rows.length)) throw new Error('elev table size does not match the map')
   checkPlaces(map)
   map.building = computeBuilding(map)
   // 시작 위치: 문 앞(문 바로 아래 타일), 문이 없으면 첫 걸을 수 있는 칸

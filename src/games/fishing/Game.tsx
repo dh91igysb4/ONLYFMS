@@ -18,7 +18,6 @@ import type { Placed } from './home.ts'
 import { BoatPanel, IsleChoosePanel, WorkbenchPanel } from './IslePanels.tsx'
 import { EditBar, type EditUi } from './EditBar.tsx'
 import { ROT_KEYS, ROT_MAPS, project, rotProj, rotateInput, viewOf } from './rotView.ts'
-import { elevProj, liftAt } from './elevGround.ts'
 import { brushList, buildGhost, moveGhost, moveTo, nudge, select, targetAt, targetSpan, turn, type Brush, type EditPlace, type Ghost } from './placing.ts'
 import type { DecoPlaced } from './deco.ts'
 import { ISLE_ZONES, MAT_CAP, type ToolId } from './isleEcon.ts'
@@ -589,8 +588,6 @@ const tpOpen = (view: View | null, area: AreaId): boolean =>
 const openedOf = (view: View | null): Opened => new Set<AreaId>([
   ...DEFAULT_AREAS, ...(view?.areas ?? []), ...(featureOn('exhibit') ? (['hall2'] as const) : []), ...(farmOn() && view?.farm && view.isle ? (['farm'] as const) : []),
   ...(mineOn() && view?.mine ? (['mine'] as const) : []),
-  // 학교(campus)도 서버 areas에 없다: 화면 전용 지역이라 늘 연다(마을 동쪽 길)
-  'campus',
 ])
 /** 농장 고정물 앞 행동 버튼 이름: 갈린 이랑은 밭, 안 간 이랑·안 지은 자리는 공사, 지은 우리는 우리, 지은 설비는 설비 */
 function farmActionLabel(id: string, farm: FarmState | null | undefined): ActionLabel {
@@ -2274,14 +2271,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const ed = editRef.current
     const camera = cameraFor(rt.map, ed ? { x: Math.round(ed.cam.x), y: Math.round(ed.cam.y) } : { x: Math.round(pos.x), y: Math.round(pos.y) }, size)
     camRef.current = camera
-    // 높이 있는 맵(학교)은 선 땅 높이만큼 올려 그린다(scene.ts drawWorldElev와 같은 투영)
-    const elev = rotOn ? rt.map.elev : undefined
-    const proj = rotOn ? (elev ? elevProj(elev, rt.player.pos, rt.rotDeg, size.w, size.h, viewBounds(rt.map)) : rotProj(rt.player.pos, rt.rotDeg, size.w, size.h, viewBounds(rt.map))) : null
-    const toScreen = (x: number, y: number) => {
-      if (!proj) return { x: x - Math.round(camera.x), y: y - Math.round(camera.y) }
-      const sp = project(proj, x, y)
-      return elev ? { x: sp.x, y: sp.y - liftAt(elev, x, y) } : sp
-    }
+    const proj = rotOn ? rotProj(rt.player.pos, rt.rotDeg, size.w, size.h, viewBounds(rt.map)) : null
+    const toScreen = (x: number, y: number) => (proj ? project(proj, x, y) : { x: x - Math.round(camera.x), y: y - Math.round(camera.y) })
     // 자랑·이모트 끝내기: 시간이 지나면, 자랑은 걷거나 낚시를 시작하면 바로
     const sh = showRef.current
     const castingNow = rt.phase === 'charging' || rt.phase === 'waiting' || rt.phase === 'bite' || rt.phase === 'fighting'

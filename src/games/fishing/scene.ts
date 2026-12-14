@@ -31,9 +31,6 @@ import { FACILITY_SIZE } from './facility.ts'
 import { forestShown, treeSpots } from './forestGaps.ts'
 import { ROT_FOOT_MAPS, ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
 import { HALL_PLACE, ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
-import { ELEV_HH, ElevGround, depthOf, elevProj, liftAt } from './elevGround.ts'
-import { CAMPUS_GROUND, CAMPUS_SHEETS, CAMPUS_ART } from './campusArt.ts'
-import { CAMPUS_PROPS, CAMPUS_TREES, CAMPUS_TREE_ART } from './maps/campus.ts'
 import { PEN_YARD } from './farmBuildings.ts'
 
 export type Phase = 'idle' | 'charging' | 'waiting' | 'bite' | 'fighting' | 'caught' | 'lost'
@@ -1711,8 +1708,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, s: WorldScene, size: Sc
   const w = Math.max(1, Math.floor(size.w) || 0)
   const h = Math.max(1, Math.floor(size.h) || 0)
   if (s.rot) {
-    if (s.map.elev) drawWorldElev(ctx, s, s.rot.deg, w, h)
-    else drawWorldRot(ctx, s, s.rot.deg, w, h)
+    drawWorldRot(ctx, s, s.rot.deg, w, h)
     return
   }
   const cam = { x: Math.round(s.camera.x), y: Math.round(s.camera.y) }
@@ -3325,160 +3321,6 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
   }
   if (b && s.phase === 'bite') drawSprite(ctx, 'bang', b.x + 3, b.y - 28 - (Math.floor(t / 120) % 2), 2)
 
-  drawOverlay(ctx, s, Math.round(me.x), Math.round(me.y), w, h)
-}
-
-// ── 높이 있는 맵(학교, elevGround.ts) ─────────────────────────
-
-/** 높이 있는 맵의 땅 그림(맵 id → 주소)과 읽은 땅 */
-const ELEV_GROUND_URL: Readonly<Record<string, string>> = { campus: CAMPUS_GROUND }
-let elevGfx: { id: string; img: HTMLImageElement; g: ElevGround | null } | null = null
-function elevGroundOf(map: MapDef): ElevGround | null {
-  const url = ELEV_GROUND_URL[map.id]
-  if (!map.elev || !url || typeof Image === 'undefined' || typeof document === 'undefined') return null
-  if (!elevGfx || elevGfx.id !== map.id) {
-    const img = new Image()
-    img.src = url
-    elevGfx = { id: map.id, img, g: null }
-  }
-  const { img } = elevGfx
-  if (!elevGfx.g && img.complete && img.naturalWidth > 0) {
-    const cv = document.createElement('canvas')
-    cv.width = img.naturalWidth
-    cv.height = img.naturalHeight
-    const g = cv.getContext('2d', { willReadFrequently: true })
-    if (!g) return null
-    g.drawImage(img, 0, 0)
-    const data = g.getImageData(0, 0, cv.width, cv.height)
-    elevGfx.g = new ElevGround(map.elev, { px: new Uint32Array(data.data.buffer), w: cv.width, h: cv.height })
-  }
-  return elevGfx.g
-}
-const campusSheets: (HTMLImageElement | undefined)[] = []
-/** 학교 건물 그림 묶음(방향마다 한 장, 보는 방향 것만 받는다) */
-function campusSheet(view: number): HTMLImageElement | null {
-  if (typeof Image === 'undefined') return null
-  let im = campusSheets[view]
-  if (!im) {
-    im = new Image()
-    im.src = CAMPUS_SHEETS[view]
-    campusSheets[view] = im
-  }
-  return im.complete && im.naturalWidth > 0 ? im : null
-}
-
-type ElevUpright = Upright & { depth: number; id: string }
-
-/**
- * 높이 있는 맵: 땅은 elevGround 조각(높은 땅이 뒤에서 솟고 끊긴 곳은 축대 면), 건물·나무·사람은 선 땅 높이만큼 올려 세운다.
- * 그린 것마다 그보다 앞에 있는 높은 땅 픽셀을 다시 덮어 가린다. 이웃 맵·맵 바깥 늘이기는 없다(바깥은 숲 색)
- */
-function drawWorldElev(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number, w: number, h: number): void {
-  const t = s.tMs
-  const view = viewOf(deg)
-  const e = s.map.elev
-  if (!e) return
-  const p = elevProj(e, s.player.pos, deg, w, h, viewBounds(s.map))
-  const [, , , , te, tf] = groundMatrix(p)
-  ctx.imageSmoothingEnabled = false
-  ctx.fillStyle = '#34502f'
-  ctx.fillRect(0, 0, w, h)
-  const g = elevGroundOf(s.map)
-  if (g) g.draw(ctx, view, Math.round(te), Math.round(tf), w, h)
-  const ox = Math.round(te)
-  const oy = Math.round(tf)
-  const lift = (x: number, y: number) => liftAt(e, x, y)
-  const onScreen = (b: Box2) => b.x < w && b.x + b.w > 0 && b.y < h && b.y + b.h > 0
-  const front = (r: GroundRect) =>
-    Math.max(depthOf(p, r.x, r.y), depthOf(p, r.x + r.w, r.y), depthOf(p, r.x, r.y + r.h), depthOf(p, r.x + r.w, r.y + r.h))
-
-  const statics: ElevUpright[] = []
-  const sheet = campusSheet(view)
-  for (const [id, art, cx, cy, z, fr] of CAMPUS_PROPS) {
-    const f = CAMPUS_ART[art]?.[view]
-    if (!f || !sheet) continue
-    const sc = project(p, cx, cy)
-    const x = Math.round(sc.x - f[4])
-    const y = Math.round(sc.y - z * ELEV_HH - f[5])
-    const box = { x, y, w: f[2], h: f[3] }
-    if (!onScreen(box)) continue
-    const rect = { x: fr[0], y: fr[1], w: fr[2], h: fr[3] }
-    statics.push({ rect, key: turned(p, cx, cy).y, box, depth: front(rect), id, draw: (c) => c.drawImage(sheet, f[0], f[1], f[2], f[3], x, y, f[2], f[3]) })
-  }
-  CAMPUS_TREES.forEach(([tx, ty, k], i) => {
-    const art = ROT_ART[CAMPUS_TREE_ART[k]]
-    const im = art ? rotImage(art.sheet) : null
-    if (!art || !im) return
-    const [fx, fy, fw, fh, ax, ay] = art.views[(view + i) & 7]
-    const sc = project(p, tx, ty)
-    const x = Math.round(sc.x - ax)
-    const y = Math.round(sc.y - lift(tx, ty) - ay)
-    const box = { x, y, w: fw, h: fh }
-    if (!onScreen(box)) return
-    const rect = { x: tx - 4, y: ty - 3, w: 8, h: 6 }
-    statics.push({ rect, key: turned(p, tx, ty).y, box, depth: front(rect), id: `t${i}`, draw: (c) => c.drawImage(im, fx, fy, fw, fh, x, y, fw, fh) })
-  })
-  statics.sort((a, c) => a.key - c.key)
-
-  const pose = poseFor(s.phase, s.player, s.swingMs, DIR8[screenDir8(s.player.facing, s.player.heading, deg)])
-  const mx = Math.round(s.player.pos.x)
-  const my = Math.round(s.player.pos.y)
-  const me = project(p, mx, my)
-  me.y -= lift(mx, my)
-  const px = Math.round(me.x) - PLAYER_W / 2
-  const py = Math.round(me.y) - PLAYER_H
-  const personBox = (x: number, y: number): Box2 => ({ x, y, w: PLAYER_W, h: PLAYER_H })
-  const actors: (Actor & { depth: number })[] = []
-  actors.push({ at: s.player.pos, key: turned(p, mx, my).y, depth: depthOf(p, mx, my) + 1, box: personBox(px, py), mine: true, draw: () => drawPlayer(ctx, s, pose, px, py, null) })
-  for (const o of s.others ?? []) {
-    const ox2 = Math.round(o.pos.x)
-    const oy2 = Math.round(o.pos.y)
-    const sp = project(p, ox2, oy2)
-    const bx = Math.round(sp.x) - PLAYER_W / 2
-    const by = Math.round(sp.y - lift(ox2, oy2)) - PLAYER_H
-    if (bx + PLAYER_W < 0 || bx > w || by + PLAYER_H < 0 || by > h) continue
-    const pd = DIR8[screenDir8(o.facing, undefined, deg)]
-    actors.push({ at: o.pos, key: turned(p, ox2, oy2).y - 0.001, depth: depthOf(p, ox2, oy2) + 1, box: personBox(bx, by), mine: false, draw: () => drawPeer(ctx, o, bx, by, pd) })
-  }
-  // 사람은 화면에서 겹치는 서 있는 것 가운데 자기가 앞에 서는 마지막 것 바로 뒤에 그린다(drawWorldRot와 같다)
-  const after: (typeof actors)[] = statics.map(() => [])
-  const first: typeof actors = []
-  for (const a of actors) {
-    let idx = -1
-    for (let i = 0; i < statics.length; i++) {
-      const u = statics[i]
-      if (!overlaps(u.box, a.box)) continue
-      if (inFront(p, a.at, u.rect)) idx = i
-    }
-    ;(idx < 0 ? first : after[idx]).push(a)
-  }
-  const drawActors = (list: typeof actors) => {
-    list.sort((a, c) => a.key - c.key || Number(a.mine) - Number(c.mine))
-    for (const a of list) {
-      a.draw()
-      if (g) g.occlude(ctx, view, ox, oy, a.box, a.depth)
-    }
-  }
-  drawActors(first)
-  for (let i = 0; i < statics.length; i++) {
-    const u = statics[i]
-    u.draw(ctx)
-    if (g) g.occlude(ctx, view, ox, oy, u.box, u.depth, u.id)
-    drawActors(after[i])
-  }
-  // 내 캐릭터를 가린 것(앞에 선 건물·나무·높은 땅)이 있으면 가린 자리에만 캐릭터 실루엣을 옅게 비춘다
-  const meBox = personBox(px, py)
-  const mineAt = after.findIndex((l) => l.some((a) => a.mine))
-  const covers: Upright[] = statics.filter((u, i) => i > mineAt && overlaps(u.box, meBox))
-  const meDepth = depthOf(p, mx, my) + 1
-  if (g) covers.push({ rect: { x: mx, y: my, w: 0, h: 0 }, key: 0, box: meBox, draw: (c) => void g.occlude(c, view, ox, oy, meBox, meDepth) })
-  drawXray(ctx, covers, s, pose, px, py)
-  if (s.holding) drawHeld(ctx, s.holding, Math.round(me.x), py, t)
-  for (const o of s.others ?? []) {
-    if (!o.holding) continue
-    const sp = project(p, Math.round(o.pos.x), Math.round(o.pos.y))
-    drawHeld(ctx, o.holding, Math.round(sp.x), Math.round(sp.y - lift(o.pos.x, o.pos.y)) - PLAYER_H, t)
-  }
   drawOverlay(ctx, s, Math.round(me.x), Math.round(me.y), w, h)
 }
 
