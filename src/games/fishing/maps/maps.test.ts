@@ -121,7 +121,7 @@ function baseStarts(map: MapDef): Tile[] {
 
 describe('맵 등록부', () => {
   it('모든 지역에 맵이 있고 mapFor가 같은 값을 준다', () => {
-    expect(Object.keys(MAPS).sort()).toEqual(['cave', 'farm', 'forest', 'hall', 'hall2', 'island', 'lake', 'river', 'summit', 'swamp', 'tideflat', 'village', 'wreck'])
+    expect(Object.keys(MAPS).sort()).toEqual(['campus', 'cave', 'farm', 'forest', 'hall', 'hall2', 'island', 'lake', 'river', 'summit', 'swamp', 'tideflat', 'village', 'wreck'])
     // 내 섬(isle)은 섬 모양마다, 광산(mine)은 층마다 맵이 달라 등록부에 없다(isle.test.ts, mine/floors.test.ts)
     for (const { id } of AREAS) {
       if (id === 'isle' || id === 'home' || id === 'mine') continue
@@ -265,8 +265,8 @@ describe('마을', () => {
     expect(bfs(village, doorSpot(village)!).get(key(end))).toBe(34)
   })
 
-  it('북쪽 출구는 강, 서쪽 끝 출구는 갯벌로 간다', () => {
-    expect(village.exits.map((e) => [exitSide(e), e.target])).toEqual([['n', 'river'], ['w', 'tideflat'], ['at', 'hall'], ['at', 'hall']])
+  it('북쪽 출구는 강, 서쪽 끝 출구는 갯벌, 동쪽 끝 출구는 학교로 간다', () => {
+    expect(village.exits.map((e) => [exitSide(e), e.target])).toEqual([['n', 'river'], ['w', 'tideflat'], ['e', 'campus'], ['at', 'hall'], ['at', 'hall']])
   })
 
   it('선착장 하나(→ 섬): 잠긴 상태에서 걸어서 front에 닿고 그 자리·방향이 dock, front는 부두 끝이 아니다', () => {
