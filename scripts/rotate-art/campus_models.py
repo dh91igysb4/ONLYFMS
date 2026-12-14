@@ -1018,22 +1018,32 @@ def council():
         m.box(o - 1, o + 78, o + 49, o + 50, z, z + hh, 'c'); m.paint(o - 1, o + 78, o + 49, o + 50, z + hh - 1, z + hh, 'h')
         m.box(o - 1, o, o + 45, o + 50, z, z + hh, 'c'); m.box(o + 77, o + 78, o + 45, o + 50, z, z + hh, 'c')
     _flat(m, o, o + 77, o, o + 45, T4, c='f', c2='M', rim='c', rh=5)
-    m.box(o + 60, o + 74, o + 3, o + 16, T4 + 1, T4 + 13, 'c'); m.paint(o + 60, o + 74, o + 3, o + 16, T4 + 12, T4 + 13, 'h')   # 계단 덮개
-    m.paint(o + 63, o + 69, o + 15, o + 16, T4 + 1, T4 + 10, 'F')
-    for x in range(o + 56, o + 76):                       # 철 난간
-        m.put(x, o + 20, T4 + 7, 'N')
-        if x % 4 == 0:
-            for z in range(T4 + 1, T4 + 7): m.put(x, o + 20, z, 'N')
-    for x in range(o + 46, o + 56):                       # 흰 물탱크
-        for y in range(o + 8, o + 18):
-            if math.hypot(x + 0.5 - (o + 51), y + 0.5 - (o + 13)) < 5:
-                m.box(x, x + 1, y, y + 1, T4 + 1, T4 + 9, 'H')
-    m.box(o + 8, o + 14, o + 6, o + 12, T4 + 1, T4 + 6, 'l')
-    # 동쪽 끝 면에 붙은 흰 작은 동(위성 겹침: 동쪽으로 약 10 나옴, 남북 11, 계단실로 봄)
-    m.box(o + 77, o + 87, o + 26, o + 37, 0, T4 + 4, 'H'); m.paint(o + 77, o + 87, o + 26, o + 37, 0, 3, 'W')
-    for z in range(G, T4, F):
-        m.paint(o + 86, o + 87, o + 29, o + 34, z + 4, z + 16, 'F'); m.paint(o + 86, o + 87, o + 30, o + 33, z + 5, z + 15, 'g')
-    _flat(m, o + 77, o + 87, o + 26, o + 37, T4 + 4, rim='l')
+    # 고해상 세부(2026-12-14 본관 방식). 드론 22~25초 + 위성(match/top-자치관.png). 옛 계단 덮개·옥상 안 난간은 드론에 없어 뺐다
+    det = m.det = Det()
+    m.box(o + 8, o + 14, o + 6, o + 12, T4 + 1, T4 + 6, 'l')                 # 서북 모서리 작은 흰 설비
+    # 네 변 낮은 난간벽 위 은색 쇠 파이프 난간(드론 22·25초: 지붕 둘레 겹선)
+    det.rail([(o + 0.5, o + 0.5), (o + 76.5, o + 0.5), (o + 76.5, o + 44.5), (o + 0.5, o + 44.5), (o + 0.5, o + 0.5)], T4 + 5, T4 + 12, 'l', post=4.5, r=0.16)
+    # 동북 모서리 흰 둥근 물탱크(둥근 지붕) + 그 서쪽 흰 환기 관(드론 22·25초)
+    det.cyl(o + 68, o + 9, T4 + 1, T4 + 13, 4.6, 'H', seg=40)
+    det.sph(o + 68, o + 9, T4 + 13, T4 + 15, 4.6, 'H')
+    det.cyl(o + 60, o + 4.5, T4 + 1, T4 + 9, 0.9, 'l', seg=16)
+    # 동쪽 면 바깥 철제 비상계단(설명 06, 드론 22초: 동쪽 변 가운데~남쪽, 위성 흰 덩이 자리): 층마다 발판 + 꺾인 계단 + 난간 + 기둥
+    sx0, sx1, sy0, sy1 = o + 77, o + 87, o + 26, o + 37
+    for (px, py) in ((sx1 - 0.5, sy0 + 0.5), (sx1 - 0.5, sy1 - 0.5), (sx0 + 0.6, sy0 + 0.5), (sx0 + 0.6, sy1 - 0.5)):
+        det.bar((px, py, 0), (px, py, T4 + 8), 0.4, 'M', mat=4)
+    floors = [G + k * F for k in range(3)] + [T4]
+    for zf in floors:                                     # 층 발판(남쪽)
+        det.box(sx0, sx1, sy1 - 4, sy1, zf - 0.8, zf, 'M', mat=4)
+    for zf, zn in zip(floors, floors[1:]):
+        zm = (zf + zn) / 2
+        det.box(sx0, sx1, sy0, sy0 + 4, zm - 0.8, zm, 'M', mat=4)       # 반 층 발판(북쪽)
+        dz = zm - zf; ln = (sy1 - 4) - (sy0 + 4)
+        t = math.degrees(math.atan(dz / ln))
+        det.box(sx0 + 5.2, sx1, sy0 + 4, sy1 - 4, (zf + zm) / 2 - 0.5, (zf + zm) / 2 + 0.5, 'M', tilt=t, mat=4)          # 위로: 남 → 북(동쪽 반)
+        det.box(sx0, sx0 + 4.8, sy0 + 4, sy1 - 4, (zm + zn) / 2 - 0.5, (zm + zn) / 2 + 0.5, 'M', rz=180, tilt=t, mat=4)  # 위로: 북 → 남(서쪽 반)
+        det.rail([(sx0, sy0 + 0.2), (sx1 - 0.2, sy0 + 0.2), (sx1 - 0.2, sy0 + 4)], zm, zm + 7, 'l', post=3.5, r=0.14)
+    for zf in floors:                                     # 발판 바깥 변 난간
+        det.rail([(sx1 - 0.2, sy1 - 4), (sx1 - 0.2, sy1 - 0.2), (sx0, sy1 - 0.2)], zf, zf + 7, 'l', post=3.5, r=0.14)
     return m
 
 
