@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ELEV_STEP, ELEV_TILE, elevAt, elevIn, elevMid, elevWalls, parseElev, type Elev } from './elev.ts'
+import { ELEV_STEP, ELEV_TILE, elevAt, elevIn, elevMid, elevWalls, parseElev, parseElevRle, type Elev } from './elev.ts'
 import { TILE, blockedBetween, defineMap } from './map.ts'
 import { feetBlocked, stepWalk, type Player } from './walk.ts'
 import { ALL_AREAS_OPEN } from './map.ts'
@@ -67,5 +67,19 @@ describe('높이 있는 맵 걷기', () => {
     let q: Player = { pos: { x: 8, y: 8 }, facing: 'right', moving: false, walkMs: 0 }
     for (let i = 0; i < 60; i++) q = stepWalk(map, q, { x: 1, y: 0 }, 50, ALL_AREAS_OPEN)
     expect(q.pos.x).toBeGreaterThan(2 * TILE)
+  })
+})
+
+describe('줄인 높이 표(생성 파일)', () => {
+  it('"값*개수"를 펴고 scale로 나눈다', () => {
+    const e = parseElevRle(3, 2, '0*2 220 0*3', '0 220 0*4', '0*6', 10)
+    expect(e.base).toEqual([0, 0, 22, 0, 0, 0])
+    expect(e.gx).toEqual([0, 22, 0, 0, 0, 0])
+    expect(e.gy).toEqual([0, 0, 0, 0, 0, 0])
+  })
+
+  it('크기가 다르거나 잘못된 조각이면 throw', () => {
+    expect(() => parseElevRle(3, 2, '0*5', '0*6', '0*6')).toThrow()
+    expect(() => parseElevRle(3, 2, '0*x', '0*6', '0*6')).toThrow()
   })
 })

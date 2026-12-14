@@ -61,3 +61,24 @@ export function parseElev(w: number, h: number, base: string, gx: string, gy: st
   if ([...b, ...x, ...y].some((v) => !Number.isFinite(v))) throw new Error('elev table has a non-number')
   return { w, h, base: b, gx: x, gy: y }
 }
+
+/** 생성 파일용 줄인 표: 빈칸으로 나눈 정수, "값*개수"는 같은 값이 개수만큼 이어진 것. 값은 scale로 나눈다(0.1 단위면 10) */
+export function parseElevRle(w: number, h: number, base: string, gx: string, gy: string, scale = 1): Elev {
+  const nums = (s: string): number[] => {
+    const out: number[] = []
+    for (const tok of s.trim().split(/\s+/)) {
+      if (tok === '') continue
+      const star = tok.indexOf('*')
+      const v = Number(star < 0 ? tok : tok.slice(0, star)) / scale
+      const n = star < 0 ? 1 : Number(tok.slice(star + 1))
+      if (!Number.isFinite(v) || !Number.isInteger(n) || n < 1) throw new Error(`elev table has a bad token ${tok}`)
+      for (let i = 0; i < n; i++) out.push(v)
+    }
+    return out
+  }
+  const b = nums(base)
+  const x = nums(gx)
+  const y = nums(gy)
+  if (b.length !== w * h || x.length !== w * h || y.length !== w * h) throw new Error(`elev table size mismatch (${b.length}, ${x.length}, ${y.length}) for ${w}x${h}`)
+  return { w, h, base: b, gx: x, gy: y }
+}
