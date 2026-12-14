@@ -98,6 +98,18 @@ class Det:
             else:
                 p[1] += sh
 
+    def shift_z(self, sh):
+        for it in self.items:
+            p = it['p']
+            if it['t'] == 'bar':
+                p[2] += sh; p[5] += sh
+            elif it['t'] == 'roof':
+                p[4] += sh; p[5] += sh
+            elif it['t'] in ('box', 'ring'):
+                p[2] += sh
+            else:                                         # cyl·sph·vault·fan: z0, z1
+                p[2] += sh; p[3] += sh
+
     def rail(self, pts, z0, z1, c='l', post=4.0, r=0.18, mid=True):
         """꺾은선 pts를 따라 난간: 위 가로대 + (가운데 가로대) + post 간격 세로 살"""
         for (ax, ay), (bx, by) in zip(pts, pts[1:]):
@@ -725,12 +737,18 @@ def dorm2():
 # 바닥 모양은 위성사진(운동장 축에 맞춰 돌린 것, 12칸 × 18칸)에서 그대로 옮겼다: 서쪽 긴 동(x 0~82, y 78~288) + 북쪽 머리(비스듬한 다각형, 돔·갈색 덱)
 # + 동쪽 낮은 날개(x 131~172, y 82~202) + 그 사이 안마당과 유리 아트리움. 벽은 항공 사진(ref-aerial, 남동쪽에서 봄: 긴 동 남쪽 끝·안마당 쪽·날개)과
 # 드론 영상 8~20초(북동쪽에서 봄: 머리 북동 면·덱)를 따른다. 긴 동의 서쪽 면은 어느 자료에도 안 나와 남쪽 끝의 줄무늬 유리를 이어 그렸다.
-RX, RY, RZ = 192, 288, 215
+RX, RY, RZ = 192, 320, 245
 RTOP = G + 6 * F          # 174, 지상 7층(나무위키)
 RDECK = RTOP - F          # 북동 갈색 덱(난간벽 안으로 한 층 내려앉음)
 RWING = RTOP - 3 * F      # 동쪽 날개
 # 위성 겹침(campus_match.py top): 북서 모서리가 크게 깎이고(서쪽 벽 y 72 → (36, 19)) 북쪽 변은 완만하게 북동 꼭짓점으로 오른다. 갈색 덱은 서쪽 변이 비스듬하다
-RHEAD = [(0, 82), (0, 72), (36, 19), (141, 0), (188, 29), (170, 86), (131, 86), (131, 64), (82, 64), (82, 82)]
+# 2026-12-14 배치도(ref-siteplan-src.png) + 위성 4배 확대: 긴 동 폭은 약 16 m(BARW), 긴 동 동쪽 벽은 북쪽에서 비스듬히 벌어져
+# 북동 덱 모서리 (112,51)에 닿는다. 안마당(감성마당)은 그 동쪽이고 북쪽 끝이 뾰족하다. 7층 덩이 남쪽 끝은 y 270
+BARW, BARY1 = 76, 270
+RHEAD = [(0, 82), (0, 72), (36, 19), (141, 0), (188, 29), (170, 86), (131, 86), (131, 73), (112, 51), (BARW, 98), (BARW, 82)]
+RB1 = 30                  # 지하 1층 높이: 남쪽 광장(EL 72.1)에서는 지하 1층이 드러나고, 1층 바닥(EL 76.7)이 동쪽 광장 높이다(배치도 땅 높이)
+RCOURT = 15               # 안마당 바닥(EL 79.0) = 1층 바닥 + 2.3 m
+RPOD = [(BARW, 238), (171, 272), (118, 300), (BARW, 300)]    # 남동 기단 세모(위성: 갈색 마루 덱, 항공 사진: 아래는 유리벽)
 RDECKP = [(111, 50), (141, 0), (188, 29), (170, 86), (111, 86)]
 
 
@@ -749,15 +767,18 @@ def research():
     xs, ys = np.meshgrid(np.arange(RX) + 0.5, np.arange(RY) + 0.5, indexing='ij')
     head = _inpoly(RHEAD, xs, ys)
     deck = _inpoly(RDECKP, xs, ys) & head
-    bar = (xs < 82) & (ys >= 78)
+    bar = (xs < BARW) & (ys >= 78) & (ys < BARY1)
     wing = (xs >= 131) & (xs < 172) & (ys >= 82) & (ys < 202)
     # 2026-12-14 층별 안내도(ref-src-floors.png) + 드론 19초 + 나무위키 안마당 사진: 긴 동과 날개 사이는 유리 덩이가 아니라
     # 1층 바닥까지 뚫린 안마당이다(둘레가 파란 유리벽이라 위성에서 짙은 유리 띠로 보였다). 4·5층만 남쪽에서 비스듬한 복도로 이어진다
-    court = (xs >= 82) & (xs < 131) & (ys >= 64) & (ys < 202)
+    court = (xs >= BARW) & (xs < 131) & (ys >= 51) & (ys < 202) & ~head
     # 7층 남동 모서리는 쉼터 테라스(안내도 728 노을쉼터, 드론 19초 갈색 바닥): 세모로 잘려 7층 바닥 높이(크기는 드론 눈대중)
-    sdeck = bar & ((xs - 38) / 44.0 + (ys - 238) / 50.0 > 1)
+    sdeck = bar & ((xs - 55) / 21.0 + (ys - 226) / 44.0 > 1)      # 배치도: 모서리 (76,226) → (55,270)
     top = np.zeros((RX, RY), int)
-    top[court] = 2; top[wing] = RWING
+    # 안마당 바닥(EL 79.0)은 북쪽 끝에서 계단으로 필로티 땅(EL 80.9쯤, 2층 높이)까지 오른다(배치도 계단 띠 + 나무위키 안마당 사진)
+    ct_ = ys - (60 + (xs - 91) * 25 / 39.0)
+    cz = RCOURT + 2 * (6 - np.clip(np.floor(ct_ / 14.0 * 6) + 1, 0, 6))
+    top[court] = np.where(ct_ < 0, RCOURT + 12, cz)[court].astype(int); top[wing] = RWING
     # 날개 지붕은 북쪽 덱 높이에서 남쪽 끝 4층 높이까지 한 판으로 기운 경사 지붕이다(항공 사진: 연회색 비탈, 남쪽 면은 기단 + 유리 띠 셋.
     # 2026-12-14 사용자 "계단식이 아니라 경사로 느낌" → 옛 계단 세 단을 경사로)
     # 2026-12-14 사용자 "경사로가 U턴을 한 번" + 드론 18·21초: 날개 지붕 가운데에 남북으로 흰 칸막이 벽이 있고 남쪽 끝에서 끊긴다
@@ -775,7 +796,8 @@ def research():
     reg[court] = 'c'; reg[wing] = 'w'; reg[head] = 'h'; reg[bar] = 'b'
     # 동쪽 면 무늬(나무위키 외관 사진 + 드론 9~13·19초, 높이·자리는 사진 눈대중): 북동 덩이는 필로티 위 흰 벽, 그 위 줄무늬 유리.
     # 흰 벽은 남쪽으로 화살촉처럼 뾰족해지고(끝 y≈135), 줄무늬 띠는 남쪽으로 갈수록 얇아진다. 날개 남쪽은 3~5층 유리 + 층마다 밝은 판 띠
-    ZP, ZWT = G + 12, G + 3 * F + 14     # 필로티 위 끝, 흰 벽 위 끝
+    ZPG = RCOURT + 12                    # 필로티 땅(배치도 EL 80.9쯤: 1층 바닥보다 4.2 m 위, 지형이 채운다)
+    ZP, ZWT = G + F + 7, G + 3 * F + 14  # 필로티 위 끝(땅에서 1.4층, 나무위키 외관 사진), 흰 벽 위 끝
     YT, YK, YC = 135.0, 110.0, 104.0     # 화살촉 끝, 윗변이 꺾이는 곳, 흰 계단실 벽 남쪽 끝
 
     def east(y, z):
@@ -890,7 +912,7 @@ def research():
     for cx in (152, 167, 182):
         for cy in (8, 26, 44, 62, 80):
             if pil[cx - 3, cy] and deck[min(cx + 4, RX - 1), cy] and deck[cx, max(cy - 4, 0)] and deck[cx, cy + 4]:
-                det.cyl(cx, cy, 0, ZP, 2.6, 'r', seg=20, mat=0)
+                det.cyl(cx, cy, ZPG - 3, ZP, 2.6, 'r', seg=20, mat=0)
     # 날개 2층은 트인 층(나무위키 안마당 사진: 2층 높이 필로티에서 안마당을 내려다본다, 드론 13초: 검붉은 기둥 + 동쪽 끝 난간 길)
     OY0 = int(YC)
     m.carve(131, 172, OY0, WY1, G, G + F)
@@ -899,39 +921,53 @@ def research():
     for cx in (136, 167):
         for cy in range(OY0 + 8, WY1, 18):
             det.cyl(cx, cy, G, G + F, 2.2, 'r', seg=20, mat=0)
-    det.rail([(171.4, OY0), (171.4, WY1 - 0.6), (131.6, WY1 - 0.6), (131.6, OY0)], G, G + 7, 'l', post=3.0, r=0.16)
-    # 그 난간 길에서 북동 필로티 마당으로 내려가는 바깥 계단(드론 9·13초, 자리·단 수는 눈대중)
-    NS = 14
-    for k in range(NS):
-        y1 = OY0 - k * 3.2
-        det.box(172, 180, y1 - 3.2, y1, 0, G - (k + 1) * G / float(NS + 1), 'h')
-    det.box(172, 180, OY0, OY0 + 6, 0, G, 'h')
-    det.rail([(180, OY0 + 6), (180, OY0)], G, G + 7, 'l', post=3.0, r=0.16)
-    det.bar((180, OY0, G + 7), (180, OY0 - NS * 3.2, 7 + G / float(NS + 1)), 0.2, 'l')
-    for k in range(0, NS + 1, 2):
-        y1 = OY0 - k * 3.2; z1 = G - k * G / float(NS + 1)
-        det.bar((180, y1, z1), (180, y1, z1 + 7), 0.16, 'l')
-    # 4·5층 연결 복도(안내도 4F·5F: 긴 동에서 날개 남쪽 끝으로 비스듬히, 드론 19초: 흰 턱 두른 좁은 지붕). 아래는 트임
-    bx0, by0, bx1, by1 = 80.0, 238.0, 136.0, 199.0
+    # 배치도: 날개 동쪽 땅은 EL 80.3으로 이 트인 층 바닥과 거의 같다 → 동쪽은 땅에서 바로 들어오고(옛 바깥 계단 삭제) 난간은 안마당 쪽만
+    det.rail([(171.4, WY1 - 0.6), (131.6, WY1 - 0.6), (131.6, OY0)], G, G + 7, 'l', post=3.0, r=0.16)
+    # 연결 동(위성 4배 확대: 긴 동 y 178~208 ↔ 날개 y 162~188을 잇는 짙은 유리 지붕, 폭 약 26. 안내도: 4·5층이 날개까지 고리,
+    # 나무위키: "3층의 연결통로는 창문이 없고 바람을 쐴 수 있다" → 3층은 난간만 있는 트인 통로, 4·5층은 유리, 아래는 트임(추정))
+    bx0, by0, bx1, by1 = float(BARW), 193.0, 131.0, 175.0
     bl = math.hypot(bx1 - bx0, by1 - by0); brz = math.degrees(math.atan2(by1 - by0, bx1 - bx0))
     bcx, bcy = (bx0 + bx1) / 2, (by0 + by1) / 2
-    det.box(bcx - bl / 2, bcx + bl / 2, bcy - 5.5, bcy + 5.5, G + 2 * F, G + 4 * F, 'B', rz=brz)
-    for z in (G + 2 * F, G + 3 * F, G + 4 * F):
-        det.box(bcx - bl / 2, bcx + bl / 2, bcy - 6.2, bcy + 6.2, z - 2, z + 2, 'H', rz=brz)
+    BW = 12.0
+    det.box(bcx - bl / 2, bcx + bl / 2, bcy - BW, bcy + BW, G + 2 * F, G + 4 * F, 'B', rz=brz)
+    for z in (G + F, G + 2 * F, G + 3 * F, G + 4 * F):
+        det.box(bcx - bl / 2, bcx + bl / 2, bcy - BW - 0.7, bcy + BW + 0.7, z - 2, z + 2, 'H', rz=brz)
+    det.box(bcx - bl / 2, bcx + bl / 2, bcy - BW + 1.5, bcy + BW - 1.5, G + 4 * F + 2, G + 4 * F + 3, 'n', rz=brz)   # 짙은 유리 지붕
+    ux, uy = (bx1 - bx0) / bl, (by1 - by0) / bl             # 복도 축, 옆 방향은 (-uy, ux)
     for sgn in (-1, 1):
-        det.box(bcx - bl / 2, bcx + bl / 2, bcy + sgn * 5.7 - 0.6, bcy + sgn * 5.7 + 0.6, G + 4 * F + 2, G + 4 * F + 5, 'H', rz=brz)
+        det.box(bcx - bl / 2, bcx + bl / 2, bcy - 0.6, bcy + 0.6, G + 4 * F + 2, G + 4 * F + 5, 'H', rz=brz)
+        det.items[-1]['p'][0], det.items[-1]['p'][1] = bcx - uy * sgn * (BW + 0.1), bcy + ux * sgn * (BW + 0.1)
+        ex0, ey0 = bx0 - uy * sgn * BW, by0 + ux * sgn * BW  # 3층 트인 통로 난간
+        det.rail([(ex0, ey0), (ex0 + ux * bl, ey0 + uy * bl)], G + F + 2, G + F + 9, 'l', post=3.0, r=0.16)
+        for k in (1, 3):                                    # 통로를 받치는 흰 기둥(안마당 바닥까지)
+            det.cyl(bx0 + ux * bl * k / 4 - uy * sgn * (BW - 2), by0 + uy * bl * k / 4 + ux * sgn * (BW - 2), RCOURT, G + F - 2, 1.6, 'H', seg=16)
     for k in range(1, 8):
-        det.box(-0.4, 0.4, -5.9, 5.9, G + 2 * F + 2, G + 4 * F - 2, 'b', rz=brz)
+        det.box(-0.4, 0.4, -BW - 0.4, BW + 0.4, G + 2 * F + 2, G + 4 * F - 2, 'b', rz=brz)
         det.items[-1]['p'][0], det.items[-1]['p'][1] = bx0 + (bx1 - bx0) * k / 8.0, by0 + (by1 - by0) * k / 8.0
     # 날개 동쪽 면 줄무늬 띠의 흰 가로줄: 북쪽(덱 옆)에서 넓고 남쪽 끝으로 모인다(드론 13초)
     for k in range(6):
         det.bar((172.3, 86, ZWT + 6 * k + 5.5), (172.3, WY1, G + 4 * F + (k + 0.8) * (WD + 3) / 6.0), 0.45, 'H')
     # 7층 남동 쉼터의 비스듬한 벽(복셀 층계를 덮는 매끈한 흰 벽 + 창)
-    sl = math.hypot(44, 50); srz = math.degrees(math.atan2(50, -44))
+    sl = math.hypot(21, 44); srz = math.degrees(math.atan2(44, -21))
     for (a0, a1, z0, z1, c, off) in ((-sl / 2, sl / 2, RDECK, RTOP + 3, 'H', 0.9), (-14, -4, RDECK + 9, RDECK + 17, 'n', 1.3), (6, 16, RDECK + 9, RDECK + 17, 'n', 1.3)):
         det.box(a0, a1, -0.8, 0.8, z0, z1, c, rz=srz)
         t = (a0 + a1) / 2 / sl
-        det.items[-1]['p'][0] = 60 - 44 * t + off * 50 / sl; det.items[-1]['p'][1] = 263 + 50 * t + off * 44 / sl
+        det.items[-1]['p'][0] = 65.5 - 21 * t + off * 44 / sl; det.items[-1]['p'][1] = 248 + 44 * t + off * 21 / sl
+    # 안마당 쪽 비스듬한 벽(긴 동 북동 모서리 (112,51) → (BARW,98))도 매끈한 파란 유리 판 + 층마다 흰 띠로 덮는다
+    wl = math.hypot(112 - BARW, 98 - 51); wrz = math.degrees(math.atan2(98 - 51, BARW - 112))
+    wcx, wcy = (112 + BARW) / 2.0, (51 + 98) / 2.0
+    wnx, wny = (98 - 51) / wl, (112 - BARW) / wl            # 안마당 쪽(남동) 바깥 방향
+
+    def _wallbox(z0, z1, c, off, a0=-wl / 2, a1=wl / 2):
+        det.box(a0, a1, -0.6, 0.6, z0, z1, c, rz=wrz)
+        t = (a0 + a1) / 2 / wl
+        det.items[-1]['p'][0] = wcx + (BARW - 112) * t + off * wnx; det.items[-1]['p'][1] = wcy + (98 - 51) * t + off * wny
+    _wallbox(RCOURT, RTOP - F + 2, 'B', 0.6)
+    _wallbox(RTOP - F + 2, RTOP + 3, 'H', 0.6)
+    for z in range(G, RTOP - F, F):
+        _wallbox(z - 1.5, z + 1.5, 'H', 0.9)
+    for k in range(1, 6):
+        _wallbox(RCOURT, RTOP - F + 2, 'b', 0.9, -wl / 2 + wl * k / 6.0 - 0.4, -wl / 2 + wl * k / 6.0 + 0.4)
     # 날개 경사로 판(복셀 층계를 덮는 매끈한 판): 동쪽 길·서쪽 길·남쪽 U턴 평지, 가운데 흰 칸막이
     tl = math.degrees(math.atan(WD / float(WU - WY0)))
     det.box(WXM + 2, 170, WY0 + 1, WU, RDECK - WD / 2 + 1.2, RDECK - WD / 2 + 2.0, '?', tilt=tl)
@@ -955,20 +991,55 @@ def research():
             for py in (y0 + 2, y1 - 2):
                 det.bar((px, py, RTOP + 1), (px, py, RTOP + 2.6 + ph * (37 - px) / 32.0), 0.35, 'N')
     # 둥근 은색 천창(태양광 동쪽, 드론 18·21초: 반투명 회색 반원통, 축은 남북)
-    det.vault(56, 163, RTOP + 1, RTOP + 10, 62, 21, 'l', rz=90, mat=3)
-    det.box(34, 78, 131, 195, RTOP + 0.5, RTOP + 1.2, 'M')
+    det.vault(56, 160, RTOP + 1, RTOP + 9, 62, 16, 'l', rz=90, mat=3)
+    det.box(39, 73, 128, 192, RTOP + 0.5, RTOP + 1.2, 'M')
     # 실외기 무리(드론 18초: 태양광 북쪽 끝과 돔 사이)
     for k in range(6):
         _ac(m, 28 + (k % 3) * 9, 68 + (k // 3) * 7, RTOP)
     # 은색 천체 관측 돔(흰 원통 받침, 가운데 여닫이 틈)
-    DCX, DCY, DR = 62.0, 58.0, 16.0                       # 위성: 지름 약 32복셀, 드론 14초: 반짝이는 은색
+    DCX, DCY, DR = 55.0, 50.0, 16.0                       # 위성: 지름 약 32복셀, 드론 14초: 반짝이는 은색
     det.cyl(DCX, DCY, RTOP + 1, RTOP + 6, DR + 0.6, 'H', seg=64)
     det.sph(DCX, DCY, RTOP + 6, RTOP + 6 + DR, DR, 'l', gap_az=200, gap=9, mat=4)
     det.sph(DCX, DCY, RTOP + 6, RTOP + 6 + DR - 0.6, DR - 0.6, 'F')
     # 접시 안테나 둘(드론 15·18·21초: 머리 지붕 동쪽 가장자리와 안마당 쪽 모서리)
-    for (ax, ay, az) in ((168, 52, 20), (104, 70, 250)):
+    for (ax, ay, az) in ((168, 52, 20), (90, 62, 250)):
         det.bar((ax, ay, RTOP + 1), (ax, ay, RTOP + 9), 0.4, 'M')
         det.sph(ax, ay, RTOP + 7, RTOP + 8.2, 4.2, 'h', tilt=55, rz=az, mat=4)
+    # ---- 지하 1층과 남쪽 기단(2026-12-14 배치도 땅 높이 + 항공 사진 ref-aerial.png). 여기까지는 1층 바닥(EL 76.7, 동쪽 광장)을 z 0으로
+    # 그렸다. 전체를 RB1만큼 올리고, 남쪽 광장(EL 72.1)에서 드러나는 지하 1층을 그 아래에 넣는다. 동·북쪽은 지형이 덮는다
+    m.solid[:, :, RB1:] = m.solid[:, :, :RZ - RB1].copy(); m.solid[:, :, :RB1] = False
+    m.col[:, :, RB1:] = m.col[:, :, :RZ - RB1].copy()
+    m.rnorm[:, :, RB1:] = m.rnorm[:, :, :RZ - RB1].copy()
+    det.shift_z(RB1)
+    pod = (_inpoly(RPOD, xs, ys) | ((xs < 112) & (ys >= BARY1) & (ys < 300))) & ~(head | bar)
+    full = head | bar | wing | court | pod
+    fp = np.pad(full, 1)
+    fedge = full & ~(fp[:-2, 1:-1] & fp[2:, 1:-1] & fp[1:-1, :-2] & fp[1:-1, 2:])
+    mul = (np.floor(xs) + np.floor(ys)) % 8 == 0
+    m.solid[full, :RB1] = True; m.col[full, :RB1] = m.C['H']; m.rnorm[full, :RB1] = 0
+    m.col[fedge & ~mul, 2:RB1 - 4] = m.C['b']; m.col[fedge & mul, 2:RB1 - 4] = m.C['n']; m.col[fedge, :2] = m.C['W']
+    # 기단 지붕: 갈색 마루 덱(위성), 긴 동 바로 앞은 밝은 바닥 띠(위성 흰 띠, 높이는 덱과 같다고 봄 — 추정), 가장자리는 흰 테
+    deckc = pod & ~fedge
+    m.col[deckc & ((np.floor(xs) + np.floor(ys)) % 4 != 0), RB1 - 1] = m.C['U']
+    m.col[deckc & ((np.floor(xs) + np.floor(ys)) % 4 == 0), RB1 - 1] = m.C['u']
+    m.col[deckc & (xs < BARW) & (ys < 288), RB1 - 1] = m.C['w']
+    # 세모 기단의 남동 변은 비스듬해서 매끈한 유리 판으로 덮는다
+    pl = math.hypot(171 - 118, 300 - 272); prz = math.degrees(math.atan2(300 - 272, 118 - 171))
+    pnx, pny = (300 - 272) / pl, (171 - 118) / pl
+
+    def _podbox(z0, z1, c, off, a0=-pl / 2, a1=pl / 2):
+        det.box(a0, a1, -0.6, 0.6, z0, z1, c, rz=prz)
+        t = (a0 + a1) / 2 / pl
+        det.items[-1]['p'][0] = 144.5 + (118 - 171) * t + off * pnx; det.items[-1]['p'][1] = 286 + (300 - 272) * t + off * pny
+    _podbox(0, RB1 - 4, 'b', 0.5)
+    _podbox(RB1 - 4, RB1 + 0.5, 'H', 0.8)
+    for k in range(1, 8):
+        _podbox(0, RB1 - 4, 'n', 0.8, -pl / 2 + pl * k / 8.0 - 0.35, -pl / 2 + pl * k / 8.0 + 0.35)
+    # 남쪽 현관(항공 사진: 기단 유리벽 가운데 흰 캐노피)
+    m.col[58:102, 299, 2:RB1 - 12] = m.C['n']
+    det.box(52, 108, 300, 308, RB1 - 12, RB1 - 10.5, 'H')
+    for cx in (55, 105):
+        det.cyl(cx, 306.5, 0, RB1 - 12, 0.8, 'M', seg=12)
     return m
 
 
@@ -1886,7 +1957,7 @@ for _n in ('main_hall', 'dorm2', 'research', 'study', 'dining', 'council', 'dorm
     globals()[_n] = _realize(globals()[_n])
 
 
-ALL = {_k: (_f, _a, _b, (_w * SCALE, _h * SCALE)) for _k, (_f, _a, _b, (_w, _h)) in {'campus-main': (main_hall, None, None, (28, 10)), 'campus-dorm2': (dorm2, None, None, (16, 5)), 'campus-research': (research, None, None, (12, 18)),
+ALL = {_k: (_f, _a, _b, (_w * SCALE, _h * SCALE)) for _k, (_f, _a, _b, (_w, _h)) in {'campus-main': (main_hall, None, None, (28, 10)), 'campus-dorm2': (dorm2, None, None, (16, 5)), 'campus-research': (research, None, None, (12, 20)),
        'campus-study': (study, None, None, (4.7, 14.5)), 'campus-dining': (dining, None, None, (7, 9)), 'campus-council': (council, None, None, (4.8, 2.8)),
        'campus-dorm1': (dorm1, None, None, (3.1, 9.2)), 'campus-areum': (areum, None, None, (7.7, 6.75)), 'campus-changjo': (changjo, None, None, (7.5, 12.25)),
        'campus-greenclub': (greenclub, None, None, (9.4, 14.4)), 'campus-library': (library, None, None, (5.5, 8.2)),
