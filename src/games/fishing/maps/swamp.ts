@@ -51,4 +51,4 @@ export const SWAMP = openForest(defineMap('swamp', [
   exits: [{ edge: 'e', from: 11, to: 12, target: 'forest', entry: { tx: 2, ty: 11, facing: 'right' } }],
   teleporter: { tiles: { tx: 27, ty: 26, w: 2, h: 2 }, front: { tx: 27, ty: 28, facing: 'down' } },
   world: { tx: -96, ty: -34 },
-}))
+}), new Set(), ['e'])

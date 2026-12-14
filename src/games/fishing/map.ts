@@ -121,7 +121,8 @@ export type TileFacing = { tx: number; ty: number; facing: Facing }
  * - 안쪽 출구(동굴 입구 등): at 사각형 안의 걸을 수 있는 칸.
  */
 export type Exit =
-  | { edge: 'n' | 's' | 'e' | 'w'; from: number; to: number; target: AreaId; entry: TileFacing }
+  // far: 멀리 떨어진 곳(암전으로 넘어가고, 돌려 보는 시점에서 맞은편 맵을 잇대어 그리지 않는다)
+  | { edge: 'n' | 's' | 'e' | 'w'; from: number; to: number; target: AreaId; entry: TileFacing; far?: true }
   | { at: Rect; target: AreaId; entry: TileFacing }
 
 /**

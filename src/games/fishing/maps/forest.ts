@@ -15,6 +15,9 @@ export const FOREST_CHOP_SPOTS: readonly (readonly [number, number])[] = [
 // 웅덩이 가 풀밭에서 웅덩이를 보면 waterfall, 연못 가에서 연못을 보면 pond. 폭포·절벽 앞은 낚시 불가.
 // 동굴 입구(E): 웅덩이 동쪽 작은 빈터 위 절벽(tx 35, ty 5). 동굴을 열기 전에는 돌무더기로 막혀 있고,
 // 바로 아래 빈터(tx 35, ty 6)에서 위를 보면 구매 창. 열리면 입구 칸에 들어서는 순간 동굴로 간다.
+// 동쪽 끝 아래 4줄(ty 34~37)은 강 맵이 아니라 마을 북서쪽 숲과 맞닿아 이어지지 않는다: 늘 나무
+const EAST_VILLAGE_EDGE = [34, 35, 36, 37].flatMap((y) => [`46,${y}`, `47,${y}`])
+
 export const FOREST = openForest(defineMap('forest', [
   'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
   'TTTTTcccccccccccccccccwwwccccccccccccccccccTTTTT',
@@ -47,13 +50,13 @@ export const FOREST = openForest(defineMap('forest', [
   'TTTTTf,,,ppppppppp,fTT,TTTTTTTTTTTTT,=,,,,,rrrrT',
   'TTTTTTT,,f,,,pp,,,,ffTTTTTTTTTTTTTTT,====,,rrrrT',
   'TTTTTTTT,,,,,,,,,f,fTTTTTTTTTTTTTTTT,,,,,,,rrrrT',
-  'TTTTTTTT,T,f,,,,,,TTTTTTTTTTTTTTTTTTTTTT,,,rrrrT',
-  'TTTTTTTTTTT,TT,TTTTTTTTTTTTTTTTTTTTTTTTT,TrrrrrT',
-  'TTTTTTTTrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrT',
-  'TTTTTTrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrTT',
-  'TTTTrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrTTTTT',
-  'TTTrrrrTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
-  'TTTrrrrTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'T,,,,,,,,T,f,,,,,,TTTTTTTTTTTTTTTTTTTTTT,,,rrrrT',
+  'T,,TTTTTTTT,TT,TTTTTTTTTTTTTTTTTTTTTTTTT,TrrrrrT',
+  'T,,TTTTTrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrT',
+  'T,,TTTrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrTT',
+  'T,,TrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrTTTTT',
+  'T,,rrrrTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'T,,rrrrTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
 ], {
   spots: { pond: 'pond', basin: 'waterfall' },
   exits: [
@@ -63,6 +66,8 @@ export const FOREST = openForest(defineMap('forest', [
     { at: { tx: 35, ty: 5, w: 1, h: 1 }, target: 'cave', entry: { tx: 24, ty: 31, facing: 'up' } },
     // 서쪽 출구 → 늪지 동쪽 출구 두 칸 안쪽. 잠긴 동안 엉킨 덩굴(tx 1, ty 11~12)이 막는다
     { edge: 'w', from: 11, to: 12, target: 'swamp', entry: { tx: 45, ty: 11, facing: 'left' } },
+    // 남쪽 → 갯벌 북서쪽 강가 오솔길(tx 1)
+    { edge: 's', from: 1, to: 2, target: 'tideflat', entry: { tx: 1, ty: 2, facing: 'down' } },
   ],
   gates: [
     { area: 'cave', tiles: { tx: 35, ty: 5, w: 1, h: 1 }, look: 'rubble', front: { tx: 35, ty: 6, facing: 'up' } },
@@ -71,4 +76,4 @@ export const FOREST = openForest(defineMap('forest', [
   // 순간이동기: 폭포 빈터로 오르는 길(tx 29) 끝 서쪽 풀밭. 세계 지도에서 강 서쪽
   teleporter: { tiles: { tx: 28, ty: 11, w: 2, h: 2 }, front: { tx: 28, ty: 13, facing: 'down' } },
   world: { tx: -48, ty: -34 },
-}), new Set(FOREST_CHOP_SPOTS.map(([x, y]) => `${x},${y}`)))
+}), new Set([...FOREST_CHOP_SPOTS.map(([x, y]) => `${x},${y}`), ...EAST_VILLAGE_EDGE]), ['e', 'w', 's'])
