@@ -751,10 +751,13 @@ def research():
     deck = _inpoly(RDECKP, xs, ys) & head
     bar = (xs < 82) & (ys >= 78)
     wing = (xs >= 131) & (xs < 172) & (ys >= 82) & (ys < 202)
-    atrium = ((xs >= 82) & (xs < 131) & (ys >= 168) & (ys < 212)) | ((xs >= 82) & (xs < 98) & (ys >= 64) & (ys < 212))   # 위성: 긴 동 동쪽에 남북으로 긴 짙은 유리 띠(높이는 추정)
-    court = (xs >= 98) & (xs < 131) & (ys >= 64) & (ys < 168)
+    # 2026-12-14 층별 안내도(ref-src-floors.png) + 드론 19초 + 나무위키 안마당 사진: 긴 동과 날개 사이는 유리 덩이가 아니라
+    # 1층 바닥까지 뚫린 안마당이다(둘레가 파란 유리벽이라 위성에서 짙은 유리 띠로 보였다). 4·5층만 남쪽에서 비스듬한 복도로 이어진다
+    court = (xs >= 82) & (xs < 131) & (ys >= 64) & (ys < 202)
+    # 7층 남동 모서리는 쉼터 테라스(안내도 728 노을쉼터, 드론 19초 갈색 바닥): 세모로 잘려 7층 바닥 높이(크기는 드론 눈대중)
+    sdeck = bar & ((xs - 38) / 44.0 + (ys - 238) / 50.0 > 1)
     top = np.zeros((RX, RY), int)
-    top[court] = G; top[atrium] = RWING - F; top[wing] = RWING
+    top[court] = 2; top[wing] = RWING
     # 날개 지붕은 북쪽 덱 높이에서 남쪽 끝 4층 높이까지 한 판으로 기운 경사 지붕이다(항공 사진: 연회색 비탈, 남쪽 면은 기단 + 유리 띠 셋.
     # 2026-12-14 사용자 "계단식이 아니라 경사로 느낌" → 옛 계단 세 단을 경사로)
     # 2026-12-14 사용자 "경사로가 U턴을 한 번" + 드론 18·21초: 날개 지붕 가운데에 남북으로 흰 칸막이 벽이 있고 남쪽 끝에서 끊긴다
@@ -767,8 +770,23 @@ def research():
     laneA = RDECK - 2 * WD + yw * WD     # 서쪽 길: 남 RDECK − WD → 북 RDECK − 2WD
     top[wing] = np.round(np.where(xs[wing] >= WXM + 1, laneB[wing], laneA[wing])).astype(int)
     top[head | bar] = RTOP
+    top[deck | sdeck] = RDECK          # 덱은 둘레 벽 없이 7층 바닥 높이(드론 11·19초: 낮은 난간벽만 있고 바로 아래가 줄무늬 유리)
     reg = np.zeros((RX, RY), 'U1'); reg[:] = ' '
-    reg[court] = 'c'; reg[atrium] = 'a'; reg[wing] = 'w'; reg[head] = 'h'; reg[bar] = 'b'
+    reg[court] = 'c'; reg[wing] = 'w'; reg[head] = 'h'; reg[bar] = 'b'
+    # 동쪽 면 무늬(나무위키 외관 사진 + 드론 9~13·19초, 높이·자리는 사진 눈대중): 북동 덩이는 필로티 위 흰 벽, 그 위 줄무늬 유리.
+    # 흰 벽은 남쪽으로 화살촉처럼 뾰족해지고(끝 y≈135), 줄무늬 띠는 남쪽으로 갈수록 얇아진다. 날개 남쪽은 3~5층 유리 + 층마다 밝은 판 띠
+    ZP, ZWT = G + 12, G + 3 * F + 14     # 필로티 위 끝, 흰 벽 위 끝
+    YT, YK, YC = 135.0, 110.0, 104.0     # 화살촉 끝, 윗변이 꺾이는 곳, 흰 계단실 벽 남쪽 끝
+
+    def east(y, z):
+        zu = ZWT if y <= YK else ZWT - (ZWT - (G + 2 * F)) * (y - YK) / (YT - YK)       # 흰 벽 윗변
+        zl = (0 if y >= 56 else ZP) if y < YC else G + (2 * F) * (y - YC) / (YT - YC)   # 흰 벽 아랫변
+        if y < YT and zl <= z < zu:
+            return 'H'
+        zb = ZWT if y <= YK else ZWT + (G + 4 * F - ZWT) * (y - YK) / (202.0 - YK)       # 줄무늬 띠 아랫변
+        if z >= zb:                                      # 날개 쪽 흰 줄은 부채꼴로 벌어져서 진짜 살로 따로 붙인다
+            return 'H' if y < 86 and (z - ZWT) % 6 == 5 else 'B'
+        return None
     for x in range(RX):
         for y in range(RY):
             if top[x, y]:
@@ -784,18 +802,22 @@ def research():
     def style(x, y, z, face):
         r = reg[x, y]
         u = x if face in ('s', 'n') else y
-        if r == 'c': return 'M'
+        if r == 'c': return 'W'
+        if face == 'e' and r in ('w', 'h') and x >= 168:
+            c = east(y + 0.5, z)
+            if c: return c
         if z < G:                                         # 기단 층: 짙은 유리, 위에 흰 띠
             if z >= G - 3: return 'H'
             return 'n' if u % 8 == 0 or z < 2 else 'b'
         zz = (z - G) % F
-        if r == 'a':                                      # 아트리움: 통유리
-            return 'b' if u % 7 == 0 or zz == 0 else ('B' if zz < 14 else 'C')
-        if r == 'w':                                      # 날개: 층마다 흰 띠 + 파란 유리
-            if zz < 8: return 'H'
-            return 'b' if u % 6 == 0 else ('B' if zz < 17 else 'C')
+        if r == 'w':                                      # 날개 3~5층: 파란 유리, 동·남쪽 면은 층마다 밝은 판 띠(드론 13초)
+            if z >= G + 4 * F:
+                return 'H' if (z - G - 4 * F) % 5 == 4 else 'B'
+            if zz < 2: return 'b'
+            if face in ('e', 's') and 9 <= zz < 20:
+                return 'N' if u % 5 == 0 or zz in (9, 14) else 'l'
+            return 'b' if u % 6 == 0 else 'B'
         if z >= RTOP - F + 2:                             # 긴 동·머리 꼭대기 층: 흰 띠에 작은 창
-            if r == 'b' and face == 's' and 22 <= x < 70 and zz >= 6: return 'F' if x % 12 == 10 else 'n'   # 남쪽 끝 꼭대기 트인 곳
             if 9 <= zz < 16 and (u // 3) % 4 == 1: return 'g'
             return 'H'
         if r == 'b':
@@ -808,11 +830,13 @@ def research():
             return stripes(u, z, zz)
         # 머리: 북동 면은 아래 흰 벽(작은 창) + 위 줄무늬 유리, 북서 비스듬한 면은 줄무늬 유리
         ne = deck[x, y] or x >= 120
-        if ne and z < G + F:                               # 북동 머리 아래: 짙은 기둥만 선 필로티(나무위키 사진)
-            return 'u' if u % 16 < 3 else 'k'
-        if ne and z < G + 4 * F:
-            if 9 <= zz < 15 and (u // 4) % 5 == 2: return 'g'
+        if ne and z < ZP:                                  # 북동 머리 아래: 필로티(나무위키 사진, 뒤에서 진짜로 파낸다)
+            return 'b'
+        if ne and z < ZWT:
+            if 9 <= zz < 15 and (u // 4) % 7 == 2 and G + F <= z < G + 3 * F: return 'g'
             return 'H'
+        if ne and z < RDECK + 8:                           # 흰 벽 위: 파란 유리에 흰 가로줄(6층 합동강의실)
+            return 'H' if (z - ZWT) % 6 == 5 else 'B'
         return stripes(u, z, zz)
 
     for x in range(RX):
@@ -823,8 +847,12 @@ def research():
             for face, (dx, dy) in (('e', (1, 0)), ('w', (-1, 0)), ('s', (0, 1)), ('n', (0, -1))):
                 ax, ay = x + dx, y + dy
                 o = int(top[ax, ay]) if 0 <= ax < RX and 0 <= ay < RY else 0
+                dk = 0 <= ax < RX and 0 <= ay < RY and deck[ax, ay]
                 for z in range(o, t):
-                    m.paint(x, x + 1, y, y + 1, z, z + 1, style(x, y, z, face))
+                    c = style(x, y, z, face)
+                    if dk and z >= RDECK:                 # 덱에 면한 7층 벽: 짙은 통유리(드론 11초, 테라스쉼터 앞)
+                        c = 'H' if z >= RTOP - 3 else ('F' if (x if face in ('s', 'n') else y) % 7 == 0 else 'n')
+                    m.paint(x, x + 1, y, y + 1, z, z + 1, c)
     # 지붕
     p = np.pad(top, 1)
     edge = (top > 0) & ((p[:-2, 1:-1] < top) | (p[2:, 1:-1] < top) | (p[1:-1, :-2] < top) | (p[1:-1, 2:] < top))
@@ -837,21 +865,73 @@ def research():
             t = int(top[x, y]); r = reg[x, y]
             if not t:
                 continue
-            if r == 'c':
-                m.box(x, x + 1, y, y + 1, t, t + 1, 'm' if (x // 8 + y // 8) % 2 else 'M')
-            elif deck[x, y] and not rim[x, y]:            # 덱: 난간벽 높이는 그대로, 안만 한 층 내려앉음
-                m.carve(x, x + 1, y, y + 1, RDECK, RTOP + 1)
+            if r == 'c':                                  # 안마당 바닥: 밝은 돌 포장(나무위키 안마당 사진)
+                m.box(x, x + 1, y, y + 1, t, t + 1, 'W' if x % 12 == 0 or y % 12 == 0 else 'w')
+            elif (deck[x, y] or sdeck[x, y]) and not edge[x, y]:   # 덱: 갈색 마루
                 m.box(x, x + 1, y, y + 1, RDECK - 1, RDECK, 'U' if (x + y) % 4 else 'u')
+            elif deck[x, y] or sdeck[x, y]:               # 덱 바깥 끝: 낮은 흰 난간벽(약 1.1 m)
+                m.box(x, x + 1, y, y + 1, t, t + 7, 'H'); m.paint(x, x + 1, y, y + 1, t + 6, t + 7, 'h')
             elif rim[x, y]:
                 m.box(x, x + 1, y, y + 1, t, t + 3, 'H'); m.paint(x, x + 1, y, y + 1, t + 2, t + 3, 'h')
-            elif r == 'a':
-                m.box(x, x + 1, y, y + 1, t, t + 1, 'n' if x % 7 == 0 or y % 7 == 0 else 'b')
             elif r == 'w':
                 m.box(x, x + 1, y, y + 1, t, t + 1, '?')   # 드론 18·21초: 날개 지붕은 연회색 경사로(파란 천창 없음)
             else:
                 m.box(x, x + 1, y, y + 1, t, t + 1, 'x' if (x * 7 + y * 13) % 41 else 'X')
     # 고해상 세부(2026-12-14 본관 방식): 태양광·둥근 천창·돔·접시 안테나·경사 지붕 판은 진짜 도형
     det = m.det = getattr(m, 'det', None) or Det()
+    # 북동 덩이 아래 필로티: 4~6층만 동쪽으로 내밀고(안내도: 1~3층은 좁다) 그 아래는 검붉은 둥근 기둥(나무위키 외관·안마당 사진)
+    pil = deck & (xs >= 146)
+    for x in range(RX):
+        for y in range(RY):
+            if pil[x, y]:
+                m.carve(x, x + 1, y, y + 1, 0, ZP)
+            elif deck[x, y] and x >= 143:
+                m.paint(x, x + 1, y, y + 1, 0, ZP, 'b')
+    for cx in (152, 167, 182):
+        for cy in (8, 26, 44, 62, 80):
+            if pil[cx - 3, cy] and deck[min(cx + 4, RX - 1), cy] and deck[cx, max(cy - 4, 0)] and deck[cx, cy + 4]:
+                det.cyl(cx, cy, 0, ZP, 2.6, 'r', seg=20, mat=0)
+    # 날개 2층은 트인 층(나무위키 안마당 사진: 2층 높이 필로티에서 안마당을 내려다본다, 드론 13초: 검붉은 기둥 + 동쪽 끝 난간 길)
+    OY0 = int(YC)
+    m.carve(131, 172, OY0, WY1, G, G + F)
+    m.paint(131, 172, OY0, WY1, G - 1, G, 'm')
+    m.paint(131, 172, OY0 - 1, OY0, G, G + F, 'H')
+    for cx in (136, 167):
+        for cy in range(OY0 + 8, WY1, 18):
+            det.cyl(cx, cy, G, G + F, 2.2, 'r', seg=20, mat=0)
+    det.rail([(171.4, OY0), (171.4, WY1 - 0.6), (131.6, WY1 - 0.6), (131.6, OY0)], G, G + 7, 'l', post=3.0, r=0.16)
+    # 그 난간 길에서 북동 필로티 마당으로 내려가는 바깥 계단(드론 9·13초, 자리·단 수는 눈대중)
+    NS = 14
+    for k in range(NS):
+        y1 = OY0 - k * 3.2
+        det.box(172, 180, y1 - 3.2, y1, 0, G - (k + 1) * G / float(NS + 1), 'h')
+    det.box(172, 180, OY0, OY0 + 6, 0, G, 'h')
+    det.rail([(180, OY0 + 6), (180, OY0)], G, G + 7, 'l', post=3.0, r=0.16)
+    det.bar((180, OY0, G + 7), (180, OY0 - NS * 3.2, 7 + G / float(NS + 1)), 0.2, 'l')
+    for k in range(0, NS + 1, 2):
+        y1 = OY0 - k * 3.2; z1 = G - k * G / float(NS + 1)
+        det.bar((180, y1, z1), (180, y1, z1 + 7), 0.16, 'l')
+    # 4·5층 연결 복도(안내도 4F·5F: 긴 동에서 날개 남쪽 끝으로 비스듬히, 드론 19초: 흰 턱 두른 좁은 지붕). 아래는 트임
+    bx0, by0, bx1, by1 = 80.0, 238.0, 136.0, 199.0
+    bl = math.hypot(bx1 - bx0, by1 - by0); brz = math.degrees(math.atan2(by1 - by0, bx1 - bx0))
+    bcx, bcy = (bx0 + bx1) / 2, (by0 + by1) / 2
+    det.box(bcx - bl / 2, bcx + bl / 2, bcy - 5.5, bcy + 5.5, G + 2 * F, G + 4 * F, 'B', rz=brz)
+    for z in (G + 2 * F, G + 3 * F, G + 4 * F):
+        det.box(bcx - bl / 2, bcx + bl / 2, bcy - 6.2, bcy + 6.2, z - 2, z + 2, 'H', rz=brz)
+    for sgn in (-1, 1):
+        det.box(bcx - bl / 2, bcx + bl / 2, bcy + sgn * 5.7 - 0.6, bcy + sgn * 5.7 + 0.6, G + 4 * F + 2, G + 4 * F + 5, 'H', rz=brz)
+    for k in range(1, 8):
+        det.box(-0.4, 0.4, -5.9, 5.9, G + 2 * F + 2, G + 4 * F - 2, 'b', rz=brz)
+        det.items[-1]['p'][0], det.items[-1]['p'][1] = bx0 + (bx1 - bx0) * k / 8.0, by0 + (by1 - by0) * k / 8.0
+    # 날개 동쪽 면 줄무늬 띠의 흰 가로줄: 북쪽(덱 옆)에서 넓고 남쪽 끝으로 모인다(드론 13초)
+    for k in range(6):
+        det.bar((172.3, 86, ZWT + 6 * k + 5.5), (172.3, WY1, G + 4 * F + (k + 0.8) * (WD + 3) / 6.0), 0.45, 'H')
+    # 7층 남동 쉼터의 비스듬한 벽(복셀 층계를 덮는 매끈한 흰 벽 + 창)
+    sl = math.hypot(44, 50); srz = math.degrees(math.atan2(50, -44))
+    for (a0, a1, z0, z1, c, off) in ((-sl / 2, sl / 2, RDECK, RTOP + 3, 'H', 0.9), (-14, -4, RDECK + 9, RDECK + 17, 'n', 1.3), (6, 16, RDECK + 9, RDECK + 17, 'n', 1.3)):
+        det.box(a0, a1, -0.8, 0.8, z0, z1, c, rz=srz)
+        t = (a0 + a1) / 2 / sl
+        det.items[-1]['p'][0] = 60 - 44 * t + off * 50 / sl; det.items[-1]['p'][1] = 263 + 50 * t + off * 44 / sl
     # 날개 경사로 판(복셀 층계를 덮는 매끈한 판): 동쪽 길·서쪽 길·남쪽 U턴 평지, 가운데 흰 칸막이
     tl = math.degrees(math.atan(WD / float(WU - WY0)))
     det.box(WXM + 2, 170, WY0 + 1, WU, RDECK - WD / 2 + 1.2, RDECK - WD / 2 + 2.0, '?', tilt=tl)
