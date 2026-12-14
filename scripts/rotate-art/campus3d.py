@@ -45,7 +45,7 @@ DIRS = [  # (축, 부호, 법선 번호): 0 +x 1 -x 2 +y 3 -y 4 +z 5 -z
 
 # 재질(2026-12-14 본관 시안 → 사용자 "이 방식으로 ㄱㄱ": 모든 건물). 우정2관은 회관 팔레트라 따로 묶는다
 import hall_model as hm     # noqa: E402
-HALL_MAT = {**{c: 1 for c in 'RrQ'}, **{c: 2 for c in 'GgiJjn'}, **{c: 4 for c in 'mMlNFA'}, **{c: 5 for c in 'xXyY'}, **{c: 6 for c in 'vVe'}}
+HALL_MAT = {**{c: 1 for c in 'RrQ'}, **{c: 2 for c in 'GgiJjnq'}, **{c: 4 for c in 'mMlNFA'}, **{c: 5 for c in 'xXyY'}, **{c: 6 for c in 'vVe'}}
 HALL_BASE = {'r': 'R', 'Q': 'R', 'i': 'G', 'j': 'G', 'J': 'G'}
 MAT_OF = {'dorm2': (hm.PAL, HALL_MAT, HALL_BASE)}
 
