@@ -69,6 +69,14 @@ class Det:
     def ring(self, cx, cy, z, r, tube, c, mat=None):
         self.items.append({'t': 'ring', 'p': [cx, cy, z, r, tube], 'c': c, 'm': MAT.get(c, 0) if mat is None else mat})
 
+    def sph(self, cx, cy, z0, z1, r, c, gap_az=0.0, gap=0.0, tilt=0.0, rz=0.0, mat=None):
+        """반구(돔·접시). 높이 z1 − z0(실제 높이 그대로, 줄이지 않는다), 꼭대기에서 밑까지 gap° 트인 틈(gap_az: 동 0 → 남 90), tilt°만큼 남쪽으로 숙임"""
+        self.items.append({'t': 'sph', 'p': [cx, cy, z0, z1, r, gap_az, gap, tilt, rz], 'c': c, 'm': MAT.get(c, 0) if mat is None else mat})
+
+    def vault(self, cx, cy, z0, z1, length, hw, c, rz=0.0, mat=None):
+        """반원통 천창: 축 길이 length(rz° 돌림, 0 = 동서), 반폭 hw, 밑 z0 → 위 z1"""
+        self.items.append({'t': 'vault', 'p': [cx, cy, z0, z1, length, hw, rz], 'c': c, 'm': MAT.get(c, 0) if mat is None else mat})
+
     def shift_y(self, sh):
         for it in self.items:
             p = it['p']
@@ -758,34 +766,38 @@ def research():
             elif r == 'a':
                 m.box(x, x + 1, y, y + 1, t, t + 1, 'n' if x % 7 == 0 or y % 7 == 0 else 'b')
             elif r == 'w':
-                m.box(x, x + 1, y, y + 1, t, t + 1, 'J' if 139 <= x < 164 and (y - 82) % 60 > 8 else 's')
+                m.box(x, x + 1, y, y + 1, t, t + 1, 'w' if (x + y) % 9 else 'W')   # 드론 18·21초: 날개 지붕은 연회색 콘크리트(파란 천창 없음)
             else:
                 m.box(x, x + 1, y, y + 1, t, t + 1, 'x' if (x * 7 + y * 13) % 41 else 'X')
-    # 태양광(긴 동 서쪽 가장자리 따라 긴 줄, 낮게 기움)
-    for y in range(84, 262):
-        for x in range(5, 37):                            # 위성: 긴 동 폭의 약 40%
-            z = RTOP + 3 + (37 - x) // 8
-            m.box(x, x + 1, y, y + 1, RTOP + 1, z + 1, 'N'); m.paint(x, x + 1, y, y + 1, z, z + 1, 'D' if x % 8 == 5 or y % 9 == 0 else 'd')
-    # 둥근 은색 천창(태양광 동쪽)
-    for x in range(34, 78):
-        for y in range(132, 194):
-            hz = int(math.sqrt(max(22 ** 2 - (x + 0.5 - 56) ** 2, 0)) * 0.4)
-            if hz > 0:
-                m.box(x, x + 1, y, y + 1, RTOP + 1, RTOP + 1 + hz, 'l' if y % 6 else 'm', n=np.array([(x - 56) / 22.0, 0, 0.8]))
-    # 은색 돔(머리 지붕, 흰 원통 받침)
+    # 고해상 세부(2026-12-14 본관 방식): 태양광·둥근 천창·돔·접시 안테나는 진짜 도형
+    det = m.det = Det()
+    # 태양광(긴 동 서쪽 가장자리 따라 긴 줄, 위성: 긴 동 폭의 약 40%). 드론 18·21초: 서쪽이 높고 안마당 쪽으로 낮게 기운 판이
+    # 남북으로 이어진다(모듈 격자). 그리는 단위 기울기 21° = 실제 약 15°
+    TLR = 21.0
+    rise = 32 * math.tan(math.radians(TLR))
+    for y0 in range(84, 262, 18):
+        y1 = min(y0 + 17, 262)
+        zc = RTOP + 3 + rise / 2
+        det.box(y0, y1, -37, -5, zc - 0.4, zc + 0.4, 'd', rz=-90, tilt=TLR)     # rz −90: 판의 x = 북쪽, y = 동쪽
+        it = det.items[-1]; it['p'][0], it['p'][1] = 21.0, (y0 + y1) / 2         # 가운데를 실제 자리로
+        for (px, ph) in ((8, rise), (34, 0.0)):
+            for py in (y0 + 2, y1 - 2):
+                det.bar((px, py, RTOP + 1), (px, py, RTOP + 2.6 + ph * (37 - px) / 32.0), 0.35, 'N')
+    # 둥근 은색 천창(태양광 동쪽, 드론 18·21초: 반투명 회색 반원통, 축은 남북)
+    det.vault(56, 163, RTOP + 1, RTOP + 10, 62, 21, 'l', rz=90, mat=3)
+    det.box(34, 78, 131, 195, RTOP + 0.5, RTOP + 1.2, 'M')
+    # 실외기 무리(드론 18초: 태양광 북쪽 끝과 돔 사이)
+    for k in range(6):
+        _ac(m, 28 + (k % 3) * 9, 68 + (k // 3) * 7, RTOP)
+    # 은색 천체 관측 돔(흰 원통 받침, 가운데 여닫이 틈)
     DCX, DCY, DR = 62.0, 58.0, 16.0                       # 위성: 지름 약 32복셀, 드론 14초: 반짝이는 은색
-    for x in range(int(DCX - DR), int(DCX + DR) + 1):
-        for y in range(int(DCY - DR), int(DCY + DR) + 1):
-            dx, dy = x + 0.5 - DCX, y + 0.5 - DCY
-            r2 = dx * dx + dy * dy
-            if r2 > DR * DR:
-                continue
-            m.box(x, x + 1, y, y + 1, RTOP + 1, RTOP + 6, 'H')
-            hz = int(math.sqrt(DR * DR - r2))
-            for z in range(RTOP + 6, RTOP + 6 + hz + 1):
-                nn = np.array([dx, dy, z - RTOP - 6 + 0.5]); nn = nn / np.linalg.norm(nn)
-                hl = dx + dy - (z - RTOP - 6) * 0.6
-                m.put(x, y, z, 'N' if abs(dx) < 1.0 and dy > 0 else ('h' if hl < -12 else ('l' if hl < -4 else ('m' if hl < 6 else 'M'))), n=nn)
+    det.cyl(DCX, DCY, RTOP + 1, RTOP + 6, DR + 0.6, 'H', seg=64)
+    det.sph(DCX, DCY, RTOP + 6, RTOP + 6 + DR, DR, 'l', gap_az=200, gap=9, mat=4)
+    det.sph(DCX, DCY, RTOP + 6, RTOP + 6 + DR - 0.6, DR - 0.6, 'F')
+    # 접시 안테나 둘(드론 15·18·21초: 머리 지붕 동쪽 가장자리와 안마당 쪽 모서리)
+    for (ax, ay, az) in ((168, 52, 20), (104, 70, 250)):
+        det.bar((ax, ay, RTOP + 1), (ax, ay, RTOP + 9), 0.4, 'M')
+        det.sph(ax, ay, RTOP + 7, RTOP + 8.2, 4.2, 'h', tilt=55, rz=az, mat=4)
     return m
 
 

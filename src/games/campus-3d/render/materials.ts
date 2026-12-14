@@ -153,6 +153,24 @@ export function detailGeometries(items: DetItem[], at: { x: number; y: number; z
       if (len < 1e-6) continue
       g = new THREE.CylinderGeometry(r * m, r * m, len, 6, 1, true)
       g.applyMatrix4(new THREE.Matrix4().compose(a.clone().addScaledVector(d, 0.5), new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()), new THREE.Vector3(1, 1, 1)))
+    } else if (it.t === 'sph') {
+      // 돔·접시: 밑면 가운데 (cx, cy, z0), 반지름 r, 높이 z1 − z0(높이를 줄인 반구), 꼭대기에서 밑까지 트인 틈(gapAz 방향, gap°),
+      // tilt°만큼 남쪽(+y)으로 숙인 뒤 rz° 돌린다
+      const [cx, cy, z0, z1, r, gapAz, gap, tilt, rz] = it.p
+      const a0 = ((gapAz + gap / 2) * Math.PI) / 180
+      g = new THREE.SphereGeometry(1, 40, 12, a0, 2 * Math.PI - (gap * Math.PI) / 180, 0, Math.PI / 2)
+      g.scale(r * m, (z1 - z0) * m, r * m)
+      const e = new THREE.Euler((tilt * Math.PI) / 180, (-rz * Math.PI) / 180, 0, 'YXZ')
+      g.applyMatrix4(new THREE.Matrix4().compose(W(cx, cy, z0), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(1, 1, 1)))
+    } else if (it.t === 'vault') {
+      // 둥근 천창(배럴): 밑 가운데 (cx, cy, z0), 위 끝 z1, 길이 len(rz° 돌린 축), 반폭 hw. 양 끝은 막는다
+      const [cx, cy, z0, z1, len, hw, rz] = it.p
+      g = new THREE.CylinderGeometry(1, 1, len * m, 32, 1, false, 0, Math.PI)
+      const uv = g.getAttribute('uv')
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * hw * m, uv.getY(i) * len * m)
+      g.rotateZ(Math.PI / 2) // 축 → x, 반원은 위(+Y)
+      g.scale(1, (z1 - z0) * m, hw * m)
+      g.applyMatrix4(new THREE.Matrix4().compose(W(cx, cy, z0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (-rz * Math.PI) / 180, 0)), new THREE.Vector3(1, 1, 1)))
     } else {
       const [cx, cy, z, r, tube] = it.p
       g = new THREE.TorusGeometry(r * m, tube * m, 6, 64)

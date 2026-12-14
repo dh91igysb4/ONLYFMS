@@ -158,6 +158,11 @@ def det_json(m):
             p[2], p[3] = zr(p[2]), zr(p[3])
         elif it['t'] == 'bar':
             p[2], p[5] = zr(p[2]), zr(p[5])
+        elif it['t'] in ('sph', 'vault'):
+            if it['t'] == 'sph':                          # 돔·접시는 둥근 모양 그대로(높이를 줄이지 않고 밑 자리만 옮김)
+                d = p[3] - p[2]; p[2] = zr(p[2]); p[3] = p[2] + d
+            else:
+                p[2], p[3] = zr(p[2]), zr(p[3])
         elif it['t'] == 'ring':
             p[2] = zr(p[2])
         out.append({'t': it['t'], 'p': [round(float(v), 3) for v in p], 'c': rgb(it['c']), 'm': it['m']})
