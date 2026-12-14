@@ -1413,48 +1413,92 @@ def changjo():
     m.box(o, o + 120, o, o + 170, 0, WH, '8'); m.paint(o, o + 120, o, o + 170, 0, 3, 'W')
     for z in range(0, WH, 3):
         m.paint(o, o + 120, o, o + 170, z, z + 1, '9')
-    for xx in (o, o + 119):
-        for k, a in enumerate(range(o + 8, o + 156, 20)):
-            if k % 3 == 1:                                # 회색 돌판 칸(세로로 긴 창)
-                m.paint(xx, xx + 1, a - 2, a + 16, 3, WH, 'm')
-                m.paint(xx, xx + 1, a + 1, a + 13, 8, WH - 8, 'F'); m.paint(xx, xx + 1, a + 2, a + 12, 9, WH - 9, 'n')
-                continue
-            for z in (8, G + 6):
-                m.paint(xx, xx + 1, a, a + 14, z, z + 15, 'F'); m.paint(xx, xx + 1, a + 1, a + 13, z + 1, z + 14, 'n')
-                m.paint(xx, xx + 1, a, a + 14, z - 1, z, 'w')
-            for b in (a + 1, a + 8):                      # 초록 유리블록
-                m.paint(xx, xx + 1, b, b + 5, G + F + 8, G + F + 14, '4')
-    m.box(o, o + 120, o + 166, o + 170, 0, WH, 'H'); m.box(o, o + 120, o, o + 3, 0, WH, 'H')
-    # 둥근(배럴) 지붕: 진짜 반타원 원통(반폭 62, 높이 RISE, 축 남북) + 8복셀마다 골 + 양 끝 흰 벽과 테두리 + 남쪽 끝 둥근 창
     det = m.det = getattr(m, 'det', None) or Det()
+    # 2026-12-14 고해상: 긴 면을 드론 25~33초 + 나무위키 사진대로 나눈다(북 → 남): 작은 문·차양 / 벽돌 2칸 / 회색 돌판 큰 유리 칸(처마보다 높음)
+    # / 벽돌 3칸(맨 남쪽 칸 1층이 현관·차양). 벽돌 칸은 1·2층 짙은 띠창 + 흰 돌 띠, 처마 밑에 초록 유리블록(아래가 층진 모양).
+    # 동쪽 면(그물 우리 쪽)은 자료가 없어 서쪽과 같은 칸 나눔으로 둔다(추정)
+    BAYS = (o + 19, o + 41, o + 95, o + 117, o + 139)     # 벽돌 칸 시작(폭 22)
+    SY_A, SY_B = o + 63, o + 95                           # 돌판 칸
+    for xx, west in ((o, True), (o + 119, False)):
+        for z in (G - 2, G + F - 2):                      # 층 사이 흰 돌 띠
+            m.paint(xx, xx + 1, o + 3, o + 166, z, z + 2, 'w')
+        for k, a in enumerate(BAYS):
+            door = west and k == 4
+            for z in (7, G + 5):
+                if door and z == 7:
+                    continue
+                m.paint(xx, xx + 1, a + 2, a + 20, z, z + 15, 'F')
+                for q in range(4):
+                    m.paint(xx, xx + 1, a + 3 + q * 4, a + 7 + q * 4 - (0 if q == 3 else 1), z + 1, z + 14, 'n')
+                m.paint(xx, xx + 1, a + 1, a + 21, z - 1, z, 'w')
+            for b in (a + 2, a + 13):                     # 초록 유리블록(나무위키 사진: 네모 아래에 좁은 단)
+                m.paint(xx, xx + 1, b, b + 7, G + F + 10, G + F + 19, '4')
+                m.paint(xx, xx + 1, b + 2, b + 5, G + F + 6, G + F + 10, '4')
+                m.paint(xx, xx + 1, b + 3, b + 4, G + F + 3, G + F + 6, '4')
+        # 돌판 칸: 벽에서 1 나오고 처마보다 5 높다. 두 층을 잇는 짙은 유리 둘 + 가운데 흰 기둥
+        bx = xx - 1 if west else xx + 1
+        m.box(min(bx, xx), max(bx, xx) + 1, SY_A, SY_B, 0, WH + 5, 'm')
+        m.paint(bx, bx + 1, SY_A, SY_B, WH + 3, WH + 5, 'l'); m.paint(bx, bx + 1, SY_A, SY_B, 0, 3, 'W')
+        for (ga, gb) in ((SY_A + 3, SY_A + 14), (SY_A + 18, SY_A + 29)):
+            m.paint(bx, bx + 1, ga, gb, 6, WH - 6, 'F'); m.paint(bx, bx + 1, ga + 1, gb - 1, 7, WH - 7, 'n')
+            m.paint(bx, bx + 1, ga, gb, G - 1, G + 1, 'F'); m.paint(bx, bx + 1, ga, gb, G + F - 1, G + F + 1, 'F')
+            m.paint(bx, bx + 1, (ga + gb) // 2, (ga + gb) // 2 + 1, 7, WH - 7, 'F')
+        m.paint(bx, bx + 1, SY_A + 15, SY_A + 17, 3, WH + 3, 'H')
+    # 서쪽 현관(맨 남쪽 벽돌 칸 1층): 들어간 문 + 회색 차양(이름 글씨는 넣지 않는다) + 계단
+    ea = BAYS[4]
+    m.paint(o, o + 1, ea + 3, ea + 19, 0, G - 10, 'F'); m.paint(o, o + 1, ea + 5, ea + 17, 0, G - 11, '0')
+    det.box(o - 7, o + 0.5, ea, ea + 22, G - 10, G - 2, '_')
+    det.box(o - 7.2, o - 6.9, ea + 0.5, ea + 21.5, G - 9.2, G - 2.8, 'M')
+    for k in range(3):
+        det.box(o - 9 - k * 2.5, o, ea + 1, ea + 21, 0, 3.6 - k * 1.2, 'w')
+    # 북쪽 끝 작은 문 + 흰 차양(드론 25초)
+    m.paint(o, o + 1, o + 7, o + 14, 0, G - 9, 'F'); m.paint(o, o + 1, o + 8, o + 13, 0, G - 10, '0')
+    det.box(o - 5, o + 0.5, o + 5, o + 16, G - 8, G - 6, 'H')
+    # 둥근(배럴) 지붕: 진짜 반타원 원통(반폭 62, 높이 RISE, 축 남북) + 8복셀마다 골 + 양 끝 박공벽과 흰 테두리 + 남쪽 끝 둥근 창
     VX, VY0, VY1 = o + 60, o + 3, o + 166
+    m.box(o, o + 120, o + 166, o + 170, 0, WH, 'c'); m.box(o, o + 120, o, o + 3, 0, WH, 'c')
     det.vault(VX, (VY0 + VY1) / 2, WH, WH + RISE, VY1 - VY0, 62, '1', rz=90)
     for yy in range(o + 8, o + 166, 8):
         det.vault(VX, yy + 0.5, WH, WH + RISE + 0.25, 0.7, 62.25, '2', rz=90)
-    for (ya, yb) in ((o, o + 3), (o + 166, o + 170)):
-        det.vault(VX, (ya + yb) / 2, WH, WH + RISE, yb - ya, 60, 'H', rz=90)
-        det.vault(VX, (ya + yb) / 2, WH, WH + RISE + 0.8, yb - ya + 0.4, 60.8, 'h', rz=90)
+    for (ya, yb) in ((o, o + 3), (o + 166, o + 170)):     # 박공벽은 베이지(드론 25초), 테두리만 흰색
+        det.vault(VX, (ya + yb) / 2, WH, WH + RISE, yb - ya, 60, 'c', rz=90)
+        det.vault(VX, (ya + yb) / 2, WH + RISE * 0.02, WH + RISE + 0.8, yb - ya - 0.6, 60.8, 'H', rz=90)
     for xx in (o - 2, o + 120):                           # 처마 물받이
         det.box(xx, xx + 2, o + 3, o + 166, WH - 1, WH + 1, '2')
     det.sph(VX, o + 170, WH + 14, WH + 14.35, 7, 'm', tilt=90)
     det.sph(VX, o + 170.1, WH + 14, WH + 14.35, 5.5, 'n', tilt=90)
     det.box(VX - 5.5, VX + 5.5, o + 170.3, o + 170.6, WH + 13.6, WH + 14.4, 'm')
     det.box(VX - 0.4, VX + 0.4, o + 170.3, o + 170.6, WH + 8.6, WH + 19.4, 'm')
-    # 남쪽 흰 동(처마 높이, 초록 평지붕)
+    # 남쪽 흰 돌판 동(처마 높이, 초록 평지붕). 위성·드론 25초: 남쪽 면이 활처럼 둥글게 나온다 → 곧은 몸(복셀) + 둥근 앞면(부채꼴 판)
+    SAG = 9.0                                             # 활 깊이(위성 눈대중)
     SY0, SY1 = o + 170, o + 196
-    m.box(o, o + 120, SY0, SY1, 0, WH, 'H'); m.paint(o, o + 120, SY0, SY1, 0, 3, 'W')
-    m.paint(o, o + 120, SY0, SY1, G - 1, G, 's'); m.paint(o, o + 120, SY0, SY1, G + F - 1, G + F, 's')
-    m.paint(o + 3, o + 9, SY1 - 1, SY1, 3, WH - 4, 'F'); m.paint(o + 4, o + 8, SY1 - 1, SY1, 3, WH - 5, 'n')   # 서쪽 모서리 짙은 유리 틈
-    m.paint(o, o + 1, SY0 + 4, SY0 + 10, 3, WH - 4, 'F'); m.paint(o, o + 1, SY0 + 5, SY0 + 9, 3, WH - 5, 'n')
+    SYF = int(SY1 - SAG)
+    m.box(o, o + 120, SY0, SYF, 0, WH, 'h'); m.paint(o, o + 120, SY0, SYF, 0, 3, 'W')
+    for z in (G - 1, G + F - 1):
+        m.paint(o, o + 120, SY0, SYF, z, z + 1, 'w')
+    R = (60.0 ** 2 + SAG ** 2) / (2 * SAG); ccy = SY1 - R
+    ha = math.degrees(math.asin(60.0 / R))
+    det.fan(VX, ccy, 0, WH, R - SAG - 10, R, 90 - ha, 90 + ha, 'h', mat=0)
+    det.fan(VX, ccy, 0, 3, R - 2, R + 0.3, 90 - ha, 90 + ha, 'W', mat=0)
+    for z in (G - 1, G + F - 1):
+        det.fan(VX, ccy, z, z + 1, R - 2, R + 0.15, 90 - ha, 90 + ha, 'w', mat=0)
+    det.fan(VX, ccy, WH, WH + 1, R - SAG - 10, R - 2, 90 - ha, 90 + ha, 'x')
+    det.fan(VX, ccy, WH, WH + 3, R - 2, R, 90 - ha, 90 + ha, 'H', mat=0)
+    for z in (8, G + 6, G + F + 6):                       # 남쪽 면 가운데: 층마다 창 하나(드론 25초)
+        det.box(VX - 6, VX + 6, SY1 - 0.4, SY1 + 0.3, z, z + 12, 'F'); det.box(VX - 5, VX + 5, SY1 - 0.2, SY1 + 0.45, z + 1, z + 11, 'n')
+    for ya in (SY0 + 3, SY0 + 11):                        # 서쪽 면: 전 층을 잇는 짙은 유리 틈 둘(나무위키 사진)
+        m.paint(o, o + 1, ya, ya + 6, 3, WH - 3, 'F'); m.paint(o, o + 1, ya + 1, ya + 5, 4, WH - 4, 'n')
+        for z in (G, G + F):
+            m.paint(o, o + 1, ya, ya + 6, z - 1, z + 1, 'F')
     for z in (8, G + 6, G + F + 6):
-        for a in (o + 78, o + 98):
-            m.paint(a, a + 10, SY1 - 1, SY1, z, z + 12, 'F'); m.paint(a + 1, a + 9, SY1 - 1, SY1, z + 1, z + 11, 'g')
-        m.paint(o + 119, o + 120, SY0 + 8, SY0 + 18, z, z + 12, 'F'); m.paint(o + 119, o + 120, SY0 + 9, SY0 + 17, z + 1, z + 11, 'g')
-    m.paint(o + 30, o + 50, SY1 - 1, SY1, 0, G - 8, 'F'); m.paint(o + 31, o + 49, SY1 - 1, SY1, 0, G - 9, 'n')  # 현관
-    m.box(o + 26, o + 54, SY1, SY1 + 5, G - 8, G - 5, 'l')
-    _flat(m, o, o + 120, SY0, SY1, WH, rim='H')
-    for k in range(4):
-        _ac(m, o + 70 + k * 10, SY0 + 6, WH)
+        m.paint(o + 119, o + 120, SY0 + 4, SY0 + 13, z, z + 12, 'F'); m.paint(o + 119, o + 120, SY0 + 5, SY0 + 12, z + 1, z + 11, 'g')
+    _flat(m, o, o + 120, SY0, SYF, WH, rim=None)
+    m.box(o, o + 2, SY0, SYF, WH, WH + 3, 'H'); m.box(o + 118, o + 120, SY0, SYF, WH, WH + 3, 'H')
+    # 옥상 쇠 파이프 난간(둥근 앞면을 따라) + 박공벽 앞 실외기 2 + 2(위성)
+    arc = [(VX + R * math.cos(math.radians(a)) * 0.995, ccy + R * math.sin(math.radians(a)) * 0.995) for a in np.linspace(90 + ha, 90 - ha, 13)]
+    det.rail([(o + 1, SY0 + 1)] + arc + [(o + 119, SY0 + 1)], WH + 3, WH + 9, 'l', post=4.0, r=0.16)
+    for ax in (o + 34, o + 43, o + 72, o + 81):
+        _ac(m, ax, SY0 + 2, WH)
     return m
 
 
