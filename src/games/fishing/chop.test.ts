@@ -15,7 +15,7 @@ describe('숲 벌목 나무', () => {
     expect(CHOP_TREES.length).toBeLessThanOrEqual(32)
     expect(CHOP_TREES.map((t) => t.id)).toEqual(CHOP_TREES.map((_, i) => `t${i}`))
     expect(new Set(CHOP_TREES.map((t) => `${t.tx},${t.ty}`)).size).toBe(CHOP_TREES.length)
-    const reach = reachableTiles(FOREST, [{ tx: 46, ty: 18 }], ALL_AREAS_OPEN)
+    const reach = reachableTiles(FOREST, [{ tx: 46, ty: 7 }], ALL_AREAS_OPEN)
     for (const t of CHOP_TREES) {
       expect(tileAt(FOREST, t.tx, t.ty), t.id).toBe('tree')
       expect(D4.some(([dx, dy]) => reach.has(`${t.tx + dx},${t.ty + dy}`)), t.id).toBe(true)
@@ -41,7 +41,7 @@ describe('숲 벌목 나무', () => {
     expect(FOREST.nodes).toEqual([])
   })
   it('나무 옆 칸에서 나무를 보면 node 상호작용(도끼 대상)', () => {
-    const reach = reachableTiles(FOREST, [{ tx: 46, ty: 18 }], ALL_AREAS_OPEN)
+    const reach = reachableTiles(FOREST, [{ tx: 46, ty: 7 }], ALL_AREAS_OPEN)
     const t = CHOP_TREES[0]
     const facing = { '0,1': 'up', '0,-1': 'down', '1,0': 'left', '-1,0': 'right' } as const
     const [dx, dy] = D4.find(([x, y]) => reach.has(`${t.tx + x},${t.ty + y}`))!

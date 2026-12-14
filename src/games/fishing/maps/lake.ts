@@ -40,7 +40,21 @@ export const LAKE = openForest(defineMap('lake', [
   'TTTTTTTTTTTTTTTTTT,,,,,,=,,,TTTTTTTTTTTTTTTTTTTT',
   'TTTTTTTTTTTTTTTTTTT,,,,,==,TTTTTTTTTTTTTTTTTTTTT',
   'TTTTTTTTTTTTTTTTTTTTTT,,==,TTTTTTTTTTTTTTTTTTTTT',
-  'TTTTTTTTTTTTTTTTTTTTTTTT==TTTTTTTTTTTTTTTTTTTTTT',
+  'TTT,o,T,,T,T,TT,,f,,,,,,==,of,,,,,,,TT,,,,,,,TTT',
+  'TTT,,,,,,,,,f,,o,T,,,,,,==,,,,,T,,,,,,,T,,fT,TTT',
+  'TTTf,,,T,,,,,,,,,,o,,,,,==========T,,,,,,f,TTTTT',
+  'TTT,,,TTof,T,,o,,,f,,,,Tf,,,,T,,==T,,,,,,,,,,TTT',
+  'TTTcccccccccccccccccccccccccccc,==cccccccccccTTT',
+  'TTTcccccccccccccccccccccccccccc,==cccccccccccTTT',
+  'TTT,,,,,TT,,,,,,,,,,,,,,,,,,,T,,==,,,,,,,,,,,TTT',
+  'TTTfo,,o,,,,,fT,==================,,,,,,T,,T,TTT',
+  'TTT,,,,,,,,f,,,,==,,,,,,,,,,,,,,,,,,ff,T,T,,,TTT',
+  'TTTo,,o,,,,,,,,,==,,,,T,,T,,,T,,,f,T,,f,,,,o,TTT',
+  'TTTcccccccccccc,==cccccccccccccccccccccccccccTTT',
+  'TTTccccccccccccT==cccccccccccccccccccccccccccTTT',
+  'TTTT,,,T,T,,,,,,==,f,T,,,,,,,,T,T,,,,,f,,,,,,TTT',
+  'TTT,,,,,,,,TfT,,==========,,,,,,,,,T,,,,,T,T,TTT',
+  'TTTTT,,,,,,,,,,,o,,T,,,,==,,,,,,,,,,Tf,f,,,,,TTT',
   'TTTTTTTTTTTTTTTTTTTTTTTT==TTTTTTTTTTTTTTTTTTTTTT',
 ], {
   spots: { lake: 'lake' },
@@ -48,7 +62,7 @@ export const LAKE = openForest(defineMap('lake', [
   exits: [
     { edge: 's', from: 24, to: 25, target: 'river', entry: { tx: 24, ty: 1, facing: 'down' } },
     // 북동쪽 산길 → 산정 호수 남쪽 출구 한 칸 안쪽
-    { edge: 'n', from: 45, to: 46, target: 'summit', entry: { tx: 45, ty: 34, facing: 'up' } },
+    { edge: 'n', from: 45, to: 46, target: 'summit', entry: { tx: 45, ty: 48, facing: 'up' } },
   ],
   gates: [{ area: 'summit', tiles: { tx: 45, ty: 1, w: 2, h: 2 }, look: 'snowdrift', front: { tx: 45, ty: 3, facing: 'up' } }],
   // 순간이동기: 남쪽 풀밭 길(tx 24) 동쪽. 세계 지도에서 강 북쪽
