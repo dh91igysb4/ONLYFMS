@@ -77,6 +77,10 @@ class Det:
         """반원통 천창: 축 길이 length(rz° 돌림, 0 = 동서), 반폭 hw, 밑 z0 → 위 z1"""
         self.items.append({'t': 'vault', 'p': [cx, cy, z0, z1, length, hw, rz], 'c': c, 'm': MAT.get(c, 0) if mat is None else mat})
 
+    def fan(self, cx, cy, z0, z1, r0, r1, a0, a1, c, mat=None):
+        """부채꼴 판(둥근 계단 한 단): 반지름 r0~r1, 각 a0~a1°(동 0 → 남 90), 높이 z0~z1"""
+        self.items.append({'t': 'fan', 'p': [cx, cy, z0, z1, r0, r1, a0, a1], 'c': c, 'm': MAT.get(c, 0) if mat is None else mat})
+
     def shift_y(self, sh):
         for it in self.items:
             p = it['p']
@@ -1125,19 +1129,7 @@ def dorm1():
     # 맨 아래(벽돌 마당 높이 G)는 출입문, 그 앞 넓은 회색 부채꼴 계단(약 12단)이 마당으로 내려간다(드론 29초: 계단 반지름 ≈ 발코니의 2배, 위성 회색 부채꼴 반지름 약 34).
     # 맨 위는 초록 둥근 경사 지붕
     CXB, CYB, RB, RS0, RS1, NS = bx + 0.0, ty1 + 0.0, 17.0, 15.0, 34.0, 12
-    ZY = G - 16                                           # 계단 아래 끝(벽돌 마당, 땅 +10 안팎)
-    for x in range(int(CXB - RS1), bx):
-        for y in range(ty1, int(CYB + RS1) + 1):
-            r = math.hypot(x + 0.5 - CXB, y + 0.5 - CYB)
-            if r > RS1:
-                continue
-            if r < RS0:                                   # 출입문 앞 평평한 층계참
-                m.box(x, x + 1, y, y + 1, 0, G, 'W'); m.paint(x, x + 1, y, y + 1, G - 1, G, 'N')
-            else:
-                k = min(int((r - RS0) / ((RS1 - RS0) / NS)), NS - 1)
-                zt = G - round((k + 1) * (G - ZY) / NS)
-                m.box(x, x + 1, y, y + 1, 0, zt, 'W')
-                m.paint(x, x + 1, y, y + 1, zt - 1, zt, 'm' if (r - RS0) % ((RS1 - RS0) / NS) < 0.9 else 'M')
+    ZY = G - 16                                           # 계단 아래 끝(벽돌 마당, 땅 +10 안팎). 층계참·계단은 아래 진짜 도형(det.fan)
     for x in range(int(CXB - RB), bx):
         for y in range(ty1, int(CYB + RB) + 1):
             r = math.hypot(x + 0.5 - CXB, y + 0.5 - CYB)
@@ -1145,18 +1137,32 @@ def dorm1():
                 continue
             e = r / RB
             nv = np.array([x + 0.5 - CXB, y + 0.5 - CYB, 0.0]) / max(r, 0.1)
-            if e < 0.5:                                   # 1층 출입문: 짙은 유리문 벽
-                m.box(x, x + 1, y, y + 1, G, G + 18, 'n' if (int(math.degrees(math.atan2(y + 0.5 - CYB, x + 0.5 - CXB))) // 15) % 2 else 'F', n=nv)
-            for z in (G + F, G + 2 * F):                  # 흰 발코니 두 층
-                m.box(x, x + 1, y, y + 1, z - 2, z, 'H')
-                if e > 0.86:
-                    m.box(x, x + 1, y, y + 1, z, z + 8, 'h', n=nv)
-                elif e < 0.5:
-                    m.box(x, x + 1, y, y + 1, z, z + 18, 'g' if (int(math.degrees(math.atan2(y + 0.5 - CYB, x + 0.5 - CXB))) // 12) % 2 else 'G', n=nv)
             h = int((1 - e) * 8)                          # 맨 위 초록 둥근 경사 지붕
             m.box(x, x + 1, y, y + 1, T4 - 2, T4 + h, '#' if int(r) % 3 else '$', n=np.array([nv[0], nv[1], 1.2]) / 1.56)
     # 고해상 세부(2026-12-14 본관 방식). 드론 22·25·29·33초 + 위성(match/top-우정1관.png, 1복셀 ≈ 3.1픽셀)
     det = m.det = Det()
+    # 출입문 앞 층계참 + 부채꼴 계단 12단(매끈한 부채꼴 판, 디딤판 회색·코 밝은 띠)
+    det.fan(CXB, CYB, 0, G - 0.6, 0, RS0, 90, 180, 'W')
+    det.fan(CXB, CYB, G - 0.6, G, 0, RS0, 90, 180, 'M')
+    d = (RS1 - RS0) / NS
+    for k in range(NS):
+        r0, zt = RS0 + k * d, G - (k + 1) * (G - ZY) / NS
+        det.fan(CXB, CYB, 0, zt - 0.5, r0, r0 + d, 90, 180, 'W')
+        det.fan(CXB, CYB, zt - 0.5, zt, r0, r0 + d - 0.3, 90, 180, 'M')
+        det.fan(CXB, CYB, zt - 0.5, zt + 0.08, r0 + d - 0.3, r0 + d, 90, 180, 'h')
+    # 둥근 발코니 두 층(흰 바닥판 + 흰 둥근 난간벽, 안쪽 유리 벽)과 1층 짙은 유리 출입문 벽 — 매끈한 부채꼴(복셀 대신)
+    for z in (G + F, G + 2 * F):
+        det.fan(CXB, CYB, z - 2, z, 0, RB, 90, 180, 'H')
+        det.fan(CXB, CYB, z, z + 8, RB - 1.0, RB, 90, 180, 'h')
+        det.fan(CXB, CYB, z, z + 18, RB * 0.45, RB * 0.45 + 0.6, 90, 180, 'g', mat=2)
+        for k in range(1, 6):                             # 유리 벽 세로 살
+            a = math.radians(90 + 15 * k)
+            det.bar((CXB + math.cos(a) * RB * 0.47, CYB + math.sin(a) * RB * 0.47, z), (CXB + math.cos(a) * RB * 0.47, CYB + math.sin(a) * RB * 0.47, z + 18), 0.25, 'N')
+    det.fan(CXB, CYB, G, G + 18, RB * 0.45, RB * 0.45 + 0.6, 90, 180, 'n', mat=2)
+    for k in range(0, 7):
+        a = math.radians(90 + 15 * k)
+        det.bar((CXB + math.cos(a) * RB * 0.47, CYB + math.sin(a) * RB * 0.47, G), (CXB + math.cos(a) * RB * 0.47, CYB + math.sin(a) * RB * 0.47, G + 18), 0.3, 'F')
+    det.fan(CXB, CYB, G + 18, G + 20, 0, RB * 0.45 + 1.5, 90, 180, 'h')
     # 지붕 남쪽 흰 장대 + 꼭대기 등(위성 얼룩 자리, 설명 08)
     det.bar((bx + 22, o + 116, T4 + 5), (bx + 22, o + 116, T4 + 30), 0.35, 'H')
     det.sph(bx + 22, o + 116, T4 + 30, T4 + 31.2, 1.0, 'H')

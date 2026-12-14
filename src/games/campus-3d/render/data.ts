@@ -36,6 +36,7 @@ export type DetItem =
   | { t: 'ring'; p: [number, number, number, number, number]; c: number; m: number }
   | { t: 'sph'; p: [number, number, number, number, number, number, number, number, number]; c: number; m: number }
   | { t: 'vault'; p: [number, number, number, number, number, number, number]; c: number; m: number }
+  | { t: 'fan'; p: [number, number, number, number, number, number, number, number]; c: number; m: number }
 export type Terrain = { w: number; h: number; step: number; heights: Float32Array }
 
 /** gzip이면 풀고(서버가 이미 풀어 보냈으면 그대로) 돌려준다 */

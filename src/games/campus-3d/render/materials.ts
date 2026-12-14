@@ -171,6 +171,24 @@ export function detailGeometries(items: DetItem[], at: { x: number; y: number; z
       g.rotateZ(Math.PI / 2) // 축 → x, 반원은 위(+Y)
       g.scale(1, (z1 - z0) * m, hw * m)
       g.applyMatrix4(new THREE.Matrix4().compose(W(cx, cy, z0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (-rz * Math.PI) / 180, 0)), new THREE.Vector3(1, 1, 1)))
+    } else if (it.t === 'fan') {
+      // 부채꼴 판(둥근 계단 한 단): 가운데 (cx, cy), 반지름 r0~r1, 각 a0~a1°(동 0 → 남 90), 높이 z0~z1
+      const [cx, cy, z0, z1, r0, r1, a0, a1] = it.p
+      const A0 = (a0 * Math.PI) / 180
+      const A1 = (a1 * Math.PI) / 180
+      const sh = new THREE.Shape()
+      sh.moveTo(Math.cos(A0) * r1 * m, Math.sin(A0) * r1 * m)
+      sh.absarc(0, 0, r1 * m, A0, A1, false)
+      if (r0 > 0) {
+        sh.lineTo(Math.cos(A1) * r0 * m, Math.sin(A1) * r0 * m)
+        sh.absarc(0, 0, r0 * m, A1, A0, true)
+      } else sh.lineTo(0, 0)
+      sh.closePath()
+      const h = (z1 - z0) * m
+      g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 48 })
+      g.rotateX(Math.PI / 2) // 판 (u, v) → 땅 (x, y), 밀어낸 쪽 → 아래
+      g.translate(0, h, 0)
+      g.applyMatrix4(new THREE.Matrix4().makeTranslation(W(cx, cy, z0)))
     } else {
       const [cx, cy, z, r, tube] = it.p
       g = new THREE.TorusGeometry(r * m, tube * m, 6, 64)
