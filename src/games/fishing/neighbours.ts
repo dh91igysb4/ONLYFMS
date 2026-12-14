@@ -2,7 +2,7 @@
 // 가장자리 출구(edge)와 이웃 맵의 맞은편 출구를 맞대어 이웃 맵의 자리(월드 px 오프셋)를 정한다.
 // 이웃의 이웃은 그리지 않는다(맵끼리 자리가 전체로는 맞지 않을 수 있다).
 import { STATIC_DYNAMIC, TILE, isWalkable, tileOf, type Exit, type MapDef, type MapDynamic, type Opened, type Vec } from './map.ts'
-import { FEET, feetBlocked } from './walk.ts'
+import { FEET, MAX_SUBSTEP_PX, feetBlocked } from './walk.ts'
 import type { AreaId } from './data.ts'
 import { MAPS } from './maps/index.ts'
 
@@ -50,12 +50,18 @@ export function isSeam(map: MapDef, exit: Exit): boolean {
 export function seamAt(map: MapDef, pos: Vec, input: { x: number; y: number }, opened: Opened, dyn: MapDynamic = STATIC_DYNAMIC): { target: AreaId; pos: Vec } | null {
   const W = map.w * TILE
   const H = map.h * TILE
-  const touch = 0.5
+  // 걸음은 한 번에 최대 MAX_SUBSTEP_PX씩 나아가므로, 변 끝까지 그만큼 안 남았으면 닿은 것으로 본다(맵 밖으로 나가는 걸음은 막혀 변에 딱 붙지 못한다)
+  const touch = MAX_SUBSTEP_PX
   const edge = pos.y - FEET.h / 2 <= touch && input.y < 0 ? 'n'
     : pos.y + FEET.h / 2 >= H - touch && input.y > 0 ? 's'
       : pos.x - FEET.w / 2 <= touch && input.x < 0 ? 'w'
         : pos.x + FEET.w / 2 >= W - touch && input.x > 0 ? 'e' : null
   if (!edge) return null
+  // 변 끝까지 이 맵 안에서 막힘 없이 갈 수 있어야 한다(남은 틈이 나무·벽 때문이면 넘어가지 않는다)
+  const eps0 = 0.01
+  const ex = edge === 'w' ? FEET.w / 2 + eps0 : edge === 'e' ? W - FEET.w / 2 - eps0 : pos.x
+  const ey = edge === 'n' ? FEET.h / 2 + eps0 : edge === 's' ? H - FEET.h / 2 - eps0 : pos.y
+  if (feetBlocked(map, ex, ey, opened, dyn)) return null
   // 맞닿은 변 어디서든(출구 칸 범위와 상관없이) 그 변으로 이어진 이웃 맵, 안 연 지역이면 막힌다
   const nb = neighboursOf(map).find((n) => opened.has(n.map.id as AreaId) && (edge === 'n' ? n.oy + n.map.h * TILE <= 0 : edge === 's' ? n.oy >= H : edge === 'w' ? n.ox + n.map.w * TILE <= 0 : n.ox >= W))
   if (!nb) return null

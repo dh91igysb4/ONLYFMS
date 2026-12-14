@@ -6,7 +6,7 @@ import { MAX_DT_MS } from './minigame.ts'
 export const WALK_SPEED = 72 // px/s (초당 4.5타일)
 export const FEET = { w: 10, h: 6 } // pos 중심의 발 사각형
 /** 한 걸음(쪼갠 이동) 최대 거리. 발 높이(6)보다 작아야 얇은 벽을 건너뛰지 않는다. 기본 속도·최대 dt(3.6px)는 쪼개지지 않는다 */
-const MAX_SUBSTEP_PX = 4
+export const MAX_SUBSTEP_PX = 4
 
 /** heading: 마지막으로 걸은 쪽(땅 기준 8방향 0 = 오른쪽, 시계 방향 45°씩). 돌려 보는 시점이 대각 그림을 고를 때만 쓴다 */
 export type Player = { pos: Vec; facing: Facing; moving: boolean; walkMs: number; heading?: number }

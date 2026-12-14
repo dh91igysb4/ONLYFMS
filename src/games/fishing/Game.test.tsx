@@ -5018,3 +5018,16 @@ describe('마을 금고 — 결과를 모르는 기부 실패', () => {
     expect(screen.getByRole('spinbutton', { name: '기부 금액' })).toHaveValue(2000)
   })
 })
+
+describe('fishing Game: 이어 걷기', () => {
+  test('마을 북쪽 길 끝에서 위로 계속 걸으면 페이드 없이 강 맵 남쪽 끝으로 넘어간다', async () => {
+    await mount(makeView({ areas: [...DEFAULT_AREAS] }), { area: 'village', pos: tileCenter(24, 1), facing: 'up' })
+    key('ArrowUp', true)
+    await advance(400)
+    key('ArrowUp', false)
+    const s = lastScene()
+    expect(s.map.id).toBe('river')
+    expect(s.fade).toBe(0)
+    expect(Math.floor(s.player.pos.y / TILE)).toBeGreaterThan(RIVER.h - 4)
+  })
+})
