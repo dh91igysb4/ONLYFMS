@@ -879,7 +879,7 @@ def _ac(m, x, y, z):
 # 학습관: 4.7칸 × 14.5칸, 총 3층(나무위키). 누런 벽 + 짙은 회색 기와 우진각 지붕(남북으로 긴 용마루), 동쪽 2·3층은 막힌 난간벽 복도(일부 분홍),
 # 흰 틀 창, 남쪽 끝은 낮은 초록 평지붕 동
 def study():
-    m = Model(76 + 14, 232 + 8, 130, PAL); o = 4
+    m = Model(76 + 14, 249 + 7, 130, PAL); o = 4
     T3 = G + 2 * F
     _walls(m, o, o + 76, o, o + 212, T3, 'c', 'a', glass='0', fr='H', step=14, ww=11)   # 위성 겹침: 기와 지붕 길이 약 13.3칸. 나무위키: 누런 벽, 넓은 흰 틀 창
     for z in (G, G + F):                                  # 복도 판 + 난간벽
@@ -891,14 +891,50 @@ def study():
     _hip(m, o, o + 81, o, o + 212, T3, 22, 'z', 'Z')
     _walls(m, o, o + 76, o + 212, o + 232, G + F, 'c', 'a', faces='sew', glass='0', fr='H', step=14, ww=11)
     _flat(m, o, o + 76, o + 212, o + 232, G + F)
-    # 드론 34·46초: 기와 지붕 남쪽 처마에서 평지붕 마당 위로 비스듬히 내려오는 연초록 반투명 차양(폭 전체, 흰 살)
-    y0, y1, za, zb = o + 212, o + 228, T3 - 2, G + F + 9
-    for y in range(y0, y1):
-        z = round(za + (zb - za) * (y - y0) / (y1 - 1 - y0))
-        for x in range(o + 2, o + 74):
-            m.put(x, y, z, 'H' if (x - o - 2) % 8 == 0 or y == y1 - 1 else '5')
-    for a in range(o + 2, o + 75, 24):
-        m.box(a, a + 1, y1 - 1, y1, G + F + 1, zb, 'H')
+    # 고해상 세부(2026-12-14 본관 방식). 드론 22·25·29·33초 + 위성(match/top-학습관.png, 1복셀 ≈ 3픽셀)
+    det = m.det = Det()
+    R = lambda rx, ry: (o + rx, o + ry)
+    # 남쪽 1층 동(위성: 평지붕 마당 남쪽으로 약 17복셀 더 나온 흰 띠 = 경사 유리 차양, 드론 22초: 1층 높이 초록 평지붕 + 앞 흰 난간벽)
+    YS0, YS1 = o + 232, o + 249
+    _walls(m, o, o + 81, YS0, YS1, G, 'c', 'a', faces='sew', glass='0', fr='H', step=14, ww=11)
+    _flat(m, o, o + 81, YS0, YS1, G)
+    # 2층 평지붕 마당 남쪽 끝 흰 난간벽(드론 22초)
+    m.box(o, o + 76, YS0 - 1, YS0, G + F, G + F + 5, 'l')
+    # 연초록 반투명 경사 차양: 2층 난간벽 위에서 1층 앞 끝으로 내려온다. 동쪽 약 4/5만 덮고 서쪽 끝은 트인 초록 지붕(드론 22초)
+    za, zb = G + F + 4, G + 5
+    cx0, cx1 = o + 17, o + 81
+    tl = math.degrees(math.atan((za - zb) / (YS1 - 1 - YS0)))
+    det.box(cx0, cx1, YS0, YS1 - 1, (za + zb) / 2 - 0.4, (za + zb) / 2 + 0.4, '4', tilt=tl, mat=2)
+    for k in range(12):                                   # 흰 살(경사 방향)
+        x = cx0 + 0.4 + k * (cx1 - cx0 - 0.8) / 11
+        det.bar((x, YS0, za + 0.5), (x, YS1 - 1, zb + 0.5), 0.35, 'H')
+    det.bar((cx0, YS1 - 1, zb + 0.5), (cx1, YS1 - 1, zb + 0.5), 0.45, 'H')
+    det.bar((cx0, YS0 + 0.3, za + 0.5), (cx1, YS0 + 0.3, za + 0.5), 0.45, 'H')
+    det.bar((cx0, YS0, za + 0.5), (cx0, YS1 - 1, zb + 0.5), 0.45, 'H')
+    # 남동쪽에서 남쪽(본관 서쪽 동 뒤)으로 이어지는 초록 반투명 아치 보행 통로(드론 22초: 1층 앞 끝에서 본관 뒤까지, 약 22 m)
+    vx, vl = o + 54, 102
+    vy = YS1 + vl / 2
+    det.vault(vx, vy, 13, 20, vl, 8, '4', rz=90, mat=2)
+    for k in range(0, int(vl) + 1, 8):                    # 흰 기둥 + 아치 살
+        y = YS1 + k
+        det.bar((vx - 7.6, y, 0), (vx - 7.6, y, 13), 0.4, 'H'); det.bar((vx + 7.6, y, 0), (vx + 7.6, y, 13), 0.4, 'H')
+    det.bar((vx - 7.8, YS1, 13), (vx - 7.8, YS1 + vl, 13), 0.4, 'H'); det.bar((vx + 7.8, YS1, 13), (vx + 7.8, YS1 + vl, 13), 0.4, 'H')
+    # 서쪽 식당과 사이 좁은 반투명 지붕 통로(드론 22·25초, 설명 04): 학습관 벽에서 식당 쪽으로 낮아지는 외쪽 유리 지붕 + 남쪽 1층 높이 초록 판
+    gx0, gx1, gy0 = o - 19, o, o + 176
+    det.box(gx0, gx1, gy0, YS0, G + 9.5, G + 10.3, '5', rz=90, tilt=math.degrees(math.atan(5 / 19)), mat=2)
+    for k in range(8):
+        y = gy0 + k * (YS0 - gy0) / 7
+        det.bar((gx1, y, G + 12.6), (gx0, y, G + 7.6), 0.3, 'M')
+    det.box(gx0, gx1, YS0, YS1, G - 2, G, 'x'); det.box(gx0, gx1, YS1 - 1, YS1, G, G + 3, 'l')
+    # 용마루 가운데 쪽 작은 환기구(설명 05, 드론 22·25·29초: 북쪽에서 약 1/3) + 동쪽 남 끝 비탈 작은 환기구(드론 22·25초)
+    det.box(o + 38.5, o + 42.5, o + 70, o + 74, T3 + 22, T3 + 26, 'Z'); det.box(o + 38, o + 43, o + 69.5, o + 74.5, T3 + 26, T3 + 27, 'Z')
+    det.cyl(o + 62, o + 190, T3 + 8, T3 + 12, 1.3, 'Z', seg=16)
+    # 북서 모서리 서쪽 땅 실외기 6대(2열 × 3, 드론 29·33초)
+    for i in range(2):
+        for j in range(3):
+            x0, y0 = o - 13 + i * 6, o + 12 + j * 7
+            det.box(x0, x0 + 5, y0, y0 + 6, 0, 8, 'l')
+            det.cyl(x0 + 2.5, y0 + 3, 8, 8.3, 1.8, 'N', seg=20)
     return m
 
 
