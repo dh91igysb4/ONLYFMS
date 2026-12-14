@@ -89,6 +89,11 @@ Z_SLOPES = [
     (47.8, 29.6, 49.2, 29.6 + 13 / STAIR_K, 's', 10.0, -3.0, True),        # 계단 3: 벽돌 마당 → 아래 마당
     (49.4, 31.4, 49.4 + 5 / STAIR_K, 32.8, 'w', 2.0, -3.0, True),          # 계단 4: 아래 마당 → 국기 마당(동쪽으로 오름)
     (47.6, 34.6, 49.0, 34.6 + 13 / STAIR_K, 's', -3.0, -16.0, True),       # 계단 5: 아래 마당 → 본관 뒤 길
+    (23.5, 31.0, 32.6, 39.0, 'w', -13.0, -50.0, False, 1.5),             # 식당 서쪽 길 서편 내리막(잰 값: 길 −13, X 28~31 약 −25~−31, X 26 약 −44)
+]
+# 둥근 계단: (가운데 X, Y, 안 반지름, 바깥 반지름, 안 높이, 바깥 높이, 시작 각, 끝 각(도, 0 = 동쪽, 90 = 남쪽), 단 수)
+FAN_STEPS = [
+    (50.2, 44.3, 0.8, 2.0, -16.0, -20.0, 0.0, 180.0, 6),                  # 본관 유리 탑 앞 정문 계단(23초 앞뒤 화면·25초: 탑 앞 동심 계단이 남쪽 광장으로 내려간다)
 ]
 FAN_Z = (25.0, 10.0)               # 계단 1: 우정1관 남서 부채꼴 계단, 가운데(아름관 앞) → 바깥(벽돌 마당)
 BASE_Z = {'dorm1': 0.0}            # 건물 바닥을 땅 대신 정한다: 우정1관은 운동장 쪽 반지하 층이 운동장 높이(벽돌 마당 쪽은 3층)
@@ -222,14 +227,27 @@ def heights():
         Hm = Hm * (1 - a) + hz * a
     for (x0, y0, x1, y1, z) in Z_ZONES:
         Hm[_rect1(x0, y0, x1 - x0, y1 - y0)] = z
-    for (x0, y0, x1, y1, dr, zh, zl, stair) in Z_SLOPES:
+    for (x0, y0, x1, y1, dr, zh, zl, stair, *fe) in Z_SLOPES:
         m = _rect1(x0, y0, x1 - x0, y1 - y0)
         f = {'s': (y - y0) / (y1 - y0), 'n': (y1 - y) / (y1 - y0), 'e': (x - x0) / (x1 - x0), 'w': (x1 - x) / (x1 - x0)}[dr]
         f = np.clip(f, 0, 1)
         if stair:                                         # 디딤 높이 약 16 cm(0.75복셀)
             n = max(2, int(round((zh - zl) / 0.75)))
             f = np.floor(np.clip(f, 0, 0.999) * n) / (n - 1)
-        Hm[m] = (zh + (zl - zh) * f)[m]
+        z = zh + (zl - zh) * f
+        if fe:                                            # 비탈 네 변을 fe 칸에 걸쳐 둘레 땅에 잇는다
+            d = np.minimum(np.minimum(y - y0, y1 - y), np.minimum(x - x0, x1 - x))
+            w = np.clip(d / fe[0], 0, 1)
+            w = w * w * (3 - 2 * w)
+            z = Hm * (1 - w) + z * w
+        Hm[m] = z[m]
+    for (fx_, fy_, r0, r1, zi, zo, a0, a1, n) in FAN_STEPS:
+        dd = np.hypot(x - fx_, y - fy_)
+        ang = np.degrees(np.arctan2(y - fy_, x - fx_)) % 360
+        m = (dd < r1) & (ang >= a0) & (ang <= a1)
+        st = np.floor(np.clip((dd - r0) / (r1 - r0), 0, 0.999) * n) / (n - 1)
+        st[dd < r0] = 0
+        Hm[m] = (zi + (zo - zi) * np.clip(st, 0, 1))[m]
     for (fx_, fy_, r, _lo, _hi) in FANS:
         dd = np.hypot(x - fx_, y - fy_)
         m = (dd < r) & (x <= fx_) & (y >= fy_)
@@ -295,6 +313,14 @@ def ground(seed=5):
         for k in range(n, 0, -1):
             rr = r * k / n * T3
             d.pieslice([px3(fx_) - rr, px3(fy_) - rr, px3(fx_) + rr, px3(fy_) + rr], 90, 180, fill='#cfcbc2' if k % 3 else '#a9a59b')
+    for (fx_, fy_, r0, r1, zi, zo, a0, a1, n) in FAN_STEPS:   # 둥근 계단: 단마다 코 줄, 안쪽은 돌 마당
+        for k in range(n, -1, -1):
+            rr = (r0 + (r1 - r0) * k / n) * T3
+            box = [px3(fx_) - rr, px3(fy_) - rr, px3(fx_) + rr, px3(fy_) + rr]
+            d.pieslice(box, a0, a1, fill='#a9a59b')
+            rr2 = rr - 4
+            if rr2 > 0:
+                d.pieslice([px3(fx_) - rr2, px3(fy_) - rr2, px3(fx_) + rr2, px3(fy_) + rr2], a0, a1, fill='#d2cdc2')
 
     def road(pts, w, col='#74787d', curb='#c9c6bd'):
         for width, cc in ((w * T3 + 8, curb), (w * T3, col)):
@@ -341,7 +367,7 @@ def ground(seed=5):
         nose = (k - np.floor(k)) < 0.12
         col = np.where(nose[..., None], np.array([0x9d, 0x99, 0x8f], np.uint8), np.array([0xd2, 0xcd, 0xc2], np.uint8))
         a[ys:ye, xs:xe] = col
-    for (x0, y0, x1, y1, dr, zh, zl, stair) in Z_SLOPES:
+    for (x0, y0, x1, y1, dr, zh, zl, stair, *_fe) in Z_SLOPES:
         if not stair:
             continue
         ys, ye, xs, xe = px3(y0), px3(y1), px3(x0), px3(x1)
