@@ -922,21 +922,37 @@ def dining():
     _hip(m, o, o + 100, o + 30, o + 122, H2, 22, 'z', 'Z', over=3, slope=0.5)   # 위성 겹침: 지붕이 몸통 폭 전체를 덮는다
     _flat(m, o, o + 100, o + 122, o + 144, H2, rim=None)
     _flat(m, o, o + 100, o, o + 30, H2, rim=None)
-    for x in range(o, o + 100):                           # 남쪽 마당 난간
-        for (y, on) in ((o + 143, True), (o, True)):
-            m.put(x, y, H2 + 6, 'H')
-            if x % 4 == 0:
-                for z in range(H2 + 1, H2 + 6): m.put(x, y, z, 'H')
-    for y in list(range(o + 122, o + 144)) + list(range(o, o + 30)):
-        for x in (o, o + 99):
-            m.put(x, y, H2 + 6, 'H')
-            if y % 4 == 0:
-                for z in range(H2 + 1, H2 + 6): m.put(x, y, z, 'H')
-    for a in range(o + 10, o + 60, 11):
-        _ac(m, a, o + 8, H2)
-    for a in (o + 70, o + 80):                            # 흰 환기 상자·굴뚝
-        m.box(a, a + 8, o + 6, o + 16, H2 + 1, H2 + 12, 'l')
-    m.box(o + 88, o + 91, o + 10, o + 13, H2 + 1, H2 + 30, 'M')
+    # 고해상 세부(2026-12-14 본관 방식). 자리는 위성(정사영, match/top-식당.png: 몸통 1복셀 ≈ 2.95픽셀)과 드론 22·23·25·36초
+    det = m.det = Det()
+    R = lambda rx, ry: (o + rx, o + ry)
+    # 두 평지붕 테라스 둘레 흰 난간벽 위 쇠 파이프 난간(드론 22·36초). 기와 지붕 쪽 변은 막지 않는다
+    for (y0, y1, ye) in ((0, 30, 0), (122, 144, 143)):     # ye: 바깥 변(북쪽 0, 남쪽 143)
+        m.box(o, o + 100, o + ye, o + ye + 1, H2, H2 + 3, 'l')
+        m.box(o, o + 1, o + y0, o + y1, H2, H2 + 3, 'l'); m.box(o + 99, o + 100, o + y0, o + y1, H2, H2 + 3, 'l')
+        yo, yi = (0.6, 29.5) if y0 == 0 else (143.4, 122.5)
+        det.rail([R(0.6, yi), R(0.6, yo), R(99.4, yo), R(99.4, yi)], H2 + 3, H2 + 8, 'l', post=3.5, r=0.15)
+    # 북쪽 기계실 테라스: 흰 주방 공조기·후드 큰 상자(서쪽), 작은 실외기 셋, 4팬 실외기 둘(동쪽), 북서 모서리 굴뚝
+    m.box(*R(20, 36), *R(14, 30), H2 + 1, H2 + 13, 'l'); m.paint(*R(20, 36), *R(14, 30), H2 + 12, H2 + 13, 'h')
+    m.box(*R(24, 33), *R(6, 14), H2 + 1, H2 + 9, 'l')
+    for k in range(3):
+        m.box(o + 49 + k * 5, o + 53 + k * 5, *R(16, 26), H2 + 1, H2 + 8, 'l')
+        m.paint(o + 49 + k * 5, o + 53 + k * 5, *R(16, 26), H2 + 7, H2 + 8, 'h')
+    for k in range(2):                                    # 위에서 팬 넷이 보이는 큰 실외기
+        x0, y0 = o + 71 + k * 7.5, o + 14
+        m.box(int(x0), int(x0 + 7), y0, y0 + 13, H2 + 1, H2 + 10, 'l'); m.paint(int(x0), int(x0 + 7), y0, y0 + 13, H2 + 9, H2 + 10, 'h')
+        for (fx, fy) in ((1.8, 3.2), (5.2, 3.2), (1.8, 9.8), (5.2, 9.8)):
+            det.cyl(int(x0) + fx, y0 + fy, H2 + 10, H2 + 10.4, 1.5, 'N', seg=20)
+    det.cyl(*R(9, 17), H2 + 1, H2 + 4, 3.2, 'M', seg=32)                        # 굴뚝 받침
+    det.cyl(*R(9, 17), H2 + 4, H2 + 62, 1.6, 'l', seg=24, mat=4)              # 높은 쇠 굴뚝(드론 36초: 지붕 위로 높이 솟음)
+    det.cyl(*R(9, 17), H2 + 62, H2 + 64, 2.2, 'M', seg=24)
+    for k in range(2):                                    # 서쪽 끝 작은 실외기 둘(드론 22초)
+        m.box(o + 3, o + 8, o + 21 + k * 4, o + 24 + k * 4, H2 + 1, H2 + 5, 'l')
+    # 남쪽 면 서쪽의 은색 쌍 배기 덕트: 1층에서 벽을 타고 올라 테라스 위로 나와 기와 지붕 쪽으로 꺾인다(드론 22·36초, 설명 04)
+    for k in range(2):
+        x0 = 15 + k * 5
+        det.box(*R(x0, x0 + 4), o + 144, o + 147.5, 4, H2 + 9, 'l', mat=4)          # 벽 앞 세로 덕트
+        det.box(*R(x0, x0 + 4), o + 124, o + 147.5, H2 + 5, H2 + 9, 'l', mat=4)      # 테라스 위 가로 덕트
+        det.box(*R(x0, x0 + 4), o + 121, o + 125, H2 + 5, H2 + 14, 'l', mat=4)      # 기와 처마 밑으로 들어가는 끝
     return m
 
 
