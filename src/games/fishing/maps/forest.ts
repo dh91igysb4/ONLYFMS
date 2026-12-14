@@ -10,7 +10,7 @@ export const FOREST_CHOP_SPOTS: readonly (readonly [number, number])[] = [
   [12, 20], [15, 21], [18, 21], [6, 24], [6, 26], [39, 26], [41, 26], [20, 28], [9, 31], [41, 32],
 ]
 
-// 테두리는 동쪽 출구(ty 18~19의 길)와 서쪽 출구(ty 11~12의 길 — 늪지)를 빼면 나무·절벽이라 걸을 수 없다.
+// 테두리는 동쪽 출구(ty 6~7의 길 — 강)와 서쪽 출구(ty 11~12의 길 — 늪지)를 빼면 나무·절벽이라 걸을 수 없다.
 // 길(=): 동쪽 출구 → 서쪽으로 갈라져 위로는 폭포 웅덩이 빈터, 아래로는 연못 빈터, 남동쪽 꽃 빈터.
 // 웅덩이 가 풀밭에서 웅덩이를 보면 waterfall, 연못 가에서 연못을 보면 pond. 폭포·절벽 앞은 낚시 불가.
 // 동굴 입구(E): 웅덩이 동쪽 작은 빈터 위 절벽(tx 35, ty 5). 동굴을 열기 전에는 돌무더기로 막혀 있고,
@@ -22,20 +22,20 @@ export const FOREST = openForest(defineMap('forest', [
   'TTTTTcccccccccccccccccwwwccccccccccccccccccTTTTT',
   'TTTTTcccccccccccccccccwwwccccccccccccccccccTTTTT',
   'TTTTTTTTTcccTTT,T,ccccwwwccc,,,fTccEcccTTTTTTTTT',
-  'TTTTTTTTTTTTTTT,f,,,obbbbb,,,,T,To,,,TTTTTTTTTTT',
-  'TTTTTTTTTTTTTTT,T,obbbbbbbbboT,,T,,,T,,TTTTTTTTT',
-  'TTTTTTTTTTTTTTf,,f,bbbbbbbbb,,,f,,f,,,,TTTTTTTTT',
-  'TTTTTTTTTTTTTT,f,,,bbbbbbbbbf,,Tf,,,,fTTTTTTTTTT',
-  'TTTTTTTTT,,TTT,,,,,ofbbbbb,o,,,,,,,,TTTTTTTTTTTT',
-  '======,,,,,Tf,T,f,,,,,,f,,,,,,,,TTTTTTTTTTTTTTTT',
-  '======f,,,,,,,,T,,T,,,,f,,,,,,,,TTTTTTTTTTTTTTTT',
-  'TTTTTT,,,,f,,,,,,,,,,,,,,,,,,=,,,,,,,,TTTTTTTTTT',
+  'TTTTTTTTTTTTTTT,f,,,obbbbb,,,,T,To,,,TTTTTTTTT==',
+  'TTTTTTTTTTTTTTT,T,obbbbbbbbboT,,T,,,T===========',
+  'TTTTTTTTTTTTTTf,,f,bbbbbbbbb,,,f,,f,,=,TTTTTTTTT',
+  'TTTTTTTTTTTTTT,f,,,bbbbbbbbbf,,Tf,,,,=TTTTTTTTTT',
+  'TTTTTTTTT,,TTT,,,,,ofbbbbb,o,,,,,,,,T=TTTTTTTTTT',
+  '======,,,,,Tf,T,f,,,,,,f,,,,,,,,TTTTT=TTTTTTTTTT',
+  '=======,,,,,,,,T,,T,,,,f,,,,,,,,TTTTT=TTTTTTTTTT',
+  'TTTTTT========================,,,,,,,=TTTTTTTTTT',
   'TTTTT,,,f,,f,,,T,TTT,T,,,f,f,=========,TTTTTTTTT',
   'TTTTTT,T,ff,,fffTTTTTTTTT,T,T,,,,,,,,=,TTTTTTTTT',
   'TTTTTTTT,,T,,,,fTTTTTTTTTTTTTTTTTTTT,=,TTTTTTTTT',
   'TTTTTTTTTTT,,,T,TTTTTTTTTTTTTTTTTTTT,=,,,,,,,,,T',
-  'TTTTTTTTTTTTT,,fTTTTTTTTTTTTTTTTTTTT,===========',
-  'TTTTTTTTTTTTT,,,TTTTTTTTTTTTTTTTTTTT,=,,,,,,,,==',
+  'TTTTTTTTTTTTT,,fTTTTTTTTTTTTTTTTTTTT,=,,,,,,,,,T',
+  'TTTTTTTTTTTTT,,,TTTTTTTTTTTTTTTTTTTT,=,,,,,,,,,T',
   'TTTTTTTTTTT,T,,,TTTTTTTTTTTTTTTTTTTT,=,TTTTTTTTT',
   'TTTTTTTTTT,,,,,T,,T,,TTTTTTTTTTTTTTT,=,TTTTTTTTT',
   'TTTTTTTTTTf,,,,,,,,,,,TTTT,,,,,,,,,,,=,TTTTTTTTT',
@@ -56,7 +56,7 @@ export const FOREST = openForest(defineMap('forest', [
   spots: { pond: 'pond', basin: 'waterfall' },
   exits: [
     // 동쪽 출구 → 강 서쪽 출구 두 칸 안쪽
-    { edge: 'e', from: 18, to: 19, target: 'river', entry: { tx: 2, ty: 6, facing: 'right' } },
+    { edge: 'e', from: 6, to: 7, target: 'river', entry: { tx: 2, ty: 6, facing: 'right' } },
     // 동굴 입구 → 동굴 남쪽 출구 두 칸 안쪽
     { at: { tx: 35, ty: 5, w: 1, h: 1 }, target: 'cave', entry: { tx: 24, ty: 31, facing: 'up' } },
     // 서쪽 출구 → 늪지 동쪽 출구 두 칸 안쪽. 잠긴 동안 엉킨 덩굴(tx 1, ty 11~12)이 막는다

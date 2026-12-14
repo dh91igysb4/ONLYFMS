@@ -500,7 +500,7 @@ describe('갯벌·늪지 맵', () => {
     const forest = MAPS.forest!
     expect(forest.gates.find((g) => g.area === 'swamp')!.look).toBe('vines')
     expect(forest.gates.find((g) => g.area === 'cave')).toEqual({ area: 'cave', tiles: { tx: 35, ty: 5, w: 1, h: 1 }, look: 'rubble', front: { tx: 35, ty: 6, facing: 'up' } })
-    expect(forest.exits[0]).toEqual({ edge: 'e', from: 18, to: 19, target: 'river', entry: { tx: 2, ty: 6, facing: 'right' } })
+    expect(forest.exits[0]).toEqual({ edge: 'e', from: 6, to: 7, target: 'river', entry: { tx: 2, ty: 6, facing: 'right' } })
   })
 
   it('갯벌: 물때 맵, 동쪽 → 마을, 진흙·갯골·갈대·강·바다가 있고 자리는 estuary·creek', () => {
