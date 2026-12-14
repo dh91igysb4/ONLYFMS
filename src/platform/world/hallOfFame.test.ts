@@ -60,6 +60,10 @@ describe('buildHallOfFame', () => {
     expect(yacht.rows).toEqual([{ handle: 'kane', text: '1234', detail: null, avatar: 'AV' }])
   })
 
+  it('manifest fame: false 게임(점수 없는 둘러보기)은 관리자에게도 게시판이 없다', () => {
+    expect(buildHallOfFame({}, true).site.some((b) => b.gameId === 'campus-3d')).toBe(false)
+  })
+
   it('모양이 틀린 raw는 게시판은 두고 행만 비운다', () => {
     for (const bad of [null, 'x', { records: 3 }, { records: [{ game_id: 'fishing' }] }]) {
       const h = buildHallOfFame(bad, false)

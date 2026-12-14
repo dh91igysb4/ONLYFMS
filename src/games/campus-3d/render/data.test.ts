@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { droneToThree, heightAt, parseMesh, parseTerrain, rodrigues } from './data.ts'
+
+function meshBuf(quads: number[][]): ArrayBuffer {
+  const buf = new ArrayBuffer(4 + quads.length * 16)
+  const dv = new DataView(buf)
+  dv.setUint32(0, quads.length, true)
+  quads.forEach((q, i) => {
+    const o = 4 + i * 16
+    for (let k = 0; k < 6; k++) dv.setInt16(o + k * 2, q[k], true)
+    for (let k = 0; k < 4; k++) dv.setUint8(o + 12 + k, q[6 + k])
+  })
+  return buf
+}
+
+describe('campus-3d 자료', () => {
+  it('사각형마다 네 꼭짓점·두 삼각형, 감기 방향이 법선 쪽', () => {
+    // 윗면(+z, 번호 4)과 동쪽 면(+x, 번호 0), 남쪽 면(+y, 번호 2)
+    const m = parseMesh(meshBuf([[0, 0, 3, 2, 4, 3, 4, 255, 0, 0], [2, 0, 0, 2, 4, 3, 0, 0, 255, 0], [0, 4, 0, 2, 4, 3, 2, 0, 0, 255]]), { x: 10, y: 20, z: 1 }, 0.5)
+    expect(m.positions.length).toBe(36)
+    expect(m.index.length).toBe(18)
+    // 첫 꼭짓점: (10, 20, 1+3) 복셀 → three (5, 2, 10)
+    expect([...m.positions.slice(0, 3)]).toEqual([5, 2, 10])
+    expect(m.colors[0]).toBeCloseTo(1)
+    for (let q = 0; q < 3; q++) {
+      const i = m.index.slice(q * 6, q * 6 + 3)
+      const p = (v: number) => [...m.positions.slice(v * 3, v * 3 + 3)]
+      const [a, b, c] = [p(i[0]), p(i[1]), p(i[2])]
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+      const cr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+      const n = [...m.normals.slice(i[0] * 3, i[0] * 3 + 3)]
+      expect(cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2]).toBeGreaterThan(0)
+    }
+    expect([...m.normals.slice(0, 3)]).toEqual([0, 1, 0])
+    expect([...m.normals.slice(12, 15)]).toEqual([1, 0, 0])
+    expect([...m.normals.slice(24, 27)]).toEqual([0, 0, 1])
+  })
+
+  it('땅 높이 보간', () => {
+    const buf = new ArrayBuffer(8 + 4 * 2)
+    const dv = new DataView(buf)
+    dv.setUint32(0, 2, true)
+    dv.setUint32(4, 2, true)
+    ;[0, 8, 16, 24].forEach((v, i) => dv.setInt16(8 + i * 2, v, true))
+    const t = parseTerrain(buf, 2)
+    expect(heightAt(t, 0, 0)).toBe(0)
+    expect(heightAt(t, 2, 2)).toBe(6)
+    expect(heightAt(t, 1, 1)).toBe(3)
+    expect(heightAt(t, 99, -5)).toBe(2)
+  })
+
+  it('로드리게스: z축 90°', () => {
+    const R = rodrigues([0, 0, Math.PI / 2])
+    expect(R.map((v) => Math.round(v * 1e9) / 1e9 + 0)).toEqual([0, -1, 0, 1, 0, 0, 0, 0, 1])
+  })
+
+  it('드론 23초 카메라: 운동장 위 약 90 m, 아래로 약 49°', () => {
+    const d = { name: '', rvec: [-0.686515535, -0.247793336, -0.516768814], tvec: [-885.445856, 14.5767349, 464.810919], f: 1238.62816, w: 1920, h: 1080 }
+    const c = droneToThree(d, 3.5 / 16)
+    expect(c.position[1]).toBeGreaterThan(70)
+    expect(c.position[1]).toBeLessThan(110)
+    const pitch = (Math.asin(c.back[1]) * 180) / Math.PI // 앞 = −back, 아래로 내려다봄이면 back.y > 0
+    expect(pitch).toBeGreaterThan(40)
+    expect(pitch).toBeLessThan(58)
+    // 오른손 축: 오른쪽 × 위 = 뒤
+    const [r, u, b] = [c.right, c.up, c.back]
+    expect(r[1] * u[2] - r[2] * u[1]).toBeCloseTo(b[0])
+    expect(c.fovY).toBeCloseTo(47.1, 0)
+  })
+})
