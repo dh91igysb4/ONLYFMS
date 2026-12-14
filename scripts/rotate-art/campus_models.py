@@ -43,14 +43,14 @@ PAL = {
 # 왼쪽 동(x 0~140, 앞 86) · 잇는 동(140~148) · 오른쪽 긴 동(148~407 = 16.2칸, y 28~82 = 3.4칸, 흰 골판 지붕)
 # · 유리 원통 탑(중심 168, 72, 반지름 13: 긴 동 앞 서쪽 끝에 반쯤 박힘, 윗면 평평한 초록 + 난간)
 # · 동쪽 끝 뒤 알약 모양 천창 건물(x 407~435, y 20~60) · 앞 ㄷ자 쇠틀 마당(x 247~372)
-MX, MY, MZ = 448, 128, 196
+MX, MY, MZ = 448, 136, 196          # 앞 8은 ㄷ자 마당이 긴 동 앞으로 51 나와서(드론 43초 점 찍기)
 MSH = 24
 G, F = 30, 24             # 우정2관과 같은 층 높이(1층 30·위층 24)
 TOP = G + 3 * F           # 102
 WB = 140                  # 왼쪽 동 폭(위성사진 8.8칸)
 LF, CF, RF = 86, 84, 82
 WY0, WX0, WX1 = 28, 148, 407     # 긴 동 뒤 끝·서쪽·동쪽
-TCX, TCY, TR = 168.0, 72.0, 14.0
+TCX, TCY, TR = 165.0, 87.0, 14.0   # 드론 43초 점 찍기: 탑 가운데는 긴 동 서쪽 끝 +17, 정면 벽보다 5 앞(위성 자리보다 앞으로 나옴)
 TTOP = TOP + 6                 # 유리 원통 위 끝(드론 23초: 윗면이 긴 동 지붕보다 난간 하나 높이)
 FIN = TOP + 48                 # 흰 핀 위 끝
 
@@ -127,7 +127,7 @@ def main_hall():
     #      초록 방수 평지붕과 초록 난간, 서쪽 뒤에 둥근 구멍 뚫린 비스듬한 벽돌 벽 둘, 왼쪽 앞 모서리에 앞으로 나온 1층 유리 상자.
     #      나무위키 정면 사진: 지붕 높이는 긴 동(4층)과 같고, 필로티와 유리 상자는 한 층 반 높이다. 벽의 학교 이름·문장은 그리지 않는다.
     WT = TOP - 8                                          # 드론 점구름: 서쪽 동 지붕 +40~41, 긴 동 +46~47(약 6복셀 낮음)
-    WH = 118                                              # 높은 지붕(난간·태양광)은 x 118까지, 그 동쪽은 실외기 놓인 낮은 지붕(드론 43초)
+    WH = 108                                              # 높은 지붕(난간·태양광)은 긴 동 서쪽 끝 −40까지, 그 동쪽은 실외기 놓인 낮은 지붕(드론 43초 점 찍기)
     PG = G + 12                                           # 필로티 높이
     DK = '[{]'                                            # 드론 52초·위키 사진: 서쪽 동·잇는 동은 짙은 회갈색 벽돌(긴 동은 붉은 벽돌)
     LW = 10                                               # 서쪽 벽에 붙은 낮은 별동 폭(아래 유리 상자 뒤)
@@ -382,16 +382,7 @@ def main_hall():
                 m.box(x, x + 1, y, y + 1, TTOP + 6, TTOP + 7, 'H')
                 if (x + y) % 3 == 0:
                     m.box(x, x + 1, y, y + 1, TTOP + 3, TTOP + 6, 'h')
-    # ---- 탑 앞 반원 계단(분홍 포장 두 단)
-    for x in range(int(TCX - TR - 24), int(TCX + TR + 24)):
-        for y in range(int(TCY), MY):
-            r = math.hypot(x + 0.5 - TCX, y + 0.5 - TCY)
-            if r <= TR or y < CF:
-                continue
-            if r < TR + 18:
-                m.box(x, x + 1, y, y + 1, 0, 2, 'P' if (x // 6 + y // 4) % 2 else 'p')
-            elif r < TR + 24:
-                m.box(x, x + 1, y, y + 1, 0, 1, 'q')
+    # 탑 앞 둥근 마당·계단은 땅(campus_terrain FAN_STEPS)이 그린다
     # 오른쪽 동 앞 화단·관목(동쪽 반은 쇠틀 마당이라 비운다)
     for x0 in (216,):
         m.box(x0, x0 + 26, RF + 6, RF + 12, 0, 3, 'o'); m.paint(x0, x0 + 26, RF + 6, RF + 12, 0, 1, 'O')
@@ -402,7 +393,7 @@ def main_hall():
                     m.put(x, y, z, 'V' if z == 2 + hgt and (x + y) % 3 else ('e' if z < 5 else 'v'))
     # 동쪽 동 앞 ㄷ자 마당(드론 영상 23초 확대): 회색 콘크리트 벽이 지붕 없는 칸 셋을 두르고(벽 위 끝에 보), 칸 안은 흙과 나무,
     # 건물 쪽 벽을 따라 왼쪽 두 칸 위에 초록 반투명 덮개 띠. 벽 높이는 영상 눈대중(추정)
-    PX0, PX1, PY0, PY1, PZ = 247, 372, RF, 127, 18
+    PX0, PX1, PY0, PY1, PZ = 250, 371, RF, 133, 18   # 드론 43초 점 찍기: 긴 동 서쪽 끝 +102~+223, 정면 벽에서 51 앞까지
     cells = [PX0 + k * (PX1 - PX0) // 3 for k in range(4)]
     m.carve(PX0, PX1, PY0, PY1, 0, PZ + 2)
     walls = [(PX0, PX1, PY0, PY0 + 3), (PX0, PX1, PY1 - 3, PY1), (PX0, PX0 + 3, PY0, PY1), (PX1 - 3, PX1, PY0, PY1)] + [(c - 1, c + 2, PY0, PY1) for c in cells[1:3]]
@@ -1524,7 +1515,7 @@ for _n in ('main_hall', 'dorm2', 'research', 'study', 'dining', 'council', 'dorm
     globals()[_n] = _realize(globals()[_n])
 
 
-ALL = {_k: (_f, _a, _b, (_w * SCALE, _h * SCALE)) for _k, (_f, _a, _b, (_w, _h)) in {'campus-main': (main_hall, None, None, (28, 9.5)), 'campus-dorm2': (dorm2, None, None, (15.5, 5)), 'campus-research': (research, None, None, (12, 18)),
+ALL = {_k: (_f, _a, _b, (_w * SCALE, _h * SCALE)) for _k, (_f, _a, _b, (_w, _h)) in {'campus-main': (main_hall, None, None, (28, 10)), 'campus-dorm2': (dorm2, None, None, (15.5, 5)), 'campus-research': (research, None, None, (12, 18)),
        'campus-study': (study, None, None, (4.7, 14.5)), 'campus-dining': (dining, None, None, (7, 9)), 'campus-council': (council, None, None, (4.8, 2.8)),
        'campus-dorm1': (dorm1, None, None, (3.1, 9.2)), 'campus-areum': (areum, None, None, (7.7, 6.75)), 'campus-changjo': (changjo, None, None, (7.5, 12.25)),
        'campus-greenclub': (greenclub, None, None, (9.4, 14.4)), 'campus-library': (library, None, None, (5.5, 8.2)),
