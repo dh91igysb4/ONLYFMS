@@ -29,7 +29,7 @@ STEP = 2                         # 땅 높이 격자 간격(복셀)
 ART = {
     'main': cm.main_hall, 'dorm2': cm.dorm2, 'research': cm.research, 'study': cm.study, 'dining': cm.dining, 'council': cm.council,
     'dorm1': cm.dorm1, 'areum': cm.areum, 'changjo': cm.changjo, 'greenclub': cm.greenclub, 'library': cm.library,
-    'gate': cm.gate, 'pavilion': cm.pavilion, 'lion': cm.lion, 'moongate': cm.moongate, 'mstair': cm.main_stair,
+    'gate': cm.gate, 'pavilion': cm.pavilion, 'lion': cm.lion, 'moongate': cm.moongate, 'mstair': cm.main_stair, 'astair': cm.areum_stair,
 }
 ART_OF = {k: ('lion' if k.startswith('lion') else k) for k in ct.PLACE}
 
@@ -100,8 +100,8 @@ def mesh_bytes(m):
 
 
 def write_gz(name, data):
-    with gzip.open(os.path.join(OUT, name), 'wb', compresslevel=9) as f:
-        f.write(data)
+    with open(os.path.join(OUT, name), 'wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', compresslevel=9, mtime=0) as f:
+        f.write(data)                                     # mtime 0: 같은 모델이면 같은 파일
 
 
 def main(only):
@@ -115,7 +115,7 @@ def main(only):
         y0 = (Y0[1] - ct.OFF) * ct.T1 - m.Y if isinstance(Y0, tuple) else (Y0 - ct.OFF) * ct.T1
         bx = int(min(max(x0 + m.X / 2, 0), ct.PW1 - 1))
         by = int(min(max(y0 + m.Y - 6, 0), ct.PH1 - 1))
-        z = float(Hm[by, bx])
+        z = float(ct.BASE_Z.get(name, Hm[by, bx]))
         scene['buildings'].append({'id': name, 'art': art, 'x': round(x0, 2), 'y': round(y0, 2), 'z': round(z, 2), 'size': [m.X, m.Y, m.Z]})
         if (not only or art in only) and not (art == 'lion' and name != 'lion-w'):
             data, n = mesh_bytes(m)

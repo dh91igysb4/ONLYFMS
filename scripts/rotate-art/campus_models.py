@@ -849,10 +849,14 @@ def study():
     _hip(m, o, o + 81, o, o + 212, T3, 22, 'z', 'Z')
     _walls(m, o, o + 76, o + 212, o + 232, G + F, 'c', 'a', faces='sew', glass='0', fr='H', step=14, ww=11)
     _flat(m, o, o + 76, o + 212, o + 232, G + F)
-    for y in range(o + 216, o + 229):                     # 초록 유리 차양(평지붕 위)
-        m.box(o + 12, o + 60, y, y + 1, G + F + 5, G + F + 6, 'T' if y % 5 else 't')
-    for a in (o + 12, o + 59):
-        m.box(a, a + 1, o + 216, o + 217, G + F + 1, G + F + 5, 'N'); m.box(a, a + 1, o + 228, o + 229, G + F + 1, G + F + 5, 'N')
+    # 드론 34·46초: 기와 지붕 남쪽 처마에서 평지붕 마당 위로 비스듬히 내려오는 연초록 반투명 차양(폭 전체, 흰 살)
+    y0, y1, za, zb = o + 212, o + 228, T3 - 2, G + F + 9
+    for y in range(y0, y1):
+        z = round(za + (zb - za) * (y - y0) / (y1 - 1 - y0))
+        for x in range(o + 2, o + 74):
+            m.put(x, y, z, 'H' if (x - o - 2) % 8 == 0 or y == y1 - 1 else '5')
+    for a in range(o + 2, o + 75, 24):
+        m.box(a, a + 1, y1 - 1, y1, G + F + 1, zb, 'H')
     return m
 
 
@@ -1050,8 +1054,11 @@ def areum():
     for (x0, x1, y0, y1) in parts:
         _walls(m, o + x0, o + x1, o + y0, o + y1, T3, 'H', 's', step=10, ww=8, glass='T', faces='nwe' if y1 == 108 else 'nwes')
     m.paint(o + 70, o + 123, o + 1, o + 2, 0, T3, 'I')    # 오른쪽 뒤 날개 벽돌 뒷벽
+    # 드론 33초: 오른쪽 뒤 날개의 남쪽·동쪽 면(앞 지붕 오른쪽 옆으로 보이는 벽)은 주황 벽돌
+    m.paint(o + 95, o + 123, o + 61, o + 62, 0, T3, 'I'); m.paint(o + 122, o + 123, o + 1, o + 62, 0, T3, 'I')
     for z in range(0, T3, 3):
         m.paint(o + 70, o + 123, o + 1, o + 2, z, z + 1, 'L')
+        m.paint(o + 95, o + 123, o + 61, o + 62, z, z + 1, 'L'); m.paint(o + 122, o + 123, o + 1, o + 62, z, z + 1, 'L')
     # 앞면: 회색 판 세로 띠 + 큰 창 둘씩
     for z in [3] + list(range(G, T3 - 12, F)):
         for a in range(o + 4, o + 82, 19):
@@ -1188,9 +1195,9 @@ def greenclub():
 
 
 # 학술정보관: 5.5칸 × 8.2칸. 드론 영상 34~44초(본관 서쪽 건너편): 회색 금속판 벽 3층, 초록 평지붕과 흰 난간벽, 실외기 줄, 흰 작은 관측 돔,
-# 남서쪽 모서리는 한 단 높은 계단실
+# 남서쪽 모서리는 한 층 높은 동
 def library():
-    """위성 겹침: 북동 모서리가 파인 네모(파인 곳 x 74~88, y 0~22), 가운데 서쪽에 가로로 긴 옥탑(난간, 드론 40초), 흰 관측 돔은 파인 곳 바로 서쪽"""
+    """위성 겹침: 북동 모서리가 파인 네모(파인 곳 x 74~88, y 0~22), 흰 관측 돔은 파인 곳 바로 서쪽. 남서쪽 한 층 높은 동(드론 38·41초)"""
     m = Model(88 + 8, 131 + 8, 120, PAL); o = 4
     T3 = G + 2 * F
     NX, NY = o + 74, o + 22                               # 파인 곳 서쪽 끝·남쪽 끝
@@ -1222,13 +1229,14 @@ def library():
     _flat(m, o, o + 88, NY, o + 131, T3, rim='l')
     _flat(m, o, NX, o, NY + 2, T3, rim='l')
     m.carve(o + 2, NX - 2, NY - 1, NY + 2, T3 + 1, T3 + 3)  # 두 지붕 사이 난간 턱 없앰
-    # 옥탑(가로로 긴 한 층, 흰 회색 판 벽 + 둘레 난간)
-    RX0, RX1, RY0, RY1, RH = o + 4, o + 59, o + 54, o + 76, 20
+    # 남서쪽 모서리 한 층 높은 동(드론 38·41초: 서쪽·남쪽 벽과 같은 면, 폭 약 60%·깊이 약 35%, 회색 판 벽에 작은 창, 초록 지붕 + 흰 난간)
+    RX0, RX1, RY0, RY1, RH = o, o + 52, o + 86, o + 131, 22
     m.box(RX0, RX1, RY0, RY1, T3, T3 + RH, 'l')
     for a in range(RX0, RX1, 9):
         m.paint(a, a + 1, RY0, RY1, T3, T3 + RH, 'm')
-    for a in range(RX0 + 4, RX1 - 6, 9):
-        m.paint(a, a + 5, RY1 - 1, RY1, T3 + 6, T3 + 13, 'n')
+    for a in range(RX0 + 10, RX1 - 6, 16):                 # 작은 창
+        m.paint(a, a + 5, RY1 - 1, RY1, T3 + 8, T3 + 14, 'F'); m.paint(a + 1, a + 4, RY1 - 1, RY1, T3 + 9, T3 + 13, 'n')
+    m.paint(RX0, RX0 + 1, RY0 + 16, RY0 + 21, T3 + 8, T3 + 14, 'F'); m.paint(RX0, RX0 + 1, RY0 + 17, RY0 + 20, T3 + 9, T3 + 13, 'n')
     _flat(m, RX0, RX1, RY0, RY1, T3 + RH, rim=None)
     for x in range(RX0, RX1):
         for y in range(RY0, RY1):
@@ -1279,6 +1287,28 @@ def main_stair():
             m.put(x, y, hz, 'H' if rib else ('5' if d < 0 else '4'), n=nv / np.linalg.norm(nv))
             if rib and abs(d) > hw - 1.5:
                 m.box(x, x + 1, y, y + 1, 9, hz, 'H')
+    return m
+
+
+# 아름관 앞 바깥 계단(드론 29·33초): 아름관 앞면 초록 유리 계단실 앞에서 남쪽으로 학습관 마당(한 단 아래)까지 내려가는 계단,
+# 흰 판 지붕이 계단을 따라 세 토막으로 층층이 덮는다. 폭은 유리 계단실 폭(약 1.2칸). 그린 단위(실제 높이로 0.7배 줄기 전): 높이 차 20
+def areum_stair():
+    W, D, DROP = 20, 46, 20
+    m = Model(W, D, DROP + 22, PAL)
+    top = lambda y: DROP if y < 10 else (0 if y >= 40 else DROP - 2 * ((y - 10) // 3 + 1))
+    for y in range(D):
+        z = top(y)
+        m.box(2, W - 2, y, y + 1, 0, max(z, 1), 'w')
+        m.paint(2, W - 2, y, y + 1, max(z, 1) - 1, max(z, 1), 'h' if (y - 10) % 3 == 0 and 10 <= y < 40 else 'w')
+        for x in (0, 1, W - 2, W - 1):                    # 양옆 낮은 벽
+            m.box(x, x + 1, y, y + 1, 0, max(z, 0) + 5, 'l')
+    for (y0, y1) in ((0, 15), (15, 30), (30, D)):         # 흰 판 지붕 세 토막 + 기둥
+        hz = max(top(y) for y in range(y0, y1)) + 17
+        m.box(0, W, y0, y1, hz, hz + 1, 'H'); m.paint(0, W, y0, y0 + 1, hz, hz + 1, 'l')
+        for y in range(y0, y1, 4):
+            m.paint(0, W, y, y + 1, hz, hz + 1, 'h')
+        for (x, y) in ((0, y0), (W - 1, y0), (0, y1 - 1), (W - 1, y1 - 1)):
+            m.box(x, x + 1, y, y + 1, max(top(y), 0) + 5, hz, 'H')
     return m
 
 
@@ -1469,7 +1499,7 @@ def _realize(fn):
 
 
 for _n in ('main_hall', 'dorm2', 'research', 'study', 'dining', 'council', 'dorm1', 'areum', 'changjo', 'greenclub', 'library',
-           'gate', 'pavilion', 'lion', 'moongate', 'main_stair'):
+           'gate', 'pavilion', 'lion', 'moongate', 'main_stair', 'areum_stair'):
     globals()[_n] = _realize(globals()[_n])
 
 
@@ -1478,4 +1508,4 @@ ALL = {_k: (_f, _a, _b, (_w * SCALE, _h * SCALE)) for _k, (_f, _a, _b, (_w, _h))
        'campus-dorm1': (dorm1, None, None, (3.1, 9.2)), 'campus-areum': (areum, None, None, (7.7, 6.75)), 'campus-changjo': (changjo, None, None, (7.5, 12.25)),
        'campus-greenclub': (greenclub, None, None, (9.4, 14.4)), 'campus-library': (library, None, None, (5.5, 8.2)),
        'campus-gate': (gate, None, None, (6, 2.5)), 'campus-pavilion': (pavilion, None, None, (2.5, 2.5)), 'campus-lion': (lion, None, None, (1, 1)),
-       'campus-moongate': (moongate, None, None, (5, 1.25)), 'campus-mstair': (main_stair, None, None, (3.25, 2.75))}.items()}
+       'campus-moongate': (moongate, None, None, (5, 1.25)), 'campus-mstair': (main_stair, None, None, (3.25, 2.75)), 'campus-astair': (areum_stair, None, None, (1.25, 2.875))}.items()}
