@@ -1121,26 +1121,40 @@ def dorm1():
             if math.hypot(x + 0.5 - (tx0 + 10), z + 0.5 - (TT - 11)) < 3:
                 m.paint(x, x + 1, ty1 - 1, ty1, z, z + 1, 'n')
     _hip(m, tx0, tx1, ty0, ty1, TT, 11, ';', ',', over=3)   # 드론 30초는 짙은 회색(지상 사진은 초록, 영상을 따름)
-    # 서쪽 면 3단 흰 둥근 발코니(높은 동 바로 남쪽): 위성에서 몸통 서쪽 벽·높은 동 남쪽 벽 모서리를 중심으로 한 부채꼴(반지름 약 30),
-    # 사진(ref-stairs-brick)에서 층마다 흰 난간벽 띠, 맨 위는 초록 둥근 경사 지붕
-    CXB, CYB, RB = bx + 0.0, ty1 + 0.0, 30.0
-    for z in list(range(G, T4, F)) + [T4]:
-        for x in range(int(CXB - RB), bx):
-            for y in range(ty1, int(CYB + RB) + 1):
-                r = math.hypot(x + 0.5 - CXB, y + 0.5 - CYB)
-                if r > RB:
-                    continue
-                e = r / RB
-                nv = np.array([x + 0.5 - CXB, y + 0.5 - CYB, 0.0]) / max(r, 0.1)
-                if z == T4:
-                    h = int((1 - e) * 10)
-                    m.box(x, x + 1, y, y + 1, T4 - 2, T4 + h, '#' if int(r) % 3 else '$', n=np.array([nv[0], nv[1], 1.2]) / 1.56)
-                    continue
+    # 서쪽 면 둥근 발코니(높은 동 바로 남쪽, 몸통 서쪽 벽·높은 동 남쪽 벽 모서리가 중심): 사용자 교정(2026-12-14) — 흰 발코니는 위 두 층뿐이고
+    # 맨 아래(벽돌 마당 높이 G)는 출입문, 그 앞 넓은 회색 부채꼴 계단(약 12단)이 마당으로 내려간다(드론 29초: 계단 반지름 ≈ 발코니의 2배, 위성 회색 부채꼴 반지름 약 34).
+    # 맨 위는 초록 둥근 경사 지붕
+    CXB, CYB, RB, RS0, RS1, NS = bx + 0.0, ty1 + 0.0, 17.0, 15.0, 34.0, 12
+    ZY = G - 16                                           # 계단 아래 끝(벽돌 마당, 땅 +10 안팎)
+    for x in range(int(CXB - RS1), bx):
+        for y in range(ty1, int(CYB + RS1) + 1):
+            r = math.hypot(x + 0.5 - CXB, y + 0.5 - CYB)
+            if r > RS1:
+                continue
+            if r < RS0:                                   # 출입문 앞 평평한 층계참
+                m.box(x, x + 1, y, y + 1, 0, G, 'W'); m.paint(x, x + 1, y, y + 1, G - 1, G, 'N')
+            else:
+                k = min(int((r - RS0) / ((RS1 - RS0) / NS)), NS - 1)
+                zt = G - round((k + 1) * (G - ZY) / NS)
+                m.box(x, x + 1, y, y + 1, 0, zt, 'W')
+                m.paint(x, x + 1, y, y + 1, zt - 1, zt, 'm' if (r - RS0) % ((RS1 - RS0) / NS) < 0.9 else 'M')
+    for x in range(int(CXB - RB), bx):
+        for y in range(ty1, int(CYB + RB) + 1):
+            r = math.hypot(x + 0.5 - CXB, y + 0.5 - CYB)
+            if r > RB:
+                continue
+            e = r / RB
+            nv = np.array([x + 0.5 - CXB, y + 0.5 - CYB, 0.0]) / max(r, 0.1)
+            if e < 0.5:                                   # 1층 출입문: 짙은 유리문 벽
+                m.box(x, x + 1, y, y + 1, G, G + 18, 'n' if (int(math.degrees(math.atan2(y + 0.5 - CYB, x + 0.5 - CXB))) // 15) % 2 else 'F', n=nv)
+            for z in (G + F, G + 2 * F):                  # 흰 발코니 두 층
                 m.box(x, x + 1, y, y + 1, z - 2, z, 'H')
-                if e > 0.88:
+                if e > 0.86:
                     m.box(x, x + 1, y, y + 1, z, z + 8, 'h', n=nv)
-                elif e < 0.45:
+                elif e < 0.5:
                     m.box(x, x + 1, y, y + 1, z, z + 18, 'g' if (int(math.degrees(math.atan2(y + 0.5 - CYB, x + 0.5 - CXB))) // 12) % 2 else 'G', n=nv)
+            h = int((1 - e) * 8)                          # 맨 위 초록 둥근 경사 지붕
+            m.box(x, x + 1, y, y + 1, T4 - 2, T4 + h, '#' if int(r) % 3 else '$', n=np.array([nv[0], nv[1], 1.2]) / 1.56)
     # 고해상 세부(2026-12-14 본관 방식). 드론 22·25·29·33초 + 위성(match/top-우정1관.png, 1복셀 ≈ 3.1픽셀)
     det = m.det = Det()
     # 지붕 남쪽 흰 장대 + 꼭대기 등(위성 얼룩 자리, 설명 08)
