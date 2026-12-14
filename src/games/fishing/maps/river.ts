@@ -50,7 +50,7 @@ export const RIVER = openForest(defineMap('river', [
     // 남쪽 출구 → 마을 북쪽 출구 두 칸 안쪽
     { edge: 's', from: 24, to: 25, target: 'village', entry: { tx: 24, ty: 2, facing: 'down' } },
     // 서쪽 출구 → 숲 동쪽 출구 두 칸 안쪽
-    { edge: 'w', from: 6, to: 7, target: 'forest', entry: { tx: 45, ty: 18, facing: 'left' } },
+    { edge: 'w', from: 6, to: 7, target: 'forest', entry: { tx: 45, ty: 7, facing: 'left' } },
     // 북쪽 출구 → 산 호수 남쪽 출구 두 칸 안쪽
     { edge: 'n', from: 24, to: 25, target: 'lake', entry: { tx: 24, ty: 31, facing: 'up' } },
   ],
