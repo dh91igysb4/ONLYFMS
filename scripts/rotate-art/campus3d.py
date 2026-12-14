@@ -130,7 +130,7 @@ def mesh_bytes(m, mats=False, art=''):
     return bytes(buf), len(quads)
 
 
-def det_json(m):
+def det_json(m, art=''):
     """진짜 도형(cm.Det, 그리는 단위)을 실제 높이(남긴 층 m.keep)로 바꾼 목록. 색은 0xRRGGBB"""
     keep = np.asarray(m.keep)
     zs = np.arange(int(keep.max()) + 2)
@@ -139,8 +139,10 @@ def det_json(m):
     def zr(z):
         return round(float(np.interp(z, zs, cum)), 3)
 
+    pal, MAT, _ = MAT_OF.get(art, (cm.PAL, None, None))   # 우정2관은 회관 팔레트·재질
+
     def rgb(c):
-        r, g, b = cm.hexc(cm.PAL[c])
+        r, g, b = cm.hexc(pal[c])
         return (int(r) << 16) | (int(g) << 8) | int(b)
     out = []
     for it in m.det.items:
@@ -169,7 +171,7 @@ def det_json(m):
             p[4], p[5] = zr(p[4]), zr(p[5])
         elif it['t'] == 'fan':
             p[2], p[3] = zr(p[2]), zr(p[3])
-        out.append({'t': it['t'], 'p': [round(float(v), 3) for v in p], 'c': rgb(it['c']), 'm': it['m']})
+        out.append({'t': it['t'], 'p': [round(float(v), 3) for v in p], 'c': rgb(it['c']), 'm': it['m'] if MAT is None else MAT.get(it['c'], 0)})
     return out
 
 
@@ -199,7 +201,7 @@ def main(only):
             print(f'{art}: 사각형 {n}, {len(data) // 1024} KB', flush=True)
             if det:
                 with open(os.path.join(OUT, f'b-{art}.det.json'), 'w') as f:
-                    json.dump(det_json(m), f, separators=(',', ':'))
+                    json.dump(det_json(m, art), f, separators=(',', ':'))
         del m
     for X, Y, kind in ct.trees():
         x, y = (X - ct.OFF) * ct.T1, (Y - ct.OFF) * ct.T1

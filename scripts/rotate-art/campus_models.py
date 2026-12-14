@@ -489,12 +489,12 @@ def _grow_y(m, sh):
 # 바닥 248×80, 4층(1층 30 + 위층 24×3 = 102). 주황 벽돌 몸통 x 0~244·y 0~64, 2~4층 앞에 회색 금속 틀 발코니(y 64~70)와 난간,
 # 왼쪽 끝 회색 틀 유리 상자, 1층은 초록 틀 유리 띠, 오른쪽 앞 모서리에 반쯤 박힌 검은 돌 원통 탑(중심 224, 58, 반지름 20, 지붕보다 높고 윗면 초록, 오른쪽 앞에 세로 창 줄),
 # 초록 방수 평지붕. 마을회관(hall_model)과 같은 건물이 모티브지만 회관은 마을 칸(14×5)에 맞춘 비율·문 배치라 따로 그린다. 색은 회관 팔레트.
-DX, DY, DZ = 248, 80, 140
+DX, DY, DZ = 256, 80, 140     # 2026-12-14 고해상: 위성 D자 탑이 몸통 동쪽 끝(244) 밖 254까지 → 폭 256
 DD, DBAL = 64, 70
 DG, DF = 30, 24
 DTOP = DG + 3 * DF        # 102
 DBODY = 244
-DTC = (224.0, 58.0, 20.0)
+DTC = (236.0, 59.5, 18.5)      # 위성(돌림) D자: 북쪽 곧은 변 y 50, 남쪽 반원(반지름 18.5), x 217.5~254.5
 DTTOP = DTOP + 14
 
 
@@ -534,8 +534,9 @@ def dorm2():
         m.paint(a + w // 2, a + w // 2 + 1, y, y + 1, z + 1, z + h - 1, 'F')
         m.paint(a + 2, a + 4, y, y + 1, z + h - 4, z + h - 2, 'i')
 
+    det = m.det = getattr(m, 'det', None) or Det()
     BX0, BX1 = 36, 190
-    SX0, SX1 = 198, 206      # 발코니 틀과 탑 사이 어두운 유리 계단실
+    SX0, SX1 = 200, 218      # 발코니 틀과 탑 사이 어두운 유리 계단실(드론 29초: 흰 틀 어두운 창이 층마다, 탑 서쪽 곡면까지)
     for k in range(3):
         z = DG + k * DF
         # 층 띠(금속판)와 발코니 바닥·흰 난간
@@ -543,11 +544,8 @@ def dorm2():
             m.paint(x0, x1, y0, y1, z - 3, z, 'm'); m.paint(x0, x1, y0, y1, z - 3, z - 2, 'M')
         m.box(BX0, BX1, DD, DBAL, z - 3, z, 'm')
         m.paint(BX0, BX1, DD, DBAL, z - 3, z - 2, 'M'); m.paint(BX0, BX1, DD, DBAL, z - 1, z, 'l')
-        for x in range(BX0, BX1):
-            if x % 5 == 0:                       # 얇은 난간: 살은 드문드문, 위 가로대만 이어진다(뒤 벽·창이 보이게)
-                for zz in range(z, z + 6):
-                    m.put(x, DBAL - 1, zz, 'H')
-            m.put(x, DBAL - 1, z + 6, 'H'); m.put(x, DBAL - 1, z + 3, 'N')
+        det.rail([(BX0, DBAL - 0.5), (BX1, DBAL - 0.5)], z, z + 6.5, 'l', post=5.0, r=0.2)   # 얇은 금속 난간(진짜 살)
+        det.box(BX0, BX1, DBAL - 0.75, DBAL - 0.25, z + 2.8, z + 3.4, 'N')
         for a in range(BX0 + 4, BX1 - 14, 20):
             win(DD - 1, a, z + 1, w=15, h=18)
             m.paint(a - 2, a - 1, DD - 1, DD, z, z + DF - 3, 'M')
@@ -615,40 +613,38 @@ def dorm2():
     for a in range(8, DBODY - 14, 20):
         win(0, a, 9)
 
-    # 오른쪽 끝 돌 원통 탑: 돌 줄눈, 오른쪽 앞에 세로 유리 띠(문장·글자는 그리지 않는다)
+    # 오른쪽 끝 검은 돌 탑(드론 29초·위성): 남쪽 반원 + 북쪽 곧은 변의 D자, 몸통 지붕보다 반 층 높고 윗면 초록·흰 테두리.
+    # 동남쪽 곡면에 층마다 유리창 세로 줄(문장·글자는 그리지 않는다)
     cx, cy, R = DTC
-    for x in range(int(cx - R) - 1, DX):
-        for y in range(int(cy - R) - 1, DY):
-            dx, dy = x + 0.5 - cx, y + 0.5 - cy
-            r = math.hypot(dx, dy)
-            if r > R:
-                continue
-            if r < R - 1.5:
-                m.box(x, x + 1, y, y + 1, 0, DTTOP - 2, 'S'); m.box(x, x + 1, y, y + 1, DTTOP - 2, DTTOP - 1, 'x')
-                continue
-            nv = np.array([dx / r, dy / r, 0.0])
-            ang = math.degrees(math.atan2(dy, dx))          # 앞 = 90°
-            arc = int((math.atan2(dy, dx) + math.pi) * R)
-            for z in range(DTTOP):
-                row = z // 7
-                c = 'S'
-                if z % 7 == 0 or (arc + (row % 2) * 5) % 10 == 0: c = 's'
-                elif (arc * 7 + z * 13 + row * 3) % 23 == 0: c = 't'
-                if 18 <= ang <= 52 and 6 <= z < DTTOP - 6:
-                    c = 'n' if (z % 10 == 0 or ang < 20 or ang > 50) else ('J' if z % 10 > 6 else ('G' if z < DTTOP * 0.4 else 'j'))
-                if z >= DTTOP - 2: c = 't'
-                m.box(x, x + 1, y, y + 1, z, z + 1, c, n=nv)
+    YN, ZT = 50.0, DTTOP - 2
+    # 돌 색: 드론에서 짙은 회녹색(회관 팔레트의 보라빛 'S'와 따로 둔 'Z'·'z')
+    det.cyl(cx, cy, 0, ZT, R, 'Z', seg=64, a0=0, a1=180)
+    det.box(cx - R, cx + R, YN, cy, 0, ZT, 'Z')
+    for zz in range(7, int(ZT), 7):                        # 돌 판 줄눈(가는 띠)
+        det.cyl(cx, cy, zz, zz + 0.35, R + 0.06, 'z', seg=64, cap=False, a0=0, a1=180)
+    det.cyl(cx, cy, ZT, ZT + 0.4, R - 1.2, 'x', seg=64, a0=0, a1=180)
+    det.box(cx - R + 1.2, cx + R - 1.2, YN + 1.2, cy, ZT, ZT + 0.4, 'x')
+    det.fan(cx, cy, ZT, ZT + 2.2, R - 1.2, R + 0.3, 0, 180, 'l')       # 흰 테두리(난간벽)
+    det.box(cx - R - 0.3, cx + R + 0.3, YN - 0.3, YN + 1.2, ZT, ZT + 2.2, 'l')
+    for xs in (cx - R - 0.3, cx + R - 1.2):
+        det.box(xs, xs + 1.5, YN, cy, ZT, ZT + 2.2, 'l')
+    for zf in (8, DG + 4, DG + DF + 4, DG + 2 * DF + 4, DTOP + 2):  # 동남 곡면 층마다 유리창
+        det.fan(cx, cy, zf, min(zf + 15, ZT - 3), R - 0.5, R + 0.25, 16, 48, 'G')
+        for ang in (24, 32, 40):
+            det.fan(cx, cy, zf, min(zf + 15, ZT - 3), R + 0.2, R + 0.4, ang - 0.4, ang + 0.4, 'n')
+        det.fan(cx, cy, zf + 10, zf + 10.5, R + 0.2, R + 0.45, 16, 48, 'n')
+    det.fan(cx, cy, 6, ZT - 4, R + 0.1, R + 0.35, 14.5, 16, 'n'); det.fan(cx, cy, 6, ZT - 4, R + 0.1, R + 0.35, 48, 49.5, 'n')
     # 발코니 틀과 탑 사이 어두운 유리 계단실, 그 아래 출입구 차양
     m.paint(SX0, SX1, DD - 1, DD, DG - 3, DTOP - 4, 'F')
     for zz in range(DG, DTOP - 6, 8):
         m.paint(SX0 + 1, SX1 - 1, DD - 1, DD, zz, zz + 6, 'g'); m.paint(SX0 + 1, SX1 - 1, DD - 1, DD, zz + 4, zz + 6, 'G')
-    m.box(178, 206, DD, DD + 12, DG - 4, DG - 1, 'm'); m.paint(178, 206, DD, DD + 12, DG - 4, DG - 3, 'M')
+    m.box(178, 220, DD, DD + 12, DG - 4, DG - 1, 'm'); m.paint(178, 220, DD, DD + 12, DG - 4, DG - 3, 'M')
     m.paint(184, 198, DD - 1, DD, 0, 24, 'F'); m.paint(185, 190, DD - 1, DD, 2, 23, 'G'); m.paint(192, 197, DD - 1, DD, 2, 23, 'G')
 
     # 지붕: 초록 방수 + 낮은 금속 턱, 뒤 오른쪽 흰 옥탑·뒤 왼쪽 흰 턱·실외기
     for x in range(DBODY):
         for y in range(DBAL + 1 if x < SX1 else DD):
-            if math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= R:
+            if (math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= R and y + 0.5 >= cy) or (abs(x + 0.5 - cx) <= R and YN <= y + 0.5 < cy):
                 continue
             ymax = (DBAL if x < SX1 else DD - 1)
             if x < 2 or x >= DBODY - 2 or y < 2 or y >= ymax - 1:
@@ -658,8 +654,11 @@ def dorm2():
                 if (x // 40 + y // 32) % 2 == 0 and (x * 31 + y * 17) % 97 < 9: c = 'X'
                 if x % 52 == 26 or y == 34: c = 'Y'
                 m.box(x, x + 1, y, y + 1, DTOP, DTOP + 1, c)
-    m.box(204, 238, 4, 22, DTOP + 1, DTOP + 12, 'a'); m.paint(204, 238, 21, 22, DTOP + 1, DTOP + 11, 'A'); m.paint(204, 238, 4, 22, DTOP + 11, DTOP + 12, 'l')
-    m.box(2, 40, 2, 8, DTOP + 1, DTOP + 7, 'a'); m.paint(2, 40, 7, 8, DTOP + 1, DTOP + 6, 'A')
+    # 동·서 끝 높은 흰 파라펫(드론 29초·위성): 북쪽 변 서쪽 0~45·동쪽 192~244, 동쪽 끝은 남으로 꺾인다. 그 사이 북쪽 변에 금속 파이프 난간
+    for (x0, x1, y0, y1) in ((0, 45, 0, 4), (0, 4, 0, 12), (192, DBODY, 0, 4), (DBODY - 4, DBODY, 0, 14)):
+        det.box(x0, x1, y0, y1, DTOP, DTOP + 10, 'H')
+        det.box(x0 - 0.2, x1 + 0.2, y0 - 0.2, y1 + 0.2, DTOP + 10, DTOP + 10.6, 'l')
+    det.rail([(45, 1.2), (192, 1.2)], DTOP + 3, DTOP + 8, 'm', post=8.0, r=0.2, mid=False)
     for x0 in (90, 104):
         m.box(x0, x0 + 9, 8, 14, DTOP + 1, DTOP + 6, 'a'); m.paint(x0, x0 + 9, 13, 14, DTOP + 2, DTOP + 5, 'A')
     return m
@@ -1706,7 +1705,7 @@ for _n in ('main_hall', 'dorm2', 'research', 'study', 'dining', 'council', 'dorm
     globals()[_n] = _realize(globals()[_n])
 
 
-ALL = {_k: (_f, _a, _b, (_w * SCALE, _h * SCALE)) for _k, (_f, _a, _b, (_w, _h)) in {'campus-main': (main_hall, None, None, (28, 10)), 'campus-dorm2': (dorm2, None, None, (15.5, 5)), 'campus-research': (research, None, None, (12, 18)),
+ALL = {_k: (_f, _a, _b, (_w * SCALE, _h * SCALE)) for _k, (_f, _a, _b, (_w, _h)) in {'campus-main': (main_hall, None, None, (28, 10)), 'campus-dorm2': (dorm2, None, None, (16, 5)), 'campus-research': (research, None, None, (12, 18)),
        'campus-study': (study, None, None, (4.7, 14.5)), 'campus-dining': (dining, None, None, (7, 9)), 'campus-council': (council, None, None, (4.8, 2.8)),
        'campus-dorm1': (dorm1, None, None, (3.1, 9.2)), 'campus-areum': (areum, None, None, (7.7, 6.75)), 'campus-changjo': (changjo, None, None, (7.5, 12.25)),
        'campus-greenclub': (greenclub, None, None, (9.4, 14.4)), 'campus-library': (library, None, None, (5.5, 8.2)),
