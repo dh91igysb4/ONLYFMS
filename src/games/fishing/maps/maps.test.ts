@@ -23,6 +23,7 @@ import {
   type Vec,
 } from '../map.ts'
 import { feetBlocked } from '../walk.ts'
+import { neighboursOf } from '../neighbours.ts'
 import { MAPS, mapFor } from './index.ts'
 import { CAVE } from './cave.ts'
 import { STATUE_TILE, VAULT_FRONT, VAULT_TILES } from './village.ts'
@@ -148,11 +149,18 @@ describe.each(ALL.map((m) => [m.id, m] as const))('맵 %s', (_id, map) => {
     }
   })
 
-  it('테두리: 출구 칸을 빼고 걸을 수 있는 칸이 없다', () => {
+  it('테두리: 출구 칸과 이웃 맵에 맞닿은 칸을 빼고 걸을 수 있는 칸이 없다', () => {
     const exits = new Set(map.exits.flatMap((e) => exitTiles(map, e)).map(key))
+    // 한 장처럼 이어진 이웃 맵(neighboursOf)과 맞닿은 변의 칸: 바깥 칸이 이웃 맵 안이다
+    const seamed = (t: Tile) => [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => {
+      const x = (t.tx + dx) * TILE
+      const y = (t.ty + dy) * TILE
+      if (t.tx + dx >= 0 && t.ty + dy >= 0 && t.tx + dx < map.w && t.ty + dy < map.h) return false
+      return neighboursOf(map).some((n) => x >= n.ox && y >= n.oy && x < n.ox + n.map.w * TILE && y < n.oy + n.map.h * TILE)
+    })
     for (const t of allTiles(map)) {
       if (!onBorder(map, t) || !isWalkable(map, t.tx, t.ty, ALL_AREAS_OPEN)) continue
-      expect(exits.has(key(t)), `(${t.tx},${t.ty})`).toBe(true)
+      expect(exits.has(key(t)) || seamed(t), `(${t.tx},${t.ty})`).toBe(true)
     }
   })
 
@@ -303,7 +311,7 @@ describe('강·숲 출구', () => {
 
   it('숲: 동쪽 → 강, 안쪽(동굴 입구) → 동굴, 연못·폭포·웅덩이·절벽이 있다', () => {
     const forest = MAPS.forest!
-    expect(forest.exits.map((e) => [exitSide(e), e.target])).toEqual([['e', 'river'], ['at', 'cave'], ['w', 'swamp']])
+    expect(forest.exits.map((e) => [exitSide(e), e.target])).toEqual([['e', 'river'], ['at', 'cave'], ['w', 'swamp'], ['s', 'tideflat']])
     const cave = forest.exits.find((e) => e.target === 'cave')!
     for (const t of exitTiles(forest, cave)) expect(tileAt(forest, t.tx, t.ty)).toBe('cave-mouth')
     const kinds = new Set(allTiles(forest).map((t) => tileAt(forest, t.tx, t.ty)))
@@ -505,7 +513,7 @@ describe('갯벌·늪지 맵', () => {
 
   it('갯벌: 물때 맵, 동쪽 → 마을, 진흙·갯골·갈대·강·바다가 있고 자리는 estuary·creek', () => {
     expect([flat.tidal, flat.fog, flat.indoor]).toEqual([true, false, false])
-    expect(flat.exits.map((e) => [exitSide(e), e.target])).toEqual([['e', 'village']])
+    expect(flat.exits.map((e) => [exitSide(e), e.target])).toEqual([['e', 'village'], ['n', 'forest']])
     expect(flat.spots).toEqual({ river: 'estuary', water: 'estuary', mud: 'estuary', creek: 'creek' })
     for (const k of ['mud', 'creek', 'reed', 'river', 'water', 'sand'] as const) expect(kindsOf(flat).has(k), k).toBe(true)
   })
@@ -606,7 +614,7 @@ describe('산정 호수·난파선 맵', () => {
 
   it('산 호수 북동쪽 산길: 눈더미 (45,1) 2×2, 앞 (45,3) 위; 남쪽 출구·호수 자리는 그대로', () => {
     expect(lake.gates).toEqual([{ area: 'summit', tiles: { tx: 45, ty: 1, w: 2, h: 2 }, look: 'snowdrift', front: { tx: 45, ty: 3, facing: 'up' } }])
-    expect(lake.exits[0]).toEqual({ edge: 's', from: 24, to: 25, target: 'river', entry: { tx: 24, ty: 1, facing: 'down' } })
+    expect(lake.exits[0]).toEqual({ edge: 's', from: 24, to: 25, target: 'river', entry: { tx: 24, ty: 1, facing: 'down' }, far: true })
     expect(interactionAt(lake, center(45, 3), 'up', BASE_OPEN)).toEqual({ kind: 'gate', area: 'summit' })
     expect(isWalkable(lake, 45, 2, BASE_OPEN)).toBe(false)
     expect(isWalkable(lake, 45, 2, new Set<AreaId>([...DEFAULT_AREAS, 'lake', 'summit']))).toBe(true)

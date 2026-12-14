@@ -52,11 +52,11 @@ export const RIVER = openForest(defineMap('river', [
     // 서쪽 출구 → 숲 동쪽 출구 두 칸 안쪽
     { edge: 'w', from: 6, to: 7, target: 'forest', entry: { tx: 45, ty: 7, facing: 'left' } },
     // 북쪽 출구 → 산 호수 남쪽 출구 두 칸 안쪽
-    { edge: 'n', from: 24, to: 25, target: 'lake', entry: { tx: 24, ty: 45, facing: 'up' } },
+    { edge: 'n', from: 24, to: 25, target: 'lake', entry: { tx: 24, ty: 45, facing: 'up' }, far: true },
   ],
   // 산 호수를 열기 전에는 골짜기 다리가 무너져 있다. 다리 남쪽 길에서 위를 보면 구매 창
   gates: [{ area: 'lake', tiles: { tx: 24, ty: 2, w: 2, h: 2 }, look: 'broken-bridge', front: { tx: 24, ty: 4, facing: 'up' } }],
   // 순간이동기: 다리 남쪽 들판, 강가 모래톱 아래 풀밭. 세계 지도에서 마을 바로 북쪽
   teleporter: { tiles: { tx: 39, ty: 19, w: 2, h: 2 }, front: { tx: 39, ty: 21, facing: 'down' } },
   world: { tx: 0, ty: -34 },
-}))
+}), new Set(), ['s', 'w'])

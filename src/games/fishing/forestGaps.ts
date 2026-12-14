@@ -3,12 +3,14 @@
 //
 // 나무 고르기(treeSpots): 무리 밖 외톨이 나무(이웃 8칸 가운데 나무 2칸 이하)는 그대로, 무리 속은 이미 세운 나무와
 // 같은 줄 2칸·윗줄 1칸(대각 포함) 안에 붙지 않을 때만, 그중 6분의 5만 세운다(옛 그림의 약 1.5배, 사이사이 한 칸 남짓 빈 땅). keep(벌목 나무)은 늘 나무다.
-// 맵 테두리 줄은 열지 않는다(막힌 채, 그림은 같은 규칙으로 띄엄띄엄 = 맵 끝).
+// 맵 테두리 줄은 열지 않는다(막힌 채, 그림은 같은 규칙으로 띄엄띄엄 = 맵 끝). 이웃 맵과 이어진 변(edges)은 안쪽처럼 연다.
 // 빈 땅으로 열기(openForest): 빈 칸을 하나씩 열 때 원래 걷던 서로 다른 구역(잠긴 문·순간이동기도 막힌 것으로 본다)을
 // 잇게 되면, 또는 물·수렁·절벽 같은 못 걷는 칸 옆이면 그 칸은 나무로 남긴다. 사람 발이 나무 줄기 사이를 대각선으로 빠질 수 있어 이웃은 8방향으로 본다.
 import { STATIC_DYNAMIC, isWalkable, tileAt, type MapDef, type Opened } from './map.ts'
 
 const NO_AREAS: Opened = new Set()
+/** 이웃 맵과 맞닿아 한 장처럼 이어지는 변(테두리 나무를 안쪽처럼 띄엄띄엄 연다) */
+export type Edge = 'n' | 's' | 'e' | 'w'
 
 function hash(a: number, b: number): number {
   let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) | 0
@@ -59,8 +61,9 @@ function groundChar(map: MapDef, tx: number, ty: number): string {
 }
 
 /** 나무를 세우지 않은 나무 칸을 걷는 땅으로 바꾼 맵(같은 옵션으로 다시 정의). 열 칸이 없으면 map 그대로 */
-export function openForest(map: MapDef, keep: ReadonlySet<string> = new Set()): MapDef {
+export function openForest(map: MapDef, keep: ReadonlySet<string> = new Set(), edges: readonly Edge[] = []): MapDef {
   const { w, h } = map
+  const open = new Set(edges)
   const trees = treeSpots(map, keep)
   // 원래 걷던 구역(4방향) 번호
   const comp = new Int32Array(w * h).fill(-1)
@@ -97,12 +100,14 @@ export function openForest(map: MapDef, keep: ReadonlySet<string> = new Set()): 
   const isOpen = new Uint8Array(w * h)
   const rows = map.rows.map((r) => r.split(''))
   let changed = false
-  for (let ty = 1; ty < h - 1; ty++) {
-    for (let tx = 1; tx < w - 1; tx++) {
+  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h
+  for (let ty = open.has('n') ? 0 : 1; ty < (open.has('s') ? h : h - 1); ty++) {
+    for (let tx = open.has('w') ? 0 : 1; tx < (open.has('e') ? w : w - 1); tx++) {
       const i = ty * w + tx
       if (tileAt(map, tx, ty) !== 'tree' || trees.has(i)) continue
       // 물·수렁·절벽 같은 못 걷는 칸 옆은 열지 않는다(새 물가·좁은 틈이 생기지 않게)
       if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
+        if (!inside(tx + dx, ty + dy)) return false
         const k = tileAt(map, tx + dx, ty + dy)
         return k !== 'tree' && !isWalkable(map, tx + dx, ty + dy, NO_AREAS, STATIC_DYNAMIC)
       })) continue
@@ -112,7 +117,7 @@ export function openForest(map: MapDef, keep: ReadonlySet<string> = new Set()): 
       let ok = true
       for (let dy = -1; dy <= 1 && ok; dy++) {
         for (let dx = -1; dx <= 1 && ok; dx++) {
-          if (!dx && !dy) continue
+          if ((!dx && !dy) || !inside(tx + dx, ty + dy)) continue
           const j = i + dy * w + dx
           let a = -1
           if (comp[j] >= 0) a = comp[j]
@@ -138,7 +143,7 @@ export function openForest(map: MapDef, keep: ReadonlySet<string> = new Set()): 
   const shown = new Set<number>()
   for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
     const i = ty * w + tx
-    const edge = tx === 0 || ty === 0 || tx === w - 1 || ty === h - 1
+    const edge = (tx === 0 && !open.has('w')) || (ty === 0 && !open.has('n')) || (tx === w - 1 && !open.has('e')) || (ty === h - 1 && !open.has('s'))
     if (rows[ty][tx] === 'T' && (!edge || trees.has(i))) shown.add(i)
   }
   // rows만 바꾼 사본(칸 글자만 바뀌고 문·출구·자리는 그대로)

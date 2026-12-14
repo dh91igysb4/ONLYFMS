@@ -62,7 +62,7 @@ export const SUMMIT = defineMap('summit', [
   snowy: true,
   spots: { hole: 'ice', hotspring: 'hotspring' },
   // 남쪽 출구 → 산 호수 북쪽 산길 한 칸 안쪽
-  exits: [{ edge: 's', from: 45, to: 46, target: 'lake', entry: { tx: 45, ty: 1, facing: 'down' } }],
+  exits: [{ edge: 's', from: 45, to: 46, target: 'lake', entry: { tx: 45, ty: 1, facing: 'down' }, far: true }],
   teleporter: { tiles: { tx: 30, ty: 27, w: 2, h: 2 }, front: { tx: 30, ty: 29, facing: 'down' } },
   world: { tx: 0, ty: -104 },
 })

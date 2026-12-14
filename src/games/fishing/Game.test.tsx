@@ -1986,14 +1986,18 @@ function fishingAt(map: MapDef, spot: string): At {
   throw new Error(`no ${spot} spot in ${map.id}`)
 }
 
-describe('fishing Game: 지역 전환', () => {
-  /** 마을 북쪽 출구 바로 아래 칸에서 위를 보고 시작 */
-  const NEAR_EXIT: At = { area: 'village', pos: tileCenter(24, 1), facing: 'up' }
-  const ENTRY = VILLAGE.exits[0].entry
+/** 페이드 전환 시험용: 강 북쪽 너머 산 호수까지 연 지역 */
+const FAR_AREAS: AreaId[] = [...DEFAULT_AREAS, 'lake']
 
-  /** 마을 북쪽 출구를 걸어 나가 페이드가 끝날 때까지 기다린다 */
-  async function walkToRiver() {
-    await mount(makeView(), NEAR_EXIT)
+describe('fishing Game: 지역 전환', () => {
+  // 마을·강·숲처럼 맞닿은 맵은 페이드 없이 이어 걷는다(seam.test.ts). 페이드 전환은 멀리 떨어진 산 호수 길로 본다.
+  /** 강 북쪽(산 호수) 출구 바로 아래 칸에서 위를 보고 시작 */
+  const NEAR_EXIT: At = { area: 'river', pos: tileCenter(24, 1), facing: 'up' }
+  const ENTRY = RIVER.exits.find((e) => e.target === 'lake')!.entry
+
+  /** 강 북쪽 출구를 걸어 나가 페이드가 끝날 때까지 기다린다 */
+  async function walkToLake() {
+    await mount(makeView({ areas: FAR_AREAS }), NEAR_EXIT)
     key('ArrowUp', true)
     await advance(200)
     key('ArrowUp', false)
@@ -2001,24 +2005,24 @@ describe('fishing Game: 지역 전환', () => {
     await advance(400)
   }
 
-  test('북쪽 출구로 걸어가면 페이드 뒤 강 맵의 entry 자리에 서고, 위치가 {area:river}로 저장된다', async () => {
-    await mount(makeView(), NEAR_EXIT)
+  test('북쪽 출구로 걸어가면 페이드 뒤 산 호수 맵의 entry 자리에 서고, 위치가 {area:lake}로 저장된다', async () => {
+    await mount(makeView({ areas: FAR_AREAS }), NEAR_EXIT)
     await advance(50)
-    expect(lastScene().map.id).toBe('village')
+    expect(lastScene().map.id).toBe('river')
     key('ArrowUp', true)
     await advance(200)
     key('ArrowUp', false)
-    // 페이드 아웃 중에는 아직 마을
-    expect(lastScene().map.id).toBe('village')
+    // 페이드 아웃 중에는 아직 강
+    expect(lastScene().map.id).toBe('river')
     expect(lastScene().fade).toBeGreaterThan(0)
     await advance(400)
     const scene = lastScene()
-    expect(scene.map.id).toBe('river')
+    expect(scene.map.id).toBe('lake')
     expect(scene.fade).toBe(0)
     expect(scene.player.pos).toEqual(tileCenter(ENTRY.tx, ENTRY.ty))
     expect(scene.player.facing).toBe(ENTRY.facing)
     expect(JSON.parse(localStorage.getItem(POS_KEY) ?? 'null')).toEqual({
-      area: 'river', pos: tileCenter(ENTRY.tx, ENTRY.ty), facing: ENTRY.facing,
+      area: 'lake', pos: tileCenter(ENTRY.tx, ENTRY.ty), facing: ENTRY.facing,
     })
   })
 
@@ -2029,7 +2033,7 @@ describe('fishing Game: 지역 전환', () => {
   })
 
   test('전환 중(페이드 아웃·인)에는 방향키를 눌러도 움직이지 않는다', async () => {
-    await mount(makeView(), NEAR_EXIT)
+    await mount(makeView({ areas: FAR_AREAS }), NEAR_EXIT)
     await advance(50)
     key('ArrowUp', true)
     await advance(130)
@@ -2040,7 +2044,7 @@ describe('fishing Game: 지역 전환', () => {
     await advance(15)
     expect(lastScene().player.pos).toEqual(before) // 페이드 아웃 중
     await advance(160)
-    expect(lastScene().map.id).toBe('river') // 페이드 인 중
+    expect(lastScene().map.id).toBe('lake') // 페이드 인 중
     expect(lastScene().fade).toBeGreaterThan(0)
     expect(lastScene().player.pos).toEqual(tileCenter(ENTRY.tx, ENTRY.ty))
     key('ArrowLeft', false)
@@ -2048,29 +2052,29 @@ describe('fishing Game: 지역 전환', () => {
     expect(lastScene().player.pos).toEqual(tileCenter(ENTRY.tx, ENTRY.ty))
   })
 
-  test('도착 직후 0.5초 동안 입력이 없거나 반대 방향으로 한 걸음 걸어도 다시 마을로 가지 않는다', async () => {
-    await walkToRiver()
+  test('도착 직후 0.5초 동안 입력이 없거나 반대 방향으로 한 걸음 걸어도 다시 강으로 가지 않는다', async () => {
+    await walkToLake()
     await advance(500)
-    expect(lastScene().map.id).toBe('river')
+    expect(lastScene().map.id).toBe('lake')
     key('ArrowDown', true) // 들어온 출구 쪽(entry는 출구 두 칸 안쪽)
     await advance(150)
     key('ArrowDown', false)
     await advance(500)
-    expect(lastScene().map.id).toBe('river')
-    expect(JSON.parse(localStorage.getItem(POS_KEY) ?? 'null').area).toBe('river')
+    expect(lastScene().map.id).toBe('lake')
+    expect(JSON.parse(localStorage.getItem(POS_KEY) ?? 'null').area).toBe('lake')
   })
 
   test('지역에 들어가면 지역 이름 알림이 1.5초 보인다', async () => {
-    await walkToRiver()
-    expect(screen.getByText('마을 강', { selector: '.fish-info' })).toBeInTheDocument()
+    await walkToLake()
+    expect(screen.getByText('산 호수', { selector: '.fish-info' })).toBeInTheDocument()
     await advance(1600)
-    expect(screen.queryByText('마을 강', { selector: '.fish-info' })).not.toBeInTheDocument()
+    expect(screen.queryByText('산 호수', { selector: '.fish-info' })).not.toBeInTheDocument()
     // 위 상태 줄의 지금 있는 곳은 알림이 사라져도 남는다
-    expect(screen.getByText('마을 강', { selector: '.fish-place' })).toBeInTheDocument()
+    expect(screen.getByText('산 호수', { selector: '.fish-place' })).toBeInTheDocument()
   })
 
   test('저장된 {area:river}에서 시작하면 강 맵으로 시작한다', async () => {
-    await mount(makeView(), { area: 'river', pos: tileCenter(ENTRY.tx, ENTRY.ty), facing: 'up' })
+    await mount(makeView(), { area: 'river', pos: tileCenter(VILLAGE.exits[0].entry.tx, VILLAGE.exits[0].entry.ty), facing: 'up' })
     await advance(100)
     expect(lastScene().map.id).toBe('river')
   })
@@ -2105,14 +2109,14 @@ describe('fishing Game: 지역 전환', () => {
 
   test('조이스틱을 누른 채 출구를 지나면 새 pointermove 없이도 페이드 뒤에 이어서 걷는다', async () => {
     stubTouch()
-    await mount(makeView(), NEAR_EXIT)
+    await mount(makeView({ areas: FAR_AREAS }), NEAR_EXIT)
     await advance(50)
     pointer('down', stick(), 1, 100, 100)
     pointer('move', stick(), 1, 100, 40) // 위로 끝까지, 이후 움직이지 않는다
     await advance(200)
     expect(lastScene().fade).toBeGreaterThan(0)
     await advance(400)
-    expect(lastScene().map.id).toBe('river')
+    expect(lastScene().map.id).toBe('lake')
     expect(lastScene().fade).toBe(0)
     const arrived = { ...lastScene().player.pos }
     await advance(300)
@@ -2121,7 +2125,7 @@ describe('fishing Game: 지역 전환', () => {
   })
 
   test('출구 칸의 위치는 저장하지 않고 도착 위치만 저장한다', async () => {
-    await mount(makeView(), NEAR_EXIT)
+    await mount(makeView({ areas: FAR_AREAS }), NEAR_EXIT)
     const saved: { area: string; pos: Vec }[] = []
     const setItem = Storage.prototype.setItem
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) {
@@ -2133,16 +2137,16 @@ describe('fishing Game: 지역 전환', () => {
     await advance(200)
     key('ArrowUp', false)
     await advance(400)
-    expect(lastScene().map.id).toBe('river')
+    expect(lastScene().map.id).toBe('lake')
     expect(saved.length).toBeGreaterThan(0)
-    expect(saved.at(-1)).toMatchObject({ area: 'river' })
-    for (const s of saved) expect(exitAt(s.area === 'river' ? RIVER : VILLAGE, s.pos)).toBeNull()
+    expect(saved.at(-1)).toMatchObject({ area: 'lake' })
+    for (const s of saved) expect(exitAt(s.area === 'lake' ? LAKE : RIVER, s.pos)).toBeNull()
   })
 
   test('맵이 없는 지역으로 가는 출구는 무시한다: 페이드를 시작하지 않고 갇히지 않는다', async () => {
     mapGate.hideRiver = true
     try {
-      await mount(makeView(), NEAR_EXIT)
+      await mount(makeView(), { area: 'village', pos: tileCenter(24, 1), facing: 'up' })
       await advance(50)
       key('ArrowUp', true)
       await advance(600)
@@ -2160,7 +2164,7 @@ describe('fishing Game: 지역 전환', () => {
   })
 
   test('큰 dt 한 번(맵 캐시를 만드는 프레임의 멈칫)이 와도 페이드 인이 건너뛰어지지 않는다', async () => {
-    await mount(makeView(), NEAR_EXIT)
+    await mount(makeView({ areas: FAR_AREAS }), NEAR_EXIT)
     await advance(50)
     key('ArrowUp', true)
     await advance(200)
@@ -3003,7 +3007,7 @@ describe('큰 지도', () => {
   })
 
   test('지역 전환(페이드) 중에는 M·지도 버튼으로 열리지 않는다', async () => {
-    await mount(makeView(), { area: 'village', pos: tileCenter(24, 1), facing: 'up' })
+    await mount(makeView({ areas: FAR_AREAS }), { area: 'river', pos: tileCenter(24, 1), facing: 'up' })
     key('ArrowUp', true)
     await advance(200)
     key('ArrowUp', false)
@@ -3015,7 +3019,7 @@ describe('큰 지도', () => {
     await advance(400)
     expect(lastScene().fade).toBe(0)
     pressM()
-    expect(within(mapPanel()).getByRole('tab', { selected: true })).toHaveTextContent('마을 강')
+    expect(within(mapPanel()).getByRole('tab', { selected: true })).toHaveTextContent('산 호수')
   })
 
   test('떠나면 축소 그림 캐시를 비운다', async () => {
@@ -3076,7 +3080,8 @@ describe('옷장', () => {
 
 
 describe('fishing Game: 온라인(같은 지역 친구)', () => {
-  const NEAR_EXIT: At = { area: 'village', pos: tileCenter(24, 1), facing: 'up' }
+  /** 강 북쪽(산 호수, 페이드로 넘어가는 먼 곳) 출구 바로 아래 */
+  const NEAR_EXIT: At = { area: 'river', pos: tileCenter(24, 1), facing: 'up' }
   const peer = (over: Record<string, unknown> = {}) => ({
     id: 'u2', handle: 'son', x: SAND.pos.x, y: SAND.pos.y, facing: 'down', moving: false, act: 'walk', outfit: '{}', ...over,
   })
@@ -3117,7 +3122,7 @@ describe('fishing Game: 온라인(같은 지역 친구)', () => {
 
   test('지역을 옮기면 이전 방을 나가고, 전환 중에는 친구를 그리지 않으며, 새 지역 방에 들어간다', async () => {
     roomGate.peers = [peer()]
-    await mount(makeView(), NEAR_EXIT)
+    await mount(makeView({ areas: FAR_AREAS }), NEAR_EXIT)
     await advance(50)
     key('ArrowUp', true)
     await advance(200)
@@ -3126,7 +3131,7 @@ describe('fishing Game: 온라인(같은 지역 친구)', () => {
     expect(roomGate.joins[0].room.leave).toHaveBeenCalledTimes(1)
     expect(lastScene().others ?? []).toEqual([])
     await advance(400)
-    expect(roomGate.joins.map((j) => j.area)).toEqual(['village', 'river'])
+    expect(roomGate.joins.map((j) => j.area)).toEqual(['river', 'lake'])
   })
 
   test('숨김 게임이고 관리자가 아니면 방에 들어가지 않는다', async () => {
@@ -3167,7 +3172,8 @@ describe('fishing Game: 온라인(같은 지역 친구)', () => {
 
 
 describe('fishing Game: 다른 지역 친구(프레즌스)', () => {
-  const NEAR_EXIT: At = { area: 'village', pos: tileCenter(24, 1), facing: 'up' }
+  /** 강 북쪽(산 호수, 페이드로 넘어가는 먼 곳) 출구 바로 아래 */
+  const NEAR_EXIT: At = { area: 'river', pos: tileCenter(24, 1), facing: 'up' }
   beforeEach(() => {
     presGate.joins = []
     presGate.peers = []
@@ -3179,14 +3185,14 @@ describe('fishing Game: 다른 지역 친구(프레즌스)', () => {
   })
 
   test('첫 로드 뒤 게임 전체 방에 한 번 들어가고, 지역을 옮겨도 다시 들어가지 않는다', async () => {
-    await mount(makeView(), NEAR_EXIT)
+    await mount(makeView({ areas: FAR_AREAS }), NEAR_EXIT)
     await advance(50)
     expect(presGate.joins.map((j) => [j.gameId, j.self, j.listenOnly])).toEqual([['fishing', 'u1', false]])
     key('ArrowUp', true)
     await advance(200)
     key('ArrowUp', false)
     await advance(400)
-    expect(lastScene().map.id).toBe('river')
+    expect(lastScene().map.id).toBe('lake')
     expect(presGate.joins).toHaveLength(1)
   })
 
@@ -3199,7 +3205,7 @@ describe('fishing Game: 다른 지역 친구(프레즌스)', () => {
   })
 
   test('지역 전환 중에는 update 하지 않는다', async () => {
-    await mount(makeView(), NEAR_EXIT)
+    await mount(makeView({ areas: FAR_AREAS }), NEAR_EXIT)
     await advance(50)
     key('ArrowUp', true)
     await advance(200)

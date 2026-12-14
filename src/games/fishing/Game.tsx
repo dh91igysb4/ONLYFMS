@@ -59,7 +59,7 @@ import {
 import { mapFor } from './maps/index.ts'
 import { mapHere } from './mapHere.ts'
 import { VILLAGE } from './maps/village.ts'
-import { viewBounds } from './neighbours.ts'
+import { isSeam, seamAt, viewBounds } from './neighbours.ts'
 import { cameraFor, feetBlocked, keysVector, stepWalk, type MoveInput, type Player } from './walk.ts'
 import { loadPosition, savePosition, startPosition } from './position.ts'
 import { Controls, type ActionLabel, type ActionState } from './Controls.tsx'
@@ -2146,60 +2146,64 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     }
   }
 
+  /** 맵·위치·방향을 바꾸고 저장한다(페이드 가운데, 또는 이어진 변을 넘을 때 바로). at이 있으면 그 자리로, 걷던 상태 그대로 */
+  function swapMap(tr: NonNullable<Runtime['trans']>, at?: Vec): boolean {
+    // 같은 맵 안에서 옮기기(밀물)는 맵을 그대로 두고 얼음 구멍도 남긴다
+    // 섬·집으로 가는 출구(섬 ↔ 집 안)는 지금 장소의 주인·상태를 그대로 쓴다
+    const ownPlace = tr.target === 'isle' || tr.target === 'home'
+    const go: IsleGo | null = tr.isle ?? (ownPlace ? (() => { const sh = shapeNow(); return sh && { ...sh, owner: rt.owner } })() : null)
+    // 폐광은 서버 view의 머무는 층(here)으로 층 맵을 만든다(가려는 층과 다르면 접는다)
+    // 숲은 오늘 벤 나무가 빠진 맵(벌목 나무 nodes)
+    const mineHere = viewRef.current?.mine?.here
+    const next = tr.target === 'mine' ? (mineHere && mineHere.floor === tr.floor ? mapFor('mine', null, mineHere) : null)
+      : tr.target === rt.map.id && tr.say && !tr.isle ? rt.map : tr.target === 'forest' ? forestNow(viewRef.current) : mapFor(tr.target, go)
+    // 맵이 없는 지역으로 가는 출구는 만들지 않지만, 있다면 전환을 접는다
+    if (!next) return false
+    tr.swapped = true
+    const { tx, ty, facing } = tr.entry
+    const owner = go?.owner ?? null
+    const changed = next !== rt.map || owner !== rt.owner
+    rt.owner = owner
+    if (owner === null) rt.isleView = null
+    if (changed) {
+      setHoles([])
+      rt.drill = null
+    }
+    rt.bomb = null
+    rt.mineQ = null
+    rt.map = next
+    if (next.id === 'mine') rt.floor = tr.floor ?? 1
+    setFloorTitle(floorHeader(next.id, rt.floor))
+    syncOwnIsle()
+    if (changed) enteredMap(next)
+    rt.player = at ? { ...rt.player, pos: at } : { pos: { x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }, facing, moving: false, walkMs: 0 }
+    savePlayer()
+    // 섬·집 안 이름은 주인으로(내 섬·내 집·{아이디}의 집)
+    const placeLabel = (next.id === 'isle' || next.id === 'home') && go
+      ? go.owner === null ? (next.id === 'isle' ? '내 섬' : '내 집') : placeName(placeKey(next.id, go.owner), { selfId: userIdRef.current, players: islePlayers })
+      : null
+    // 내 농장: 이름 뒤에 들어올 때 알림 한 줄(다 자란 작물 등)
+    const farmNote = next.id === 'farm' && viewRef.current?.farm ? farmArrivalNote(viewRef.current.farm, Date.now() + rt.offset) : null
+    const base = tr.say ?? placeLabel ?? (next.id === 'farm' ? '내 농장' : AREAS.find((a) => a.id === next.id)?.name)
+    const name = base && farmNote ? `${base} · ${farmNote}` : base
+    if (name) {
+      // 오류 알림이 떠 있으면 덮지 않는다
+      setNotice((n) => (n && n.kind !== 'info' ? n : { kind: 'info', text: name }))
+      later(() => setNotice((n) => (n?.kind === 'info' && n.text === name ? null : n)), farmNote ? TIDE_NOTICE_MS : AREA_NOTICE_MS)
+    }
+    return true
+  }
+
   /** 페이드 아웃 → 맵·위치·방향 교체와 저장 → 페이드 인. 끝나는 프레임에는 출구를 다시 보지 않는다. */
   function stepTransition(dt: number) {
     const tr = rt.trans
     if (!tr) return
     // 맵을 바꾸는 프레임의 멈칫이 다음 dt에 실려 와도 페이드 인이 통째로 건너뛰어지지 않게 한 걸음을 줄인다
     tr.ms += Math.min(dt, TRANSITION_STEP_MAX_MS)
-    if (!tr.swapped && tr.ms >= FADE_MS) {
-      // 같은 맵 안에서 옮기기(밀물)는 맵을 그대로 두고 얼음 구멍도 남긴다
-      // 섬·집으로 가는 출구(섬 ↔ 집 안)는 지금 장소의 주인·상태를 그대로 쓴다
-      const ownPlace = tr.target === 'isle' || tr.target === 'home'
-      const go: IsleGo | null = tr.isle ?? (ownPlace ? (() => { const sh = shapeNow(); return sh && { ...sh, owner: rt.owner } })() : null)
-      // 폐광은 서버 view의 머무는 층(here)으로 층 맵을 만든다(가려는 층과 다르면 접는다)
-      // 숲은 오늘 벤 나무가 빠진 맵(벌목 나무 nodes)
-      const mineHere = viewRef.current?.mine?.here
-      const next = tr.target === 'mine' ? (mineHere && mineHere.floor === tr.floor ? mapFor('mine', null, mineHere) : null)
-        : tr.target === rt.map.id && tr.say && !tr.isle ? rt.map : tr.target === 'forest' ? forestNow(viewRef.current) : mapFor(tr.target, go)
-      if (!next) {
-        // 맵이 없는 지역으로 가는 출구는 만들지 않지만, 있다면 전환을 접는다
-        rt.trans = null
-        rt.fade = 0
-        return
-      }
-      tr.swapped = true
-      const { tx, ty, facing } = tr.entry
-      const owner = go?.owner ?? null
-      const changed = next !== rt.map || owner !== rt.owner
-      rt.owner = owner
-      if (owner === null) rt.isleView = null
-      if (changed) {
-        setHoles([])
-        rt.drill = null
-      }
-      rt.bomb = null
-      rt.mineQ = null
-      rt.map = next
-      if (next.id === 'mine') rt.floor = tr.floor ?? 1
-      setFloorTitle(floorHeader(next.id, rt.floor))
-      syncOwnIsle()
-      if (changed) enteredMap(next)
-      rt.player = { pos: { x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }, facing, moving: false, walkMs: 0 }
-      savePlayer()
-      // 섬·집 안 이름은 주인으로(내 섬·내 집·{아이디}의 집)
-      const placeLabel = (next.id === 'isle' || next.id === 'home') && go
-        ? go.owner === null ? (next.id === 'isle' ? '내 섬' : '내 집') : placeName(placeKey(next.id, go.owner), { selfId: userIdRef.current, players: islePlayers })
-        : null
-      // 내 농장: 이름 뒤에 들어올 때 알림 한 줄(다 자란 작물 등)
-      const farmNote = next.id === 'farm' && viewRef.current?.farm ? farmArrivalNote(viewRef.current.farm, Date.now() + rt.offset) : null
-      const base = tr.say ?? placeLabel ?? (next.id === 'farm' ? '내 농장' : AREAS.find((a) => a.id === next.id)?.name)
-      const name = base && farmNote ? `${base} · ${farmNote}` : base
-      if (name) {
-        // 오류 알림이 떠 있으면 덮지 않는다
-        setNotice((n) => (n && n.kind !== 'info' ? n : { kind: 'info', text: name }))
-        later(() => setNotice((n) => (n?.kind === 'info' && n.text === name ? null : n)), farmNote ? TIDE_NOTICE_MS : AREA_NOTICE_MS)
-      }
+    if (!tr.swapped && tr.ms >= FADE_MS && !swapMap(tr)) {
+      rt.trans = null
+      rt.fade = 0
+      return
     }
     if (tr.ms >= FADE_MS * 2) {
       rt.trans = null
@@ -2246,8 +2250,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (input.x !== 0 || input.y !== 0) rt.swingAt = null
       rt.player = stepWalk(rt.map, rt.player, input, dt, opened, dyn, shoeSpeed(viewRef.current?.shoesTier ?? 1))
       // 걷는 중에만 출구를 본다(낚시 단계·메뉴·전환 중에는 보지 않는다). 안 연 지역·맵이 없는 지역으로 가는 출구는 무시한다
+      // 이웃 맵과 이어진 변은 페이드 없이 같은 자리로 넘어간다(설 수 없는 자리면 그냥 막힌다)
+      const seam = seamAt(rt.map, rt.player.pos, input, opened, dyn)
       const exit = openExitAt(rt.map, rt.player.pos, opened)
-      if (exit && mapFor(exit.target, shapeNow())) {
+      if (seam) {
+        swapMap({ target: seam.target, entry: { ...tileOf(seam.pos), facing: rt.player.facing }, ms: 0, swapped: false }, seam.pos)
+        started = true
+      } else if (exit && !isSeam(rt.map, exit) && mapFor(exit.target, shapeNow())) {
         startTransition(exit.target, exit.entry)
         started = true
       }

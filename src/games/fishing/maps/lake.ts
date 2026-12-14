@@ -60,9 +60,9 @@ export const LAKE = openForest(defineMap('lake', [
   spots: { lake: 'lake' },
   // 남쪽 출구 → 강 북쪽 출구 한 칸 안쪽(골짜기 다리 북쪽 길)
   exits: [
-    { edge: 's', from: 24, to: 25, target: 'river', entry: { tx: 24, ty: 1, facing: 'down' } },
+    { edge: 's', from: 24, to: 25, target: 'river', entry: { tx: 24, ty: 1, facing: 'down' }, far: true },
     // 북동쪽 산길 → 산정 호수 남쪽 출구 한 칸 안쪽
-    { edge: 'n', from: 45, to: 46, target: 'summit', entry: { tx: 45, ty: 48, facing: 'up' } },
+    { edge: 'n', from: 45, to: 46, target: 'summit', entry: { tx: 45, ty: 48, facing: 'up' }, far: true },
   ],
   gates: [{ area: 'summit', tiles: { tx: 45, ty: 1, w: 2, h: 2 }, look: 'snowdrift', front: { tx: 45, ty: 3, facing: 'up' } }],
   // 순간이동기: 남쪽 풀밭 길(tx 24) 동쪽. 세계 지도에서 강 북쪽
