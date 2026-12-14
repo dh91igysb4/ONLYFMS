@@ -21,6 +21,8 @@ import coop_model  # noqa: E402
 import animal_models  # noqa: E402
 import village_models  # noqa: E402
 import island_models  # noqa: E402
+import prop_models  # noqa: E402
+import hall_in_models  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 OUT_PNG = os.path.join(ROOT, 'public', 'fishing', 'rot')
@@ -35,6 +37,11 @@ ISLE = {
     'workbench': isle_models.ALL['workbench'],
     'tree': isle_models.ALL['tree'],
     'rock': isle_models.ALL['rock'],
+    **{f'tree-{i}': isle_models.ALL[f'tree-{i}'] for i in range(1, isle_models.TREE_VARIANTS)},
+    **{f'rock-{i}': isle_models.ALL[f'rock-{i}'] for i in range(1, isle_models.ROCK_VARIANTS)},
+    'bush': isle_models.ALL['bush'],
+    'bush2': isle_models.ALL['bush2'],
+    'rowboat': isle_models.ALL['rowboat'],
     **{f'deco-{k}': isle_models.ALL[k] for k in ('fence', 'bench', 'lamp', 'crystalLamp', 'memorialLamp', 'mailbox', 'pot', 'flag', 'statue', 'fountain')},
 }
 FARM = {
@@ -59,9 +66,15 @@ ISLAND = {
     **island_models.ALL,
 }
 
-SHEETS = {'isle': ISLE, 'farm': FARM, 'village': VILLAGE, 'island': ISLAND}
+# 옛 그림을 세우던 것들(갈대·고사목·눈 소나무·폐광 바위·순간이동기·등대 단계·표지판·동상 받침·집 가구, prop_models.py)
+PROPS = {('farm-sign' if k == 'sign' else k): v for k, v in prop_models.ALL.items()}
+
+# 마을회관 1·2층 실내 가구(hall_in_models.py, 놓는 자리 HALL_PLACE)
+HALLIN = dict(hall_in_models.ALL)
+
+SHEETS = {'isle': ISLE, 'farm': FARM, 'village': VILLAGE, 'island': ISLAND, 'props': PROPS, 'hallin': HALLIN}
 # 대각선 명암 얼룩 고침(voxlib.render diag_fix): 새 그림 묶음만 켠다(섬·농장은 옛 결과 그대로)
-DIAG_FIX = {'village', 'island'}
+DIAG_FIX = {'village', 'island', 'props', 'hallin'}
 # 높이 배율(화면 y = y'*K - z*HEIGHT). 땅을 K배로 누르는 정사영 카메라(내려다보는 각 asin K ≈ 38°)라면 높이는 cos = sqrt(1 - K²) ≈ 0.785배다.
 # 2026-12-14 사용자: 1배는 "높이가 너무 높다" → 이 값으로 맞춤. 캐릭터·가축(옛 그림)은 그대로라 상대적으로 조금 커 보인다
 HEIGHT = float(np.sqrt(1 - voxlib.K ** 2))
@@ -181,6 +194,12 @@ def main():
         key = name if name.replace('_', '').isalnum() else f"'{name}'"
         lines.append(f'  {key}: [{r}],')
     lines.append('}')
+    lines += [
+        '// 마을회관 실내 가구 자리: [모델, 층(hall·hall2·both), x, y, 폭, 높이(월드 px, 놓인 방향 기준), 앞이 보는 땅 방향(0 남·2 동·4 북·6 서)]',
+        "export const HALL_PLACE: readonly (readonly [string, 'hall' | 'hall2' | 'both', number, number, number, number, number])[] = [",
+        *[f"  ['{n}', '{lv}', {x:g}, {y:g}, {w:g}, {h:g}, {f}]," for (n, lv, x, y, w, h, f) in hall_in_models.PLACE],
+        ']',
+    ]
     with open(OUT_TS, 'w') as f:
         f.write('\n'.join(lines) + '\n')
     print(f'{len(frames)}개 그림 → {os.path.relpath(OUT_TS, ROOT)}')
