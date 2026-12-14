@@ -686,8 +686,10 @@ def research():
     court = (xs >= 98) & (xs < 131) & (ys >= 64) & (ys < 168)
     top = np.zeros((RX, RY), int)
     top[court] = G; top[atrium] = RWING - F; top[wing] = RWING
-    top[wing & (ys >= 130)] = RWING - F                   # 날개는 남쪽으로 계단처럼 한 층씩 내려간다(항공 사진)
-    top[wing & (ys >= 170)] = RWING - 2 * F
+    # 날개 지붕은 북쪽 덱 높이에서 남쪽 끝 4층 높이까지 한 판으로 기운 경사 지붕이다(항공 사진: 연회색 비탈, 남쪽 면은 기단 + 유리 띠 셋.
+    # 2026-12-14 사용자 "계단식이 아니라 경사로 느낌" → 옛 계단 세 단을 경사로)
+    WY0, WY1 = 82, 202
+    top[wing] = np.round(RDECK - (ys[wing] - WY0) / float(WY1 - WY0) * (RDECK - RWING)).astype(int)
     top[head | bar] = RTOP
     reg = np.zeros((RX, RY), 'U1'); reg[:] = ' '
     reg[court] = 'c'; reg[atrium] = 'a'; reg[wing] = 'w'; reg[head] = 'h'; reg[bar] = 'b'
@@ -750,6 +752,9 @@ def research():
     # 지붕
     p = np.pad(top, 1)
     edge = (top > 0) & ((p[:-2, 1:-1] < top) | (p[2:, 1:-1] < top) | (p[1:-1, :-2] < top) | (p[1:-1, 2:] < top))
+    wp = np.pad(wing, 1)                                  # 경사 날개 안에서 남쪽으로 한 칸씩 낮아지는 것은 테두리가 아니다
+    edge &= ~(wing & (wp[:-2, 1:-1] | ~(p[:-2, 1:-1] < top)) & (wp[2:, 1:-1] | ~(p[2:, 1:-1] < top))
+              & (wp[1:-1, :-2] | ~(p[1:-1, :-2] < top)) & (wp[1:-1, 2:] | ~(p[1:-1, 2:] < top)))
     e2 = np.pad(edge, 1); rim = edge | e2[:-2, 1:-1] | e2[2:, 1:-1] | e2[1:-1, :-2] | e2[1:-1, 2:]
     for x in range(RX):
         for y in range(RY):
@@ -769,8 +774,12 @@ def research():
                 m.box(x, x + 1, y, y + 1, t, t + 1, 'w' if (x + y) % 9 else 'W')   # 드론 18·21초: 날개 지붕은 연회색 콘크리트(파란 천창 없음)
             else:
                 m.box(x, x + 1, y, y + 1, t, t + 1, 'x' if (x * 7 + y * 13) % 41 else 'X')
-    # 고해상 세부(2026-12-14 본관 방식): 태양광·둥근 천창·돔·접시 안테나는 진짜 도형
+    # 고해상 세부(2026-12-14 본관 방식): 태양광·둥근 천창·돔·접시 안테나·경사 지붕 판은 진짜 도형
     det = m.det = Det()
+    # 날개 경사 지붕 판(복셀 층계를 덮는 매끈한 판, 테두리 안쪽)
+    tl = math.degrees(math.atan((RDECK - RWING) / float(WY1 - WY0)))
+    zc = (RDECK + RWING) / 2 + 0.9
+    det.box(133, 170, WY0 + 1, WY1 - 1, zc - 0.4, zc + 0.4, 'w', tilt=tl)   # 판 길이는 수평 길이(det_json이 기울기만큼 늘린다)
     # 태양광(긴 동 서쪽 가장자리 따라 긴 줄, 위성: 긴 동 폭의 약 40%). 드론 18·21초: 서쪽이 높고 안마당 쪽으로 낮게 기운 판이
     # 남북으로 이어진다(모듈 격자). 그리는 단위 기울기 21° = 실제 약 15°
     TLR = 21.0
