@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ALL_AREAS_OPEN, TILE, tileAt } from './map.ts'
 import { MAPS } from './maps/index.ts'
 import { isSeam, neighboursOf, seamAt } from './neighbours.ts'
-import { FEET } from './walk.ts'
+import { FEET, stepWalk, type Player } from './walk.ts'
 
 const ids = (id: keyof typeof MAPS) => neighboursOf(MAPS[id]!).map((n) => n.map.id).sort()
 
@@ -42,4 +42,27 @@ describe('한 장처럼 이어 걷기', () => {
     const tx = [...Array(v.w).keys()].find((x) => tileAt(r, x, r.h - 1) === 'tree' && tileAt(v, x, 0) !== 'tree')
     if (tx !== undefined) expect(seamAt(v, { x: (tx + 0.5) * TILE, y: FEET.h / 2 }, { x: 0, y: -1 }, ALL_AREAS_OPEN)).toBeNull()
   })
+
+  it('이어진 변의 출구 칸에서 바깥으로 걸으면(실제 걸음 간격으로) 이웃 맵으로 넘어간다', () => {
+    for (const id of ['village', 'river', 'forest', 'swamp', 'tideflat'] as const) {
+      const m = MAPS[id]!
+      for (const e of m.exits) {
+        if (!('edge' in e) || !isSeam(m, e)) continue
+        const dir = { n: { x: 0, y: -1 }, s: { x: 0, y: 1 }, w: { x: -1, y: 0 }, e: { x: 1, y: 0 } }[e.edge]
+        for (const dt of [16, 33, 50]) {
+          const along = (e.from + 0.5) * TILE
+          const depth = 2.5 * TILE
+          const start = e.edge === 'n' ? { x: along, y: depth } : e.edge === 's' ? { x: along, y: m.h * TILE - depth } : e.edge === 'w' ? { x: depth, y: along } : { x: m.w * TILE - depth, y: along }
+          let p: Player = { pos: start, facing: 'up', moving: false, walkMs: 0 }
+          let hit = null
+          for (let i = 0; i < 200 && !hit; i++) {
+            p = stepWalk(m, p, dir, dt, ALL_AREAS_OPEN)
+            hit = seamAt(m, p.pos, dir, ALL_AREAS_OPEN)
+          }
+          expect(hit?.target, `${id} ${e.edge} → ${e.target} dt ${dt}`).toBe(e.target)
+        }
+      }
+    }
+  })
 })
+
