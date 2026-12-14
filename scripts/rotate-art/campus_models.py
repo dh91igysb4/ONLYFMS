@@ -1188,11 +1188,29 @@ def areum():
     _hip(m, o + 40, o + 95, o + 31, o + 58, T3, 11, '/', ':', over=2, slope=0.4)
     _hip(m, o, o + 95, o + 55, FY, T3, 14, '/', ':', over=3, slope=0.4)
 
-    for (x, y) in ((o + 14, o + 70), (o + 56, o + 66), (o + 92, o + 64), (o + 100, o + 14), (o + 52, o + 40)):   # 하늘색 환기구
-        m.box(x, x + 4, y, y + 4, T3 + 5, T3 + 10, 'C')   # 드론 30초: 파란 환기구
-    m.box(o + 72, o + 86, o + 22, o + 34, T3, T3 + 10, 'l')    # 뒤 날개 위 실외기 자리
-    for k in range(2):
-        _ac(m, o + 73, o + 22 + k * 6, T3 + 10)
+    # 고해상 세부(2026-12-14 본관 방식). 드론 22·25·29·33초 + 위성(match/top-아름관.png, 1복셀 ≈ 3.1픽셀)
+    det = m.det = Det()
+    top = lambda x, y: int(np.nonzero(m.solid[x, y])[0].max()) + 1
+    # 하늘색 환기구 다섯(위성 파란 점 자리: 앞 지붕 서쪽 끝·가운데 단차·동쪽, 뒤 지붕 둘): 하늘색 상자 + 흰 모자
+    for (vx, vy) in ((10, 69), (43, 70), (88, 72), (60, 35), (85, 31)):
+        x, y = o + vx, o + vy; z = top(x, y) - 1
+        det.box(x - 2.2, x + 2.2, y - 2.2, y + 2.2, z, z + 6, 'C')
+        det.box(x - 2.8, x + 2.8, y - 2.8, y + 2.8, z + 6, z + 7, 'H')
+        det.cyl(x, y, z + 7, z + 8.5, 1.0, 'H', seg=12)
+    # 동쪽 단차 모서리(앞 동 동쪽 벽 · 뒤 날개 남쪽 벽돌 벽 사이)의 흰 쇠틀 설비 발코니: 실외기 넷이 남북으로 한 줄, 옆에 사다리(설명 07, 드론 22·25·33초, 위성 밝은 띠 y 47~73)
+    fx0, fx1, fy0, fy1, fz = o + 95.5, o + 104.5, o + 50, o + 72, T3 + 2
+    det.box(fx0, fx1, fy0, fy1, fz - 0.8, fz, 'l', mat=4)
+    for (px, py) in ((fx0 + 0.4, fy1 - 0.4), (fx1 - 0.4, fy1 - 0.4), (fx0 + 0.4, o + 62.5), (fx1 - 0.4, o + 62.5)):
+        det.bar((px, py, 0 if py > o + 62 else T3 - 14), (px, py, fz + 9), 0.4, 'H')
+    det.rail([(fx0, fy0 + 0.3), (fx0, fy1 - 0.3), (fx1, fy1 - 0.3), (fx1, fy0 + 0.3)], fz, fz + 8, 'H', post=3.5, r=0.16)
+    for k in range(4):
+        y0 = fy0 + 1 + k * 5.2
+        det.box(fx0 + 1, fx1 - 1, y0, y0 + 4.6, fz, fz + 7, 'l')
+        det.cyl((fx0 + fx1) / 2, y0 + 2.3, fz + 7, fz + 7.3, 1.9, 'N', seg=20)
+    for sx in (fx1 + 0.3, fx1 + 2.3):                     # 사다리(땅 → 발코니)
+        det.bar((sx, fy1 - 3, 0), (sx, fy1 - 3, fz + 6), 0.2, 'H')
+    for z in range(3, int(fz + 6), 3):
+        det.bar((fx1 + 0.3, fy1 - 3, z), (fx1 + 2.3, fy1 - 3, z), 0.15, 'H')
     return m
 
 
