@@ -3,7 +3,8 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { droneToThree, gunzipIfNeeded, heightAt, parseMesh, parseTerrain } from './data.ts'
-import type { MeshArrays, Scene, Terrain } from './data.ts'
+import type { DetItem, MeshArrays, Scene, Terrain } from './data.ts'
+import { buildingMaterials, detailGeometries, skyEnvironment } from './materials.ts'
 
 export type ViewMode = 'orbit' | 'walk' | 'drone'
 export type MoveKey = 'f' | 'b' | 'l' | 'r' | 'run'
@@ -35,7 +36,9 @@ function meshGeometry(a: MeshArrays): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.BufferAttribute(a.positions, 3))
   g.setAttribute('normal', new THREE.BufferAttribute(a.normals, 3))
   g.setAttribute('color', new THREE.BufferAttribute(a.colors, 3))
+  g.setAttribute('uv', new THREE.BufferAttribute(a.uvs, 2))
   g.setIndex(new THREE.BufferAttribute(a.index, 1))
+  for (const gr of a.groups) g.addGroup(gr.start, gr.count, gr.mat)
   g.computeBoundingSphere()
   return g
 }
@@ -136,12 +139,16 @@ export async function createViewer(
   const total = arts.length + 2
   let done = 0
   const tick = () => opts.onProgress?.(++done, total)
+  const detArts = [...new Set(sceneData.buildings.filter((b) => b.det).map((b) => b.art))]
   const [terrainBuf, groundTex, ...artBufs] = await Promise.all([
     fetchBin(`${base}terrain.bin.gz`).then((b) => (tick(), b)),
     new THREE.TextureLoader().loadAsync(`${base}ground.jpg`).then((t) => (tick(), t)),
     ...arts.map((a) => fetchBin(`${base}b-${a}.bin.gz`).then((b) => (tick(), b))),
   ])
   const artBuf = new Map(arts.map((a, i) => [a, artBufs[i]]))
+  const detOf = new Map<string, DetItem[]>(
+    await Promise.all(detArts.map(async (a) => [a, (await (await fetch(`${base}b-${a}.det.json`)).json()) as DetItem[]] as const)),
+  )
   const terrain = parseTerrain(terrainBuf, sceneData.step)
 
   const renderer = new THREE.WebGLRenderer({ antialias: true })
@@ -184,16 +191,26 @@ export async function createViewer(
   outside.position.set(W / 2, minH * m - 0.5, H / 2)
   scene.add(outside)
 
-  // 건물
-  const buildingMat = new THREE.MeshLambertMaterial({ vertexColors: true })
+  // 건물: 재질 번호마다 그룹(벽돌·유리·골판 등), 유리·금속은 하늘 환경 그림을 비춘다
+  scene.environment = skyEnvironment(renderer)
+  const mats = buildingMaterials()
   for (const b of sceneData.buildings) {
     const buf = artBuf.get(b.art)
     if (!buf) continue
-    const mesh = new THREE.Mesh(meshGeometry(parseMesh(buf, b, m)), buildingMat)
+    const mesh = new THREE.Mesh(meshGeometry(parseMesh(buf, b, m)), mats)
     mesh.name = b.id
     mesh.castShadow = true
     mesh.receiveShadow = true
     scene.add(mesh)
+    const det = detOf.get(b.art)
+    if (!det) continue
+    for (const [mt, g] of detailGeometries(det, b, m)) {
+      const dm = new THREE.Mesh(g, mats[mt] ?? mats[0])
+      dm.name = `${b.id}-det-${mt}`
+      dm.castShadow = true
+      dm.receiveShadow = true
+      scene.add(dm)
+    }
   }
   scene.add(trees(sceneData, m, coarse))
 
@@ -361,6 +378,12 @@ export async function createViewer(
         else mat?.dispose()
       })
       groundTex.dispose()
+      for (const mt of mats) {
+        const t = mt as THREE.MeshStandardMaterial
+        t.map?.dispose()
+        t.bumpMap?.dispose()
+      }
+      scene.environment?.dispose()
       renderer.dispose()
       el.remove()
     },

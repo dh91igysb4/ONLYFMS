@@ -36,6 +36,18 @@ describe('campus-3d 자료', () => {
     expect([...m.normals.slice(24, 27)]).toEqual([0, 0, 1])
   })
 
+  it('재질 번호(법선 바이트 위 다섯 비트)마다 삼각형을 모으고, uv는 면을 따라 잰 m', () => {
+    // 재질 2(유리) 윗면, 재질 0 동쪽 면, 재질 2 남쪽 면
+    const m = parseMesh(meshBuf([[0, 0, 3, 2, 4, 3, 4 | (2 << 3), 9, 9, 9], [2, 0, 0, 2, 4, 3, 0, 9, 9, 9], [0, 4, 0, 2, 4, 3, 2 | (2 << 3), 9, 9, 9]]), { x: 0, y: 0, z: 0 }, 0.5)
+    expect(m.groups).toEqual([{ start: 0, count: 6, mat: 0 }, { start: 6, count: 12, mat: 2 }])
+    // 첫 구간은 동쪽 면(사각형 1, 꼭짓점 4~7)
+    expect(Math.min(...m.index.slice(0, 6))).toBe(4)
+    // 법선은 재질 비트와 무관
+    expect([...m.normals.slice(0, 3)]).toEqual([0, 1, 0])
+    // 윗면 uv = (동서, 남북) m: 꼭짓점 (0,0)~(2,4) 복셀 × 0.5
+    expect([...m.uvs.slice(0, 8)]).toEqual([0, 0, 1, 0, 1, 2, 0, 2])
+  })
+
   it('땅 높이 보간', () => {
     const buf = new ArrayBuffer(8 + 4 * 2)
     const dv = new DataView(buf)

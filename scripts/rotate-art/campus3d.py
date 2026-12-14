@@ -43,10 +43,41 @@ DIRS = [  # (축, 부호, 법선 번호): 0 +x 1 -x 2 +y 3 -y 4 +z 5 -z
     (0, 1, 0), (0, -1, 1), (1, 1, 2), (1, -1, 3), (2, 1, 4), (2, -1, 5)]
 
 
-def greedy(m):
-    """겉면을 색이 같은 큰 사각형으로 합친다. 돌려주는 것: 사각형 목록 (법선, 축 위치, u0, v0, u1, v1, rgb)"""
+# 재질(2026-12-14 본관 시안 → 사용자 "이 방식으로 ㄱㄱ": 모든 건물). 우정2관은 회관 팔레트라 따로 묶는다
+import hall_model as hm     # noqa: E402
+HALL_MAT = {**{c: 1 for c in 'RrQ'}, **{c: 2 for c in 'GgiJjnq'}, **{c: 4 for c in 'mMlNFA'}, **{c: 5 for c in 'xXyY'}, **{c: 6 for c in 'vVe'}}
+HALL_BASE = {'r': 'R', 'Q': 'R', 'i': 'G', 'j': 'G', 'J': 'G'}
+MAT_OF = {'dorm2': (hm.PAL, HALL_MAT, HALL_BASE)}
+
+
+def materials(m, art=''):
+    """칸마다 재질 번호(cm.MAT)를 정하고, 같은 재질 안에서 칠한 줄눈·비침 색은 바탕색으로 합친다(재질이 대신 그린다)"""
+    pal, MAT, BASE = MAT_OF.get(art, (cm.PAL, cm.MAT, cm.MAT_BASE))
+    rgb2c = {}
+    for c, h in pal.items():
+        rgb2c.setdefault(tuple(int(v) for v in cm.hexc(h)), c)
+    col = m.col.copy()
+    mat = np.zeros(m.solid.shape, np.uint8)
+    flat = col.reshape(-1, 3)
+    keys = (flat[:, 0].astype(np.int32) << 16) | (flat[:, 1].astype(np.int32) << 8) | flat[:, 2].astype(np.int32)
+    sol = m.solid.reshape(-1)
+    mflat = mat.reshape(-1)
+    for k in np.unique(keys[sol]):
+        c = rgb2c.get(((k >> 16) & 255, (k >> 8) & 255, k & 255))
+        if c is None:
+            continue
+        sel = sol & (keys == k)
+        mflat[sel] = MAT.get(c, 0)
+        if c in BASE:
+            flat[sel] = cm.hexc(pal[BASE[c]])
+    return col, mat
+
+
+def greedy(m, mats=False, art=''):
+    """겉면을 색·재질이 같은 큰 사각형으로 합친다. 돌려주는 것: 사각형 목록 (법선, 축 위치, u0, v0, u1, v1, 재질<<24 | rgb)"""
     sol = m.solid
-    key = (m.col[..., 0].astype(np.int32) << 16) | (m.col[..., 1].astype(np.int32) << 8) | m.col[..., 2].astype(np.int32)
+    col, mat = materials(m, art) if mats else (m.col, np.zeros(sol.shape, np.uint8))
+    key = (mat.astype(np.int64) << 24) | (col[..., 0].astype(np.int64) << 16) | (col[..., 1].astype(np.int64) << 8) | col[..., 2].astype(np.int64)
     key = np.where(sol, key + 1, 0)
     quads = []
     for axis, sgn, nid in DIRS:
@@ -83,9 +114,9 @@ def greedy(m):
     return quads
 
 
-def mesh_bytes(m):
-    """메시: [u32 사각형 수] 그리고 사각형마다 Int16 x0,y0,z0,x1,y1,z1(복셀 경계) + u8 법선 + u8 r,g,b (16바이트)"""
-    quads = greedy(m)
+def mesh_bytes(m, mats=False, art=''):
+    """메시: [u32 사각형 수] 그리고 사각형마다 Int16 x0,y0,z0,x1,y1,z1(복셀 경계) + u8 (법선 | 재질 << 3) + u8 r,g,b (16바이트)"""
+    quads = greedy(m, mats, art)
     buf = bytearray(struct.pack('<I', len(quads)))
     for nid, d, u0, v0, u1, v1, rgb in quads:
         axis = DIRS[nid][0]
@@ -95,8 +126,53 @@ def mesh_bytes(m):
         lo[axis] = hi[axis] = p
         lo[others[0]], hi[others[0]] = u0, u1
         lo[others[1]], hi[others[1]] = v0, v1
-        buf += struct.pack('<6h4B', *lo, *hi, nid, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255)
+        buf += struct.pack('<6h4B', *lo, *hi, nid | ((rgb >> 24) << 3), (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255)
     return bytes(buf), len(quads)
+
+
+def det_json(m, art=''):
+    """진짜 도형(cm.Det, 그리는 단위)을 실제 높이(남긴 층 m.keep)로 바꾼 목록. 색은 0xRRGGBB"""
+    keep = np.asarray(m.keep)
+    zs = np.arange(int(keep.max()) + 2)
+    cum = np.searchsorted(keep, zs).astype(float)          # 그리는 z 경계 → 실제 z 경계
+
+    def zr(z):
+        return round(float(np.interp(z, zs, cum)), 3)
+
+    pal, MAT, _ = MAT_OF.get(art, (cm.PAL, None, None))   # 우정2관은 회관 팔레트·재질
+
+    def rgb(c):
+        r, g, b = cm.hexc(pal[c])
+        return (int(r) << 16) | (int(g) << 8) | int(b)
+    out = []
+    for it in m.det.items:
+        p = list(it['p'])
+        if it['t'] == 'box':
+            cx, cy, cz, sx, sy, sz, rz, tilt = p
+            z0, z1 = zr(cz - sz / 2), zr(cz + sz / 2)
+            if tilt:
+                sc = (zr(cz + 4) - zr(cz - 4)) / 8.0
+                t2 = math.atan(math.tan(math.radians(tilt)) * sc)
+                p = [cx, cy, zr(cz), sx, sy / math.cos(t2), sz, rz, round(math.degrees(t2), 3)]
+            else:
+                p = [cx, cy, (z0 + z1) / 2, sx, sy, z1 - z0, rz, 0]
+        elif it['t'] == 'cyl':
+            p[2], p[3] = zr(p[2]), zr(p[3])
+        elif it['t'] == 'bar':
+            p[2], p[5] = zr(p[2]), zr(p[5])
+        elif it['t'] in ('sph', 'vault'):
+            if it['t'] == 'sph':                          # 돔·접시는 둥근 모양 그대로(높이를 줄이지 않고 밑 자리만 옮김)
+                d = p[3] - p[2]; p[2] = zr(p[2]); p[3] = p[2] + d
+            else:
+                p[2], p[3] = zr(p[2]), zr(p[3])
+        elif it['t'] == 'ring':
+            p[2] = zr(p[2])
+        elif it['t'] == 'roof':
+            p[4], p[5] = zr(p[4]), zr(p[5])
+        elif it['t'] == 'fan':
+            p[2], p[3] = zr(p[2]), zr(p[3])
+        out.append({'t': it['t'], 'p': [round(float(v), 3) for v in p], 'c': rgb(it['c']), 'm': it['m'] if MAT is None else MAT.get(it['c'], 0)})
+    return out
 
 
 def write_gz(name, data):
@@ -116,11 +192,16 @@ def main(only):
         bx = int(min(max(x0 + m.X / 2, 0), ct.PW1 - 1))
         by = int(min(max(y0 + m.Y - 6, 0), ct.PH1 - 1))
         z = float(ct.BASE_Z.get(name, Hm[by, bx]))
-        scene['buildings'].append({'id': name, 'art': art, 'x': round(x0, 2), 'y': round(y0, 2), 'z': round(z, 2), 'size': [m.X, m.Y, m.Z]})
+        det = getattr(m, 'det', None) is not None
+        scene['buildings'].append({'id': name, 'art': art, 'x': round(x0, 2), 'y': round(y0, 2), 'z': round(z, 2), 'size': [m.X, m.Y, m.Z],
+                                   **({'det': True} if det else {})})
         if (not only or art in only) and not (art == 'lion' and name != 'lion-w'):
-            data, n = mesh_bytes(m)
+            data, n = mesh_bytes(m, True, art)
             write_gz(f'b-{art}.bin.gz', data)
             print(f'{art}: 사각형 {n}, {len(data) // 1024} KB', flush=True)
+            if det:
+                with open(os.path.join(OUT, f'b-{art}.det.json'), 'w') as f:
+                    json.dump(det_json(m, art), f, separators=(',', ':'))
         del m
     for X, Y, kind in ct.trees():
         x, y = (X - ct.OFF) * ct.T1, (Y - ct.OFF) * ct.T1
