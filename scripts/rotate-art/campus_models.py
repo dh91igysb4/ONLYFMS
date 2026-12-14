@@ -1107,8 +1107,6 @@ def dorm1():
                 if d < 1: m.paint(x, x + 1, y, y + 1, T4 - 2, T4 - 1, 'H')
             else:
                 m.box(x, x + 1, y, y + 1, T4 + 4, T4 + 5, 'X' if (x * 7 + y * 13) % 41 == 0 else 'x')
-    for z in range(T4 + 5, T4 + 22):                      # 장대
-        m.put(bx + 30, o + 96, z, 'N')
     # 북서쪽 높은 동(위성 겹침: 몸통 북쪽 끝에서 약 2칸 남쪽, 서쪽으로 1칸 나옴)
     tx0, tx1, ty0, ty1, TT = bx - 18, bx + 16, o + 32, o + 77, T4 + 14
     m.box(tx0, tx1, ty0, ty1, 0, TT, '!'); bricks(tx0, tx1, ty0, ty1, 0, TT)
@@ -1143,6 +1141,23 @@ def dorm1():
                     m.box(x, x + 1, y, y + 1, z, z + 8, 'h', n=nv)
                 elif e < 0.45:
                     m.box(x, x + 1, y, y + 1, z, z + 18, 'g' if (int(math.degrees(math.atan2(y + 0.5 - CYB, x + 0.5 - CXB))) // 12) % 2 else 'G', n=nv)
+    # 고해상 세부(2026-12-14 본관 방식). 드론 22·25·29·33초 + 위성(match/top-우정1관.png, 1복셀 ≈ 3.1픽셀)
+    det = m.det = Det()
+    # 지붕 남쪽 흰 장대 + 꼭대기 등(위성 얼룩 자리, 설명 08)
+    det.bar((bx + 22, o + 116, T4 + 5), (bx + 22, o + 116, T4 + 30), 0.35, 'H')
+    det.sph(bx + 22, o + 116, T4 + 30, T4 + 31.2, 1.0, 'H')
+    # 높은 동 뒤(북쪽) 본 지붕 위 실외기 넷 한 줄(위성 x +14~30·y 8~14, 드론 29·33초)
+    for k in range(4):
+        x0 = bx + 14 + k * 4.2
+        det.box(x0, x0 + 3.8, o + 8, o + 14, T4 + 5, T4 + 11, 'l')
+        det.cyl(x0 + 1.9, o + 11, T4 + 11, T4 + 11.3, 1.5, 'N', seg=20)
+    # 높은 동 지붕 가운데 작은 환기통(위성 흰 점, 드론 22초)
+    det.cyl((tx0 + tx1) / 2, (ty0 + ty1) / 2, TT + 10, TT + 15, 1.4, 'l', seg=16)
+    det.cyl((tx0 + tx1) / 2, (ty0 + ty1) / 2, TT + 15, TT + 16, 2.0, 'M', seg=16)
+    # 남쪽 끝 1층 초록빛 유리 기단(둥근 기둥 사이로 조금 나옴, 설명 08·드론 22초)
+    det.box(bx + 9, bx + 41, L, L + 3, 0, G - 6, '4', mat=2)
+    for a in range(bx + 9, bx + 42, 4):
+        det.bar((a, L + 3, 0), (a, L + 3, G - 6), 0.25, 'M')
     return m
 
 
