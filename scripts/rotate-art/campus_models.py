@@ -1271,8 +1271,9 @@ def library():
     _flat(m, o, o + 88, NY, o + 131, T3, rim='l')
     _flat(m, o, NX, o, NY + 2, T3, rim='l')
     m.carve(o + 2, NX - 2, NY - 1, NY + 2, T3 + 1, T3 + 3)  # 두 지붕 사이 난간 턱 없앰
-    # 남서쪽 모서리 한 층 높은 동(드론 38·41초: 서쪽·남쪽 벽과 같은 면, 폭 약 60%·깊이 약 35%, 회색 판 벽에 작은 창, 초록 지붕 + 흰 난간)
-    RX0, RX1, RY0, RY1, RH = o, o + 52, o + 86, o + 131, 22
+    # 한 층 높은 동: 위성(정사영)에서 서쪽 벽에 붙어 지붕 가운데쯤(북쪽 벽 그림자 y 50~54) 가로로 놓였고, 드론 36·42초에도 그 남쪽에
+    # 아래 지붕(실외기·홈통 끝)이 더 있다. 폭 x 0~58, 깊이 y 54~80(위성). 회색 판 벽에 작은 창, 초록 지붕 + 쇠 난간
+    RX0, RX1, RY0, RY1, RH = o, o + 58, o + 54, o + 80, 22
     m.box(RX0, RX1, RY0, RY1, T3, T3 + RH, 'l')
     for a in range(RX0, RX1, 9):
         m.paint(a, a + 1, RY0, RY1, T3, T3 + RH, 'm')
@@ -1280,27 +1281,49 @@ def library():
         m.paint(a, a + 5, RY1 - 1, RY1, T3 + 8, T3 + 14, 'F'); m.paint(a + 1, a + 4, RY1 - 1, RY1, T3 + 9, T3 + 13, 'n')
     m.paint(RX0, RX0 + 1, RY0 + 16, RY0 + 21, T3 + 8, T3 + 14, 'F'); m.paint(RX0, RX0 + 1, RY0 + 17, RY0 + 20, T3 + 9, T3 + 13, 'n')
     _flat(m, RX0, RX1, RY0, RY1, T3 + RH, rim=None)
-    for x in range(RX0, RX1):
-        for y in range(RY0, RY1):
-            if x in (RX0, RX1 - 1) or y in (RY0, RY1 - 1):
-                m.put(x, y, T3 + RH + 6, 'H')
-                if (x + y) % 4 == 0:
-                    m.box(x, x + 1, y, y + 1, T3 + RH + 1, T3 + RH + 6, 'h')
-    for z in range(T3 + RH + 1, T3 + RH + 16):            # 가로등 기둥
-        m.put(RX0 + 12, RY0 + 6, z, 'N')
-    for k in range(4):
-        _ac(m, o + 14 + (k % 2) * 9, o + 30 + (k // 2) * 8, T3); _ac(m, o + 40 + (k % 2) * 9, o + 30 + (k // 2) * 8, T3)
-    for k in range(4):
-        _ac(m, o + 64, o + 82 + k * 7, T3)
-    DCX, DCY = o + 63, o + 13                             # 흰 관측 돔
-    for x in range(DCX - 8, DCX + 9):
-        for y in range(DCY - 8, DCY + 9):
-            dx, dy = x + 0.5 - DCX, y + 0.5 - DCY
-            r2 = dx * dx + dy * dy
-            if r2 <= 49:
-                m.box(x, x + 1, y, y + 1, T3 + 1, T3 + 6, 'H')
-                for z in range(T3 + 6, T3 + 7 + int(math.sqrt(49 - r2))):
-                    nn = np.array([dx, dy, z - T3 - 5.5]); m.put(x, y, z, 'H' if dx + dy < 3 else 'l', n=nn / np.linalg.norm(nn))
+    m.box(RX0 + 26, RX0 + 31, RY0 + 12, RY0 + 17, T3 + RH + 1, T3 + RH + 2, 'X')   # 지붕 점검구(드론 36초)
+    # 고해상 세부(2026-12-14 본관 방식). 자리는 드론 36초 화면에서 지붕 테두리 기준 상대 위치로 읽었다(가로 약 10.7픽셀/복셀,
+    # 세로는 원근으로 줄어 개수·크기로 맞춤): 아래 rx, ry는 지붕 북서 모서리(o, o)에서 잰 값
+    det = m.det = Det()
+    R = lambda rx, ry: (o + rx, o + ry)
+    # 쇠 파이프 난간: 아래 지붕 테두리(난간벽 위) + 높은 동 네 변
+    det.rail([R(0.8, 0.8), R(73.2, 0.8), R(73.2, 22.8), R(87.2, 22.8), R(87.2, 130.2), R(0.8, 130.2), R(0.8, 0.8)], T3 + 3, T3 + 8, 'l', post=3.5, r=0.14)
+    det.rail([(RX0 + 0.6, RY0 + 0.6), (RX1 - 0.6, RY0 + 0.6), (RX1 - 0.6, RY1 - 0.6), (RX0 + 0.6, RY1 - 0.6), (RX0 + 0.6, RY0 + 0.6)], T3 + RH + 1, T3 + RH + 7, 'l', post=2.2, r=0.16)
+    det.bar((RX0 + 12, RY0 + 6, T3 + RH + 1), (RX0 + 12, RY0 + 6, T3 + RH + 16), 0.35, 'N')    # 가로등
+    det.sph(RX0 + 12, RY0 + 6, T3 + RH + 16, T3 + RH + 17.5, 1.2, 'h')
+    # 흰 빗물 홈통: 높은 동 남쪽 면 위에서 아래 지붕까지(드론 36·42초)
+    det.bar((RX0 + 28, RY1 + 0.6, T3 + RH + 1), (RX0 + 28, RY1 + 0.6, T3 + 3), 0.5, 'H')
+    det.bar((RX0 + 28, RY1 + 0.6, T3 + 3), (RX0 + 28, RY1 + 2.5, T3 + 1.2), 0.5, 'H')
+
+    def unit(x0, x1, y0, y1, h=8):                        # 위로 바람 내는 실외기(위에서 팬 두 개)
+        m.box(x0, x1, y0, y1, T3 + 1, T3 + 1 + h, 'l'); m.paint(x0, x1, y0, y1, T3 + h, T3 + 1 + h, 'h')
+        cx = (x0 + x1) / 2.0
+        for cy in ((y0 * 3 + y1) / 4.0, (y0 + y1 * 3) / 4.0) if (y1 - y0) >= (x1 - x0) else ((y0 + y1) / 2.0,):
+            det.cyl(cx, cy, T3 + 1 + h, T3 + 1.4 + h, min(x1 - x0, y1 - y0) * 0.36, 'N', seg=20)
+    # 자리: 위성(정사영)의 흰 덩이·긴 줄 + 드론 36초의 순서(서쪽 줄 넷 | 낮은 덕트 받침 | 동쪽 줄 둘, 북동에 초록 덮개)
+    for k in range(4):                                    # 가운데 서쪽 줄 넷
+        unit(*R(38, 45), *R(8 + k * 8, 15 + k * 8))
+    m.box(*R(46, 49), *R(9, 44), T3 + 1, T3 + 3, 'M')  # 사이 낮은 덕트 받침
+    m.box(*R(50, 55), *R(9, 17), T3 + 1, T3 + 4, 'X')    # 초록 장비 덮개
+    for k in range(2):                                    # 가운데 동쪽 줄 둘
+        unit(*R(50, 56), *R(22 + k * 8, 29 + k * 8))
+    for k in range(2):                                    # 서쪽 큰 실외기 한 쌍(위성 x 13~28, y 29~37)
+        unit(*R(13 + k * 8, 20 + k * 8), *R(29, 37), h=9)
+    unit(*R(11, 16), *R(40, 46), h=6)
+    det.vault(*R(29.5, 45), T3 + 1, T3 + 5, 13, 2.6, '4', mat=2)           # 초록 반투명 아치 덮개(위성 x 23~36, y 43~47)
+    for c, n in ((71, 2), (79, 3)):                       # 동쪽 가장자리 두 줄(움푹 들어간 곳 남쪽, 드론 36초)
+        for k in range(n):
+            unit(*R(c, c + 6), *R(24 + k * 7, 30 + k * 7))
+    unit(*R(28, 33), *R(81, 86), h=5)                     # 높은 동 남쪽 아래 지붕의 작은 실외기(드론 36초 아래 끝)
+    # 흰 천체 관측 돔: 흰 원통 받침 + 반구, 가운데 여닫이 틈(드론 34~44초: 받침이 돔 반지름만큼 높다)
+    DCX, DCY = R(62, 13)
+    det.cyl(DCX, DCY, T3 + 1, T3 + 10, 7.2, 'H', seg=48)
+    det.sph(DCX, DCY, T3 + 10, T3 + 10 + 7.2, 7.2, 'H', gap_az=250, gap=10)
+    det.sph(DCX, DCY, T3 + 10, T3 + 10 + 6.6, 6.6, 'F')
+    det.ring(DCX, DCY, T3 + 10, 7.25, 0.25, 'l')
+    # 움푹 들어간 곳(북동)의 작은 초록 반투명 아치 캐노피: 돔 바로 동쪽, 지붕보다 낮다(드론 38·42초)
+    det.vault(*R(81, 11), T3 - 12, T3 - 3, 21, 5.5, '4', rz=90, mat=2)
+    det.box(*R(75, 87), *R(0.5, 21.5), T3 - 13, T3 - 12, 'l')
     return m
 
 
