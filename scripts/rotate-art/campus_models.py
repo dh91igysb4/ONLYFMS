@@ -130,7 +130,7 @@ FIN = TOP + 48                 # 흰 핀 위 끝
 
 def main_hall():
     m = Model(MX, MY, MZ, PAL)
-    det = m.det = Det()
+    det = m.det = getattr(m, 'det', None) or Det()
 
     def ground(wx, wy):
         g = np.full((wx.size, 3), np.nan, np.float32)
@@ -795,7 +795,7 @@ def research():
             else:
                 m.box(x, x + 1, y, y + 1, t, t + 1, 'x' if (x * 7 + y * 13) % 41 else 'X')
     # 고해상 세부(2026-12-14 본관 방식): 태양광·둥근 천창·돔·접시 안테나·경사 지붕 판은 진짜 도형
-    det = m.det = Det()
+    det = m.det = getattr(m, 'det', None) or Det()
     # 날개 경사로 판(복셀 층계를 덮는 매끈한 판): 동쪽 길·서쪽 길·남쪽 U턴 평지, 가운데 흰 칸막이
     tl = math.degrees(math.atan(WD / float(WU - WY0)))
     det.box(WXM + 2, 170, WY0 + 1, WU, RDECK - WD / 2 + 1.2, RDECK - WD / 2 + 2.0, '?', tilt=tl)
@@ -870,19 +870,40 @@ def _flat(m, x0, x1, y0, y1, z, c='x', c2='X', rim='H', lip=2, rh=3):
 
 
 def _hip(m, x0, x1, y0, y1, z, rise, c, c2, over=3, slope=0.55):
-    """우진각 지붕(처마 over). 기와 줄은 흐르는 쪽으로"""
+    """우진각 지붕(처마 over) — 진짜 도형(det.roof, 2026-12-14 사용자: 계단 모양 지붕을 매끈하게): 비탈 면 + 흰 처마 띠 + 처마 밑판,
+    흐르는 쪽 기와 골(c2 가는 살, 3복셀마다)과 내림마루·용마루. 지붕 면 높이 함수를 돌려준다(환기구 등을 얹을 때)"""
+    det = m.det = getattr(m, 'det', None) or Det()
     X0, X1, Y0, Y1 = x0 - over, x1 + over, y0 - over, y1 + over
-    for x in range(max(X0, 0), min(X1, m.X)):
-        for y in range(max(Y0, 0), min(Y1, m.Y)):
-            ds = (x - X0 + 0.5, X1 - x - 0.5, y - Y0 + 0.5, Y1 - y - 0.5)
-            k = int(np.argmin(ds)); d = ds[k]
-            h = int(min(d * slope, rise))
-            nn = [(-0.5, 0, 0.87), (0.5, 0, 0.87), (0, -0.5, 0.87), (0, 0.5, 0.87)][k]
-            cc = c2 if ((y if k < 2 else x) % 4 == 0) else c
-            if h >= rise - 1: cc = c2
-            m.box(x, x + 1, y, y + 1, z, z + h + 1, cc, n=np.array(nn))
-            if d < 1.5:
-                m.paint(x, x + 1, y, y + 1, z, z + 1, 'l')
+    I = rise / slope                                       # 비탈이 꼭대기에 닿는 안쪽 거리
+    hx, hy = (X1 - X0) / 2, (Y1 - Y0) / 2
+    det.box(X0, X1, Y0, Y1, z - 0.6, z, 'l')                # 처마 밑판
+    det.roof(X0 - 0.2, X1 + 0.2, Y0 - 0.2, Y1 + 0.2, z - 0.8, z + 0.12, 0.45, 0.45, 'l')   # 흰 처마 띠
+    det.roof(X0, X1, Y0, Y1, z, z + min(rise, min(hx, hy) * slope), I, I, c)
+
+    def surf(x, y):
+        d = min(x - X0, X1 - x, y - Y0, Y1 - y)
+        return z + min(max(d, 0) * slope, rise)
+    lift = 0.25
+    sides = (((X0, Y0), (X1, Y0), (0, 1)), ((X1, Y0), (X1, Y1), (-1, 0)), ((X1, Y1), (X0, Y1), (0, -1)), ((X0, Y1), (X0, Y0), (1, 0)))
+    for (ax, ay), (bx_, by_), (nx, ny) in sides:            # 기와 골: 처마에서 안쪽으로(내림마루·꼭대기까지)
+        L = math.hypot(bx_ - ax, by_ - ay); ux, uy = (bx_ - ax) / L, (by_ - ay) / L
+        for k in range(1, int(L / 3)):
+            sdist = k * 3.0
+            ln = min(sdist, L - sdist, I, min(hx, hy))
+            if ln < 1.0:
+                continue
+            px, py = ax + ux * sdist, ay + uy * sdist
+            qx, qy = px + nx * ln, py + ny * ln
+            det.bar((px, py, z + lift), (qx, qy, surf(qx, qy) + lift), 0.22, c2)
+    J = min(I, hx, hy)                                     # 내림마루(네 모서리) + 용마루
+    tops = [(X0 + J, Y0 + J), (X1 - J, Y0 + J), (X1 - J, Y1 - J), (X0 + J, Y1 - J)]
+    for (cx_, cy_), (tx_, ty_) in zip(((X0, Y0), (X1, Y0), (X1, Y1), (X0, Y1)), tops):
+        det.bar((cx_, cy_, z + lift), (tx_, ty_, surf(tx_, ty_) + lift), 0.5, c2)
+    zt = surf(tops[0][0], tops[0][1]) + lift
+    for (p_, q_) in zip(tops, tops[1:] + tops[:1]):
+        if math.hypot(q_[0] - p_[0], q_[1] - p_[1]) > 0.5:
+            det.bar((p_[0], p_[1], zt), (q_[0], q_[1], zt), 0.6, c2)
+    return surf
 
 
 def _ac(m, x, y, z):
@@ -901,11 +922,11 @@ def study():
         m.paint(o + 80, o + 81, o + 70, o + 110, z, z + 8, '7')
     for a in range(o + 4, o + 208, 23):
         m.box(o + 79, o + 81, a, a + 2, 0, T3, 'c')
-    _hip(m, o, o + 81, o, o + 212, T3, 22, 'z', 'Z')
+    sroof = _hip(m, o, o + 81, o, o + 212, T3, 22, 'z', 'Z')
     _walls(m, o, o + 76, o + 212, o + 232, G + F, 'c', 'a', faces='sew', glass='0', fr='H', step=14, ww=11)
     _flat(m, o, o + 76, o + 212, o + 232, G + F)
     # 고해상 세부(2026-12-14 본관 방식). 드론 22·25·29·33초 + 위성(match/top-학습관.png, 1복셀 ≈ 3픽셀)
-    det = m.det = Det()
+    det = m.det = getattr(m, 'det', None) or Det()
     R = lambda rx, ry: (o + rx, o + ry)
     # 남쪽 1층 동(위성: 평지붕 마당 남쪽으로 약 17복셀 더 나온 흰 띠 = 경사 유리 차양, 드론 22초: 1층 높이 초록 평지붕 + 앞 흰 난간벽)
     YS0, YS1 = o + 232, o + 249
@@ -941,7 +962,7 @@ def study():
     det.box(gx0, gx1, YS0, YS1, G - 2, G, 'x'); det.box(gx0, gx1, YS1 - 1, YS1, G, G + 3, 'l')
     # 용마루 가운데 쪽 작은 환기구(설명 05, 드론 22·25·29초: 북쪽에서 약 1/3) + 동쪽 남 끝 비탈 작은 환기구(드론 22·25초)
     det.box(o + 38.5, o + 42.5, o + 70, o + 74, T3 + 22, T3 + 26, 'Z'); det.box(o + 38, o + 43, o + 69.5, o + 74.5, T3 + 26, T3 + 27, 'Z')
-    det.cyl(o + 62, o + 190, T3 + 8, T3 + 12, 1.3, 'Z', seg=16)
+    det.cyl(o + 62, o + 190, sroof(o + 62, o + 190) - 1, sroof(o + 62, o + 190) + 3, 1.3, 'Z', seg=16)
     # 북서 모서리 서쪽 땅 실외기 6대(2열 × 3, 드론 29·33초)
     for i in range(2):
         for j in range(3):
@@ -972,7 +993,7 @@ def dining():
     _flat(m, o, o + 100, o + 122, o + 144, H2, rim=None)
     _flat(m, o, o + 100, o, o + 30, H2, rim=None)
     # 고해상 세부(2026-12-14 본관 방식). 자리는 위성(정사영, match/top-식당.png: 몸통 1복셀 ≈ 2.95픽셀)과 드론 22·23·25·36초
-    det = m.det = Det()
+    det = m.det = getattr(m, 'det', None) or Det()
     R = lambda rx, ry: (o + rx, o + ry)
     # 두 평지붕 테라스 둘레 흰 난간벽 위 쇠 파이프 난간(드론 22·36초). 기와 지붕 쪽 변은 막지 않는다
     for (y0, y1, ye) in ((0, 30, 0), (122, 144, 143)):     # ye: 바깥 변(북쪽 0, 남쪽 143)
@@ -1032,7 +1053,7 @@ def council():
         m.box(o - 1, o, o + 45, o + 50, z, z + hh, 'c'); m.box(o + 77, o + 78, o + 45, o + 50, z, z + hh, 'c')
     _flat(m, o, o + 77, o, o + 45, T4, c='f', c2='M', rim='c', rh=5)
     # 고해상 세부(2026-12-14 본관 방식). 드론 22~25초 + 위성(match/top-자치관.png). 옛 계단 덮개·옥상 안 난간은 드론에 없어 뺐다
-    det = m.det = Det()
+    det = m.det = getattr(m, 'det', None) or Det()
     m.box(o + 8, o + 14, o + 6, o + 12, T4 + 1, T4 + 6, 'l')                 # 서북 모서리 작은 흰 설비
     # 네 변 낮은 난간벽 위 은색 쇠 파이프 난간(드론 22·25초: 지붕 둘레 겹선)
     det.rail([(o + 0.5, o + 0.5), (o + 76.5, o + 0.5), (o + 76.5, o + 44.5), (o + 0.5, o + 44.5), (o + 0.5, o + 0.5)], T4 + 5, T4 + 12, 'l', post=4.5, r=0.16)
@@ -1123,7 +1144,7 @@ def dorm1():
     CXB, CYB, RB, RS0, RS1, NS = bx + 0.0, ty1 + 0.0, 17.0, 15.0, 34.0, 12
     ZY = G - 16                                           # 계단 아래 끝(벽돌 마당, 땅 +10 안팎). 층계참·계단은 아래 진짜 도형(det.fan)
     # 고해상 세부(2026-12-14 본관 방식). 드론 22·25·29·33초 + 위성(match/top-우정1관.png, 1복셀 ≈ 3.1픽셀)
-    det = m.det = Det()
+    det = m.det = getattr(m, 'det', None) or Det()
     # 출입문 앞 층계참 + 부채꼴 계단 12단(매끈한 부채꼴 판, 콘크리트 디딤판·코 밝은 띠)
     det.fan(CXB, CYB, 0, G - 0.6, 0, RS0, 90, 180, 'W')
     det.fan(CXB, CYB, G - 0.6, G, 0, RS0, 90, 180, 'M', mat=0)
@@ -1217,13 +1238,13 @@ def areum():
     m.box(gx0 - 2, gx1 + 2, FY, FY + 6, G - 6, G - 3, 'l')
     # 지붕: 앞을 덮는 큰 우진각 + 뒤쪽 낮은 지붕 둘
     # 위성 겹침: 붉은 갈색 지붕은 앞쪽 x 0~95와 오른쪽 뒤 날개(y 1~62)
-    _hip(m, o + 70, o + 123, o + 1, o + 62, T3, 11, '/', ':', over=2, slope=0.4)
-    _hip(m, o + 40, o + 95, o + 31, o + 58, T3, 11, '/', ':', over=2, slope=0.4)
-    _hip(m, o, o + 95, o + 55, FY, T3, 14, '/', ':', over=3, slope=0.4)
+    roofs = [_hip(m, o + 70, o + 123, o + 1, o + 62, T3, 11, '/', ':', over=2, slope=0.4),
+             _hip(m, o + 40, o + 95, o + 31, o + 58, T3, 11, '/', ':', over=2, slope=0.4),
+             _hip(m, o, o + 95, o + 55, FY, T3, 14, '/', ':', over=3, slope=0.4)]
 
     # 고해상 세부(2026-12-14 본관 방식). 드론 22·25·29·33초 + 위성(match/top-아름관.png, 1복셀 ≈ 3.1픽셀)
-    det = m.det = Det()
-    top = lambda x, y: int(np.nonzero(m.solid[x, y])[0].max()) + 1
+    det = m.det = getattr(m, 'det', None) or Det()
+    top = lambda x, y: max(f(x + 0.5, y + 0.5) for f in roofs) + 1
     # 하늘색 환기구 다섯(위성 파란 점 자리: 앞 지붕 서쪽 끝·가운데 단차·동쪽, 뒤 지붕 둘): 하늘색 상자 + 흰 모자
     for (vx, vy) in ((10, 69), (43, 70), (88, 72), (60, 35), (85, 31)):
         x, y = o + vx, o + vy; z = top(x, y) - 1
@@ -1268,22 +1289,21 @@ def changjo():
             for b in (a + 1, a + 8):                      # 초록 유리블록
                 m.paint(xx, xx + 1, b, b + 5, G + F + 8, G + F + 14, '4')
     m.box(o, o + 120, o + 166, o + 170, 0, WH, 'H'); m.box(o, o + 120, o, o + 3, 0, WH, 'H')
-    for x in range(o - 2, o + 122):
-        t = (x + 0.5 - (o + 60)) / 62.0
-        h = int(RISE * math.sqrt(max(1 - t * t, 0)))
-        for y in range(o, o + 170):
-            end = y < o + 3 or y >= o + 166
-            if o <= x < o + 120:
-                m.box(x, x + 1, y, y + 1, WH, WH + h + 1, 'H' if end else ('2' if y % 8 == 0 else '1'), n=None if end else np.array([t, 0, math.sqrt(max(1 - t * t, 0.05))]))
-                if end:
-                    m.put(x, y, WH + h + 1, 'h')          # 끝 벽 흰 테두리
-            elif not end:
-                m.box(x, x + 1, y, y + 1, WH - 1, WH + 1, '2')
-    for x in range(o + 52, o + 69):                       # 남쪽 끝 벽 둥근 창
-        for z in range(WH + 6, WH + 24):
-            r = math.hypot(x + 0.5 - (o + 60), z + 0.5 - (WH + 14))
-            if r < 7:
-                m.paint(x, x + 1, o + 169, o + 170, z, z + 1, 'm' if r > 5.5 else ('j' if z > WH + 15 else 'n'))
+    # 둥근(배럴) 지붕: 진짜 반타원 원통(반폭 62, 높이 RISE, 축 남북) + 8복셀마다 골 + 양 끝 흰 벽과 테두리 + 남쪽 끝 둥근 창
+    det = m.det = getattr(m, 'det', None) or Det()
+    VX, VY0, VY1 = o + 60, o + 3, o + 166
+    det.vault(VX, (VY0 + VY1) / 2, WH, WH + RISE, VY1 - VY0, 62, '1', rz=90)
+    for yy in range(o + 8, o + 166, 8):
+        det.vault(VX, yy + 0.5, WH, WH + RISE + 0.25, 0.7, 62.25, '2', rz=90)
+    for (ya, yb) in ((o, o + 3), (o + 166, o + 170)):
+        det.vault(VX, (ya + yb) / 2, WH, WH + RISE, yb - ya, 60, 'H', rz=90)
+        det.vault(VX, (ya + yb) / 2, WH, WH + RISE + 0.8, yb - ya + 0.4, 60.8, 'h', rz=90)
+    for xx in (o - 2, o + 120):                           # 처마 물받이
+        det.box(xx, xx + 2, o + 3, o + 166, WH - 1, WH + 1, '2')
+    det.sph(VX, o + 170, WH + 14, WH + 14.35, 7, 'm', tilt=90)
+    det.sph(VX, o + 170.1, WH + 14, WH + 14.35, 5.5, 'n', tilt=90)
+    det.box(VX - 5.5, VX + 5.5, o + 170.3, o + 170.6, WH + 13.6, WH + 14.4, 'm')
+    det.box(VX - 0.4, VX + 0.4, o + 170.3, o + 170.6, WH + 8.6, WH + 19.4, 'm')
     # 남쪽 흰 동(처마 높이, 초록 평지붕)
     SY0, SY1 = o + 170, o + 196
     m.box(o, o + 120, SY0, SY1, 0, WH, 'H'); m.paint(o, o + 120, SY0, SY1, 0, 3, 'W')
@@ -1329,12 +1349,19 @@ def greenclub():
         m.paint(cx0, cx1, cy0, cy1, z, z + 1, 'L')
     for a in range(cx0 + 6, cx1 - 12, 16):
         m.paint(a, a + 10, cy1 - 1, cy1, 6, 18, 'F'); m.paint(a + 1, a + 9, cy1 - 1, cy1, 7, 17, 'g')
-    for x in range(cx0 - 2, cx1 + 2):
-        for y in range(cy0 - 3, cy1 + 3):
-            d = min(y - (cy0 - 3), cy1 + 2 - y)
-            h = int(d * 0.5)
-            back = y < (cy0 + cy1) / 2
-            m.box(x, x + 1, y, y + 1, CH, CH + h + 1, 'Z' if x % 4 == 0 else 'z', n=np.array([0, -0.45 if back else 0.45, 0.9]))
+    det = m.det = getattr(m, 'det', None) or Det()       # 박공지붕: 진짜 비탈 면(동서 용마루) + 너와 골 + 박공 벽돌 세모
+    GX0, GX1, GY0, GY1 = cx0 - 2, cx1 + 2, cy0 - 3, cy1 + 3
+    GR = (GY1 - GY0) / 2 * 0.5; gm = (GY0 + GY1) / 2
+    det.box(GX0, GX1, GY0, GY1, CH - 0.6, CH, 'l')
+    det.roof(GX0, GX1, GY0, GY1, CH, CH + GR, 0, (GY1 - GY0) / 2, 'z')
+    for xg in (cx0, cx1):                                  # 박공 끝 벽(세모)
+        for k in range(int(GR)):
+            hw_ = (GR - k - 0.5) / GR * ((cy1 - cy0) / 2)
+            det.box(xg - 0.5, xg + 0.5, gm - hw_, gm + hw_, CH + k, CH + k + 1, 'I')
+    for xr in range(cx0, cx1 + 1, 4):
+        for ys in (GY0, GY1):
+            det.bar((xr, ys, CH + 0.2), (xr, gm, CH + GR + 0.2), 0.25, 'Z')
+    det.bar((GX0, gm, CH + GR + 0.3), (GX1, gm, CH + GR + 0.3), 0.6, 'Z')
     m.box(68, 84, cy1, cy1 + 4, 0, 20, 'H'); m.paint(71, 81, cy1 + 3, cy1 + 4, 0, 16, 'l'); m.paint(75, 77, cy1 + 3, cy1 + 4, 0, 16, 'm')   # 흰 현관
     # 붉은 우진각 지붕 건물
     rx0, rx1, ry0, ry1, RH = 86, 140, 176, 226, 26
@@ -1397,7 +1424,7 @@ def library():
     m.box(RX0 + 26, RX0 + 31, RY0 + 12, RY0 + 17, T3 + RH + 1, T3 + RH + 2, 'X')   # 지붕 점검구(드론 36초)
     # 고해상 세부(2026-12-14 본관 방식). 자리는 드론 36초 화면에서 지붕 테두리 기준 상대 위치로 읽었다(가로 약 10.7픽셀/복셀,
     # 세로는 원근으로 줄어 개수·크기로 맞춤): 아래 rx, ry는 지붕 북서 모서리(o, o)에서 잰 값
-    det = m.det = Det()
+    det = m.det = getattr(m, 'det', None) or Det()
     R = lambda rx, ry: (o + rx, o + ry)
     # 쇠 파이프 난간: 아래 지붕 테두리(난간벽 위) + 높은 동 네 변
     det.rail([R(0.8, 0.8), R(73.2, 0.8), R(73.2, 22.8), R(87.2, 22.8), R(87.2, 130.2), R(0.8, 130.2), R(0.8, 0.8)], T3 + 3, T3 + 8, 'l', post=3.5, r=0.14)
@@ -1520,16 +1547,20 @@ def pavilion():
             if 11.5 <= r < 12.5 and not (dy > 9 and abs(dx) < 4):
                 m.put(x, y, 8, '%')
                 if (x + y) % 3 == 0: m.box(x, x + 1, y, y + 1, 3, 8, '%')
-            if r < 18:
-                h = int((18 - r) * 0.7)
-                m.box(x, x + 1, y, y + 1, 19, 20 + h, 'u' if int(r) % 4 == 0 else 'U')
             if r < 12.5:
                 m.put(x, y, 18, '%')
     for k in range(6):
         ang = math.radians(k * 60 + 30)
         x, y = int(round(19 + 11.5 * math.cos(ang))), int(round(19 + 11.5 * math.sin(ang)))
         m.box(x, x + 2, y, y + 2, 3, 19, '%')
-    m.box(19, 21, 19, 21, 32, 35, 'k')
+    det = m.det = getattr(m, 'det', None) or Det()       # 육모 지붕: 진짜 육각뿔(밑 반지름 18 → 꼭대기, 비탈 0.7) + 내림마루 + 꼭지
+    RR = 18 / 0.866
+    det.cyl(20, 20, 18.6, 19.2, RR, 'U', seg=6)
+    det.cyl(20, 20, 19.2, 19.2 + 18 * 0.7, RR, 'U', seg=6, r1=0.4)
+    for k in range(6):
+        a = math.radians(k * 60 + 30)                     # three 육각 꼭짓점(남 90°부터 60°마다) = 기둥 자리
+        det.bar((20 + RR * math.cos(a), 20 + RR * math.sin(a), 19.4), (20, 20, 19.2 + 18 * 0.7), 0.45, 'u')
+    det.cyl(20, 20, 31.5, 35, 1.0, 'k', seg=12)
     return m
 
 
@@ -1563,20 +1594,12 @@ def moongate():
     m.box(gx0 - 1, gx1 + 1, gy0 - 1, gy1 + 1, GH, GH + 1, '&')
     tx0, tx1, ty0, ty1 = 2, 48, 3, 15
     cyy, R = (ty0 + ty1) / 2, 6.0
-    for x in range(tx0, tx1):
-        hoop = (x - tx0) % 6 == 0 or x == tx1 - 1
-        for y in range(ty0, ty1):
-            dy = y + 0.5 - cyy
-            if abs(dy) > R:
-                continue
-            ztop = 5 + int(math.sqrt(max(R * R - dy * dy, 0)))
-            if hoop:
-                if abs(dy) > R - 1.2:
-                    m.box(x, x + 1, y, y + 1, 0, ztop + 1, '+')
-                else:
-                    m.put(x, y, ztop, '+')
-            elif ztop >= 8:
-                m.put(x, y, ztop, '=' if (x + y) % 5 else '+')
+    det = m.det = getattr(m, 'det', None) or Det()       # 초록 통로 지붕: 진짜 반원통 + 6복셀마다 쇠 테(반원) + 다리
+    det.vault((tx0 + tx1) / 2, cyy, 5, 5 + R, tx1 - tx0, R, '=')
+    for x in list(range(tx0, tx1, 6)) + [tx1 - 1]:
+        det.vault(x + 0.5, cyy, 5, 5 + R + 0.3, 0.6, R + 0.3, '+')
+        for yy in (cyy - R + 0.4, cyy + R - 0.4):
+            det.box(x + 0.2, x + 0.8, yy - 0.3, yy + 0.3, 0, 5.2, '+')
     for x in range(tx0, tx1):                             # 양옆 아래 가로대
         m.put(x, ty0, 3, '+'); m.put(x, ty1 - 1, 3, '+')
     return m
