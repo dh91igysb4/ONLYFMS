@@ -165,6 +165,8 @@ def det_json(m):
                 p[2], p[3] = zr(p[2]), zr(p[3])
         elif it['t'] == 'ring':
             p[2] = zr(p[2])
+        elif it['t'] == 'roof':
+            p[4], p[5] = zr(p[4]), zr(p[5])
         elif it['t'] == 'fan':
             p[2], p[3] = zr(p[2]), zr(p[3])
         out.append({'t': it['t'], 'p': [round(float(v), 3) for v in p], 'c': rgb(it['c']), 'm': it['m']})

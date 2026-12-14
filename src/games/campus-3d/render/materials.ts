@@ -138,9 +138,12 @@ export function detailGeometries(items: DetItem[], at: { x: number; y: number; z
       const e = new THREE.Euler((tilt * Math.PI) / 180, (-rz * Math.PI) / 180, 0, 'YXZ')
       g.applyMatrix4(new THREE.Matrix4().compose(W(cx, cy, cz), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(1, 1, 1)))
     } else if (it.t === 'cyl') {
-      const [cx, cy, z0, z1, r0, r1, seg, cap] = it.p
+      const [cx, cy, z0, z1, r0, r1, seg, cap, a0, a1] = it.p
       const h = (z1 - z0) * m
-      g = new THREE.CylinderGeometry(r1 * m, r0 * m, h, seg, 1, !cap)
+      // a0~a1°(동 0 → 남 90)이 있으면 그 부채꼴만(three 각 θ: x = sin θ, z = cos θ → θ = 90° − a)
+      g = a1 === undefined
+        ? new THREE.CylinderGeometry(r1 * m, r0 * m, h, seg, 1, !cap)
+        : new THREE.CylinderGeometry(r1 * m, r0 * m, h, seg, 1, !cap, ((90 - a1) * Math.PI) / 180, ((a1 - a0!) * Math.PI) / 180)
       const uv = g.getAttribute('uv')
       for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2 * Math.PI * r0 * m, uv.getY(i) * h)
       g.translate(0, h / 2, 0)
@@ -173,22 +176,58 @@ export function detailGeometries(items: DetItem[], at: { x: number; y: number; z
       g.applyMatrix4(new THREE.Matrix4().compose(W(cx, cy, z0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, (-rz * Math.PI) / 180, 0)), new THREE.Vector3(1, 1, 1)))
     } else if (it.t === 'fan') {
       // 부채꼴 판(둥근 계단 한 단): 가운데 (cx, cy), 반지름 r0~r1, 각 a0~a1°(동 0 → 남 90), 높이 z0~z1
-      const [cx, cy, z0, z1, r0, r1, a0, a1] = it.p
-      const A0 = (a0 * Math.PI) / 180
-      const A1 = (a1 * Math.PI) / 180
+      // 물결(amp, lobes, phase): 바깥(그리고 안쪽이 0이 아니면 안쪽도) 반지름 += amp·cos(2π·lobes·t + phase), t = 각의 0~1
+      const [cx, cy, z0, z1, r0, r1, a0, a1, amp = 0, lobes = 0, phase = 0] = it.p
+      const N = 64
+      const rad = (base: number, t: number) => (base + amp * Math.cos(2 * Math.PI * lobes * t + phase)) * m
+      const pt = (rr: number, t: number): [number, number] => {
+        const a = ((a0 + (a1 - a0) * t) * Math.PI) / 180
+        return [Math.cos(a) * rr, Math.sin(a) * rr]
+      }
       const sh = new THREE.Shape()
-      sh.moveTo(Math.cos(A0) * r1 * m, Math.sin(A0) * r1 * m)
-      sh.absarc(0, 0, r1 * m, A0, A1, false)
-      if (r0 > 0) {
-        sh.lineTo(Math.cos(A1) * r0 * m, Math.sin(A1) * r0 * m)
-        sh.absarc(0, 0, r0 * m, A1, A0, true)
-      } else sh.lineTo(0, 0)
+      sh.moveTo(...pt(rad(r1, 0), 0))
+      for (let i = 1; i <= N; i++) sh.lineTo(...pt(rad(r1, i / N), i / N))
+      if (r0 > 0) for (let i = N; i >= 0; i--) sh.lineTo(...pt(rad(r0, i / N), i / N))
+      else sh.lineTo(0, 0)
       sh.closePath()
       const h = (z1 - z0) * m
       g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 48 })
       g.rotateX(Math.PI / 2) // 판 (u, v) → 땅 (x, y), 밀어낸 쪽 → 아래
       g.translate(0, h, 0)
       g.applyMatrix4(new THREE.Matrix4().makeTranslation(W(cx, cy, z0)))
+    } else if (it.t === 'roof') {
+      // 비탈 지붕(우진각·맨사드 둘레): 바깥 사각형 (x0~x1, y0~y1) 높이 z0 → 안쪽으로 ix(동서 변)·iy(남북 변) 들어간 사각형 높이 z1.
+      // 안쪽이 0 폭이 되면 용마루(우진각). 윗면(안쪽 사각형)도 덮는다
+      const [x0, x1, y0, y1, z0, z1, ix, iy] = it.p
+      const hx = (x1 - x0) / 2
+      const hy = (y1 - y0) / 2
+      const ax = Math.min(ix, hx)
+      const ay = Math.min(iy, hy)
+      const o = [W(x0, y0, z0), W(x1, y0, z0), W(x1, y1, z0), W(x0, y1, z0)]
+      const t = [W(x0 + ax, y0 + ay, z1), W(x1 - ax, y0 + ay, z1), W(x1 - ax, y1 - ay, z1), W(x0 + ax, y1 - ay, z1)]
+      const pos: number[] = []
+      const uvs: number[] = []
+      const tri = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, ua: number[], ub: number[], uc: number[]) => {
+        pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z)
+        uvs.push(...ua, ...ub, ...uc)
+      }
+      for (let k = 0; k < 4; k++) {
+        const a = o[k], b = o[(k + 1) % 4], c = t[(k + 1) % 4], d = t[k]
+        const L = a.distanceTo(b)
+        const sl = a.clone().add(b).multiplyScalar(0.5).distanceTo(c.clone().add(d).multiplyScalar(0.5))
+        const proj = (v: THREE.Vector3) => v.clone().sub(a).dot(b.clone().sub(a).normalize())
+        // 바깥에서 보이게 감는 방향: 위에서 볼 때 o는 시계 방향(x 동·y 남 → three x·z)이라 (a, d, c), (a, c, b)
+        tri(a, d, c, [0, 0], [proj(d), sl], [proj(c), sl])
+        tri(a, c, b, [0, 0], [proj(c), sl], [L, 0])
+      }
+      if (ax < hx && ay < hy) {
+        tri(t[0], t[3], t[2], [t[0].x, t[0].z], [t[3].x, t[3].z], [t[2].x, t[2].z])
+        tri(t[0], t[2], t[1], [t[0].x, t[0].z], [t[2].x, t[2].z], [t[1].x, t[1].z])
+      }
+      g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+      g.computeVertexNormals()
     } else {
       const [cx, cy, z, r, tube] = it.p
       g = new THREE.TorusGeometry(r * m, tube * m, 6, 64)

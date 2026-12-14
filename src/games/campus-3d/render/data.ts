@@ -31,12 +31,13 @@ export const MATS = 8
 /** 진짜 도형(b-<이름>.det.json): 좌표는 모델 안 복셀(높이는 실제), 색 0xRRGGBB, m 재질 번호 */
 export type DetItem =
   | { t: 'box'; p: [number, number, number, number, number, number, number, number]; c: number; m: number }
-  | { t: 'cyl'; p: [number, number, number, number, number, number, number, number]; c: number; m: number }
+  | { t: 'cyl'; p: [number, number, number, number, number, number, number, number, number?, number?]; c: number; m: number }
   | { t: 'bar'; p: [number, number, number, number, number, number, number]; c: number; m: number }
   | { t: 'ring'; p: [number, number, number, number, number]; c: number; m: number }
   | { t: 'sph'; p: [number, number, number, number, number, number, number, number, number]; c: number; m: number }
   | { t: 'vault'; p: [number, number, number, number, number, number, number]; c: number; m: number }
-  | { t: 'fan'; p: [number, number, number, number, number, number, number, number]; c: number; m: number }
+  | { t: 'roof'; p: [number, number, number, number, number, number, number, number]; c: number; m: number }
+  | { t: 'fan'; p: [number, number, number, number, number, number, number, number, number?, number?, number?]; c: number; m: number }
 export type Terrain = { w: number; h: number; step: number; heights: Float32Array }
 
 /** gzip이면 풀고(서버가 이미 풀어 보냈으면 그대로) 돌려준다 */
