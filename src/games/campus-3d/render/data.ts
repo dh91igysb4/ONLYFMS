@@ -2,7 +2,7 @@
 // 자료 좌표: 복셀(1복셀 = scene.voxM m), x 동·y 남·z 위, 운동장 높이 z 0.
 // three 좌표: X = x·m(동), Y = z·m(위), Z = y·m(남). 오른손 좌표계 그대로(동 × 위 = 남).
 
-export type Building = { id: string; art: string; x: number; y: number; z: number; size: [number, number, number] }
+export type Building = { id: string; art: string; x: number; y: number; z: number; size: [number, number, number]; det?: boolean }
 export type DroneCam = { name: string; rvec: number[]; tvec: number[]; f: number; w: number; h: number }
 export type Scene = {
   voxM: number
@@ -13,7 +13,27 @@ export type Scene = {
   drone: DroneCam[]
 }
 
-export type MeshArrays = { positions: Float32Array; normals: Float32Array; colors: Float32Array; index: Uint32Array }
+/** groups: 재질 번호마다 index 구간(start, count). uvs: 면을 따라 잰 m(벽돌·골판 무늬용) */
+export type MeshArrays = {
+  positions: Float32Array
+  normals: Float32Array
+  colors: Float32Array
+  uvs: Float32Array
+  index: Uint32Array
+  groups: { start: number; count: number; mat: number }[]
+}
+
+/**
+ * 재질 번호(scripts/rotate-art/campus_models.py MAT와 같음): 0 무광 1 벽돌 2 유리 3 골판 금속 4 금속 5 방수 지붕 6 잎 7 태양광
+ */
+export const MATS = 8
+
+/** 진짜 도형(b-<이름>.det.json): 좌표는 모델 안 복셀(높이는 실제), 색 0xRRGGBB, m 재질 번호 */
+export type DetItem =
+  | { t: 'box'; p: [number, number, number, number, number, number, number, number]; c: number; m: number }
+  | { t: 'cyl'; p: [number, number, number, number, number, number, number, number]; c: number; m: number }
+  | { t: 'bar'; p: [number, number, number, number, number, number, number]; c: number; m: number }
+  | { t: 'ring'; p: [number, number, number, number, number]; c: number; m: number }
 export type Terrain = { w: number; h: number; step: number; heights: Float32Array }
 
 /** gzip이면 풀고(서버가 이미 풀어 보냈으면 그대로) 돌려준다 */
@@ -36,8 +56,8 @@ const NORMALS: [number, number, number][] = [
 ]
 
 /**
- * 건물 메시: [u32 사각형 수] + 사각형마다 Int16 x0,y0,z0,x1,y1,z1 + u8 법선, r, g, b (16바이트).
- * at: 모델 왼쪽 위 바닥 자리(복셀). 색은 sRGB → 선형으로 바꾼다.
+ * 건물 메시: [u32 사각형 수] + 사각형마다 Int16 x0,y0,z0,x1,y1,z1 + u8 (법선 | 재질 << 3), r, g, b (16바이트).
+ * at: 모델 왼쪽 위 바닥 자리(복셀). 색은 sRGB → 선형으로 바꾼다. 삼각형은 재질 순서로 모아 groups에 구간을 적는다.
  */
 export function parseMesh(buf: ArrayBuffer, at: { x: number; y: number; z: number }, voxM: number): MeshArrays {
   const dv = new DataView(buf)
@@ -45,13 +65,17 @@ export function parseMesh(buf: ArrayBuffer, at: { x: number; y: number; z: numbe
   const positions = new Float32Array(n * 12)
   const normals = new Float32Array(n * 12)
   const colors = new Float32Array(n * 12)
-  const index = new Uint32Array(n * 6)
+  const uvs = new Float32Array(n * 8)
+  const quadIdx = new Uint32Array(n * 6)
+  const quadMat = new Uint8Array(n)
   const c = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   for (let q = 0; q < n; q++) {
     const o = 4 + q * 16
     const x0 = dv.getInt16(o, true), y0 = dv.getInt16(o + 2, true), z0 = dv.getInt16(o + 4, true)
     const x1 = dv.getInt16(o + 6, true), y1 = dv.getInt16(o + 8, true), z1 = dv.getInt16(o + 10, true)
-    const nid = dv.getUint8(o + 12)
+    const nm = dv.getUint8(o + 12)
+    const nid = nm & 7
+    quadMat[q] = nm >> 3
     const r = SRGB_TO_LINEAR[dv.getUint8(o + 13)], g = SRGB_TO_LINEAR[dv.getUint8(o + 14)], bl = SRGB_TO_LINEAR[dv.getUint8(o + 15)]
     // 네 모서리(자료 좌표). 평평한 축은 lo = hi
     let k = 0
@@ -71,15 +95,32 @@ export function parseMesh(buf: ArrayBuffer, at: { x: number; y: number; z: numbe
     const base = q * 4
     positions.set(c, q * 12)
     for (let v = 0; v < 4; v++) {
+      // 면을 따라 잰 m: x면 (남북, 위), y면 (동서, 위), z면 (동서, 남북)
+      const X = c[v * 3], Y = c[v * 3 + 1], Z = c[v * 3 + 2]
+      uvs[q * 8 + v * 2] = nid < 2 ? Z : X
+      uvs[q * 8 + v * 2 + 1] = nid < 4 ? Y : Z
       normals.set(nv, q * 12 + v * 3)
       colors[q * 12 + v * 3] = r
       colors[q * 12 + v * 3 + 1] = g
       colors[q * 12 + v * 3 + 2] = bl
     }
     const ix = dot >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]
-    for (let i = 0; i < 6; i++) index[q * 6 + i] = base + ix[i]
+    for (let i = 0; i < 6; i++) quadIdx[q * 6 + i] = base + ix[i]
   }
-  return { positions, normals, colors, index }
+  // 재질 순서로 삼각형 모으기
+  const counts = new Array<number>(256).fill(0)
+  for (let q = 0; q < n; q++) counts[quadMat[q]]++
+  const starts = new Array<number>(256).fill(0)
+  const groups: MeshArrays['groups'] = []
+  let acc = 0
+  for (let mt = 0; mt < 256; mt++) {
+    starts[mt] = acc
+    if (counts[mt]) groups.push({ start: acc * 6, count: counts[mt] * 6, mat: mt })
+    acc += counts[mt]
+  }
+  const index = new Uint32Array(n * 6)
+  for (let q = 0; q < n; q++) index.set(quadIdx.subarray(q * 6, q * 6 + 6), starts[quadMat[q]]++ * 6)
+  return { positions, normals, colors, uvs, index, groups }
 }
 
 /** 땅 높이: [u32 w, u32 h] + Int16(복셀 × 4) w×h, 격자 간격 step 복셀 */
