@@ -96,16 +96,15 @@ describe('placeMarkers', () => {
     expect(placeMarkers(map('forest'), opened('cave')).find((m) => m.kind === 'exit' && m.target === 'cave')).toMatchObject({ dir: 'in' })
   })
 
-  it('마을: 북쪽 출구, 동쪽 학교 출구, 갯벌 통나무 더미(잠김), 선착장(dock.front), 상점(doorSpot, 회관 문 출구 표시는 없음), 순간이동기(구조물 가운데); 섬: 선착장, 출구 없음', () => {
+  it('마을: 북쪽 출구, 갯벌 통나무 더미(잠김), 선착장(dock.front), 상점(doorSpot, 회관 문 출구 표시는 없음), 순간이동기(구조물 가운데); 섬: 선착장, 출구 없음', () => {
     const v = placeMarkers(map('village'), opened())
     expect(v.find((m) => m.kind === 'shop')).toMatchObject({ tx: 13, ty: 8 })
     expect(v.some((m) => m.kind === 'exit' && m.target === 'hall')).toBe(false)
-    expect(v.map((m) => m.kind)).toEqual(['exit', 'exit', 'gate', 'dock', 'shop', 'teleporter'])
-    expect(v[1]).toMatchObject({ target: 'campus', dir: 'e' })
-    expect(v[2]).toMatchObject({ area: 'tideflat', tx: 1, ty: 20 })
-    expect(v[3]).toMatchObject({ target: 'island', tx: 42, ty: 29 })
-    expect(v[5]).toMatchObject({ tx: 35.5, ty: 20.5 })
-    expect(placeMarkers(map('village'), opened('tideflat')).map((m) => m.kind)).toEqual(['exit', 'exit', 'exit', 'dock', 'shop', 'teleporter'])
+    expect(v.map((m) => m.kind)).toEqual(['exit', 'gate', 'dock', 'shop', 'teleporter'])
+    expect(v[1]).toMatchObject({ area: 'tideflat', tx: 1, ty: 20 })
+    expect(v[2]).toMatchObject({ target: 'island', tx: 42, ty: 29 })
+    expect(v[4]).toMatchObject({ tx: 35.5, ty: 20.5 })
+    expect(placeMarkers(map('village'), opened('tideflat')).map((m) => m.kind)).toEqual(['exit', 'exit', 'dock', 'shop', 'teleporter'])
     const i = placeMarkers(map('island'), opened('island'))
     expect(i.some((m) => m.kind === 'exit')).toBe(false)
     expect(i.find((m) => m.kind === 'dock')).toMatchObject({ target: 'village' })

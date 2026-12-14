@@ -117,7 +117,7 @@ describe('map grid', () => {
     }
   })
 
-  it('border tiles are not walkable except the north exit, the west (tideflat) exit and the east (campus) exit', () => {
+  it('border tiles are not walkable except the north exit and the west (tideflat) exit', () => {
     for (let tx = 0; tx < MAP_W; tx++) {
       const isExit = exitAt(VILLAGE, center(tx, 0)) !== null
       expect(isWalkable(VILLAGE, tx, 0, ALL_AREAS_OPEN), `(${tx},0)`).toBe(isExit)
@@ -125,7 +125,7 @@ describe('map grid', () => {
     }
     for (let ty = 0; ty < MAP_H; ty++) {
       expect(isWalkable(VILLAGE, 0, ty, ALL_AREAS_OPEN), `(0,${ty})`).toBe(exitAt(VILLAGE, center(0, ty))?.target === 'tideflat')
-      expect(isWalkable(VILLAGE, MAP_W - 1, ty, ALL_AREAS_OPEN), `(${MAP_W - 1},${ty})`).toBe(exitAt(VILLAGE, center(MAP_W - 1, ty))?.target === 'campus')
+      expect(isWalkable(VILLAGE, MAP_W - 1, ty, ALL_AREAS_OPEN), `(${MAP_W - 1},${ty})`).toBe(false)
     }
   })
 

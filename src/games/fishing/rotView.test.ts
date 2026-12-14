@@ -164,7 +164,7 @@ describe('rotProj 반 픽셀 맞춤', () => {
 
 describe('돌려 보는 맵', () => {
   it('모든 맵(실외·동굴·폐광·집 안·마을회관 1·2층)을 돌린다', () => {
-    for (const id of ['isle', 'farm', 'village', 'island', 'wreck', 'river', 'forest', 'lake', 'summit', 'tideflat', 'swamp', 'cave', 'mine', 'home', 'hall', 'hall2', 'campus']) expect(ROT_MAPS.has(id)).toBe(true)
+    for (const id of ['isle', 'farm', 'village', 'island', 'wreck', 'river', 'forest', 'lake', 'summit', 'tideflat', 'swamp', 'cave', 'mine', 'home', 'hall', 'hall2']) expect(ROT_MAPS.has(id)).toBe(true)
   })
   it('모델 발밑으로 막는 맵은 돌려 보는 맵 가운데 처음 다섯뿐이다(나머지는 칸 그대로 막는다)', () => {
     expect([...ROT_FOOT_MAPS].sort()).toEqual(['farm', 'island', 'isle', 'village', 'wreck'])
