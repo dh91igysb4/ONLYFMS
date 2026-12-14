@@ -484,7 +484,56 @@ def main_hall():
     for y in range(0, 23):
         h = int(min(y, 22 - y) * 0.6)
         m.box(242, 302, y, y + 1, G, G + h + 1, 'J' if y % 3 else 'j')
-    return m
+    # 2026-12-14 건축물현황도 배치도(공식, ref-siteplan-campus.png): 건물 13곳 모서리로 겹치면 다른 건물은 2 m 안으로 맞는데
+    # 본관 긴 동만 동쪽 끝이 약 31복셀 길다(서쪽 끝은 배치에서 11복셀 서쪽으로 옮긴다). 긴 동 안의 비슷한 세로 줄 MSQ개를 빼 줄인다.
+    # 그러면 알약 천창 동(407~435)이 배치도 동쪽 끝 별동 자리(1320~1342 px)에 온다
+    return _squeeze_x(m, WX0 + 4, WX1 - 4, MSQ)
+
+
+MSQ = 21
+
+
+def _squeeze_x(m, x0, x1, n):
+    """x0~x1 안에서 이웃과 가장 비슷한 세로 줄 n개를 고르게 빼서 모델을 x로 줄인다(진짜 도형·땅 함수도 옮긴다)"""
+    sol, col = m.solid, m.col
+    diff = np.array([((sol[x] != sol[x - 1]).sum() + ((col[x] != col[x - 1]).any(-1) & sol[x] & sol[x - 1]).sum()) for x in range(m.X)], float)
+    drop = []
+    edges = np.linspace(x0, x1, n + 1).astype(int)
+    for a, b in zip(edges, edges[1:]):
+        xs = list(range(a, b))
+        drop.append(min(xs, key=lambda x: (diff[x], abs(x - (a + b) / 2))))
+    keep = np.array(sorted(set(range(m.X)) - set(drop)))
+    k = Model(len(keep), m.Y, m.Z, PAL)
+    k.solid, k.col, k.rnorm = sol[keep].copy(), col[keep].copy(), m.rnorm[keep].copy()
+    dr = np.array(sorted(drop), float)
+
+    def f(x):                                             # 옛 x → 새 x(빼낸 줄 하나마다 1씩 당긴다)
+        return x - np.clip(np.asarray(x, float)[..., None] - dr, 0, 1).sum(-1)
+    old = np.arange(m.X + 1, dtype=float); new = f(old)
+    if m.ground is not None:
+        g0 = m.ground
+        k.ground = lambda wx, wy: g0(np.interp(wx, new, old), wy)
+    det = getattr(m, 'det', None)
+    if det is not None:
+        for it in det.items:
+            p = it['p']; t = it['t']
+            if t == 'box':
+                if abs(p[6]) < 1e-6 or abs(abs(p[6]) - 180) < 1e-6:
+                    a, b = f(p[0] - p[3] / 2), f(p[0] + p[3] / 2); p[0], p[3] = (a + b) / 2, b - a
+                elif abs(abs(p[6]) - 90) < 1e-6:
+                    p[0] = float(f(p[0]))
+                else:
+                    p[0] = float(f(p[0]))
+            elif t == 'bar':
+                p[0], p[3] = float(f(p[0])), float(f(p[3]))
+            elif t == 'roof':
+                p[0], p[1] = float(f(p[0])), float(f(p[1]))
+            elif t == 'vault' and abs(p[6]) < 1e-6:
+                a, b = f(p[0] - p[4] / 2), f(p[0] + p[4] / 2); p[0], p[4] = (a + b) / 2, b - a
+            else:
+                p[0] = float(f(p[0]))
+        k.det = det
+    return k
 
 
 def _grow_y(m, sh):
@@ -1957,7 +2006,7 @@ for _n in ('main_hall', 'dorm2', 'research', 'study', 'dining', 'council', 'dorm
     globals()[_n] = _realize(globals()[_n])
 
 
-ALL = {_k: (_f, _a, _b, (_w * SCALE, _h * SCALE)) for _k, (_f, _a, _b, (_w, _h)) in {'campus-main': (main_hall, None, None, (28, 10)), 'campus-dorm2': (dorm2, None, None, (16, 5)), 'campus-research': (research, None, None, (12, 20)),
+ALL = {_k: (_f, _a, _b, (_w * SCALE, _h * SCALE)) for _k, (_f, _a, _b, (_w, _h)) in {'campus-main': (main_hall, None, None, (27, 10)), 'campus-dorm2': (dorm2, None, None, (16, 5)), 'campus-research': (research, None, None, (12, 20)),
        'campus-study': (study, None, None, (4.7, 14.5)), 'campus-dining': (dining, None, None, (7, 9)), 'campus-council': (council, None, None, (4.8, 2.8)),
        'campus-dorm1': (dorm1, None, None, (3.1, 9.2)), 'campus-areum': (areum, None, None, (7.7, 6.75)), 'campus-changjo': (changjo, None, None, (7.5, 12.25)),
        'campus-greenclub': (greenclub, None, None, (9.4, 14.4)), 'campus-library': (library, None, None, (5.5, 8.2)),
