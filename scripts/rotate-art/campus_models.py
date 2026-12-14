@@ -688,8 +688,15 @@ def research():
     top[court] = G; top[atrium] = RWING - F; top[wing] = RWING
     # 날개 지붕은 북쪽 덱 높이에서 남쪽 끝 4층 높이까지 한 판으로 기운 경사 지붕이다(항공 사진: 연회색 비탈, 남쪽 면은 기단 + 유리 띠 셋.
     # 2026-12-14 사용자 "계단식이 아니라 경사로 느낌" → 옛 계단 세 단을 경사로)
-    WY0, WY1 = 82, 202
-    top[wing] = np.round(RDECK - (ys[wing] - WY0) / float(WY1 - WY0) * (RDECK - RWING)).astype(int)
+    # 2026-12-14 사용자 "경사로가 U턴을 한 번" + 드론 18·21초: 날개 지붕 가운데에 남북으로 흰 칸막이 벽이 있고 남쪽 끝에서 끊긴다
+    # → 동쪽 길(덱 옆)은 덱 높이에서 남쪽으로 내려가고, 남쪽 끝 평평한 곳에서 돌아 서쪽 길(안마당 쪽)이 북쪽으로 한 층 더 내려간다(방향은 추정)
+    WY0, WY1, WU = 82, 202, 188          # 날개 북·남 끝, U턴 평지 시작
+    WXM = 151                            # 칸막이 서쪽 끝(벽 두께 2)
+    yw = np.clip((ys - WY0) / float(WU - WY0), 0, 1)
+    WD = F / 2                           # 길 하나가 내려가는 높이(드론 18초: 칸막이가 낮아 두 길 높이 차가 크지 않다, 추정)
+    laneB = RDECK - yw * WD              # 동쪽 길: 북 RDECK → 남 RDECK − WD
+    laneA = RDECK - 2 * WD + yw * WD     # 서쪽 길: 남 RDECK − WD → 북 RDECK − 2WD
+    top[wing] = np.round(np.where(xs[wing] >= WXM + 1, laneB[wing], laneA[wing])).astype(int)
     top[head | bar] = RTOP
     reg = np.zeros((RX, RY), 'U1'); reg[:] = ' '
     reg[court] = 'c'; reg[atrium] = 'a'; reg[wing] = 'w'; reg[head] = 'h'; reg[bar] = 'b'
@@ -771,15 +778,21 @@ def research():
             elif r == 'a':
                 m.box(x, x + 1, y, y + 1, t, t + 1, 'n' if x % 7 == 0 or y % 7 == 0 else 'b')
             elif r == 'w':
-                m.box(x, x + 1, y, y + 1, t, t + 1, 'w' if (x + y) % 9 else 'W')   # 드론 18·21초: 날개 지붕은 연회색 콘크리트(파란 천창 없음)
+                m.box(x, x + 1, y, y + 1, t, t + 1, '?')   # 드론 18·21초: 날개 지붕은 연회색 경사로(파란 천창 없음)
             else:
                 m.box(x, x + 1, y, y + 1, t, t + 1, 'x' if (x * 7 + y * 13) % 41 else 'X')
     # 고해상 세부(2026-12-14 본관 방식): 태양광·둥근 천창·돔·접시 안테나·경사 지붕 판은 진짜 도형
     det = m.det = Det()
-    # 날개 경사 지붕 판(복셀 층계를 덮는 매끈한 판, 테두리 안쪽)
-    tl = math.degrees(math.atan((RDECK - RWING) / float(WY1 - WY0)))
-    zc = (RDECK + RWING) / 2 + 0.9
-    det.box(133, 170, WY0 + 1, WY1 - 1, zc - 0.4, zc + 0.4, 'w', tilt=tl)   # 판 길이는 수평 길이(det_json이 기울기만큼 늘린다)
+    # 날개 경사로 판(복셀 층계를 덮는 매끈한 판): 동쪽 길·서쪽 길·남쪽 U턴 평지, 가운데 흰 칸막이
+    tl = math.degrees(math.atan(WD / float(WU - WY0)))
+    det.box(WXM + 2, 170, WY0 + 1, WU, RDECK - WD / 2 + 1.2, RDECK - WD / 2 + 2.0, '?', tilt=tl)
+    det.box(133, WXM, WY0 + 1, WU, RDECK - 1.5 * WD + 1.2, RDECK - 1.5 * WD + 2.0, '?', tilt=-tl)
+    det.box(133, 170, WU, WY1 - 2, RDECK - WD + 1.2, RDECK - WD + 2.0, '?')
+    for k in range(12):                                   # 칸막이: 낮은 길 바닥부터 높은 길 위 3까지, 조각마다 높이를 따라 올린다
+        a0 = WY0 + 1 + k * (WU - WY0 - 1) / 12.0; a1 = a0 + (WU - WY0 - 1) / 12.0
+        t0 = (((a0 + a1) / 2) - WY0) / float(WU - WY0)
+        lo, hi = RDECK - 2 * WD + t0 * WD + 1, RDECK - t0 * WD + 1
+        det.box(WXM, WXM + 2, a0, a1, min(lo, hi), max(lo, hi) + 3, 'H')
     # 태양광(긴 동 서쪽 가장자리 따라 긴 줄, 위성: 긴 동 폭의 약 40%). 드론 18·21초: 서쪽이 높고 안마당 쪽으로 낮게 기운 판이
     # 남북으로 이어진다(모듈 격자). 그리는 단위 기울기 21° = 실제 약 15°
     TLR = 21.0
