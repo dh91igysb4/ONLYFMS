@@ -43,14 +43,18 @@ DIRS = [  # (축, 부호, 법선 번호): 0 +x 1 -x 2 +y 3 -y 4 +z 5 -z
     (0, 1, 0), (0, -1, 1), (1, 1, 2), (1, -1, 3), (2, 1, 4), (2, -1, 5)]
 
 
-# 재질을 쓰는 모델(본관 시안, 2026-12-14). 다른 건물은 재질 0(무광 색)만
-MAT_ARTS = {'main'}
+# 재질(2026-12-14 본관 시안 → 사용자 "이 방식으로 ㄱㄱ": 모든 건물). 우정2관은 회관 팔레트라 따로 묶는다
+import hall_model as hm     # noqa: E402
+HALL_MAT = {**{c: 1 for c in 'RrQ'}, **{c: 2 for c in 'GgiJjn'}, **{c: 4 for c in 'mMlNFA'}, **{c: 5 for c in 'xXyY'}, **{c: 6 for c in 'vVe'}}
+HALL_BASE = {'r': 'R', 'Q': 'R', 'i': 'G', 'j': 'G', 'J': 'G'}
+MAT_OF = {'dorm2': (hm.PAL, HALL_MAT, HALL_BASE)}
 
 
-def materials(m):
+def materials(m, art=''):
     """칸마다 재질 번호(cm.MAT)를 정하고, 같은 재질 안에서 칠한 줄눈·비침 색은 바탕색으로 합친다(재질이 대신 그린다)"""
+    pal, MAT, BASE = MAT_OF.get(art, (cm.PAL, cm.MAT, cm.MAT_BASE))
     rgb2c = {}
-    for c, h in cm.PAL.items():
+    for c, h in pal.items():
         rgb2c.setdefault(tuple(int(v) for v in cm.hexc(h)), c)
     col = m.col.copy()
     mat = np.zeros(m.solid.shape, np.uint8)
@@ -63,16 +67,16 @@ def materials(m):
         if c is None:
             continue
         sel = sol & (keys == k)
-        mflat[sel] = cm.MAT.get(c, 0)
-        if c in cm.MAT_BASE:
-            flat[sel] = cm.hexc(cm.PAL[cm.MAT_BASE[c]])
+        mflat[sel] = MAT.get(c, 0)
+        if c in BASE:
+            flat[sel] = cm.hexc(pal[BASE[c]])
     return col, mat
 
 
-def greedy(m, mats=False):
+def greedy(m, mats=False, art=''):
     """겉면을 색·재질이 같은 큰 사각형으로 합친다. 돌려주는 것: 사각형 목록 (법선, 축 위치, u0, v0, u1, v1, 재질<<24 | rgb)"""
     sol = m.solid
-    col, mat = materials(m) if mats else (m.col, np.zeros(sol.shape, np.uint8))
+    col, mat = materials(m, art) if mats else (m.col, np.zeros(sol.shape, np.uint8))
     key = (mat.astype(np.int64) << 24) | (col[..., 0].astype(np.int64) << 16) | (col[..., 1].astype(np.int64) << 8) | col[..., 2].astype(np.int64)
     key = np.where(sol, key + 1, 0)
     quads = []
@@ -110,9 +114,9 @@ def greedy(m, mats=False):
     return quads
 
 
-def mesh_bytes(m, mats=False):
+def mesh_bytes(m, mats=False, art=''):
     """메시: [u32 사각형 수] 그리고 사각형마다 Int16 x0,y0,z0,x1,y1,z1(복셀 경계) + u8 (법선 | 재질 << 3) + u8 r,g,b (16바이트)"""
-    quads = greedy(m, mats)
+    quads = greedy(m, mats, art)
     buf = bytearray(struct.pack('<I', len(quads)))
     for nid, d, u0, v0, u1, v1, rgb in quads:
         axis = DIRS[nid][0]
@@ -181,7 +185,7 @@ def main(only):
         scene['buildings'].append({'id': name, 'art': art, 'x': round(x0, 2), 'y': round(y0, 2), 'z': round(z, 2), 'size': [m.X, m.Y, m.Z],
                                    **({'det': True} if det else {})})
         if (not only or art in only) and not (art == 'lion' and name != 'lion-w'):
-            data, n = mesh_bytes(m, art in MAT_ARTS)
+            data, n = mesh_bytes(m, True, art)
             write_gz(f'b-{art}.bin.gz', data)
             print(f'{art}: 사각형 {n}, {len(data) // 1024} KB', flush=True)
             if det:
