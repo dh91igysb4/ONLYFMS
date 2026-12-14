@@ -50,9 +50,10 @@ class Model:
 GRASS = (hexc('#7fae54'), hexc('#78a64f'), hexc('#6f9a49'))
 
 
-def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=True, shadow=(5, 4), outline=(0x3b, 0x2a, 0x1e), transparent=False, height=1.0, keep=None, ground=True, diag_fix=False):
+def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=True, shadow=(5, 4), outline=(0x3b, 0x2a, 0x1e), transparent=False, height=1.0, keep=None, ground=True, diag_fix=False, band=False):
     """height: 높이 배율(화면 y = y'*K - z*height). keep: 그릴 복셀만 True인 배열(없으면 모두).
-    diag_fix: 대각선 시점에서 y면이 x면 명암으로 얼룩지는 것을 고친다(섬·농장 그림은 옛 결과를 지키려고 꺼 둔다)"""
+    diag_fix: 대각선 시점에서 y면이 x면 명암으로 얼룩지는 것을 고친다(섬·농장 그림은 옛 결과를 지키려고 꺼 둔다)
+    band: 걸음마다 모델 높이 안에 드는 화면 줄만 계산한다(결과는 같고 큰 모델에서 빠르다)"""
     X, Y, Z = m.X, m.Y, m.Z
     solid = m.solid if keep is None else (m.solid & keep)
     CX, CY = center if center else (X / 2, Y / 2)
@@ -62,9 +63,12 @@ def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=Tru
     yr = s * pts[:, 0] + c * pts[:, 1]
     W, H = size
     sx0, sy0 = -W // 2, top
-    gx, gy = np.meshgrid(np.arange(W) + sx0 + 0.5, np.arange(H) + sy0 + 0.5)
-    gx, gy = gx.ravel(), gy.ravel()
-    n = gx.size
+    GX, GY = np.meshgrid(np.arange(W) + sx0 + 0.5, np.arange(H) + sy0 + 0.5)
+    GX, GY = GX.ravel(), GY.ravel()
+    n = GX.size
+    rowy = np.arange(H) + sy0 + 0.5
+    zstep = 0.2 * K / height                    # 한 걸음에 바뀌는 z
+    PX = PY = PZ = None
     hit = np.zeros(n, bool)
     out = np.zeros((n, 3), np.float32)
     alpha = np.full(n, 255, np.uint8)
@@ -75,18 +79,31 @@ def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=Tru
     tmax, tmin = yr.max() + 2, min(yr.min() - 2, sy0 / K - 2)
     t = tmax
     while t > tmin:
+        if band and prev is not None:
+            zr = (t * K - rowy) / height
+            rows = np.nonzero((zr < Z + 2 * zstep + 1) & (zr >= -2 * zstep))[0]
+            if rows.size == 0:
+                t -= 0.2
+                continue
+            sl = slice(rows[0] * W, (rows[-1] + 1) * W)
+        else:
+            sl = slice(0, n)
+        gx, gy = GX[sl], GY[sl]
+        hit_s, out_s, depth_s, nrm_s, alpha_s = hit[sl], out[sl], depth[sl], nrm[sl], alpha[sl]
+        if prev is not None:
+            prev = (PX[sl], PY[sl], PZ[sl])
         z = (t * K - gy) / height
         wx = c * gx + s * t + CX
         wy = -s * gx + c * t + CY
         ix, iy, iz = np.floor(wx).astype(int), np.floor(wy).astype(int), np.floor(z).astype(int)
-        ok = (~hit) & (z < Z) & (ix >= 0) & (ix < X) & (iy >= 0) & (iy < Y) & (iz >= 0)
+        ok = (~hit_s) & (z < Z) & (ix >= 0) & (ix < X) & (iy >= 0) & (iy < Y) & (iz >= 0)
         idx = np.nonzero(ok)[0]
         if idx.size:
             h = idx[solid[ix[idx], iy[idx], iz[idx]]]
             if h.size:
-                hit[h] = True
-                depth[h] = t
-                out[h] = m.col[ix[h], iy[h], iz[h]]
+                hit_s[h] = True
+                depth_s[h] = t
+                out_s[h] = m.col[ix[h], iy[h], iz[h]]
                 rn = m.rnorm[ix[h], iy[h], iz[h]]
                 fn = np.zeros((h.size, 3), np.float32)
                 fn[:, 2] = 1
@@ -112,23 +129,23 @@ def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=Tru
                     fn[dym, 1] = np.sign(py_[h][dym] - iy[h][dym])
                 use_r = np.abs(rn).sum(1) > 0
                 fn[use_r] = rn[use_r]
-                nrm[h] = fn
-        g = (~hit) & (z < 0)
+                nrm_s[h] = fn
+        g = (~hit_s) & (z < 0)
         if g.any():
             gi = np.nonzero(g)[0]
-            hit[gi] = True
-            depth[gi] = -1e8
+            hit_s[gi] = True
+            depth_s[gi] = -1e8
             wxg, wyg = wx[gi], wy[gi]
             if transparent:
                 # 투명 그림: 땅은 비우고, 모델이 칠한 바닥(마당 짚·흙)만 남긴다
                 base = np.zeros((gi.size, 3), np.float32)
-                alpha[gi] = 0
+                alpha_s[gi] = 0
                 if m.ground is not None and ground:
                     gc = m.ground(wxg, wyg)
                     if gc is not None:
                         has = ~np.isnan(gc[:, 0])
                         base[has] = gc[has]
-                        alpha[gi[has]] = 255
+                        alpha_s[gi[has]] = 255
             else:
                 tx, ty = np.floor(wxg / TILE).astype(int), np.floor(wyg / TILE).astype(int)
                 base = np.where(((tx + ty) % 2)[:, None] == 0, np.array(GRASS[0], np.float32), np.array(GRASS[1], np.float32))
@@ -150,12 +167,16 @@ def render(m: Model, view: int, size=(156, 150), top=-104, center=None, grid=Tru
                 sh = np.zeros(gi.size, bool)
                 sh[ins] = foot[shx[ins], shy[ins]]
                 if transparent:
-                    alpha[gi[sh & (alpha[gi] == 0)]] = 60
-                    base[sh & (alpha[gi] == 255)] *= 0.8
+                    alpha_s[gi[sh & (alpha_s[gi] == 0)]] = 60
+                    base[sh & (alpha_s[gi] == 255)] *= 0.8
                 else:
                     base[sh] *= 0.8
-            out[gi] = base
-        prev = (ix, iy, iz)
+            out_s[gi] = base
+        if PX is None:
+            PX, PY, PZ = ix.copy(), iy.copy(), iz.copy()
+        else:
+            PX[sl], PY[sl], PZ[sl] = ix, iy, iz
+        prev = True
         t -= 0.2
     L = np.array([-0.55, 0.55, 0.8]); L /= np.linalg.norm(L)
     ncx = c * nrm[:, 0] - s * nrm[:, 1]

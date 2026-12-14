@@ -1,0 +1,387 @@
+"""학교 맵 지형 자료(높이·땅 그림·나무 자리). campus_map.py가 쓴다.
+
+좌표는 위성 칸(X, Y): 위성사진(운동장 축 33° 돌림)에서 1칸 = 위성 10.7픽셀(약 3.5 m). 맵은 X 4~88, Y 4~74(84×70칸).
+높이(heights)는 1배 복셀(1칸 = 16복셀, 약 22 cm/복셀) 단위의 운동장 = 0 높이 지도(1344×1120)이고,
+4·5·6·7단은 드론 영상 23초 화면으로 푼 카메라로 잰 값(±10복셀), 0~3단은 영상에 운동장과 함께 나오지 않아 한 단 11복셀로 이은 추정이다.
+땅 그림(ground)은 3배(1칸 = 48픽셀, 1픽셀 ≈ 7.3 cm)로 그린다. 게임 칸(16픽셀) 하나가 위성 칸의 1/3이다.
+"""
+import math
+import random
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+OFF = 4
+W, H = 84, 70                      # 위성 칸 수
+T1 = 16                            # 높이 지도: 1칸 = 16픽셀(1배 복셀)
+PW1, PH1 = W * T1, H * T1
+SC = 3                             # 땅 그림 배율
+T3 = T1 * SC                       # 땅 그림: 1칸 = 48픽셀
+PW3, PH3 = W * T3, H * T3
+LV = 22                            # 옛 단 높이(지형 시안 단위). heights()가 ZLV로 바꾼다
+ZLV = {0: -67.0, 1: -56.0, 2: -45.0, 3: -34.0, 4: -23.0, 5: -14.0, 6: 0.0, 7: 25.0}
+
+# 건물 바닥(위성에서 잰 값): 이름 → (X, Y, 폭, 깊이, 단)
+B = {
+    'main': (40, 40, 27, 4.7, 4),
+    'research': (13, 54, 12, 18, 0),
+    'library': (32, 41.5, 5.5, 8.2, 4),
+    'dining': (35, 28.5, 7, 9, 5),
+    'study': (42.2, 20, 4.7, 14.5, 5),
+    'council': (37, 24.7, 4.8, 2.8, 5),
+    'areum': (43, 12.5, 7.7, 6.75, 6),
+    'dorm1': (49.9, 15.8, 3.1, 9.2, 6),
+    'dorm2': (53, 10, 15.3, 4.5, 6),
+    'changjo': (72.5, 7.5, 7.5, 12.25, 6),
+    'greenclub': (79.8, 8.3, 9.4, 14.4, 6),
+}
+FIELD = (55, 16, 10, 18)
+PARK = [(25.5, 64.5, 9.5, 7, 0.3), (73, 20, 9, 2.6, 6), (40.2, 45, 3.4, 1.3, 4)]
+# 길: 점(X, Y, 단)들, 폭(칸)
+ROADS = [
+    ([(59, 75, 0.4), (59, 66, 1), (57.9, 61.5, 1.6), (59.4, 56, 2.3), (59.8, 52, 3)], 3.2),              # 교문 → 진입로
+    ([(61.5, 48.6, 3), (65, 46.8, 3.2), (68, 44.5, 3.6), (68.6, 38, 4.4), (67.8, 33, 5), (70, 27, 5.6), (72, 22.2, 6), (77, 21.3, 6)], 2.4),
+    ([(57.5, 48.8, 3), (53, 48.5, 3.6), (50, 48, 4), (39.5, 48, 4)], 2.6),
+    ([(39.5, 48, 4), (37.5, 51.5, 3.2), (30, 52.6, 1.8), (25.6, 53.2, 0.8), (26, 58, 0.3), (27, 64.5, 0.3)], 2.2),
+    ([(68, 44.5, 3.6), (80, 46, 3.4)], 2.2),
+]
+RB = (59.5, 49.3, 2.0)             # 회전 교차로
+# 우정1관 남서쪽 부채꼴 계단(위성: 연회색 동심 줄, 드론 29초). (중심 X, Y, 반지름, 아래 단, 위 단)
+FANS = [(50.04, 20.4, 1.9, 5, 6)]
+# 계단: (X, Y, 폭, 깊이, 오르는 쪽, 아래 단, 위 단)
+STAIRS = [(43.2, 37, 1.6, 2.3, 'n', 4, 5), (51.4, 29.5, 1.4, 2.6, 'e', 5, 6), (53.5, 35.2, 2, 2.4, 'n', 5, 6), (62.5, 45, 2, 3, 's', 4, 3)]
+# 7단(기숙사 줄)으로 오르는 계단: 우정2관·창조관 사이 포장 띠(위성)에서 북쪽으로. 7단 축대(Y 15.4)를 넘는 길이 자료에 없어 이 자리는 추정이다
+STAIRS_TOP = [(68.8, 12.4, 3, 3.4, 'n', 6, 7)]
+SHED = ((44.5, 50.3), (50, 55.3))  # 정원의 길고 얇은 지붕
+POND = (25.6, 50.4, 28.4, 52.4)    # 생태연못(위성 자리)
+
+
+def _c(v):
+    return v - OFF
+
+
+def _mgrid1():
+    yy, xx = np.mgrid[0:PH1, 0:PW1].astype(np.float32)
+    return xx / T1 + OFF, yy / T1 + OFF
+
+
+def _px1(v):
+    return int(round(_c(v) * T1))
+
+
+def _rect1(x, y, w, h):
+    m = np.zeros((PH1, PW1), bool)
+    m[max(_px1(y), 0):_px1(y + h), max(_px1(x), 0):_px1(x + w)] = True
+    return m
+
+
+def _feather(mask, r):
+    """mask 안 1, 밖으로 r픽셀에 걸쳐 0으로"""
+    if not r:
+        return mask.astype(np.float32)
+    im = Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r / 2))
+    a = np.asarray(im, np.float32) / 255
+    return np.clip((a - 0.5) * 2, 0, 1)
+
+
+def _levels():
+    """옛 단 지도(단 × LV, 1배 픽셀)"""
+    x, y = _mgrid1()
+    L = np.full((PH1, PW1), 4.0, np.float32)
+    L[(y < 39.6)] = 5
+    L[(x >= 47) & (y < 35.6)] = 6
+    L[(x >= 42.5) & (y < 20)] = 6
+    L[y < 9.5] = 6
+    # 드론 29초: 학습관·우정1관 사이 붉은 벽돌 마당과 우정1관 남쪽 마당은 운동장보다 한 단 낮다
+    L[(x >= 46.9) & (x < 50) & (y >= 20) & (y < 35.6)] = 5
+    L[(x >= 46.9) & (x < 52.8) & (y >= 25.3) & (y < 35.6)] = 5
+    e = (x >= 66.6) & (y >= 22)
+    L[e] = np.clip(6 - (y[e] - 22) * 0.125 - np.clip(x[e] - 70, 0, 30) * 0.12, 2, 6)
+    s = y >= 50
+    L[s] = np.clip(4 - (y[s] - 50) * 0.27, 0, 4)
+    L[(x >= 52.5) & (y >= 45) & (y < 51)] = 3
+    d = (x >= 55) & (y >= 51)
+    L[d] = np.clip(3 - (y[d] - 51) * 0.13, 0.3, 3)
+    L[(x < 26.5) & (y >= 52.5)] = 0
+    L[(x >= 25) & (x < 36) & (y >= 63.5)] = 0.3
+    L[(x >= 28) & (x < 35.5) & (y >= 55.5) & (y < 63.5)] = 1
+    Hm = L * LV
+    soft = np.asarray(Image.fromarray(np.clip(Hm * 1.8, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(11)), np.float32) / 1.8
+    hard = np.zeros((PH1, PW1), bool)
+    for r in ((52.8, 14.8, 13.8, 20.8), (52.5, 44.9, 16, 5.6), (12, 52.5, 14.5, 22), (39.5, 39.5, 28, 5.6), (41.5, 19.6, 11.6, 16)):
+        hard |= _rect1(*r)
+    Hm = np.where(hard, Hm, soft)
+
+    def stamp(mask, lvl, r):
+        nonlocal Hm
+        a = _feather(mask, r)
+        Hm = Hm * (1 - a) + lvl * LV * a
+    for name, (bx, by, bw, bh, lvl) in B.items():
+        stamp(_rect1(bx - 0.5, by - 0.5, bw + 1, bh + 1.4), lvl, 0 if name in ('main', 'research') else 6)
+    stamp(_rect1(38, 44.7, 14.5, 5), 4, 4)
+    fx, fy, fw, fh = FIELD
+    stamp(_rect1(fx - 2, fy - 1, fw + 3.2, fh + 2), 6, 0)
+    for (a, b, w, h, lvl) in PARK:
+        stamp(_rect1(a - 0.3, b - 0.3, w + 0.6, h + 0.6), lvl, 5)
+    for pts, w in ROADS:
+        best = np.full((PH1, PW1), 1e9, np.float32)
+        hz = np.zeros((PH1, PW1), np.float32)
+        for (x0, y0, l0), (x1, y1, l1) in zip(pts, pts[1:]):
+            dx, dy = x1 - x0, y1 - y0
+            n2 = dx * dx + dy * dy
+            t = np.clip(((x - x0) * dx + (y - y0) * dy) / n2, 0, 1)
+            dd = np.hypot(x - (x0 + t * dx), y - (y0 + t * dy))
+            upd = dd < best
+            best[upd] = dd[upd]
+            hz[upd] = (l0 + (l1 - l0) * t)[upd] * LV
+        a = np.clip(1 - (best - w / 2) / 1.6, 0, 1)
+        a = a * a * (3 - 2 * a)
+        Hm = Hm * (1 - a) + hz * a
+    dd = np.hypot(x - RB[0], y - RB[1])
+    a = np.clip(1 - (dd - RB[2] - 1.4) / 1.3, 0, 1)
+    Hm = Hm * (1 - a) + 3 * LV * a
+    for (a, b, w, h, dr, lo, hi) in STAIRS:
+        m = _rect1(a, b, w, h)
+        f = {'n': (b + h - y) / h, 's': (y - b) / h, 'e': (x - a) / w, 'w': (a + w - x) / w}[dr]
+        st = np.floor(np.clip(f, 0, 0.999) * 10) / 9
+        Hm[m] = ((lo + (hi - lo) * st) * LV)[m]
+    for (fx_, fy_, r, lo, hi) in FANS:
+        dd = np.hypot(x - fx_, y - fy_)
+        m = (dd < r) & (x <= fx_) & (y >= fy_)
+        st = np.floor(np.clip(dd / r, 0, 0.999) * 7) / 6
+        Hm[m] = ((hi - (hi - lo) * st) * LV)[m]
+    return Hm
+
+
+def heights():
+    """실제 높이 지도(1배 복셀, 운동장 0). 단 사이는 이어 바꾼다. 7단 = 운동장 북쪽 기숙사 줄(우정2관·아름관 뒤)"""
+    L = _levels() / LV
+    lo = np.clip(np.floor(L).astype(int), 0, 6)
+    fr = np.clip(L - lo, 0, 1)
+    zt = np.array([ZLV[k] for k in range(8)], np.float32)
+    Hm = zt[lo] * (1 - fr) + zt[np.clip(lo + 1, 0, 7)] * fr
+    x, y = _mgrid1()
+    Hm[(y < 15.4) & (x >= 42.5) & (x < 72)] = ZLV[7]
+    for (a, b, w, h, dr, lo, hi) in STAIRS_TOP:
+        m = _rect1(a, b, w, h)
+        f = {'n': (b + h - y) / h, 's': (y - b) / h, 'e': (x - a) / w, 'w': (a + w - x) / w}[dr]
+        st = np.floor(np.clip(f, 0, 0.999) * 12) / 11
+        Hm[m] = (ZLV[lo] + (ZLV[hi] - ZLV[lo]) * st)[m]
+    return Hm
+
+
+# ---- 땅 그림(3배) ----
+GRASS = ((0x7f, 0xae, 0x54), (0x78, 0xa6, 0x4f), (0x6f, 0x9a, 0x49))
+
+
+def hexc(s):
+    s = s.lstrip('#')
+    return tuple(int(s[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def px3(v):
+    return int(round(_c(v) * T3))
+
+
+def ground(seed=5):
+    """3배 땅 그림(RGB, 4032×3360). 게임 칸(16픽셀)마다 풀 바둑무늬"""
+    rnd = random.Random(seed)
+    nr = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:PH3, 0:PW3]
+    chk = ((xx // 16 + yy // 16) % 2 == 0)
+    a = np.where(chk[..., None], np.array(GRASS[0], np.uint8), np.array(GRASS[1], np.uint8)).astype(np.uint8)
+    sp = nr.random((PH3, PW3)) < 2 / 256
+    a[sp] = GRASS[2]
+
+    def pave(x, y, w, h, cols=('#d9cfbd', '#cbbfae', '#d6c6b2', '#c4bdb2'), bw=6, bh=4):
+        y0, y1 = max(px3(y), 0), min(px3(y + h), PH3)
+        x0, x1 = max(px3(x), 0), min(px3(x + w), PW3)
+        if y1 <= y0 or x1 <= x0:
+            return
+        sy, sx = yy[y0:y1, x0:x1], xx[y0:y1, x0:x1]
+        bx, by = sx // bw, sy // bh
+        pal = np.array([hexc(c) for c in cols], np.float32)
+        col = pal[(bx * 7 + by * 13 + bx * by) % len(cols)]
+        joint = (sy % bh == 0) | (sx % bw == 0)
+        col[joint] *= 0.92
+        a[y0:y1, x0:x1] = col.astype(np.uint8)
+    pink = ('#d4a3a0', '#cc9a97', '#d9aca6', '#c9a09c')
+    grey = ('#a9adb2', '#a1a5aa', '#b0b3b7', '#9c9fa5')
+    beige = ('#ddd2b8', '#d4c9ae', '#e2d8bf', '#cdc2a8')
+    asph = ('#74787d', '#6f7378', '#797d82', '#74787d')
+    pave(38, 44.7, 10.5, 5.3, asph, 12, 12)       # 본관 서쪽 동 앞(주차·차 돌리는 마당)
+    pave(47, 43.2, 5.6, 3.4, pink)                # 탑 앞 분홍 광장
+    pave(52.5, 45, 16, 1.2)
+    pave(34, 37.5, 14, 2.2)
+    pave(34, 22, 8.2, 6.5)
+    pave(47.3, 34.5, 6, 5)
+    pave(46.9, 20, 3.1, 14.6, ('#b9796a', '#b07062', '#c08272', '#a96a5c'))   # 학습관·우정1관 사이 붉은 벽돌 마당
+    pave(53, 14.6, 13.3, 20.8, beige)             # 운동장 둘레
+    pave(50, 9.2, 3, 6.6)
+    pave(68.3, 10, 4.2, 11)
+    pave(48, 36, 20, 4, grey)
+    im = Image.fromarray(a)
+    d = ImageDraw.Draw(im)
+    for (fx_, fy_, r, lo, hi) in FANS:            # 부채꼴 계단: 연회색 돌 + 계단 코 줄
+        n = 7 * 3
+        for k in range(n, 0, -1):
+            rr = r * k / n * T3
+            d.pieslice([px3(fx_) - rr, px3(fy_) - rr, px3(fx_) + rr, px3(fy_) + rr], 90, 180, fill='#cfcbc2' if k % 3 else '#a9a59b')
+
+    def road(pts, w, col='#74787d', curb='#c9c6bd'):
+        for width, cc in ((w * T3 + 8, curb), (w * T3, col)):
+            p = [(px3(x), px3(y)) for x, y, _ in pts]
+            d.line(p, fill=cc, width=int(width), joint='curve')
+            for q in p:
+                r = width / 2
+                d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=cc)
+    for pts, w in ROADS:
+        road(pts, w)
+    road([(62.9, 52, 0), (62.9, 59.5, 0)], 2.2)                                   # 진입로 옆 주차 줄
+    for yy_ in range(px3(52), px3(59.5), 33):
+        d.line([px3(62.2), yy_, px3(63.9), yy_], fill='#e9e7df', width=2)
+    for pts, w in ROADS[:1]:                                                      # 진입로 가운데 노란 줄
+        d.line([(px3(x), px3(y)) for x, y, _ in pts], fill='#d8b64a', width=2, joint='curve')
+    cx_, cy_ = px3(RB[0]), px3(RB[1])
+    for r, cc in (((RB[2] + 1.4) * T3 + 4, '#c9c6bd'), ((RB[2] + 1.4) * T3, '#74787d'), (RB[2] * 0.6 * T3 + 4, '#c9c6bd'), (RB[2] * 0.6 * T3, GRASS[1])):
+        d.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=cc)
+    for (x, y, w, h, lvl) in PARK:
+        d.rectangle([px3(x), px3(y), px3(x + w) - 1, px3(y + h) - 1], fill='#7b7f84', outline='#c9c6bd', width=3)
+        for xx_ in range(px3(x) + 33, px3(x + w) - 6, 33):
+            d.line([xx_, px3(y) + 4, xx_, px3(y) + 60], fill='#e9e7df', width=2)
+            if h >= 4:
+                d.line([xx_, px3(y + h) - 62, xx_, px3(y + h) - 6], fill='#e9e7df', width=2)
+    fx, fy, fw, fh = FIELD
+    x0, y0, x1, y1 = px3(fx), px3(fy), px3(fx + fw) - 1, px3(fy + fh) - 1
+    for yy_ in range(y0, y1 + 1):
+        d.line([x0, yy_, x1, yy_], fill='#3f8f45' if ((yy_ - y0) // 64) % 2 == 0 else '#4a9c4f')
+    wl = '#eef3ea'
+    m = 18
+    d.rectangle([x0 + m, y0 + m, x1 - m, y1 - m], outline=wl, width=2)
+    my, mx = (y0 + y1) // 2, (x0 + x1) // 2
+    d.line([x0 + m, my, x1 - m, my], fill=wl, width=2)
+    d.ellipse([mx - 45, my - 45, mx + 45, my + 45], outline=wl, width=2)
+    for yy_, sg in ((y0 + m, 1), (y1 - m, -1)):
+        d.rectangle([mx - 96, min(yy_, yy_ + sg * 78), mx + 96, max(yy_, yy_ + sg * 78)], outline=wl, width=2)
+        d.rectangle([mx - 42, min(yy_, yy_ + sg * 27), mx + 42, max(yy_, yy_ + sg * 27)], outline=wl, width=2)
+    a = np.asarray(im).copy()
+    for (a_, b_, w_, h_, dr, lo, hi) in STAIRS + STAIRS_TOP:   # 계단: 디딤판 10개(높이 지도와 같은 칸), 코는 짙은 줄
+        ys, ye, xs, xe = px3(b_), px3(b_ + h_), px3(a_), px3(a_ + w_)
+        sy, sx = yy[ys:ye, xs:xe], xx[ys:ye, xs:xe]
+        f = ((sy - ys) / (ye - ys)) if dr in 'ns' else ((sx - xs) / (xe - xs))
+        k = f * (12 if hi == 7 else 10)
+        nose = (k - np.floor(k)) < 0.12
+        col = np.where(nose[..., None], np.array([0x9d, 0x99, 0x8f], np.uint8), np.array([0xd2, 0xcd, 0xc2], np.uint8))
+        a[ys:ye, xs:xe] = col
+    im = Image.fromarray(a)
+    d = ImageDraw.Draw(im)
+    pal = ('#e3a3ad', '#dc9aa5', '#e8adb5', '#d6939e')
+    a = np.asarray(im).copy()
+    ys, ye, xs, xe = px3(56), px3(63), px3(28.3), px3(35)
+    sy, sx = yy[ys:ye, xs:xe], xx[ys:ye, xs:xe]
+    pp = np.array([hexc(c) for c in pal], np.float32)
+    col = pp[((sx // 6) * 7 + (sy // 4) * 13 + (sx // 6) * (sy // 4)) % 4]
+    col[(sy % 4 == 0) | (sx % 6 == 0)] *= 0.92
+    a[ys:ye, xs:xe] = col.astype(np.uint8)          # 분홍 마당(연구센터 옆)
+    im = Image.fromarray(a)
+    d = ImageDraw.Draw(im)
+    d.rectangle([px3(30), px3(57.5), px3(34.5), px3(59.6)], fill='#34466a', outline='#c9c6bd', width=3)
+    (ax, ay), (bx_, by_) = SHED
+    d.line([px3(ax), px3(ay), px3(bx_), px3(by_)], fill='#3b2a1e', width=90)
+    d.line([px3(ax), px3(ay), px3(bx_), px3(by_)], fill='#3f444c', width=80)
+    d.line([px3(ax), px3(ay), px3(bx_), px3(by_)], fill='#565c66', width=6)
+    q0, q1, q2, q3 = POND                          # 생태연못: 돌 테두리 + 물 + 수풀
+    d.ellipse([px3(q0), px3(q1), px3(q2), px3(q3)], fill='#8d8f8a', outline='#5d5f5a', width=3)
+    d.ellipse([px3(q0 + 0.3), px3(q1 + 0.2), px3(q2 - 0.3), px3(q3 - 0.2)], fill='#4f8fa8')
+    d.ellipse([px3(26.3), px3(50.8), px3(27.6), px3(51.6)], fill='#6fb0c4')
+    for (qx, qy) in ((25.8, 51.9), (26.6, 52.3), (28.2, 51.0), (27.7, 50.5), (26.0, 50.7)):
+        d.ellipse([px3(qx) - 12, px3(qy) - 9, px3(qx) + 12, px3(qy) + 9], fill='#4f8a3c')
+    for (a0, b0, a1, b1) in ((37, 53, 44, 57), (44, 57, 50, 60), (38, 58, 46, 61.5)):      # 정원 오솔길
+        d.line([px3(a0), px3(b0), px3(a1), px3(b1)], fill='#d8cdb6', width=24, joint='curve')
+    for (ax_, ay_, aw, ah, n_, pal_) in ((36.5, 50, 8, 11, 30, ['#b48ad6', '#f6e27a', '#f2a6c0', '#f4f0ea']), (52.5, 46.3, 5, 2.2, 10, ['#e0569f', '#f2a6c0']),
+                                        (66.2, 15, 1.6, 20, 22, ['#e0569f', '#d83a4a', '#f4f0ea']), (55, 44.3, 9, 0.9, 14, ['#e0569f', '#f4f0ea'])):
+        for _ in range(n_ * 4):                    # 화단: 영산홍·꽃 덤불(지름 약 1 m)
+            xx_, yy_ = rnd.uniform(ax_, ax_ + aw), rnd.uniform(ay_, ay_ + ah)
+            col = rnd.choice(pal_)
+            r = rnd.choice([5, 6, 7, 8])
+            cx, cy = px3(xx_), px3(yy_)
+            d.ellipse([cx - r, cy - r * 0.8, cx + r, cy + r * 0.8], fill='#4f7a3a')
+            d.ellipse([cx - r + 1, cy - r * 0.8, cx + r - 1, cy + r * 0.8 - 2], fill=col)
+            d.point((cx - 2, cy - 2), fill='#ffffff')
+    return im
+
+
+def trees(seed=5):
+    """나무 자리: (X, Y, 종류). 종류 tree·cherry·pine"""
+    rnd = random.Random(seed)
+    occ = np.zeros((PH1, PW1), bool)
+    for (x, y, w, h, _lvl) in B.values():
+        occ |= _rect1(x - 1, y - 1.5, w + 2, h + 3)
+    for (a, b, w, h, _) in PARK:
+        occ |= _rect1(a - .5, b - .5, w + 1, h + 1)
+    for r in ((52.5, 14, 14.5, 22), (37.5, 44, 31, 6.5), (46.5, 19.5, 4, 20), (34, 21.5, 9, 18), (47, 34, 22, 6.5), (28, 55.5, 7.5, 8),
+              (49.5, 9, 4, 7), (68, 9.5, 5, 12), (61.5, 51.5, 3, 8.5), (49.5, 56, 4, 4), (25, 50, 4, 3)):
+        occ |= _rect1(*r)
+    (ax, ay), (bx_, by_) = SHED
+
+    def near_road(x, y):
+        segs = [(pts, w) for pts, w in ROADS] + [([(ax, ay, 0), (bx_, by_, 0)], 2.2)]
+        for pts, w in segs:
+            for (x0, y0, _), (x1, y1, _) in zip(pts, pts[1:]):
+                dx, dy = x1 - x0, y1 - y0
+                t = max(0, min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)))
+                if math.hypot(x - x0 - t * dx, y - y0 - t * dy) < w / 2 + 1.0:
+                    return True
+        return RB[2] * 0.5 < math.hypot(x - RB[0], y - RB[1]) < RB[2] + 2.2
+    out = []
+    for yy in np.arange(4.3, 73.5, 1.3):
+        for xx in np.arange(4.3, 87.7, 1.3):
+            if occ[min(_px1(yy), PH1 - 1), min(_px1(xx), PW1 - 1)] or near_road(xx, yy):
+                continue
+            p = 0.0
+            if xx < 32 and yy < 52:
+                p = 0.75
+            if xx < 12:
+                p = 0.75
+            if yy < 9.5 and xx < 72:
+                p = 0.8
+            if xx < 42 and yy < 21:
+                p = 0.75
+            if xx > 69 and yy > 23:
+                p = 0.6
+            if xx > 85.6:
+                p = 0.8
+            if 66.4 < xx < 69 and 23 < yy < 43:
+                p = 0.35
+            if 64.5 < xx < 69 and yy > 50:
+                p = 0.5
+            if 36 < xx < 56 and 50 < yy < 64.5:
+                p = 0.16
+            if rnd.random() < p:
+                out.append((xx + rnd.uniform(-.3, .3), yy + rnd.uniform(-.3, .3), 'tree'))
+    def road_x(y_):                                 # 진입로 가운데 X(교문 → 회전 교차로 점들 사이를 잇는다)
+        pts = ROADS[0][0]
+        for (x0, y0, _), (x1, y1, _) in zip(pts, pts[1:]):
+            if min(y0, y1) <= y_ <= max(y0, y1):
+                return x0 + (x1 - x0) * (y_ - y0) / (y1 - y0)
+        return pts[-1][0]
+    for i in range(9):                              # 진입로 벚나무 줄(서쪽은 길 가장자리 밖 한 칸)
+        y_ = 52 + i * 2.6
+        out.append((road_x(y_) - ROADS[0][1] / 2 - 0.9, y_, 'cherry'))
+        out.append((64.9, y_ + 1, 'cherry'))
+    for x_, y_ in ((45, 51.5), (47.5, 50.8), (52, 51.5), (54, 53.5), (53, 56), (55, 59), (41, 55), (46, 58.5), (48, 62), (59.5, 49.3),
+                   (60, 44.2), (66, 44), (57, 46.5), (68, 30), (50.5, 37.5), (55.5, 37.2)):
+        out.append((x_, y_, 'pine'))
+    return out
+
+
+# 건물 자리: 이름 → (모델 x=0의 X, 모델 y=0의 Y 또는 ('front', 앞 끝 Y)). 위성 겹침(campus_match)으로 맞춘 자리
+PLACE = {
+    'main': (39.5, 44.7 - 7.25), 'dorm2': (53, 14.2 - 4), 'research': (13, 72 - 18),
+    'study': (42.2 - 4 / 16, ('front', 20 + 14.5 + 4 / 16)), 'dining': (35 - 8 / 16, ('front', 28.5 + 9 + 4 / 16)),
+    'council': (37 - 4 / 16, ('front', 24.7 + 2.8 + 4 / 16)), 'dorm1': (49.9 - 38 / 16, ('front', 15.8 + 9.2 + 4 / 16)),
+    'areum': (43 - 4 / 16, ('front', 12.5 + 6.75 + 4 / 16)), 'changjo': (72.5 - 4 / 16, ('front', 7.5 + 12.25 + 4 / 16)),
+    'greenclub': (79.8 - 2 / 16, ('front', 8.3 + 14.4 + 2 / 16)), 'library': (32 - 4 / 16, ('front', 41.5 + 8.2 + 4 / 16)),
+    'gate': (55.6, ('front', 73.6)), 'pavilion': (50.25, ('front', 59.3)), 'lion-w': (56.6, ('front', 57)),
+    'lion-e': (60.4, ('front', 57)), 'moongate': (50.5, ('front', 54.6)),
+}
