@@ -1,3 +1,6 @@
+import { exterior } from './exterior.ts'
+import { lobbyDetails } from './lobby.ts'
+import { refine, detailedHeight, wallAt, wallFraction } from './siteGrades.ts'
 // 캠퍼스 3D 자료 읽기(three 없이, 시험 가능). 자료는 scripts/rotate-art/campus3d.py가 public/campus3d/에 만든다.
 // 자료 좌표: 복셀(1복셀 = scene.voxM m), x 동·y 남·z 위, 운동장 높이 z 0.
 // three 좌표: X = x·m(동), Y = z·m(위), Z = y·m(남). 오른손 좌표계 그대로(동 × 위 = 남).
@@ -31,7 +34,7 @@ export const MATS = 8
 /** 진짜 도형(b-<이름>.det.json): 좌표는 모델 안 복셀(높이는 실제), 색 0xRRGGBB, m 재질 번호 */
 export type DetItem =
   | { t: 'box'; p: [number, number, number, number, number, number, number, number]; c: number; m: number }
-  | { t: 'cyl'; p: [number, number, number, number, number, number, number, number, number?, number?]; c: number; m: number }
+  | { t: 'cyl'; column?: boolean; p: [number, number, number, number, number, number, number, number, number?, number?]; c: number; m: number }
   | { t: 'bar'; p: [number, number, number, number, number, number, number]; c: number; m: number }
   | { t: 'ring'; p: [number, number, number, number, number]; c: number; m: number }
   | { t: 'sph'; p: [number, number, number, number, number, number, number, number, number]; c: number; m: number }
@@ -43,7 +46,7 @@ export type DetItem =
   | { t: 'img'; p: [number, number, number, number, number, number]; src: string; sh?: 'rect'; dp?: number; c: number; m: number }
   /** 잎 칸(담쟁이·관목): p = [x, y, z, nx, ny, nz]…(칸 가운데·덩이 바깥 쪽), cs = 칸마다 색 */
   | { t: 'leaf'; p: number[]; cs: number[]; c: number; m: number }
-export type Terrain = { w: number; h: number; step: number; heights: Float32Array }
+export type Terrain = { w: number; h: number; step: number; heights: Float32Array; refined?: boolean }
 
 /** gzip이면 풀고(서버가 이미 풀어 보냈으면 그대로) 돌려준다 */
 export async function gunzipIfNeeded(buf: ArrayBuffer): Promise<ArrayBuffer> {
@@ -138,15 +141,27 @@ export function parseTerrain(buf: ArrayBuffer, step: number): Terrain {
   const w = dv.getUint32(0, true), h = dv.getUint32(4, true)
   const heights = new Float32Array(w * h)
   for (let i = 0; i < w * h; i++) heights[i] = dv.getInt16(8 + i * 2, true) / 4
-  return { w, h, step, heights }
+  const refined = step === 2 && w * step === 1344 && h * step === 1120
+  const t = { w, h, step, heights, refined }
+  if (refined) refine(t)
+  return t
 }
 
 /** 자료 좌표 (x, y)(복셀)의 땅 높이(복셀), 격자 사이는 두 방향 직선 보간, 바깥은 가장자리 값 */
 export function heightAt(t: Terrain, x: number, y: number): number {
+  if (t.refined) {
+    const h = detailedHeight(x, y)
+    if (h !== undefined) return h
+  }
   const gx = Math.min(Math.max(x / t.step, 0), t.w - 1)
   const gy = Math.min(Math.max(y / t.step, 0), t.h - 1)
   const i = Math.min(Math.floor(gx), t.w - 2), j = Math.min(Math.floor(gy), t.h - 2)
-  const fx = gx - i, fy = gy - j
+  let fx = gx - i, fy = gy - j
+  const wall = t.refined && wallAt(x, y)
+  if (wall) {
+    if (wall.east) fy = wallFraction(x-wall.x,y-wall.z,wall.length)
+    else fx = wallFraction(y-wall.z,x-wall.x,wall.length)
+  }
   const a = t.heights[j * t.w + i], b = t.heights[j * t.w + i + 1]
   const c = t.heights[(j + 1) * t.w + i], d = t.heights[(j + 1) * t.w + i + 1]
   return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
@@ -189,4 +204,112 @@ export function droneToThree(d: DroneCam, voxM: number): { position: V3; right: 
     fovY: (2 * Math.atan(d.h / 2 / d.f) * 180) / Math.PI,
     aspect: d.w / d.h,
   }
+}
+
+// 지형을 바꾼 뒤 나무의 밑동도 같은 높이에서 시작해야 보행 차단과 줄기가 일치한다.
+export function placeTrees(scene:Scene,t:Terrain) {
+  if (!t.refined) return
+  // 드론 23·33초와 지상 사진 007, 021, 028, 032. 계단 양옆은 낮은 관목, 교문 길은 가로수.
+  for (const tree of scene.trees) if(tree[0]===744 && tree[1]===536) tree[3]='cherry'
+  for (const [x,z] of [[752,390],[769,402],[740,416],[742,478],[726,501],[786,507],[694,401],[691,452],
+    [725,529],[766,533],[810,503],[846,503],[930,506],[956,505],[763,699],[737,714],[713,717],[686,721],
+    [616,725],[578,722],[556,730],[824,736],[909,738],[944,717],[900,942],[901,975],[903,1008],[902,1041],[900,1070]]) {
+    scene.trees.push([x,z,0,'tree'])
+  }
+  for(const [x,z] of [[696,330],[696,335],[696,365],[696,370],[696,388],[696,411],[730,406],[732,416],
+    [732,426],[732,436],[726,534],[733,534],[740,533],[748,533],[756,533],[764,533],[772,533],[780,533]]) {
+    scene.trees.push([x,z,0,'shrub'])
+  }
+  for(let z=234;z<=482;z+=13) scene.trees.push([998,z,0,'shrub'])
+  // 중정 중앙의 큰 나무는 아치보다 위에서 가지가 퍼진다.
+  scene.trees.push([879,678,0,'court'])
+  for (const tree of scene.trees) tree[2] = heightAt(t,tree[0],tree[1])
+}
+
+// 기존 학습관 모델의 계단 옆 상자 한 개는 새 옹벽으로 대체한다.
+// 기존 자료 그대로 로딩할 때도 골목을 가로막지 않도록 렌더링과 충돌 양쪽에서 제외.
+export function siteDetails(art:string, items:DetItem[], t:Terrain) {
+  if (!t.refined) return items
+  if (art==='main') return items.concat(rearCourt(),lobbyDetails())
+  items=items.concat(exterior(art))
+  // 실제 통행 공간에 서 있는 기둥만 판정한다. 화분, 장식용 원통은 제외.
+  if (art==='study'||art==='research') items=items.map(it=>{
+    if(it.t!=='cyl')return it
+    const [x,y,lo,hi]=it.p
+    const column=art==='study' ? x===94.5 && Math.abs(y-98)===11 : (lo===38 && hi===64)||(lo===42 && hi===60)
+    return column ? {...it,column:true} : it
+  })
+  if (art!=='study') return items
+  const entry: DetItem[]=[]
+  for(const it of items) {
+    if(it.t==='box' && it.p[0]===113.1 && it.p[1]===281 && it.p[4]===42) continue
+    if(it.t==='box' && it.p[1]===98 && it.p[4]===28 && it.p[3]===1.4) continue
+    entry.push(it)
+  }
+  // 학습관 현관 사진 17-45-11. 기존의 같은 높이 두 판을 3단으로 분할.
+  for(let i=0;i<3;i++) {
+    const h=(3-i)*2/3, x=97.7+1.4*i
+    entry.push({t:'box',p:[x,98,15+h/2-.01,1.4,28,h,0,0],c:0x99958c,m:0})
+    entry.push({t:'box',p:[x+.53,98,15+h,.21,28,.035,0,0],c:0xd4d0c4,m:0})
+  }
+  entry.push({t:'box',p:[102.3,98,15.02,2,28,.06,0,0],c:0x373934,m:0})
+  for(let i=0;i<70;i++) entry.push({t:'bar',p:[101.3,84+i*.4,15.08,103.3,84+i*.4,15.08,.055],c:0x828788,m:0})
+  for(const y of [86,110]) {
+    entry.push({t:'box',p:[91,y,18.85,9,2.4,.32,0,0],c:0x644630,m:0})
+    for(const x of [87.5,94.5]) entry.push({t:'box',p:[x,y,17.85,.65,2.4,1.7,0,0],c:0xafa99e,m:0})
+  }
+  return entry
+}
+
+// 본관 뒤편 사진 007·019·17-44-56. 본관 모델의 로컬 좌표계에서 옹벽 부속과 화단을 추가한다.
+function rearCourt(): DetItem[] {
+  const detail: DetItem[]=[]
+  const bar=(p:Extract<DetItem,{t:'bar'}>['p'],c:number)=>detail.push({t:'bar',p,c,m:0})
+  // 원통 벽체와 같은 중심. 화단의 바깥 지름은 골목의 흰 선 안에 둔다.
+  for (const [bottom,top,r,c] of [[-2.4,.24,19.6,0x655046],[.24,.6,19.85,0xd4d1bf],[.6,.77,18.95,0x576944]]) {
+    detail.push({t:'cyl',p:[175,32.5,bottom,top,r,r,60,1],c,m:0})
+  }
+  // 원통의 좁고 깊은 세로창과 인방
+  for(let row=0;row<4;row++) for(const angle of [-108,-90,-72,-54,-36,-18,0]) {
+    const a=angle*Math.PI/180, x=Math.sin(a), y=-Math.cos(a)
+    const base=[21,37,54,71][row]
+    for(const [r,w,h,c] of [[16.03,2.65,8.5,0x302a26],[16.16,1.9,7.65,0x475b64]]) {
+      detail.push({t:'box',p:[175+x*r,32.5+y*r,base,w,.23,h,angle,0],c,m:4})
+    }
+    for(const z of [base-4.25,base+2,base+4.25]) bar([175+16.27*x-1.4*y,32.5+16.27*y+1.4*x,z,175+16.27*x+1.4*y,32.5+16.27*y-1.4*x,z,.11],0x938775)
+  }
+  // 사진 020. 기존 개구부보다 작은 반경을 덧씌우지 않고 벽돌 인방의 면만 따라간다.
+  for(const x of [262,297.5,333]){
+    for(const y of [153.91,157.09]){
+      const point=(j:number,r:number)=>{
+        const a=j*Math.PI/40
+        return [x+r*Math.cos(a),y,-3+r*Math.sin(a)] as const
+      }
+      for(let j=0;j<40;j++) {
+        bar([...point(j,10.3),...point(j+1,10.3),.48],j%3?0x74574a:0x816053)
+        bar([...point(j,10.83),...point(j+1,10.83),.09],0xb6a796)
+      }
+      for(const side of [-1,1])bar([x+side*10.3,y,-12,x+side*10.3,y,-3,.48],0x73564a)
+    }
+  }
+  for(const side of [-1,1]){
+    const x=298+side*1.4
+    bar([298,142.8,5,x,142.8+side*2,12,.68],0x514338)
+    bar([x,142.8+side*2,12,x+side*5,142.8+side*4,18,.44],0x594839)
+  }
+  for(const [bottom,top,r,c] of [[-.6,1.45,6.5,0x69574d],[1.45,1.7,6.7,0xbcb7aa],[1.7,1.78,6.1,0x524735]]) {
+    detail.push({t:'cyl',p:[298,142.8,bottom-12,top-12,r,r,36,1],c,m:0})
+  }
+  const top=(u:number)=>Math.max(7,15-Math.max(0,u-143)*.25)
+  for(let u=139;u<219;u+=4) {
+    bar([u,1.99,top(u),u+4,1.99,top(u+4),.22],0xc7beab)
+    if(u%8===3) bar([u,1.94,-2.23,u,1.94,top(u),.06],0x766f63)
+  }
+  const ochre=0xbf9030
+  bar([141,2.25,-2.25,141,2.25,4,.24],ochre)
+  bar([141,2.25,4,218,2.25,4,.24],ochre)
+  bar([141,2.24,-2.25,141,2.24,.4,.32],0x973825)
+  for(let u=144;u<218;u+=8) bar([u,2.25,4,u+.24,2.25,4,.3],0x665f53)
+  bar([140,2.05,2,218,2.05,2,.09],0x756f66)
+  return detail
 }

@@ -35,6 +35,21 @@ export class World {
   readonly depth: number
   private readonly ground: (x: number, z: number) => number
   private walls: Wall[] = []
+  private panels: Wall[] = []
+
+  // Moving door leaves stay outside the static spatial index.
+  slidingPanel(x:number,z:number,y0:number,y1:number,width:number,side:number) {
+    const wall:Wall={axis:1,c:z,lo:x,hi:x,y0,y1,s:1,tag:'lobby-door'}
+    this.panels.push(wall)
+    const move=(fraction:number)=>{
+      const center=x+side*width*(.5+fraction)
+      wall.lo=center-width/2
+      wall.hi=center+width/2
+    }
+    move(0)
+    return move
+  }
+
   private floors: Flat[] = []
   private ceils: Flat[] = []
   private cols = 0
@@ -108,6 +123,9 @@ export class World {
   /** 걸리는 벽(없으면 null). from(옮기기 전 자리)이 면 뒤쪽이면 그 면은 막지 않는다(덩이 안에서 빠져나오는 길) */
   blocker(x: number, z: number, feet: number, lift: number, from?: { x: number; z: number }): Readonly<Wall> | null {
     const lo = feet + lift, hi = feet + HEIGHT
+    for(const p of this.panels) {
+      if(p.y1>lo && p.y0<hi && Math.abs(z-p.c)<R+.02 && x>p.lo-R && x<p.hi+R) return p
+    }
     for (const id of this.cell(this.wallGrid, x, z)) {
       const w = this.walls[id]
       if (w.y1 <= lo + EPS || w.y0 >= hi - EPS) continue
@@ -259,9 +277,17 @@ export function addMeshFaces(w: World, buf: ArrayBuffer, at: { x: number; y: num
   }
 }
 
-/** 진짜 도형 가운데 축에 나란한 상자(돌림 0·90·180·270°, 기울임 없음)만 넣는다. 난간 막대·원기둥·둥근 계단은 넣지 않는다 */
+/** 축에 나란한 상자와 출입구 기둥만 넣는다. 난간 막대·장식·둥근 계단은 제외한다. */
 export function addDetBoxes(w: World, items: DetItem[], at: { x: number; y: number; z: number }, m: number, tag = ''): void {
   for (const it of items) {
+    if(it.t==='cyl' && it.column){
+      const [cx,cy,lo,hi,r]=it.p
+      const x=(at.x+cx)*m,z=(at.y+cy)*m
+      // 서로 교차하는 내접 직사각형 두 개로 기둥 모서리 바깥의 빈 공간을 남긴다.
+      for(const [a,b] of [[.866,.5],[.5,.866]]){
+        w.addBox(x-a*r*m,x+a*r*m,(at.z+lo)*m,(at.z+hi)*m,z-b*r*m,z+b*r*m,tag)
+      }
+    }
     if (it.t !== 'box') continue
     const [cx, cy, cz, sx0, sy0, sz, rz, tilt] = it.p
     if (tilt !== 0 || rz % 90 !== 0) continue
