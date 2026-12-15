@@ -1,7 +1,13 @@
+import { openLobby } from './lobby.ts'
+import { buildLobby } from './lobbyMesh.ts'
+import { sitePaving } from './sitePaving.ts'
+import { detailedHeight, wallAt } from './siteGrades.ts'
+import { siteMesh } from './siteMesh.ts'
+import { rearMesh } from './rearMesh.ts'
 // 캠퍼스 3D 장면 만들기(자료 받기·렌더러·하늘·땅·건물·나무·걷기 몸 판정). 캠퍼스 보기(viewer.ts)와
 // 캠퍼스를 배경으로 쓰는 게임(골키퍼)이 함께 쓴다. 자료는 public/campus3d(생성 파일)를 읽기만 한다.
 import * as THREE from 'three'
-import { gunzipIfNeeded, heightAt, parseMesh, parseTerrain } from './data.ts'
+import { placeTrees, siteDetails, gunzipIfNeeded, heightAt, parseMesh, parseTerrain } from './data.ts'
 import type { DetItem, MeshArrays, Scene, Terrain } from './data.ts'
 import { buildingMaterials, detailGeometries, imageMeshes } from './materials.ts'
 import { leafCards, trees } from './foliage.ts'
@@ -18,6 +24,7 @@ export type Campus = {
   W: number
   H: number
   world: World
+  updateDoors: ReturnType<typeof buildLobby>
   coarse: boolean
   /** 장면의 그림·재질·렌더러를 모두 풀고 캔버스를 뗀다 */
   dispose(): void
@@ -41,7 +48,7 @@ function meshGeometry(a: MeshArrays): THREE.BufferGeometry {
   return g
 }
 
-function terrainGeometry(t: Terrain, size: [number, number], m: number): THREE.BufferGeometry {
+export function terrainGeometry(t: Terrain, size: [number, number], m: number): THREE.BufferGeometry {
   const { w, h, step } = t
   const pos = new Float32Array(w * h * 3)
   const uv = new Float32Array(w * h * 2)
@@ -59,6 +66,10 @@ function terrainGeometry(t: Terrain, size: [number, number], m: number): THREE.B
   let o = 0
   for (let j = 0; j < h - 1; j++) {
     for (let i = 0; i < w - 1; i++) {
+      if (t.refined) {
+        const x = (i + .5) * step, z = (j + .5) * step
+        if (detailedHeight(x,z) !== undefined || wallAt(x,z)) continue
+      }
       const a = j * w + i, b = a + 1, c = a + w, d = c + 1
       idx[o++] = a; idx[o++] = c; idx[o++] = b
       idx[o++] = b; idx[o++] = c; idx[o++] = d
@@ -67,7 +78,7 @@ function terrainGeometry(t: Terrain, size: [number, number], m: number): THREE.B
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
-  g.setIndex(new THREE.BufferAttribute(idx, 1))
+  g.setIndex(new THREE.BufferAttribute(idx.subarray(0, o), 1))
   g.computeVertexNormals()
   return g
 }
@@ -104,12 +115,16 @@ export async function buildCampus(
   )
   const terrain = parseTerrain(terrainBuf, sceneData.step)
 
+  const shell=artBuf.get('main')
+  if(terrain.refined && shell) artBuf.set('main',openLobby(shell))
+  placeTrees(sceneData, terrain)
+  for (const [art,items] of detOf) detOf.set(art,siteDetails(art,items,terrain))
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.NeutralToneMapping // 칠한 색(벽돌·유리)을 바래지 않게 두고 밝은 곳만 눌러 준다
-  renderer.toneMappingExposure = 1
+  renderer.toneMappingExposure = .84
   host.appendChild(renderer.domElement)
   renderer.domElement.style.display = 'block'
   renderer.domElement.style.touchAction = 'none'
@@ -121,7 +136,7 @@ export async function buildCampus(
   scene.fog = new THREE.Fog(0xbfcddb, 300, 1500)
 
   scene.add(new THREE.HemisphereLight(0xdde8f2, 0x5c5646, 0.55))
-  const sun = new THREE.DirectionalLight(0xfff0dc, 2.6)
+  const sun = new THREE.DirectionalLight(0xffefdc, 2.05)
   const W = sceneData.size[0] * m, H = sceneData.size[1] * m
   const centre = new THREE.Vector3(W / 2, 0, H / 2)
   sun.position.copy(centre).addScaledVector(SUN_DIR, 296)
@@ -137,11 +152,14 @@ export async function buildCampus(
   scene.add(sun, sun.target)
 
   // 땅: 높이 격자 + 땅 그림, 바깥은 넓은 풀밭
+  if (terrain.refined) sitePaving(groundTex)
   groundTex.colorSpace = THREE.SRGBColorSpace
   groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
   const ground = new THREE.Mesh(terrainGeometry(terrain, sceneData.size, m), groundMaterial(groundTex, [W, H], coarse))
+  ground.name = 'campus-ground'
   ground.receiveShadow = true
   scene.add(ground)
+  if (terrain.refined) scene.add(rearMesh(m), siteMesh(terrain,m))
   let minH = Infinity
   for (const v of terrain.heights) minH = Math.min(minH, v)
   const outside = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), groundMaterial(edgeGrass(), [4000, 4000], coarse))
@@ -187,14 +205,15 @@ export async function buildCampus(
   }
   for (const [x, y, z, k] of sceneData.trees) {
     const X = x * m, Z = y * m, Y = z * m
-    world.addBox(X - 0.2, X + 0.2, Y - 0.5, Y + (k === 'pine' ? 2.6 : 3.4), Z - 0.2, Z + 0.2)
+    world.addBox(X - 0.2, X + 0.2, Y - 0.5, Y + (k === 'shrub' ? 1 : k === 'pine' ? 2.6 : 3.4), Z - 0.2, Z + 0.2)
   }
+  const updateDoors=terrain.refined && shell ? buildLobby(scene,world,m) : ()=>false
   world.finish()
   scene.add(trees(sceneData, m, coarse))
 
 
   return {
-    renderer, scene, sceneData, terrain, m, W, H, world, coarse,
+    renderer, scene, sceneData, terrain, m, W, H, world, coarse, updateDoors,
     dispose() {
       scene.traverse((o) => {
         const mesh = o as THREE.Mesh

@@ -129,15 +129,17 @@ export function trees(scene: Scene, m: number, coarse: boolean): THREE.Object3D 
   type Kind = { shape: 'round' | 'cone'; tex: THREE.Texture; color: number; items: number[] }
   const kinds: Record<string, Kind> = {
     tree: { shape: 'round', tex: broad, color: 0x4f7d3c, items: [] },
+    court: { shape: 'round', tex: broad, color: 0x517838, items: [] },
     cherry: { shape: 'round', tex: broad, color: 0x8a7563, items: [] },
+    shrub: { shape: 'round', tex: broad, color: 0x49642c, items: [] },
     pine: { shape: 'cone', tex: needle, color: 0x355c33, items: [] },
   }
   const mat = new THREE.Matrix4()
   const col = new THREE.Color()
   list.forEach(([x, y, z, kind], i) => {
-    const s = 0.8 + hash(i * 3 + 1) * 0.45
+    const s = (list[i][3] === 'shrub' ? .31 : 1) * (0.8 + hash(i * 3 + 1) * 0.45)
     const k = kinds[kind] ? kind : 'tree'
-    const trunkH = (k === 'pine' ? 2.6 : 3.4) * s
+    const trunkH = k === 'court' ? 6.7 : (k === 'pine' ? 2.6 : 3.4) * s
     mat.compose(new THREE.Vector3(x * m, z * m, y * m), new THREE.Quaternion(), new THREE.Vector3(1, trunkH, 1))
     trunk.setMatrixAt(i, mat)
     kinds[k].items.push(i)
@@ -158,9 +160,11 @@ export function trees(scene: Scene, m: number, coarse: boolean): THREE.Object3D 
       const core = new THREE.InstancedMesh(coreGeometry(def.shape), coreMat, items.length)
       items.forEach((i, n) => {
         const [x, y, z] = list[i]
-        const s = 0.8 + hash(i * 3 + 1) * 0.45
+        const s = (list[i][3] === 'shrub' ? .31 : 1) * (0.8 + hash(i * 3 + 1) * 0.45)
         const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash(i * 3 + 2) * Math.PI * 2)
-        if (k === 'pine') mat.compose(new THREE.Vector3(x * m, z * m + 1.4 * s, y * m), rot, new THREE.Vector3(2.3 * s, 7.8 * s, 2.3 * s))
+        if (k === 'court') mat.compose(new THREE.Vector3(x * m, z * m + 8.5, y * m), rot, new THREE.Vector3(4.1, 3.2, 4.1))
+        else if (k === 'shrub') mat.compose(new THREE.Vector3(x * m, z * m + 3.1 * s, y * m), rot, new THREE.Vector3(3.2 * s, 3.8 * s, 3.2 * s))
+        else if (k === 'pine') mat.compose(new THREE.Vector3(x * m, z * m + 1.4 * s, y * m), rot, new THREE.Vector3(2.3 * s, 7.8 * s, 2.3 * s))
         else if (k === 'cherry') mat.compose(new THREE.Vector3(x * m, z * m + 4.6 * s, y * m), rot, new THREE.Vector3(3.4 * s, 2.5 * s, 3.4 * s))
         else mat.compose(new THREE.Vector3(x * m, z * m + 5.0 * s, y * m), rot, new THREE.Vector3(2.8 * s, 3.0 * s, 2.8 * s))
         leaves.setMatrixAt(n, mat)

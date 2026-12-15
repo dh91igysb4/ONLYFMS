@@ -624,7 +624,12 @@ def main_hall():
     for x0, x1 in zip(xs[0::2], xs[1::2]):
         det.box(x0, x1, PY1 - 3, PY1, DEEP, 0, DK[0], real=True)
     for a0, a1 in [(PX0, PX0 + 3), (PX1 - 3, PX1)] + [(c - 1, c + 2) for c in cells[1:3]]:
-        det.box(a0, a1, ARY - 1, PY1 - 3, DEEP, 0, DK[0], real=True)
+        if a0 in (PX0, PX1 - 3):
+            det.box(a0, a1, ARY - 1, PY1 - 3, DEEP, 0, DK[0], real=True)
+        else:
+            # 사진 020의 안쪽 아치. 측벽 기둥은 남겨 두고 두 칸 사이의 보행 공간을 연다.
+            for lo, hi in ((ARY - 1, 110), (126, PY1 - 3)):
+                det.box(a0, a1, lo, hi, DEEP, 0, DK[0], real=True)
     det.box(PX0 + 3, PX1 - 3, ARY - 1, ARY, DEEP, 0, 'N', real=True)
     for x in range(PX0 + 3, PX1 - 3):                     # 드론 43초: 건물 쪽 초록 덮개 띠가 세 칸 모두에 걸친다
         for y in range(PY0 + 3, PY0 + 13):
@@ -675,6 +680,13 @@ def main_hall():
     # 본관 긴 동만 동쪽 끝이 약 31복셀 길다(서쪽 끝은 배치에서 11복셀 서쪽으로 옮긴다). 긴 동 안의 비슷한 세로 줄 MSQ개를 빼 줄인다.
     # 그러면 알약 천창 동(407~435)이 배치도 동쪽 끝 별동 자리(1320~1342 px)에 온다
     m = _squeeze_x(m, WX0 + 4, WX1 - 4, MSQ)
+    # 사진 020에서 중앙 화단 위로 하늘이 보인다. 폭 보정 후 중앙 칸 남쪽의 흙판과
+    # 옛 모형 나무를 걷어내고, 아래 마당의 나무와 원형 화단은 런타임에 배치한다.
+    m.carve(280, 314, 130, 154, 0, 38)
+    for x in (277, 314):
+        for y in range(134, 150):
+            arch = math.sqrt(8**2 - (y + .5 - 142)**2)
+            m.carve(x, x + 3, y, y + 1, 0, round(arch / .7))
     # 현관 마당·계단(땅 campus_terrain FAN_STEPS·RECT_STEPS와 같은 자리·높이, 2026-12-15 사용자 "이게 건물 입구냐"): 땅 높이 격자는 2복셀
     # 간격이라 단이 비탈로 뭉개져서, 같은 높이의 돌 판을 진짜 도형으로 덧놓는다(걷기는 땅 높이가 맡는다). 높이는 실제 복셀(바닥 −26 기준).
     # 평면은 위성(서쪽 둥근 끝 가운데 (716, 648) 반지름 25, 동쪽은 Y 673에서 곧게 탑 밑 X 731까지), 단은 사진 q3·13(4단, 깊이 합 7).
@@ -1203,6 +1215,15 @@ def research():
                 m.carve(x, x + 1, y, y + 1, 0, ZP)
             elif deck[x, y] and x >= 143:
                 m.paint(x, x + 1, y, y + 1, 0, ZP, 'b')
+    # 사진 03: 안마당 계단 위에서 흰 연결동 아래로 통과한다. 기존 평면의 사선 양 끝
+    # (112,51)~(131,73)을 필로티까지 연장. 통로 안쪽 폭과 기둥 위치는 사진 기준 근사.
+    along = ((xs - 112) * 19 + (ys - 51) * 22) / (19**2 + 22**2)
+    passage = head & (xs < 146) & (along >= 0) & (along <= 1)
+    m.solid[passage, ZPG + 1:ZP] = False
+    m.col[passage, ZPG] = m.C['w']
+    m.col[passage, ZP] = m.C['H']
+    for cx, cy in ((112, 51), (131, 73), (130, 37), (144, 58)):
+        det.cyl(cx, cy, ZPG - 3, ZP, 1.55, 'r', seg=20, mat=0)
     for cx in (152, 167, 182):
         for cy in (8, 26, 44, 62, 80):
             if pil[cx - 3, cy] and deck[min(cx + 4, RX - 1), cy] and deck[cx, max(cy - 4, 0)] and deck[cx, cy + 4]:

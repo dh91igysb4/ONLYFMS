@@ -205,6 +205,7 @@ export async function createViewer(
         dz = (-fwd * cy + side * sy) * sp
       }
       const before = `${body.x},${body.z},${body.feet}`
+      if (campus.updateDoors(body, dt)) dirty = true
       world.step(body, dx, dz, jumpQueued, dt)
       jumpQueued = false
       // 땅에서 계단·턱을 오르내릴 때만 눈이 부드럽게 따라가고, 뛰거나 떨어질 때는 그대로 붙는다

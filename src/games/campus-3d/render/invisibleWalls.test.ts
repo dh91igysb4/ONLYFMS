@@ -1,3 +1,4 @@
+import { openLobby } from './lobby.ts'
 // 투명벽 검사: 캠퍼스 전체를 3 m 격자로 훑어 자리마다 8방향으로 걸어 보고, 멈춘 곳 앞(몸 폭·키 안, 0.65 m 안)에
 // 화면에 그려지는 것(건물 면·진짜 도형·나무 줄기·땅)이 하나도 없으면 투명벽으로 센다. 화면 재질은 모두 앞면만 그리므로(FrontSide) 광선도 앞면만 맞힌다.
 import { describe, expect, it } from 'vitest'
@@ -6,7 +7,10 @@ import { resolve } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import * as THREE from 'three'
 import { HEIGHT, R, World, addDetBoxes, addMeshFaces } from './collide.ts'
-import { heightAt, parseMesh, parseTerrain, type DetItem, type Scene } from './data.ts'
+import { terrainGeometry } from './campusScene.ts'
+import { rearMesh } from './rearMesh.ts'
+import { siteMesh } from './siteMesh.ts'
+import { placeTrees,siteDetails,heightAt, parseMesh, parseTerrain, type DetItem, type Scene } from './data.ts'
 import { detailGeometries } from './materials.ts'
 
 const DIR = resolve(__dirname, '../../../../public/campus3d')
@@ -20,6 +24,7 @@ describe.skipIf(!existsSync(resolve(DIR, 'scene.json')))('캠퍼스 걷기 투�
     const scene = JSON.parse(readFileSync(resolve(DIR, 'scene.json'), 'utf8')) as Scene
     const m = scene.voxM
     const terrain = parseTerrain(bin('terrain.bin.gz'), scene.step)
+    placeTrees(scene, terrain)
     const W = scene.size[0] * m, H = scene.size[1] * m
     const w = new World(W, H, (x, z) => heightAt(terrain, x / m, z / m) * m)
     const mat = new THREE.MeshBasicMaterial({ side: THREE.FrontSide })
@@ -32,32 +37,47 @@ describe.skipIf(!existsSync(resolve(DIR, 'scene.json')))('캠퍼스 걷기 투�
     }
     // viewer.ts와 같은 판정 자료
     for (const b of scene.buildings) {
-      const buf = bin(`b-${b.art}.bin.gz`)
+      const raw = bin(`b-${b.art}.bin.gz`)
+      const buf = b.art==='main' ? openLobby(raw) : raw
       addMeshFaces(w, buf, b, m)
       const a = parseMesh(buf, b, m)
       vis.push(meshOf(a.positions, a.index))
       if (b.det) {
-        const det = JSON.parse(readFileSync(resolve(DIR, `b-${b.art}.det.json`), 'utf8')) as DetItem[]
+        const det = siteDetails(b.art, JSON.parse(readFileSync(resolve(DIR, `b-${b.art}.det.json`), 'utf8')) as DetItem[], terrain)
         addDetBoxes(w, det, b, m)
         for (const [, dg] of detailGeometries(det, b, m)) vis.push(new THREE.Mesh(dg, mat))
       }
     }
     for (const [x, y, z, k] of scene.trees) {
       const X = x * m, Z = y * m, Y = z * m
-      w.addBox(X - 0.2, X + 0.2, Y - 0.5, Y + (k === 'pine' ? 2.6 : 3.4), Z - 0.2, Z + 0.2)
+      w.addBox(X - 0.2, X + 0.2, Y - 0.5, Y + (k === 'shrub' ? 1 : k === 'pine' ? 2.6 : 3.4), Z - 0.2, Z + 0.2)
       // foliage.ts 줄기(아래 반지름 0.26, 크기 0.8배 나무도 2.08 m 넘게 선다)
       vis.push(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.26, 2, 9).translate(X, Y + 1, Z), mat))
     }
     w.finish()
-    // 땅: viewer.ts terrainGeometry와 같은 삼각형
-    const t = terrain
-    const pos: number[] = [], idx: number[] = []
-    for (let j = 0; j < t.h; j++) for (let i = 0; i < t.w; i++) pos.push(i * t.step * m, t.heights[j * t.w + i] * m, j * t.step * m)
-    for (let j = 0; j < t.h - 1; j++) for (let i = 0; i < t.w - 1; i++) {
-      const a = j * t.w + i, b = a + 1, c = a + t.w, d = c + 1
-      idx.push(a, c, b, b, c, d)
+    // 실제 화면과 동일한 구멍, 디딤판, 옹벽을 광선으로 검사한다.
+    // 지형 전체의 삼각형을 매번 순회하지 않도록 원래 인덱스를 32×32칸씩 묶는다.
+    const ground = terrainGeometry(terrain, scene.size, m)
+    const index = ground.getIndex()!.array
+    const blocks = new Map<number, number[]>()
+    for (let i=0;i<index.length;i+=3) {
+      const k=index[i]
+      const id=Math.floor(k/terrain.w/32)*terrain.w+Math.floor((k%terrain.w)/32)
+      if (!blocks.has(id)) blocks.set(id,[])
+      blocks.get(id)!.push(k,index[i+1],index[i+2])
     }
-    vis.push(meshOf(pos, idx))
+    const points=ground.getAttribute('position')
+    for (const indices of blocks.values()) {
+      const geometry=new THREE.BufferGeometry()
+      geometry.setAttribute('position',points)
+      geometry.setIndex(indices)
+      const box=new THREE.Box3(), v=new THREE.Vector3()
+      for (const i of indices) box.expandByPoint(v.fromBufferAttribute(points,i))
+      geometry.boundingSphere=box.getBoundingSphere(new THREE.Sphere())
+      geometry.boundingBox=box
+      vis.push(new THREE.Mesh(geometry,mat))
+    }
+    if (terrain.refined) vis.push(rearMesh(m),siteMesh(terrain,m))
     for (const o of vis) o.updateMatrixWorld()
 
     const rc = new THREE.Raycaster()
