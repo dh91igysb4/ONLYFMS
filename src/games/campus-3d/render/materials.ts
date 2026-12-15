@@ -3,6 +3,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { DetItem } from './data.ts'
+import { grainTexture } from './look.ts'
 
 const BRICK_W = 0.215 // 벽돌 + 줄눈 가로(m)
 const BRICK_H = 0.067 // 한 켜(m)
@@ -62,30 +63,24 @@ function solarTex(): THREE.DataTexture {
   })
 }
 
-/** 하늘빛 둥근 배경에서 반사용 환경 그림을 만든다(유리·금속이 하늘과 땅을 비춘다) */
-export function skyEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
-  const s = new THREE.Scene()
-  const g = new THREE.SphereGeometry(100, 32, 16)
-  const pos = g.getAttribute('position')
-  const col = new Float32Array(pos.count * 3)
-  const top = new THREE.Color(0x7fa6cf), hor = new THREE.Color(0xdfe8ef), gnd = new THREE.Color(0x5a5a4c)
-  const c = new THREE.Color()
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i) / 100
-    if (y >= 0) c.copy(hor).lerp(top, Math.pow(y, 0.6))
-    else c.copy(hor).lerp(gnd, Math.min(1, -y * 4))
-    col.set([c.r, c.g, c.b], i * 3)
+/** 무광 면에 고운 얼룩을 곱한다(그림 한 장 = tile m, 밝기 ±amp/2). 칠·콘크리트가 한 색 판으로 보이지 않게 */
+function grained(mat: THREE.MeshStandardMaterial, grain: THREE.Texture, tile: number, amp: number): THREE.MeshStandardMaterial {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGrain = { value: grain }
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vGrainUv;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvGrainUv = uv;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uGrain;\nvarying vec2 vGrainUv;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float gr = texture2D( uGrain, vGrainUv / ${tile.toFixed(2)} ).r * 0.65 + texture2D( uGrain, vGrainUv / ${(tile * 0.23).toFixed(3)} + 0.5 ).r * 0.35;
+        diffuseColor.rgb *= 1.0 + ( gr - 0.5 ) * ${(amp * 2).toFixed(3)};`,
+      )
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })))
-  const sun = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.6, 5) }))
-  sun.position.set(-45, 80, 55)
-  s.add(sun)
-  const pm = new THREE.PMREMGenerator(renderer)
-  const rt = pm.fromScene(s, 0.02)
-  pm.dispose()
-  g.dispose()
-  return rt.texture
+  mat.customProgramCacheKey = () => `campus-grain-${tile}-${amp}`
+  return mat
 }
 
 /** 재질 번호(data.ts MATS)마다 three 재질. 0은 예전과 같은 무광 색 */
@@ -111,11 +106,12 @@ export function buildingMaterials(): THREE.Material[] {
   rib.repeat.set(1 / RIB, 1)
   const corr = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.45, bumpMap: rib, bumpScale: 1.4 })
   const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 })
-  const membrane = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0 })
-  const leaf = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const grain = grainTexture()
+  const membrane = grained(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0 }), grain, 3, 0.14)
+  const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 })
   const solar = new THREE.MeshStandardMaterial({ map: solarTex(), roughness: 0.12, metalness: 0.6 })
   solar.map!.colorSpace = THREE.SRGBColorSpace
-  const plain = new THREE.MeshLambertMaterial({ vertexColors: true })
+  const plain = grained(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 }), grain, 2.5, 0.12)
   return [plain, brick, glass, corr, metal, membrane, leaf, solar]
 }
 
@@ -130,7 +126,7 @@ export function detailGeometries(items: DetItem[], at: { x: number; y: number; z
   const W = (x: number, y: number, z: number) => new THREE.Vector3((at.x + x) * m, (at.z + z) * m, (at.y + y) * m)
   const col = new THREE.Color()
   for (const it of items) {
-    if (it.t === 'img') continue // 그림 판은 imageMeshes가 따로 그린다
+    if (it.t === 'img' || it.t === 'leaf') continue // 그림 판은 imageMeshes, 잎 칸은 foliage.ts leafCards가 따로 그린다
     let g: THREE.BufferGeometry
     if (it.t === 'box') {
       const [cx, cy, cz, sx, sy, sz, rz, tilt] = it.p

@@ -41,6 +41,8 @@ export type DetItem =
   /** 그림 판(둥근 문장·벽 글자): 앞면 가운데 (cx, cy), 높이 z0~z1, 가로 폭 w, 앞면이 보는 쪽 rz°(동 0 → 남 90), 그림 public/campus3d/<src>.
    *  sh 'rect' = 네모 판(투명한 곳은 버림), dp = 앞면에서 벽 쪽 두께(복셀, 겹겹이 깐다) */
   | { t: 'img'; p: [number, number, number, number, number, number]; src: string; sh?: 'rect'; dp?: number; c: number; m: number }
+  /** 잎 칸(담쟁이·관목): p = [x, y, z, nx, ny, nz]…(칸 가운데·덩이 바깥 쪽), cs = 칸마다 색 */
+  | { t: 'leaf'; p: number[]; cs: number[]; c: number; m: number }
 export type Terrain = { w: number; h: number; step: number; heights: Float32Array }
 
 /** gzip이면 풀고(서버가 이미 풀어 보냈으면 그대로) 돌려준다 */
