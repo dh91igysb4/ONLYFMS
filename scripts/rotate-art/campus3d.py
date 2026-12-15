@@ -172,7 +172,16 @@ def det_json(m, art=''):
             p[4], p[5] = zr(p[4]), zr(p[5])
         elif it['t'] == 'fan':
             p[2], p[3] = zr(p[2]), zr(p[3])
-        out.append({'t': it['t'], 'p': [round(float(v), 3) for v in p], 'c': rgb(it['c']), 'm': it['m'] if MAT is None else MAT.get(it['c'], 0)})
+        elif it['t'] == 'img':                            # 그림 판은 가운데만 옮기고 모양(높이)은 실제 비율 그대로
+            mid = (p[2] + p[3]) / 2
+            sc = (zr(mid + 20) - zr(mid - 20)) / 40.0
+            h = (p[3] - p[2]) * sc
+            p[2], p[3] = zr(mid) - h / 2, zr(mid) + h / 2
+        d = {'t': it['t'], 'p': [round(float(v), 3) for v in p], 'c': rgb(it['c']), 'm': it['m'] if MAT is None else MAT.get(it['c'], 0)}
+        for k in ('src', 'sh', 'dp'):
+            if k in it:
+                d[k] = it[k]
+        out.append(d)
     return out
 
 
