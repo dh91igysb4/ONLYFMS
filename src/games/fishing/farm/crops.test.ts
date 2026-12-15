@@ -119,6 +119,10 @@ describe('buySeeds', () => {
 
 describe('sellItems', () => {
   const stocked = (): FarmState => ({ ...newFarm(), stock: { radish: 6, egg: 2 } })
+  it('일부 개수만 팔면 나머지는 창고에 남는다', () => {
+    const r = ok(sellItems(stocked(), { radish: 2 }, 700, NOW, RICH))
+    expect(r.farm.stock).toEqual({ radish: 4, egg: 2 })
+  })
   it('본 금액과 같으면 창고에서 빼고 margin을 오늘 날짜로 더한다', () => {
     const r = ok(sellItems(stocked(), { radish: 6 }, 2100, NOW, RICH))
     expect(r.pay).toBe(2100)

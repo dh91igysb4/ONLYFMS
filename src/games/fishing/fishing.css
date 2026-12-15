@@ -543,6 +543,8 @@
 .fish-farm-crops { display: flex; flex-wrap: wrap; gap: 6px; }
 .fish-farm-on { box-shadow: inset 0 0 0 2px var(--accent-strong); }
 .fish-farm-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fish-sell-qty { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.fish-sell-qty .input { width: 4.5em; }
 .fish-farm-row > .btn { flex-shrink: 0; white-space: nowrap; }
 /* 내 섬 C: 가구 놓기 창 */
 .fish-furn-list { display: flex; flex-wrap: wrap; gap: 6px; }
