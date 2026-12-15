@@ -6,4 +6,5 @@
 
 insert into game_modes (game_id, daily, contest, free, score_max) values ('goalkeeper', false, false, true, 1000);
 insert into hidden_games (game_id) values ('goalkeeper');
+update public.game_modes set gold_per_point = 0.5236, gold_play_cap = 1200, gold_daily_cap = 2050 where game_id = 'goalkeeper';
 update public.game_modes set gold_per_point = 0.5236, gold_play_cap = 1200, min_play_sec = 3 where game_id = 'goalkeeper';
