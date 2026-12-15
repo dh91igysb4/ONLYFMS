@@ -1905,68 +1905,81 @@ def moongate():
     return m
 
 
-# 구령대 + 구름다리(2026-12-15 사용자 "운동장이랑 본관 사이에 구령대랑 구름다리"): 자리·바닥은 네이버 위성(X 57.4~60.6, Y 35~40)과 드론 43초,
-# 모양은 사용자 사진(운동장 동쪽에서 본 구령대): 흰 무대 상자, 운동장 쪽(북)이 트였고 천장과 옆벽이 둥글게 이어진다. 무대 바닥은 운동장 + 약 0.9 m,
-# 앞 양 끝에 초록 계단, 뒷벽 가운데 위쪽에 반원 창, 평지붕(드론: 연한 청록). 남쪽은 본관 뒤 길까지 흰 벽이 내려가고 한 단 낮은 흰 단이 붙는다.
-# 무대 뒤 방에서 본관 뒤 길 위를 건너 본관 북쪽 벽(ㄷ자 틈 X 58.4~59.0)으로 가는 유리 다리(바닥 = 무대 높이, 2026-12-15 사용자 "연결 이상함" → 무대 뒤로 바로 잇게).
-# 바닥 = 본관 뒤 길(−16). 무대 높이·천장 높이는 사진 비율로 잰 값, 다리 높이와 다리 지붕 모양은 추정(위성 청록 띠뿐)
+# 구령대 + 구름다리(2026-12-15 사용자 "운동장이랑 본관 사이에 구령대랑 구름다리"). 2026-12-15 사용자 "사진에서 점 찍어서 해": 아래 값은 모두 점을 찍어 잰 것.
+# - 바닥 자리: 네이버 위성(흰 틀 X 57.65~60.35·Y 35.2~36.45, 그 남쪽 좁은 흰 단 X 58~60·Y 36.45~37.1, 청록 띠 X 58.4~59.0·Y 37.1~40).
+# - 앞 모양: 사용자 사진(운동장 북쪽에서 거의 정면, 원본 4032 px의 x 1474~1901): 폭 427 px = 9.45 m(위성)로 잡으면
+#   지붕 위 4.58 m, 무대 0.71 m, 트인 곳 위 끝 가운데 3.74 m·양 끝 3.05 m(넓은 활 모양), 뒷벽 반원 창은 동쪽에서 폭의 0.31~0.52, 높이 약 1.7~2.8 m.
+# - 남쪽: 사용자 사진(본관 뒤 길에서 동쪽): 구령대 남쪽은 운동장 높이의 단(스테인리스 난간)이고, 그 옆에 청록 반투명 지붕의 다리가 운동장 높이로 붙는다.
+#   다리는 그 단에서 본관 뒤 길 위를 건너 본관 북쪽 벽으로 간다(다리 높이 = 운동장, 지붕 경사는 사진 한 장뿐이라 대략).
+# 바닥 = 본관 뒤 길(−16). 그리는 높이 = 실제 / 0.7
 def podium():
-    m = Model(52, 80, 64, PAL)
-    FL, UP, CEIL, TOPZ = 23, 29, 55, 58                    # 그리는 단위(실제 ≈ 0.7배): 운동장 16, 무대 20, 천장 ≈ 무대 + 4 m, 지붕 위
-    X0, X1, Y0, Y1, WT = 4, 48, 3, 22, 3
+    m = Model(52, 80, 60, PAL)
+    M = 1 / 0.21875 / 0.7                                # m → 그리는 단위
+    FL = 23                                              # 운동장(실제 16)
+    UP = round(FL + 0.71 * M)                            # 무대
+    SPR, CRN, TOPZ = FL + 3.05 * M, FL + 3.74 * M, round(FL + 4.58 * M)
+    X0, X1, Y0, Y1, WT = 4, 48, 3, 22, 2
+    hw = (X1 - X0) / 2 - WT
+    cx = (X0 + X1) / 2
     for x in range(X0, X1):
+        dx = abs(x + 0.5 - cx)
+        side = dx >= hw
+        top_open = SPR + (CRN - SPR) * math.sqrt(max(0.0, 1 - (dx / hw) ** 2)) if not side else 0
         for y in range(Y0, Y1):
-            if min(x - X0, X1 - 1 - x) + (y - Y0) < 3:     # 북쪽 두 모서리 깎음(위성)
-                continue
             m.box(x, x + 1, y, y + 1, 0, UP, 'H')
-            if x < X0 + WT or x >= X1 - WT or y >= Y1 - WT:
-                m.box(x, x + 1, y, y + 1, UP, CEIL, 'H')
-            m.box(x, x + 1, y, y + 1, CEIL, TOPZ, 'H')
-    R = 9                                                 # 천장과 옆벽을 잇는 둥근 면
-    for x in range(X0 + WT, X1 - WT):
-        for z in range(CEIL - R, CEIL):
-            for cx in (X0 + WT + R, X1 - WT - R):
-                if (x < X0 + WT + R and cx == X0 + WT + R) or (x >= X1 - WT - R and cx == X1 - WT - R):
-                    if math.hypot(x + 0.5 - cx, z + 0.5 - (CEIL - R)) > R:
-                        m.box(x, x + 1, Y0, Y1 - WT, z, z + 1, 'H')
+            if side or y >= Y1 - WT:
+                m.box(x, x + 1, y, y + 1, UP, TOPZ, 'H')
+            else:
+                m.box(x, x + 1, y, y + 1, int(round(top_open)), TOPZ, 'H')
+    for x in range(X0, X1):                               # 안쪽 면(뒷벽·천장·옆벽 안쪽)은 그늘이라 한 단 어두운 흰색(사진)
+        dx = abs(x + 0.5 - cx)
+        if dx < hw:
+            zo = int(round(SPR + (CRN - SPR) * math.sqrt(max(0.0, 1 - (dx / hw) ** 2))))
+            m.paint(x, x + 1, Y1 - WT, Y1 - WT + 1, UP, zo, 'w')
+            m.paint(x, x + 1, Y0 + 1, Y1 - WT, zo, zo + 1, 'w')
+        elif dx < hw + 1:
+            m.paint(x, x + 1, Y0 + 1, Y1 - WT, UP, TOPZ - 2, 'w')
     m.paint(X0 + WT, X1 - WT, Y0, Y1 - WT, UP - 1, UP, '3')   # 초록 무대 바닥
     m.paint(X0, X1, Y0, Y1, TOPZ - 1, TOPZ, '2')          # 회청록 평지붕(위성·드론)
-    m.paint(X0, X1, Y0, Y0 + 1, CEIL, TOPZ, 'h')
-    WC, WR, WZ = (X0 + X1) / 2, 4.5, 49                   # 뒷벽 위쪽 반원 창(트임, 사진: 창 너머로 하늘·나무가 보여 무대 뒤 방 지붕보다 높다)
+    W = X1 - X0                                           # 뒷벽 반원 창(트임): 동쪽에서 폭의 0.31~0.52(북쪽에서 본 사진의 왼쪽), 아래 끝 1.7 m, 위 끝 2.8 m
+    wx0, wx1 = X1 - 0.52 * W, X1 - 0.31 * W
+    wr = (wx1 - wx0) / 2; wc = (wx0 + wx1) / 2
+    zb, zt = FL + 1.7 * M, FL + 2.8 * M
+    zc = zt - wr
     for x in range(X0, X1):
-        for z in range(UP + 15, CEIL - 1):
-            dx = x + 0.5 - WC
-            if abs(dx) < WR and (z < WZ or math.hypot(dx, z + 0.5 - WZ) < WR):
+        for z in range(int(zb), int(zt) + 1):
+            dx = x + 0.5 - wc
+            if abs(dx) < wr and (z + 0.5 < zc or math.hypot(dx, z + 0.5 - zc) < wr):
                 m.solid[x, Y1 - WT:Y1, z] = False
-    for xs, xe in ((X0, X0 + 8), (X1 - 8, X1)):            # 앞 양 끝 초록 계단(운동장 → 무대)
-        for k, y in enumerate(range(0, Y0 + 3)):
-            m.box(xs, xe, y, y + 1, 0, min(UP, FL + 2 * (k + 1)), 'H')
-            m.paint(xs, xe, y, y + 1, min(UP, FL + 2 * (k + 1)) - 1, min(UP, FL + 2 * (k + 1)), '3')
-    # 무대 뒤 방(위성 흰 띠 Y 36.4~37.0, 드론: 무대 상자 남쪽에 한 단 낮은 흰 덩이): 무대 바닥 높이에서 들어가는 낮은 방
-    RX0, RX1, RY0, RY1, RT = 10, 42, 22, 31, UP + 14
-    m.box(RX0, RX1, RY0, RY1, 0, RT, 'h'); m.paint(RX0, RX1, RY0, RY1, RT - 1, RT, '?')
-    for a in range(RX0 + 2, RX1 - 2, 6):                  # 흰 벽 줄눈(드론: 판을 이어 붙인 벽)
-        m.paint(a, a + 1, RY1 - 1, RY1, 0, RT - 1, 'w')
+    sw = round(0.2 * W)                                   # 앞 양 끝 초록 계단(사진: 폭의 약 0.2씩)
+    for xs, xe in ((X0 + WT, X0 + WT + sw), (X1 - WT - sw, X1 - WT)):
+        for k, y in enumerate(range(0, Y0)):
+            zt_ = FL + (UP - FL) * (k + 1) / (Y0 + 1)
+            m.box(xs, xe, y, y + 1, 0, int(round(zt_)), 'H')
+            m.paint(xs, xe, y, y + 1, int(round(zt_)) - 1, int(round(zt_)), '3')
+    # 남쪽 단(운동장 높이, 위성 흰 띠) + 스테인리스 난간(사진)
+    LX0, LX1, LY0, LY1 = 10, 42, Y1, 33
+    m.box(LX0, LX1, LY0, LY1, 0, FL, 'h'); m.paint(LX0, LX1, LY0, LY1, FL - 1, FL, '?')
+    for a_ in range(LX0 + 2, LX1 - 2, 6):
+        m.paint(a_, a_ + 1, LY1 - 1, LY1, 0, FL - 1, 'w')
     det = m.det = getattr(m, 'det', None) or Det()
-    det.box(RX0 - 0.5, RX1 + 0.5, RY0, RY1 + 0.5, RT, RT + 1.2, 'H')
-    # 구름다리: 본관 북쪽 벽(ㄷ자 틈) → 무대 뒤 방 남쪽 문. 바닥은 무대와 같은 높이라 본관에서 바로 무대 뒤로 들어간다(위성 청록 띠 폭 약 0.6칸).
-    # 옆벽은 짙은 틀 + 반투명 유리, 지붕은 낮은 청록 둥근 지붕(위성 청록 띠의 둥근 그늘). 다리 높이·벽 모양은 추정
-    BX0, BX1, BY0, BY1, WH = 16, 26, RY1, 80, 13
-    for x in range(BX0 + 2, BX1 - 2):                      # 무대 뒤 방 남쪽 벽에 뚫린 문
-        for z in range(UP, UP + 11):
-            m.solid[x, RY1 - 1, z] = False
-    det.box(BX0, BX1, BY0, BY1, UP - 2.5, UP, 'M')
-    det.box(BX0 + 0.6, BX1 - 0.6, BY0, BY1, UP - 3.2, UP - 2.5, 'N')
+    RH = 1.1 * M
+    BX0, BX1 = 16, 26
+    det.rail([(LX0 + 0.3, LY0), (LX0 + 0.3, LY1 - 0.3), (BX0, LY1 - 0.3)], FL, FL + RH, 'l', post=2.5, r=0.12)
+    det.rail([(BX1, LY1 - 0.3), (LX1 - 0.3, LY1 - 0.3), (LX1 - 0.3, LY0)], FL, FL + RH, 'l', post=2.5, r=0.12)
+    # 구름다리: 운동장 높이 바닥, 짙은 틀 + 청록 반투명 벽, 청록 반투명 박공 지붕(사진)
+    BY0, BY1, WH = LY1, 80, 2.4 * M
+    det.box(BX0, BX1, BY0, BY1, FL - 3, FL, 'M')
+    det.box(BX0 + 0.6, BX1 - 0.6, BY0, BY1, FL - 3.6, FL - 3, 'N')
     for xx in (BX0, BX1 - 0.35):
-        det.box(xx, xx + 0.35, BY0, BY1, UP, UP + WH, 'J')
-    for yy in list(range(BY0 + 3, BY1, 5)) + [BY1 - 0.4]:
+        det.box(xx, xx + 0.35, BY0, BY1, FL, FL + WH, '4')
+    for yy in list(range(BY0, BY1, 5)) + [BY1 - 0.4]:
         for xx in (BX0 + 0.2, BX1 - 0.2):
-            det.box(xx - 0.3, xx + 0.3, yy - 0.3, yy + 0.3, UP, UP + WH, 'F')
+            det.box(xx - 0.3, xx + 0.3, yy - 0.3, yy + 0.3, FL, FL + WH, 'F')
     for xx in (BX0 + 0.2, BX1 - 0.2):
-        for zz in (UP + 0.3, UP + 4.5, UP + WH - 0.2):
+        for zz in (FL + 0.3, FL + RH, FL + WH - 0.2):
             det.bar((xx, BY0, zz), (xx, BY1, zz), 0.28, 'F')
-    det.box(BX0 - 0.4, BX1 + 0.4, BY0, BY1, UP + WH, UP + WH + 0.8, '6')
-    det.vault((BX0 + BX1) / 2, (BY0 + BY1) / 2, UP + WH + 0.8, UP + WH + 3.5, BY1 - BY0, (BX1 - BX0) / 2 + 0.4, '6', rz=90)
+    det.roof(BX0 - 0.6, BX1 + 0.6, BY0, BY1, FL + WH, FL + WH + 0.7 * M, (BX1 - BX0) / 2 + 0.6, 0, '4')
     return m
 
 
