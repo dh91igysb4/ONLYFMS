@@ -7,9 +7,9 @@ export type Look = { yaw: number; pitch: number }
 
 export const PITCH_MIN = -0.55
 export const PITCH_MAX = 0.6
-/** 다이브 높이 0(낮게)~100(높게)으로 바꾸는 카메라 높이 범위(라디안) */
+/** 다이브 높이 0(낮게)~100(높게)으로 바꾸는 시선 높이 범위(라디안): 약 7° 아래 이하 = 가장 낮게, 위 15° 이상 = 가장 높게(사용자 지정 2026-12-16) */
 export const UP_LO = -0.12
-export const UP_HI = 0.38
+export const UP_HI = (15 * Math.PI) / 180
 
 export function facing(yaw: number): [number, number] {
   return [Math.sin(yaw), Math.cos(yaw)]

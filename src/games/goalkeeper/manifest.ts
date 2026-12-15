@@ -9,11 +9,23 @@ export const manifest: Manifest = {
   modes: { daily: false, contest: false, free: true },
   puzzleSource: 'generate',
   dailyTimeLimitSec: null,
-  options: [],
+  options: [
+    {
+      key: 'dist',
+      label: '슈팅 거리',
+      choices: [
+        { value: 'mix', label: '섞어서' },
+        { value: 'near', label: '가까이(일대일)' },
+        { value: 'mid', label: '박스 앞' },
+        { value: 'far', label: '멀리' },
+      ],
+      default: 'mix',
+    },
+  ],
   freeStats: 'score',
   freeBestOnly: true,
   scoreMax: 1000,
   scoreDecimals: 0,
-  gold: { perPoint: 0.5236, playCap: 1200, minPlaySec: 3 },
+  gold: { perPoint: 0.5236, playCap: 1200, minPlaySec: 3, optionScale: { option: 'dist', pct: 70 } },
   fame: false,
 }

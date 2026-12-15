@@ -1,6 +1,7 @@
 // 기준 키퍼 봇(균형·JWD 수치용, 화면에서는 쓰지 않는다). 반응 시간과 판단 오차를 흉내 낸다.
 // 수치는 실측이 아니라 가정이다: 공개 뒤 운영 기록으로 다시 맞춘다.
 import { TICK_HZ } from './constants.ts'
+import type { Dist } from './sim.ts'
 import { cloneState, crossing, rngOf, step, initState, scoreOf, F_BRACE, F_DIVE } from './sim.ts'
 import type { Input, State } from './sim.ts'
 
@@ -68,16 +69,16 @@ export function botInput(s: State, mem: { react: number; err: number; dove: numb
   return toward(x, z, s.phase === 'windup' ? F_BRACE : 0)
 }
 
-export function botGame(seed: string, sk: Skill = REF): State {
-  const s = initState(seed)
+export function botGame(seed: string, sk: Skill = REF, dist: Dist = 'mix'): State {
+  const s = initState(seed, dist)
   const r = rngOf(seed, 9999)
   const mem = { react: 0, err: 0, dove: -1 }
   while (!s.done) step(s, botInput(s, mem, r, sk))
   return s
 }
 
-export function botAverage(n: number, sk: Skill = REF): number {
+export function botAverage(n: number, sk: Skill = REF, dist: Dist = 'mix'): number {
   let t = 0
-  for (let i = 0; i < n; i++) t += scoreOf(botGame(`bot${i}`, sk))
+  for (let i = 0; i < n; i++) t += scoreOf(botGame(`bot${i}`, sk, dist))
   return t / n
 }

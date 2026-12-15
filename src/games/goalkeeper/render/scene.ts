@@ -7,6 +7,8 @@ import { heightAt } from '../../campus-3d/render/data.ts'
 import { makePost } from '../../campus-3d/render/look.ts'
 import { BALL_R, GOAL_WORLD, KEEPER, TICK_HZ } from '../constants.ts'
 import { hipFov, loadSettings } from '../../aim-range/sens.ts'
+import { HIP_Y, loadPeople } from './people.ts'
+import type { Rig } from './people.ts'
 import { diveHip, keeperBody } from '../sim.ts'
 import type { Person, State } from '../sim.ts'
 import { facing } from '../control.ts'
@@ -26,84 +28,11 @@ const COL = {
   gaugeBack: 0x202020,
 }
 
-type Rig = {
-  root: THREE.Group
-  /** 몸통 아래 축(엉덩이) */
-  hips: THREE.Group
-  head: THREE.Mesh
-  armL: THREE.Group
-  armR: THREE.Group
-  legL: THREE.Group
-  legR: THREE.Group
-}
-
-function limb(len: number, r: number, mat: THREE.Material, end?: THREE.Material, endR = 0): THREE.Group {
-  const g = new THREE.Group()
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len - 2 * r, 4, 10), mat)
-  m.position.y = -len / 2
-  m.castShadow = true
-  g.add(m)
-  if (end) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(endR, 12, 8), end)
-    e.position.y = -len
-    e.castShadow = true
-    g.add(e)
-  }
-  return g
-}
-
-/** 사람 하나(발이 원점, 키 약 1.8 m, +z를 본다) */
-function person(shirt: number, shorts: number, gloves: boolean, firstPerson = false): Rig {
-  const std = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 })
-  const mShirt = std(shirt), mShorts = std(shorts), mSkin = std(COL.skin), mSock = std(COL.sock), mBoot = std(COL.boot)
-  const root = new THREE.Group()
-  const hips = new THREE.Group()
-  hips.position.y = 0.92
-  root.add(hips)
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.36, 4, 12), mShirt)
-  torso.position.y = 0.32
-  torso.scale.set(1.15, 1, 0.75)
-  torso.castShadow = true
-  hips.add(torso)
-  const pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.06, 4, 10), mShorts)
-  pelvis.position.y = 0.04
-  pelvis.scale.set(1.2, 1, 0.8)
-  pelvis.castShadow = true
-  hips.add(pelvis)
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12), mSkin)
-  head.position.y = 0.77
-  head.castShadow = true
-  hips.add(head)
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), std(COL.hair))
-  hair.position.y = 0.785
-  hips.add(hair)
-  // 1인칭 몸: 머리는 카메라가 들어앉는 자리라 화면에서 뺀다(층 1은 카메라가 보지 않는다). 몸통·팔·다리는 내려다보면 보인다
-  if (firstPerson) for (const o of [head, hair]) o.layers.set(1)
-  const armL = limb(0.62, 0.055, mShirt, gloves ? std(COL.glove) : mSkin, gloves ? 0.075 : 0.05)
-  const armR = limb(0.62, 0.055, mShirt, gloves ? std(COL.glove) : mSkin, gloves ? 0.075 : 0.05)
-  armL.position.set(0.23, 0.55, 0)
-  armR.position.set(-0.23, 0.55, 0)
-  hips.add(armL, armR)
-  const legL = limb(0.86, 0.075, mSock, mBoot, 0.07)
-  const legR = limb(0.86, 0.075, mSock, mBoot, 0.07)
-  for (const [l, x] of [[legL, 0.1], [legR, -0.1]] as const) {
-    l.position.set(x, 0, 0)
-    const short = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.16, 4, 10), mShorts)
-    short.position.y = -0.12
-    short.castShadow = true
-    l.add(short)
-    const thigh = l.children[0] as THREE.Mesh
-    void thigh
-  }
-  hips.add(legL, legR)
-  return { root, hips, head, armL, armR, legL, legR }
-}
-
 function resetPose(r: Rig): void {
   r.root.quaternion.identity()
-  r.hips.position.set(0, 0.92, 0)
+  r.hips.position.set(0, HIP_Y, 0)
   r.hips.rotation.set(0, 0, 0)
-  for (const p of [r.armL, r.armR, r.legL, r.legR]) p.rotation.set(0, 0, 0)
+  for (const p of [r.armL, r.armR, r.foreL, r.foreR, r.legL, r.legR, r.kneeL, r.kneeR, r.spine]) p.rotation.set(0, 0, 0)
 }
 
 /** 달리기 자세(걸은 거리 d m) */
@@ -114,7 +43,7 @@ function runPose(r: Rig, d: number, amt: number): void {
   r.legR.rotation.x = -s
   r.armL.rotation.x = -s * 0.8
   r.armR.rotation.x = s * 0.8
-  r.hips.position.y = 0.92 - Math.abs(Math.cos(ph)) * 0.04 * amt
+  r.hips.position.y = HIP_Y - Math.abs(Math.cos(ph)) * 0.04 * amt
   r.hips.rotation.x = 0.12 * amt
 }
 
@@ -161,9 +90,11 @@ export async function createGoalScene(host: HTMLElement, opts: { base: string; o
   const camera = new THREE.PerspectiveCamera(Number.isFinite(fov) ? fov : 75, 1, 0.05, 3000)
   const post = makePost(renderer, scene, camera, coarse)
 
-  const keeper = person(COL.keeper, COL.keeperShorts, true, true)
-  const kicker = person(COL.kicker, COL.kickerShorts, false)
-  const runner = person(COL.kicker, COL.kickerShorts, false)
+  // 사람: 사용자가 만든 선수 모델(키커는 원래 옷, 키퍼는 옷 색을 바꾸고 장갑을 낀다)
+  const people = await loadPeople('/goalkeeper/')
+  const keeper = people.make('keeper')
+  const kicker = people.make('kicker')
+  const runner = people.make('kicker')
   scene.add(keeper.root, kicker.root, runner.root)
   const ballTex = ballTexture()
   const ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 24, 16), new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.5 }))
@@ -213,7 +144,7 @@ export async function createGoalScene(host: HTMLElement, opts: { base: string; o
       const n = Math.hypot(ax, ay, az) || 1
       const axis = new THREE.Vector3(ax / n, ay / n, az / n)
       const hip = k.dive ? diveHip(k.dive) : [k.x, 0.25, k.z]
-      // 엉덩이 → 발 0.92(그림), 몸 축을 세계 축에 맞춘다. 몸 앞(+z)은 운동장 쪽에 가깝게
+      // 엉덩이 → 발 HIP_Y(모델), 몸 축을 세계 축에 맞춘다. 몸 앞(+z)은 운동장 쪽에 가깝게
       const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis)
       const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q)
       const want = new THREE.Vector3(0, 0, 1).sub(axis.clone().multiplyScalar(axis.z)).normalize()
@@ -222,12 +153,13 @@ export async function createGoalScene(host: HTMLElement, opts: { base: string; o
         q.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, ang))
       }
       r.root.quaternion.copy(q)
-      const pos = W(hip[0], hip[1], hip[2]).sub(axis.clone().multiplyScalar(0.92))
+      const pos = W(hip[0], hip[1], hip[2]).sub(axis.clone().multiplyScalar(HIP_Y))
       r.root.position.copy(pos)
       r.armL.rotation.z = Math.PI * 0.92
       r.armR.rotation.z = -Math.PI * 0.92
       r.legL.rotation.x = 0.25
       r.legR.rotation.x = -0.15
+      r.apply()
       return
     }
     const pk = prev?.keeper
@@ -237,26 +169,34 @@ export async function createGoalScene(host: HTMLElement, opts: { base: string; o
     const sp = Math.hypot(k.vx, k.vz)
     runPose(r, (s.tick / TICK_HZ) * Math.max(sp, 0.01) * 1.0, Math.min(1, sp / KEEPER.speed))
     if (k.brace) {
-      // 버티기: 무릎을 굽히고 두 손을 앞으로
-      r.hips.position.y = 0.8
-      r.legL.rotation.x = -0.35
-      r.legR.rotation.x = -0.35
-      r.legL.rotation.z = 0.12
-      r.legR.rotation.z = -0.12
-      r.armL.rotation.x = -1.25
-      r.armR.rotation.x = -1.25
-      r.armL.rotation.z = -0.25
-      r.armR.rotation.z = 0.25
+      // 버티기(사용자 그림, 2026-12-16): 발은 어깨너비, 무릎을 굽혀 몸을 앞으로 기울이고(코가 발끝 위),
+      // 두 손은 가슴 높이 앞에서 손바닥을 앞으로(W 자)
+      r.hips.position.y = HIP_Y - 0.11
+      // 이 뼈대에서 rotation.x 음수 = 위가 앞으로(팔·다리는 앞으로 든다)
+      r.hips.rotation.x = -0.25
+      r.spine.rotation.x = -0.15
+      r.legL.rotation.set(-0.95, 0, 0.13)
+      r.legR.rotation.set(-0.95, 0, -0.13)
+      r.kneeL.rotation.x = 1.05
+      r.kneeR.rotation.x = 1.05
+      r.armL.rotation.set(-0.2, 0, 0.25)
+      r.armR.rotation.set(-0.2, 0, -0.25)
+      r.foreL.rotation.set(-0.8, 0, 0)
+      r.foreR.rotation.set(-0.8, 0, 0)
     } else {
-      r.armL.rotation.x = -0.55
-      r.armR.rotation.x = -0.55
-      r.armL.rotation.z = 0.35
-      r.armR.rotation.z = -0.35
+      // 준비 자세: 팔꿈치를 굽혀 두 손을 가슴 앞에(1인칭 화면 아래에 장갑이 보인다)
+      r.armL.rotation.set(-0.75, 0, 0.2)
+      r.armR.rotation.set(-0.75, 0, -0.2)
+      r.foreL.rotation.x = -1.25
+      r.foreR.rotation.x = -1.25
     }
     if (s.held === 'keeper') {
-      r.armL.rotation.set(-1.4, 0, -0.2)
-      r.armR.rotation.set(-1.4, 0, 0.2)
+      r.armL.rotation.set(-1.1, 0, -0.15)
+      r.armR.rotation.set(-1.1, 0, 0.15)
+      r.foreL.rotation.x = -0.9
+      r.foreR.rotation.x = -0.9
     }
+    r.apply()
   }
 
   function kickerPose(s: State) {
@@ -290,7 +230,9 @@ export async function createGoalScene(host: HTMLElement, opts: { base: string; o
       const kSp = s.phase === 'dribble' ? 1 : 0
       placePerson(kicker, s.kicker, pv?.kicker, a, kSp)
       kickerPose(s)
+      kicker.apply()
       placePerson(runner, s.runner, pv?.runner, a, s.runner.on ? 1 : 0)
+      runner.apply()
       const b = s.ball, pb = pv && pv.held === s.held && pv.kickAt === s.kickAt ? pv.ball : null
       ball.position.copy(W(pb ? lerp(pb.x, b.x, a) : b.x, pb ? lerp(pb.y, b.y, a) : b.y, pb ? lerp(pb.z, b.z, a) : b.z))
       const hv = Math.hypot(b.vx, b.vz)
@@ -307,15 +249,21 @@ export async function createGoalScene(host: HTMLElement, opts: { base: string; o
         gauge.scale.setScalar(Math.max(1, gp.distanceTo(camera.position) / 8))
       }
       // 1인칭: 키퍼 머리(다이브·넘어짐 자세를 따라 움직인다) 조금 앞에서, 마우스로 정한 쪽을 본다(몸이 기울어도 화면은 기울이지 않는다)
-      keeper.root.updateMatrixWorld(true)
-      keeper.head.getWorldPosition(eye)
+      keeper.eye(eye)
       const [fx, fz] = facing(look.yaw)
       const cp = Math.cos(look.pitch), sp = Math.sin(look.pitch)
       eye.x += fx * cp * 0.1
-      eye.y = Math.max(gy + 0.2, eye.y + 0.03)
+      eye.y = Math.max(gy + 0.2, eye.y)
       eye.z += fz * cp * 0.1
       camera.position.copy(eye)
       camera.lookAt(eye.x + fx * cp * 12, eye.y + sp * 12, eye.z + fz * cp * 12)
+      // 시험용(개발 서버만): 키퍼 몸 자세를 옆에서 본다
+      const side = import.meta.env.DEV && (window as unknown as { __gkSide?: number[] }).__gkSide
+      if (side) {
+        const kp = keeper.root.position
+        camera.position.set(kp.x + side[0], kp.y + side[1], kp.z + side[2])
+        camera.lookAt(kp.x, kp.y + 0.9, kp.z)
+      }
       post.render()
     },
     dispose() {
@@ -323,6 +271,7 @@ export async function createGoalScene(host: HTMLElement, opts: { base: string; o
       ro.disconnect()
       post.dispose()
       ballTex.dispose()
+      people.dispose()
       campus.dispose()
     },
   }
