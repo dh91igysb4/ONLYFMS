@@ -199,4 +199,14 @@ describe.skipIf(!existsSync(resolve(DIR, 'scene.json')))('실제 캠퍼스 자�
     expect(b.z).toBeGreaterThan(639.2 * m)           // 문 벽을 뚫지 않았다
     expect(b.feet).toBeCloseTo(-26 * m, 1)
   })
+
+  // 학술정보관 = 본관 바닥 높이(사용자, 2026-12-15). 현관은 남쪽 벽(y 730.2) 가운데 x 484~500
+  it('학술정보관 남쪽 길에서 현관 문 앞까지 바닥 높이로 간다', () => {
+    const b = world.spawn(492 * m, 765 * m)!
+    expect(b).not.toBeNull()
+    for (let i = 0; i < 60 * 20; i++) world.step(b, 0, -0.05, false, 1 / 60)
+    expect(b.z).toBeLessThan(733 * m)                // 문 벽 바로 앞까지 왔다
+    expect(b.z).toBeGreaterThan(730.2 * m)           // 벽을 뚫지 않았다
+    expect(Math.abs(b.feet + 26 * m)).toBeLessThan(0.1)   // 문 앞 땅 = 바닥(남쪽 보행로 잇기로 약 5 cm 높다)
+  })
 })
