@@ -37,9 +37,11 @@ export function treeSpots(map: MapDef, keep: ReadonlySet<string> = new Set()): S
   return out
 }
 
-const shownOf = new WeakMap<MapDef, ReadonlySet<number>>()
+// 칸 줄(rows) 배열로 찾는다: 숲 맵은 오늘의 벌목 나무만 붙인 사본({ ...FOREST, nodes }, chop.ts forestMap)으로 그리는데,
+// 맵 객체로 찾으면 사본에서 값을 잃어 다른 규칙(treeSpots)으로 나무를 고르게 되고 벌목 나무가 안 보이는 칸이 생겼다
+const shownOf = new WeakMap<readonly string[], ReadonlySet<number>>()
 /** openForest로 빈 칸을 연 맵에서 나무를 그릴 칸(테두리 줄은 띄엄띄엄, 안쪽 나무 칸은 모두). 연 맵이 아니면 undefined */
-export const forestShown = (map: MapDef): ReadonlySet<number> | undefined => shownOf.get(map)
+export const forestShown = (map: MapDef): ReadonlySet<number> | undefined => shownOf.get(map.rows)
 
 /** 이웃 땅 글자(가장 흔한 걷는 칸 글자, 없으면 풀) */
 function groundChar(map: MapDef, tx: number, ty: number): string {
@@ -148,6 +150,6 @@ export function openForest(map: MapDef, keep: ReadonlySet<string> = new Set(), e
   }
   // rows만 바꾼 사본(칸 글자만 바뀌고 문·출구·자리는 그대로)
   const out: MapDef = { ...map, rows: rows.map((r) => r.join('')) }
-  shownOf.set(out, shown)
+  shownOf.set(out.rows, shown)
   return out
 }
