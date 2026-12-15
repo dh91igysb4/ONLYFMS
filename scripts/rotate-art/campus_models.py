@@ -34,6 +34,7 @@ PAL = {
     ';': '#5f6b70', ',': '#4f5a5f',                                   # 우정1관 탑 지붕(드론 30초 96,109,113: 짙은 회색)
     '`': '#77756c', '~': '#605d55',                                   # 해태 짙은 회색 돌
     '0': '#2c3238', '-': '#cdd1d3', '_': '#7c868c',                   # 짙은 창 유리·흰 창틀·회색 금속 차양
+    '|': '#6c8686',                                                   # 본관 유리 탑 유리(사용자 사진 35·11 유리 평균 106,128,129 / 113,121,103)
     's': '#e4e6e3', 'S': '#cfd2cf', 'd': '#2f4f86', 'D': '#4a6fae',   # 흰 골판 지붕·태양광
 }
 
@@ -42,7 +43,7 @@ PAL = {
 # 진짜 도형으로 남긴다. 좌표는 그리는 단위(복셀, 높이는 줄이기 전)이고 campus3d.py가 실제 높이로 바꿔 b-<이름>.det.json에 쓴다.
 # 재질 번호(MAT): 0 무광 1 벽돌 2 유리 3 골판 금속 4 금속 5 방수 지붕 6 잎 7 태양광
 MAT = {c: 1 for c in 'RQr[]{IL!@<>89%&*'}
-MAT.update({c: 2 for c in 'GgiJjnTt0456BbC'})
+MAT.update({c: 2 for c in 'GgiJjnTt0456BbC|'})
 MAT.update({c: 3 for c in 'sS'})
 MAT.update({c: 4 for c in 'mMlNfF_-+'})
 MAT.update({c: 5 for c in 'xXy'})
@@ -137,7 +138,6 @@ LF, CF, RF = 86, 84, 82
 WY0, WX0, WX1 = 28, 148, 407     # 긴 동 뒤 끝·서쪽·동쪽
 TCX, TCY, TR = 165.0, 87.0, 14.0   # 드론 43초 점 찍기: 탑 가운데는 긴 동 서쪽 끝 +17, 정면 벽보다 5 앞(위성 자리보다 앞으로 나옴)
 TTOP = TOP + 6                 # 유리 원통 위 끝(드론 23초: 윗면이 긴 동 지붕보다 난간 하나 높이)
-FIN = TOP + 48                 # 흰 핀 위 끝
 
 
 def main_hall():
@@ -225,14 +225,19 @@ def main_hall():
     RH = 10                                               # 지붕 난간(드론 52초: 끝에서 들어간 높은 쇠 난간, 위 가로대 + 촘촘한 살, 약 1.5 m)
     det.rail([(LW + 4.5, LF - 4.5), (WH - 3.5, LF - 4.5), (WH - 3.5, 4.5), (LW + 4.5, 4.5), (LW + 4.5, LF - 4.5)], WT + 1, WT + RH, 'X', post=2.2, r=0.16)
     m.box(LW, WH, LF - 2, LF, WT, WT + 2, 'w')            # 앞 끝 돌 갓돌
-    for k in range(7):                                    # 2층 창 7개(드론 52초: 흰 틀·짙은 유리·가운데 세로 살·아래쪽 가로 살), 그 위는 창 없는 벽
-        a, z = 36 + k * 12, PG + 16                     # 드론 52초: 창 아래 끝이 필로티 위 벽의 1/4, 위 끝이 절반
-        front(LF, a, a + 7, z, z + 15, '-')
-        front(LF, a + 1, a + 6, z + 1, z + 14, '0')
-        front(LF, a + 3, a + 4, z + 1, z + 14, '-')
-        front(LF, a + 1, a + 6, z + 5, z + 6, '-')
-        front(LF, a + 1, a + 3, z + 10, z + 13, 'n')
-        front(LF, a - 1, a + 8, z - 1, z, 'w')            # 창턱
+    # 위층 창 7개: 사용자 사진(서쪽 동 정면을 동남쪽 아래에서 찍은 것)을 벽면 네 모서리(지붕 끝 서·동, 차양 윗선 서·동)로
+    # 펴서 잰 값(펴 놓은 그림 1복셀 = 8 px). 창 왼쪽 끝 34.4·45·55.9·67.2·78.5·90.4·102.5(간격 11.3), 폭 약 4.8,
+    # 위·아래 끝은 지붕 끝 ↔ 차양 윗선(PG로 둠) 사이의 0.375·0.67 → 그리는 높이 60~76. 틀은 짙은 색, 가운데 가로 살(높이 절반),
+    # 아래 칸 가운데 세로 살, 벽돌 벽에 1복셀 들어가 있다(사진). 옛 흰 틀·창턱(드론 52초)은 사진과 달라 뺀다
+    for k in range(7):
+        a = round(34.4 + k * 11.35)
+        z0, z1 = 60, 76
+        m.carve(a, a + 5, LF - 1, LF, z0, z1)
+        m.paint(a, a + 5, LF - 2, LF - 1, z0, z1, 'F')
+        m.paint(a + 1, a + 4, LF - 2, LF - 1, z0 + 1, z1 - 1, '0')
+        m.paint(a + 1, a + 4, LF - 2, LF - 1, z0 + 9, z1 - 1, 'j')                # 위 칸은 하늘이 비친다(사진)
+        m.paint(a + 1, a + 4, LF - 2, LF - 1, z0 + 8, z0 + 9, 'F')                # 가운데 가로 살
+        m.paint(a + 2, a + 3, LF - 2, LF - 1, z0 + 1, z0 + 8, 'F')                # 아래 칸 세로 살
     side_wins(LW, 0, LF - 30, PG + 4, PG + 4 + F)
     back_wins(LW, WB, G, WT)
     # 1층 필로티: 앞 12복셀을 파내고 흰 둥근 기둥 2개, 안쪽 벽은 벽돌 기둥 사이 어두운 문·창
@@ -245,6 +250,10 @@ def main_hall():
         front(LF - 12, a0 + 1, a1 - 1, PG - 13, PG - 7, 'F')
         front(LF - 12, (a0 + a1) // 2, (a0 + a1) // 2 + 1, 0, PG - 7, 'F')
     m.paint(34, WB, LF - 12, LF, PG - 3, PG - 2, 'N')       # 필로티 천장 그늘
+    # 필로티 위 흰 차양 띠(사진: 벽돌 벽 바로 아래 흰 띠 + 밝은 천장, 동쪽 끝은 서쪽 동 모서리를 지나 잇는 동 앞까지 이어짐).
+    # 띠 두께는 펴 놓은 그림에서 벽 높이의 약 1/16(그리는 3), 앞으로 1복셀 나옴(사진 아래에서 띠 앞면이 벽보다 앞), 잇는 동 앞 길이는 추정
+    m.box(34, WX0, LF - 12, LF + 1, PG - 4, PG - 1, 'H')
+    m.paint(34, WX0, LF - 12, LF - 1, PG - 4, PG - 3, 'i')
     # 왼쪽 앞 모서리 유리 상자(앞으로 8 나옴, 1층 높이, 옅은 청록 금속 지붕)
     GX1, GY0, GY1, GH = 34, LF - 26, LF + 8, PG - 2      # 드론 52초: 필로티와 같은 높이
     m.box(0, GX1, GY0, GY1, 0, GH, 'n')                   # 드론 52초: 짙은 남색 통유리 + 가는 은색 세로 살, 위에 두꺼운 회색 금속 차양
@@ -390,22 +399,50 @@ def main_hall():
                 m.box(x, x + 1, y, y + 1, PH + 1, PH + 2, 'S' if (x % 5 == 0 or y % 5 == 0) else 's')
 
     # ---- 유리 원통 탑(진짜 원통): 돌 받침 + 짙은 회청색 유리 + 층마다 연회색 띠 + 은색 세로 살 + 흰 핀 다섯(드론 22·43초).
-    #      2019년 벚꽃 영상에는 핀이 위에서 바깥으로 휘어 솟는 왕관이 있으나 2021년 드론에는 없어(핀이 위 끝에서 끝남) 2021년을 따른다
+    #      꼭대기 흰 핀 왕관은 사용자 사진(본관 앞 주차장에서 찍은 것, 4032 세로)에서 점을 찍어 잰 값을 따른다.
+    #      땅(탑 밑) y 3115 px ↔ 콘크리트 윗띠 위 끝 2058 px = 그리는 높이 TTOP + 3(111), 1 px = 0.105:
+    #      유리 위 끝 2135 → 103, 핀 꺾임 ~1965 → +10, 가장 가까운 핀 위 끝 1773 → +30,
+    #      고리 아래 묶음 6줄 2041~1970 → +1.8~+9.2, 위 묶음 6줄 1925~1830 → +14~+24(맨 위 굵음),
+    #      맨 오른쪽 핀 옆모습: 꺾임 (905, 2020) → 위 끝 (990, 1887) = 바깥 85 px · 위 133 px → 위 끝이 6복셀 바깥.
+    #      유리 바깥 가로 살 4줄 묶음 가운데 3022·2737·2457·2180 px → 10·40·70·98, 묶음 두께 약 4.
+    #      추정: 핀·고리는 앞 반원(20~160°)만(뒤는 긴 동 지붕이라 사진에 안 보임), 맨 왼쪽 피뢰침·안테나는 자리를 몰라 뺌
+    GTOP = TTOP - 5                                                      # 유리 위 끝(103)
+    CT = TTOP + 3                                                        # 콘크리트 윗띠 위 끝(111)
     det.cyl(TCX, TCY, 0, 5, TR + 0.3, 'W', seg=64)                      # 돌 받침
-    det.cyl(TCX, TCY, 5, TTOP, TR - 0.4, '0', seg=64, cap=False)        # 유리
-    for z in [G - 1 + k * F for k in range(3)] + [TTOP - 2]:            # 층 띠(바닥판이 유리 밖으로 조금 나옴)
+    det.cyl(TCX, TCY, 5, GTOP, TR - 0.4, '|', seg=64, cap=False)        # 유리(사진: 밝은 청록 회색, 드론의 짙은 색은 먼 거리 탓)
+    for z in [G - 1 + k * F for k in range(3)]:                          # 층 띠(바닥판이 유리 밖으로 조금 나옴)
         det.cyl(TCX, TCY, z, z + 3, TR + 0.2, 'm', seg=64)
     for k in range(24):                                                  # 세로 살
         a = 2 * math.pi * k / 24
         px, py = TCX + math.cos(a) * (TR - 0.2), TCY + math.sin(a) * (TR - 0.2)
-        det.bar((px, py, 5), (px, py, TTOP), 0.18, 'l')
-    det.cyl(TCX, TCY, TTOP + 1, TTOP + 3, TR + 0.1, 'm', seg=64)        # 위 끝 콘크리트 띠
-    det.cyl(TCX, TCY, TTOP + 3, TTOP + 3.6, TR - 0.4, 'x', seg=64)      # 윗면 초록 방수
-    for k in range(5):                                                   # 흰 핀: 폭 1 m 남짓 납작한 띠, 땅에서 위 끝까지
+        det.bar((px, py, 5), (px, py, GTOP), 0.18, 'l')
+    det.cyl(TCX, TCY, GTOP, CT, TR + 0.1, 'm', seg=64)                  # 위 끝 콘크리트 띠(사진 77 px)
+    det.cyl(TCX, TCY, CT, CT + 0.6, TR - 0.4, 'x', seg=64)              # 윗면 초록 방수
+
+    def arc(r, z, rr, c='H', a0=20, a1=160, n=20):                       # 앞 반원 고리 조각(꺾은 살)
+        pts = [(TCX + math.cos(math.radians(a0 + (a1 - a0) * i / n)) * r, TCY + math.sin(math.radians(a0 + (a1 - a0) * i / n)) * r) for i in range(n + 1)]
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            det.bar((ax, ay, z), (bx, by, z), rr, c)
+    for zc in (10, 40, 70, 98):                                          # 유리 바깥 가로 살 묶음
+        for dz in (-1.5, -0.5, 0.5, 1.5):
+            arc(TR + 0.6, zc + dz, 0.16)
+    R0, KZ, FZ, OUT = TR + 0.9, CT + 10, CT + 30, 6.0                    # 핀 반지름·꺾임·위 끝·위 끝 바깥 거리
+    sc = 0.7
+    tr = math.atan2(OUT, (FZ - KZ) * sc)                                 # 실제 기울기(23°)
+    for k in range(5):                                                   # 흰 핀: 폭 2 × 두께 1.8 납작한 띠, 땅 → 꺾임은 곧게, 그 위는 바깥으로 기욺
         ang = 20 + k * 35
         ux, uy = math.cos(math.radians(ang)), math.sin(math.radians(ang))
-        cx, cy = TCX + ux * (TR + 0.9), TCY + uy * (TR + 0.9)
-        det.box(cx - 0.9, cx + 0.9, cy - 1.0, cy + 1.0, 0, TTOP + 3, 'H', rz=ang)   # 지름 방향 두께 1.8 × 둘레 방향 폭 2(드론 22초: 탑 지름의 약 1/12)
+        cx, cy = TCX + ux * R0, TCY + uy * R0
+        det.box(cx - 0.9, cx + 0.9, cy - 1.0, cy + 1.0, 0, KZ, 'H', rz=ang)
+        L = math.hypot(OUT, (FZ - KZ) * sc)                              # 기운 조각 실제 길이(복셀)
+        mx, my = TCX + ux * (R0 + OUT / 2), TCY + uy * (R0 + OUT / 2)
+        td = math.degrees(math.atan(math.tan(tr) / sc))                  # det_json이 실제 기울기로 되돌린다
+        det.box(mx - 1.0, mx + 1.0, my - 0.9 * math.cos(tr), my + 0.9 * math.cos(tr), (KZ + FZ) / 2 - L / 2, (KZ + FZ) / 2 + L / 2, 'H', rz=ang - 90, tilt=td)
+    for i in range(6):                                                   # 고리 아래 묶음(곧은 핀 사이)
+        arc(R0 - 0.6, CT + 1.8 + i * 1.48, 0.2)
+    for i in range(6):                                                   # 고리 위 묶음(벌어진 핀을 따라 반지름이 커진다), 맨 위 굵음
+        z = CT + 14 + i * 1.98
+        arc(R0 - 0.6 + OUT * (z - KZ) / (FZ - KZ), z, 0.34 if i == 5 else 0.2)
     # 탑 1층 유리문(앞): 짙은 틀 + 유리 두 짝
     det.box(TCX - 7, TCX + 7, TCY + TR - 1.2, TCY + TR + 0.6, 0, 21, 'F')
     det.box(TCX - 6, TCX - 0.5, TCY + TR - 1.0, TCY + TR + 0.8, 1, 20, 'g')
@@ -415,11 +452,6 @@ def main_hall():
     m.box(x0, x1, y0, int(TCY), TOP, TTOP + 3, 'H'); m.paint(x0, x1, y0, int(TCY), TOP + 2, TOP + 3, 'm')
     m.box(x0, x1, y0, int(TCY), TTOP + 3, TTOP + 4, 'x')
     det.rail([(x0 + 0.5, TCY), (x0 + 0.5, y0 + 0.5), (x1 - 0.5, y0 + 0.5), (x1 - 0.5, TCY)], TTOP + 4, TTOP + 7, 'H', post=3, r=0.2, mid=False)
-    det.ring(TCX, TCY, TTOP + 7, TR - 0.6, 0.26, 'H')
-    for k in range(13):
-        a = math.pi * k / 12
-        px, py = TCX + math.cos(a) * (TR - 0.6), TCY + math.sin(a) * (TR - 0.6)
-        det.bar((px, py, TTOP + 3.6), (px, py, TTOP + 7), 0.2, 'H')
     # 탑 앞 둥근 마당·계단은 땅(campus_terrain FAN_STEPS)이 그린다
     # 오른쪽 동 앞 화단·관목(동쪽 반은 쇠틀 마당이라 비운다)
     for x0 in (216,):
@@ -461,10 +493,20 @@ def main_hall():
     BY = WY0 + MSH                                        # 긴 동 뒤 끝(늘린 틀)
     BCX, BCY, BR = 177.0, 32.5, 16.0                      # 드론 점구름(COLMAP 21~56초): 위성 자리보다 1칸 앞(남)
     # 드론 22·43·46초: 창 없는 짙은 회갈색 벽돌 원통(진짜 원통), 위에 흰 테와 흰 난간벽, 윗면 초록 방수
-    det.cyl(BCX, BCY, 0, TOP + 10, BR, ']', seg=72, cap=False)
-    det.cyl(BCX, BCY, TOP + 10, TOP + 15, BR + 0.2, 'H', seg=72, cap=False)
-    det.cyl(BCX, BCY, TOP + 11.5, TOP + 12.5, BR - 0.6, 'x', seg=72)
-    det.cyl(BCX, BCY, TOP + 12.5, TOP + 15, BR - 0.4, 'H', seg=72, cap=False)
+    # 사용자 사진 16(앞 잔디에서 북쪽으로)·33(뒤 길에서): 위 끝까지 벽돌이고 얇은 밝은 갓돌만 있다(옛 흰 테 5는 뺌).
+    # 좁은 세로 창: 사진 16(운동장 쪽에서 남쪽으로 찍음, 앞에 긴 동 뒷면의 흰 띠)에서 원통 폭 558 px(지름 32)를 자로, 창 세 줄 가운데가
+    # 원통 가운데에서 왼쪽 221·164·88 px → 카메라 방향(북, 270°)에서 동쪽으로 52·36·18° → 322·306·288°. 창 폭 약 2, 맨 위 창 위 끝은 원통 위에서 120 px 아래(그리는 약 10).
+    # 사진 33: 창은 층마다 한 줄, 창 높이는 줄 간격의 약 절반 → 층 높이 F마다 높이 12. 동쪽 면은 담쟁이에 가려 창이 안 보인다
+    det.cyl(BCX, BCY, 0, TOP + 14.4, BR, ']', seg=72, cap=False)
+    det.cyl(BCX, BCY, TOP + 14.4, TOP + 15, BR + 0.25, 'W', seg=72, cap=False)      # 갓돌
+    det.cyl(BCX, BCY, TOP + 12, TOP + 12.6, BR - 0.6, 'x', seg=72)
+    det.cyl(BCX, BCY, TOP + 12.6, TOP + 15, BR - 0.6, ']', seg=72, cap=False)       # 안쪽 난간벽(벽돌)
+    for ang in (288, 306, 322):
+        a = math.radians(ang)
+        wx, wy = BCX + math.cos(a) * (BR + 0.05), BCY + math.sin(a) * (BR + 0.05)
+        for zt in (TOP + 5, TOP - 19, TOP - 43, TOP - 67):
+            det.box(wx - 1.3, wx + 1.3, wy - 0.25, wy + 0.25, zt - 12, zt, 'F', rz=ang - 90)
+            det.box(wx - 0.9, wx + 0.9, wy - 0.3, wy + 0.3, zt - 11, zt - 1, 'g', rz=ang - 90)
     brick(170, 186, int(BCY), BY, TOP)                    # 잇는 동(위성의 흰 작은 지붕)
     m.box(169, 187, int(BCY), BY, TOP, TOP + 2, 'l')
     for (x0, x1, y0) in ((257, 290, BY - 28), (327, 400, BY - 35)):
@@ -757,6 +799,26 @@ def dorm2():
     det.box(cx - R - 0.3, cx + R + 0.3, YN - 0.3, YN + 1.2, ZT, ZT + 2.2, 'l')
     for xs in (cx - R - 0.3, cx + R - 1.2):
         det.box(xs, xs + 1.5, YN, cy, ZT, ZT + 2.2, 'l')
+
+    # 탑 시계(사용자 사진 10·34: 운동장 쪽에서 찍은 것). 탑 보이는 폭(193 px = 지름 27)을 자로 삼아 점을 찍었다:
+    # 시계 가운데는 탑 가운데에서 오른쪽 35 px·14.5 px(사진 10·34) → 카메라 방향에서 21°·9°, 카메라 방향은 오른쪽 유리 띠 폭
+    # (18·23 px → 유리 경계 106°에서 36°·40°)으로 160°·156° → 시계 방향 139°·147°(평균 143°, 동 0·남 90).
+    # 반지름 38·36 px → 5.3·5.0복셀, 가운데는 탑 위 끝에서 41·38 px 아래 → 실제 5.7·5.3복셀(그리는 약 8).
+    # 흰 판 + 검은 눈금 12개 + 검은 바늘(사진 34 낮). 바늘 각도는 시각마다 달라 10시 10분으로 둔다(추정)
+    CA, CRR, CZ = math.radians(143), 5.1, DTTOP - 8
+    ux, uy = math.cos(CA), math.sin(CA)
+    bx, by = cx + ux * (R + 0.55), cy + uy * (R + 0.55)
+    det.sph(bx, by, CZ, CZ + 0.35, CRR, 'H', tilt=90, rz=math.degrees(CA) - 90)     # 판: 납작한 둥근 판을 세워 143° 쪽으로
+    tx, ty = -uy, ux                                                     # 판 위 가로(오른쪽) 방향
+    sc = 0.7
+    def on(dr, dz_real, out=0.45):                                       # 판 위 점(가로 dr, 세로 dz 실제 복셀)
+        return (bx + ux * out + tx * dr, by + uy * out + ty * dr, CZ + dz_real / sc)
+    for k in range(12):
+        a = math.radians(k * 30)
+        det.bar(on(math.sin(a) * (CRR - 1.4), math.cos(a) * (CRR - 1.4)), on(math.sin(a) * (CRR - 0.4), math.cos(a) * (CRR - 0.4)), 0.32, 'Z')
+    for ang, ln, rr in ((-60, 2.6, 0.3), (60, 3.8, 0.22)):              # 시침·분침
+        a = math.radians(ang)
+        det.bar(on(0, 0, 0.55), on(math.sin(a) * ln, math.cos(a) * ln, 0.55), rr, 'Z')
 
     # 지붕: 초록 방수 + 낮은 금속 턱, 앞 처마 위 흰 파이프 난간(경기 영상 146초), 실외기
     for x in range(DBODY):
