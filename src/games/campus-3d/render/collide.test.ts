@@ -200,13 +200,47 @@ describe.skipIf(!existsSync(resolve(DIR, 'scene.json')))('실제 캠퍼스 자�
     expect(b.feet).toBeCloseTo(-26 * m, 1)
   })
 
-  // 학술정보관 = 본관 바닥 높이(사용자, 2026-12-15). 현관은 남쪽 벽(y 730.2) 가운데 x 484~500
-  it('학술정보관 남쪽 길에서 현관 문 앞까지 바닥 높이로 간다', () => {
-    const b = world.spawn(492 * m, 765 * m)!
+  // 2026-12-15 사용자 "각 건물의 입구 및 지형을 실제 건물로 작동이 가능하도록": 문마다 앞 땅에서 문 쪽으로 곧게 걸어 문 면 바로 앞까지
+  // 막힘 없이 가고, 거기 발 높이가 문 앞에 서는 높이(문 앞 디딤·층계참 윗면)인지 본다. [이름, 문 면 가운데 x, y(복셀), 바깥 법선 nx, ny,
+  // 출발 거리(복셀), 문 앞 발 높이(복셀), 문 벽이 판정 없는 det(둥근 유리)라 지나가도 되는가]. 학술정보관 현관은 동쪽 면(사용자 사진),
+  // 바닥 = 앞 주차장 높이 −28.3. 우정2관 문 앞 디딤 한 단(+2), 창조관 서쪽 현관 세 단 위 층계참, 학습관 기와 현관은 마당에서 세 단 위
+  it.each([
+    ['학술정보관 동쪽 현관', 535.0, 667.6, 1, 0, 40, -28.3, false],
+    ['우정2관 서쪽 문', 821.5, 163.2, 0, 1, 30, 2, false],
+    ['우정2관 동쪽 문', 995.0, 163.2, 0, 1, 30, 2, false],
+    ['연구센터 남쪽 현관', 224.0, 1100.0, 0, 1, 15, -79, false],
+    ['학습관 동쪽 기와 현관', 687.2, 350.0, 1, 0, 30, 12, false],
+    ['식당 남쪽 문(층계참 + 계단)', 542.0, 536.0, 0, 1, 50, -18, false],
+    ['자치관 남쪽 문', 592.0, 369.0, 0, 1, 30, -13, false],
+    ['우정1관 서쪽 둥근 계단 위 문', 734.4 - 7.65 * Math.SQRT1_2, 266.0 + 7.65 * Math.SQRT1_2, -Math.SQRT1_2, Math.SQRT1_2, 32, 21, true],
+    ['아름관 계단실 문', 699.0, 235.0, 0, 1, 20, 27, false],
+    ['창조관 서쪽 현관', 1096.0, 206.0, -1, 0, 40, -10.4, false],
+    ['창조관 북쪽 작은 문', 1096.0, 66.5, -1, 0, 30, -13, false],
+    ['그린클럽 현관', 1286.8, 261.2, 0, 1, 30, -13, false],
+  ] as const)('%s: 앞 땅에서 문 앞까지 막힘 없이 가고 발이 문 앞 높이다', (_name, dx, dy, nx, ny, d, fz, through) => {
+    const b = world.spawn((dx + nx * d) * m, (dy + ny * d) * m, 3)!
     expect(b).not.toBeNull()
-    for (let i = 0; i < 60 * 20; i++) world.step(b, 0, -0.05, false, 1 / 60)
-    expect(b.z).toBeLessThan(733 * m)                // 문 벽 바로 앞까지 왔다
-    expect(b.z).toBeGreaterThan(730.2 * m)           // 벽을 뚫지 않았다
-    expect(Math.abs(b.feet + 26 * m)).toBeLessThan(0.1)   // 문 앞 땅 = 바닥(남쪽 보행로 잇기로 약 5 cm 높다)
+    for (let i = 0; i < 60 * 25; i++) world.step(b, -nx * 0.05, -ny * 0.05, false, 1 / 60)
+    const front = ((b.x / m - dx) * nx + (b.z / m - dy) * ny) * m      // 문 면 앞 거리(m)
+    expect(front).toBeLessThan(R + 0.35)                                  // 문 면 바로 앞까지 왔다
+    if (!through) expect(front).toBeGreaterThan(-0.05)                    // 면을 뚫지 않았다
+    expect(Math.abs(b.feet - fz * m)).toBeLessThan(0.12)
+  })
+
+  // 2026-12-15 사용자: 학습관 남쪽 끝의 파란 땅(1층 바닥 높이 마당)과 같은 바닥 높이 구름다리로 학습관 1층에서 본관 2층(−5복셀)으로 간다
+  it('학습관 1층 마당에서 구름다리를 건너 본관 2층 뒷벽까지 같은 높이로 간다', () => {
+    const b = world.spawn(665.2 * m, 515 * m, 1)!
+    expect(b).not.toBeNull()
+    expect(Math.abs(b.feet + 5 * m)).toBeLessThan(0.12)
+    let lo = b.feet, hi = b.feet
+    for (let i = 0; i < 60 * 25; i++) {
+      world.step(b, 0, 0.05, false, 1 / 60)
+      lo = Math.min(lo, b.feet); hi = Math.max(hi, b.feet)
+    }
+    expect(b.z).toBeGreaterThan((559.2 * m) - R - 0.35)                  // 본관 뒷벽(y 559.2) 바로 앞까지 건넜다
+    expect(b.z).toBeLessThan(559.2 * m)
+    expect(Math.abs(b.x - 665.2 * m)).toBeLessThan(0.3)                   // 다리 옆 유리에 밀려 비껴가지 않았다
+    expect(hi - lo).toBeLessThan(0.12)                                    // 다리 위에서 떨어지거나 오르지 않았다
+    expect(Math.abs(b.feet + 5 * m)).toBeLessThan(0.12)
   })
 })
