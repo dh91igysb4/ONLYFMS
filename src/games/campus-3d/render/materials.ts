@@ -255,7 +255,9 @@ export function detailGeometries(items: DetItem[], at: { x: number; y: number; z
 }
 
 /**
- * 그림 판(det 't: img'): 둥근 판에 그림(public/campus3d/<src>)을 붙인다. 판 뒤 몸통(두께)은 det의 다른 도형이 맡는다.
+ * 그림 판(det 't: img'): 그림(public/campus3d/<src>)을 붙인다. 판 뒤 몸통(두께)은 det의 다른 도형이 맡는다.
+ * sh 'rect'는 네모 판(투명한 곳은 버림, 벽에 붙인 글자), 없으면 둥근 판. dp가 있으면 앞면에서 벽 쪽으로 dp복셀만큼
+ * 같은 그림을 겹겹이 깔아(뒤 겹일수록 어둡게) 도드라진 글자의 옆면을 낸다.
  * at: 모델 자리(복셀), m: 1복셀 m, base: 자료 주소.
  */
 export async function imageMeshes(items: DetItem[], at: { x: number; y: number; z: number }, m: number, base: string): Promise<THREE.Mesh[]> {
@@ -267,14 +269,26 @@ export async function imageMeshes(items: DetItem[], at: { x: number; y: number; 
     const tex = await loader.loadAsync(`${base}${it.src}`)
     tex.colorSpace = THREE.SRGBColorSpace
     tex.anisotropy = 4
-    const g = new THREE.CircleGeometry((w / 2) * m, 64)
-    g.scale(1, (z1 - z0) / w, 1)
-    // 원판은 three +Z(자료 +y, 남 90°)를 본다 → rz°를 보게 세로축으로 돌린다
-    g.rotateY((-(rz - 90) * Math.PI) / 180)
-    g.translate((at.x + cx) * m, (at.z + (z0 + z1) / 2) * m, (at.y + cy) * m)
-    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0 }))
-    mesh.receiveShadow = true
-    out.push(mesh)
+    const rect = it.sh === 'rect'
+    const dp = it.dp ?? 0
+    const layers = dp > 0 ? Math.max(2, Math.ceil(dp / 0.08)) : 1
+    // 앞면이 보는 쪽(three: x = 동, z = 남)
+    const a = (rz * Math.PI) / 180
+    const nx = Math.cos(a), nz = Math.sin(a)
+    for (let k = 0; k < layers; k++) {
+      const back = layers === 1 ? 0 : (dp * k) / (layers - 1) // 0 = 앞면
+      const g = rect ? new THREE.PlaneGeometry(w * m, (z1 - z0) * m) : new THREE.CircleGeometry((w / 2) * m, 64)
+      if (!rect) g.scale(1, (z1 - z0) / w, 1)
+      // 판은 three +Z(자료 +y, 남 90°)를 본다 → rz°를 보게 세로축으로 돌린다
+      g.rotateY((-(rz - 90) * Math.PI) / 180)
+      g.translate((at.x + cx - nx * back) * m, (at.z + (z0 + z1) / 2) * m, (at.y + cy - nz * back) * m)
+      const shade = k === 0 ? 1 : 0.72
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0, color: new THREE.Color(shade, shade, shade) })
+      if (rect) mat.alphaTest = 0.5
+      const mesh = new THREE.Mesh(g, mat)
+      mesh.receiveShadow = true
+      out.push(mesh)
+    }
   }
   return out
 }

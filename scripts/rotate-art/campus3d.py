@@ -178,8 +178,9 @@ def det_json(m, art=''):
             h = (p[3] - p[2]) * sc
             p[2], p[3] = zr(mid) - h / 2, zr(mid) + h / 2
         d = {'t': it['t'], 'p': [round(float(v), 3) for v in p], 'c': rgb(it['c']), 'm': it['m'] if MAT is None else MAT.get(it['c'], 0)}
-        if 'src' in it:
-            d['src'] = it['src']
+        for k in ('src', 'sh', 'dp'):
+            if k in it:
+                d[k] = it[k]
         out.append(d)
     return out
 
