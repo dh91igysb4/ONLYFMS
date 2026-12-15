@@ -1,3 +1,6 @@
 /* 로그인 없는 보기 전용 화면(/view/:game) */
 .pv { max-width: 1200px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .pv-title { margin: 0; font-size: 18px; color: var(--ink); }
+.pv-gate { display: flex; flex-direction: column; gap: 10px; max-width: 360px; width: 100%; margin: 24px auto; }
+.pv-lead { margin: 0; color: var(--ink); }
+.pv-field { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; }

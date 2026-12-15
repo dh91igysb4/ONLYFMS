@@ -48,6 +48,7 @@ beforeEach(() => {
     if (name === 'admin_list_users') return users.filter((u) => u.status === args.p_status)
     if (name === 'admin_bank_status') return bank
     if (name === 'admin_suggestion_list') return []
+    if (name === 'admin_public_visits') return [{ game_id: 'campus-3d', name: '홍길동', created_at: '2026-12-15T10:00:00Z' }]
     if (name === 'admin_set_status') {
       users = users.map((u) => (u.id === args.p_user ? { ...u, status: args.p_status as string } : u))
       return null
@@ -188,4 +189,11 @@ test('골드 섹션: 최근 장부를 읽는다', async () => {
   renderPage()
   expect(await screen.findByRole('heading', { name: 'JWD' })).toBeTruthy()
   await waitFor(() => expect(rpcMock).toHaveBeenCalledWith('admin_gold_ledger', { p_limit: 50 }))
+})
+
+test('admin sees the public view guestbook', async () => {
+  render(<AdminPage />)
+  expect(await screen.findByRole('heading', { name: '방명록' })).toBeInTheDocument()
+  expect(await screen.findByText('홍길동')).toBeInTheDocument()
+  expect(rpcMock).toHaveBeenCalledWith('admin_public_visits', { p_limit: 200 })
 })
