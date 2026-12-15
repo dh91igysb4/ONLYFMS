@@ -156,4 +156,18 @@ describe.skipIf(!existsSync(resolve(DIR, 'scene.json')))('실제 캠퍼스 자�
       }
     }
   })
+
+  // 본관 현관(2026-12-15 사용자 "이게 건물 입구냐"): 길에서 북쪽으로 걸으면 계단을 올라 마당(문 바닥 −26복셀)을 지나
+  // 건물 앞면(y 645.2) 안쪽 들어간 곳의 문 유리(서쪽 칸 y 639.2, 동쪽 칸 y 643.2)에 닿는다
+  it.each([
+    ['곧은 계단', 723],
+    ['둥근 서쪽 끝', 703],
+  ])('본관 앞 길에서 %s으로 올라 현관 문까지 막힘 없이 간다', (_name, x) => {
+    const b = world.spawn(x * m, 690 * m)!
+    expect(b).not.toBeNull()
+    for (let i = 0; i < 60 * 20; i++) world.step(b, 0, -0.05, false, 1 / 60)
+    expect(b.z).toBeLessThan(645.2 * m)              // 앞면 안쪽(문 칸)까지 들어왔다
+    expect(b.z).toBeGreaterThan(639.2 * m)           // 문 벽을 뚫지 않았다
+    expect(b.feet).toBeCloseTo(-26 * m, 1)
+  })
 })
