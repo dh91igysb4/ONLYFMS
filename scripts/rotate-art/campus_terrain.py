@@ -482,7 +482,7 @@ def ground(seed=5, checker=True):
                 d.line([xx_, px3(y + h) - 62, xx_, px3(y + h) - 6], fill='#e9e7df', width=2)
     fx, fy, fw, fh = FIELD
     # 인조잔디: 사용자 사진(2026-12-15, 4층에서 본 운동장·맑은 날 운동장)은 짙은 청록빛 초록. 3D 화면은 풀빛을 한 번 더 누르므로 그만큼 밝게 둔다
-    TURF = ('#38804f', '#3f8a57') if not checker else ('#3f8f45', '#4a9c4f')
+    TURF = ('#2f6448', '#356c4e') if not checker else ('#3f8f45', '#4a9c4f')   # 사용자 사진 q4(2026-12-15): 짙은 청록빛 인조잔디
     x0, y0, x1, y1 = px3(fx), px3(fy), px3(fx + fw) - 1, px3(fy + fh) - 1
     for yy_ in range(y0, y1 + 1):
         d.line([x0, yy_, x1, yy_], fill=TURF[((yy_ - y0) // 64) % 2])
