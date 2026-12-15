@@ -243,4 +243,24 @@ describe.skipIf(!existsSync(resolve(DIR, 'scene.json')))('실제 캠퍼스 자�
     expect(hi - lo).toBeLessThan(0.12)                                    // 다리 위에서 떨어지거나 오르지 않았다
     expect(Math.abs(b.feet + 5 * m)).toBeLessThan(0.12)
   })
+  // 2026-12-16 사용자(빨간 선): 구름다리 밑 본관 뒤 길을 동쪽으로 걷다가 학습관 마당 동쪽 끝에서 북쪽 계단(5)을 올라 벽돌 아래 마당(−3)으로 간다.
+  // 다리 밑 길은 본관 벽부터 학습관 마당 옹벽(y 536)까지 평평한 −28.3, 계단은 길 높이에서 시작한다
+  it('구름다리 밑 뒤 길에서 계단 5를 올라 아래 마당까지 막힘 없이 간다', () => {
+    const b = world.spawn(630 * m, 540 * m, 1)!
+    expect(b).not.toBeNull()
+    expect(Math.abs(b.feet + 28.3 * m)).toBeLessThan(0.12)                 // 다리 밑 길 북쪽 끝(옹벽 바로 앞)도 길 높이
+    for (let i = 0; i < 60 * 20 && b.x < 706 * m; i++) {
+      world.step(b, 0.05, 0, false, 1 / 60)
+      if (b.x < 690 * m) expect(Math.abs(b.feet + 28.3 * m)).toBeLessThan(0.12)   // 다리 밑을 지나는 동안 평평하다(x 692부터 계단 아래 끝)
+    }
+    expect(b.x).toBeGreaterThan(705 * m)
+    let prev = b.feet
+    for (let i = 0; i < 60 * 30 && b.z > 480 * m; i++) {
+      world.step(b, 0, -0.05, false, 1 / 60)
+      expect(b.feet).toBeGreaterThanOrEqual(prev - 1e-6)                    // 오르기만 한다(계단 중간에 턱·구덩이 없음)
+      prev = b.feet
+    }
+    expect(b.z).toBeLessThan(481 * m)                                       // 계단 위 아래 마당까지 왔다
+    expect(Math.abs(b.feet + 3 * m)).toBeLessThan(0.12)
+  })
 })
