@@ -48,6 +48,30 @@ describe('ProduceSell', () => {
     expect(onSell).toHaveBeenLastCalledWith(stock, all)
   })
 
+  test('개수를 골라 일부만 판다: 고른 개수와 그 금액을 보낸다', () => {
+    const onSell = vi.fn()
+    const farm = farmWith({ stock })
+    render(<ProduceSell farm={farm} now={now} econRate={rate} busy={false} onSell={onSell} />)
+    const less = screen.getByRole('button', { name: '무 하나 덜 팔기' })
+    for (let i = 0; i < 3; i++) fireEvent.click(less)
+    expect(screen.getByLabelText('무 팔 개수')).toHaveTextContent('37')
+    fireEvent.click(screen.getByRole('button', { name: '무 하나 더 팔기' }))
+    const pay = sellQuote(farm, { radish: 38 }, NOW, rate).pay
+    fireEvent.click(screen.getByRole('button', { name: `무 38개 팔기 ${pay.toLocaleString('ko-KR')} JWD` }))
+    expect(onSell).toHaveBeenLastCalledWith({ radish: 38 }, pay)
+  })
+
+  test('개수는 1개 아래·보유 수 위로 가지 않는다', () => {
+    const farm = farmWith({ stock: { egg: 2 } })
+    render(<ProduceSell farm={farm} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)
+    const more = screen.getByRole('button', { name: '달걀 하나 더 팔기' })
+    const less = screen.getByRole('button', { name: '달걀 하나 덜 팔기' })
+    expect(more).toBeDisabled()
+    fireEvent.click(less)
+    expect(screen.getByLabelText('달걀 팔 개수')).toHaveTextContent('1')
+    expect(less).toBeDisabled()
+  })
+
   test('한도를 넘으면 씨앗값만 준다는 안내', () => {
     const farm = farmWith({ stock: { pumpkin: 50 } })
     render(<ProduceSell farm={farm} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)

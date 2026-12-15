@@ -544,6 +544,8 @@
 .fish-farm-on { box-shadow: inset 0 0 0 2px var(--accent-strong); }
 .fish-farm-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fish-farm-row > .btn { flex-shrink: 0; white-space: nowrap; }
+.fish-sell-qty { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
+.fish-sell-qty > span { min-width: 2.5ch; text-align: center; font-variant-numeric: tabular-nums; }
 /* 내 섬 C: 가구 놓기 창 */
 .fish-furn-list { display: flex; flex-wrap: wrap; gap: 6px; }
 
