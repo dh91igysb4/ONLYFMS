@@ -40,3 +40,28 @@ test('account brand_mode drives the header on every device', async () => {
   expect(getBrandMode()).toBe('hidden')
   setBrandMode('all')
 })
+
+test('/view/campus-3d opens without login', async () => {
+  setAuth(null, false)
+  window.history.pushState({}, '', '/view/campus-3d')
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: '학교 캠퍼스 3D' })).toBeInTheDocument()
+  // 방명록에 이름을 남겨야 들어간다
+  expect(screen.queryByRole('button', { name: '둘러보기' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '들어가기' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('이름을 1~20자로 적어 주세요')
+  fireEvent.change(screen.getByRole('textbox', { name: '이름' }), { target: { value: ' 홍길동 ' } })
+  fireEvent.click(screen.getByRole('button', { name: '들어가기' }))
+  expect(await screen.findByRole('button', { name: '둘러보기' })).toBeInTheDocument()
+  const { mocks } = await import('../platform/auth/testUtils.tsx')
+  expect(mocks.rpc).toHaveBeenCalledWith('log_public_visit', { p_game: 'campus-3d', p_name: '홍길동' })
+  expect(screen.queryByRole('button', { name: '드론 겹치기' })).toBeNull()
+  expect(screen.queryByText('playONLYFMS')).toBeNull() // 로그인 화면으로 보내지 않는다
+})
+
+test('/view of a game without publicView is not found', async () => {
+  setAuth(null, false)
+  window.history.pushState({}, '', '/view/who-are-ya')
+  render(<App />)
+  expect(await screen.findByText('찾을 수 없는 화면입니다.')).toBeInTheDocument()
+})

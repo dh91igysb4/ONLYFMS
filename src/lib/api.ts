@@ -76,6 +76,8 @@ const MESSAGES: Record<string, string> = {
   timeout: '제한 시간이 끝났습니다',
   not_joined: '참가한 대회가 아닙니다',
   unknown_game: '없는 게임입니다',
+  visit_name_invalid: '이름을 1~20자로 적어 주세요',
+  rate_limited: '잠시 뒤에 다시 해 주세요',
   not_opened: '문제를 다시 열어 주세요',
   bank_empty: '출제할 문제가 없습니다',
   unauthorized: '로그인이 필요합니다',
