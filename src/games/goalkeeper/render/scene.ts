@@ -5,7 +5,8 @@ import * as THREE from 'three'
 import { buildCampus } from '../../campus-3d/render/campusScene.ts'
 import { heightAt } from '../../campus-3d/render/data.ts'
 import { makePost } from '../../campus-3d/render/look.ts'
-import { BALL_R, BAR_Y, GOAL_WORLD, KEEPER, POST_X, TICK_HZ } from '../constants.ts'
+import { BALL_R, GOAL_WORLD, KEEPER, TICK_HZ } from '../constants.ts'
+import { hipFov, loadSettings } from '../../aim-range/sens.ts'
 import { diveHip, keeperBody } from '../sim.ts'
 import type { Person, State } from '../sim.ts'
 import { facing } from '../control.ts'
@@ -29,6 +30,7 @@ type Rig = {
   root: THREE.Group
   /** 몸통 아래 축(엉덩이) */
   hips: THREE.Group
+  head: THREE.Mesh
   armL: THREE.Group
   armR: THREE.Group
   legL: THREE.Group
@@ -51,7 +53,7 @@ function limb(len: number, r: number, mat: THREE.Material, end?: THREE.Material,
 }
 
 /** 사람 하나(발이 원점, 키 약 1.8 m, +z를 본다) */
-function person(shirt: number, shorts: number, gloves: boolean): Rig {
+function person(shirt: number, shorts: number, gloves: boolean, firstPerson = false): Rig {
   const std = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 })
   const mShirt = std(shirt), mShorts = std(shorts), mSkin = std(COL.skin), mSock = std(COL.sock), mBoot = std(COL.boot)
   const root = new THREE.Group()
@@ -75,6 +77,8 @@ function person(shirt: number, shorts: number, gloves: boolean): Rig {
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), std(COL.hair))
   hair.position.y = 0.785
   hips.add(hair)
+  // 1인칭 몸: 머리는 카메라가 들어앉는 자리라 화면에서 뺀다(층 1은 카메라가 보지 않는다). 몸통·팔·다리는 내려다보면 보인다
+  if (firstPerson) for (const o of [head, hair]) o.layers.set(1)
   const armL = limb(0.62, 0.055, mShirt, gloves ? std(COL.glove) : mSkin, gloves ? 0.075 : 0.05)
   const armR = limb(0.62, 0.055, mShirt, gloves ? std(COL.glove) : mSkin, gloves ? 0.075 : 0.05)
   armL.position.set(0.23, 0.55, 0)
@@ -92,7 +96,7 @@ function person(shirt: number, shorts: number, gloves: boolean): Rig {
     void thigh
   }
   hips.add(legL, legR)
-  return { root, hips, armL, armR, legL, legR }
+  return { root, hips, head, armL, armR, legL, legR }
 }
 
 function resetPose(r: Rig): void {
@@ -152,31 +156,12 @@ export async function createGoalScene(host: HTMLElement, opts: { base: string; o
   const gy = heightAt(terrain, GOAL_WORLD.x / m, GOAL_WORLD.z / m) * m
   const W = (x: number, y: number, z: number) => new THREE.Vector3(GOAL_WORLD.x + x, gy + y, GOAL_WORLD.z + z)
 
-  // 키퍼 뒤 카메라와 공 사이를 가리는 북쪽 골대 그물·뒤 틀(골라인 뒤 골문 부피, 운동장 메시와 det)은 잘라 그리지 않는다(그물벽·운동장은 그대로).
-  // 이 상자 안에는 운동장 시설(field) 말고 다른 건물이 없다. 재질은 건물과 함께 쓰지만 잘리는 곳은 이 상자뿐이다.
-  renderer.localClippingEnabled = true
-  // clipIntersection: 모든 면의 음(-)쪽, 곧 상자 안만 잘린다(면의 법선은 상자 안을 등진다 → 안쪽이 음)
-  const clip = [
-    new THREE.Plane(new THREE.Vector3(0, 0, 1), -(GOAL_WORLD.z - 0.02)),
-    new THREE.Plane(new THREE.Vector3(0, 0, -1), GOAL_WORLD.z - 1.8),
-    new THREE.Plane(new THREE.Vector3(-1, 0, 0), GOAL_WORLD.x - POST_X - 0.3),
-    new THREE.Plane(new THREE.Vector3(1, 0, 0), -(GOAL_WORLD.x + POST_X + 0.3)),
-    new THREE.Plane(new THREE.Vector3(0, 1, 0), -(gy + BAR_Y + 0.3)),
-  ]
-  scene.traverse((o) => {
-    if (o.name !== 'field' && !o.name.startsWith('field-det-')) return
-    const ms = (o as THREE.Mesh).material
-    for (const mt of Array.isArray(ms) ? ms : [ms]) {
-      mt.clippingPlanes = clip
-      mt.clipIntersection = true
-    }
-  })
-
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 3000)
-  let camX = 0, camZ = 0, camAt = 0, camInit = false
+  // 1인칭 키퍼 눈. 시야각은 에임 훈련장 설정(캠퍼스 걷기와 같다)
+  const fov = hipFov(loadSettings())
+  const camera = new THREE.PerspectiveCamera(Number.isFinite(fov) ? fov : 75, 1, 0.05, 3000)
   const post = makePost(renderer, scene, camera, coarse)
 
-  const keeper = person(COL.keeper, COL.keeperShorts, true)
+  const keeper = person(COL.keeper, COL.keeperShorts, true, true)
   const kicker = person(COL.kicker, COL.kickerShorts, false)
   const runner = person(COL.kicker, COL.kickerShorts, false)
   scene.add(keeper.root, kicker.root, runner.root)
@@ -295,6 +280,7 @@ export async function createGoalScene(host: HTMLElement, opts: { base: string; o
 
   let disposed = false
   const gp = new THREE.Vector3()
+  const eye = new THREE.Vector3()
   return {
     canvas: renderer.domElement,
     frame(s, prev, a, look) {
@@ -320,27 +306,16 @@ export async function createGoalScene(host: HTMLElement, opts: { base: string; o
         gauge.quaternion.copy(camera.quaternion)
         gauge.scale.setScalar(Math.max(1, gp.distanceTo(camera.position) / 8))
       }
-      // 3인칭 카메라: 키퍼 어깨 뒤, 골대 뒤 그물벽 앞까지만
-      const kx = keeper.root.position.x - GOAL_WORLD.x, kz = keeper.root.position.z - GOAL_WORLD.z
-      // 카메라 기준점은 키퍼를 부드럽게 따라간다(다이브로 몸이 확 움직여도 화면이 휘둘리지 않고, 키퍼가 화면 밖으로 나가지 않는다)
-      const now = performance.now()
-      const cdt = Math.min(0.1, (now - camAt) / 1000)
-      camAt = now
-      const ca = camInit ? 1 - Math.exp(-cdt * 6) : 1
-      camInit = true
-      camX += (kx - camX) * ca
-      camZ += (kz - camZ) * ca
-      const cx0 = camX, cz0 = camZ
+      // 1인칭: 키퍼 머리(다이브·넘어짐 자세를 따라 움직인다) 조금 앞에서, 마우스로 정한 쪽을 본다(몸이 기울어도 화면은 기울이지 않는다)
+      keeper.root.updateMatrixWorld(true)
+      keeper.head.getWorldPosition(eye)
       const [fx, fz] = facing(look.yaw)
       const cp = Math.cos(look.pitch), sp = Math.sin(look.pitch)
-      const dist = 3.4
-      const tx = cx0, ty = 1.6, tz = cz0
-      let ex = tx - fx * cp * dist, ey = ty - sp * dist + 0.5, ez = tz - fz * cp * dist
-      // 골대 뒤 그물벽(z −1.9) 앞까지만, 골라인 뒤에서는 가로대(2.41 m) 아래 눈높이로 둔다(골문 안 그물·틀은 위에서 잘라 그리지 않는다)
-      ez = Math.max(-1.5, ez)
-      ey = Math.max(0.35, Math.min(ez < 0.2 ? 2.2 : 6, ey))
-      camera.position.copy(W(ex, ey, ez))
-      camera.lookAt(W(tx + fx * cp * 12, ty + sp * 12, tz + fz * cp * 12))
+      eye.x += fx * cp * 0.1
+      eye.y = Math.max(gy + 0.2, eye.y + 0.03)
+      eye.z += fz * cp * 0.1
+      camera.position.copy(eye)
+      camera.lookAt(eye.x + fx * cp * 12, eye.y + sp * 12, eye.z + fz * cp * 12)
       post.render()
     },
     dispose() {

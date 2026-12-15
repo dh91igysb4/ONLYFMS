@@ -1,6 +1,6 @@
 import type { Manifest } from '../types.ts'
 
-/** 골키퍼: 학교 운동장 북쪽 골대에서 리매치식 3인칭 골키퍼로 슛 20개를 막는다. 숨김으로 먼저 올린다. */
+/** 골키퍼: 학교 운동장 북쪽 골대에서 리매치식 골키퍼(1인칭)로 슛 20개를 막는다. 숨김으로 먼저 올린다. */
 export const manifest: Manifest = {
   id: 'goalkeeper',
   name: '골키퍼',
