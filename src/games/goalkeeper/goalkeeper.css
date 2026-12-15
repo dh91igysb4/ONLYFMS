@@ -1,0 +1,129 @@
+/* 골키퍼 화면. HUD·창 색은 theme.css 토큰만 쓴다. 캔버스 안(3D 장면) 색은 고정색이다 (CLAUDE.md 색 예외). */
+.gk { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gk-stage {
+  position: relative;
+  width: 100%;
+  max-width: min(100%, calc(78vh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  margin: 0 auto;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--panel);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.gk-stage:fullscreen { max-width: none; width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; }
+@media (pointer: coarse) {
+  .gk-stage { aspect-ratio: auto; height: min(78vh, 120vw); max-width: none; }
+}
+.gk-host { position: absolute; inset: 0; }
+.gk-host canvas { display: block; width: 100%; height: 100%; }
+.gk-hud {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  text-shadow: 0 1px 2px var(--bg);
+  pointer-events: none;
+}
+.gk-up {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 10px;
+  height: 120px;
+  margin-top: -60px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  pointer-events: none;
+}
+.gk-up-fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 5px; background: var(--accent-strong); }
+.gk-up span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; font-size: 12px; color: var(--ink); white-space: nowrap; text-shadow: 0 1px 2px var(--bg); }
+.gk-toast {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 800;
+  pointer-events: none;
+  animation: gk-pop 1.3s ease-out forwards;
+}
+@keyframes gk-pop { 0% { opacity: 0; transform: translate(-50%, 8px); } 12% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; } 100% { opacity: 0; } }
+.gk-panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(92%, 560px);
+  max-height: 90%;
+  overflow: auto;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  color: var(--ink);
+}
+.gk-panel h2 { margin: 0 0 8px; }
+.gk-panel ul { margin: 8px 0; padding-left: 20px; }
+.gk-panel li { margin: 4px 0; }
+.gk-full {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.gk-quit { align-self: flex-start; }
+.gk-stick {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 40%, transparent);
+  touch-action: none;
+}
+.gk-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 55%, transparent);
+  pointer-events: none;
+}
+.gk-buttons { position: absolute; right: 16px; bottom: 48px; display: flex; gap: 12px; align-items: flex-end; }
+.gk-tbtn {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 60%, transparent);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  touch-action: none;
+}
+.gk-tbtn-dive { width: 92px; height: 92px; background: color-mix(in srgb, var(--accent-strong) 55%, transparent); }

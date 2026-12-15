@@ -24,6 +24,7 @@ import { Game as Missing11Game } from './missing-11/Game.tsx'
 import { Game as AimRangeGame } from './aim-range/Game.tsx'
 import { Game as TreeChopGame } from './tree-chop/Game.tsx'
 import { Game as Campus3dGame } from './campus-3d/Game.tsx'
+import { Game as GoalkeeperGame } from './goalkeeper/Game.tsx'
 import { PublicView as Campus3dPublic } from './campus-3d/PublicView.tsx'
 
 /** 게임 화면이 받는 props. 플랫폼(PlayRunner)이 상태를 쥐고, 화면은 그리기와 입력만 맡는다 (§4.2). */
@@ -50,6 +51,7 @@ const components: Record<string, ComponentType<GameProps>> = {
   'aim-range': AimRangeGame,
   'tree-chop': TreeChopGame,
   'campus-3d': Campus3dGame,
+  goalkeeper: GoalkeeperGame,
 }
 
 export function getGameComponent(id: string): ComponentType<GameProps> | undefined {
