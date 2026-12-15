@@ -853,25 +853,27 @@
 .fish-bottom [hidden] { display: none !important; }
 
 /* 벌목 미니게임(v51, ChopPanel.tsx). 캔버스는 작은 픽셀 그림을 정수 배율 느낌으로 키운다 */
-.fish-chop { display: flex; flex-direction: column; gap: 6px; user-select: none; -webkit-user-select: none; }
+.fish-chop { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; user-select: none; -webkit-user-select: none; }
+/* 그림은 창의 남은 자리를 채운다(가로·세로 중 먼저 닿는 쪽까지, 비율 112:144). 작은 화면은 최소 높이 240px에서 창이 스크롤된다 */
+.fish-chop-fit { --chop-w: min(100cqw, 100cqh * 112 / 144); flex: 1 1 0; min-height: 240px; container-type: size; display: flex; align-items: center; justify-content: center; }
 .fish-chop-row { display: flex; align-items: center; gap: 6px; font-family: var(--px-font-small); font-size: 11px; }
 .fish-chop-bar { flex: 1; height: 10px; background: var(--px-paper-lo); box-shadow: inset 0 0 0 2px var(--px-wood); position: relative; overflow: hidden; }
 .fish-chop-bar i { position: absolute; left: 2px; top: 2px; bottom: 2px; max-width: calc(100% - 4px); background: var(--px-green); }
 .fish-chop-bar i.low { background: var(--px-red); }
 .fish-chop-bar.time i { background: var(--px-blue); }
-.fish-chop-stage { position: relative; width: 100%; max-width: 336px; align-self: center; aspect-ratio: 112 / 144; box-shadow: 0 0 0 2px var(--px-wood); touch-action: none; }
+.fish-chop-stage { position: relative; width: var(--chop-w); aspect-ratio: 112 / 144; box-shadow: 0 0 0 2px var(--px-wood); touch-action: none; }
 .fish-chop-stage canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-.fish-chop-count { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-family: var(--px-font); font-size: 28px; color: var(--px-ink); text-shadow: var(--px-text); pointer-events: none; }
-.fish-chop-gain { position: absolute; top: 42px; left: 0; right: 0; text-align: center; font-family: var(--px-font-small); font-size: 12px; color: var(--px-gold); text-shadow: var(--px-text); pointer-events: none; }
-.fish-chop-stun { position: absolute; top: 34%; left: 0; right: 0; text-align: center; font-family: var(--px-font); font-size: 16px; color: var(--px-red); text-shadow: var(--px-text); pointer-events: none; }
-.fish-chop-over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; text-align: center; background: color-mix(in srgb, var(--px-wood) 80%, transparent); color: var(--px-ink); text-shadow: var(--px-text); font-family: var(--px-font-small); font-size: 12px; line-height: 1.6; }
+.fish-chop-count { position: absolute; top: calc(var(--chop-w) * 8 / 336); left: 0; right: 0; text-align: center; font-family: var(--px-font); font-size: max(28px, var(--chop-w) * 28 / 336); color: var(--px-ink); text-shadow: var(--px-text); pointer-events: none; }
+.fish-chop-gain { position: absolute; top: max(42px, var(--chop-w) * 42 / 336); left: 0; right: 0; text-align: center; font-family: var(--px-font-small); font-size: max(12px, var(--chop-w) * 12 / 336); color: var(--px-gold); text-shadow: var(--px-text); pointer-events: none; }
+.fish-chop-stun { position: absolute; top: 34%; left: 0; right: 0; text-align: center; font-family: var(--px-font); font-size: max(16px, var(--chop-w) * 16 / 336); color: var(--px-red); text-shadow: var(--px-text); pointer-events: none; }
+.fish-chop-over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; text-align: center; background: color-mix(in srgb, var(--px-wood) 80%, transparent); color: var(--px-ink); text-shadow: var(--px-text); font-family: var(--px-font-small); font-size: max(12px, var(--chop-w) * 12 / 336); line-height: 1.6; }
 .fish-chop-over.dim { background: color-mix(in srgb, var(--px-wood) 65%, transparent); }
 .fish-chop-over p { margin: 0; }
-.fish-chop-over b { font-family: var(--px-font); font-size: 18px; }
-.fish-chop-total { font-family: var(--px-font); font-size: 16px; color: var(--px-gold); }
+.fish-chop-over b { font-family: var(--px-font); font-size: max(18px, var(--chop-w) * 18 / 336); }
+.fish-chop-total { font-family: var(--px-font); font-size: max(16px, var(--chop-w) * 16 / 336); color: var(--px-gold); }
 .fish-chop-warn { color: var(--px-red); }
 .fish-chop-keys { color: var(--px-muted); }
-.fish-chop-start { font-family: var(--px-font); font-size: 15px; padding: 6px 20px; color: var(--px-ink); text-shadow: var(--px-text); background: var(--px-wood-mid); border: 0; box-shadow: inset 0 0 0 2px var(--px-wood), inset 0 4px 0 var(--px-btn-hi), inset 0 -5px 0 var(--px-btn-lo); cursor: pointer; }
+.fish-chop-start { font-family: var(--px-font); font-size: max(15px, var(--chop-w) * 15 / 336); padding: 6px 20px; color: var(--px-ink); text-shadow: var(--px-text); background: var(--px-wood-mid); border: 0; box-shadow: inset 0 0 0 2px var(--px-wood), inset 0 4px 0 var(--px-btn-hi), inset 0 -5px 0 var(--px-btn-lo); cursor: pointer; }
 .fish-chop-pads { display: flex; gap: 8px; }
 .fish-chop-pads button { flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--px-font); font-size: 16px; color: var(--px-ink); text-shadow: var(--px-text); background: var(--px-wood-mid); border: 0; box-shadow: inset 0 0 0 2px var(--px-wood), inset 0 4px 0 var(--px-btn-hi), inset 0 -5px 0 var(--px-btn-lo); touch-action: manipulation; cursor: pointer; }
 .fish-chop-pads button:disabled { opacity: 0.45; cursor: default; }
