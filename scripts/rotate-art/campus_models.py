@@ -1908,7 +1908,7 @@ def moongate():
 # 구령대 + 구름다리(2026-12-15 사용자 "운동장이랑 본관 사이에 구령대랑 구름다리"): 자리·바닥은 네이버 위성(X 57.4~60.6, Y 35~40)과 드론 43초,
 # 모양은 사용자 사진(운동장 동쪽에서 본 구령대): 흰 무대 상자, 운동장 쪽(북)이 트였고 천장과 옆벽이 둥글게 이어진다. 무대 바닥은 운동장 + 약 0.9 m,
 # 앞 양 끝에 초록 계단, 뒷벽 가운데 위쪽에 반원 창, 평지붕(드론: 연한 청록). 남쪽은 본관 뒤 길까지 흰 벽이 내려가고 한 단 낮은 흰 단이 붙는다.
-# 거기서 본관 뒤 길 위를 건너 본관 북쪽 벽(ㄷ자 틈 X 58.4~59.0)으로 가는 청록 반원통 지붕 유리 다리.
+# 무대 뒤 방에서 본관 뒤 길 위를 건너 본관 북쪽 벽(ㄷ자 틈 X 58.4~59.0)으로 가는 유리 다리(바닥 = 무대 높이, 2026-12-15 사용자 "연결 이상함" → 무대 뒤로 바로 잇게).
 # 바닥 = 본관 뒤 길(−16). 무대 높이·천장 높이는 사진 비율로 잰 값, 다리 높이와 다리 지붕 모양은 추정(위성 청록 띠뿐)
 def podium():
     m = Model(52, 80, 64, PAL)
@@ -1930,11 +1930,11 @@ def podium():
                     if math.hypot(x + 0.5 - cx, z + 0.5 - (CEIL - R)) > R:
                         m.box(x, x + 1, Y0, Y1 - WT, z, z + 1, 'H')
     m.paint(X0 + WT, X1 - WT, Y0, Y1 - WT, UP - 1, UP, '3')   # 초록 무대 바닥
-    m.paint(X0, X1, Y0, Y1, TOPZ - 1, TOPZ, '5')          # 연청록 평지붕
+    m.paint(X0, X1, Y0, Y1, TOPZ - 1, TOPZ, '2')          # 회청록 평지붕(위성·드론)
     m.paint(X0, X1, Y0, Y0 + 1, CEIL, TOPZ, 'h')
-    WC, WR, WZ = (X0 + X1) / 2, 5.0, 41                   # 뒷벽 반원 창(트임)
+    WC, WR, WZ = (X0 + X1) / 2, 4.5, 49                   # 뒷벽 위쪽 반원 창(트임, 사진: 창 너머로 하늘·나무가 보여 무대 뒤 방 지붕보다 높다)
     for x in range(X0, X1):
-        for z in range(UP + 4, CEIL):
+        for z in range(UP + 15, CEIL - 1):
             dx = x + 0.5 - WC
             if abs(dx) < WR and (z < WZ or math.hypot(dx, z + 0.5 - WZ) < WR):
                 m.solid[x, Y1 - WT:Y1, z] = False
@@ -1942,25 +1942,31 @@ def podium():
         for k, y in enumerate(range(0, Y0 + 3)):
             m.box(xs, xe, y, y + 1, 0, min(UP, FL + 2 * (k + 1)), 'H')
             m.paint(xs, xe, y, y + 1, min(UP, FL + 2 * (k + 1)) - 1, min(UP, FL + 2 * (k + 1)), '3')
-    m.box(10, 42, 22, 33, 0, FL, 'h'); m.paint(10, 42, 22, 33, FL - 1, FL, '?')
-    for a in range(12, 40, 6):                            # 흰 벽 줄눈(드론: 판을 이어 붙인 벽)
-        m.paint(a, a + 1, 32, 33, 0, FL - 1, 'w')
+    # 무대 뒤 방(위성 흰 띠 Y 36.4~37.0, 드론: 무대 상자 남쪽에 한 단 낮은 흰 덩이): 무대 바닥 높이에서 들어가는 낮은 방
+    RX0, RX1, RY0, RY1, RT = 10, 42, 22, 31, UP + 14
+    m.box(RX0, RX1, RY0, RY1, 0, RT, 'h'); m.paint(RX0, RX1, RY0, RY1, RT - 1, RT, '?')
+    for a in range(RX0 + 2, RX1 - 2, 6):                  # 흰 벽 줄눈(드론: 판을 이어 붙인 벽)
+        m.paint(a, a + 1, RY1 - 1, RY1, 0, RT - 1, 'w')
     det = m.det = getattr(m, 'det', None) or Det()
-    det.box(10, 16, 31.5, 33, FL, FL + 6, 'H'); det.box(26, 42, 31.5, 33, FL, FL + 6, 'H')
-    det.box(10, 11.5, 22, 33, FL, FL + 6, 'H'); det.box(40.5, 42, 22, 33, FL, FL + 6, 'H')
-    # 구름다리: 바닥 판 + 유리 옆벽 + 흰 기둥 + 청록 반원통 지붕(위성 청록 띠 폭 약 0.6칸)
-    BX0, BX1, BY0, BY1, WH = 16, 26, 33, 80, 14
-    det.box(BX0, BX1, BY0, BY1, FL - 3, FL, 'M')
-    det.box(BX0 + 0.5, BX1 - 0.5, BY0, BY1, FL - 3.6, FL - 3, 'N')
-    for xx in (BX0, BX1 - 0.4):
-        det.box(xx, xx + 0.4, BY0, BY1, FL, FL + WH, '4')
-    for yy in range(BY0, BY1 + 1, 6):
+    det.box(RX0 - 0.5, RX1 + 0.5, RY0, RY1 + 0.5, RT, RT + 1.2, 'H')
+    # 구름다리: 본관 북쪽 벽(ㄷ자 틈) → 무대 뒤 방 남쪽 문. 바닥은 무대와 같은 높이라 본관에서 바로 무대 뒤로 들어간다(위성 청록 띠 폭 약 0.6칸).
+    # 옆벽은 짙은 틀 + 반투명 유리, 지붕은 낮은 청록 둥근 지붕(위성 청록 띠의 둥근 그늘). 다리 높이·벽 모양은 추정
+    BX0, BX1, BY0, BY1, WH = 16, 26, RY1, 80, 13
+    for x in range(BX0 + 2, BX1 - 2):                      # 무대 뒤 방 남쪽 벽에 뚫린 문
+        for z in range(UP, UP + 11):
+            m.solid[x, RY1 - 1, z] = False
+    det.box(BX0, BX1, BY0, BY1, UP - 2.5, UP, 'M')
+    det.box(BX0 + 0.6, BX1 - 0.6, BY0, BY1, UP - 3.2, UP - 2.5, 'N')
+    for xx in (BX0, BX1 - 0.35):
+        det.box(xx, xx + 0.35, BY0, BY1, UP, UP + WH, 'J')
+    for yy in list(range(BY0 + 3, BY1, 5)) + [BY1 - 0.4]:
         for xx in (BX0 + 0.2, BX1 - 0.2):
-            det.box(xx - 0.35, xx + 0.35, yy - 0.35, yy + 0.35, FL, FL + WH, 'H')
+            det.box(xx - 0.3, xx + 0.3, yy - 0.3, yy + 0.3, UP, UP + WH, 'F')
     for xx in (BX0 + 0.2, BX1 - 0.2):
-        det.bar((xx, BY0, FL + WH), (xx, BY1, FL + WH), 0.4, 'H')
-        det.bar((xx, BY0, FL + 3), (xx, BY1, FL + 3), 0.25, 'H')
-    det.vault((BX0 + BX1) / 2, (BY0 + BY1) / 2, FL + WH, FL + WH + 6, BY1 - BY0, (BX1 - BX0) / 2 + 0.5, '6', rz=90)
+        for zz in (UP + 0.3, UP + 4.5, UP + WH - 0.2):
+            det.bar((xx, BY0, zz), (xx, BY1, zz), 0.28, 'F')
+    det.box(BX0 - 0.4, BX1 + 0.4, BY0, BY1, UP + WH, UP + WH + 0.8, '6')
+    det.vault((BX0 + BX1) / 2, (BY0 + BY1) / 2, UP + WH + 0.8, UP + WH + 3.5, BY1 - BY0, (BX1 - BX0) / 2 + 0.4, '6', rz=90)
     return m
 
 
