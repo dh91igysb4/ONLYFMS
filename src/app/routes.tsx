@@ -31,6 +31,7 @@ import { DuelPracticePage } from '../platform/duel/DuelPracticePage.tsx'
 import { getMulti } from '../games/index.ts'
 import { WorldPage } from '../platform/world/WorldPage.tsx'
 import { DuelJoinPage } from '../platform/duel/DuelJoinPage.tsx'
+import { PublicViewPage } from '../platform/public/PublicViewPage.tsx'
 
 /** 옛 타임어택 주소(멀티 탭 아래)는 게임 탭의 스피드 개인전으로 */
 function TimeAttackMoved() {
@@ -50,6 +51,8 @@ export function AppRoutes() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/welcome" element={<WelcomePage />} />
+      {/* 로그인 없이 누구나 여는 보기 전용 화면(manifest publicView) */}
+      <Route path="/view/:game" element={<PublicViewPage />} />
       <Route element={<RequireApproved><Layout /></RequireApproved>}>
         <Route path="/" element={<HomePage />} />
         <Route path="/games" element={<GamesPage />} />

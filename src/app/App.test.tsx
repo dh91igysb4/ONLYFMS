@@ -40,3 +40,20 @@ test('account brand_mode drives the header on every device', async () => {
   expect(getBrandMode()).toBe('hidden')
   setBrandMode('all')
 })
+
+test('/view/campus-3d opens without login', async () => {
+  setAuth(null, false)
+  window.history.pushState({}, '', '/view/campus-3d')
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: '학교 캠퍼스 3D' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '둘러보기' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '드론 겹치기' })).toBeNull()
+  expect(screen.queryByText('playONLYFMS')).toBeNull() // 로그인 화면으로 보내지 않는다
+})
+
+test('/view of a game without publicView is not found', async () => {
+  setAuth(null, false)
+  window.history.pushState({}, '', '/view/who-are-ya')
+  render(<App />)
+  expect(await screen.findByText('찾을 수 없는 화면입니다.')).toBeInTheDocument()
+})

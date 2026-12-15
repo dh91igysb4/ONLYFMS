@@ -24,6 +24,7 @@ import { Game as Missing11Game } from './missing-11/Game.tsx'
 import { Game as AimRangeGame } from './aim-range/Game.tsx'
 import { Game as TreeChopGame } from './tree-chop/Game.tsx'
 import { Game as Campus3dGame } from './campus-3d/Game.tsx'
+import { PublicView as Campus3dPublic } from './campus-3d/PublicView.tsx'
 
 /** 게임 화면이 받는 props. 플랫폼(PlayRunner)이 상태를 쥐고, 화면은 그리기와 입력만 맡는다 (§4.2). */
 export type GameProps = {
@@ -53,6 +54,15 @@ const components: Record<string, ComponentType<GameProps>> = {
 
 export function getGameComponent(id: string): ComponentType<GameProps> | undefined {
   return components[id]
+}
+
+/** 로그인 없는 공개 보기 화면 등록부(manifest `publicView`와 함께, 주소 `/view/:game`). 서버를 부르지 않는 화면만 둔다. */
+const publicViews: Record<string, ComponentType> = {
+  'campus-3d': Campus3dPublic,
+}
+
+export function getPublicView(id: string): ComponentType | undefined {
+  return publicViews[id]
 }
 
 /** 대전 게임 화면이 받는 props (대전 설계 §9). 플랫폼(DuelMatchPage)이 서버 상태·차례·요청을 쥔다. */
