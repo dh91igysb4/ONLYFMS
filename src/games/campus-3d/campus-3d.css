@@ -2,7 +2,24 @@
 .c3 { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .c3-bar { display: flex; flex-wrap: wrap; gap: 6px; }
 .c3-mode.c3-on { background: var(--lime); color: var(--on-accent); border-color: var(--accent-edge); }
-.c3-end { margin-left: auto; }
+.c3-fs { margin-left: auto; }
+.c3-fs.c3-on { background: var(--lime); color: var(--on-accent); border-color: var(--accent-edge); }
+.c3-fs + .c3-end { margin-left: 0; }
+/* 전체화면: 보기 전체가 화면을 덮는 고정 덮개(아이폰 사파리처럼 요소 전체화면이 없어도 동작). 3D 칸이 남는 높이를 다 쓴다 */
+.c3-full {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+.c3-full > * { flex-shrink: 0; }
+.c3-full > .c3-stage { flex: 1 1 0; height: auto; min-height: 0; border-radius: 6px; }
+.c3-full > .c3-stage.c3-drone { flex: 0 1 auto; width: min(100%, calc((100dvh - 120px) * 16 / 9)); margin: 0 auto; }
+.c3-full > .c3-help { display: none; }
 .c3-stage {
   position: relative;
   width: 100%;
@@ -49,6 +66,50 @@
 .c3-pad-b { grid-column: 2; grid-row: 3; }
 .c3-pad-run { grid-column: 3; grid-row: 3; font-size: 12px; }
 .c3-pad-run.c3-on { background: var(--lime); color: var(--on-accent); }
+/* 걷기: 가운데 점(잠긴 동안·손가락), 잠그기 안내, 점프 단추 */
+.c3-cross {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px 0 0 -2px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--bg);
+  pointer-events: none;
+}
+.c3-lockhint {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  color: var(--ink);
+  font-size: 13px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.c3-jump {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  font-size: 14px;
+}
+.c3-updown {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  grid-template-rows: 56px 56px;
+  grid-template-columns: 64px;
+  gap: 6px;
+}
 .c3-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .c3-file input { display: none; }
 .c3-range { display: flex; align-items: center; gap: 8px; color: var(--ink); }
