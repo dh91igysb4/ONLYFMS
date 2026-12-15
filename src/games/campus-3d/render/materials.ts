@@ -130,6 +130,7 @@ export function detailGeometries(items: DetItem[], at: { x: number; y: number; z
   const W = (x: number, y: number, z: number) => new THREE.Vector3((at.x + x) * m, (at.z + z) * m, (at.y + y) * m)
   const col = new THREE.Color()
   for (const it of items) {
+    if (it.t === 'img') continue // 그림 판은 imageMeshes가 따로 그린다
     let g: THREE.BufferGeometry
     if (it.t === 'box') {
       const [cx, cy, cz, sx, sy, sz, rz, tilt] = it.p
@@ -249,6 +250,31 @@ export function detailGeometries(items: DetItem[], at: { x: number; y: number; z
     const merged = mergeGeometries(list, false)
     list.forEach((x) => x.dispose())
     if (merged) out.set(mt, merged)
+  }
+  return out
+}
+
+/**
+ * 그림 판(det 't: img'): 둥근 판에 그림(public/campus3d/<src>)을 붙인다. 판 뒤 몸통(두께)은 det의 다른 도형이 맡는다.
+ * at: 모델 자리(복셀), m: 1복셀 m, base: 자료 주소.
+ */
+export async function imageMeshes(items: DetItem[], at: { x: number; y: number; z: number }, m: number, base: string): Promise<THREE.Mesh[]> {
+  const out: THREE.Mesh[] = []
+  const loader = new THREE.TextureLoader()
+  for (const it of items) {
+    if (it.t !== 'img') continue
+    const [cx, cy, z0, z1, w, rz] = it.p
+    const tex = await loader.loadAsync(`${base}${it.src}`)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 4
+    const g = new THREE.CircleGeometry((w / 2) * m, 64)
+    g.scale(1, (z1 - z0) / w, 1)
+    // 원판은 three +Z(자료 +y, 남 90°)를 본다 → rz°를 보게 세로축으로 돌린다
+    g.rotateY((-(rz - 90) * Math.PI) / 180)
+    g.translate((at.x + cx) * m, (at.z + (z0 + z1) / 2) * m, (at.y + cy) * m)
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0 }))
+    mesh.receiveShadow = true
+    out.push(mesh)
   }
   return out
 }

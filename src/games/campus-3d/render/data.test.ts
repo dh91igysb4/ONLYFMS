@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { droneToThree, heightAt, parseMesh, parseTerrain, rodrigues } from './data.ts'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { droneToThree, heightAt, parseMesh, parseTerrain, rodrigues, type DetItem } from './data.ts'
 
 function meshBuf(quads: number[][]): ArrayBuffer {
   const buf = new ArrayBuffer(4 + quads.length * 16)
@@ -78,5 +80,15 @@ describe('campus-3d 자료', () => {
     const [r, u, b] = [c.right, c.up, c.back]
     expect(r[1] * u[2] - r[2] * u[1]).toBeCloseTo(b[0])
     expect(c.fovY).toBeCloseTo(47.1, 0)
+  })
+
+  it('그림 판(det img)의 그림 파일이 public/campus3d에 있다', () => {
+    const dir = resolve(process.cwd(), 'public/campus3d')
+    const srcs = readdirSync(dir)
+      .filter((f) => f.endsWith('.det.json'))
+      .flatMap((f) => (JSON.parse(readFileSync(resolve(dir, f), 'utf8')) as DetItem[]).filter((it) => it.t === 'img'))
+      .map((it) => (it as { src: string }).src)
+    expect(srcs.length).toBeGreaterThan(0)
+    for (const s of srcs) expect(existsSync(resolve(dir, s))).toBe(true)
   })
 })

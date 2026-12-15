@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { droneToThree, gunzipIfNeeded, heightAt, parseMesh, parseTerrain } from './data.ts'
 import type { DetItem, MeshArrays, Scene, Terrain } from './data.ts'
-import { buildingMaterials, detailGeometries, skyEnvironment } from './materials.ts'
+import { buildingMaterials, detailGeometries, imageMeshes, skyEnvironment } from './materials.ts'
 
 export type ViewMode = 'orbit' | 'walk' | 'drone'
 export type MoveKey = 'f' | 'b' | 'l' | 'r' | 'run'
@@ -194,6 +194,7 @@ export async function createViewer(
   // 건물: 재질 번호마다 그룹(벽돌·유리·골판 등), 유리·금속은 하늘 환경 그림을 비춘다
   scene.environment = skyEnvironment(renderer)
   const mats = buildingMaterials()
+  const imgJobs: Promise<void>[] = []
   for (const b of sceneData.buildings) {
     const buf = artBuf.get(b.art)
     if (!buf) continue
@@ -211,7 +212,9 @@ export async function createViewer(
       dm.receiveShadow = true
       scene.add(dm)
     }
+    if (det.some((it) => it.t === 'img')) imgJobs.push(imageMeshes(det, b, m, base).then((ms) => ms.forEach((x) => ((x.name = `${b.id}-img`), scene.add(x)))))
   }
+  await Promise.all(imgJobs) // 문장 같은 그림 판(그림을 다 받은 뒤 첫 화면)
   scene.add(trees(sceneData, m, coarse))
 
   const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 3000)
