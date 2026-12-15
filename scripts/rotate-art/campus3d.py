@@ -148,7 +148,7 @@ def det_json(m, art=''):
     out = []
     for it in m.det.items:
         p = list(it['p'])
-        if it['t'] == 'box':
+        if it['t'] == 'box' and not it.get('real'):
             cx, cy, cz, sx, sy, sz, rz, tilt = p
             z0, z1 = zr(cz - sz / 2), zr(cz + sz / 2)
             if tilt:
@@ -170,7 +170,7 @@ def det_json(m, art=''):
             p[2] = zr(p[2])
         elif it['t'] == 'roof':
             p[4], p[5] = zr(p[4]), zr(p[5])
-        elif it['t'] == 'fan':
+        elif it['t'] == 'fan' and not it.get('real'):
             p[2], p[3] = zr(p[2]), zr(p[3])
         elif it['t'] == 'img':                            # 그림 판은 가운데만 옮기고 모양(높이)은 실제 비율 그대로
             mid = (p[2] + p[3]) / 2
