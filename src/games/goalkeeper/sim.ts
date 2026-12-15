@@ -35,14 +35,20 @@ export type Plan = {
 }
 
 export type Ball = { x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number }
-export type Dive = { t: number; dx: number; dz: number; u: number; x0: number; z0: number; jump: boolean }
+/** m: 엉덩이가 박스 밖으로 나가지 않는 가장 먼 거리 */
+export type Dive = { t: number; dx: number; dz: number; u: number; x0: number; z0: number; jump: boolean; m: number }
 export type Keeper = { x: number; z: number; vx: number; vz: number; dive: Dive | null; down: number; downDx: number; downDz: number; brace: boolean; touchAt: number }
 export type Phase = 'gap' | 'dribble' | 'windup' | 'flight' | 'end'
 export type Result = 'goal' | 'catch' | 'save'
 export type Person = { x: number; z: number; fx: number; fz: number; run: number }
 
+/** 슈팅 거리(메뉴 옵션 dist): mix 판이 갈수록 가까워짐(박스 둘레 → 일대일), near 일대일·박스 안, mid 박스 앞, far 먼 거리 */
+export type Dist = 'mix' | 'near' | 'mid' | 'far'
+export const DISTS: readonly Dist[] = ['mix', 'near', 'mid', 'far']
+
 export type State = {
   seed: string
+  dist: Dist
   tick: number
   attack: number
   phase: Phase
@@ -99,19 +105,33 @@ const sgn = (v: number): -1 | 1 => (v < 0 ? -1 : 1)
 // ---------------------------------------------------------------- 공격 계획
 
 /** 공격 i의 계획(씨앗·번호의 순수 함수) */
-export function planOf(seed: string, i: number): Plan {
+export function planOf(seed: string, i: number, range: Dist = 'mix'): Plan {
   const r = rngOf(seed, i + 1)
   const stage = i / (ATTACKS - 1)
   const pick = r()
   let kind: Kind
   let one = false
-  if (stage < 0.33) kind = pick < 0.6 ? 'power' : 'low'
-  else if (stage < 0.68) kind = pick < 0.35 ? 'power' : pick < 0.6 ? 'low' : 'curl'
-  else {
-    one = pick < 0.55
-    kind = one ? (r() < 0.6 ? 'low' : 'power') : r() < 0.5 ? 'curl' : 'power'
+  let dist: number
+  if (range === 'near') {
+    // 일대일: 박스 안까지 몰고 와 낮게·세게(키퍼가 나오면 칩슛)
+    one = true
+    kind = pick < 0.6 ? 'low' : 'power'
+    dist = 5.5 + 3 * r()
+  } else if (range === 'mid') {
+    kind = pick < 0.4 ? 'power' : pick < 0.65 ? 'low' : 'curl'
+    dist = 10.5 + 6 * r()
+  } else if (range === 'far') {
+    kind = pick < 0.55 ? 'power' : pick < 0.75 ? 'low' : 'curl'
+    dist = 18 + 8 * r()
+  } else {
+    if (stage < 0.33) kind = pick < 0.6 ? 'power' : 'low'
+    else if (stage < 0.68) kind = pick < 0.35 ? 'power' : pick < 0.6 ? 'low' : 'curl'
+    else {
+      one = pick < 0.55
+      kind = one ? (r() < 0.6 ? 'low' : 'power') : r() < 0.5 ? 'curl' : 'power'
+    }
+    dist = one ? 5.5 + 3 * r() : stage < 0.33 ? 15 + 7 * r() : stage < 0.68 ? 10.5 + 7 * r() : 12 + 6 * r()
   }
-  const dist = one ? 5.5 + 3 * r() : stage < 0.33 ? 15 + 7 * r() : stage < 0.68 ? 10.5 + 7 * r() : 12 + 6 * r()
   const kx = clamp((r() * 2 - 1) * Math.min(11, dist * 0.7), -13, 13)
   const kz = Math.max(4.5, Math.sqrt(Math.max(0, dist * dist - kx * kx)))
   const back = 5 + 4 * r()
@@ -136,9 +156,9 @@ export function planOf(seed: string, i: number): Plan {
 }
 
 /** 한 판 전체 만점(공격마다 d × (100 + 잡기 덤)) */
-export function totalOf(seed: string): number {
+export function totalOf(seed: string, range: Dist = 'mix'): number {
   let t = 0
-  for (let i = 0; i < ATTACKS; i++) t += planOf(seed, i).d * (100 + CATCH_BONUS_PCT)
+  for (let i = 0; i < ATTACKS; i++) t += planOf(seed, i, range).d * (100 + CATCH_BONUS_PCT)
   return t
 }
 
@@ -290,7 +310,7 @@ function diveAxis(d: Dive): [number, number, number] {
 export function diveHip(d: Dive): [number, number, number] {
   const s = Math.min(1, d.t / KEEPER.diveT)
   if (d.jump) return [d.x0, KEEPER.hip0 + KEEPER.jumpH * 4 * s * (1 - s), d.z0]
-  const disp = 2 * KEEPER.diveDist * (s - (s * s) / 2)
+  const disp = Math.min(2 * KEEPER.diveDist * (s - (s * s) / 2), d.m)
   // 낮은 다이브는 엉덩이가 빨리 내려가고 손이 엉덩이보다 낮다, 높은 다이브는 솟는다
   const h = 0.15 + 0.95 * d.u
   const y = KEEPER.hip1 + (KEEPER.hip0 - KEEPER.hip1) * (1 - s) * (1 - s) + h * 4 * s * (1 - s)
@@ -346,10 +366,10 @@ function reset(s: State): void {
   s.kickAt = -1
 }
 
-export function initState(seed: string): State {
-  const plan = planOf(seed, 0)
+export function initState(seed: string, dist: Dist = 'mix'): State {
+  const plan = planOf(seed, 0, dist)
   const s = {
-    seed, tick: 0, attack: 0, phase: 'gap', phaseAt: 0, plan, results: [], earned: 0, total: totalOf(seed), done: false, ev: '', evAt: -1e9,
+    seed, dist, tick: 0, attack: 0, phase: 'gap', phaseAt: 0, plan, results: [], earned: 0, total: totalOf(seed, dist), done: false, ev: '', evAt: -1e9,
   } as unknown as State
   reset(s)
   return s
@@ -394,8 +414,8 @@ function keeperStep(s: State, inp: Input): void {
   if (k.dive) {
     k.dive.t += dt
     const [hx, , hz] = diveHip(k.dive)
-    k.x = clamp(hx, -FIELD_HALF_X, FIELD_HALF_X)
-    k.z = clamp(hz, KEEPER.minZ - 0.6, KEEPER.maxZ)
+    k.x = clamp(hx, -BOX_HALF_X, BOX_HALF_X)
+    k.z = clamp(hz, KEEPER.minZ - 0.6, BOX_Z)
     if (k.dive.t >= KEEPER.diveT) {
       k.down = k.dive.jump ? 0.12 : KEEPER.recover
       k.downDx = k.dive.jump ? 0 : k.dive.dx
@@ -426,7 +446,8 @@ function keeperStep(s: State, inp: Input): void {
   if (inp.f & F_DIVE) {
     const jump = ml < 0.2
     const n = ml > 1e-9 ? Math.sqrt(mx * mx + mz * mz) : 1
-    k.dive = { t: 0, dx: jump ? 0 : mx / n, dz: jump ? 0 : mz / n, u: clamp(inp.up, 0, 100) / 100, x0: k.x, z0: k.z, jump }
+    const dx = jump ? 0 : mx / n, dz = jump ? 0 : mz / n
+    k.dive = { t: 0, dx, dz, u: clamp(inp.up, 0, 100) / 100, x0: k.x, z0: k.z, jump, m: boxRoom(k.x, k.z, dx, dz) }
     k.brace = false
     return
   }
@@ -443,8 +464,22 @@ function keeperStep(s: State, inp: Input): void {
     k.vx += (dvx / dv) * mv
     k.vz += (dvz / dv) * mv
   }
-  k.x = clamp(k.x + k.vx * dt, -FIELD_HALF_X, FIELD_HALF_X)
-  k.z = clamp(k.z + k.vz * dt, KEEPER.minZ, KEEPER.maxZ)
+  // 페널티 박스 밖으로는 못 나간다(2026-12-16 사용자 요청). 선에 닿으면 그쪽 속도를 지운다
+  const nx = k.x + k.vx * dt, nz = k.z + k.vz * dt
+  k.x = clamp(nx, -BOX_HALF_X, BOX_HALF_X)
+  k.z = clamp(nz, KEEPER.minZ, BOX_Z)
+  if (k.x !== nx) k.vx = 0
+  if (nz > BOX_Z) k.vz = 0
+}
+
+/** (x, z)에서 (dx, dz) 쪽으로 박스 안에 머무는 가장 먼 거리 */
+function boxRoom(x: number, z: number, dx: number, dz: number): number {
+  let m = 1e9
+  if (dx > 1e-9) m = Math.min(m, (BOX_HALF_X - x) / dx)
+  if (dx < -1e-9) m = Math.min(m, (-BOX_HALF_X - x) / dx)
+  if (dz > 1e-9) m = Math.min(m, (BOX_Z - z) / dz)
+  if (dz < -1e-9) m = Math.min(m, (KEEPER.minZ - 0.6 - z) / dz)
+  return Math.max(0, m)
 }
 
 function moveTo(p: Person, tx: number, tz: number, v: number): boolean {
@@ -602,7 +637,7 @@ export function step(s: State, inp: Input): void {
           s.done = true
           return
         }
-        s.plan = planOf(s.seed, s.attack)
+        s.plan = planOf(s.seed, s.attack, s.dist)
         reset(s)
         setPhase(s, 'gap')
       }

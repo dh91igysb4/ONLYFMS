@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ATTACKS, BALL_R, BOX_Z, MOUTH_X, MOUTH_Y, POST_X, TICK_HZ } from './constants.ts'
+import { ATTACKS, BALL_R, BOX_HALF_X, BOX_Z, MOUTH_X, MOUTH_Y, POST_X, TICK_HZ } from './constants.ts'
 import { logic } from './logic.ts'
 import type { Action } from './logic.ts'
 import {
@@ -64,6 +64,31 @@ describe('공격 계획·슛', () => {
   })
 })
 
+describe('슈팅 거리 옵션', () => {
+  it('옵션이 판에 담기고, 옵션 없는 옛 판(v1)은 섞어서와 같다', () => {
+    expect(logic.pickPuzzle(() => 0.5, { dist: 'far' }).dist).toBe('far')
+    expect(logic.pickPuzzle(() => 0.5, { dist: 'x' }).dist).toBe('mix')
+    const old = logic.initState({ seed: 'abc' }, ctx)
+    expect(old.dist).toBe('mix')
+    for (let i = 0; i < ATTACKS; i++) expect(planOf('abc', i, 'mix')).toEqual(planOf('abc', i))
+    expect(logic.puzzleKey({ seed: 'abc' })).toBe('abc')
+  })
+  it('가까이는 모두 일대일, 멀리는 모두 18 m 넘게, 박스 앞은 그 사이에서 찬다', () => {
+    for (let i = 0; i < ATTACKS; i++) {
+      const n = planOf('s1', i, 'near'), m = planOf('s1', i, 'mid'), f = planOf('s1', i, 'far')
+      expect(n.one).toBe(true)
+      expect(Math.hypot(...n.kick)).toBeLessThan(9)
+      expect(m.one).toBe(false)
+      expect(Math.hypot(...m.kick)).toBeGreaterThan(10)
+      expect(Math.hypot(...m.kick)).toBeLessThan(17)
+      expect(f.one).toBe(false)
+      expect(Math.hypot(...f.kick)).toBeGreaterThanOrEqual(18)
+    }
+    const s = logic.initState({ seed: 's1', dist: 'far' }, ctx)
+    expect(s.plan).toEqual(planOf('s1', 0, 'far'))
+  })
+})
+
 describe('키퍼', () => {
   it('이동 입력 +x는 +x(동쪽)로, +z는 운동장 쪽으로 간다', () => {
     const s = initState('mv')
@@ -109,6 +134,36 @@ describe('키퍼', () => {
     run(s, { mx: -100, mz: 0, up: 0, f: 0 }, 10)
     expect(s.keeper.x).toBe(x)
   })
+  it('페널티 박스 밖으로 걸어 나가지 못한다', () => {
+    // 공격이 끝나면 키퍼가 처음 자리로 돌아가므로 가장 멀리 간 값을 본다
+    const far = (inp: Input, of: (s: State) => number) => {
+      const s = initState('bx')
+      let m = -1e9
+      for (let i = 0; i < 6 * TICK_HZ; i++) {
+        step(s, inp)
+        expect(hasGloves(s.keeper)).toBe(true)
+        m = Math.max(m, of(s))
+      }
+      return m
+    }
+    expect(far({ mx: 0, mz: 100, up: 0, f: 0 }, (s) => s.keeper.z)).toBe(BOX_Z)
+    expect(far({ mx: 100, mz: 0, up: 0, f: F_BRACE }, (s) => s.keeper.x)).toBe(BOX_HALF_X)
+  })
+  it('박스 선 앞에서 바깥쪽으로 다이브해도 엉덩이는 선을 넘지 않는다', () => {
+    const s = initState('bd')
+    s.keeper.x = BOX_HALF_X - 0.5
+    step(s, { mx: 100, mz: 0, up: 0, f: F_DIVE })
+    for (let i = 0; i < TICK_HZ; i++) {
+      step(s, IDLE)
+      if (s.keeper.dive) expect(diveHip(s.keeper.dive)[0]).toBeLessThanOrEqual(BOX_HALF_X + 1e-9)
+      expect(s.keeper.x).toBeLessThanOrEqual(BOX_HALF_X)
+    }
+    const t = initState('bd')
+    t.keeper.z = BOX_Z - 0.3
+    step(t, { mx: 0, mz: 100, up: 0, f: F_DIVE })
+    run(t, IDLE, TICK_HZ)
+    expect(t.keeper.z).toBeLessThanOrEqual(BOX_Z)
+  })
   it('장갑은 페널티 박스 안에서만', () => {
     const s = initState('gl')
     expect(hasGloves(s.keeper)).toBe(true)
@@ -134,14 +189,6 @@ describe('막기', () => {
   it('그냥 서 있으면 빠른 공은 쳐낸다(막은 것)', () => {
     const s = straightAt('c2', 24)
     run(s, IDLE, 200)
-    expect(s.results[0]).toBe('save')
-  })
-  it('박스 밖에서는 느린 공도 손으로 잡지 못한다', () => {
-    const s = toKick(initState('c3'))
-    s.keeper.x = 0
-    s.keeper.z = BOX_Z + 2
-    s.ball = { x: 0, y: 1.0, z: BOX_Z + 8, vx: 0, vy: 0.5, vz: -9, spin: 0 }
-    run(s, { mx: 0, mz: 0, up: 0, f: F_BRACE }, 200)
     expect(s.results[0]).toBe('save')
   })
   it('구석 슛을 다이브로 막는다', () => {

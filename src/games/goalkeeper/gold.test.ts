@@ -3,7 +3,7 @@
 // 기준 점수 = 기준 봇(bots.ts REF) 평균 약 460점. 공개 1주 뒤 운영 판 간격·평균 점수로 다시 맞춘다.
 import { describe, expect, it } from 'vitest'
 import { FREE_AVG_PLAY_MAX, FREE_MIN_PLAY_SEC, FREE_PLAY_CAP_MAX, econRate, hourlyGold } from '../economy.ts'
-import { botAverage, botGame } from './bots.ts'
+import { REF, botAverage, botGame } from './bots.ts'
 import { TICK_HZ } from './constants.ts'
 import { manifest } from './manifest.ts'
 
@@ -31,4 +31,14 @@ describe('goalkeeper 자유 플레이 골드', () => {
     for (let i = 0; i < 6; i++) t += botGame(`len${i}`).tick / TICK_HZ
     expect(Math.abs(t / 6 + 10 - INTERVAL_SEC) / INTERVAL_SEC, `${t / 6}`).toBeLessThanOrEqual(0.1)
   })
+  it('슈팅 거리를 고른 판(옵션 배율 적용)도 기준 시간당 골드의 +20%를 넘지 않는다', () => {
+    const pct = g.optionScale!.pct / 100
+    for (const d of ['near', 'mid', 'far'] as const) {
+      const avg = botAverage(12, REF, d)
+      let t = 0
+      for (let i = 0; i < 4; i++) t += botGame(`len${i}`, REF, d).tick / TICK_HZ
+      const h = hourlyGold(avg, t / 4 + 10, g.perPoint) * pct
+      expect(h / econRate(0), `${d} ${avg}`).toBeLessThanOrEqual(1.2)
+    }
+  }, 300000)
 })
