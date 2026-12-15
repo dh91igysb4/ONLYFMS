@@ -53,7 +53,7 @@ import { conditionsAt, nextTideChange, tideAt, type Conditions } from './clock.t
 import { drawWorld, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type SceneGhost, type ScenePeer } from './scene.ts'
 import { spriteDataUrl } from './sprites.ts'
 import {
-  addHole, castTarget, interactionAt, interactionNear, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileOf,
+  addHole, castTarget, interactionAt, interactionNear, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileAt, tileOf,
   type FameSlot, type Facing, type Interaction, type MapDef, type MapDynamic, type Opened, type TileFacing, type Vec,
 } from './map.ts'
 import { mapFor } from './maps/index.ts'
@@ -576,6 +576,7 @@ const FIXTURE_ACTION: Readonly<Partial<Record<NonNullable<Interaction>['kind'], 
   wardrobe: '옷 가게', laptop: '노트북', elevator: '엘리베이터', fame: '보기', notice: '살펴보기', fridge: '냉장고', trash: '쓰레기통', workbench: '작업대', gallery: '전시관', mineDoor: '들어가기', mineLift: '엘리베이터', vault: '살펴보기',
 }
 /** 개간 구역 나무·바위 앞 안내 */
+const FOREST_TREE_NOTICE = '오늘 벨 수 있는 나무는 숲에서 반짝이는 한 그루뿐입니다'
 const ZONE_TREE_NOTICE = '작업대에서 개간하면 치울 수 있습니다. 나무는 숲에서 베고 돌·철은 폐광에서 캐 주세요'
 /** 재료 이름(캐기 안내) */
 /** 지역 순간이동기가 켜져 있는가. 옛 서버 응답(challenges 없음)은 꺼진 것으로 본다 */
@@ -849,6 +850,15 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const near = interactionNear(rt.map, rt.player.pos, rt.player.facing, areas, dyn, usable)
       at = near.at
       rt.hereFacing = near.facing
+    }
+    // 숲에서 오늘의 나무가 아닌 나무 앞: 왜 못 베는지 알려 준다(오늘의 나무만 반짝인다)
+    if (!at && !frontRaw && rt.map.id === 'forest') {
+      const { tx, ty } = tileOf(rt.player.pos)
+      const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[rt.player.facing]
+      if (tileAt(rt.map, tx + dx, ty + dy) === 'tree') {
+        const stump = rt.map.stumps?.some((p) => p.tx === tx + dx && p.ty === ty + dy)
+        return { kind: 'notice', text: stump ? '오늘은 이미 나무를 벴습니다. 내일은 다른 나무가 반짝입니다' : FOREST_TREE_NOTICE }
+      }
     }
     return at
   }

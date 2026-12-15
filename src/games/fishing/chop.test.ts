@@ -3,6 +3,7 @@ import { CHOP_TREES, chopSeed, chopTree, choppedToday, forestMap, isChopTree, tr
 import { steadyChopLog } from './testFixtures.ts'
 import { ALL_AREAS_OPEN, TILE, interactionAt, reachableTiles, tileAt } from './map.ts'
 import { FOREST } from './maps/forest.ts'
+import { forestShown } from './forestGaps.ts'
 import { newIsle, type IsleState } from './logic.ts'
 
 const D4 = [[0, 1], [0, -1], [1, 0], [-1, 0]] as const
@@ -39,6 +40,17 @@ describe('숲 벌목 나무', () => {
     expect(cut.stumps).toEqual([{ tx: t.tx, ty: t.ty }])
     expect(forestMap(day, [t.id])).toBe(cut)
     expect(FOREST.nodes).toEqual([])
+  })
+  it('오늘의 나무만 붙인 숲 맵 사본도 같은 나무를 그린다(벌목 나무가 빈 풀밭으로 사라지지 않는다)', () => {
+    const shown = forestShown(FOREST)
+    expect(shown).toBeDefined()
+    for (const t of CHOP_TREES) {
+      expect(shown!.has(t.ty * FOREST.w + t.tx), t.id).toBe(true)
+      for (const cut of [[], [t.id]]) {
+        const day = new Date(Date.UTC(2026, 11, 1 + Number(t.id.slice(1)))).toISOString().slice(0, 10)
+        expect(forestShown(forestMap(day, cut)), t.id).toBe(shown)
+      }
+    }
   })
   it('나무 옆 칸에서 나무를 보면 node 상호작용(도끼 대상)', () => {
     const reach = reachableTiles(FOREST, [{ tx: 46, ty: 7 }], ALL_AREAS_OPEN)

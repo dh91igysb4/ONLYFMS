@@ -392,8 +392,10 @@ const TREE_BOTTOM: Part = { col0: 0, col1: TILE, row0: TILE, row1: 2 * TILE }
 const nodeAt = (map: MapDef, tx: number, ty: number) => (map.nodes.length ? map.nodes.find((n) => n.tx === tx && n.ty === ty) : undefined)
 /** 캘 수 있음 표시: 흰·노랑 반짝이(테두리 진한 색), 나무는 잎 위, 바위는 바위 위. 0.5초마다 1px 오르내림 */
 function drawNodeReady(ctx: CanvasRenderingContext2D, n: { tx: number; ty: number; kind: NodeKind }, tMs: number): void {
-  const cx = n.tx * TILE + 8
-  const top = n.kind === 'tree' ? (n.ty - 1) * TILE + 7 : n.ty * TILE + 3
+  drawNodeReadyAt(ctx, n.tx * TILE + 8, n.kind === 'tree' ? (n.ty - 1) * TILE + 7 : n.ty * TILE + 3, tMs)
+}
+/** 반짝이 하나: cx 가운데, top 그림 위 끝(반짝이는 그 6픽셀 위) */
+function drawNodeReadyAt(ctx: CanvasRenderingContext2D, cx: number, top: number, tMs: number): void {
   const y = top - 6 - (Math.floor(tMs / 500) % 2)
   rect(ctx, cx - 1, y - 3, 3, 7, '#2a2135')
   rect(ctx, cx - 3, y - 1, 7, 3, '#2a2135')
@@ -3312,6 +3314,16 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     const art = ROT_ART[facilitySprite(m.id)]
     const up = art && rotImage(art.sheet) ? art.views[view][5] : (SPRITES[facilitySprite(m.id)]?.h ?? m.h * TILE)
     drawMachineStateAt(ctx, m, Math.round(c.x), Math.round(c.y - up), t)
+  }
+  // 오늘 캘 수 있는 자원 칸(숲 오늘의 나무·폐광 바위): 세운 그림 위 끝에 반짝이(모든 것 위, 옛 시점 drawWorldLayer와 같다)
+  for (const n of s.readyNodes ?? []) {
+    const c = project(p, (n.tx + 0.5) * TILE, (n.ty + 0.5) * TILE)
+    let up = TILE - 3
+    if (n.kind === 'tree') {
+      const art = ROT_ART[variantOf('tree', TREE_VARIANTS, n.tx, n.ty)]
+      up = art && rotImage(art.sheet) ? art.views[view][5] : 2 * TILE - 7
+    }
+    drawNodeReadyAt(ctx, Math.round(c.x), Math.round(c.y - up), t)
   }
   if (s.holding) drawHeld(ctx, s.holding, Math.round(me.x), py, t)
   for (const o of s.others ?? []) {
