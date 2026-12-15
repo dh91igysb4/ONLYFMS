@@ -11,6 +11,7 @@ import { buildingMaterials, detailGeometries, imageMeshes } from './materials.ts
 import { leafCards, trees } from './foliage.ts'
 import { SUN_DIR, groundMaterial, makePost, setupSky } from './look.ts'
 import { World, addDetBoxes, addMeshFaces, type Body } from './collide.ts'
+import { PITCH_MAX, dragTurn, mouseTurn, orient, turnLook } from './fpsLook.ts'
 import { hipDegPerCount, hipFov, loadSettings } from '../../aim-range/sens.ts'
 
 export type ViewMode = 'orbit' | 'walk' | 'fly' | 'drone'
@@ -35,7 +36,6 @@ const WALK = 3
 const RUN = 9
 /** 끌어서 둘러볼 때(손가락·잠금 없는 마우스) 화면 1픽셀이 돌리는 각 */
 const LOOK_RAD_PER_PX = 0.004
-const PITCH_MAX = 1.5
 /** 드론 비행 빠르기(m/초)와 땅 위 최저 높이 */
 const FLY = 15
 const FLY_RUN = 45
@@ -249,12 +249,11 @@ export async function createViewer(
   function placeWalker() {
     if (mode === 'fly') camera.position.set(flyer.x, flyer.y, flyer.z)
     else camera.position.set(body.x, eyeY, body.z)
-    camera.rotation.set(look.pitch, -look.yaw, 0, 'YXZ')
+    orient(camera, look)
     dirty = true
   }
-  function turn(dyaw: number, dpitch: number) {
-    look.yaw += dyaw
-    look.pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, look.pitch + dpitch))
+  function turn(d: { dyaw: number; dpitch: number }) {
+    turnLook(look, d.dyaw, d.dpitch)
     placeWalker()
   }
 
@@ -298,7 +297,7 @@ export async function createViewer(
   }
   const onMove = (e: PointerEvent) => {
     if (!firstPerson() || !drag || drag.id !== e.pointerId) return
-    turn(-(e.clientX - drag.x) * LOOK_RAD_PER_PX, -(e.clientY - drag.y) * LOOK_RAD_PER_PX)
+    turn(dragTurn(e.clientX - drag.x, e.clientY - drag.y, LOOK_RAD_PER_PX))
     drag.x = e.clientX
     drag.y = e.clientY
   }
@@ -307,7 +306,7 @@ export async function createViewer(
   }
   const onLockedMove = (e: PointerEvent | MouseEvent) => {
     if (!firstPerson() || !locked()) return
-    turn(-e.movementX * radPerCount, -e.movementY * radPerCount)
+    turn(mouseTurn(e.movementX, e.movementY, radPerCount))
   }
   const onLockChange = () => {
     if (!locked()) for (const k of Object.keys(keys) as MoveKey[]) keys[k] = false

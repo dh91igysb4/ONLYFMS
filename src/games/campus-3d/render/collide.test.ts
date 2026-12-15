@@ -118,6 +118,35 @@ describe('캠퍼스 걷기 몸 판정', () => {
     for (let i = 0; i < 60; i++) w.step(b, 0.9, 0, false, 0.1)
     expect(b.x).toBeLessThan(50)
   })
+
+  it('면은 그려지는 앞쪽(법선 쪽)에서만 막는다: 뒤쪽에서는 지나가고 앞쪽에서는 막힌다', () => {
+    const w = new World(100, 100, flat)
+    w.addFace(1, 50, 50, 0, 3, 0, 100) // X 50, −X를 본다(서쪽에서 보인다)
+    w.finish()
+    const west = body(45, 50)
+    walk(w, west, 3, 0, 120)
+    expect(west.x).toBeCloseTo(50 - R, 1)
+    const east = body(55, 50)
+    walk(w, east, -3, 0, 180)
+    expect(east.x).toBeLessThan(50 - 1)
+  })
+
+  it('덩이 안(면 뒤쪽)에서 면을 지나 밖으로 나올 수 있다', () => {
+    const w = new World(100, 100, flat)
+    w.addBox(40, 60, 0, 0.66, 40, 60)
+    w.finish()
+    const b = body(50, 59.9)
+    walk(w, b, 0, 3, 60)
+    expect(b.z).toBeGreaterThan(60)
+  })
+
+  it('건물 밑면이 발 높이에 깔린 자리(건물 안)에는 내려서지 않는다', () => {
+    const w = new World(100, 100, flat)
+    w.addBox(40, 60, 0, 10, 40, 60)
+    w.finish()
+    const s = w.spawn(50, 50)!
+    expect(s.x < 40 - R + 0.01 || s.x > 60 + R - 0.01 || s.z < 40 - R + 0.01 || s.z > 60 + R - 0.01).toBe(true)
+  })
 })
 
 const DIR = resolve(__dirname, '../../../../public/campus3d')

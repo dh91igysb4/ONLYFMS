@@ -1,10 +1,10 @@
 // 걷기(1인칭) 몸 판정(three 없이, 시험 가능). 좌표는 three 좌표 m: X 동, Y 위, Z 남.
 // 건물은 복셀 모델이라 면이 모두 축에 나란하다: 세로 면은 벽(옆으로 못 지나감), 위를 보는 면은 디딜 바닥, 아래를 보는 면은 천장.
-// 땅은 높이 격자(ground)이고 너무 가파르면(MAX_SLOPE) 올라가지 못한다. 몸은 반폭 R의 네모 기둥(높이 HEIGHT)이다.
+// 땅은 높이 격자(ground)이고 앞 한 칸(LOOK) 안에서 CLIFF보다 높이 솟는 곳(축대·절벽)만 못 올라간다. 몸은 반폭 R의 네모 기둥(높이 HEIGHT)이다.
 import type { DetItem } from './data.ts'
 
 export const R = 0.3
-export const HEIGHT = 1.75
+export const HEIGHT = 1.7
 /** 땅에 서 있을 때 그냥 올라서는 턱(계단 한 단은 1복셀 0.22 m) */
 export const STEP = 0.5
 /** 공중에서 걸쳐 올라서는 턱 */
@@ -13,8 +13,10 @@ export const GRAV = 9.8
 /** 점프 높이 0.6 m */
 export const JUMP_V = Math.sqrt(2 * GRAV * 0.6)
 const FALL_MAX = 50
-/** 땅 격자의 오르막 한도(높이/거리, 약 50°). 계단 격자는 45°까지 나온다 */
-const MAX_SLOPE = 1.2
+/** 땅: 앞 LOOK m 안에서 발보다 CLIFF m 넘게 솟으면 막는다. 땅 격자 간격(2복셀 0.44 m) 한 칸에 3복셀(0.66 m) 턱·45° 비탈은 오르고,
+ *  그보다 가파른 비탈·높은 턱(축대·절벽)은 막는다. 땅 그림은 이어진 비탈로 그려지니 낮은 턱에서 멈추면 보이지 않는 벽처럼 느껴진다 */
+const LOOK = 0.45
+const CLIFF = 0.75
 /** 한 번에 옮기는 거리 상한(벽을 뚫지 않게, 벽 두께 1복셀 0.22 m보다 작게) */
 const SUB = 0.05
 const CELL = 2
@@ -22,8 +24,9 @@ const EPS = 1e-4
 
 export type Body = { x: number; z: number; feet: number; vy: number; grounded: boolean }
 
-/** 벽: 축 0 = X가 c인 면(Z lo~hi), 축 1 = Z가 c인 면(X lo~hi), 높이 y0~y1 */
-type Wall = { axis: 0 | 1; c: number; lo: number; hi: number; y0: number; y1: number }
+/** 벽: 축 0 = X가 c인 면(Z lo~hi), 축 1 = Z가 c인 면(X lo~hi), 높이 y0~y1, s 법선 쪽(+1 = 축 +쪽을 본다).
+ *  화면은 면을 앞쪽(법선 쪽)에서만 그리므로(FrontSide) 벽도 앞쪽에서 다가올 때만 막는다. 뒤쪽은 안 보이는 면이라 막으면 투명벽이 된다 */
+type Wall = { axis: 0 | 1; c: number; lo: number; hi: number; y0: number; y1: number; s: 1 | -1; tag: string }
 /** 바닥·천장: X x0~x1, Z z0~z1, 높이 y */
 type Flat = { x0: number; x1: number; z0: number; z1: number; y: number }
 
@@ -47,25 +50,25 @@ export class World {
   }
 
   /** 축에 나란한 면 하나: n 법선(0 +X 1 −X 2 +Y 3 −Y 4 +Z 5 −Z), 평평한 축은 lo = hi */
-  addFace(n: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void {
+  addFace(n: number, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, tag = ''): void {
     const [ax0, ax1] = x0 <= x1 ? [x0, x1] : [x1, x0]
     const [ay0, ay1] = y0 <= y1 ? [y0, y1] : [y1, y0]
     const [az0, az1] = z0 <= z1 ? [z0, z1] : [z1, z0]
     if (n < 2) {
-      if (az1 - az0 > EPS && ay1 - ay0 > EPS) this.walls.push({ axis: 0, c: ax0, lo: az0, hi: az1, y0: ay0, y1: ay1 })
+      if (az1 - az0 > EPS && ay1 - ay0 > EPS) this.walls.push({ axis: 0, c: ax0, lo: az0, hi: az1, y0: ay0, y1: ay1, s: n === 0 ? 1 : -1, tag })
     } else if (n < 4) {
       if (ax1 - ax0 > EPS && az1 - az0 > EPS) (n === 2 ? this.floors : this.ceils).push({ x0: ax0, x1: ax1, z0: az0, z1: az1, y: ay0 })
-    } else if (ax1 - ax0 > EPS && ay1 - ay0 > EPS) this.walls.push({ axis: 1, c: az0, lo: ax0, hi: ax1, y0: ay0, y1: ay1 })
+    } else if (ax1 - ax0 > EPS && ay1 - ay0 > EPS) this.walls.push({ axis: 1, c: az0, lo: ax0, hi: ax1, y0: ay0, y1: ay1, s: n === 4 ? 1 : -1, tag })
   }
 
   /** 꽉 찬 상자(진짜 도형의 축에 나란한 상자) */
-  addBox(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void {
-    this.addFace(0, x1, x1, y0, y1, z0, z1)
-    this.addFace(1, x0, x0, y0, y1, z0, z1)
-    this.addFace(2, x0, x1, y1, y1, z0, z1)
-    this.addFace(3, x0, x1, y0, y0, z0, z1)
-    this.addFace(4, x0, x1, y0, y1, z1, z1)
-    this.addFace(5, x0, x1, y0, y1, z0, z0)
+  addBox(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, tag = ''): void {
+    this.addFace(0, x1, x1, y0, y1, z0, z1, tag)
+    this.addFace(1, x0, x0, y0, y1, z0, z1, tag)
+    this.addFace(2, x0, x1, y1, y1, z0, z1, tag)
+    this.addFace(3, x0, x1, y0, y0, z0, z1, tag)
+    this.addFace(4, x0, x1, y0, y1, z1, z1, tag)
+    this.addFace(5, x0, x1, y0, y1, z0, z0, tag)
   }
 
   /** 면을 모두 넣은 뒤 칸 색인을 만든다 */
@@ -98,16 +101,25 @@ export class World {
   }
 
   /** 몸이 (x, z)·발 높이 feet에서 벽에 걸리는가. 발에서 lift 위까지의 벽은 넘는다 */
-  blocked(x: number, z: number, feet: number, lift: number): boolean {
+  blocked(x: number, z: number, feet: number, lift: number, from?: { x: number; z: number }): boolean {
+    return this.blocker(x, z, feet, lift, from) !== null
+  }
+
+  /** 걸리는 벽(없으면 null). from(옮기기 전 자리)이 면 뒤쪽이면 그 면은 막지 않는다(덩이 안에서 빠져나오는 길) */
+  blocker(x: number, z: number, feet: number, lift: number, from?: { x: number; z: number }): Readonly<Wall> | null {
     const lo = feet + lift, hi = feet + HEIGHT
     for (const id of this.cell(this.wallGrid, x, z)) {
       const w = this.walls[id]
       if (w.y1 <= lo + EPS || w.y0 >= hi - EPS) continue
       if (w.axis === 0) {
-        if (Math.abs(x - w.c) < R && z > w.lo - R && z < w.hi + R) return true
-      } else if (Math.abs(z - w.c) < R && x > w.lo - R && x < w.hi + R) return true
+        const d = (x - w.c) * w.s
+        if (d > -EPS && d < R && z > w.lo - R && z < w.hi + R && (!from || (from.x - w.c) * w.s > -EPS)) return w
+      } else {
+        const d = (z - w.c) * w.s
+        if (d > -EPS && d < R && x > w.lo - R && x < w.hi + R && (!from || (from.z - w.c) * w.s > -EPS)) return w
+      }
     }
-    return false
+    return null
   }
 
   /** 발밑 바닥 높이: 땅과, 높이가 top 이하인 바닥 가운데 가장 높은 것 */
@@ -151,6 +163,8 @@ export class World {
       if (px < R || pz < R || px > this.width - R || pz > this.depth - R) return null
       const g = this.ground(px, pz)
       const feet = this.floorAt(px, pz, g + STEP)
+      // 건물 밑면(아래를 보는 면)이 발 높이에 깔린 곳은 건물 덩이 안이다(지붕 면 이음매에서 inside가 놓칠 때도 잡는다)
+      if (this.ceilAt(px, pz, feet - 0.05) < feet + HEIGHT) return null
       if (this.inside(px, feet + 1, pz) || this.blocked(px, pz, feet, STEP)) return null
       return { x: px, z: pz, feet, vy: 0, grounded: true }
     }
@@ -167,9 +181,12 @@ export class World {
     return null
   }
 
-  /** 땅 오르막이 너무 가파른가(땅에서 걸을 때만, 건물 바닥 위에서는 땅이 발보다 낮다) */
-  private steep(nx: number, nz: number, feet: number, run: number): boolean {
-    return this.ground(nx, nz) > feet + run * MAX_SLOPE + EPS
+  /** 앞 땅이 축대·절벽처럼 솟는가(건물 바닥 위에서는 땅이 발보다 낮아 걸리지 않는다) */
+  steep(x: number, z: number, nx: number, nz: number, feet: number): boolean {
+    const d = Math.hypot(nx - x, nz - z)
+    if (d < EPS) return false
+    const ax = x + ((nx - x) / d) * LOOK, az = z + ((nz - z) / d) * LOOK
+    return Math.max(this.ground(nx, nz), this.ground(ax, az)) > feet + CLIFF
   }
 
   /** 한 축 옮기기: 걸리면 그 축은 움직이지 않는다(다른 축으로는 벽을 따라 미끄러진다) */
@@ -177,10 +194,9 @@ export class World {
     const nx = Math.min(this.width - R, Math.max(R, b.x + dx))
     const nz = Math.min(this.depth - R, Math.max(R, b.z + dz))
     if (nx === b.x && nz === b.z) return
-    const run = Math.abs(nx - b.x) + Math.abs(nz - b.z)
-    if (this.steep(nx, nz, b.feet, run)) return
+    if (this.steep(b.x, b.z, nx, nz, b.feet)) return
     // 이미 벽에 끼어 있으면(처음 자리) 빠져나가는 것은 막지 않는다
-    if (this.blocked(nx, nz, b.feet, lift) && !this.blocked(b.x, b.z, b.feet, lift)) return
+    if (this.blocked(nx, nz, b.feet, lift, b) && !this.blocked(b.x, b.z, b.feet, lift)) return
     b.x = nx
     b.z = nz
   }
@@ -226,7 +242,7 @@ export class World {
 }
 
 /** 건물 메시(data.ts parseMesh와 같은 형식)의 면을 넣는다. at: 모델 자리(복셀), m: 1복셀 m */
-export function addMeshFaces(w: World, buf: ArrayBuffer, at: { x: number; y: number; z: number }, m: number): void {
+export function addMeshFaces(w: World, buf: ArrayBuffer, at: { x: number; y: number; z: number }, m: number, tag = ''): void {
   const dv = new DataView(buf)
   const n = dv.getUint32(0, true)
   for (let q = 0; q < n; q++) {
@@ -237,14 +253,14 @@ export function addMeshFaces(w: World, buf: ArrayBuffer, at: { x: number; y: num
     // 자료 법선(0 +x 1 −x 2 +y(남) 3 −y 4 +z(위) 5 −z) → three 법선 번호(0 +X 1 −X 2 +Y 3 −Y 4 +Z 5 −Z)
     const tn = nid < 2 ? nid : nid < 4 ? nid + 2 : nid - 2
     // 자료 x → X, z(위) → Y, y(남) → Z. 평평한 축은 lo = hi(x면은 x0, y면은 y0, z면은 z0)
-    if (nid < 2) w.addFace(tn, x0, x0, z0, z1, y0, y1)
-    else if (nid < 4) w.addFace(tn, x0, x1, z0, z1, y0, y0)
-    else w.addFace(tn, x0, x1, z0, z0, y0, y1)
+    if (nid < 2) w.addFace(tn, x0, x0, z0, z1, y0, y1, tag)
+    else if (nid < 4) w.addFace(tn, x0, x1, z0, z1, y0, y0, tag)
+    else w.addFace(tn, x0, x1, z0, z0, y0, y1, tag)
   }
 }
 
 /** 진짜 도형 가운데 축에 나란한 상자(돌림 0·90·180·270°, 기울임 없음)만 넣는다. 난간 막대·원기둥·둥근 계단은 넣지 않는다 */
-export function addDetBoxes(w: World, items: DetItem[], at: { x: number; y: number; z: number }, m: number): void {
+export function addDetBoxes(w: World, items: DetItem[], at: { x: number; y: number; z: number }, m: number, tag = ''): void {
   for (const it of items) {
     if (it.t !== 'box') continue
     const [cx, cy, cz, sx0, sy0, sz, rz, tilt] = it.p
@@ -254,6 +270,6 @@ export function addDetBoxes(w: World, items: DetItem[], at: { x: number; y: numb
     const X = (at.x + cx) * m, Y = (at.z + cz) * m, Z = (at.y + cy) * m
     const hx = (sx * m) / 2, hy = (sz * m) / 2, hz = (sy * m) / 2
     if (hx < 0.02 || hy < 0.02 || hz < 0.02) continue
-    w.addBox(X - hx, X + hx, Y - hy, Y + hy, Z - hz, Z + hz)
+    w.addBox(X - hx, X + hx, Y - hy, Y + hy, Z - hz, Z + hz, tag)
   }
 }
