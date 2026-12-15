@@ -4,7 +4,9 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { droneToThree, gunzipIfNeeded, heightAt, parseMesh, parseTerrain } from './data.ts'
 import type { DetItem, MeshArrays, Scene, Terrain } from './data.ts'
-import { buildingMaterials, detailGeometries, imageMeshes, skyEnvironment } from './materials.ts'
+import { buildingMaterials, detailGeometries, imageMeshes } from './materials.ts'
+import { leafCards, trees } from './foliage.ts'
+import { SUN_DIR, groundMaterial, makePost, setupSky } from './look.ts'
 
 export type ViewMode = 'orbit' | 'walk' | 'drone'
 export type MoveKey = 'f' | 'b' | 'l' | 'r' | 'run'
@@ -74,57 +76,12 @@ function terrainGeometry(t: Terrain, size: [number, number], m: number): THREE.B
   return g
 }
 
-function hash(n: number): number {
-  let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b)
-  x ^= x >>> 13
-  x = Math.imul(x, 0xc2b2ae35)
-  x ^= x >>> 16
-  return (x >>> 0) / 4294967296
-}
-
-/** 나무: 줄기 하나 + 종류별 갓(활엽 둥근 갓, 벚나무 넓은 갓, 소나무 원뿔), 크기는 자리마다 조금씩 다르게 */
-function trees(scene: Scene, m: number, coarse: boolean): THREE.Object3D {
-  const group = new THREE.Group()
-  const list = scene.trees
-  const trunkGeo = new THREE.CylinderGeometry(0.18, 0.28, 1, 6).translate(0, 0.5, 0)
-  const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ color: 0x5b4636 }), list.length)
-  const kinds: Record<string, { geo: THREE.BufferGeometry; color: number; items: number[] }> = {
-    tree: { geo: new THREE.IcosahedronGeometry(1, coarse ? 0 : 1), color: 0x3f6b35, items: [] },
-    cherry: { geo: new THREE.IcosahedronGeometry(1, coarse ? 0 : 1), color: 0x7d6a5e, items: [] },
-    pine: { geo: new THREE.ConeGeometry(1, 1, coarse ? 6 : 8).translate(0, 0.5, 0), color: 0x2f4f2c, items: [] },
-  }
-  const mat = new THREE.Matrix4()
-  const q = new THREE.Quaternion()
-  const col = new THREE.Color()
-  list.forEach(([x, y, z, kind], i) => {
-    const s = 0.8 + hash(i * 3 + 1) * 0.45
-    const k = kinds[kind] ? kind : 'tree'
-    const trunkH = (k === 'pine' ? 2.2 : 2.8) * s
-    mat.compose(new THREE.Vector3(x * m, z * m, y * m), q, new THREE.Vector3(1, trunkH, 1))
-    trunk.setMatrixAt(i, mat)
-    kinds[k].items.push(i)
-  })
-  trunk.castShadow = true
-  group.add(trunk)
-  for (const [k, def] of Object.entries(kinds)) {
-    if (def.items.length === 0) continue
-    const crown = new THREE.InstancedMesh(def.geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), def.items.length)
-    def.items.forEach((i, n) => {
-      const [x, y, z] = list[i]
-      const s = 0.8 + hash(i * 3 + 1) * 0.45
-      const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), hash(i * 3 + 2) * Math.PI * 2)
-      if (k === 'pine') mat.compose(new THREE.Vector3(x * m, z * m + 1.6 * s, y * m), rot, new THREE.Vector3(2.0 * s, 7.5 * s, 2.0 * s))
-      else if (k === 'cherry') mat.compose(new THREE.Vector3(x * m, z * m + 4.4 * s, y * m), rot, new THREE.Vector3(3.2 * s, 2.3 * s, 3.2 * s))
-      else mat.compose(new THREE.Vector3(x * m, z * m + 4.8 * s, y * m), rot, new THREE.Vector3(2.6 * s, 2.9 * s, 2.6 * s))
-      crown.setMatrixAt(n, mat)
-      col.setHex(def.color).offsetHSL((hash(i * 7) - 0.5) * 0.03, 0, (hash(i * 11) - 0.5) * 0.08)
-      crown.setColorAt(n, col)
-    })
-    crown.castShadow = true
-    crown.receiveShadow = true
-    group.add(crown)
-  }
-  return group
+/** 캠퍼스 바깥 넓은 풀밭 색(땅 그림의 풀빛 한 칸) */
+function edgeGrass(): THREE.DataTexture {
+  const t = new THREE.DataTexture(new Uint8Array([0x5f, 0x80, 0x45, 255]), 1, 1)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.needsUpdate = true
+  return t
 }
 
 export async function createViewer(
@@ -155,20 +112,23 @@ export async function createViewer(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.toneMapping = THREE.NeutralToneMapping // 칠한 색(벽돌·유리)을 바래지 않게 두고 밝은 곳만 눌러 준다
+  renderer.toneMappingExposure = 1
   host.appendChild(renderer.domElement)
   renderer.domElement.style.display = 'block'
   renderer.domElement.style.touchAction = 'none'
 
   const scene = new THREE.Scene()
-  const sky = new THREE.Color(0xc4d6e6)
-  scene.background = sky
-  scene.fog = new THREE.Fog(sky, 350, 1400)
+  // 하늘(대기 산란)과 같은 하늘에서 받은 반사·주변광, 먼 곳은 지평선 빛 안개
+  scene.environment = setupSky(scene, renderer)
+  scene.environmentIntensity = 0.55
+  scene.fog = new THREE.Fog(0xbfcddb, 300, 1500)
 
-  scene.add(new THREE.HemisphereLight(0xe8f0f8, 0x6d6450, 1.4))
-  const sun = new THREE.DirectionalLight(0xfff3e0, 2.4)
+  scene.add(new THREE.HemisphereLight(0xdde8f2, 0x5c5646, 0.55))
+  const sun = new THREE.DirectionalLight(0xfff0dc, 2.6)
   const W = sceneData.size[0] * m, H = sceneData.size[1] * m
   const centre = new THREE.Vector3(W / 2, 0, H / 2)
-  sun.position.copy(centre).add(new THREE.Vector3(-120, 220, 160))
+  sun.position.copy(centre).addScaledVector(SUN_DIR, 296)
   sun.target.position.copy(centre)
   sun.castShadow = true
   const sm = coarse ? 2048 : 4096
@@ -177,22 +137,22 @@ export async function createViewer(
   sc.left = -200; sc.right = 200; sc.top = 200; sc.bottom = -200; sc.near = 10; sc.far = 700
   sun.shadow.bias = -0.0004
   sun.shadow.normalBias = 0.05
+  sun.shadow.radius = coarse ? 1 : 2.5
   scene.add(sun, sun.target)
 
   // 땅: 높이 격자 + 땅 그림, 바깥은 넓은 풀밭
   groundTex.colorSpace = THREE.SRGBColorSpace
   groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
-  const ground = new THREE.Mesh(terrainGeometry(terrain, sceneData.size, m), new THREE.MeshLambertMaterial({ map: groundTex }))
+  const ground = new THREE.Mesh(terrainGeometry(terrain, sceneData.size, m), groundMaterial(groundTex, [W, H], coarse))
   ground.receiveShadow = true
   scene.add(ground)
   let minH = Infinity
   for (const v of terrain.heights) minH = Math.min(minH, v)
-  const outside = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x5d7148 }))
+  const outside = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), groundMaterial(edgeGrass(), [4000, 4000], coarse))
   outside.position.set(W / 2, minH * m - 0.5, H / 2)
   scene.add(outside)
 
   // 건물: 재질 번호마다 그룹(벽돌·유리·골판 등), 유리·금속은 하늘 환경 그림을 비춘다
-  scene.environment = skyEnvironment(renderer)
   const mats = buildingMaterials()
   const imgJobs: Promise<void>[] = []
   for (const b of sceneData.buildings) {
@@ -212,12 +172,18 @@ export async function createViewer(
       dm.receiveShadow = true
       scene.add(dm)
     }
+    const lc = leafCards(det, b, m, coarse)
+    if (lc) {
+      lc.name = `${b.id}-leaves`
+      scene.add(lc)
+    }
     if (det.some((it) => it.t === 'img')) imgJobs.push(imageMeshes(det, b, m, base).then((ms) => ms.forEach((x) => ((x.name = `${b.id}-img`), scene.add(x)))))
   }
   await Promise.all(imgJobs) // 문장 같은 그림 판(그림을 다 받은 뒤 첫 화면)
   scene.add(trees(sceneData, m, coarse))
 
   const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 3000)
+  const post = makePost(renderer, scene, camera, coarse)
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
   controls.dampingFactor = 0.12
@@ -247,6 +213,7 @@ export async function createViewer(
   function resize() {
     const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight)
     renderer.setSize(w, h)
+    post.setSize(w, h)
     if (mode !== 'drone') camera.aspect = w / h
     camera.updateProjectionMatrix()
     dirty = true
@@ -312,7 +279,7 @@ export async function createViewer(
       }
     }
     if (dirty) {
-      renderer.render(scene, camera)
+      post.render()
       dirty = false
     }
   })
@@ -365,10 +332,11 @@ export async function createViewer(
     renderOnce() {
       looping = false
       if (mode === 'orbit') controls.update()
-      renderer.render(scene, camera)
+      post.render()
     },
     dispose() {
       renderer.setAnimationLoop(null)
+      post.dispose()
       ro.disconnect()
       window.removeEventListener('keydown', kd)
       window.removeEventListener('keyup', ku)

@@ -3,7 +3,7 @@
 python3 scripts/rotate-art/campus3d.py [건물 이름 ...]   → public/campus3d/
   b-<이름>.bin.gz : 건물 메시(복셀 겉면을 색이 같은 사각형으로 합친 것, 실제 높이 모델 = 1복셀 약 0.219 m)
   terrain.bin.gz  : 땅 높이(1복셀 격자 → STEP 복셀 간격, Int16 = 복셀 × 4)
-  ground.jpg      : 땅 그림(campus_terrain.ground를 2048 폭으로 줄인 것)
+  ground.jpg      : 땅 그림(campus_terrain.ground, 풀 바둑무늬 없이 3배 크기 그대로)
   scene.json      : 건물 자리·바닥 높이, 나무 자리, 드론 카메라
 좌표: x 동, y 남, z 위(복셀). 원점 = 지형 격자 왼쪽 위(위성 칸 OFF), 운동장 높이 z 0.
 """
@@ -185,6 +185,30 @@ def det_json(m, art=''):
     return out
 
 
+def take_leaves(m, art=''):
+    """잎 재질(담쟁이·관목) 칸을 모델에서 빼고, 겉에 드러난 칸마다 잎 판 자리를 돌려준다.
+    화면(foliage.ts leafCards)이 칸 자리에 잎 뭉치 판을 붙인다(정육면체 잎 대신). 법선은 빈 이웃 쪽(덩이 바깥)"""
+    col, mat = materials(m, art)
+    leaf = (mat == 6) & m.solid
+    if not leaf.any():
+        return None
+    s = m.solid
+    pad = np.pad(s, 1)
+    nrm = np.zeros(s.shape + (3,), np.float32)
+    for ax in range(3):
+        for d in (-1, 1):
+            empty = ~np.roll(pad, -d, axis=ax)[1:-1, 1:-1, 1:-1]      # 이웃(+d 쪽)이 비었다
+            nrm[..., ax] += empty * d
+    exp = leaf & (np.abs(nrm).sum(-1) > 0)
+    xs, ys, zs = np.nonzero(exp)
+    n = nrm[xs, ys, zs]
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-6)
+    c = m.col[xs, ys, zs].astype(np.int64)
+    m.solid[leaf] = False
+    pts = np.column_stack([xs + 0.5, ys + 0.5, zs + 0.5, n]).round(2).reshape(-1)
+    return {'t': 'leaf', 'p': [float(v) for v in pts], 'cs': [int(v) for v in (c[:, 0] << 16 | c[:, 1] << 8 | c[:, 2])], 'c': 0, 'm': 6}
+
+
 def write_gz(name, data):
     with open(os.path.join(OUT, name), 'wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', compresslevel=9, mtime=0) as f:
         f.write(data)                                     # mtime 0: 같은 모델이면 같은 파일
@@ -202,7 +226,8 @@ def main(only):
         bx = int(min(max(x0 + m.X / 2, 0), ct.PW1 - 1))
         by = int(min(max(y0 + m.Y - 6, 0), ct.PH1 - 1))
         z = float(ct.BASE_Z.get(name, Hm[by, bx]))
-        det = getattr(m, 'det', None) is not None
+        leaves = take_leaves(m, art)
+        det = getattr(m, 'det', None) is not None or leaves is not None
         scene['buildings'].append({'id': name, 'art': art, 'x': round(x0, 2), 'y': round(y0, 2), 'z': round(z, 2), 'size': [m.X, m.Y, m.Z],
                                    **({'det': True} if det else {})})
         if (not only or art in only) and not (art == 'lion' and name != 'lion-w'):
@@ -210,8 +235,9 @@ def main(only):
             write_gz(f'b-{art}.bin.gz', data)
             print(f'{art}: 사각형 {n}, {len(data) // 1024} KB', flush=True)
             if det:
+                items = det_json(m, art) if getattr(m, 'det', None) is not None else []
                 with open(os.path.join(OUT, f'b-{art}.det.json'), 'w') as f:
-                    json.dump(det_json(m, art), f, separators=(',', ':'))
+                    json.dump(items + ([leaves] if leaves else []), f, separators=(',', ':'))
         del m
     for X, Y, kind in ct.trees():
         x, y = (X - ct.OFF) * ct.T1, (Y - ct.OFF) * ct.T1
@@ -226,9 +252,9 @@ def main(only):
         return
     hs = Hm[::STEP, ::STEP]
     write_gz('terrain.bin.gz', struct.pack('<2I', hs.shape[1], hs.shape[0]) + np.round(hs * 4).astype('<i2').tobytes())
-    g = ct.ground()
+    g = ct.ground(checker=False)
     im = Image.fromarray(np.asarray(g, np.uint8)) if not isinstance(g, Image.Image) else g
-    im = im.convert('RGB').resize((2048, round(2048 * im.height / im.width)), Image.LANCZOS)
+    im = im.convert('RGB')                                # 3배 그림 그대로(약 15 cm/px, 가까이 무늬는 화면이 입힌다)
     im.save(os.path.join(OUT, 'ground.jpg'), quality=85)
     print('땅', hs.shape, im.size)
 
