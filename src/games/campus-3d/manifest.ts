@@ -11,4 +11,5 @@ export const manifest: Manifest = {
   dailyTimeLimitSec: null,
   options: [],
   fame: false,
+  publicView: true,
 }

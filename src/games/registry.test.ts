@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { duels, games, getDuel, getGame, getMulti, getWorld, multis, worlds } from './index.ts'
 import { AVATAR_RECORD_KEY, ECON_INVEST_RECORD_KEY } from './types.ts'
-import { getWorldPreview } from './ui.ts'
+import { getPublicView, getWorldPreview } from './ui.ts'
 import { FREE_MIN_PLAY_SEC } from './economy.ts'
 
 test('every game has unique id, valid id format, and options defaults in choices', () => {
@@ -396,4 +396,13 @@ test('solo and duel modules have no preview', () => {
 test('world preview: manifest preview ⇔ getWorldPreview', () => {
   for (const w of worlds) expect(!!w.manifest.preview, w.manifest.id).toBe(!!getWorldPreview(w.manifest.id))
   expect(worlds.some((w) => w.manifest.preview)).toBe(true)
+})
+
+test('public view: manifest publicView ⇔ getPublicView, never on hidden games', () => {
+  const all = [...games, ...duels, ...multis, ...worlds]
+  for (const g of all) {
+    expect(!!g.manifest.publicView, g.manifest.id).toBe(!!getPublicView(g.manifest.id))
+    if (g.manifest.publicView) expect(g.manifest.hidden, g.manifest.id).toBe(false)
+  }
+  expect(getPublicView('campus-3d')).toBeDefined()
 })
