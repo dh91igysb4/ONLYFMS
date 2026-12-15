@@ -176,6 +176,7 @@ export function ChopPanel({ seed, axe, wood, woodCap, hero, onSubmit, onClose }:
         </div>
         <span>{`${sec}초`}</span>
       </div>
+      <div className="fish-chop-fit">
       <div className="fish-chop-stage">
         <canvas ref={canvasRef} width={CHOP_W} height={CHOP_H} aria-label="벌목" />
         {phase !== 'ready' && (
@@ -222,6 +223,7 @@ export function ChopPanel({ seed, axe, wood, woodCap, hero, onSubmit, onClose }:
             )}
           </div>
         )}
+      </div>
       </div>
       <div className="fish-chop-pads">
         <button type="button" disabled={phase !== 'play'} aria-label="왼쪽 베기" {...pad(0)}>
