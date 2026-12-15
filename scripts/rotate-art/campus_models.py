@@ -1905,6 +1905,112 @@ def moongate():
     return m
 
 
+# 구령대 + 구름다리(2026-12-15 사용자 "운동장이랑 본관 사이에 구령대랑 구름다리"): 자리·바닥은 네이버 위성(X 57.4~60.6, Y 35~40)과 드론 43초,
+# 모양은 사용자 사진(운동장 동쪽에서 본 구령대): 흰 무대 상자, 운동장 쪽(북)이 트였고 천장과 옆벽이 둥글게 이어진다. 무대 바닥은 운동장 + 약 0.9 m,
+# 앞 양 끝에 초록 계단, 뒷벽 가운데 위쪽에 반원 창, 평지붕(드론: 연한 청록). 남쪽은 본관 뒤 길까지 흰 벽이 내려가고 한 단 낮은 흰 단이 붙는다.
+# 거기서 본관 뒤 길 위를 건너 본관 북쪽 벽(ㄷ자 틈 X 58.4~59.0)으로 가는 청록 반원통 지붕 유리 다리.
+# 바닥 = 본관 뒤 길(−16). 무대 높이·천장 높이는 사진 비율로 잰 값, 다리 높이와 다리 지붕 모양은 추정(위성 청록 띠뿐)
+def podium():
+    m = Model(52, 80, 64, PAL)
+    FL, UP, CEIL, TOPZ = 23, 29, 55, 58                    # 그리는 단위(실제 ≈ 0.7배): 운동장 16, 무대 20, 천장 ≈ 무대 + 4 m, 지붕 위
+    X0, X1, Y0, Y1, WT = 4, 48, 3, 22, 3
+    for x in range(X0, X1):
+        for y in range(Y0, Y1):
+            if min(x - X0, X1 - 1 - x) + (y - Y0) < 3:     # 북쪽 두 모서리 깎음(위성)
+                continue
+            m.box(x, x + 1, y, y + 1, 0, UP, 'H')
+            if x < X0 + WT or x >= X1 - WT or y >= Y1 - WT:
+                m.box(x, x + 1, y, y + 1, UP, CEIL, 'H')
+            m.box(x, x + 1, y, y + 1, CEIL, TOPZ, 'H')
+    R = 9                                                 # 천장과 옆벽을 잇는 둥근 면
+    for x in range(X0 + WT, X1 - WT):
+        for z in range(CEIL - R, CEIL):
+            for cx in (X0 + WT + R, X1 - WT - R):
+                if (x < X0 + WT + R and cx == X0 + WT + R) or (x >= X1 - WT - R and cx == X1 - WT - R):
+                    if math.hypot(x + 0.5 - cx, z + 0.5 - (CEIL - R)) > R:
+                        m.box(x, x + 1, Y0, Y1 - WT, z, z + 1, 'H')
+    m.paint(X0 + WT, X1 - WT, Y0, Y1 - WT, UP - 1, UP, '3')   # 초록 무대 바닥
+    m.paint(X0, X1, Y0, Y1, TOPZ - 1, TOPZ, '5')          # 연청록 평지붕
+    m.paint(X0, X1, Y0, Y0 + 1, CEIL, TOPZ, 'h')
+    WC, WR, WZ = (X0 + X1) / 2, 5.0, 41                   # 뒷벽 반원 창(트임)
+    for x in range(X0, X1):
+        for z in range(UP + 4, CEIL):
+            dx = x + 0.5 - WC
+            if abs(dx) < WR and (z < WZ or math.hypot(dx, z + 0.5 - WZ) < WR):
+                m.solid[x, Y1 - WT:Y1, z] = False
+    for xs, xe in ((X0, X0 + 8), (X1 - 8, X1)):            # 앞 양 끝 초록 계단(운동장 → 무대)
+        for k, y in enumerate(range(0, Y0 + 3)):
+            m.box(xs, xe, y, y + 1, 0, min(UP, FL + 2 * (k + 1)), 'H')
+            m.paint(xs, xe, y, y + 1, min(UP, FL + 2 * (k + 1)) - 1, min(UP, FL + 2 * (k + 1)), '3')
+    m.box(10, 42, 22, 33, 0, FL, 'h'); m.paint(10, 42, 22, 33, FL - 1, FL, '?')
+    for a in range(12, 40, 6):                            # 흰 벽 줄눈(드론: 판을 이어 붙인 벽)
+        m.paint(a, a + 1, 32, 33, 0, FL - 1, 'w')
+    det = m.det = getattr(m, 'det', None) or Det()
+    det.box(10, 16, 31.5, 33, FL, FL + 6, 'H'); det.box(26, 42, 31.5, 33, FL, FL + 6, 'H')
+    det.box(10, 11.5, 22, 33, FL, FL + 6, 'H'); det.box(40.5, 42, 22, 33, FL, FL + 6, 'H')
+    # 구름다리: 바닥 판 + 유리 옆벽 + 흰 기둥 + 청록 반원통 지붕(위성 청록 띠 폭 약 0.6칸)
+    BX0, BX1, BY0, BY1, WH = 16, 26, 33, 80, 14
+    det.box(BX0, BX1, BY0, BY1, FL - 3, FL, 'M')
+    det.box(BX0 + 0.5, BX1 - 0.5, BY0, BY1, FL - 3.6, FL - 3, 'N')
+    for xx in (BX0, BX1 - 0.4):
+        det.box(xx, xx + 0.4, BY0, BY1, FL, FL + WH, '4')
+    for yy in range(BY0, BY1 + 1, 6):
+        for xx in (BX0 + 0.2, BX1 - 0.2):
+            det.box(xx - 0.35, xx + 0.35, yy - 0.35, yy + 0.35, FL, FL + WH, 'H')
+    for xx in (BX0 + 0.2, BX1 - 0.2):
+        det.bar((xx, BY0, FL + WH), (xx, BY1, FL + WH), 0.4, 'H')
+        det.bar((xx, BY0, FL + 3), (xx, BY1, FL + 3), 0.25, 'H')
+    det.vault((BX0 + BX1) / 2, (BY0 + BY1) / 2, FL + WH, FL + WH + 6, BY1 - BY0, (BX1 - BX0) / 2 + 0.5, '6', rz=90)
+    return m
+
+
+# 운동장 시설(2026-12-15 사용자 "운동장이랑 우정2관 사이에 초록색 그물벽" + 사용자 사진): 북쪽 골대 뒤 공 막이 그물벽
+# (네이버 위성 기둥 줄 X 56.0~64.5·Y 15.85, 사진: 연두색 네모 쇠기둥(중간 이음판), 아래 약 1.2 m는 짙은 청록 골 진 보호판, 그 위 초록 그물,
+# 높이는 우정2관 3층 창 가운데쯤 ≈ 7 m(사진 원근으로 잰 추정)), 축구 골대 둘(파란 보호대 감은 기둥, 은색 가로대, 흰 그물, 자리는 골라인 가운데)
+def field_gear():
+    m = Model(160, 300, 52, PAL)
+    det = m.det = getattr(m, 'det', None) or Det()
+    WX0, WX1, WY, WH, PAD = 16, 152, 5.6, 46, 8
+    m.box(WX0, WX1, 5, 6, 0, 1, '^')                       # 받침 턱
+    det.box(WX0, WX1, WY - 0.25, WY + 0.25, 1, PAD, '6')  # 짙은 청록 보호판
+    for k in range(int((WX1 - WX0) / 2.2)):                # 보호판 세로 골
+        x = WX0 + 1.1 + k * 2.2
+        det.box(x - 0.2, x + 0.2, WY + 0.2, WY + 0.45, 1.5, PAD - 0.5, '#')
+    n = 15
+    for k in range(n + 1):                                # 연두 네모 쇠기둥 + 이음판
+        x = WX0 + (WX1 - WX0) * k / n
+        det.box(x - 0.6, x + 0.6, WY + 0.3, WY + 1.5, 0, WH + 1, 'E')
+        for zz in (PAD + 12, PAD + 26):
+            det.box(x - 0.9, x + 0.9, WY + 0.2, WY + 1.8, zz, zz + 0.6, 'E')
+    det.bar((WX0, WY + 0.9, WH), (WX1, WY + 0.9, WH), 0.3, 'E')
+    det.bar((WX0, WY + 0.9, PAD), (WX1, WY + 0.9, PAD), 0.25, 'E')
+    for k in range(int((WX1 - WX0) / 2.3) + 1):            # 그물(약 0.5 m 눈)
+        x = WX0 + k * 2.3
+        det.bar((x, WY, PAD), (x, WY, WH), 0.06, '#')
+    z = PAD + 1.6
+    while z < WH:
+        det.bar((WX0, WY, z), (WX1, WY, z), 0.06, '#'); z += 3.2
+    GW, GD, GH, R = 33.5, 8.0, 16.0, 0.3                  # 7.32 m × 2 m 깊이 × 2.44 m(그리는 높이)
+    for gy, sg in ((14.4, -1), (289.6, 1)):
+        x0, x1, yb = 80 - GW / 2, 80 + GW / 2, gy + sg * GD
+        for x in (x0, x1):
+            det.cyl(x, gy, 0, GH, R, 'l', seg=12)
+            det.cyl(x, gy, 0, GH * 0.7, R * 2.6, 'C', seg=16)   # 파란 보호대
+            det.bar((x, gy, GH), (x, gy + sg * 3, GH), R * 0.8, 'l')
+            det.bar((x, gy + sg * 3, GH), (x, yb, 0), R * 0.6, 'm')
+            det.bar((x, gy, 0.2), (x, yb, 0.2), R * 0.6, 'm')
+        det.bar((x0, gy, GH), (x1, gy, GH), R, 'l')
+        det.bar((x0, gy + sg * 3, GH), (x1, gy + sg * 3, GH), R * 0.6, 'm')
+        det.bar((x0, yb, 0.2), (x1, yb, 0.2), R * 0.6, 'm')
+        for k in range(1, 12):                            # 흰 그물: 뒤 비탈 면의 가는 줄
+            x = x0 + GW * k / 12
+            det.bar((x, gy + sg * 3, GH), (x, yb, 0.3), 0.07, 'H')
+        for k in range(1, 5):
+            t = k / 5
+            det.bar((x0, gy + sg * (3 + (GD - 3) * t), GH * (1 - t)), (x1, gy + sg * (3 + (GD - 3) * t), GH * (1 - t)), 0.07, 'H')
+    return m
+
+
 # ---------------------------------------------------------------- 실제 높이
 # 드론 23초 화면을 운동장 선으로 푼 카메라로 재면 우정2관 위층이 16.6복셀(3.65 m)인데 그리는 단위는 24다(약 1.45배).
 # 그린 모델을 세로 10층마다 3층씩 빼서 0.7배로 줄인다. 빼는 층은 바로 아래 층과 가장 같은 층(벽 가운데)이라
@@ -2002,7 +2108,7 @@ def _realize(fn):
 
 
 for _n in ('main_hall', 'dorm2', 'research', 'study', 'dining', 'council', 'dorm1', 'areum', 'changjo', 'greenclub', 'library',
-           'gate', 'pavilion', 'lion', 'moongate', 'main_stair', 'areum_stair'):
+           'gate', 'pavilion', 'lion', 'moongate', 'main_stair', 'areum_stair', 'podium', 'field_gear'):
     globals()[_n] = _realize(globals()[_n])
 
 
@@ -2011,4 +2117,5 @@ ALL = {_k: (_f, _a, _b, (_w * SCALE, _h * SCALE)) for _k, (_f, _a, _b, (_w, _h))
        'campus-dorm1': (dorm1, None, None, (3.1, 9.2)), 'campus-areum': (areum, None, None, (7.7, 6.75)), 'campus-changjo': (changjo, None, None, (7.5, 12.25)),
        'campus-greenclub': (greenclub, None, None, (9.4, 14.4)), 'campus-library': (library, None, None, (5.5, 8.2)),
        'campus-gate': (gate, None, None, (6, 2.5)), 'campus-pavilion': (pavilion, None, None, (2.5, 2.5)), 'campus-lion': (lion, None, None, (1, 1)),
-       'campus-moongate': (moongate, None, None, (5, 1.25)), 'campus-mstair': (main_stair, None, None, (3.25, 2.75)), 'campus-astair': (areum_stair, None, None, (1.25, 2.875))}.items()}
+       'campus-moongate': (moongate, None, None, (5, 1.25)), 'campus-mstair': (main_stair, None, None, (3.25, 2.75)), 'campus-astair': (areum_stair, None, None, (1.25, 2.875)),
+       'campus-podium': (podium, None, None, (3.25, 5)), 'campus-field': (field_gear, None, None, (10, 18.75))}.items()}

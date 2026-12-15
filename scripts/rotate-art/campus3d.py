@@ -30,6 +30,7 @@ ART = {
     'main': cm.main_hall, 'dorm2': cm.dorm2, 'research': cm.research, 'study': cm.study, 'dining': cm.dining, 'council': cm.council,
     'dorm1': cm.dorm1, 'areum': cm.areum, 'changjo': cm.changjo, 'greenclub': cm.greenclub, 'library': cm.library,
     'gate': cm.gate, 'pavilion': cm.pavilion, 'lion': cm.lion, 'moongate': cm.moongate, 'mstair': cm.main_stair, 'astair': cm.areum_stair,
+    'podium': cm.podium, 'field': cm.field_gear,
 }
 ART_OF = {k: ('lion' if k.startswith('lion') else k) for k in ct.PLACE}
 
