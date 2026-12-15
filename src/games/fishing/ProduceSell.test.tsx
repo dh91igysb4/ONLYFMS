@@ -48,6 +48,28 @@ describe('ProduceSell', () => {
     expect(onSell).toHaveBeenLastCalledWith(stock, all)
   })
 
+  test('개수 칸으로 일부만 판다: 호박 22개 중 10개', () => {
+    const onSell = vi.fn()
+    const farm = farmWith({ stock: { pumpkin: 22 } })
+    render(<ProduceSell farm={farm} now={now} econRate={rate} busy={false} onSell={onSell} />)
+    const box = screen.getByRole('spinbutton', { name: '호박 팔 개수' })
+    expect(box).toHaveValue(22)
+    fireEvent.change(box, { target: { value: '10' } })
+    const pay = sellQuote(farm, { pumpkin: 10 }, NOW, rate).pay
+    fireEvent.click(screen.getByRole('button', { name: `호박 10개 팔기 ${pay.toLocaleString('ko-KR')} JWD` }))
+    expect(onSell).toHaveBeenLastCalledWith({ pumpkin: 10 }, pay)
+  })
+
+  test('개수가 0·빈칸·가진 것보다 많으면 팔기 단추가 꺼진다', () => {
+    const farm = farmWith({ stock: { pumpkin: 22 } })
+    render(<ProduceSell farm={farm} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)
+    const box = screen.getByRole('spinbutton', { name: '호박 팔 개수' })
+    for (const v of ['0', '', '23']) {
+      fireEvent.change(box, { target: { value: v } })
+      expect(screen.getByRole('button', { name: '호박 팔기' })).toBeDisabled()
+    }
+  })
+
   test('한도를 넘으면 씨앗값만 준다는 안내', () => {
     const farm = farmWith({ stock: { pumpkin: 50 } })
     render(<ProduceSell farm={farm} now={now} econRate={rate} busy={false} onSell={vi.fn()} />)
