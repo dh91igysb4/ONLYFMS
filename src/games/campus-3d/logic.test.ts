@@ -5,8 +5,8 @@ import { manifest } from './manifest.ts'
 const ctx = { now: 0, startedAt: 0, deadline: null }
 
 describe('campus-3d 로직', () => {
-  it('숨김·자유 플레이만, 골드 없음', () => {
-    expect(manifest.hidden).toBe(true)
+  it('공개·자유 플레이만, 골드 없음', () => {
+    expect(manifest.hidden).toBe(false)
     expect(manifest.modes).toEqual({ daily: false, contest: false, free: true })
     expect(manifest.gold).toBeUndefined()
     expect(manifest.fame).toBe(false)

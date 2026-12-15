@@ -37,7 +37,7 @@ B = {
     'greenclub': (79.8, 8.3, 9.4, 14.4, 6),
 }
 FIELD = (55, 16, 10, 18)
-PARK = [(25.5, 64.5, 9.5, 7, 0.3), (73, 20, 9, 2.6, 6), (41.7, 45, 3.4, 1.3, 4)]
+PARK = [(25.5, 64.5, 9.5, 7, 0.3), (73, 20, 9, 2.6, 6)]
 # 동쪽 길: 회전 교차로 → 운동장 북동 주차장. 자리는 건축물현황도 배치도의 길 선과 위성(둘이 맞는다, 2026-12-14),
 # 높이는 드론 값(회전 교차로 −38, 주차장 −13)과 배치도 등고선(1 m 간격: 본관 뒤 길 갈림 → Y 26.5 사이 약 6줄 = 6 m)
 EAST_Z = [(61.5, 48.6, -38.0), (64.4, 46.6, -38.5), (66.7, 44.6, -41.0), (67.7, 42.5, -43.0), (68.4, 40.2, -44.0),
@@ -46,13 +46,22 @@ EAST_Z = [(61.5, 48.6, -38.0), (64.4, 46.6, -38.5), (66.7, 44.6, -41.0), (67.7, 
 EAST_ROAD = [(x, y, min(6.0, 6 + z / 11)) for x, y, z in EAST_Z]
 # 길: 점(X, Y, 단)들, 폭(칸)
 ROADS = [
-    ([(59, 75, 0.4), (59, 66, 1), (57.9, 61.5, 1.6), (59.4, 56, 2.3), (59.8, 52, 3)], 3.2),              # 교문 → 진입로
+    ([(58.5, 75, 0.4), (58.5, 66, 1), (58.2, 63.6, 1.4), (57.9, 61.8, 1.6), (58.4, 60.4, 1.75), (59.0, 58.6, 2.0)], 2.0),   # 교문 → 진입로(2026-12-15 고해상 위성: 승하차 구간 남쪽은 폭 약 2칸)
     (EAST_ROAD, 2.2),   # 동쪽 길(배치도·위성 선, 높이는 Z_ROADS)
-    ([(57.5, 48.8, 3), (53, 48.5, 3.6), (50, 48, 4), (39.5, 48, 4)], 2.6),
-    ([(39.5, 48, 4), (37.5, 51.5, 3.9), (30, 52.6, 3.8), (26.5, 53.2, 3.8), (26.4, 58, 3.0), (27, 64.5, 2.0)], 2.2),   # 연구센터 북쪽 숲속쉼터(EL 84.4)까지는 거의 평평, 그 뒤 비탈(Z_ZONES·Z_SLOPES가 덮는다)
+    ([(57.3, 48.5, 3), (55, 48.0, 3.4), (52, 47.6, 3.8), (49, 47.3, 4), (46.9, 47.2, 4)], 1.9),   # U턴 구간 → 본관 앞 주차장(위성: 광장 남쪽 변을 따라 감)
+    ([(39.0, 47.6, 4), (38.2, 49.0, 3.95), (36.5, 50.6, 3.9), (34, 51.8, 3.85), (31, 52.5, 3.8), (28, 52.9, 3.8), (26.2, 53.6, 3.75),
+      (25.6, 56, 3.0), (25.6, 62.5, 2.2), (26, 64.0, 2.0)], 1.2),   # 본관 서쪽 → 연구센터 보행로(위성: 밝은 포장, 차 길 아님). 연구센터 북쪽 숲속쉼터(EL 84.4)까지는 거의 평평, 그 뒤 비탈(Z_ZONES·Z_SLOPES가 덮는다)
     ([(66.7, 44.6, 3.6), (74, 45, 3.4), (80, 46, 3.4)], 2.2),
 ]
-RB = (59.5, 49.3, 2.0)             # 회전 교차로
+WALK = 3                           # ROADS 가운데 보행로(밝은 포장으로 그린다)
+# 진입로 승하차 구간(위성: 서쪽 연석 X 57.0, 동쪽 주차 줄까지 한 아스팔트 판 X 57.0~63.9). 높이는 길처럼 다듬고 그림은 DROP_POLY
+DROPOFF = ([(60.45, 49.8, 3), (60.45, 60.9, 1.7)], 6.9)   # 끝이 둥글지 않은 네모 판(_settle_roads square)
+DROP_POLY = [(57.0, 48.6), (61.6, 47.3), (63.9, 50.4), (63.9, 59.8), (62.3, 60.4), (59.3, 61.6), (57.4, 61.7), (57.0, 59.4)]
+# 본관 앞: 아스팔트 주차장(위성 X 37.6~46.9, Y 43.9~48.5)과 탑 앞 돌 광장(남쪽 변이 남동으로 비스듬)
+MAIN_LOT = [(37.6, 43.9), (46.9, 43.9), (46.9, 45.0), (47.4, 45.6), (47.4, 48.3), (37.6, 48.5)]
+MAIN_PLAZA = [(46.8, 43.3), (60.8, 43.3), (60.8, 47.35), (55.8, 47.4), (54.0, 46.9), (52.0, 46.7),
+              (50.0, 46.5), (48.2, 46.1), (47.2, 45.5), (46.8, 45.0)]
+RB = (58.7, 49.1, 0.9, 1.9)        # 진입로 꼭대기 U턴 구간: (가운데 X, Y, 둥근 나무 화단 반지름, 차 길 바깥 반지름). 위성: 회전 교차로가 아니라 화단 하나를 돌아 나간다
 # 우정1관 남서쪽 부채꼴 계단(위성: 연회색 동심 줄, 드론 29초). (중심 X, Y, 반지름, 아래 단, 위 단)
 FANS = [(50.04, 20.4, 15.0 / 7.0, 5, 6)]   # 반지름 = 높이 차(FAN_Z) / STAIR_K(다른 계단과 같은 기울기)
 # 계단: (X, Y, 폭, 깊이, 오르는 쪽, 아래 단, 위 단)
@@ -110,11 +119,11 @@ Z_SLOPES = [
 ]
 # 둥근 계단: (가운데 X, Y, 안 반지름, 바깥 반지름, 안 높이, 바깥 높이, 시작 각, 끝 각(도, 0 = 동쪽, 90 = 남쪽), 단 수)
 FAN_STEPS = [
-    (50.7 - 11 / 16, 45.6, 1.2, 2.2, -16.0, -20.0, 0.0, 180.0, 6),   # 본관과 함께 11복셀 서쪽(배치도)                  # 본관 유리 탑 앞 정문 둥근 마당·계단(드론 43초 점 찍기: 가운데는 탑 남서쪽, 마당 반지름 약 1.3칸)
+    (50.7 - 11 / 16, 44.3, 1.2, 2.2, -16.0, -20.0, 0.0, 180.0, 6),   # 2026-12-15 고해상 위성: 광장 남쪽 변이 X 50에서 Y 46.5라 1.3칸 북쪽(처음 위성으로 둔 자리)   # 본관과 함께 11복셀 서쪽(배치도)                  # 본관 유리 탑 앞 정문 둥근 마당·계단(드론 43초 점 찍기: 가운데는 탑 남서쪽, 마당 반지름 약 1.3칸)
 ]
 FAN_Z = (25.0, 10.0)               # 계단 1: 우정1관 남서 부채꼴 계단, 가운데(아름관 앞) → 바깥(벽돌 마당)
 BASE_Z = {'dorm1': 0.0, 'main': -26.0, 'study': -13.0, 'research': -79.0}   # 본관: 점구름 지붕 +46~47 − 모델 높이 → 바닥 −26(앞 땅 서쪽 −20·동쪽 −30, 서쪽 동 필로티 아래는 땅에 묻힌다)            # 건물 바닥을 땅 대신 정한다: 우정1관은 운동장 쪽 반지하 층이 운동장 높이(벽돌 마당 쪽은 3층)
-SHED = ((44.5, 50.3), (50, 55.3))  # 정원의 길고 얇은 지붕
+SHED = ((43.95, 50.6), (50.4, 57.0))   # 정원의 길고 얇은 지붕(2026-12-15 고해상 위성: 두 끝 가운데, 폭 약 1.75칸)
 POND = (25.6, 50.4, 28.4, 52.4)    # 생태연못(위성 자리)
 
 
@@ -200,7 +209,7 @@ def _levels():
         a = a * a * (3 - 2 * a)
         Hm = Hm * (1 - a) + hz * a
     dd = np.hypot(x - RB[0], y - RB[1])
-    a = np.clip(1 - (dd - RB[2] - 1.4) / 1.3, 0, 1)
+    a = np.clip(1 - (dd - RB[3]) / 1.3, 0, 1)
     Hm = Hm * (1 - a) + 3 * LV * a
     for (a, b, w, h, dr, lo, hi) in STAIRS:
         m = _rect1(a, b, w, h)
@@ -293,15 +302,15 @@ def _settle_roads(Hm, x, y, step=0.125, feather=1.4):
     길 폭은 가로로 평평하게 그 높이로 깔고 둘레 feather 칸에 걸쳐 땅에 잇는다. 길이 단·비탈에 끊기거나 묻히지 않게 맨 마지막에 한다."""
     keep = _protect(x, y)
     dd = np.hypot(x - RB[0], y - RB[1])                  # 회전 교차로는 평평한 원: 먼저 깔고 길이 그 높이에서 출발하게 한다
-    inner = dd < RB[2] + 1.4
+    inner = dd < RB[3]
     zr = float(np.median(Hm[inner]))
-    rb = np.clip(1 - (dd - RB[2] - 1.4) / 1.3, 0, 1)
+    rb = np.clip(1 - (dd - RB[3]) / 1.3, 0, 1)
     rb = rb * rb * (3 - 2 * rb)
     rb[keep] = 0
     Hm = Hm * (1 - rb) + zr * rb
     base = Hm.copy()
-    paths = [(pts, w) for pts, w in ROADS]
-    for pts, w in paths:
+    paths = [(DROPOFF[0], DROPOFF[1], True)] + [(pts, w, i == 0) for i, (pts, w) in enumerate(ROADS)]   # 승하차 판을 먼저 깔고 진입로가 그 위로 이어진다
+    for pi, (pts, w, square) in enumerate(paths):
         P = np.array([(p[0], p[1]) for p in pts], np.float64)
         seg = np.hypot(*(P[1:] - P[:-1]).T)
         cum = np.concatenate([[0], np.cumsum(seg)])
@@ -310,7 +319,7 @@ def _settle_roads(Hm, x, y, step=0.125, feather=1.4):
         cx, cy = np.interp(s, cum, P[:, 0]), np.interp(s, cum, P[:, 1])
         i = np.clip(np.round((cy - OFF) * T1).astype(int), 0, PH1 - 1)
         j = np.clip(np.round((cx - OFF) * T1).astype(int), 0, PW1 - 1)
-        z = base[i, j].astype(np.float64)
+        z = (Hm if pi == 1 else base)[i, j].astype(np.float64)   # 진입로는 먼저 깐 승하차 판 높이에서 이어 나간다
         k = int(round(0.8 / step))                       # 중앙값 창 ±0.8칸: 계단 턱·벽 한 줄 같은 튐을 지운다
         z = np.array([np.median(z[max(0, q - k):q + k + 1]) for q in range(n)])
         g = int(round(1.5 / step))                       # 가우스 ±1.5칸(σ 0.75칸)
@@ -322,8 +331,12 @@ def _settle_roads(Hm, x, y, step=0.125, feather=1.4):
         for q in range(len(P) - 1):
             (x0, y0), (x1, y1) = P[q], P[q + 1]
             dx, dy = x1 - x0, y1 - y0
-            t = np.clip(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1)
+            tr = ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)
+            t = np.clip(tr, 0, 1)
             dd = np.hypot(x - (x0 + t * dx), y - (y0 + t * dy))
+            if square:                                   # 네모 끝: 폭 밖으로 넘은 만큼과 끝 밖으로 넘은 만큼의 거리
+                perp = np.abs((x - x0) * dy - (y - y0) * dx) / seg[q]
+                dd = np.hypot(np.maximum(perp - w / 2, 0), np.maximum(np.maximum(-tr, tr - 1), 0) * seg[q]) + w / 2
             upd = dd < best
             best[upd] = dd[upd]
             sz[upd] = np.interp(cum[q] + t[upd] * seg[q], s, z)
@@ -374,10 +387,8 @@ def ground(seed=5):
     grey = ('#a9adb2', '#a1a5aa', '#b0b3b7', '#9c9fa5')
     beige = ('#ddd2b8', '#d4c9ae', '#e2d8bf', '#cdc2a8')
     asph = ('#74787d', '#6f7378', '#797d82', '#74787d')
-    pave(38, 44.7, 12.4, 5.3, asph, 12, 12)
     pave(38, 37.6, 3.4, 7.2, asph, 12, 12)        # 본관 서쪽 동과 학술정보관 사이 아스팔트 길(드론 74·92초)       # 본관 서쪽 동 앞(주차·차 돌리는 마당)
-    pave(48.4, 43.6, 5.6, 3.4, ('#b9b8b2', '#b1b0aa', '#c0bfb9', '#acaba5'))   # 탑 앞 광장(드론 43초: 연회색 돌)
-    pave(52.5, 45, 16, 1.2)
+    pave(60.6, 45, 7.9, 1.2)
     pave(34, 37.5, 14, 2.2)
     pave(34, 22, 8.2, 6.5)
     pave(47.3, 34.5, 6, 5)
@@ -388,6 +399,67 @@ def ground(seed=5):
     pave(48, 36, 20, 4, grey)
     im = Image.fromarray(a)
     d = ImageDraw.Draw(im)
+    def road(pts, w, col='#74787d', curb='#c9c6bd'):
+        for width, cc in ((w * T3 + 8, curb), (w * T3, col)):
+            p = [(px3(x), px3(y)) for x, y, _ in pts]
+            d.line(p, fill=cc, width=int(width), joint='curve')
+            for q in p:
+                r = width / 2
+                d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=cc)
+    for i, (pts, w) in enumerate(ROADS):
+        if i == WALK:
+            road(pts, w, '#cfc8b8', '#b9b2a2')                                 # 보행로: 밝은 포장
+        else:
+            road(pts, w)
+
+    def poly(pts, fill, outline=None, width=0):
+        d.polygon([(px3(x), px3(y)) for x, y in pts], fill=fill, outline=outline, width=width)
+    cx_, cy_ = px3(RB[0]), px3(RB[1])
+    r = RB[3] * T3
+    d.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill='#74787d')            # U턴 구간 아스팔트
+    poly(DROP_POLY, '#74787d', '#c9c6bd', 4)                                   # 진입로 승하차 구간(동쪽 주차 줄 포함)
+    d.ellipse([cx_ - r + 3, cy_ - r + 3, cx_ + r - 3, cy_ + r - 3], fill='#74787d')
+    for rr, cc in ((RB[2] * T3 + 5, '#c9c6bd'), (RB[2] * T3, '#6d5a45'), (RB[2] * 0.55 * T3 + 3, '#c9c6bd'), (RB[2] * 0.55 * T3, '#5d7a3c')):
+        d.ellipse([cx_ - rr, cy_ - rr, cx_ + rr, cy_ + rr], fill=cc)          # 둥근 나무 화단(가을 항공: 테두리 두 겹)
+    poly([(59.05, 49.95), (59.35, 49.95), (59.2, 53.4), (58.95, 53.4)], None, '#d8b64a', 2)   # 노란 빗금 가운데 섬(위성 X 58.6~59.6, Y 49.5~53.3)
+    for k in range(10):
+        yk = 50.2 + k * 0.33
+        d.line([px3(58.98), px3(yk + 0.18), px3(59.32), px3(yk)], fill='#d8b64a', width=3)
+    for xk in (60.3, 61.6):                                                    # 차로 흰 점선
+        for yk in np.arange(50.6, 58.4, 0.9):
+            d.line([px3(xk), px3(yk), px3(xk), px3(yk + 0.45)], fill='#e9e7df', width=3)
+    d.line([px3(62.25), px3(50.8), px3(62.25), px3(59.6)], fill='#e9e7df', width=2)   # 동쪽 주차 줄(위성: 차가 X 62.3~63.9에 선다)
+    for yk in np.arange(50.8, 59.7, 0.72):
+        d.line([px3(62.25), px3(yk), px3(63.9), px3(yk)], fill='#e9e7df', width=2)
+    for k in range(6):                                                         # 횡단보도(위성 X 57.1~58.2, Y 60.2~61.4)
+        yk = 60.25 + k * 0.22
+        d.line([px3(57.15), px3(yk), px3(58.25), px3(yk)], fill='#eeece6', width=5)
+    for k in range(5):                                                         # 과속 방지턱(노랑·검정 줄)
+        yk = 63.65 + k * 0.18
+        d.line([px3(57.55), px3(yk), px3(59.15), px3(yk)], fill='#d8b64a' if k % 2 == 0 else '#3a3c3f', width=8)
+    poly(MAIN_LOT, '#74787d', '#c9c6bd', 4)                                    # 본관 앞 주차장
+    for k in range(4):                                                         # 주차 칸 4개(동쪽 끝은 장애인 칸)
+        xa = 40.2 + k * 0.78
+        d.rectangle([px3(xa), px3(44.1), px3(xa + 0.78), px3(45.5)], fill='#3f6fb0' if k == 3 else None, outline='#e9e7df', width=3)
+    for k in range(9):                                                         # 과속 방지턱(위성 X 46.4~46.85, Y 45~48)
+        yk = 45.0 + k * 0.33
+        d.rectangle([px3(46.4), px3(yk), px3(46.85), px3(yk + 0.16)], fill='#d8b64a')
+    poly(MAIN_PLAZA, '#d9cfbd', '#b9b2a2', 3)                                  # 탑 앞 돌 광장
+    a = np.asarray(im).copy()
+    ys, ye, xs, xe = px3(43.3), px3(47.4), px3(46.8), px3(60.8)                # 광장 돌 줄눈
+    sy, sx = yy[ys:ye, xs:xe], xx[ys:ye, xs:xe]
+    on = (a[ys:ye, xs:xe] == np.array(hexc('#d9cfbd'), np.uint8)).all(-1)
+    pp = np.array([hexc(c) for c in beige], np.float32)
+    col = pp[((sx // 6) * 7 + (sy // 4) * 13 + (sx // 6) * (sy // 4)) % 4]
+    col[(sy % 4 == 0) | (sx % 6 == 0)] *= 0.92
+    a[ys:ye, xs:xe][on] = col.astype(np.uint8)[on]
+    pave(24.7, 54.0, 1.9, 9.1, ('#cfc8b8', '#c7c0b0', '#d4cdbe', '#c3bcad'))   # 연구센터 날개와 분홍 마당 사이 포장(위성)
+    pave(55.9, 47.35, 1.1, 12.05, ('#dcd8ce', '#d4d0c6', '#e1ddd3', '#cfcbc1'))  # 진입로 서쪽 흰 보도(위성 X 55.9~57.0)
+    im = Image.fromarray(a)
+    d = ImageDraw.Draw(im)
+    poly([(24.7, 63.1), (36.0, 63.1), (36.0, 64.6), (24.7, 64.6)], '#74787d')   # 연구센터 주차장 북쪽 들어가는 길(위성)
+    for (qx, qw) in ((55.4, 1.7), (57.4, 1.6), (59.3, 1.5)):                   # 광장 동쪽 화단 3개(위성: 짙은 초록 네모)
+        d.rectangle([px3(qx), px3(44.55), px3(qx + qw), px3(46.35)], fill='#4f7a3a', outline='#b9b2a2', width=4)
     for (fx_, fy_, r, lo, hi) in FANS:            # 부채꼴 계단: 연회색 돌 + 계단 코 줄
         n = 7 * 3
         for k in range(n, 0, -1):
@@ -402,23 +474,6 @@ def ground(seed=5):
             if rr2 > 0:
                 d.pieslice([px3(fx_) - rr2, px3(fy_) - rr2, px3(fx_) + rr2, px3(fy_) + rr2], a0, a1, fill='#d2cdc2')
 
-    def road(pts, w, col='#74787d', curb='#c9c6bd'):
-        for width, cc in ((w * T3 + 8, curb), (w * T3, col)):
-            p = [(px3(x), px3(y)) for x, y, _ in pts]
-            d.line(p, fill=cc, width=int(width), joint='curve')
-            for q in p:
-                r = width / 2
-                d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], fill=cc)
-    for pts, w in ROADS:
-        road(pts, w)
-    road([(62.9, 52, 0), (62.9, 59.5, 0)], 2.2)                                   # 진입로 옆 주차 줄
-    for yy_ in range(px3(52), px3(59.5), 33):
-        d.line([px3(62.2), yy_, px3(63.9), yy_], fill='#e9e7df', width=2)
-    for pts, w in ROADS[:1]:                                                      # 진입로 가운데 노란 줄
-        d.line([(px3(x), px3(y)) for x, y, _ in pts], fill='#d8b64a', width=2, joint='curve')
-    cx_, cy_ = px3(RB[0]), px3(RB[1])
-    for r, cc in (((RB[2] + 1.4) * T3 + 4, '#c9c6bd'), ((RB[2] + 1.4) * T3, '#74787d'), (RB[2] * 0.6 * T3 + 4, '#c9c6bd'), (RB[2] * 0.6 * T3, GRASS[1])):
-        d.ellipse([cx_ - r, cy_ - r, cx_ + r, cy_ + r], fill=cc)
     for (x, y, w, h, lvl) in PARK:
         d.rectangle([px3(x), px3(y), px3(x + w) - 1, px3(y + h) - 1], fill='#7b7f84', outline='#c9c6bd', width=3)
         for xx_ in range(px3(x) + 33, px3(x + w) - 6, 33):
@@ -461,18 +516,21 @@ def ground(seed=5):
     d = ImageDraw.Draw(im)
     pal = ('#e3a3ad', '#dc9aa5', '#e8adb5', '#d6939e')
     a = np.asarray(im).copy()
-    ys, ye, xs, xe = px3(56), px3(63), px3(28.3), px3(35)
+    ys, ye, xs, xe = px3(55.8), px3(63), px3(26.5), px3(34.1)
     sy, sx = yy[ys:ye, xs:xe], xx[ys:ye, xs:xe]
     pp = np.array([hexc(c) for c in pal], np.float32)
     col = pp[((sx // 6) * 7 + (sy // 4) * 13 + (sx // 6) * (sy // 4)) % 4]
     col[(sy % 4 == 0) | (sx % 6 == 0)] *= 0.92
-    a[ys:ye, xs:xe] = col.astype(np.uint8)          # 분홍 마당(연구센터 옆)
+    mk = Image.new('L', (xe - xs, ye - ys), 0)      # 분홍 마당(연구센터 옆, 위성: 남서 모서리가 비스듬)
+    ImageDraw.Draw(mk).polygon([(px3(x) - xs, px3(y) - ys) for x, y in ((28.3, 55.8), (34.0, 55.8), (34.0, 62.8), (26.6, 62.9), (28.3, 60.6))], fill=255)
+    on = np.asarray(mk) > 0
+    a[ys:ye, xs:xe][on] = col.astype(np.uint8)[on]
     im = Image.fromarray(a)
     d = ImageDraw.Draw(im)
-    d.rectangle([px3(30), px3(57.5), px3(34.5), px3(59.6)], fill='#34466a', outline='#c9c6bd', width=3)
+    d.rectangle([px3(29.7), px3(57.3), px3(33.8), px3(59.5)], fill='#34466a', outline='#c9c6bd', width=3)   # 태양광 판(위성)
     (ax, ay), (bx_, by_) = SHED
     d.line([px3(ax), px3(ay), px3(bx_), px3(by_)], fill='#3b2a1e', width=90)
-    d.line([px3(ax), px3(ay), px3(bx_), px3(by_)], fill='#3f444c', width=80)
+    d.line([px3(ax), px3(ay), px3(bx_), px3(by_)], fill='#3f444c', width=82)
     d.line([px3(ax), px3(ay), px3(bx_), px3(by_)], fill='#565c66', width=6)
     q0, q1, q2, q3 = POND                          # 생태연못: 돌 테두리 + 물 + 수풀
     d.ellipse([px3(q0), px3(q1), px3(q2), px3(q3)], fill='#8d8f8a', outline='#5d5f5a', width=3)
@@ -480,9 +538,11 @@ def ground(seed=5):
     d.ellipse([px3(26.3), px3(50.8), px3(27.6), px3(51.6)], fill='#6fb0c4')
     for (qx, qy) in ((25.8, 51.9), (26.6, 52.3), (28.2, 51.0), (27.7, 50.5), (26.0, 50.7)):
         d.ellipse([px3(qx) - 12, px3(qy) - 9, px3(qx) + 12, px3(qy) + 9], fill='#4f8a3c')
-    for (a0, b0, a1, b1) in ((37, 53, 44, 57), (44, 57, 50, 60), (38, 58, 46, 61.5)):      # 정원 오솔길
-        d.line([px3(a0), px3(b0), px3(a1), px3(b1)], fill='#d8cdb6', width=24, joint='curve')
-    for (ax_, ay_, aw, ah, n_, pal_) in ((36.5, 50, 8, 11, 30, ['#b48ad6', '#f6e27a', '#f2a6c0', '#f4f0ea']), (52.5, 46.3, 5, 2.2, 10, ['#e0569f', '#f2a6c0']),
+    for (qx, qy, qr, qc) in ((51.4, 58.3, 1.75, '#d8cdb6'), (42.9, 60.2, 1.5, '#d8cdb6')):   # 정원 둥근 마당(위성: 긴 지붕 남동 끝 정자 마당, 남서쪽 마당)
+        d.ellipse([px3(qx - qr), px3(qy - qr), px3(qx + qr), px3(qy + qr)], fill=qc, outline='#b9b2a2', width=3)
+    d.line([px3(43.0), px3(51.56), px3(49.45), px3(57.96)], fill='#b48a72', width=44)   # 긴 지붕 남서쪽 나란한 갈색 포장 길(위성)
+    d.line([px3(37.8), px3(49.0), px3(39.3), px3(51.0), px3(43.0), px3(51.56)], fill='#d8cdb6', width=24, joint='curve')   # 보행로에서 정원으로
+    for (ax_, ay_, aw, ah, n_, pal_) in ((36.5, 50, 8, 11, 30, ['#b48ad6', '#f6e27a', '#f2a6c0', '#f4f0ea']),
                                         (66.2, 15, 1.6, 20, 22, ['#e0569f', '#d83a4a', '#f4f0ea'])):
         for _ in range(n_ * 4):                    # 화단: 영산홍·꽃 덤불(지름 약 1 m)
             xx_, yy_ = rnd.uniform(ax_, ax_ + aw), rnd.uniform(ay_, ay_ + ah)
@@ -504,7 +564,7 @@ def trees(seed=5):
     for (a, b, w, h, _) in PARK:
         occ |= _rect1(a - .5, b - .5, w + 1, h + 1)
     for r in ((52.5, 14, 14.5, 22), (37.5, 44, 31, 6.5), (46.5, 19.5, 4, 20), (34, 21.5, 9, 18), (47, 34, 22, 6.5), (28, 55.5, 7.5, 8),
-              (49.5, 9, 4, 7), (68, 9.5, 5, 12), (61.5, 51.5, 3, 8.5), (49.5, 56, 4, 4), (25, 50, 4, 3)):
+              (49.5, 9, 4, 7), (68, 9.5, 5, 12), (55.8, 46.5, 8.5, 15.5), (49.5, 56, 4, 4), (25, 50, 4, 3), (37.4, 43.5, 10.2, 5.2)):
         occ |= _rect1(*r)
     (ax, ay), (bx_, by_) = SHED
 
@@ -516,7 +576,9 @@ def trees(seed=5):
                 t = max(0, min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)))
                 if math.hypot(x - x0 - t * dx, y - y0 - t * dy) < w / 2 + 1.0:
                     return True
-        return RB[2] * 0.5 < math.hypot(x - RB[0], y - RB[1]) < RB[2] + 2.2
+        if 56.3 < x < 64.6 and 47 < y < 62.3:        # 진입로 승하차 판
+            return True
+        return RB[2] < math.hypot(x - RB[0], y - RB[1]) < RB[3] + 0.8
     out = []
     for yy in np.arange(4.3, 73.5, 1.3):
         for xx in np.arange(4.3, 87.7, 1.3):
@@ -549,12 +611,13 @@ def trees(seed=5):
             if min(y0, y1) <= y_ <= max(y0, y1):
                 return x0 + (x1 - x0) * (y_ - y0) / (y1 - y0)
         return pts[-1][0]
-    for i in range(9):                              # 진입로 벚나무 줄(서쪽은 길 가장자리 밖 한 칸)
+    for i in range(9):                              # 진입로 벚나무 줄: 승하차 구간은 서쪽 보도 밖(X 55.3), 그 남쪽은 길 가장자리 밖 한 칸
         y_ = 52 + i * 2.6
-        out.append((road_x(y_) - ROADS[0][1] / 2 - 0.9, y_, 'cherry'))
-        out.append((64.9, y_ + 1, 'cherry'))
-    for x_, y_ in ((45, 51.5), (47.5, 50.8), (52, 51.5), (54, 53.5), (53, 56), (55, 59), (41, 55), (46, 58.5), (48, 62), (59.5, 49.3),
-                   (60, 44.2), (66, 44), (57, 46.5), (68, 30), (50.5, 37.5), (55.5, 37.2)):
+        out.append(((55.3 if y_ < 61 else road_x(y_) - ROADS[0][1] / 2 - 0.9), y_, 'cherry'))
+        if y_ + 1 < 61:
+            out.append((64.7, y_ + 1, 'cherry'))
+    for x_, y_ in ((45, 51.5), (47.5, 50.8), (52, 51.5), (54, 53.5), (53, 56), (55, 59), (41, 55), (46, 58.5), (48, 62), (RB[0], RB[1]),
+                   (66, 44), (68, 30), (50.5, 37.5), (55.5, 37.2)):
         out.append((x_, y_, 'pine'))
     return out
 
@@ -567,7 +630,7 @@ PLACE = {
     'council': (37 - 4 / 16, ('front', 24.7 + 2.8 + 4 / 16)), 'dorm1': (49.9 - 38 / 16, ('front', 15.8 + 9.2 + 4 / 16)),
     'areum': (43 - 4 / 16, ('front', 12.5 + 6.75 + 4 / 16)), 'changjo': (72.5 - 4 / 16, ('front', 7.5 + 12.25 + 4 / 16)),
     'greenclub': (79.8 - 2 / 16, ('front', 8.3 + 14.4 + 2 / 16)), 'library': (32 - 4 / 16, ('front', 41.5 + 8.2 + 4 / 16)),
-    'gate': (55.6, ('front', 73.6)), 'pavilion': (50.25, ('front', 59.3)), 'lion-w': (56.6, ('front', 57)),
-    'lion-e': (60.4, ('front', 57)), 'moongate': (50.5, ('front', 54.6)),
+    'gate': (55.6, ('front', 73.6)), 'pavilion': (50.25, ('front', 59.3)), 'lion-w': (55.0, ('front', 57)),
+    'lion-e': (64.0, ('front', 57)), 'moongate': (50.5, ('front', 54.6)),   # 해태상: 2026-12-15 진입로 승하차 구간이 X 57~63.9 한 판이라 그 양옆으로(자리는 추정, 위성에 안 보임)
     'astair': (47.05, ('front', 19.3 + 46 / 16)),   # 아름관 앞 바깥 계단(드론 29·33초, 유리 계단실 앞 → 학습관 마당)
 }

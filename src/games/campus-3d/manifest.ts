@@ -5,7 +5,7 @@ export const manifest: Manifest = {
   id: 'campus-3d',
   name: '학교 캠퍼스 3D',
   description: '학교 캠퍼스를 3D로 걷고 둘러본다',
-  hidden: true,
+  hidden: false,
   modes: { daily: false, contest: false, free: true },
   puzzleSource: 'generate',
   dailyTimeLimitSec: null,
