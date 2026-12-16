@@ -6,14 +6,18 @@ import {BallFocus,Tracking} from './tracking.ts'
 import * as T from 'three'
 import {buildCampus} from '../campus-3d/render/campusScene.ts'
 import {heightAt} from '../campus-3d/render/data.ts'
+import {loadGear} from './gear.ts'
 import {player,football} from './kit.ts'
-import {rest,guardPose,strikerPose} from './anatomy.ts'
+import {rest,guardPose,strikerPose,duration} from './anatomy.ts'
 import {add,ease,limit,mix,sub,v,type Vec} from './constants.ts'
 import {carry,type Match} from './match.ts'
 
 export type Lens='eyes'|'behind'|'sideline'|'front'|'title'
 export async function stadium(host:HTMLElement,progress:(n:number)=>void){
-  const campus=await buildCampus(host,{base:'/campus3d/',onProgress:(i,n)=>progress(Math.floor(i*100/n))})
+  const [campus,gear]=await Promise.all([
+    buildCampus(host,{base:'/campus3d/',onProgress:(i,n)=>progress(Math.floor(i*100/n))}),
+    loadGear()
+  ])
   const {renderer,scene,m,terrain}=campus
   const field=new T.Group()
   const floor=heightAt(terrain,896,198.4)*m
@@ -25,7 +29,7 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
   let orbit=0
   const userFov=hipFov(loadSettings())
   const camera=new T.PerspectiveCamera(60,1,.025,1700)
-  const goalie=player(true), shooter=player(false), partner=player(false), ball=football()
+  const goalie=player(true,gear), shooter=player(false), partner=player(false), ball=football()
   field.add(goalie.mesh,shooter.mesh,partner.mesh,ball)
   renderer.setPixelRatio(Math.min(campus.coarse?1.4:1.75,window.devicePixelRatio||1))
   function size(){
@@ -87,7 +91,8 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
         weight:(from?.weight??0)*(1-a)+(to?.weight??0)*a
       }
     }
-    const body=guardPose(g,title?0:carry(s)), t=(s.time-1+a)/60
+    const hold=title?0:carry(s)
+    const body=guardPose(g,hold), t=(s.time-1+a)/60
     const shotDirection=s.previousAim&&s.turnAt!==undefined?mix(s.previousAim,s.play.aim,ease(0,10,s.tick-s.turnAt+a)):s.play.aim
     const striker=strikerPose({...s.play,aim:shotDirection},t)
     shooter.mesh.visible=!title
@@ -112,7 +117,8 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
         support=runner;partner.draw(runner)
       }
     }
-    goalie.draw(body,lens==='eyes',title?undefined:s.ball.p)
+    const ready=g.move?1-ease(0,.13,g.age)+ease(duration(g)-.18,duration(g),g.age):1
+    goalie.draw(body,lens==='eyes',title?undefined:s.ball.p,hold,ready*(1-hold))
     shooter.draw(striker)
     const p=title?add(body.arms[1].end,v(-.14,.035,.14)):mix(prev.ball.p,s.ball.p,a)
     ball.position.copy(p)
@@ -127,8 +133,11 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
     const small=limit(1.45-camera.aspect)
     let fov=61+small*21
     if(lens==='eyes'){
-      const height=limit(body.head.y+.03,.42,2.12)
-      eye=v(g.x+(body.head.x-g.x)*.7,height,g.z-.049)
+      // Frame the actual wrists even with a narrow vertical FOV. Move the
+      // camera with the keeper so that the ball and the gloves still line up.
+      const height=limit(body.head.y-.048,.40,2.12)
+      const back=.30+.18*limit((84-userFov)/24)
+      eye=v(g.x+(body.head.x-g.x)*.7,height,g.z-back)
       const target=sub(s.play.origin,eye)
       const angle=Math.atan2(target.x,Math.max(3,target.z))*.76+yaw
       aim=add(eye,v(Math.sin(angle),pitch-.152,Math.cos(angle)))

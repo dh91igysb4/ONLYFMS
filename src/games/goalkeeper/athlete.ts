@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {keeperGear} from './gear.ts'
 import type {Body} from './anatomy.ts'
 import {type Vec, sides} from './constants.ts'
 
@@ -9,7 +10,7 @@ type Ring=[y:number,halfWidth:number,depth:number,forward?:number,side?:number]
 
 // Profiles are in metres, in the local frame of each joint. Build them once,
 // then move only the joint transforms and the two glove centres per frame.
-function tailor(keeper:boolean){
+function tailor(keeper:boolean,gear?:ReturnType<typeof keeperGear>){
   const shirt=keeper?0x5736d9:0xdc182c, inset=keeper?0x37218f:0x951026
   const trim=keeper?mint:0xffd68c, shorts=keeper?navy:0xf4f6ef
   const skin=keeper?0xc88a65:0xe6aa85, shade=keeper?0x925039:0xb97554, hair=0x19151a
@@ -58,10 +59,25 @@ function tailor(keeper:boolean){
     shell(c,[[y,w,.0015,z,x],[y+h,w,.0015,z,x+shift]],8)
   }
 
-  // First-person draw range starts here. Fingers are articulated in shape,
+  // Only the inside of the compression sleeve is visible past the elbow
+  // from the keeper's eyes. Continue it behind the near plane during dives.
+  const sleeves=keeper?sides.map(()=>{
+    const b=joint()
+    shell(navy,[[0,.086,.083],[.12,.083,.081],[.215,.073,.074],
+      [.276,.062,.064],[.333,.053,.055],[.363,.052,.052],[.377,.043,.044]],20,true)
+    band(inset,.19,.021,.079,.08)
+    band(trim,.206,.006,.080,.081)
+    return b
+  }):[]
+  const sleeveCount=faces.length
+  // Fallback fingers are articulated in shape,
   // with separate padded phalanges and a curved, opposing thumb.
   const wrists=sides.map(side=>{
     const forearm=joint()
+    if(gear){
+      const hand=joint()
+      return {forearm,hand,grip:gear.fit(side,forearm,hand)}
+    }
     const fabric=keeper?navy:skin
     shell(fabric,[[-.037,.032,.034],[.006,.054,.052],[.058,.061,.058],
       [.118,.052,.05],[.20,.041,.04],[.263,.034,.036],[.33,.033,.033]])
@@ -184,19 +200,21 @@ function tailor(keeper:boolean){
   figure.bind(skeleton)
   figure.castShadow=figure.receiveShadow=true
   figure.frustumCulled=false
-  return {figure,skeleton,spine,head,wrists,limbs,eyeCount,skin}
+  return {figure,skeleton,spine,head,wrists,limbs,eyeCount,skin,sleeves,sleeveCount}
 }
 
 // Local Y follows each segment, local Z faces forward. Rebuild an orthogonal
 // frame instead of accumulating rotations, so paused and replayed frames match.
-export function player(keeper:boolean){
-  const {figure,skeleton,spine,head,wrists,limbs,eyeCount,skin}=tailor(keeper)
+export function player(keeper:boolean,gear?:ReturnType<typeof keeperGear>){
+  const {figure,skeleton,spine,head,wrists,limbs,eyeCount,skin,sleeves,sleeveCount}=tailor(keeper,gear)
   const mesh=new T.InstancedMesh(new T.SphereGeometry(1,16,12),
     new T.MeshStandardMaterial({color:keeper?white:skin,roughness:.57}),2)
   mesh.frustumCulled=false
   mesh.castShadow=mesh.receiveShadow=true
   mesh.add(figure)
-  mesh.addEventListener('dispose',()=>skeleton.dispose())
+  // The procedural palm centres are also used as replay/pose anchors.
+  if(gear)mesh.material.visible=false
+  mesh.addEventListener('dispose',()=>{skeleton.dispose();gear?.dispose()})
   const matrix=new T.Matrix4()
   const up=axis(0,1,0)
   const size=keeper?axis(.069,.074,.036):axis(.049,.058,.027)
@@ -215,10 +233,10 @@ export function player(keeper:boolean){
     orient(b,span>1e-6?line.normalize():up,front)
     return line
   }
-  function draw(body:Body,eye=false,target?:Vec){
+  function draw(body:Body,eye=false,target?:Vec,hold=0,ready=0){
     const forward=xyz(body.forward).normalize()
     const vertical=xyz(body.chest).sub(xyz(body.hip)).normalize()
-    figure.geometry.setDrawRange(0,eye?eyeCount:Infinity)
+    figure.geometry.setDrawRange(eye?0:sleeveCount,eye?eyeCount:Infinity)
     if(!eye){
       spine.position.copy(body.hip)
       orient(spine,vertical,forward)
@@ -244,7 +262,14 @@ export function player(keeper:boolean){
         orient(boot,footUp,forward)
         boot.rotateY(side*.12)
       }
-      const reach=segment(forearm,a.mid,a.end,.365,forward)
+      if(eye&&sleeves[i]){
+        const start=xyz(body.head).addScaledVector(xyz(body.across),.235*side)
+        start.y-=.26
+        start.z=body.hip.z-.36
+        segment(sleeves[i],start,a.mid,.365,forward)
+      }
+      const restPalm=axis(-.43*side,-.82,.38)
+      const reach=segment(forearm,a.mid,a.end,.365,forward.clone().lerp(restPalm,ready))
       hand.position.copy(a.end)
       const palm=forward.clone().addScaledVector(xyz(body.across),-side*.34)
       // A relaxed wrist points forward and down in the ready stance. Let the
@@ -252,8 +277,22 @@ export function player(keeper:boolean){
       const open=keeper?T.MathUtils.smoothstep((a.end.x-body.chest.x)*side,.25,.56):0
       const relaxed=open*(1-T.MathUtils.smoothstep(Math.abs(vertical.x),.05,.38))
         *(1-T.MathUtils.smoothstep(a.end.y-body.chest.y,-.16,.1))
-      const fingers=reach.addScaledVector(palm,-.35*reach.dot(palm)).addScaledVector(up,-.73*relaxed).normalize()
+      const fingers=reach.clone().addScaledVector(palm,-.35*reach.dot(palm)).addScaledVector(up,-.73*relaxed).normalize()
+      if(ready>0){
+        // Open the fingers toward the pitch, with the thumbs facing inwards.
+        palm.lerp(restPalm,ready)
+        const lift=reach.addScaledVector(up,.40).addScaledVector(xyz(body.across),-.135*side)
+        fingers.lerp(lift.normalize(),ready).normalize()
+      }
+      // Blend into a cradle only after a confirmed catch. The glove origin
+      // always stays at the exact palm centre used by the match simulation.
+      if(hold>0){
+        const inward=xyz(body.across).multiplyScalar(-side)
+        palm.lerp(inward,.88*hold)
+        fingers.lerp(vertical,.60*hold).normalize()
+      }
       orient(hand,fingers,palm)
+      wrists[i].grip?.(.18*relaxed + hold)
       mesh.setMatrixAt(i,matrix.compose(hand.position,hand.quaternion,size))
     }
     mesh.instanceMatrix.needsUpdate=true

@@ -1,14 +1,28 @@
-import {expect,it,vi} from 'vitest'
+import {beforeEach,expect,it,vi} from 'vitest'
+import {readFileSync} from 'node:fs'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import * as T from 'three'
 import {stadium,type Lens} from './stadium.ts'
 import {create,copy,tick,idle} from './match.ts'
 
 const cameraLog:T.PerspectiveCamera[]=[]
+let palms:T.Vector3[]=[]
+beforeEach(()=>{
+  cameraLog.length=0
+  palms=[]
+  // jsdom has no Vite asset server. Keep the real glTF parser and meshes.
+  const loader=vi.spyOn(GLTFLoader.prototype,'loadAsync').mockImplementation(async()=>{
+    const bytes=readFileSync('src/games/goalkeeper/keeper.glb')
+    return new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer,'')
+  })
+  return ()=>{loader.mockRestore()}
+})
 vi.mock('../campus-3d/render/data.ts',()=>({heightAt:()=>0}))
 vi.mock('../campus-3d/render/campusScene.ts',()=>({buildCampus:async()=>({
   renderer:{setPixelRatio(){},setSize(){},render(scene:T.Scene,c:T.PerspectiveCamera){
     scene.updateMatrixWorld()
     c.updateMatrixWorld()
+    palms=scene.getObjectsByProperty('name','Glove').map(g=>g.getWorldPosition(new T.Vector3()).project(c))
     cameraLog.push(c.clone())
   }},
   scene:new T.Scene(),m:.21875,dispose(){}
@@ -39,7 +53,25 @@ it('경기 및 리플레이 5개 카메라에서 실제 선수·공의 변환 �
   }finally{vi.unstubAllGlobals()}
 })
 
-import {readFileSync} from 'node:fs'
+it('기본 1인칭 대기 자세에서 양손이 화면 안에 보인다',async()=>{
+  vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}})
+  try{
+    const host=document.createElement('div')
+    Object.defineProperties(host,{clientWidth:{value:960},clientHeight:{value:540}})
+    const app=await stadium(host,()=>{})
+    try{
+      const s=create(14)
+      app.render(s,s,1,'eyes',0,0)
+      expect(palms).toHaveLength(2)
+      for(const p of palms){
+        expect(Math.abs(p.x)).toBeLessThan(1)
+        expect(Math.abs(p.y)).toBeLessThan(1)
+        expect(Math.abs(p.z)).toBeLessThan(1)
+      }
+    }finally{app.dispose()}
+  }finally{vi.unstubAllGlobals()}
+})
+
 import {matchGoal} from './goal.ts'
 import type {DetItem} from '../campus-3d/render/data.ts'
 import {detailGeometries} from '../campus-3d/render/materials.ts'
