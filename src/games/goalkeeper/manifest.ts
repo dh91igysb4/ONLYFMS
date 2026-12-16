@@ -5,7 +5,7 @@ export const manifest: Manifest = {
   id: 'goalkeeper',
   name: 'goalkeeper',
   description: '경기과학고 운동장에서 골문을 지키고 선방을 다시 본다',
-  hidden: true,
+  hidden: false,
   modes: { daily: false, contest: false, free: true },
   puzzleSource: 'generate',
   dailyTimeLimitSec: null,

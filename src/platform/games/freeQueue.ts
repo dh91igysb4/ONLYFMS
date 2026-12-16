@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { refreshWallet } from '../wallet/useWallet.ts'
 import { supabase } from '../../lib/supabase.ts'
 // 순환 import: 상대 모듈은 함수 안에서만 호출하고 모듈 최상위에서는 쓰지 않으므로 안전하다
 import { flushLogs } from './freeLogQueue.ts'
@@ -79,8 +80,15 @@ export function pendingIds(): Set<string> {
   return new Set(read().map((r) => r.client_id))
 }
 
-function flushAll(): Promise<void> {
-  return flush().then(() => flushLogs())
+async function flushAll(): Promise<void> {
+  const pending = pendingIds()
+  await flush()
+  // 재접속 때 뒤늦게 저장된 판은 PlayRunner의 지급 후 갱신 경로를 거치지 않는다.
+  if (pending.size) {
+    const left = pendingIds()
+    if ([...pending].some((id) => !left.has(id))) void refreshWallet()
+  }
+  await flushLogs()
 }
 
 export function flush(): Promise<void> {

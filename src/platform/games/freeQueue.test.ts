@@ -5,7 +5,9 @@ vi.mock('../../lib/supabase.ts', () => ({
   supabase: { from: (t: string) => ({ upsert: (...a: unknown[]) => upsert(t, ...a) }) },
 }))
 
-import { flush, resetFreeQueue, submit, type FreePlayRow } from './freeQueue.ts'
+vi.mock('../wallet/useWallet.ts', () => ({ refreshWallet: vi.fn() }))
+import { refreshWallet } from '../wallet/useWallet.ts'
+import { flush, flushOnOnline, resetFreeQueue, submit, type FreePlayRow } from './freeQueue.ts'
 
 const row = (id: string): FreePlayRow => ({
   client_id: id, user_id: 'u1', game_id: 'test-guess', options: { range: '100' },
@@ -89,4 +91,19 @@ test('submit_returns_whether_this_row_was_saved', async () => {
   upsert.mockResolvedValueOnce({ error: { message: 'still' } }).mockResolvedValueOnce({ error: null })
   expect(await submit(row('next'))).toBe(true)
   expect(stored().map((r) => r.client_id)).toEqual(['fail'])
+})
+
+test('재접속으로 골키퍼 기록이 저장되면 지갑을 다시 읽는다', async () => {
+  upsert.mockResolvedValueOnce({ error: { message: 'score above max' } })
+  expect(await submit({ ...row('gk'), game_id: 'goalkeeper', score: 400, options: { dist: 'mix' } })).toBe(false)
+  expect(refreshWallet).not.toHaveBeenCalled()
+  const stop = flushOnOnline()
+  try {
+    upsert.mockResolvedValue({ error: null })
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(refreshWallet).toHaveBeenCalledTimes(1))
+    expect(stored()).toEqual([])
+  } finally {
+    stop()
+  }
 })
