@@ -7,12 +7,16 @@ import {create,copy,tick,idle} from './match.ts'
 
 const cameraLog:T.PerspectiveCamera[]=[]
 let palms:T.Vector3[]=[]
+let fullBodyVisible=false,eyeGlovesVisible=false,failBodyLoad=false
 beforeEach(()=>{
   cameraLog.length=0
   palms=[]
+  failBodyLoad=false
   // jsdom has no Vite asset server. Keep the real glTF parser and meshes.
-  const loader=vi.spyOn(GLTFLoader.prototype,'loadAsync').mockImplementation(async()=>{
-    const bytes=readFileSync('src/games/goalkeeper/keeper.glb')
+  const loader=vi.spyOn(GLTFLoader.prototype,'loadAsync').mockImplementation(async url=>{
+    const body=url.includes('athlete.glb')
+    if(body&&failBodyLoad)throw new Error('offline')
+    const bytes=readFileSync('src/games/goalkeeper/'+(body?'athlete.glb':'keeper.glb'))
     return new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer,'')
   })
   return ()=>{loader.mockRestore()}
@@ -23,10 +27,30 @@ vi.mock('../campus-3d/render/campusScene.ts',()=>({buildCampus:async()=>({
     scene.updateMatrixWorld()
     c.updateMatrixWorld()
     palms=scene.getObjectsByProperty('name','Glove').map(g=>g.getWorldPosition(new T.Vector3()).project(c))
+    fullBodyVisible=eyeGlovesVisible=false
+    scene.traverseVisible(o=>{
+      if(o.name==='pelvis')fullBodyVisible=true
+      if(o.name==='Glove')eyeGlovesVisible=true
+    })
     cameraLog.push(c.clone())
   }},
   scene:new T.Scene(),m:.21875,dispose(){}
 })}))
+it.each([false,true])('전신 선수와 1인칭 장갑을 시점에 따라 교체한다 (전신 GLB 로딩 실패 %s)',async offline=>{
+  failBodyLoad=offline
+  vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}})
+  const app=await stadium(document.createElement('div'),()=>{})
+  try{
+    const s=create(14)
+    for(const lens of ['title','eyes','behind','front','sideline','eyes'] as Lens[]){
+      app.render(s,s,1,lens,0,0)
+      const useBody=!offline&&lens!=='eyes'
+      expect(fullBodyVisible).toBe(useBody)
+      expect(eyeGlovesVisible).toBe(!useBody)
+    }
+  }finally{app.dispose();vi.unstubAllGlobals()}
+})
+
 it('경기 및 리플레이 5개 카메라에서 실제 선수·공의 변환 행렬을 구성한다',async()=>{
   vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}})
   try{

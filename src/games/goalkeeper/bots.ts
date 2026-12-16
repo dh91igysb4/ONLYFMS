@@ -1,4 +1,4 @@
-import {create,copy,idle,random,score,tick,type Range} from './match.ts'
+import {create,copy,idle,random,saves,score,tick,type Range} from './match.ts'
 export const REF={latency:.275,error:.40}
 export function botGame(name:string,skill=REF,range:Range='mix'){
   let seed=0
@@ -24,7 +24,8 @@ export function botGame(name:string,skill=REF,range:Range='mix'){
     const lead=side ? Math.round([0,18,12,21,21][move]*(.29+.71*travel)):15
     const wait=Math.max(0,window-lead)
     for(let j=0;j<wait && s.finish<0;j++)tick(s,{...idle,x:Math.abs(x-s.keeper.x)>[0,2.36,1.59,2.55,3.05][move]?side:0})
-    tick(s,{...idle,move,side})
+    // Use the same unified dive as the default controls. The height estimate only sets timing.
+    tick(s,{...idle,move:saves.dive,side})
   }
   return s
 }

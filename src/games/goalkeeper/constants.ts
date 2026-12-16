@@ -1,5 +1,5 @@
 // The north goal of the campus pitch. Local x points right on the keeper's screen.
-export const TICK_HZ=60
+export const TICK_HZ=60, GRAVITY=9.81
 export const WIDTH=16.75*.21875, HEIGHT=11*.21875, PIPE=.065625
 export const R=.11, COUNT=20
 export type Vec={x:number;y:number;z:number}

@@ -13,7 +13,7 @@ type Ring=[y:number,halfWidth:number,depth:number,forward?:number,side?:number]
 function tailor(keeper:boolean,gear?:ReturnType<typeof keeperGear>){
   const shirt=keeper?0x5736d9:0xdc182c, inset=keeper?0x37218f:0x951026
   const trim=keeper?mint:0xffd68c, shorts=keeper?navy:0xf4f6ef
-  const skin=keeper?0xc88a65:0xe6aa85, shade=keeper?0x925039:0xb97554, hair=0x19151a
+  const skin=keeper?0xc98768:0xe6aa85, shade=keeper?0x925039:0xb97554, hair=0x19151a
   const positions:number[]=[],colors:number[]=[],faces:number[]=[],bones:number[]=[],weights:number[]=[]
   const joints:T.Bone[]=[]
   const joint=()=>{const b=new T.Bone();joints.push(b);return b}
@@ -223,83 +223,177 @@ function tailor(keeper:boolean,gear?:ReturnType<typeof keeperGear>){
   band(trim,.559,.005,.099,.09)
   shell(skin,[[.526,.085,.072],[.578,.067,.063],[.62,.062,.063],[.676,.071,.07,.011]],24)
   const head=joint()
-  const skull:Ring[]=[[-.119,.001,.001,.068],[-.115,.031,.034,.054],[-.103,.051,.061,.034],
-    [-.079,.069,.081,.012],[-.055,.076,.089,.005],[-.028,.083,.101,.001],
-    [.004,.083,.102],[.037,.086,.104],[.068,.085,.101],
+  // Evaluate all details against the same facial surface in metres.
+  const skull:Ring[]=[[-.119,.003,.003,.064],[-.116,.024,.026,.058],[-.109,.043,.052,.04],
+    [-.092,.06,.078,.018],[-.071,.071,.086,.007],[-.052,.074,.092,.002],
+    [-.028,.081,.099],[.004,.082,.101],[.037,.083,.103],[.068,.083,.101],
     [.094,.073,.085],[.116,.05,.064],[.13,.001,.001]]
-  surface(100,136,(r,t)=>{
-    const y=-.119+.249*r,[w,d,o]=profile(skull,y)
-    const x=w*Math.sin(t),f=Math.cos(t),u=Math.abs(x)
-    const eye=bell((u-.034)/.022)*bell((y+.002)/.012)
-    const cheek=bell((u-.046)/.027)*bell((y+.029)/.021)
-    const brow=bell((u-.032)/.029)*bell((y-.015)/.01)
-    const mouth=bell(x/.037)*bell((y+.065)/.016)
-    const chin=bell(x/.032)*bell((y+.099)/.013)
-    const nose=.013*bell(x/.011)*bell((y+.018)/.031)
-      +.017*bell(x/.011)*bell((y+.035)/.011)+.012*bell((u-.012)/.007)*bell((y+.041)/.006)
-    const lid=.003*bell((y+.008)/.003)*bell((u-.033)/.019)
-    const relief=.004*cheek+.004*brow-.004*eye+.005*mouth+.006*chin+nose+lid
-    const jaw=T.MathUtils.smoothstep(-y+.35*u,.072,.105)
-    const beard=keeper?jaw*.55+.18*bell((y+.054)/.005)*bell(x/.023):jaw*.14
-    const noise=Math.sin(109*t+942*y+17*Math.sin(161*y+34*t))*Math.cos(4711*y-38*t)
-    vertex(x,y,o+d*(f>0?Math.pow(f,.74):f)+relief*Math.max(f,0),skin,
-      (.98+.033*noise-.18*eye+.03*cheek-beard*(1+.32*noise))*(y<-.103?.86:1))
-  })
-  for(const k of sides){
-    oval(skin,k*.084,-.016,-.006,.013,.032,.019,16)
-    oval(shade,k*.092,-.016,.003,.006,.02,.011)
-    cord(skin,.003,line(14,r=>[k*.095,-.012+.024*Math.cos(4*r),.014*Math.sin(4*r)]))
-    oval(shade,k*.034,-.003,.091,.015,.006,.005,16)
-    oval(0xb9a18c,k*.034,-.002,.093,.013,.004,.003,20)
-    oval(0x482c21,k*.033,-.002,.095,.0048,.0048,.002,14)
-    oval(0x120f11,k*.033,-.002,.097,.0027,.0027,.001)
-    oval(white,k*.033-.001,.0001,.098,.0007,.0007,.0005)
-    cord(0x48291e,.0012,line(14,r=>[k*(.019+.029*r),-.004+.005*Math.sin(Math.PI*r)+.002*r,.097-.005*r*r]),true)
-    cord(0x34231d,.0028,line(14,r=>[k*(.013+.046*r),.009+.004*Math.sin(3.2*r),.107-.019*r*r]),true)
-    oval(0x572f27,k*.01,-.044,.111,.003,.0014,.002)
-    cord(0x995642,.0026,line(12,r=>[k*.025*r,-.064+.002*Math.sin(5*r),.102-.008*r*r]),true)
+  // Round the transitions between cross sections, especially at the cheekbones.
+  function headSection(y:number){
+    const sample=(offset:number)=>profile(skull,T.MathUtils.clamp(y+offset,-.119,.13))
+    const lo=sample(-.004),hi=sample(.004)
+    return sample(0).map((v,i)=>(lo[i]+2*v+hi[i])/4)
   }
-  oval(0xae654f,0,-.07,.1,.019,.003,.003,20)
-  cord(0x562a24,.0011,line(20,r=>[(r-.5)*.05,-.067+.001*Math.cos(12*r),.104-.009*(2*r-1)**2]),true)
+  function face(x:number,y:number,f:number,d:number,o:number){
+    const u=Math.abs(x),front=Math.max(0,f)
+    const eye=bell((u-.032)/.023)*bell((y+.002)/.014)
+    const cheek=bell((u-.046)/.024)*bell((y+.026)/.019)
+    const brow=bell((u-.031)/.028)*bell((y-.015)/.011)
+    const chin=bell(x/.031)*bell((y+.10)/.015)
+    const muzzle=bell(x/.034)*bell((y+.064)/.018)
+    const fold=bell((u-.019+.48*(y+.042))/.004)*bell((y+.055)/.015)
+    const nose=.016*bell(x/.010)*bell((y+.016)/.034)
+      +.016*bell(x/.012)*bell((y+.034)/.011)+.012*bell((u-.012)/.007)*bell((y+.04)/.007)
+    const relief=.003*cheek+.004*brow-.005*eye+.007*muzzle+.007*chin+nose
+      -.0013*fold-.0017*bell(x/.003)*bell((y+.054)/.006)
+      -.001*bell((u-.054)/.016)*bell((y+.057)/.017)
+    const z=o+d*(f>0?f**.68:f)+relief*front
+    return {z,eye,cheek,fold,nose}
+  }
+  function depth(x:number,y:number){
+    const [w,d,o]=headSection(y)
+    return face(x,y,Math.sqrt(Math.max(0,1-(x/w)**2)),d,o).z
+  }
+  surface(144,184,(r,t)=>{
+    const y=-.119+.249*r,[w,d,o]=headSection(y)
+    const x=w*Math.sin(t),f=Math.cos(t),u=Math.abs(x)
+    const {z,eye,cheek,fold,nose}=face(x,y,f,d,o)
+    const front=Math.max(0,f)
+    const jaw=T.MathUtils.smoothstep(-y+.48*u,.078,.108)
+    const beard=(keeper?.41:.12)*(jaw+.54*bell((y+.056)/.006)*bell(x/.025))*front
+    const grain=Math.sin(4781*x+3721*y+19*Math.cos(1873*y+81*t))
+    const blush=front*(.10*cheek+3*nose+.08*eye)
+    const shadow=front*(.23*eye+.10*fold+.15*bell((y+.046)/.005)*bell(x/.019))
+    vertex(x,y,z,skin,.99+.041*grain-shadow-beard*(1+.38*grain))
+    colors[colors.length-2]*=1-blush
+    colors[colors.length-1]*=1-.65*blush+.3*beard
+  })
+  // Open patches let the lids crop the iris and the lips taper into the cheeks.
+  function patch(cols:number,rows:number,point:(s:number,r:number)=>void){
+    const start=positions.length/3
+    for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+      point(i/cols*2-1,j/rows)
+      if(i&&j){
+        const b=start+j*(cols+1)+i,a=b-cols-2
+        faces.push(a,a+1,b,a,b,b-1)
+      }
+    }
+  }
+  for(const k of sides){
+    oval(skin,k*.081,-.016,-.006,.013,.031,.017,16)
+    oval(shade,k*.09,-.016,.003,.005,.019,.011)
+    cord(skin,.003,line(18,r=>[k*.092,-.012+.024*Math.cos(4*r),.014*Math.sin(4*r)]))
+    const aperture=(s:number,r:number)=>{
+      const x=k*.032+.015*s,a=1-s*s
+      const y=-.002+.00055*k*s+a*(.008*r-.0036)
+      return [x,y,depth(x,y)+.00065+.004*a*(1-.26*(2*r-1)**2)]
+    }
+    patch(48,18,(s,r)=>{
+      const [x,y,z]=aperture(s,r)
+      const radius=Math.hypot(x-k*.0315,y+.0015)
+      const c=radius<.0025?0x100e0f:radius<.005?0x563829:radius<.0058?0x241b18:0xd4c6b8
+      vertex(x,y,z,c,.93-.37*r*r-.28*s*s)
+    })
+    const [x,y,z]=aperture(-.12,.66)
+    oval(white,x,y,z+.00025,.00078,.00065,.00042)
+    for(const top of [0,1]){
+      patch(36,7,(s,r)=>{
+        const [x,y0,z]=aperture(s,top),q=top?r:1-r
+        const y=y0+(top?1:-1)*q*.006*(1-s*s)
+        vertex(x,y,T.MathUtils.lerp(z,depth(x,y)-.0005,q)+.0012*Math.sin(q*Math.PI),skin,.73+.2*q)
+      })
+      cord(top?0x43271f:0x915345,top?.00085:.00046,line(28,r=>aperture(2*r-1,top)),true)
+    }
+    patch(40,6,(s,r)=>{
+      const a=s*k,x=k*.035+.023*s
+      const y=.014+.0024*Math.sin(2.9*a+.75)+(.0032+.00045*Math.sin(63*s))*(2*r-1)*(1-a*a)*(.9-.45*a)
+      vertex(x,y,depth(x,y)+.0008,0x483127,.86+.42*Math.sin(87*s+5*r)+1.3*r*r)
+    })
+    const nx=k*.0105
+    oval(0x512c24,nx,-.043,depth(nx,-.043),.0039,.0015,.0016)
+  }
+  const lipLine=(s:number)=>-.067+.0006*Math.cos(5*s)-.0011*bell(s/.19)
+  patch(56,22,(s,r)=>{
+    const x=.025*s,a=1-s*s
+    const y=lipLine(s)+a*(r<.5?.014:.011+.004*bell((Math.abs(s)-.27)/.18))*(r-.5)
+    const fullness=.0032*Math.abs(Math.sin(2*Math.PI*r))**.65
+    vertex(x,y,depth(x,y)+a*(.00055+fullness),r>.5?0x994f42:0xbb7060,.92-.18*s*s)
+  })
+  cord(0x592e28,.00075,line(36,r=>{
+    const s=r*2-1,x=.025*s,y=lipLine(s)
+    return [x,y,depth(x,y)+.001]
+  }),true)
   // A close fade at the temples, graduating into a swept, textured crown.
   function scalp(r:number,t:number){
     const f=Math.cos(t),s=Math.sin(t)
-    const base=.006+.055*f-.019*s*s+.003*Math.sin(8*t)+.003*Math.sin(19*t)
+    const base=.008+.055*f-.017*s*s+.002*Math.sin(8*t)+.001*Math.sin(19*t)
     const y=base+(.145-base)*r
-    const [w,d,z]=profile(skull,Math.min(.129,y-.016*r))
-    const lift=(.003+.006*r+.003*Math.sin(32*t+5*r)*r)*(1-r**8)
-    return [s*(w+lift)-.013*r,y,z+f*(d+lift)+.012*r]
+    const [w,d,z]=headSection(y-.015*r)
+    const swept=T.MathUtils.smoothstep(y,.066,.145)
+    const lift=(.002+.006*r+.002*Math.sin(32*t+5*r)*r)*(1-r**8)
+    const taper=1-r**60
+    return [s*(w*taper+lift)-.012*swept,y,
+      z+(f>0?f**.68:f)*(d*taper+lift)+.008*swept]
   }
-  surface(38,96,(r,t)=>{
+  surface(38,152,(r,t)=>{
     const [x,y,z]=scalp(r,t)
     vertex(x,y,z,r<.09?0x392921:hair,.85+.28*Math.sin(32*t+5*r)+.14*Math.cos(67*t-3*r))
   })
-  for(let i=0;i<92;i++){
-    const t=2*Math.PI*i/92
-    cord(i%3?hair:0x302320,.0028,line(10,r=>scalp(.015+.96*r,t+.67*r+.02*Math.sin(7*r+i))),true)
+  for(let i=0;i<158;i++){
+    const t=2*Math.PI*i/158
+    cord(i%3?hair:0x302320,.00155,line(10,r=>scalp(.007+.958*r+.009*Math.sin(i*91),t+.67*r+.02*Math.sin(7*r+i))),true)
   }
   const limbs=sides.map(side=>{
-    const upper=joint()
+    const clavicle=joint(),upper=joint()
     shell(keeper?navy:skin,[[.106,.064,.067],[.193,.061,.064],[.285,.057,.052],[.364,.05,.05],[.399,.028,.03]])
-    shell(shirt,[[-.034,.028,.047],[-.012,.064,.081],[.025,.082,.092],
-      [.061,.085,.091],[.132,.081,.084],[.19,.074,.076],[.209,.076,.079]],18,true)
+    // The shoulder seam follows the collar. Progressively transfer weight
+    // to the humerus so the sleeve stretches as the arm is raised.
+    const cap:Ring[]=[[-.063,.032,.05,0,side*.047],[-.049,.062,.076,0,side*.031],
+      [-.022,.08,.09,0,side*.016],[.018,.086,.095,0,side*.007],
+      [.062,.084,.091],[.132,.077,.084],[.19,.074,.076],[.209,.076,.079]]
+    surface(28,32,(r,t)=>{
+      const y=-.063+.272*r,[w,d,,shift]=profile(cap,y)
+      const fold=1+.012*Math.sin(8*t+35*y)+.015*Math.cos(6*t-57*y)
+      vertex(shift+w*Math.sin(t)*fold,y,d*Math.cos(t)*fold,shirt,.97+(fold-1)*2)
+      const mix=T.MathUtils.smoothstep(y,-.05,.126)
+      bones[bones.length-3]=joints.length-2
+      weights[weights.length-4]=mix
+      weights[weights.length-3]=1-mix
+    })
     band(inset,.185,.023,.078,.08)
     band(trim,.203,.009,.079,.081)
     const thigh=joint()
-    shell(skin,[[.178,.09,.095],[.23,.089,.092,.001],[.266,.088,.096,.002],[.296,.086,.095,.005],[.33,.078,.087,.009],[.38,.065,.073],[.418,.061,.069,.003],[.453,.06,.068,.006],[.475,.052,.061,.004],[.498,.037,.041]],24)
     shell(shorts,[[-.056,.083,.105],[.032,.112,.122],[.105,.107,.113],[.159,.099,.105],
       [.216,.103,.111],[.264,.101,.109]],18,true)
     band(keeper?inset:shirt,.247,.018,.105,.113)
     cord(trim,.0025,line(12,r=>[side*(.108-.009*r),.028+.214*r,.019]))
 
     const shin=joint()
-    shell(skin,[[-.042,.047,.05],[0,.059,.065],[.036,.059,.067],[.086,.056,.061],[.119,.055,.062]],24)
+    // A single continuous skin from shorts to sock. Both bones use
+    // the same bind origin at the hip, with the pivot 448 mm below it.
+    const leg:Ring[]=[[.18,.092,.095],[.268,.089,.097],[.315,.082,.09,.003],
+      [.371,.066,.076,.004],[.404,.062,.068],[.436,.064,.066],
+      [.46,.062,.064],[.49,.056,.06,-.002],[.542,.056,.061,-.004]]
+    surface(48,40,(r,t)=>{
+      const y=.18+.362*r,[w,d,z]=profile(leg,y),f=Math.cos(t),x=Math.sin(t)
+      const patella=bell((y-.441)/.032)*bell(x/.54)*Math.max(0,f)
+      const quad=bell((y-.363)/.043)*bell((x-side*.52)/.44)*Math.max(0,f)
+      const crease=bell((y-.451)/.009)*Math.max(0,-f)
+      vertex(w*x,y,z+f*d+.010*patella+.008*quad+.004*crease,skin,
+        .97-.11*patella-.14*crease+.04*quad-.09*bell((y-.475)/.011))
+      const flex=T.MathUtils.smoothstep(y,.385,.509)
+      bones[bones.length-3]=joints.length-2
+      weights[weights.length-4]=flex
+      weights[weights.length-3]=1-flex
+    })
+    const sockStart=positions.length
     shell(keeper?navy:white,[[.054,.066,.069],[.09,.065,.072,-.007],[.148,.069,.078,-.015],
       [.212,.061,.061,-.01],[.319,.044,.05],[.39,.042,.047],[.457,.045,.046]])
     band(keeper?inset:shirt,.055,.038,.069,.074,-.005)
     band(trim,.073,.008,.07,.075,-.005)
     band(white,.322,.02,.046,.052)
     for(let j=0;j<5;j++)band(keeper?0x1d2944:0xe2e6ed,.355+j*.013,.006,.044,.049)
+    for(let i=sockStart+1;i<positions.length;i+=3)positions[i]+=.448
     const boot=joint()
     // Cross sections run heel-to-toe, with a medial arch and a sloped instep.
     const last:Ring[]=[[-.077,.004,.005,-.035],[-.069,.036,.048,-.022],[-.049,.045,.065,-.011],
@@ -331,7 +425,7 @@ function tailor(keeper:boolean,gear?:ReturnType<typeof keeperGear>){
         shell(leather,[[-.099,.007,.009,z,x],[-.094,.008,.01,z,x]],10)
       }
     }
-    return {upper,thigh,shin,boot,side}
+    return {clavicle,upper,thigh,shin,boot,side}
   })
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
@@ -406,14 +500,23 @@ export function player(keeper:boolean,gear?:ReturnType<typeof keeperGear>){
       }
     }
     for(let i=0;i<2;i++){
-      const {upper,thigh,shin,boot,side}=limbs[i],{hand,forearm}=wrists[i]
+      const {clavicle,upper,thigh,shin,boot,side}=limbs[i],{hand,forearm}=wrists[i]
       const a=body.arms[i],l=body.legs[i]
       if(!eye){
         // Set the sleeve cap into the shoulder instead of above the trapezius.
         const shoulder=xyz(a.joint).addScaledVector(vertical,-.022*(1-bank))
-        segment(upper,shoulder,a.mid,.365,forward)
+        const arm=segment(upper,shoulder,a.mid,.365,forward)
+        const raised=T.MathUtils.smoothstep(arm.dot(vertical),-.35,.88)
+        orient(clavicle,vertical.clone().negate(),forward)
+        clavicle.quaternion.slerp(upper.quaternion,.23+.77*raised)
+        // As the arm turns overhead the inside seam changes sides in arm space.
+        const seam=axis(side,0,0).applyQuaternion(clavicle.quaternion)
+        clavicle.position.copy(shoulder).addScaledVector(vertical,-.023*(1-raised))
+          .addScaledVector(seam,-side*.03*raised)
+          .addScaledVector(xyz(body.across),-side*.028*raised)
         segment(thigh,l.joint,l.mid,.448,forward)
         const calf=segment(shin,l.mid,l.end,.448,forward)
+        shin.position.addScaledVector(calf,-.448*shin.scale.y)
         boot.position.copy(l.end)
         const footUp=up.clone().lerp(calf.negate(),.47).normalize()
         orient(boot,footUp,forward)
@@ -433,28 +536,14 @@ export function player(keeper:boolean,gear?:ReturnType<typeof keeperGear>){
       const restPalm=axis(-.43*side,-.82,.38)
       const reach=segment(forearm,a.mid,a.end,.365,forward.clone().lerp(restPalm,ready))
       hand.position.copy(a.end)
-      const palm=forward.clone().addScaledVector(xyz(body.across),-side*.34)
-      // A relaxed wrist points forward and down in the ready stance. Let the
-      // forearm straighten through contact instead of rotating the whole hand up.
-      const open=keeper?T.MathUtils.smoothstep((a.end.x-body.chest.x)*side,.25,.56):0
-      const relaxed=open*(1-T.MathUtils.smoothstep(Math.abs(vertical.x),.05,.38))
-        *(1-T.MathUtils.smoothstep(a.end.y-body.chest.y,-.16,.1))
-      const fingers=reach.clone().addScaledVector(palm,-.35*reach.dot(palm)).addScaledVector(up,-.73*relaxed).normalize()
-      if(ready>0){
-        // Open the fingers toward the pitch, with the thumbs facing inwards.
-        palm.lerp(restPalm,ready)
-        const lift=reach.addScaledVector(up,.40).addScaledVector(xyz(body.across),-.135*side)
-        fingers.lerp(lift.normalize(),ready).normalize()
+      const glove=body.gloves?.[i]
+      if(keeper&&glove){
+        orient(hand,xyz(glove.fingers),xyz(glove.palm))
+        wrists[i].grip?.(Math.min(1,hold*2.4)+.12*settle*(1-hold))
+      }else{
+        const palm=forward.clone().addScaledVector(xyz(body.across),-side*.34)
+        orient(hand,reach.clone().addScaledVector(palm,-.35*reach.dot(palm)).normalize(),palm)
       }
-      // Blend into a cradle only after a confirmed catch. The glove origin
-      // always stays at the exact palm centre used by the match simulation.
-      if(hold>0){
-        const inward=xyz(body.across).multiplyScalar(-side)
-        palm.lerp(inward,.88*hold)
-        fingers.lerp(vertical,.60*hold).normalize()
-      }
-      orient(hand,fingers,palm)
-      wrists[i].grip?.(.18*relaxed + hold + .12*settle*(1-hold))
       mesh.setMatrixAt(i,matrix.compose(hand.position,hand.quaternion,size))
     }
     mesh.instanceMatrix.needsUpdate=true

@@ -3,7 +3,7 @@ import {copy,create,saves,score,tick,type Match,type Range} from './match.ts'
 export type Puzzle={seed:number;range:Range}
 export type Action={type:'play';runs:number[]}
 export const logic:GameLogic<Puzzle,Action,Match,Match>={
-  version:11,
+  version:12,
   pickPuzzle(rng,options){
     const d=options?.dist
     return {seed:Math.floor(rng()*4294967296),range:d==='near'||d==='mid'||d==='far'?d:'mix'}

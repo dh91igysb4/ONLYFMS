@@ -6,17 +6,18 @@ import {BallFocus,Tracking} from './tracking.ts'
 import * as T from 'three'
 import {buildCampus} from '../campus-3d/render/campusScene.ts'
 import {heightAt} from '../campus-3d/render/data.ts'
+import {loadFieldRig} from './fieldRig.ts'
 import {loadGear} from './gear.ts'
 import {player,football} from './kit.ts'
 import {rest,guardPose,strikerPose,duration} from './anatomy.ts'
 import {add,ease,limit,mix,sub,v,type Vec} from './constants.ts'
-import {carry,type Match} from './match.ts'
+import {keeperFrame,type Match} from './match.ts'
 
 export type Lens='eyes'|'behind'|'sideline'|'front'|'title'
 export async function stadium(host:HTMLElement,progress:(n:number)=>void){
-  const [campus,gear]=await Promise.all([
+  const [campus,gear,model]=await Promise.all([
     buildCampus(host,{base:'/campus3d/',onProgress:(i,n)=>progress(Math.floor(i*100/n))}),
-    loadGear()
+    loadGear(),loadFieldRig().catch(()=>undefined)
   ])
   const {renderer,scene,m,terrain}=campus
   const field=new T.Group()
@@ -30,6 +31,7 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
   const userFov=hipFov(loadSettings())
   const camera=new T.PerspectiveCamera(60,1,.025,1700)
   const goalie=player(true,gear), shooter=player(false), partner=player(false), ball=football()
+  if(model)field.add(model.mesh)
   field.add(goalie.mesh,shooter.mesh,partner.mesh,ball)
   renderer.setPixelRatio(Math.min(campus.coarse?1.4:1.75,window.devicePixelRatio||1))
   function size(){
@@ -74,26 +76,16 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
   const focus=new BallFocus()
   function render(s:Match,prev:Match,a:number,lens:Lens,yaw:number,pitch:number,frames?:Match[],index=0,followDt?:number,focusDt?:number){
     if(s.round!==prev.round || prev.retry!==s.retry)a=1
-    const g={...s.keeper}
-    g.x=prev.keeper.x+(g.x-prev.keeper.x)*a
-    g.z=prev.keeper.z+(g.z-prev.keeper.z)*a
+    const {g,hold,p:sample}=keeperFrame(prev,s,a)
     const title=lens==='title'
     lights.haze.density=title?.074:.016
     if(title){
       orbit=performance.now()*.00043
       Object.assign(g,rest(),{move:3,side:-1,age:.386+.018*Math.sin(orbit),x:-.55})
     }
-    if(!title&&g.move)g.age=Math.max(0,g.age-(1-a)/60)
-    if(!title&&g.move){
-      const from=prev.keeper.reach,to=g.reach
-      if(from||to)g.reach={
-        point:from&&to?mix(from.point,to.point,a):(from??to)!.point,
-        weight:(from?.weight??0)*(1-a)+(to?.weight??0)*a
-      }
-    }
-    const hold=title?0:carry(s)
-    const body=guardPose(g,hold), t=(s.time-1+a)/60
+    const body=guardPose(g,title?0:hold), t=(s.time-1+a)/60
     const shotDirection=s.previousAim&&s.turnAt!==undefined?mix(s.previousAim,s.play.aim,ease(0,10,s.tick-s.turnAt+a)):s.play.aim
+    const p=title?add(body.arms[1].end,v(-.14,.035,.14)):sample
     const striker=strikerPose({...s.play,aim:shotDirection},t)
     shooter.mesh.visible=!title
     partner.mesh.visible=!title&&s.round%3===1
@@ -118,15 +110,19 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
       }
     }
     const ready=g.move?1-ease(0,.13,g.age)+ease(duration(g)-.18,duration(g),g.age):1
-    goalie.draw(body,lens==='eyes',title?undefined:s.ball.p,hold,ready*(1-hold))
+    goalie.mesh.visible=!model||lens==='eyes'
+    if(model){
+      model.mesh.visible=!goalie.mesh.visible
+      if(model.mesh.visible)model.draw(body,title?undefined:p)
+    }
+    if(goalie.mesh.visible)goalie.draw(body,lens==='eyes',title?undefined:p,hold,ready*(1-hold))
     shooter.draw(striker)
-    const p=title?add(body.arms[1].end,v(-.14,.035,.14)):mix(prev.ball.p,s.ball.p,a)
     ball.position.copy(p)
     ball.material.emissiveIntensity=title?.10:limit((p.z-g.z)/16,.12,.84)
     fill.intensity=title?1.02:.46
     contacts.draw(p,body,title?undefined:striker,support)
-    ball.rotation.set(title?orbit:t<0?p.z/.11:t*(s.play.kind==='skip'?68:s.play.kind==='lob'?-12:14),
-      t*s.ball.spin*75,p.x*2)
+    const turn=mix(prev.ball.rotation??v(),s.ball.rotation??v(),a)
+    ball.rotation.set(title?orbit:turn.x,turn.y,turn.z)
     trace.visible=pathDots.visible=!!frames
     if(frames)showTrace(frames,index)
     let eye:Vec, aim:Vec
@@ -185,6 +181,7 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
   }
   return {render,dispose(){
     observer.disconnect()
+    model?.dispose()
     for(const mesh of [goalie.mesh,shooter.mesh,partner.mesh,pathDots,goal.frame])mesh.dispose()
     contacts.dispose()
     lights.dispose()

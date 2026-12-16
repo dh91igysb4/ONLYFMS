@@ -65,7 +65,7 @@ it('발 또는 하체에 맞은 공은 짧은 다이빙에서도 캐칭하지 �
   tick(s,{...idle,move:saves.dive,side:1,x:1})
   expect(s.keeper.action).toBe('short')
   const boot=guardPose({...s.keeper,age:2/60}).legs[0].end
-  s.ball={p:{...boot},u:v(0,0,-1),spin:0,lift:0}
+  s.ball={p:{...boot,z:boot.z+.15},u:v(0,0,-1),spin:0,lift:0}
   tick(s)
   expect(s.event).toBe('glove')
   expect(s.results).not.toContain('catch')
@@ -114,7 +114,7 @@ it('태클은 몸을 낮춰 앞으로 미끄러지며 땅볼을 잡고 높은 �
 it('전력 질주와 일반 이동, 수비 자세의 속도를 구별한다',()=>{
   function pace(p:Pad){
     const s=create(12)
-    for(let i=0;i<15;i++)tick(s,p)
+    for(let i=0;i<56;i++)tick(s,p)
     return Math.hypot(s.keeper.vx,s.keeper.vz)
   }
   const run={...idle,x:1,z:1}
