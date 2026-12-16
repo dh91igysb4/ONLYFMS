@@ -68,7 +68,7 @@ test('데일리 게임 줄에 데일리·자유 링크와 오늘 상태', async 
 test('자유 플레이만 있는 게임은 줄 전체가 링크(이름으로 찾음)', async () => {
   rpcMock.mockResolvedValue([])
   render(<MemoryRouter><GamesPage /></MemoryRouter>)
-  const row = await screen.findByRole('link', { name: '볼 런' })
+  const row = await screen.findByRole('link', { name: 'ball run' })
   expect(row).toHaveAttribute('href', '/play/ball-run/free')
   expect(row.className).toContain('fm-row')
 })
@@ -80,14 +80,14 @@ test('home says not played yet, and hides hidden games from non-admins', async (
   r.unmount()
   admin = false
   render(<MemoryRouter><GamesPage /></MemoryRouter>)
-  expect(await screen.findByRole('group', { name: '후알야' })).toBeInTheDocument()
+  expect(await screen.findByRole('group', { name: 'who are ya?' })).toBeInTheDocument()
   expect(screen.queryByText('테스트 숫자 맞히기')).toBeNull()
 })
 
 test('지속형 게임(밸리)은 게임 탭에 없고, 게임 줄에 설명이 없다', async () => {
   rpcMock.mockResolvedValue([])
   render(<MemoryRouter><GamesPage /></MemoryRouter>)
-  await screen.findByRole('group', { name: '후알야' })
+  await screen.findByRole('group', { name: 'who are ya?' })
   expect(screen.queryByRole('link', { name: /입장/ })).toBeNull()
   expect(screen.queryByText('펨타듀 밸리')).toBeNull()
   const { games } = await import('../../games/index.ts')
@@ -245,7 +245,7 @@ test('home groups games into topic sections', async () => {
   render(<MemoryRouter><GamesPage /></MemoryRouter>)
   const football = await screen.findByRole('region', { name: '축구' })
   expect(football.className).toContain('fm-panel')
-  expect(within(football).getByRole('group', { name: '후알야' })).toBeInTheDocument()
+  expect(within(football).getByRole('group', { name: 'who are ya?' })).toBeInTheDocument()
   expect(within(football).queryByRole('group', { name: '테스트 숫자 맞히기' })).toBeNull()
   const other = screen.getByRole('region', { name: '다른 게임' })
   expect(within(other).getByRole('heading').textContent).toBe('다른 게임')
