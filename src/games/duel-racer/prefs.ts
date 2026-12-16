@@ -14,11 +14,12 @@ export function loadCar(): CarId {
   }
 }
 
-export function saveCar(id: CarId): void {
+export function saveCar(id: CarId): boolean {
   try {
     localStorage.setItem(CAR_KEY, id)
+    return true
   } catch {
-    /* 저장 못 하면 이번만 쓴다 */
+    return false
   }
 }
 
@@ -34,11 +35,12 @@ export function loadPaint(): PaintId {
   }
 }
 
-export function savePaint(id: PaintId): void {
+export function savePaint(id: PaintId): boolean {
   try {
     localStorage.setItem(PAINT_KEY, id)
+    return true
   } catch {
-    /* 저장 못 하면 이번만 쓴다 */
+    return false
   }
 }
 
@@ -54,11 +56,12 @@ export function loadPracticeCourse(): PracticeCourseId {
   }
 }
 
-export function savePracticeCourse(id: PracticeCourseId): void {
+export function savePracticeCourse(id: PracticeCourseId): boolean {
   try {
     localStorage.setItem(COURSE_KEY, id)
+    return true
   } catch {
-    /* 이번만 쓴다 */
+    return false
   }
 }
 
@@ -117,11 +120,12 @@ export function loadGhostChoice(): GhostChoice {
   }
 }
 
-export function saveGhostChoice(v: GhostChoice): void {
+export function saveGhostChoice(v: GhostChoice): boolean {
   try {
     localStorage.setItem(GHOST_KEY, v)
+    return true
   } catch {
-    /* 저장 못 하면 이번만 쓴다 */
+    return false
   }
 }
 
@@ -142,10 +146,11 @@ export function loadSound(): SoundPrefs {
   }
 }
 
-export function saveSound(v: SoundPrefs): void {
+export function saveSound(v: SoundPrefs): boolean {
   try {
     localStorage.setItem(SOUND_KEY, JSON.stringify(v))
+    return true
   } catch {
-    /* 저장 못 하면 이번만 쓴다 */
+    return false
   }
 }

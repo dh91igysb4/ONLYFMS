@@ -1,10 +1,10 @@
 import type { Manifest } from '../types.ts'
 
-/** 골키퍼: 학교 운동장 북쪽 골대에서 리매치식 골키퍼(1인칭)로 슛 20개를 막는다. 숨김으로 먼저 올린다. */
+/** 골키퍼: 학교 운동장 북쪽 골대에서 20차례의 공격을 막는 자유 플레이. */
 export const manifest: Manifest = {
   id: 'goalkeeper',
-  name: '골키퍼',
-  description: '학교 운동장에서 날아오는 슛을 막는다',
+  name: 'goalkeeper',
+  description: '경기과학고 운동장에서 골문을 지키고 선방을 다시 본다',
   hidden: true,
   modes: { daily: false, contest: false, free: true },
   puzzleSource: 'generate',

@@ -8,7 +8,7 @@ import { DuelSection } from './DuelSection.tsx'
 import { RecordsSection } from './RecordsSection.tsx'
 import { AvatarSection } from './AvatarSection.tsx'
 import { useAuth } from '../auth/AuthProvider.tsx'
-import { AppearanceSettings } from './AppearanceSettings.tsx'
+import { ProfileSettings } from './ProfileSettings.tsx'
 import { Avatar } from './Avatar.tsx'
 import { pct } from '../leaderboard/LeaderboardPage.tsx'
 import { fetchUserEconRate, fetchUserPrizeTotal, fetchUserWallet } from '../wallet/api.ts'
@@ -318,7 +318,7 @@ export function ProfilePage() {
 
         {tab === 'records' && <RecordsSection key={handle} handle={handle} />}
 
-        {tab === 'settings' && mine && <div className="fm-panel pf-settings"><AppearanceSettings /></div>}
+        {tab === 'settings' && mine && <div className="fm-panel pf-settings"><ProfileSettings /></div>}
       </div>
     </div>
   )

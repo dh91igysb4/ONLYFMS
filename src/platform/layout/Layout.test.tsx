@@ -106,7 +106,7 @@ test('user menu opens and closes (Esc, outside click, toggle)', () => {
   fireEvent.click(btn)
   expect(btn.getAttribute('aria-expanded')).toBe('true')
   const menu = screen.getByRole('menu')
-  expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['내 프로필', '화면 설정', '로그아웃'])
+  expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['내 프로필', '설정', '로그아웃'])
   expect(document.activeElement).toBe(within(menu).getByRole('menuitem', { name: '내 프로필' }))
 
   fireEvent.keyDown(menu, { key: 'Escape' })
@@ -142,10 +142,10 @@ test('menu 내 프로필 goes to /u/<handle> and closes', () => {
   expect(screen.queryByRole('menu')).toBeNull()
 })
 
-test('menu 화면 설정 goes to the settings tab', () => {
+test('menu 설정 goes to the settings tab', () => {
   mount()
   fireEvent.click(menuButton())
-  fireEvent.click(screen.getByRole('menuitem', { name: '화면 설정' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: '설정' }))
   expect(where()).toBe('/u/kane?tab=settings')
   expect(screen.queryByRole('menu')).toBeNull()
 })

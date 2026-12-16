@@ -97,17 +97,19 @@ export function getKeyMap(): KeyMap {
 }
 
 /** 바꾼 설정을 저장한다. null이면 기본값으로(저장 지움). save=false는 시험용(캐시만 비움) */
-export function setKeyMap(m: KeyMap | null, save = true): void {
+export function setKeyMap(m: KeyMap | null, save = true): boolean {
+  let ok = true
   if (save) {
     try {
       if (m) localStorage.setItem(KEY, JSON.stringify(m))
       else localStorage.removeItem(KEY)
     } catch {
-      /* 저장 못 하면 이번만 쓴다 */
+      ok = false
     }
   }
   current = m ? copy(m) : save ? copy(DEFAULT_KEYMAP) : null
   for (const f of listeners) f()
+  return ok
 }
 
 export function subscribeKeyMap(f: () => void): () => void {

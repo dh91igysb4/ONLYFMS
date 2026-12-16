@@ -1,3 +1,4 @@
+import { loadRotView, saveRotView } from './viewPrefs.ts'
 // 낚시 게임 화면. 규칙·가격·난수는 모두 서버에 있고, 화면은 행동을 보내고 돌아온 view를 그린다.
 // 바 미니게임과 마을 걷기만 브라우저에서 돈다(서버는 검증하지 않는다). 단계 전환은 타이머, 그리기·미니게임·걷기는 rAF 한 개.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type SyntheticEvent } from 'react'
@@ -204,22 +205,6 @@ const MENU_LABELS = { bag: '가방', valley: '밸리', dex: '도감', challenges
 /** 폐광 폭탄 키(e.code) */
 const BOMB_KEY = 'KeyB'
 /** 돌려 보는 시점 방향(0..7)은 이 브라우저에 둔다 */
-const ROT_STORE = 'fishing-rot-view'
-function loadRotView(): number {
-  try {
-    const v = Number(globalThis.localStorage?.getItem(ROT_STORE))
-    return Number.isInteger(v) && v >= 0 && v < 8 ? v : 0
-  } catch {
-    return 0
-  }
-}
-function saveRotView(v: number): void {
-  try {
-    globalThis.localStorage?.setItem(ROT_STORE, String(v))
-  } catch {
-    /* 저장 못 해도 지금 화면은 돈다 */
-  }
-}
 /** 컴퓨터 단축키(e.code → 할 일) */
 const HOTKEYS: Record<string, 'map' | 'bag' | 'valley' | 'dex' | 'challenges' | 'chat' | 'emote'> = {
   KeyM: 'map', KeyE: 'bag', KeyV: 'valley', KeyQ: 'dex', KeyG: 'challenges', KeyT: 'chat', KeyY: 'emote',

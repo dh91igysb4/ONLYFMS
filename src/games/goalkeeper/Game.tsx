@@ -1,457 +1,293 @@
-// 골키퍼 화면. 플랫폼 상태로 판을 시작하고, 같은 시뮬레이션을 로컬에서 60Hz로 돌려 바로 보여 준 뒤
-// 걸음마다의 키퍼 입력을 런-길이로 묶어 onAction으로 보낸다. 3D 장면(캠퍼스 운동장)은 동적 import로만 부른다.
-// 조작(리매치식): 마우스로 카메라(잠금, 감도·시야는 에임 훈련장 설정), W·A·S·D 이동(카메라 기준),
-// 스페이스 다이브(이동 방향 + 카메라가 위를 보는 만큼 높이), 마우스 오른쪽 또는 Shift 누르고 있기 = 버티기.
-import { useEffect, useRef, useState } from 'react'
-import type { GameProps } from '../ui.ts'
-import { ATTACKS, DT } from './constants.ts'
-import { moveInput, turn, upOf } from './control.ts'
-import type { Look } from './control.ts'
-import type { Action } from './logic.ts'
-import { F_BRACE, F_DIVE, cloneState, scoreOf, step } from './sim.ts'
-import type { Result, State } from './sim.ts'
 import { hipDegPerCount, loadSettings } from '../aim-range/sens.ts'
+import {useEffect,useRef,useState,type PointerEvent} from 'react'
+import type {GameProps} from '../ui.ts'
+import {keyboardConfig,reserved,defaults,directions,front,key,labels,preferences,save,valid,type Config} from './controls.ts'
+import {limit} from './constants.ts'
+import type {Match} from './match.ts'
+import {Session,resultNames,status,type Phase} from './session.ts'
 import './goalkeeper.css'
 
-type SceneMod = typeof import('./render/scene.ts')
-let scenePromise: Promise<SceneMod> | null = null
-function loadScene(): Promise<SceneMod> {
-  scenePromise ??= import('./render/scene.ts').catch((e: unknown) => {
-    scenePromise = null
-    throw e
-  })
-  return scenePromise
-}
-
-type Phase = 'menu' | 'loading' | 'running' | 'paused' | 'over' | 'load-failed'
-type Live = { attack: number; score: number; up: number; toast: string; toastAt: number; saves: number; catches: number; goals: number }
-
-const FLUSH_TICKS = 60
-const DRAG_RAD_PER_PX = 0.005
-const TOAST: Record<string, string> = { goal: '실점했습니다', catch: '잡았습니다!', save: '막았습니다!', post: '골대!' }
-
-function isTouch(): boolean {
-  return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(pointer: coarse)').matches
-}
-
-function count(rs: Result[]) {
-  return { saves: rs.filter((r) => r === 'save').length, catches: rs.filter((r) => r === 'catch').length, goals: rs.filter((r) => r === 'goal').length }
-}
-
-export function Game({ publicState, finished, score: finalScore, onAction }: GameProps) {
-  const ps = publicState as State
-  const stageRef = useRef<HTMLDivElement>(null)
-  const hostRef = useRef<HTMLDivElement>(null)
-  const latest = useRef({ onAction })
-  latest.current = { onAction }
-  const engine = useRef<{ start(): void; fullscreen(): void; quit(): void; touch(k: 'dive' | 'brace', down: boolean): void; stick(x: number, y: number): void } | null>(null)
-  const touch = isTouch()
-  const [phase, setPhase] = useState<Phase>(() => (ps.done ? 'over' : 'menu'))
-  const [progress, setProgress] = useState(0)
-  const [live, setLive] = useState<Live>(() => ({ attack: ps.attack, score: scoreOf(ps), up: 0, toast: '', toastAt: 0, ...count(ps.results) }))
-
-  useEffect(() => {
-    if (ps.done) return
-    let disposed = false
-    let raf = 0
-    let scene: import('./render/scene.ts').GoalScene | null = null
-    let cur: State = cloneState(ps)
-    let prev: State | null = null
-    let look: Look = { yaw: 0, pitch: -0.08 }
-    const keys = { f: false, b: false, l: false, r: false, brace: false, braceMouse: false, braceTouch: false }
-    const stick = { x: 0, y: 0 }
-    let diveQueued = false
-    let running = false
-    let started = false
-    let ended = false
-    let acc = 0
-    let last = 0
-    let pending: number[] = []
-    let sinceFlush = 0
-    let shownEv = cur.evAt
-    let radPerCount = (hipDegPerCount(loadSettings()) * Math.PI) / 180
-
-    const send = (a: Action | { type: 'give_up' }) => latest.current.onAction(a)
-    function flush() {
-      if (pending.length === 0) return
-      send({ type: 'a', d: pending })
-      pending = []
-      sinceFlush = 0
-    }
-    function push(mx: number, mz: number, up: number, f: number) {
-      const n = pending.length
-      if (n >= 5 && pending[n - 5] === mx && pending[n - 4] === mz && pending[n - 3] === up && pending[n - 2] === f) pending[n - 1]++
-      else pending.push(mx, mz, up, f, 1)
-    }
-
-    function tick() {
-      const fwd = (keys.f ? 1 : 0) - (keys.b ? 1 : 0) + -stick.y
-      const side = (keys.r ? 1 : 0) - (keys.l ? 1 : 0) + stick.x
-      const [mx, mz] = moveInput(look.yaw, Math.max(-1, Math.min(1, fwd)), Math.max(-1, Math.min(1, side)))
-      const up = upOf(look.pitch)
-      const f = (keys.brace || keys.braceMouse || keys.braceTouch ? F_BRACE : 0) | (diveQueued ? F_DIVE : 0)
-      diveQueued = false
-      prev = cloneState(cur)
-      step(cur, { mx, mz, up, f })
-      push(mx, mz, up, f)
-      if (++sinceFlush >= FLUSH_TICKS) flush()
-    }
-
-    function finish() {
-      if (ended) return
-      ended = true
-      running = false
-      flush()
-      if (document.pointerLockElement) document.exitPointerLock()
-      setLive((l) => ({ ...l, attack: cur.attack, score: scoreOf(cur), ...count(cur.results) }))
-      setPhase('over')
-    }
-
-    function frame(now: number) {
-      raf = requestAnimationFrame(frame)
-      // 시험용(개발 서버만): 시간을 멈춰 한 장면을 느린 소프트웨어 GL로 찍는다
-      const frozen = import.meta.env.DEV && (window as unknown as { __gkFreeze?: boolean }).__gkFreeze
-      if (running && !frozen) {
-        acc += Math.min(0.25, (now - last) / 1000)
-        while (acc >= DT && !cur.done) {
-          tick()
-          acc -= DT
-        }
-        if (cur.done) finish()
-      }
-      last = now
-      if (!scene) return
-      // 시험용(개발 서버만): 그리기를 건너뛰어 느린 소프트웨어 GL에서도 실제 입력 이벤트로 조작을 실시간 시험한다
-      if (!(import.meta.env.DEV && (window as unknown as { __gkNoRender?: boolean }).__gkNoRender)) scene.frame(cur, prev, running ? Math.min(1, acc / DT) : 1, look)
-      const up = upOf(look.pitch)
-      const ev = cur.evAt !== shownEv && TOAST[cur.ev] ? cur.ev : ''
-      if (ev) shownEv = cur.evAt
-      setLive((l) => {
-        const sc = scoreOf(cur)
-        const c = count(cur.results)
-        const toast = ev ? TOAST[ev] : l.toast
-        const toastAt = ev ? now : l.toastAt
-        if (l.attack === cur.attack && l.score === sc && l.up === up && l.toast === toast && l.toastAt === toastAt && l.goals === c.goals && l.saves === c.saves && l.catches === c.catches) return l
-        return { attack: cur.attack, score: sc, up, toast, toastAt, ...c }
-      })
-    }
-
-    const canvasEl = () => scene?.canvas ?? null
-    async function lock() {
-      const el = canvasEl()
-      if (!el || touch) return
-      radPerCount = (hipDegPerCount(loadSettings()) * Math.PI) / 180
-      try {
-        await (el.requestPointerLock as (o?: object) => Promise<void> | void).call(el, { unadjustedMovement: true })
-      } catch {
-        try {
-          await el.requestPointerLock()
-        } catch {
-          // 잠그지 못하면 화면을 눌러 다시 시도한다
-        }
-      }
-    }
-    function begin() {
-      if (ended) return
-      started = true
-      running = true
-      last = performance.now()
-      setPhase('running')
-    }
-    function pause() {
-      if (!running) return
-      running = false
-      for (const k of Object.keys(keys) as (keyof typeof keys)[]) keys[k] = false
-      flush()
-      setPhase('paused')
-    }
-    function onLockChange() {
-      if (document.pointerLockElement === canvasEl()) begin()
-      else if (running) pause()
-    }
-    const locked = () => document.pointerLockElement === canvasEl() && canvasEl() !== null
-
-    function onRaw(e: PointerEvent | MouseEvent) {
-      if (!locked()) return
-      look = turn(look, e.movementX, e.movementY, radPerCount)
-    }
-    function onMouseDown(e: MouseEvent) {
-      if (!locked()) return
-      if (e.button === 2) keys.braceMouse = true
-      if (e.button === 0) diveQueued = true
-    }
-    function onMouseUp(e: MouseEvent) {
-      if (e.button === 2) keys.braceMouse = false
-    }
-    const KEY: Record<string, keyof typeof keys> = {
-      KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r', ShiftLeft: 'brace', ShiftRight: 'brace',
-    }
-    function onKey(down: boolean) {
-      return (e: KeyboardEvent) => {
-        const t = e.target as HTMLElement | null
-        if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return
-        if (e.code === 'KeyF' && down && !e.repeat && !e.ctrlKey && !e.metaKey) {
-          e.preventDefault()
-          toggleFullscreen()
-          return
-        }
-        if (!running) return
-        if (e.code === 'Space') {
-          if (down && !e.repeat) diveQueued = true
-          e.preventDefault()
-          return
-        }
-        const k = KEY[e.code]
-        if (!k) return
-        keys[k] = down
+export function Game(props:GameProps){
+  const host=useRef<HTMLDivElement>(null), stage=useRef<HTMLDivElement>(null)
+  const send=useRef(props.onAction)
+  send.current=props.onAction
+  const [game]=useState(()=>new Session(props.publicState as Match,preferences(),a=>send.current(a)))
+  const [phase,setPhase]=useState<Phase>(game.phase)
+  const [cfg,config]=useState(game.config)
+  const [loading,progress]=useState(0)
+  const [stats,setStats]=useState(false)
+  const [settings,showSettings]=useState(false)
+  const [binding,bind]=useState(-1)
+  const [warning,warn]=useState('')
+  const [hud,setHud]=useState(()=>status(game.s))
+  const [,redraw]=useState(0)
+  const [touch,setTouch]=useState(()=>navigator.maxTouchPoints>0)
+  const kickoff=useRef<HTMLButtonElement>(null)
+  const slider=useRef<HTMLInputElement>(null)
+  const look=useRef<{id:number;x:number;y:number}|null>(null)
+  const stick=useRef(-1)
+  const [ready,setReady]=useState(game.pad.brace)
+  function toggleReady(){
+    game.pad.brace=!game.pad.brace
+    setReady(game.pad.brace)
+  }
+  function change(next:Phase){
+    setStats(false);showSettings(false);look.current=null;stick.current=-1;bind(-1);warn('')
+    game.change(next);setPhase(next)
+    if(next!=='live'&&document.pointerLockElement===host.current?.firstElementChild)document.exitPointerLock()
+  }
+  function update(c:Config){
+    if(c.codes.some(k=>!valid(k,c.mode))){warn('이동키와 겹치는 선방 키를 먼저 변경하세요.');return}
+    if(!!c.keyboard!==!!game.config.keyboard)game.camera={yaw:0,pitch:0}
+    game.config=c;config(c);bind(-1)
+    warn(save(c)?'':'브라우저 저장이 꺼져 있어 이번 경기에서만 적용됩니다.')
+  }
+  useEffect(()=>{
+    if((phase!=='menu'&&phase!=='pause')||binding>=0)return
+    function selectKeyboard(e:KeyboardEvent){
+      if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target instanceof HTMLSelectElement)return
+      if((settings||stats)&&e.code==='Escape'){setStats(false);showSettings(false);return}
+      if(cfg.keyboard&&e.code==='Enter'&&!(e.target instanceof HTMLButtonElement)){
         e.preventDefault()
-      }
-    }
-    const kd = onKey(true), ku = onKey(false)
-    const noMenu = (e: Event) => {
-      if (stageRef.current?.contains(e.target as Node)) e.preventDefault()
-    }
-
-    // 손가락: 오른쪽 반을 끌면 카메라(왼쪽 반은 화면의 스틱이 맡는다)
-    let drag: { id: number; x: number; y: number } | null = null
-    function onPointerDown(e: PointerEvent) {
-      if (!touch || e.pointerType === 'mouse' || !running) return
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
-    }
-    function onPointerMove(e: PointerEvent) {
-      if (!drag || drag.id !== e.pointerId) return
-      look = turn(look, e.clientX - drag.x, e.clientY - drag.y, DRAG_RAD_PER_PX)
-      drag.x = e.clientX
-      drag.y = e.clientY
-    }
-    function onPointerUp(e: PointerEvent) {
-      if (drag?.id === e.pointerId) drag = null
-    }
-    function onVisibility() {
-      if (document.visibilityState === 'hidden') {
-        if (locked()) document.exitPointerLock()
-        pause()
-      }
-    }
-
-    function toggleFullscreen() {
-      const el = stageRef.current
-      if (!el) return
-      if (document.fullscreenElement) {
-        void document.exitFullscreen().catch(() => undefined)
+        kickoff.current?.click()
         return
       }
-      void el.requestFullscreen?.().then(
-        () => {
-          if (started && !ended && !touch) void lock()
-        },
-        () => undefined,
-      )
+      if(e.code!=='KeyK')return
+      e.preventDefault()
+      update(keyboardConfig(cfg))
+      kickoff.current?.focus()
     }
-
-    const rawMove = 'onpointerrawupdate' in document ? 'pointerrawupdate' : 'mousemove'
-    document.addEventListener(rawMove, onRaw as EventListener)
-    document.addEventListener('mousedown', onMouseDown)
-    document.addEventListener('mouseup', onMouseUp)
-    document.addEventListener('pointerlockchange', onLockChange)
-    document.addEventListener('visibilitychange', onVisibility)
-    document.addEventListener('contextmenu', noMenu)
-    window.addEventListener('keydown', kd)
-    window.addEventListener('keyup', ku)
-
-    engine.current = {
-      start() {
-        if (touch) begin()
-        else void lock()
-      },
-      fullscreen: toggleFullscreen,
-      quit() {
-        flush()
-        ended = true
-        running = false
-        if (document.pointerLockElement) document.exitPointerLock()
-        send({ type: 'give_up' })
-      },
-      touch(k, down) {
-        if (k === 'dive') {
-          if (down && running) diveQueued = true
-        } else keys.braceTouch = down
-      },
-      stick(x, y) {
-        stick.x = x
-        stick.y = y
-      },
-    }
-
-    setPhase((p) => (p === 'menu' ? 'loading' : p))
-    loadScene()
-      .then((mod) => mod.createGoalScene(hostRef.current!, { base: '/campus3d/', onProgress: (d, t) => setProgress(Math.round((d / t) * 100)) }))
-      .then(
-        (sc) => {
-          if (disposed) {
-            sc.dispose()
-            return
-          }
-          scene = sc
-          const el = sc.canvas
-          el.addEventListener('pointerdown', onPointerDown)
-          el.addEventListener('pointermove', onPointerMove)
-          el.addEventListener('pointerup', onPointerUp)
-          el.addEventListener('pointercancel', onPointerUp)
-          el.addEventListener('click', () => {
-            if (!touch && started && !ended && !locked()) void lock()
-          })
-          setPhase((p) => (p === 'loading' ? 'menu' : p))
-          raf = requestAnimationFrame(frame)
-        },
-        () => !disposed && setPhase('load-failed'),
-      )
-
-    // 시험용: 실제 입력 이벤트로 조작을 시험할 때 상태를 읽는다(화면·판정에는 쓰지 않는다)
-    if (import.meta.env.DEV) (window as unknown as { __gk?: () => { state: State; look: Look; running: boolean } }).__gk = () => ({ state: cur, look, running })
-
-    return () => {
-      disposed = true
-      cancelAnimationFrame(raf)
-      flush()
-      document.removeEventListener(rawMove, onRaw as EventListener)
-      document.removeEventListener('mousedown', onMouseDown)
-      document.removeEventListener('mouseup', onMouseUp)
-      document.removeEventListener('pointerlockchange', onLockChange)
-      document.removeEventListener('visibilitychange', onVisibility)
-      document.removeEventListener('contextmenu', noMenu)
-      window.removeEventListener('keydown', kd)
-      window.removeEventListener('keyup', ku)
-      if (document.pointerLockElement) document.exitPointerLock()
-      scene?.dispose()
-      scene = null
-      engine.current = null
-    }
-    // 판 하나에 한 번만 시작한다. 새 판은 플랫폼이 key로 다시 만든다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const shownScore = finished && finalScore !== null ? finalScore : live.score
-  const toastOn = live.toast && performance.now() - live.toastAt < 1300
-
-  return (
-    <section className="gk">
-      <div ref={stageRef} className="gk-stage">
-        <div ref={hostRef} className="gk-host" />
-        <div className="gk-hud">
-          <span>슛 {Math.min(ATTACKS, live.attack + 1)} / {ATTACKS}</span>
-          <span>막기 {live.saves + live.catches} · 실점 {live.goals}</span>
-          <span>{shownScore}점</span>
-        </div>
-        {phase === 'running' && (
-          <div className="gk-up" aria-label="다이브 높이">
-            <div className="gk-up-fill" style={{ height: `${live.up}%` }} />
-            <span>높이</span>
-          </div>
-        )}
-        {phase === 'running' && toastOn && <div key={live.toastAt} className="gk-toast">{live.toast}</div>}
-        {(phase === 'menu' || phase === 'loading') && !finished && (
-          <div className="gk-panel">
-            <h2>골키퍼</h2>
-            <p>학교 운동장 북쪽 골대에서 슛 {ATTACKS}개를 막습니다. 키커가 공을 몰고 와서 힘을 모았다가 찹니다. 머리 위 막대가 길게 찰수록 강한 슛입니다.</p>
-            {touch ? (
-              <ul>
-                <li>왼쪽 아래 스틱: 이동 · 오른쪽 화면 끌기: 카메라</li>
-                <li>「다이브」: 스틱 방향으로 몸을 날립니다. 카메라를 위로 들수록 높이 뜁니다</li>
-                <li>「버티기」 누르고 있기: 몸에 오는 공을 잡습니다</li>
-              </ul>
-            ) : (
-              <ul>
-                <li>마우스: 카메라 · W A S D: 이동(카메라 기준)</li>
-                <li>스페이스(또는 왼쪽 클릭): 이동 방향으로 다이브. 카메라를 위로 들수록 높이 뜁니다. 방향 없이 누르면 제자리에서 뜁니다</li>
-                <li>마우스 오른쪽(또는 Shift) 누르고 있기: 버티기. 몸에 오는 빠른 공도 잡습니다</li>
-                <li>페널티 박스 밖으로 나가면 손으로 잡지 못합니다 · F: 전체화면</li>
-              </ul>
-            )}
-            <p>잡으면 막은 점수에 25%를 더 받습니다. 빠르고 구석으로 가는 슛일수록 점수가 큽니다.</p>
-            <button type="button" className="btn btn-primary" disabled={phase === 'loading'} onClick={() => engine.current?.start()}>
-              {phase === 'loading' ? `불러오는 중 ${progress}%` : '시작'}
-            </button>
-          </div>
-        )}
-        {phase === 'paused' && (
-          <div className="gk-panel">
-            <p>멈췄습니다. 화면을 누르면 이어 합니다.</p>
-            <button type="button" className="btn btn-primary" onClick={() => engine.current?.start()}>이어 하기</button>
-          </div>
-        )}
-        {phase === 'load-failed' && (
-          <div className="gk-panel">
-            <p>운동장 자료를 불러오지 못했습니다. 새로고침해 주세요.</p>
-          </div>
-        )}
-        {(phase === 'over' || finished) && (
-          <div className="gk-panel">
-            <h2>{shownScore}점</h2>
-            <p>잡기 {live.catches} · 쳐내기 {live.saves} · 실점 {live.goals}</p>
-          </div>
-        )}
-        {touch && phase === 'running' && (
-          <>
-            <Stick onMove={(x, y) => engine.current?.stick(x, y)} />
-            <div className="gk-buttons">
-              <button type="button" className="gk-tbtn" onPointerDown={() => engine.current?.touch('brace', true)} onPointerUp={() => engine.current?.touch('brace', false)} onPointerCancel={() => engine.current?.touch('brace', false)} onPointerLeave={() => engine.current?.touch('brace', false)}>버티기</button>
-              <button type="button" className="gk-tbtn gk-tbtn-dive" onPointerDown={() => engine.current?.touch('dive', true)}>다이브</button>
-            </div>
-          </>
-        )}
-        <button type="button" className="gk-full" onClick={() => engine.current?.fullscreen()}>전체화면</button>
-      </div>
-      {!finished && phase !== 'over' && (
-        <button type="button" className="btn gk-quit" onClick={() => engine.current?.quit() ?? onAction({ type: 'give_up' })}>
-          그만하기
-        </button>
-      )}
-    </section>
-  )
-}
-
-/** 화면 스틱(폰): 가운데에서 민 만큼 −1~1 */
-function Stick({ onMove }: { onMove(x: number, y: number): void }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [knob, setKnob] = useState<[number, number]>([0, 0])
-  const id = useRef<number | null>(null)
-  const R = 48
-  function at(e: React.PointerEvent) {
-    const r = ref.current!.getBoundingClientRect()
-    let x = (e.clientX - (r.left + r.width / 2)) / R
-    let y = (e.clientY - (r.top + r.height / 2)) / R
-    const l = Math.hypot(x, y)
-    if (l > 1) {
-      x /= l
-      y /= l
-    }
-    setKnob([x, y])
-    onMove(x, y)
+    window.addEventListener('keydown',selectKeyboard)
+    return ()=>window.removeEventListener('keydown',selectKeyboard)
+  },[phase,binding,cfg,settings,stats])
+  function fullscreen(){
+    if(document.fullscreenElement)void document.exitFullscreen()
+    else void stage.current?.requestFullscreen?.().catch(()=>{})
   }
-  return (
-    <div
-      ref={ref}
-      className="gk-stick"
-      onPointerDown={(e) => {
-        id.current = e.pointerId
-        ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-        at(e)
-      }}
-      onPointerMove={(e) => id.current === e.pointerId && at(e)}
-      onPointerUp={() => {
-        id.current = null
-        setKnob([0, 0])
-        onMove(0, 0)
-      }}
-      onPointerCancel={() => {
-        id.current = null
-        setKnob([0, 0])
-        onMove(0, 0)
-      }}
-    >
-      <div className="gk-stick-knob" style={{ transform: `translate(${knob[0] * R}px, ${knob[1] * R}px)` }} />
-    </div>
-  )
+  useEffect(()=>{
+    if(binding<0)return
+    const listen=(e:KeyboardEvent)=>{
+      e.preventDefault()
+      if(e.code==='Escape'){bind(-1);warn('');return}
+      if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||(cfg.keyboard&&reserved.includes(e.code))||!valid(e.code,cfg.mode)){warn('이동키와 기능키는 사용할 수 없어요.');return}
+      if(cfg.codes.some((c,i)=>i!==binding&&c===e.code)){warn('이미 지정된 키예요.');return}
+      update({...cfg,codes:cfg.codes.map((c,i)=>i===binding?e.code:c)})
+    }
+    window.addEventListener('keydown',listen)
+    return ()=>window.removeEventListener('keydown',listen)
+  },[binding,cfg])
+  useEffect(()=>{
+    let disposed=false,id=0,previous='',active=false
+    const container=host.current!
+    let scene:Awaited<ReturnType<typeof import('./stadium.ts').stadium>>|undefined
+    function frame(now:number){
+      if(disposed||!scene)return
+      game.frame(now,scene)
+      if(game.phase==='review'){
+        if(slider.current)slider.current.value=String(Math.round(game.cursor))
+        if(game.playing!==active){active=game.playing;redraw(n=>n+1)}
+      }else if(game.phase==='live'||game.phase==='report'){
+        const next=status(game.s), json=JSON.stringify(next)
+        if(json!==previous){previous=json;setHud(next)}
+        if(game.phase==='report'&&document.pointerLockElement===container.firstElementChild)document.exitPointerLock()
+        if(game.phase==='report')setPhase('report')
+      }
+      id=requestAnimationFrame(frame)
+    }
+    import('./stadium.ts').then(mod=>mod.stadium(container,n=>{if(!disposed)progress(Math.min(n,99))})).then(view=>{
+      if(disposed){view.dispose();return}
+      scene=view;progress(100)
+      id=requestAnimationFrame(frame)
+    }).catch(()=>{if(!disposed)progress(-1)})
+    const radians = hipDegPerCount(loadSettings())*Math.PI/180
+    function down(e:KeyboardEvent){
+      if(game.phase==='review'&&e.code==='Escape'){change(game.origin);return}
+      if(game.phase!=='live'||e.altKey||e.ctrlKey||e.metaKey)return
+      const c=game.config
+      if(e.code==='Escape'){change('pause');return}
+      if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)toggleReady();return}
+      if(c.keyboard&&reserved.includes(e.code)){
+        e.preventDefault()
+        if(e.repeat)return
+        if(e.code==='KeyV')update({...c,eyes:!c.eyes})
+        else game.pad.action(c,e.code==='KeyI'?0:2,e.shiftKey)
+        return
+      }
+      const code=c.codes.indexOf(e.code)
+      if(code>=0){
+        e.preventDefault()
+        if(!e.repeat)game.pad.press(c,code+1)
+      }else if(directions[c.mode].includes(e.code)||e.code==='Space'||e.code.startsWith('Shift')){
+        e.preventDefault();game.pad.held.add(e.code)
+      }
+    }
+    const up=(e:KeyboardEvent)=>game.pad.held.delete(e.code)
+    const pause=()=>{if(game.phase==='live')change('pause')}
+    const locked=()=>{if(!document.pointerLockElement)pause()}
+    const rotate=(e:MouseEvent)=>{
+      if(document.pointerLockElement===container.firstElementChild&&game.phase==='live'){
+        game.camera.yaw=limit(game.camera.yaw+e.movementX*radians,-1,1)
+        game.camera.pitch=limit(game.camera.pitch-e.movementY*radians,-.6,.6)
+      }
+    }
+    window.addEventListener('keydown',down)
+    window.addEventListener('keyup',up)
+    window.addEventListener('blur',pause)
+    document.addEventListener('pointerlockchange',locked)
+    document.addEventListener('mousemove',rotate)
+    return ()=>{
+      disposed=true;cancelAnimationFrame(id);game.flush();game.sound.stop();scene?.dispose()
+      window.removeEventListener('keydown',down)
+      window.removeEventListener('keyup',up)
+      window.removeEventListener('blur',pause)
+      document.removeEventListener('pointerlockchange',locked)
+      document.removeEventListener('mousemove',rotate)
+    }
+  },[game])
+  const review=(i:number)=>{game.replay(i);setPhase(game.phase)}
+  const toggle=()=>redraw(n=>n+1)
+  const frames=game.archive[game.selected]
+  const live=phase==='live'
+  function moveStick(e:PointerEvent<HTMLDivElement>){
+    if(stick.current!==e.pointerId)return
+    const r=e.currentTarget.getBoundingClientRect()
+    game.pad.x=limit(((e.clientX-r.left)/r.width-.5)*2.75,-1,1)
+    game.pad.z=limit((.5-(e.clientY-r.top)/r.height)*2.75,-1,1)
+    e.currentTarget.style.setProperty('--x',game.pad.x*32+'%')
+    e.currentTarget.style.setProperty('--z',-game.pad.z*32+'%')
+  }
+  const modeNames=cfg.keyboard?['Shift + I','O','Space + I','I']:['Shift + 좌클릭','우클릭','Space + 좌클릭','좌클릭']
+  const rangeName={mix:'거리 혼합',near:'1대1',mid:'박스 앞',far:'중거리'}[game.s.range]
+  const results=game.s.results
+  function page(value:'overview'|'settings'|'stats'){
+    bind(-1);warn('');showSettings(value==='settings');setStats(value==='stats')
+  }
+  const panel=phase==='menu'||phase==='pause'
+  return <section className="ll" data-phase={phase} data-settings={settings||stats} data-hub={panel} ref={stage} onContextMenu={e=>e.preventDefault()}>
+    <div className="ll-world" ref={host} onMouseDown={e=>{
+      if(!live||cfg.keyboard||e.button===1)return
+      e.preventDefault()
+      game.pad.action(cfg,e.button,e.shiftKey)
+    }} onPointerDown={e=>{
+      if(!live||cfg.keyboard)return
+      if(e.pointerType==='mouse'&&e.button!==1)return
+      e.preventDefault()
+      if(e.pointerType==='touch')setTouch(true)
+      look.current={id:e.pointerId,x:e.clientX,y:e.clientY}
+      e.currentTarget.setPointerCapture(e.pointerId)
+    }}
+      onPointerMove={e=>{
+        const old=look.current
+        if(!old||old.id!==e.pointerId||document.pointerLockElement)return
+        game.camera.yaw=limit(game.camera.yaw+(e.clientX-old.x)*.004,-1,1)
+        game.camera.pitch=limit(game.camera.pitch-(e.clientY-old.y)*.004,-.6,.6)
+        old.x=e.clientX;old.y=e.clientY
+      }} onLostPointerCapture={()=>{look.current=null}}/>
+    {panel&&<div className="fm">
+      <nav>
+        <div className="fm-club"><svg viewBox="0 0 44 50" width="39" aria-hidden="true"><path fill="#e5cffd" d="M2 3 22 0 42 3V26Q42 40 22 50Q2 40 2 26Z"/><path fill="#54248b" d="M5 6 22 3 39 6V26Q39 38 22 46Q5 38 5 26Z"/><path fill="#fff" d="M19 14H9v19h11V22h-6v4h2v3h-3V18h6zm3 0h4v7l5-7h5l-7 9 7 10h-5l-5-8v8h-4z"/></svg><span>goalkeeper<small>경기과학고</small></span></div>
+        <small>훈련 센터</small>
+        <button aria-current={!stats&&!settings} onClick={()=>page('overview')}><i>⌂</i>경기 개요</button>
+        <button aria-current={stats} onClick={()=>page('stats')}><i>▥</i>경기 분석</button>
+        <button aria-current={settings} onClick={()=>page('settings')}><i>⚙</i>조작 및 경기 설정</button>
+        <button onClick={fullscreen}><i>⛶</i>전체화면</button>
+        <div className="fm-team"><b>GK</b> 골키퍼 <small>1</small></div>
+      </nav>
+      <div className="fm-head"><div><small>1군　 /　 골키퍼 훈련</small><h2>{settings?'환경 설정':stats?'경기 분석':phase==='pause'?'일시 정지':'경기 개요'}</h2></div>
+      {warning&&<small className="fm-warn" role="status">{warning}</small>}
+      {loading<0?<p>운동장 로딩 실패 · WebGL 2 지원을 확인해 주세요.</p>:
+        <button ref={kickoff} className="ll-go" disabled={loading!==100||binding>=0} onClick={e=>{
+          e.currentTarget.blur()
+          change('live')
+          if(!touch&&!cfg.keyboard){
+            try{void host.current?.querySelector('canvas')?.requestPointerLock?.()?.catch(()=>{})}catch{ /* wheel drag fallback */ }
+          }
+        }}>
+          {loading<100?'경기장 준비 '+loading+'%':phase==='pause'?'이어 하기':cfg.keyboard?'킥오프 · Enter':'킥오프'}　›
+        </button>}
+      </div>
+      <div className="fm-poster">
+        <small>GSHS　 /　 NIGHT SESSION</small>
+        <h2>골키퍼<br/>선방 훈련</h2>
+        <span>경기과학고 운동장</span>
+      </div>
+      <div className="fm-card fm-info"><h3>훈련 정보 <small>개인 훈련</small></h3>
+       <dl><dt>슈팅 거리</dt><dd>{rangeName}</dd><dt>진행 상황</dt><dd>{results.length} / 20회</dd><dt>획득 점수</dt><dd>{hud.score.toLocaleString()} / 1,000</dd></dl>
+       <div className="fm-progress"><i style={{width:results.length*5+'%'}}/></div>
+       <div className="fm-flex"><button onClick={()=>update({...cfg,eyes:!cfg.eyes})}>시점　{cfg.eyes?'1인칭':'3인칭'}</button><button onClick={toggleReady}>준비　{ready?'ON':'OFF'}</button></div>
+       {phase==='pause'&&<div className="fm-flex">
+        {game.archive[results.length-1]&&<button onClick={()=>review(results.length-1)}>직전 장면</button>}
+        <button onClick={()=>{change('report');send.current({type:'give_up'})}}>경기 종료</button>
+       </div>}
+      </div>
+      <div className="fm-card fm-actions"><h3>선방 지시 <small>{cfg.mode}　·　F 준비 자세</small></h3>
+        <table><thead><tr><th>유형</th><th>조작</th><th>정면 동작</th><th>보조 키</th></tr></thead>
+        <tbody>{labels.map((l,i)=><tr key={l}><td><i/>{l}</td><td>{modeNames[i]}</td><td>{front[i]}</td><td>{key(cfg.codes[i])}</td></tr>)}</tbody></table>
+      </div>
+      <div className="fm-card fm-controls"><h3>조작 방식</h3>
+      <div className="ll-row ll-mode">
+        <button aria-pressed={!cfg.keyboard} onClick={()=>update({...cfg,keyboard:false})}>마우스 + 키보드</button>
+        <button aria-pressed={!!cfg.keyboard} onClick={()=>{update(keyboardConfig(cfg));kickoff.current?.focus()}}>키보드 전용 (K)</button>
+      </div>
+      <p>{cfg.keyboard?'공 자동 추적　·　V 시점 전환':touch?'스틱으로 이동하고 화면을 드래그해 시점을 조절하세요.':'마우스로 시점을 조절하세요.'}</p>
+      <div className="fm-awards"><span>캐칭 <b>+50</b></span><span>선방 <b>+40</b></span><span>실점 <b>0</b></span></div></div>
+      {settings&&<div className="fm-options fm-card"><h3>조작 및 경기 설정</h3>
+      <div className="ll-row">
+        {(['WASD','방향키'] as const).map(mode=><button key={mode} aria-pressed={cfg.mode===mode} onClick={()=>update({...cfg,mode})}>{mode}</button>)}
+        <button onClick={()=>update({...cfg,eyes:!cfg.eyes})}>{cfg.eyes?'1인칭':'3인칭'}</button>
+        <button onClick={()=>update({...cfg,audio:!cfg.audio})}>소리 {cfg.audio?'켬':'끔'}</button>
+      </div>
+      <div className="ll-list">
+        <div><small>보조 키</small><small>좌우 입력</small><small>정면</small></div>
+        {labels.map((name,i)=><div key={name}>
+          <button aria-label={name+' 키 변경'} onClick={()=>{bind(binding===i?-1:i);warn('')}}>{binding===i?'입력…':key(cfg.codes[i])}</button>
+          <b>{name}<small className="ll-combo">{cfg.keyboard?['Shift + I','O','Space + I','I'][i]:['Shift + 좌클릭','우클릭','Space + 좌클릭','좌클릭'][i]}</small></b><span>{front[i]}</span>
+        </div>)}
+      </div>
+      <div className="ll-row"><small>{cfg.keyboard?'공 자동 추적 · V 시점 전환 · F 준비 자세':touch?'스틱 이동 · 화면 드래그로 시선 조절':'F 준비 자세 전환 · 휠 드래그로 시선 조절'}</small><button onClick={()=>update(defaults)}>초기화</button></div>
+      <div className="ll-row"><button onClick={toggleReady} aria-pressed={ready}>준비 자세 {ready?'ON':'OFF'}</button></div>
+      </div>}
+      {stats&&<div className="fm-card fm-options"><h3>슈팅 결과 <small>{results.length} / 20</small></h3>
+      {(['catch','parry','miss','goal'] as const).map(r=>{
+        const n=results.filter(x=>x===r).length
+        return <div className="fm-stat" key={r}><b>{resultNames[r]}</b><div className="fm-progress"><i data-out={r} style={{width:100*n/(results.length||1)+'%'}}/></div>{n}회</div>
+      })}
+      <h3>장면 다시 보기</h3>
+      <div className="ll-grid">{results.map((r,i)=><button key={i} disabled={!game.archive[i]} data-out={r} onClick={()=>review(i)}>{i+1} {resultNames[r]}</button>)}</div>
+      {!results.length&&<p>첫 공격이 끝나면 이곳에서 결과와 리플레이를 확인할 수 있어요.</p>}
+      </div>}
+    </div>}
+    {live&&<>
+      <div className="ll-top"><div className="ll-score">
+        <div><b>GK</b><strong>{hud.score}</strong><small>PTS</small><span>{String(hud.n).padStart(2,'0')} / 20</span></div>
+        <div className="ll-meter">{Array.from({length:20},(_,i)=><i key={i} data-out={game.s.results[i]??(i===hud.n-1?'now':'')}/>)}</div>
+      </div>
+        {hud.speed>0&&<div className="ll-board">{hud.kind}　{hud.speed} km/h</div>}
+        <button onClick={()=>change('pause')}>Ⅱ 정지</button></div>
+      {hud.result&&<strong className="ll-call" data-result={hud.result}>{hud.result}{hud.result==='캐칭'?'　+50':hud.result==='선방'||hud.result==='골문 밖'?'　+40':''}</strong>}
+      <div className="ll-bottom">{(cfg.keyboard||!touch)&&<span><kbd>F</kbd> 준비 {ready?'ON':'OFF'}</span>}{hud.gesture?<span>{hud.gesture}</span>:cfg.keyboard?<span>I 미들 · Shift + I 로우 · Space + I 하이 · O 컬랩스 · V 시점</span>:!touch&&<span>좌클릭 미들 · Shift + 좌클릭 로우 · Space + 좌클릭 하이 · 우클릭 컬랩스</span>}</div>
+      {touch&&!cfg.keyboard&&<>
+        <div className="ll-stick" onPointerDown={e=>{stick.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e)}}
+         onPointerMove={moveStick} onLostPointerCapture={e=>{stick.current=-1;game.pad.x=game.pad.z=0;e.currentTarget.removeAttribute('style')}}><i/></div>
+        <div className="ll-pads">{labels.map((l,i)=><button key={l} onPointerDown={()=>game.pad.press(cfg,i+1)}>{l}</button>)}
+          <button aria-pressed={ready} onClick={toggleReady}>준비 {ready?'ON':'OFF'}</button></div>
+      </>}
+    </>}
+    {phase==='report'&&<div className="ll-cover"><div className="ll-sheet">
+      <div className="ll-kicker">FULL TIME　/　GSHS</div><h1>{props.score??hud.score} <em>PTS</em></h1>
+      <p>캐칭 {game.s.results.filter(r=>r==='catch').length}　선방 {game.s.results.filter(r=>r==='parry').length}　실점 {game.s.results.filter(r=>r==='goal').length}</p>
+      <div className="ll-rate"><b>{Math.round(game.s.results.filter(r=>r==='catch'||r==='parry').length/Math.max(1,game.s.results.length)*100)}%</b> 선방 비율 · 전체 공격 기준</div>
+      <small>공격 번호를 선택하면 다시 볼 수 있어요.</small>
+      <div className="ll-grid">{game.s.results.map((r,i)=><button key={i} disabled={!game.archive[i]} data-out={r} onClick={()=>review(i)}>{i+1} {resultNames[r]}</button>)}</div>
+    </div></div>}
+    {phase==='review'&&frames&&<div className="ll-film">
+      <div className="ll-top"><div className="ll-board">REPLAY　{game.selected+1} / 20</div><button onClick={()=>change(game.origin)}>닫기</button></div>
+      <div className="ll-tools"><input type="range" aria-label="재생 위치" ref={slider} min={0} max={frames.length-1} defaultValue={0}
+        onInput={e=>{game.cursor=e.currentTarget.valueAsNumber;game.playing=false;toggle()}}/>
+        <button onClick={()=>{if(game.cursor===frames.length-1)game.cursor=0;game.playing=!game.playing;toggle()}}>{game.playing?'멈춤':'재생'}</button>
+        {[.25,.5,1].map(n=><button key={n} aria-pressed={game.rate===n} onClick={()=>{game.rate=n;toggle()}}>{n}×</button>)}
+        <button onClick={()=>{game.angle=game.angle==='front'?'sideline':'front';toggle()}}>{game.angle==='front'?'측면 보기':'골문 보기'}</button>
+      </div>
+    </div>}
+  </section>
 }
-

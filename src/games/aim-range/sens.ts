@@ -96,11 +96,12 @@ export function loadSettings(): Settings {
     return { ...DEFAULTS }
   }
 }
-export function saveSettings(s: Settings): void {
+export function saveSettings(s: Settings): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(s))
+    return true
   } catch {
-    // 저장소를 쓸 수 없으면 이번 판에만 쓴다
+    return false
   }
 }
 
