@@ -43,7 +43,7 @@ describe('buildHallOfFame', () => {
 
   it('사이트: 자유 플레이 게임(등록부 순서) 다음 대전, 다음 멀티 타임어택 코스', () => {
     expect(hof.site.map((b) => b.gameId)).toEqual(['who-are-ya', 'toothbrush', 'ball-run', 'sneak-exam', 'neon-rider', 'career-quiz', 'missing-11', 'aim-range', 'tree-chop', 'yacht', 'tiki-taka-toe', 'stickman-battle', 'two-player-football', 'duel-racer', 'duel-racer', 'duel-racer', 'duel-racer', 'duel-racer'])
-    expect(hof.site.map((b) => b.group)).toEqual(['free', 'free', 'free', 'free', 'free', 'free', 'free', 'free', 'duel', 'duel', 'duel', 'duel', 'time', 'time', 'time', 'time', 'time'])
+    expect(hof.site.map((b) => b.group)).toEqual(['free', 'free', 'free', 'free', 'free', 'free', 'free', 'free', 'free', 'duel', 'duel', 'duel', 'duel', 'time', 'time', 'time', 'time', 'time'])
   })
 
   it('점수 게임은 best 행·최고 점수, 맞히기 게임은 wins 행·맞힌 수, 대전은 레이팅', () => {
