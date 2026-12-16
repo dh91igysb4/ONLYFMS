@@ -5,7 +5,9 @@ vi.mock('../../lib/supabase.ts', () => ({
   supabase: { from: (t: string) => ({ upsert: (...a: unknown[]) => upsert(t, ...a) }) },
 }))
 
-import { flush, resetFreeQueue, submit, type FreePlayRow } from './freeQueue.ts'
+vi.mock('../wallet/useWallet.ts', () => ({ refreshWallet: vi.fn() }))
+import { refreshWallet } from '../wallet/useWallet.ts'
+import { flush, flushOnOnline, resetFreeQueue, submit, type FreePlayRow } from './freeQueue.ts'
 
 const row = (id: string): FreePlayRow => ({
   client_id: id, user_id: 'u1', game_id: 'test-guess', options: { range: '100' },
@@ -89,4 +91,39 @@ test('submit_returns_whether_this_row_was_saved', async () => {
   upsert.mockResolvedValueOnce({ error: { message: 'still' } }).mockResolvedValueOnce({ error: null })
   expect(await submit(row('next'))).toBe(true)
   expect(stored().map((r) => r.client_id)).toEqual(['fail'])
+})
+
+test('재접속으로 골키퍼 기록이 저장되면 지갑을 다시 읽는다', async () => {
+  upsert.mockResolvedValueOnce({ error: { message: 'score above max' } })
+  expect(await submit({ ...row('gk'), game_id: 'goalkeeper', score: 400, options: { dist: 'mix' } })).toBe(false)
+  expect(refreshWallet).not.toHaveBeenCalled()
+  const stop = flushOnOnline()
+  try {
+    upsert.mockResolvedValue({ error: null })
+    window.dispatchEvent(new Event('online'))
+    await vi.waitFor(() => expect(refreshWallet).toHaveBeenCalledTimes(1))
+    expect(stored()).toEqual([])
+  } finally {
+    stop()
+  }
+})
+
+test('여러 골키퍼 경기 복구 시 같은 계정의 기록 간격을 지키고 원래 경기 ID를 유지한다', async () => {
+  vi.useFakeTimers()
+  try {
+    const records = ['g1', 'g2'].map((id) => ({ ...row(id), game_id: 'goalkeeper', score: 400 }))
+    localStorage.setItem('onlyfms:freeQueue', JSON.stringify(records))
+    upsert.mockResolvedValue({ error: null })
+    const recovery = flush(true)
+    await vi.advanceTimersByTimeAsync(2999)
+    expect(upsert).toHaveBeenCalledTimes(1)
+    expect(stored()).toEqual([records[1]])
+    await vi.advanceTimersByTimeAsync(1)
+    await recovery
+    await flush(true)
+    expect(upsert.mock.calls.map((c) => c[1])).toEqual(records)
+    expect(stored()).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
 })

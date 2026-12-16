@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import { FREE_MIN_PLAY_SEC } from '../../games/economy.ts'
+import { refreshWallet } from '../wallet/useWallet.ts'
 import { supabase } from '../../lib/supabase.ts'
 // 순환 import: 상대 모듈은 함수 안에서만 호출하고 모듈 최상위에서는 쓰지 않으므로 안전하다
 import { flushLogs } from './freeLogQueue.ts'
@@ -64,12 +66,21 @@ async function sendOne(row: FreePlayRow): Promise<boolean> {
   }
 }
 
-async function doFlush(): Promise<void> {
+async function doFlush(recover: boolean): Promise<void> {
   const snapshot = read()
-  for (const row of snapshot) {
+  // 재접속 시 대기 중인 골키퍼 경기들은 저장 시각이 같아지지 않도록 한 건씩 복구한다.
+  // 다른 게임은 기다리지 않도록 먼저 전송하고, 실제 경기 종료 시에는 기존 경로를 유지한다.
+  const queuedKeeper = (row: FreePlayRow) => recover && row.game_id === 'goalkeeper' && row.score > 0
+  const sent = new Set<string>()
+  for (const row of [...snapshot.filter((r) => !queuedKeeper(r)), ...snapshot.filter(queuedKeeper)]) {
+    if (queuedKeeper(row) && sent.has(row.user_id)) {
+      await new Promise((resolve) => setTimeout(resolve, FREE_MIN_PLAY_SEC * 1000))
+    }
     if (await sendOne(row)) {
+      sent.add(row.user_id)
       // 보내는 동안 새로 쌓인 행을 지우지 않도록 현재 대기열에서 이 행만 뺀다.
       write(read().filter((r) => r.client_id !== row.client_id))
+      if (queuedKeeper(row)) void refreshWallet()
     }
   }
 }
@@ -80,13 +91,13 @@ export function pendingIds(): Set<string> {
 }
 
 function flushAll(): Promise<void> {
-  return flush().then(() => flushLogs())
+  return flush(true).then(() => flushLogs())
 }
 
-export function flush(): Promise<void> {
+export function flush(recover = false): Promise<void> {
   // 이미 보내는 중이면 끝난 뒤 한 번 더 돈다. 그사이 쌓인 행이 다음 접속까지 남지 않게 한다.
-  if (inFlight) return inFlight.then(() => flush())
-  const p = doFlush().finally(() => {
+  if (inFlight) return inFlight.then(() => flush(recover))
+  const p = doFlush(recover).finally(() => {
     if (inFlight === p) inFlight = null
   })
   inFlight = p
