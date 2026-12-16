@@ -2,7 +2,7 @@ import { hipFov, loadSettings } from '../aim-range/sens.ts'
 import {contactShadows} from './pitch.ts'
 import {matchGoal} from './goal.ts'
 import {matchday} from './matchday.ts'
-import {Tracking} from './tracking.ts'
+import {BallFocus,Tracking} from './tracking.ts'
 import * as T from 'three'
 import {buildCampus} from '../campus-3d/render/campusScene.ts'
 import {heightAt} from '../campus-3d/render/data.ts'
@@ -67,8 +67,8 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
   }
   const world=(p:Vec)=>new T.Vector3(field.position.x-p.x,floor+p.y,field.position.z+p.z)
   let tracking:Tracking|undefined
-  function render(s:Match,prev:Match,a:number,lens:Lens,yaw:number,pitch:number,frames?:Match[],index=0,followDt?:number){
-    if(followDt===undefined)tracking=undefined
+  const focus=new BallFocus()
+  function render(s:Match,prev:Match,a:number,lens:Lens,yaw:number,pitch:number,frames?:Match[],index=0,followDt?:number,focusDt?:number){
     if(s.round!==prev.round || prev.retry!==s.retry)a=1
     const g={...s.keeper}
     g.x=prev.keeper.x+(g.x-prev.keeper.x)*a
@@ -152,10 +152,19 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
       aim=v(k.x*.22+p.x*.36,.91,k.z*.23+p.z*.44)
       fov=53
     }
-    if(followDt!==undefined && (lens==='eyes'||lens==='behind')){
-      tracking??=new Tracking()
-      tracking.follow(eye,p,lens==='eyes',s.round,followDt)
-      aim=add(eye,v(Math.sin(tracking.yaw),tracking.pitch,Math.cos(tracking.yaw)))
+    if((lens==='eyes'||lens==='behind')&&!frames){
+      if(followDt!==undefined){
+        focus.reset()
+        tracking??=new Tracking()
+        tracking.follow(eye,p,lens==='eyes',s.round,followDt)
+        aim=add(eye,v(Math.sin(tracking.yaw),tracking.pitch,Math.cos(tracking.yaw)))
+      }else{
+        tracking=undefined
+        aim=focus.aim(eye,aim,p,lens==='eyes',s.round,(s.tick+a)/60,focusDt)
+      }
+    }else{
+      focus.reset()
+      tracking=undefined
     }
     goal.setBehind(lens==='behind')
     camera.fov=fov;camera.updateProjectionMatrix()

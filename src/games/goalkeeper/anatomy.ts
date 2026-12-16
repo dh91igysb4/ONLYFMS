@@ -4,11 +4,13 @@ export interface Guard {
   x:number;z:number;vx:number;vz:number;stride:number
   move:number;side:number;age:number;brace:boolean
   reach?:Readonly<{point:Readonly<Vec>;weight:number}>
+  action?:'short'|'long'|'tackle'
+  travel?:Readonly<{lateral:number;depth:number;height?:number}>
 }
 export interface Limb { joint:Vec; mid:Vec; end:Vec }
 export interface Body { hip:Vec; chest:Vec; head:Vec; arms:Limb[]; legs:Limb[]; across:Vec; forward:Vec }
 export const rest=():Guard=>({x:0,z:.86,vx:0,vz:0,stride:0,move:0,side:0,age:0,brace:false})
-export const duration=(g:Guard)=>g.side?timings[g.move][4]:[0,.59,.66,.79,.57][g.move]
+export const duration=(g:Guard)=>g.action==='tackle'?1.04:g.side?timings[g.move][4]:[0,.59,.66,.79,.57][g.move]
 const timings=[
   [0,0,0,0,0,0,0,0,0],
   // plant, reach, hip contact, slide end, ready, lateral, forward, dip, peak
@@ -30,8 +32,17 @@ export function diveTravel(g:Guard){
   return pre*limit(t/plant)**2+(coast-pre)*u+
     (1-coast)*(1-(1-limit((t-airEnd)/(stop-airEnd)))**2)
 }
-export function distance(g:Guard){return diveTravel(g)*timings[g.move][5]}
-export function forwardStep(g:Guard){return diveTravel(g)*timings[g.move][6]}
+// Integrate a push off the planted foot, constant speed and a braking slide.
+// The same curve anchors the planted leg and moves the collision skeleton.
+function rangeTravel(g:Guard){
+  const tackle=g.action==='tackle',short=g.action==='short'
+  const push=tackle?.06:.08,brake=short?.19:tackle?.24:.30,stop=short?.42:tackle?.59:.54
+  const t=Math.min(g.age,stop)
+  const d=t<push?t*t/(2*push):t-push/2-Math.max(0,t-brake)**2/(2*(stop-brake))
+  return d/((stop+brake-push)/2)
+}
+export function distance(g:Guard){return g.travel?rangeTravel(g)*g.travel.lateral:diveTravel(g)*timings[g.move][5]}
+export function forwardStep(g:Guard){return g.travel?rangeTravel(g)*g.travel.depth:diveTravel(g)*timings[g.move][6]}
 export function flank(g:Guard,carry=0):Body{
   const {move:m,age:t,side:s}=g
   const [plant,reach,land,stop,end,, ,dip,peak]=timings[m]
@@ -59,7 +70,8 @@ export function flank(g:Guard,carry=0):Body{
     const ready=v(.41*k,.12,.396)
     const reachTime=ease(near?.012:plant*.69,reach*(near?.88:1),t)
     const down=near?-1:1
-    const y=middle?1.01+down*.112:high?2.19+down*.13:short?.93+down*.184:.23+down*.112
+    const center=g.travel?.height??(middle?1.01:high?2.19:short?.93:.23)
+    const y=center+down*(high?.13:short?.184:.112)
     const landingY=near?.122:.34
     const lowering=middle?ease(reach+.075,land,t):high?ease(reach+.03,land,t):short?ease(reach+.025,land+.053,t):0
     const targetY=y+(landingY-y)*lowering
@@ -116,6 +128,7 @@ function armChain(shoulder:Vec,hand:Vec,forward:Vec,across:Vec,side:number){
   return chain(shoulder,hand,add(add(v(0,-1,0),forward,-.65),across,side*.52),armBone)
 }
 export function guardPose(g:Guard,carry=0):Body{
+  if(g.action==='tackle')return slide(g,carry)
   const body=basePose(g,carry)
   if(!g.move||!g.reach)return body
   const {point,weight}=g.reach
@@ -136,6 +149,25 @@ export function guardPose(g:Guard,carry=0):Body{
   }
   return body
 }
+// Hands go out first; the chest drops behind them, then the knees tuck under the hips.
+function slide(g:Guard,carry:number):Body{
+  const t=g.age,down=ease(.01,.21,t)*(1-ease(.55,duration(g),t))
+  const extend=ease(0,.14,t)*(1-ease(.49,.93,t))
+  const yaw=g.side*.49*extend, pitch=.18+1.23*down
+  const heading=v(Math.sin(yaw),0,Math.cos(yaw)),across=v(heading.z,0,-heading.x)
+  const up=add(v(0,Math.cos(pitch),0),heading,Math.sin(pitch))
+  const forward=add(v(0,-Math.sin(pitch),0),heading,Math.cos(pitch))
+  const hip=v(g.x,.87-.645*down,g.z)
+  const feet=sides.map(k=>add(add(v(g.x,.11,g.z),across,k*(.31-.15*down)),heading,-.81*down))
+  const hands=sides.map(k=>{
+    const start=add(add(hip,across,.41*k),heading,.396)
+    start.y+=.12
+    const ground=add(add(v(g.x,.135,g.z),across,.118*k),heading,1.14)
+    const cradle=add(add(add(hip,up,.30),forward,.35-.21*down),across,.119*k)
+    return mix(mix(start,ground,extend),cradle,carry)
+  })
+  return athlete(hip,up,across,forward,hands,feet)
+}
 function basePose(g:Guard,carry:number):Body{
   if(g.side && g.move)return flank(g,carry)
   const {move:m,side:s,age:t}=g
@@ -154,7 +186,7 @@ function basePose(g:Guard,carry:number):Body{
   const forward=unit(v(-up.z*across.y,up.z*across.x,Math.sqrt(up.x**2+up.y**2)))
   const air=4*limit((t-.065)/.6)*(1-limit((t-.065)/.6))
   const height=s ? (high? .87-.13*prep+.73*air-.49*landing : .87-.16*prep-.42*push)
-    : high? .87-.13*prep+.435*air : low?.87-.455*prep:.87-.47*prep
+    : high? .87-.13*prep+.435*air : low?.87-.455*prep:g.action&&m===4?.82:.87-.47*prep
   const hip=v(g.x,base+(height-base)*hold,g.z)
   const feet:Vec[]=[], hands:Vec[]=[]
   for(const k of sides){
@@ -172,6 +204,7 @@ function basePose(g:Guard,carry:number):Body{
       toe=mix(add(hip,v(k*.32,.10-hip.y,.04)),toe,push)
     }else{
       glove=add(hip,m===4?v(k*.12,.13,.47):block?v(k*.78,.32,.32):high?v(.134*k,1.134,.35):v(.114*k,-.29,.33))
+      if(g.travel?.height!==undefined)glove.y=g.travel.height
       toe=add(hip,v(k*(block?.82:low?.42:.195),.107-hip.y+(high?air*.344:0),block?(k<0?-.18:.19):0))
     }
     const hand=mix(ready,glove,reach)

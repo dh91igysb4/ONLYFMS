@@ -1,8 +1,10 @@
 import {expect,it} from 'vitest'
-import {Input,defaults,append} from './controls.ts'
+import {Input,defaults as base,append} from './controls.ts'
 import {copy,create,tick,type Match} from './match.ts'
 import {logic} from './logic.ts'
 import {v} from './constants.ts'
+
+const defaults={...base,scheme:'height' as const}
 
 function shot(x:number,y:number,z=8.4,vy=1.8){
   const s=create(55)
@@ -69,7 +71,7 @@ it('무입력, 슛 전, 멀어지는 공은 방향이나 높이를 대신 고르
 })
 
 it('수동 모드는 기존 미들, 컬랩스, Shift 로우, Space 하이 입력을 유지한다',()=>{
-  const pad=new Input(),s=shot(-2.8,1),cfg={...defaults,assisted:false}
+  const pad=new Input(),s=shot(-2.8,1),cfg={...defaults,scheme:'manual' as const}
   pad.action(cfg,0,s)
   expect(pad.next(cfg).move).toBe(4)
   pad.action(cfg,2,s)

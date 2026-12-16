@@ -1,10 +1,12 @@
-import {fly,type Match,type Pad} from './match.ts'
+import {fly,saves,type Match,type Pad} from './match.ts'
 export type Mode='WASD'|'방향키'
-export type Config={assisted?:boolean;keyboard?:boolean;mode:Mode;codes:string[];eyes:boolean;audio:boolean}
-export const defaults:Config={assisted:true,keyboard:false,mode:'WASD',codes:['Digit1','Digit2','Digit3','Digit4'],eyes:true,audio:true}
+export type Scheme='distance'|'height'|'manual'
+export type Config={scheme:Scheme;keyboard?:boolean;mode:Mode;codes:string[];eyes:boolean;audio:boolean}
+export const defaults:Config={scheme:'distance',keyboard:false,mode:'WASD',codes:['Digit1','Digit2','Digit3','Digit4'],eyes:true,audio:true}
 export const labels=['로우','컬랩스','하이','미들']
 export const front=['정면 캐칭','1대1 블로킹','공중볼 캐칭','허리 캐칭']
 export const directions={WASD:['KeyA','KeyD','KeyW','KeyS'],'방향키':['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']}
+export const distanceKeys:Readonly<Partial<Record<string,number>>>={Space:saves.short,KeyQ:saves.long,KeyE:saves.tackle}
 export const reserved=['KeyI','KeyO','KeyV']
 export function keyboardConfig(c:Config):Config{
   const codes=[...c.codes]
@@ -21,6 +23,9 @@ const storage='onlyfms.lastline.1'
 export function preferences():Config{
   try{
     const c=JSON.parse(localStorage.getItem(storage)||'null')
+    if(!c || typeof c!=='object')return defaults
+    if(!['distance','height','manual'].includes(c.scheme))c.scheme=c.assisted===false?'manual':'distance'
+    delete c.assisted
     if(Array.isArray(c?.codes)&&c.codes.length===3){
       const free=['Digit4','Digit5','Digit6','Digit7'].find(k=>!c.codes.includes(k))
       c.codes.push(free)
@@ -56,17 +61,26 @@ function divePose(s:Match,side:number,height:1|3){
 export class Input{
   held=new Set<string>()
   x=0;z=0;brace=true
+  touch=false
   pending:Pad|undefined
   clear(){this.held.clear();this.pending=undefined;this.x=this.z=0}
   read(c:Config):Pad{
     const [l,r,u,d]=directions[c.mode].map(k=>Number(this.held.has(k)))
     const axis=(n:number)=>Math.round(Math.max(-1,Math.min(1,n))*100)/100
-    return {x:axis(r-l+this.x),z:axis(u-d+this.z),move:0,side:0,
-      brace:this.brace}
+    const x=axis(r-l+this.x),z=axis(u-d+this.z)
+    if(c.scheme!=='distance')return {x,z,move:0,side:0,brace:this.brace}
+    const stick=this.touch&&!c.keyboard&&!l&&!r&&!u&&!d
+    const sprint=this.held.has('ShiftLeft')||this.held.has('ShiftRight')||(stick&&Math.hypot(x,z)>.86)
+    const brace=!sprint&&(this.held.has('ControlLeft')||this.held.has('ControlRight')||(stick&&Math.hypot(x,z)<.4))
+    return {x,z,move:0,side:0,brace,sprint}
   }
   action(c:Config,button:number,s:Match,shift=false){
     if(this.pending || (button!==0 && button!==2))return
-    if(c.assisted!==false){
+    if(c.scheme==='distance'){
+      this.press(c,button===0?saves.short:saves.long)
+      return
+    }
+    if(c.scheme==='height'){
       const p=this.read(c)
       const side=Math.abs(p.x)<.25?0:Math.sign(p.x)
       this.pending={...p,side,move:divePose(s,side,button===0?1:3)}
@@ -86,7 +100,7 @@ export class Input{
   }
 }
 export function append(data:number[],p:Pad){
-  const row=[Math.round(p.x*100),Math.round(p.z*100),p.move,p.side,Number(p.brace)]
+  const row=[Math.round(p.x*100),Math.round(p.z*100),p.move,p.side,p.sprint?2:Number(p.brace)]
   const i=data.length-6
   if(i>=0 && row.every((n,j)=>n===data[i+1+j]))data[i]++
   else data.push(1,...row)

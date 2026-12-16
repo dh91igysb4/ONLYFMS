@@ -252,3 +252,11 @@ html:has(.ll[data-expanded=true]),body:has(.ll[data-expanded=true]){overflow:hid
   .ll-simple{--key:44px;gap:4px}
   .ll-stick{width:78px}
 }
+
+.ll .ll-save-mode button{white-space:nowrap;padding-inline:3px}
+.ll-distance{grid-template-columns:calc(.84 * var(--key)) var(--key);column-gap:calc(.22 * var(--key))}
+.ll .ll-distance .ll-tackle{
+  grid-row:1 / span 2;align-self:center;height:calc(.84 * var(--key));font-size:clamp(13px,3.5cqh,17px)
+}
+.ll .ll-distance button:last-child{transform:translateX(-14%)}
+.ll[data-touch=true] .ll-bottom:empty{display:none}

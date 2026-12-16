@@ -8,7 +8,7 @@ vi.mock('./stadium.ts',()=>({stadium:async()=>({render(){},dispose(){}})}))
 it('실제 키 이벤트, 설정 저장, 일시 정지와 재생을 거쳐 20회 경기를 마친다',async()=>{
   let frame:FrameRequestCallback=()=>{}
   const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
-  save({...defaults,assisted:false,audio:false})
+  save({...defaults,scheme:'manual',audio:false})
   const send=vi.fn()
   const ui=render(<Game publicState={create(137)} score={null} finished={false} onAction={send} remainingMs={null} error={null} busy={false}/>)
   try{
@@ -46,7 +46,7 @@ it.each([
 ] as const)('F 토글과 %s + 버튼 %i 입력',async(mod,button,label)=>{
   let frame:FrameRequestCallback=()=>{}
   const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
-  save({...defaults,assisted:false,audio:false})
+  save({...defaults,scheme:'manual',audio:false})
   const ui=render(<Game publicState={create(137)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
   try{
     fireEvent.click(await screen.findByRole('button',{name:/킥오프/}))
@@ -75,7 +75,7 @@ it.each([
 ] as const)('키보드 전용 %s + %s',async(mod,code,label)=>{
   let frame:FrameRequestCallback=()=>{}
   const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
-  save({...defaults,assisted:false,audio:false})
+  save({...defaults,scheme:'manual',audio:false})
   const ui=render(<Game publicState={create(137)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
   try{
     await screen.findByRole('button',{name:/킥오프/})
@@ -138,7 +138,7 @@ it.each([
   if(touch)Object.defineProperty(navigator,'maxTouchPoints',{value:5,configurable:true})
   let frame:FrameRequestCallback=()=>{}
   const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
-  save({...defaults,audio:false,keyboard:device==='keys'})
+  save({...defaults,scheme:'height',audio:false,keyboard:device==='keys'})
   const ui=render(<Game publicState={create(73)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
   try{
     const start=await screen.findByRole('button',{name:/킥오프/})
@@ -159,9 +159,48 @@ it.each([
     expect(screen.getByText((touch?'정면 ':'← ')+label)).toBeTruthy()
     fireEvent.click(screen.getByRole('button',{name:/정지/}))
     fireEvent.click(screen.getByRole('button',{name:'세부 · 4동작'}))
-    expect(preferences().assisted).toBe(false)
+    expect(preferences().scheme).toBe('manual')
     fireEvent.click(screen.getByRole('button',{name:/이어 하기/}))
     if(touch)expect(screen.getByRole('button',{name:'하이'})).toBeTruthy()
+  }finally{
+    ui.unmount()
+    if(touch)Reflect.deleteProperty(navigator,'maxTouchPoints')
+    raf.mockRestore()
+    save(defaults)
+  }
+})
+
+it.each([
+  ['key','Space','짧게'],['key','KeyQ','길게'],['key','KeyE','태클'],
+  ['keys','KeyI','짧게'],['keys','KeyO','길게'],
+  ['mouse','0','짧게'],['mouse','2','길게'],
+  ['touch','짧게','짧게'],['touch','길게','길게'],['touch','태클','태클']
+])('거리 선택 기본 입력 %s %s → %s',async(device,code,label)=>{
+  const touch=device==='touch'
+  if(touch)Object.defineProperty(navigator,'maxTouchPoints',{value:5,configurable:true})
+  let frame:FrameRequestCallback=()=>{}
+  const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
+  save({...defaults,keyboard:device==='keys',audio:false})
+  const ui=render(<Game publicState={create(50)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
+  try{
+    const start=await screen.findByRole('button',{name:/킥오프/})
+    expect(screen.getByRole('button',{name:'거리 선택'}).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(start)
+    act(()=>frame(100))
+    if(touch){
+      fireEvent.pointerDown(screen.getByRole('button',{name:code}))
+    }else{
+      fireEvent.keyDown(window,{code:'ControlLeft',ctrlKey:true})
+      fireEvent.keyDown(window,{code:'KeyA',ctrlKey:true})
+      act(()=>frame(120))
+      expect(screen.getByText('수비 자세')).toBeTruthy()
+      if(device==='mouse')fireEvent.mouseDown(ui.container.querySelector('.ll-world')!,{button:Number(code)})
+      else expect(fireEvent.keyDown(window,{code,ctrlKey:true})).toBe(false)
+      fireEvent.keyUp(window,{code:'KeyA'})
+      fireEvent.keyUp(window,{code:'ControlLeft'})
+    }
+    act(()=>frame(150))
+    expect(screen.getByText((touch?'정면 ':'← ')+label)).toBeTruthy()
   }finally{
     ui.unmount()
     if(touch)Reflect.deleteProperty(navigator,'maxTouchPoints')

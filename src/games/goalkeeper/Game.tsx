@@ -1,9 +1,9 @@
 import { hipDegPerCount, loadSettings } from '../aim-range/sens.ts'
 import {useEffect,useRef,useState,type PointerEvent} from 'react'
 import type {GameProps} from '../ui.ts'
-import {keyboardConfig,reserved,defaults,directions,front,key,labels,preferences,save,valid,type Config} from './controls.ts'
+import {keyboardConfig,reserved,defaults,directions,distanceKeys,front,key,labels,preferences,save,valid,type Config} from './controls.ts'
 import {limit} from './constants.ts'
-import type {Match} from './match.ts'
+import {saves,type Match} from './match.ts'
 import {Session,resultNames,status,type Phase} from './session.ts'
 import './goalkeeper.css'
 
@@ -19,12 +19,12 @@ export function Game(props:GameProps){
   const [settings,showSettings]=useState(false)
   const [binding,bind]=useState(-1)
   const [warning,warn]=useState('')
-  const [hud,setHud]=useState(()=>status(game.s,game.config.assisted!==false))
+  const [hud,setHud]=useState(()=>status(game.s,game.config.scheme==='height'))
   const [,redraw]=useState(0)
   const [touch,setTouch]=useState(()=>navigator.maxTouchPoints>0)
   useEffect(()=>{
-    game.followTouch=touch&&!cfg.keyboard&&cfg.assisted!==false
-  },[game,touch,cfg.keyboard,cfg.assisted])
+    game.pad.touch=touch&&!cfg.keyboard
+  },[game,touch,cfg.keyboard])
   const kickoff=useRef<HTMLButtonElement>(null)
   const slider=useRef<HTMLInputElement>(null)
   const look=useRef<{id:number;x:number;y:number}|null>(null)
@@ -114,7 +114,7 @@ export function Game(props:GameProps){
         if(slider.current)slider.current.value=String(Math.round(game.cursor))
         if(game.playing!==active){active=game.playing;redraw(n=>n+1)}
       }else if(game.phase==='live'||game.phase==='report'){
-        const next=status(game.s,game.config.assisted!==false), json=JSON.stringify(next)
+        const next=status(game.s,game.config.scheme==='height'), json=JSON.stringify(next)
         if(json!==previous){previous=json;setHud(next)}
         if(game.phase==='report'&&document.pointerLockElement===container.firstElementChild)document.exitPointerLock()
         if(game.phase==='report')setPhase('report')
@@ -129,10 +129,24 @@ export function Game(props:GameProps){
     const radians = hipDegPerCount(loadSettings())*Math.PI/180
     function down(e:KeyboardEvent){
       if(game.phase==='review'&&e.code==='Escape'){change(game.origin);return}
-      if(game.phase!=='live'||e.altKey||e.ctrlKey||e.metaKey)return
+      if(game.phase!=='live'||e.altKey||e.metaKey)return
       const c=game.config
+      const distance=c.scheme==='distance'
+      if(e.ctrlKey&&!distance)return
       if(e.code==='Escape'){change('pause');return}
-      if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)toggleReady();return}
+      if(distance){
+        const move=distanceKeys[e.code]
+        if(move){
+          e.preventDefault()
+          if(!e.repeat)game.pad.press(c,move)
+          return
+        }
+        if(e.code.startsWith('Control')||e.code.startsWith('Shift')||(!c.keyboard&&e.code==='KeyR')){
+          e.preventDefault()
+          game.pad.held.add(e.code)
+          return
+        }
+      }else if(e.code==='KeyF'){e.preventDefault();if(!e.repeat)toggleReady();return}
       if(c.keyboard&&reserved.includes(e.code)){
         e.preventDefault()
         if(e.repeat)return
@@ -140,11 +154,11 @@ export function Game(props:GameProps){
         else game.pad.action(c,e.code==='KeyI'?0:2,game.s,e.shiftKey)
         return
       }
-      const code=c.assisted===false?c.codes.indexOf(e.code):-1
+      const code=c.scheme==='manual'?c.codes.indexOf(e.code):-1
       if(code>=0){
         e.preventDefault()
         if(!e.repeat)game.pad.press(c,code+1)
-      }else if(directions[c.mode].includes(e.code)||(c.assisted===false&&(e.code==='Space'||e.code.startsWith('Shift')))){
+      }else if(directions[c.mode].includes(e.code)||(c.scheme==='manual'&&(e.code==='Space'||e.code.startsWith('Shift')))){
         e.preventDefault();game.pad.held.add(e.code)
       }
     }
@@ -152,7 +166,7 @@ export function Game(props:GameProps){
     const pause=()=>{if(game.phase==='live')change('pause')}
     const locked=()=>{if(!document.pointerLockElement)pause()}
     const rotate=(e:MouseEvent)=>{
-      if(document.pointerLockElement===container.firstElementChild&&game.phase==='live'){
+      if(document.pointerLockElement===container.firstElementChild&&game.phase==='live'&&!game.focusBall){
         game.camera.yaw=limit(game.camera.yaw+e.movementX*radians,-1,1)
         game.camera.pitch=limit(game.camera.pitch-e.movementY*radians,-.6,.6)
       }
@@ -178,17 +192,32 @@ export function Game(props:GameProps){
   function moveStick(e:PointerEvent<HTMLDivElement>){
     if(stick.current!==e.pointerId)return
     const r=e.currentTarget.getBoundingClientRect()
-    game.pad.x=limit(((e.clientX-r.left)/r.width-.5)*2.75,-1,1)
-    game.pad.z=limit((.5-(e.clientY-r.top)/r.height)*2.75,-1,1)
+    const x=((e.clientX-r.left)/r.width-.5)*2.75,z=(.5-(e.clientY-r.top)/r.height)*2.75
+    const radius=Math.hypot(x,z)
+    const gain=radius<.12?0:Math.min(1,(radius-.12)/.88)/radius
+    game.pad.x=x*gain;game.pad.z=z*gain
     e.currentTarget.style.setProperty('--x',game.pad.x*32+'%')
     e.currentTarget.style.setProperty('--z',-game.pad.z*32+'%')
   }
-  const assisted=cfg.assisted!==false
+  const distance=cfg.scheme==='distance', manual=cfg.scheme==='manual'
+  const schemes=<div className="ll-row ll-mode ll-save-mode">
+    <button aria-pressed={distance} onClick={()=>update({...cfg,scheme:'distance'})}>거리 선택</button>
+    <button aria-pressed={cfg.scheme==='height'} onClick={()=>update({...cfg,scheme:'height'})}>높이 선택</button>
+    <button aria-pressed={manual} onClick={()=>update({...cfg,scheme:'manual'})}>세부 · 4동작</button>
+  </div>
   const mobile=touch&&!cfg.keyboard
   const [low,high]=mobile?['아래 버튼','위 버튼']:cfg.keyboard?['I','O']:['좌클릭','우클릭']
   const [left,right]=cfg.mode==='WASD'?['A','D']:['←','→']
   const modeNames=cfg.keyboard?['Shift + I','O','Space + I','I']:['Shift + 좌클릭','우클릭','Space + 좌클릭','좌클릭']
-  const guide=<>
+  const guide=distance?<>
+    <div className="ll-guide">
+      <div><small>짧은 다이빙 · 캐칭</small><strong>{mobile?'짧게':cfg.keyboard?'Space / I':'Space / 좌클릭'}</strong></div>
+      <div><small>긴 다이빙 · 쳐내기</small><strong>{mobile?'길게':cfg.keyboard?'Q / O':'Q / 우클릭'}</strong></div>
+    </div>
+    <p>{mobile?'스틱으로':cfg.mode+'로'} 방향을 정하세요. 공 높이에 맞춰 손을 뻗어요.</p>
+    <p>{mobile?'스틱을 놓으면 수비 자세, 끝까지 밀면 질주해요. 가까운 공은 태클로 잡으세요.':
+      'Ctrl 수비 자세 · Shift 질주 · E 슬라이딩 태클'+(cfg.keyboard?' · V 시점 전환':' · R 공 보기')}</p>
+  </>:<>
     <div className="ll-guide">
       <div><small>낮은 다이빙</small><strong>{low}</strong></div>
       <div><small>높은 다이빙</small><strong>{high}</strong></div>
@@ -210,13 +239,14 @@ export function Game(props:GameProps){
       if(!live||cfg.keyboard)return
       if(e.pointerType==='mouse'&&e.button!==1)return
       e.preventDefault()
-      if(e.pointerType==='touch'){setTouch(true);if(assisted)return}
+      if(e.pointerType==='touch'){setTouch(true);if(!manual)return}
       look.current={id:e.pointerId,x:e.clientX,y:e.clientY}
       e.currentTarget.setPointerCapture(e.pointerId)
     }}
       onPointerMove={e=>{
         const old=look.current
         if(!old||old.id!==e.pointerId||document.pointerLockElement)return
+        if(game.focusBall){old.x=e.clientX;old.y=e.clientY;return}
         game.camera.yaw=limit(game.camera.yaw+(e.clientX-old.x)*.004,-1,1)
         game.camera.pitch=limit(game.camera.pitch-(e.clientY-old.y)*.004,-.6,.6)
         old.x=e.clientX;old.y=e.clientY
@@ -252,15 +282,15 @@ export function Game(props:GameProps){
       <div className="fm-card fm-info"><h3>훈련 정보 <small>개인 훈련</small></h3>
        <dl><dt>슈팅 거리</dt><dd>{rangeName}</dd><dt>진행 상황</dt><dd>{results.length} / 20회</dd><dt>획득 점수</dt><dd>{hud.score.toLocaleString()} / 1,000</dd></dl>
        <div className="fm-progress"><i style={{width:results.length*5+'%'}}/></div>
-       <div className="fm-flex"><button onClick={()=>update({...cfg,eyes:!cfg.eyes})}>시점　{cfg.eyes?'1인칭':'3인칭'}</button><button onClick={toggleReady}>준비　{ready?'ON':'OFF'}</button></div>
+       <div className="fm-flex"><button onClick={()=>update({...cfg,eyes:!cfg.eyes})}>시점　{cfg.eyes?'1인칭':'3인칭'}</button>{!distance&&<button onClick={toggleReady}>준비　{ready?'ON':'OFF'}</button>}</div>
        {phase==='pause'&&<div className="fm-flex">
         {game.archive[results.length-1]&&<button onClick={()=>review(results.length-1)}>직전 장면</button>}
         <button onClick={()=>{change('report');send.current({type:'give_up'})}}>경기 종료</button>
        </div>}
       </div>
       <div className="fm-card fm-actions">
-        <h3>선방 조작 <small>{assisted?'기본 · 2버튼':'세부 · 4동작'}</small></h3>
-        {assisted?guide:
+        <h3>선방 조작 <small>{distance?'거리 선택 · 높이 자동':manual?'세부 · 4동작':'높이 선택'}</small></h3>
+        {!manual?guide:
         <table><thead><tr><th>유형</th><th>조작</th><th>정면 동작</th><th>보조 키</th></tr></thead>
         <tbody>{labels.map((l,i)=><tr key={l}><td><i/>{l}</td><td>{mobile?l:modeNames[i]}</td><td>{front[i]}</td><td>{key(cfg.codes[i])}</td></tr>)}</tbody></table>}
       </div>
@@ -269,10 +299,7 @@ export function Game(props:GameProps){
         <button aria-pressed={!cfg.keyboard} onClick={()=>update({...cfg,keyboard:false})}>{touch?'터치 조작':'마우스 + 키보드'}</button>
         <button aria-pressed={!!cfg.keyboard} onClick={()=>{update(keyboardConfig(cfg));kickoff.current?.focus()}}>키보드 전용 (K)</button>
       </div>
-      <div className="ll-row ll-mode ll-save-mode">
-        <button aria-pressed={assisted} onClick={()=>update({...cfg,assisted:true})}>기본 · 2버튼</button>
-        <button aria-pressed={!assisted} onClick={()=>update({...cfg,assisted:false})}>세부 · 4동작</button>
-      </div>
+      {schemes}
       <div className="fm-awards"><span>캐칭 <b>+50</b></span><span>선방 <b>+40</b></span><span>실점 <b>0</b></span></div></div>
       {settings&&<div className="fm-options fm-card"><h3>조작 및 경기 설정</h3>
       <div className="ll-row">
@@ -280,11 +307,8 @@ export function Game(props:GameProps){
         <button onClick={()=>update({...cfg,eyes:!cfg.eyes})}>{cfg.eyes?'1인칭':'3인칭'}</button>
         <button onClick={()=>update({...cfg,audio:!cfg.audio})}>소리 {cfg.audio?'켬':'끔'}</button>
       </div>
-      <div className="ll-row ll-mode">
-        <button aria-pressed={assisted} onClick={()=>update({...cfg,assisted:true})}>기본 · 2버튼</button>
-        <button aria-pressed={!assisted} onClick={()=>update({...cfg,assisted:false})}>세부 · 4동작</button>
-      </div>
-      {assisted?guide:<>
+      {schemes}
+      {!manual?guide:<>
       <p>높이와 거리에 맞게 동작을 직접 고르세요.</p>
       <div className="ll-list">
         <div><small>보조 키</small><small>좌우 입력</small><small>정면</small></div>
@@ -294,8 +318,8 @@ export function Game(props:GameProps){
         </div>)}
       </div>
       </>}
-      <div className="ll-row"><small>{cfg.keyboard?'공 자동 추적 · V 시점 전환 · F 준비 자세':touch?assisted?'스틱 이동 · 공 자동 추적':'스틱 이동 · 화면 드래그로 시선 조절':'F 준비 자세 전환 · 휠 드래그로 시선 조절'}</small><button onClick={()=>update(defaults)}>초기화</button></div>
-      <div className="ll-row"><button onClick={toggleReady} aria-pressed={ready}>준비 자세 {ready?'ON':'OFF'}</button></div>
+      <div className="ll-row"><small>{cfg.keyboard?'공 자동 추적 · V 시점 전환':touch?manual?'스틱 이동 · 화면 드래그로 시선 조절':'스틱 이동 · 공 자동 추적':'마우스 시점 조절'}{!distance&&!mobile&&' · F 준비 자세 전환'}</small><button onClick={()=>update(defaults)}>초기화</button></div>
+      {!distance&&<div className="ll-row"><button onClick={toggleReady} aria-pressed={ready}>준비 자세 {ready?'ON':'OFF'}</button></div>}
       </div>}
       {stats&&<div className="fm-card fm-options"><h3>슈팅 결과 <small>{results.length} / 20</small></h3>
       {(['catch','parry','miss','goal'] as const).map(r=>{
@@ -316,15 +340,21 @@ export function Game(props:GameProps){
         <button onClick={()=>change('pause')}>Ⅱ 정지</button></div>
       {hud.result&&<strong className="ll-call" data-result={hud.result}>{hud.result}{hud.result==='캐칭'?'　+50':hud.result==='선방'||hud.result==='골문 밖'?'　+40':''}</strong>}
       <div className="ll-bottom">
-        {!mobile&&<span><kbd>F</kbd> 준비 {ready?'ON':'OFF'}</span>}
-        {hud.gesture?<span>{hud.gesture}</span>:!mobile&&<span>{assisted?
+        {!mobile&&!distance&&<span><kbd>F</kbd> 준비 {ready?'ON':'OFF'}</span>}
+        {distance&&!hud.gesture&&(hud.brace||hud.sprint)&&<span>{hud.brace?'수비 자세':'질주'}</span>}
+        {hud.gesture?<span>{hud.gesture}</span>:!mobile&&<span>{distance?
+          'Space 짧게 · Q 길게 · E 태클 · Ctrl 수비 · Shift 질주':!manual?
           left+' / '+right+' 방향 · '+low+' 낮게 · '+high+' 높게':
           cfg.keyboard?'I 미들 · Shift + I 로우 · Space + I 하이 · O 컬랩스':'좌클릭 미들 · Shift + 좌클릭 로우 · Space + 좌클릭 하이 · 우클릭 컬랩스'}</span>}
       </div>
       {touch&&!cfg.keyboard&&<>
         <div className="ll-stick" onPointerDown={e=>{if(stick.current!==-1)return;stick.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e)}}
          onPointerMove={moveStick} onLostPointerCapture={e=>{if(stick.current!==e.pointerId)return;stick.current=-1;game.pad.x=game.pad.z=0;e.currentTarget.removeAttribute('style')}}><i/></div>
-        {assisted?<div className="ll-pads ll-simple">
+        {distance?<div className="ll-pads ll-simple ll-distance">
+          <button className="ll-tackle" onPointerDown={e=>{e.preventDefault();game.pad.press(cfg,saves.tackle)}}>태클</button>
+          <button onPointerDown={e=>{e.preventDefault();game.pad.press(cfg,saves.long)}}>길게</button>
+          <button onPointerDown={e=>{e.preventDefault();game.pad.press(cfg,saves.short)}}>짧게</button>
+        </div>:!manual?<div className="ll-pads ll-simple">
           <button onPointerDown={e=>{e.preventDefault();game.pad.action(cfg,2,game.s)}}>높게</button>
           <button onPointerDown={e=>{e.preventDefault();game.pad.action(cfg,0,game.s)}}>낮게</button>
         </div>:<div className="ll-pads">{labels.map((l,i)=><button key={l} data-save={i+1} onPointerDown={()=>game.pad.press(cfg,i+1)}>{l}</button>)}

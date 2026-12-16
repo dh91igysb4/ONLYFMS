@@ -5,7 +5,8 @@ export type Range='mix'|'near'|'mid'|'far'
 export type Outcome='goal'|'catch'|'parry'|'miss'
 export type Ball={p:Vec; u:Vec; spin:number; lift:number}
 export type Play=Kick & {kind:'drive'|'bend'|'lob'|'skip'; target:Vec; seconds:number}
-export type Pad={x:number;z:number;move:number;side:number;brace:boolean}
+export const saves={short:5,long:6,tackle:7} as const
+export type Pad={x:number;z:number;move:number;side:number;brace:boolean;sprint?:boolean}
 export const idle:Pad={x:0,z:0,move:0,side:0,brace:false}
 export interface Match {
   seed:number;range:Range;tick:number;round:number;time:number;done:boolean
@@ -91,21 +92,61 @@ export function launch(k:Play){
   return b
 }
 
-function move(g:Guard,p:Pad){
-  if(!g.move && p.move){
-    g.move=p.move;g.side=p.side;g.age=0
-    g.vx=g.vz=0
+function startSave(s:Match,p:Pad){
+  const g=s.keeper
+  g.side=p.side;g.age=0;g.vx=g.vz=0
+  if(p.move<saves.short){g.move=p.move;return}
+  if(p.move===saves.tackle){
+    g.action='tackle';g.move=1
+    const yaw=g.side*.49
+    g.travel={lateral:2.65*Math.abs(Math.sin(yaw)),depth:2.65*Math.cos(yaw)}
+    return
   }
-  g.brace=p.brace&&!g.move
+  // Commit to the player's chosen direction. Subsequent stick movement cannot steer a dive.
+  const short=p.move===saves.short,range=short?1.02:2.86
+  const sideways=p.side?(Math.abs(p.x)||1):0
+  const dz=p.z/(Math.sqrt(sideways*sideways+p.z*p.z)||1)
+  g.action=short?'short':'long'
+  g.travel={
+    lateral:p.side?range*Math.sqrt(Math.max(0,1-dz*dz)):0,
+    depth:dz?dz*range:p.side?.25:short?.18:.64
+  }
+  g.move=4
+  const b=s.ball
+  if(s.time<=0||b.u.z>=0||b.p.z<=g.z)return
+  // Predict from the ball's observed motion, including curl, bounce, and the moving save plane.
+  const probe={...b,p:{...b.p},u:{...b.u}},future={...g}
+  for(let i=0;i<=240;i++){
+    future.age=i*dt
+    const plane=limit(g.z+forwardStep(future),.14,7.5)+.43
+    if(probe.p.z<=plane){
+      const dx=(probe.p.x-g.x)*g.side
+      if(probe.p.y<.55)g.move=1
+      else if(probe.p.y>=1.54)g.move=3
+      else if(short&&dx>0&&dx<1.68&&i*dt<.23)g.move=2
+      const spread=g.move===2?.87:1.10
+      const lateral=short&&dx>0?limit(dx-spread,.15,g.travel.lateral):g.travel.lateral
+      g.travel={...g.travel,lateral,height:limit(probe.p.y,.20,2.27)}
+      return
+    }
+    fly(probe)
+  }
+}
+function move(s:Match,p:Pad){
+  const g=s.keeper
+  if(!g.move && p.move){
+    startSave(s,p)
+  }
+  g.brace=p.brace&&!g.move&&!p.sprint
   if(g.move){
     const old=distance(g), oldZ=forwardStep(g)
     g.age+=1/60
     g.x+=g.side*(distance(g)-old)
     g.z+=forwardStep(g)-oldZ
     if(!g.side && g.move===2 && g.age<.18)g.z+=.033
-    if(g.age>=duration(g)){g.move=g.side=g.age=0}
+    if(g.age>=duration(g)){g.move=g.side=g.age=0;delete g.action;delete g.travel}
   }else{
-    const scale=(g.brace?2.4:5.5)/Math.max(1,Math.sqrt(p.x*p.x+p.z*p.z))
+    const scale=(p.sprint?7.8:g.brace?2.4:5.5)/Math.max(1,Math.sqrt(p.x*p.x+p.z*p.z))
     g.vx+=limit(p.x*scale-g.vx,-.81,.81)
     g.vz+=limit(p.z*scale-g.vz,-.81,.81)
     g.x+=g.vx/60;g.z+=g.vz/60
@@ -154,8 +195,12 @@ function touch(s:Match,body:Body){
   const speed=len(b.u)
   const both=body.arms.every(a=>len(sub(a.end,b.p))<.38)
   const block=g.move===2&&!g.side
-  if(!block && g.z<=5.6875 && (hit.hand || (g.brace&&hit.point!==body.head&&b.p.y>.75&&b.p.y<1.32)) &&
-      speed<(both?29:g.brace?22:17.5)){
+  const secure=g.action==='short'?hit.hand
+    :g.action==='tackle'?hit.hand&&b.p.y<.55
+    :g.action==='long'?false
+    :!block && (hit.hand || (g.brace&&hit.point!==body.head&&b.p.y>.75&&b.p.y<1.32)) &&
+      speed<(both?29:g.brace?22:17.5)
+  if(secure && g.z<=5.6875){
     b.u=v()
     finish(s,'catch')
     return
@@ -202,7 +247,7 @@ export function carry(s:Match){
 // Predict only from the in-flight ball. Use the same drag, spin and bounce as live play.
 function trackGloves(s:Match){
   const g=s.keeper,b=s.ball,old=g.reach
-  if(!g.move){delete g.reach;return}
+  if(!g.move||g.action==='tackle'){delete g.reach;return}
   const plane=g.z+.43
   const arrival=b.u.z<-.5?(b.p.z-plane)/-b.u.z:Infinity
   if(s.time>0&&s.finish<0&&s.contact<0&&arrival>=-.025&&arrival<.22){
@@ -223,7 +268,7 @@ function trackGloves(s:Match){
 export function tick(s:Match,input:Pad=idle){
   if(s.done)return
   s.tick++;s.time++
-  move(s.keeper,s.finish>=0?idle:input)
+  move(s,s.finish>=0?idle:input)
   trackGloves(s)
   const body=guardPose(s.keeper,carry(s))
   if(s.finish>=0){

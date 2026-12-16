@@ -72,3 +72,31 @@ it('3인칭에서는 골대 뒤 펜스만 숨기고 카메라를 바꾸면 온�
     }
   }
 })
+
+it('R 시선을 해제하면 원래 방향으로 복귀하고 리플레이와 메뉴 전환 시에는 즉시 초기화한다',async()=>{
+  vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}})
+  const app=await stadium(document.createElement('div'),()=>{})
+  try{
+    const s=create(14)
+    s.ball.p={x:6,y:.6,z:11}
+    const render=(lens:Lens='eyes',auto?:number,focus?:number)=>{
+      app.render(s,s,1,lens,-.75,.15,lens==='front'?[s]:undefined,0,auto,focus)
+      return cameraLog[cameraLog.length-1].quaternion
+    }
+    const manual=render()
+    const held=render('eyes',undefined,.1)
+    expect(manual.angleTo(held)).toBeGreaterThan(.1)
+    s.tick+=6
+    expect(manual.angleTo(render())).toBeCloseTo(manual.angleTo(held)/2,2)
+    s.tick+=6
+    expect(manual.angleTo(render())).toBeLessThan(1e-6)
+    for(const lens of ['title','front'] as const){
+      render('eyes',undefined,.1)
+      render(lens)
+      expect(manual.angleTo(render())).toBeLessThan(1e-6)
+    }
+    render('eyes',undefined,.1)
+    render('eyes',1/60)
+    expect(manual.angleTo(render())).toBeLessThan(1e-6)
+  }finally{app.dispose();vi.unstubAllGlobals()}
+})
