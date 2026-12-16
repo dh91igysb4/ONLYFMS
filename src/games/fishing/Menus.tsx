@@ -160,6 +160,19 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
   }, [view.bag])
   const togglePick = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i].sort((a, b) => a - b)))
   const pickable = view.bag.flatMap((f, i) => (!f.locked && (mode === 'grind' || mode === 'extract' ? isOrdinaryFish(f.species) : knownSpecies(f.species)) ? [i] : []))
+  /** 어분 개수로 고르기 입력칸(1마리 = 어분 1개) */
+  const [grindCount, setGrindCount] = useState('')
+  /** 고를 수 있는 물고기 가운데 판매가가 낮은 순(같으면 앞 칸)으로 n마리(모자라면 있는 만큼), 칸 오름차순 */
+  const pickCheapest = (n: number) =>
+    setPicked(
+      pickable
+        .map((i) => ({ i, p: fishPrice(view.bag[i], buffsOf(view)) ?? 0 }))
+        .sort((x, y) => x.p - y.p || x.i - y.i)
+        .slice(0, Math.max(0, n))
+        .map((x) => x.i)
+        .sort((x, y) => x - y),
+    )
+  const grindN = Math.floor(Number(grindCount))
   const cells = Array.from({ length: bagSize(view.bagTier) }, (_, i) => view.bag[i] ?? null)
   const slots = tackleSlots(view.rodTier)
   const fishing = view.pending !== null
@@ -262,6 +275,39 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
           )}
         </div>
       )}
+      {mode === 'grind' && pickable.length > 0 && (
+        <div className="fish-bag-modes" role="group" aria-label="어분 개수로 고르기">
+          <button type="button" className="btn btn-ghost btn-sm" aria-label="10마리 고르기" onClick={() => pickCheapest(10)}>
+            10마리
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" aria-label="100마리 고르기" onClick={() => pickCheapest(100)}>
+            100마리
+          </button>
+          <input
+            type="number"
+            className="input"
+            inputMode="numeric"
+            min={1}
+            max={pickable.length}
+            step={1}
+            placeholder={`1~${pickable.length}`}
+            aria-label="어분으로 만들 마릿수"
+            value={grindCount}
+            onChange={(e) => setGrindCount(e.target.value)}
+            style={{ width: '5.5em' }}
+          />
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            aria-label="입력한 수만큼 고르기"
+            disabled={!(grindN >= 1)}
+            onClick={() => pickCheapest(Math.min(grindN, pickable.length))}
+          >
+            고르기
+          </button>
+        </div>
+      )}
+      {mode === 'grind' && pickable.length > 0 && <p className="muted">개수로 고르면 판매가가 낮은 물고기부터 고릅니다</p>}
       {mode === 'discard' && picked.length > 0 && picked.every((i) => view.bag[i] && knownSpecies(view.bag[i].species)) && (() => {
         const fs = picked.map((i) => view.bag[i])
         const sum = (at: DiscardAt) => fs.reduce((a, f) => a + discardFee(f, buffsOf(view), at), 0)
