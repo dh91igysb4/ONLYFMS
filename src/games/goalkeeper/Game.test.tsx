@@ -97,3 +97,34 @@ it.each([
     expect(screen.getByText('→ '+label)).toBeTruthy()
   }finally{ui.unmount();raf.mockRestore();save(defaults)}
 })
+
+it('전체화면 요청이 거절되어도 경기와 정지 화면을 확대한 채 유지하고 복귀한다',async()=>{
+  const ui=render(<Game publicState={create(137)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
+  const root=ui.container.querySelector('section')!
+  root.requestFullscreen=vi.fn().mockRejectedValue(new Error('unsupported'))
+  try{
+    fireEvent.click(await screen.findByRole('button',{name:'전체화면'}))
+    expect(root.dataset.expanded).toBe('true')
+    const start=await screen.findByRole('button',{name:/킥오프/})
+    await waitFor(()=>expect(start.hasAttribute('disabled')).toBe(false))
+    fireEvent.click(start)
+    expect(root.dataset.expanded).toBe('true')
+    fireEvent.click(screen.getByRole('button',{name:/정지/}))
+    fireEvent.click(screen.getByRole('button',{name:'전체화면 종료'}))
+    expect(root.dataset.expanded).toBe('false')
+    fireEvent.click(screen.getByRole('button',{name:'전체화면'}))
+    fireEvent.keyDown(window,{code:'Escape'})
+    expect(root.dataset.expanded).toBe('false')
+  }finally{ui.unmount()}
+})
+
+it('브라우저에서 전체화면을 종료하면 사이트 레이아웃으로 복귀한다',async()=>{
+  const ui=render(<Game publicState={create(137)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
+  const root=ui.container.querySelector('section')!
+  try{
+    fireEvent.click(await screen.findByRole('button',{name:'전체화면'}))
+    expect(root.dataset.expanded).toBe('true')
+    fireEvent(document,new Event('fullscreenchange'))
+    expect(root.dataset.expanded).toBe('false')
+  }finally{ui.unmount()}
+})

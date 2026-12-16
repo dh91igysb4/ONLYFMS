@@ -60,9 +60,33 @@ export function Game(props:GameProps){
     window.addEventListener('keydown',selectKeyboard)
     return ()=>window.removeEventListener('keydown',selectKeyboard)
   },[phase,binding,cfg,settings,stats])
-  function fullscreen(){
-    if(document.fullscreenElement)void document.exitFullscreen()
-    else void stage.current?.requestFullscreen?.().catch(()=>{})
+  const [expanded,setExpanded]=useState(false)
+  useEffect(()=>{
+    const root=stage.current
+    const sync=()=>setExpanded(document.fullscreenElement===root)
+    document.addEventListener('fullscreenchange',sync)
+    return ()=>document.removeEventListener('fullscreenchange',sync)
+  },[])
+  useEffect(()=>{
+    if(!expanded)return
+    function escape(e:KeyboardEvent){
+      if(e.code==='Escape'&&!document.fullscreenElement&&binding<0&&!settings&&!stats&&phase!=='review'&&phase!=='live')setExpanded(false)
+    }
+    window.addEventListener('keydown',escape)
+    return ()=>window.removeEventListener('keydown',escape)
+  },[expanded,phase,binding,settings,stats])
+  async function fullscreen(){
+    const root=stage.current
+    if(!root)return
+    if(document.fullscreenElement===root){
+      try{await document.exitFullscreen()}catch{setExpanded(document.fullscreenElement===root)}
+      return
+    }
+    setExpanded(!expanded)
+    // Keep the viewport layout on phones and embedded browsers without native fullscreen.
+    if(!expanded){
+      try{await root.requestFullscreen?.()}catch{ /* CSS fallback remains active */ }
+    }
   }
   useEffect(()=>{
     if(binding<0)return
@@ -163,7 +187,7 @@ export function Game(props:GameProps){
     bind(-1);warn('');showSettings(value==='settings');setStats(value==='stats')
   }
   const panel=phase==='menu'||phase==='pause'
-  return <section className="ll" data-phase={phase} data-settings={settings||stats} data-hub={panel} ref={stage} onContextMenu={e=>e.preventDefault()}>
+  return <section className="ll" data-expanded={expanded} data-touch={touch&&!cfg.keyboard} data-phase={phase} data-settings={settings||stats} data-hub={panel} ref={stage} onContextMenu={e=>e.preventDefault()}>
     <div className="ll-world" ref={host} onMouseDown={e=>{
       if(!live||cfg.keyboard||e.button===1)return
       e.preventDefault()
@@ -190,7 +214,7 @@ export function Game(props:GameProps){
         <button aria-current={!stats&&!settings} onClick={()=>page('overview')}><i>⌂</i>경기 개요</button>
         <button aria-current={stats} onClick={()=>page('stats')}><i>▥</i>경기 분석</button>
         <button aria-current={settings} onClick={()=>page('settings')}><i>⚙</i>조작 및 경기 설정</button>
-        <button onClick={fullscreen}><i>⛶</i>전체화면</button>
+        <button onClick={fullscreen} aria-pressed={expanded}><i aria-hidden="true">⛶</i>{expanded?'전체화면 종료':'전체화면'}</button>
         <div className="fm-team"><b>GK</b> 골키퍼 <small>1</small></div>
       </nav>
       <div className="fm-head"><div><small>1군　 /　 골키퍼 훈련</small><h2>{settings?'환경 설정':stats?'경기 분석':phase==='pause'?'일시 정지':'경기 개요'}</h2></div>
@@ -267,13 +291,14 @@ export function Game(props:GameProps){
       {hud.result&&<strong className="ll-call" data-result={hud.result}>{hud.result}{hud.result==='캐칭'?'　+50':hud.result==='선방'||hud.result==='골문 밖'?'　+40':''}</strong>}
       <div className="ll-bottom">{(cfg.keyboard||!touch)&&<span><kbd>F</kbd> 준비 {ready?'ON':'OFF'}</span>}{hud.gesture?<span>{hud.gesture}</span>:cfg.keyboard?<span>I 미들 · Shift + I 로우 · Space + I 하이 · O 컬랩스 · V 시점</span>:!touch&&<span>좌클릭 미들 · Shift + 좌클릭 로우 · Space + 좌클릭 하이 · 우클릭 컬랩스</span>}</div>
       {touch&&!cfg.keyboard&&<>
-        <div className="ll-stick" onPointerDown={e=>{stick.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e)}}
-         onPointerMove={moveStick} onLostPointerCapture={e=>{stick.current=-1;game.pad.x=game.pad.z=0;e.currentTarget.removeAttribute('style')}}><i/></div>
-        <div className="ll-pads">{labels.map((l,i)=><button key={l} onPointerDown={()=>game.pad.press(cfg,i+1)}>{l}</button>)}
+        <div className="ll-stick" onPointerDown={e=>{if(stick.current!==-1)return;stick.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e)}}
+         onPointerMove={moveStick} onLostPointerCapture={e=>{if(stick.current!==e.pointerId)return;stick.current=-1;game.pad.x=game.pad.z=0;e.currentTarget.removeAttribute('style')}}><i/></div>
+        <div className="ll-pads">{labels.map((l,i)=><button key={l} data-save={i+1} onPointerDown={()=>game.pad.press(cfg,i+1)}>{l}</button>)}
           <button aria-pressed={ready} onClick={toggleReady}>준비 {ready?'ON':'OFF'}</button></div>
       </>}
     </>}
     {phase==='report'&&<div className="ll-cover"><div className="ll-sheet">
+      {expanded&&<button onClick={fullscreen}>전체화면 종료</button>}
       <div className="ll-kicker">FULL TIME　/　GSHS</div><h1>{props.score??hud.score} <em>PTS</em></h1>
       <p>캐칭 {game.s.results.filter(r=>r==='catch').length}　선방 {game.s.results.filter(r=>r==='parry').length}　실점 {game.s.results.filter(r=>r==='goal').length}</p>
       <div className="ll-rate"><b>{Math.round(game.s.results.filter(r=>r==='catch'||r==='parry').length/Math.max(1,game.s.results.length)*100)}%</b> 선방 비율 · 전체 공격 기준</div>
