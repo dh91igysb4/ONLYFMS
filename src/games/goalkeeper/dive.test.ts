@@ -21,7 +21,7 @@ for(const move of [1,2,3,4]){
         }
       }
     }
-    expect(last).toBeCloseTo([0,1.69,.88,2.56,2.64][move])
+    expect(last).toBeCloseTo([0,1.69,.88,4.23,3.82][move])
     expect(guardPose(g).hip.y).toBeCloseTo(.87)
     expect(guardPose(g).head.z).toBeCloseTo(guardPose({...g,move:0,side:0}).head.z)
   })

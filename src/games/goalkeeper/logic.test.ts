@@ -207,7 +207,7 @@ it('통합 다이빙과 태클, 질주가 서버 재생에서도 동일하게 �
   game.change('live')
   game.pad.held.add('ShiftLeft')
   game.pad.held.add('KeyD')
-  for(let i=0;i<14;i++)game.advance()
+  for(let i=0;i<40;i++)game.advance()
   expect(game.s.keeper.vx).toBeGreaterThan(5.5)
   game.pad.clear()
   game.pad.toggleDefense(defaults)

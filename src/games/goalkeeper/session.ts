@@ -16,7 +16,7 @@ export function status(s:Match,simple=false){
     n:Math.min(20,s.round+1),score:score(s),results:s.results.join(','),
     speed:s.speed,kind:shotNames[s.play.kind],
     result:s.finish>=0?resultNames[s.results[s.results.length-1]]:s.retry&&s.time<0?'세컨드 볼':'',
-    gesture,brace:g.brace,sprint:Math.hypot(g.vx,g.vz)>5.55
+    gesture,brace:g.brace,sprint:!!g.sprint
   }
 }
 export class Session{
