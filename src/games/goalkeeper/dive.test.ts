@@ -52,6 +52,14 @@ function incoming(x:number,y:number,side:number,move=4){
   return s
 }
 for(const side of [-1,1]){
+  it('손끝에 닿은 공만 쳐 내고 손이 닿지 않는 더 먼 공은 통과한다 '+side,()=>{
+    const tip=incoming(side*3.12,1,side),far=incoming(side*3.32,1,side)
+    for(const s of [tip,far]){
+      for(let i=0;i<80&&s.finish<0;i++)tick(s)
+    }
+    expect(tip.results[0]).toBe('parry')
+    expect(far.results[0]).toBe('goal')
+  })
   it('같은 미들 다이빙에서도 공 높이에 맞게 팔꿈치와 장갑만 조절한다 '+side,()=>{
     const low=incoming(side*2.8,.77,side),high=incoming(side*2.8,1.28,side)
     const a=guardPose(low.keeper),b=guardPose(high.keeper)

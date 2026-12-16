@@ -126,9 +126,11 @@ export function guardPose(g:Guard,carry=0):Body{
     const ray=sub(aim,arm.joint)
     const reachable=add(arm.joint,unit(ray),Math.min(2*armBone,len(ray)))
     const offset=sub(reachable,arm.end), gap=len(offset)
-    const influence=weight*(1-carry)*(1-ease(.12,.50,gap))*(1-ease(.80,1.40,len(ray)))
+    // Extend toward the chosen side, but don't drag the arms back across the torso.
+    const outward=g.side?ease(-.25,0,g.side*(point.x-arm.end.x)):1
+    const influence=outward*weight*(1-carry)*(1-ease(.12,.50,gap))*(1-ease(.80,1.40,len(ray)))
     if(influence<=0)continue
-    const hand=add(arm.end,offset,influence*Math.min(1,.18/(gap||1)))
+    const hand=add(arm.end,offset,influence*Math.min(1,.24/(gap||1)))
     hand.y=Math.max(.116,hand.y)
     body.arms[i]=armChain(arm.joint,hand,body.forward,body.across,side)
   }

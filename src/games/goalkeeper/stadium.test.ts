@@ -38,3 +38,37 @@ it('경기 및 리플레이 5개 카메라에서 실제 선수·공의 변환 �
     }
   }finally{vi.unstubAllGlobals()}
 })
+
+import {readFileSync} from 'node:fs'
+import {matchGoal} from './goal.ts'
+import type {DetItem} from '../campus-3d/render/data.ts'
+import {detailGeometries} from '../campus-3d/render/materials.ts'
+
+it('3인칭에서는 골대 뒤 펜스만 숨기고 카메라를 바꾸면 온전히 복구한다',()=>{
+  const items:DetItem[]=JSON.parse(readFileSync('public/campus3d/b-field.det.json','utf8'))
+  const at={x:816,y:184,z:0},m=.21875
+  const scene=new T.Scene(),field=new T.Group()
+  field.position.set(896*m,0,198.4*m)
+  scene.add(field)
+  const batches=detailGeometries(items,at,m)
+  for(const [id,geo] of batches){
+    const obj=new T.Mesh(geo)
+    obj.name='field-det-'+id
+    scene.add(obj)
+  }
+  // Fence profiles lie at voxel depths 5.6–6.6. Goal meshes begin at 14.4 and 289.6.
+  const fence=detailGeometries(items.filter(d=>d.m!==4&&d.p[1]<7),at,m)
+  const far=detailGeometries(items.filter(d=>d.p[1]>200),at,m)
+  const goal=matchGoal(scene,field)
+  for(const behind of [true,false,true,false]){
+    goal.setBehind(behind)
+    expect(goal.net.visible).toBe(!behind)
+    expect(goal.frame.material.opacity).toBe(behind?.105:1)
+    expect(goal.frame.material.depthWrite).toBe(!behind)
+    for(const [id,geo] of batches){
+      const visibleFar=far.get(id)?.getAttribute('position').count??0
+      const visibleFence=behind?0:(fence.get(id)?.getAttribute('position').count??0)
+      expect(geo.drawRange.count,'batch '+id).toBe(visibleFar+visibleFence)
+    }
+  }
+})

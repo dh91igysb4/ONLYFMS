@@ -1,4 +1,6 @@
 import { hipFov, loadSettings } from '../aim-range/sens.ts'
+import {contactShadows} from './pitch.ts'
+import {matchGoal} from './goal.ts'
 import {matchday} from './matchday.ts'
 import {Tracking} from './tracking.ts'
 import * as T from 'three'
@@ -18,7 +20,8 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
   field.position.set(896*m,floor,198.4*m)
   field.scale.x=-1
   scene.add(field)
-  const lights=matchday(scene,field)
+  const goal=matchGoal(scene,field)
+  const lights=matchday(scene,field,campus.coarse)
   let orbit=0
   const userFov=hipFov(loadSettings())
   const camera=new T.PerspectiveCamera(60,1,.025,1700)
@@ -33,15 +36,7 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
   }
   const observer=new ResizeObserver(size)
   observer.observe(host);size()
-  const shadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x142618,transparent:true,depthWrite:false}))
-  shadow.rotation.x=-Math.PI/2
-  field.add(shadow)
-  const contacts=[0,1,2].map(()=>{
-    const mesh=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({color:0x031220,transparent:true,opacity:.42,depthWrite:false}))
-    mesh.rotation.x=-Math.PI/2
-    field.add(mesh)
-    return mesh
-  })
+  const contacts=contactShadows(field)
   const fill=new T.DirectionalLight(0xfff9f0,.82)
   fill.position.set(2,5,7)
   scene.add(fill)
@@ -79,7 +74,7 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
     g.x=prev.keeper.x+(g.x-prev.keeper.x)*a
     g.z=prev.keeper.z+(g.z-prev.keeper.z)*a
     const title=lens==='title'
-    lights.haze.density=title?.083:.019
+    lights.haze.density=title?.074:.016
     if(title){
       orbit=performance.now()*.00043
       Object.assign(g,rest(),{move:3,side:-1,age:.386+.018*Math.sin(orbit),x:-.55})
@@ -97,9 +92,9 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
     const striker=strikerPose({...s.play,aim:shotDirection},t)
     shooter.mesh.visible=!title
     partner.mesh.visible=!title&&s.round%3===1
-    let support=s.partner
+    let support:typeof striker|undefined
     if(partner.mesh.visible){
-      if(s.first){const first=strikerPose(s.first,1);support=first.hip;partner.draw(first)}
+      if(s.first){const first=strikerPose(s.first,1);support=first;partner.draw(first)}
       else{
         const point=mix(prev.partner,s.partner,a)
         const run={origin:point,aim:v(-point.x,0,-point.z),foot:1,kind:'drive'}
@@ -114,44 +109,33 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
             runner.arms[i].end.z-=.3*dir
           }
         }
-        partner.draw(runner)
+        support=runner;partner.draw(runner)
       }
     }
-    goalie.draw(body,lens==='eyes')
+    goalie.draw(body,lens==='eyes',title?undefined:s.ball.p)
     shooter.draw(striker)
     const p=title?add(body.arms[1].end,v(-.14,.035,.14)):mix(prev.ball.p,s.ball.p,a)
     ball.position.copy(p)
-    ball.material.emissiveIntensity=title?.16:limit((p.z-g.z)/9,.25,1.24)
-    fill.intensity=title?1.35:.49
-    const actors=[body.hip,striker.hip,support]
-    contacts.forEach((disk,i)=>{
-      const pos=actors[i]
-      disk.visible=!title&&(i!==2||partner.mesh.visible)
-      disk.position.set(pos.x,.031,pos.z)
-      disk.scale.set(i===0&&g.side?.66:.42,.245,1)
-      disk.material.opacity=limit(.57-.20*pos.y,.15,.46)
-    })
+    ball.material.emissiveIntensity=title?.10:limit((p.z-g.z)/16,.12,.84)
+    fill.intensity=title?1.02:.46
+    contacts.draw(p,body,title?undefined:striker,support)
     ball.rotation.set(title?orbit:t<0?p.z/.11:t*(s.play.kind==='skip'?68:s.play.kind==='lob'?-12:14),
       t*s.ball.spin*75,p.x*2)
-    shadow.position.set(p.x,.017,p.z)
-    shadow.scale.setScalar(.102+.064*p.y)
-    shadow.material.opacity=.56/(1+p.y*1.8)
     trace.visible=pathDots.visible=!!frames
     if(frames)showTrace(frames,index)
     let eye:Vec, aim:Vec
     const small=limit(1.45-camera.aspect)
-    let fov=61+small*21, near=.025
+    let fov=61+small*21
     if(lens==='eyes'){
       const height=limit(body.head.y+.03,.42,2.12)
-      eye=v(g.x+(body.head.x-g.x)*.7,height,g.z+.135)
+      eye=v(g.x+(body.head.x-g.x)*.7,height,g.z-.049)
       const target=sub(s.play.origin,eye)
       const angle=Math.atan2(target.x,Math.max(3,target.z))*.76+yaw
-      aim=add(eye,v(Math.sin(angle),pitch-.128,Math.cos(angle)))
+      aim=add(eye,v(Math.sin(angle),pitch-.152,Math.cos(angle)))
       fov=userFov+small*21
     }else if(lens==='behind'){
       eye=v(g.x*.78,3.34,g.z-4.3)
       aim=v(g.x*.51+s.play.origin.x*.16+yaw*6,.84+pitch*4,g.z+2.85)
-      near=limit(4.76-g.z,.06,4.49)
       fov=55+small*19
     }else if(lens==='title'){
       const narrow=camera.aspect<1.18
@@ -173,13 +157,18 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
       tracking.follow(eye,p,lens==='eyes',s.round,followDt)
       aim=add(eye,v(Math.sin(tracking.yaw),tracking.pitch,Math.cos(tracking.yaw)))
     }
-    camera.near=near;camera.fov=fov;camera.updateProjectionMatrix()
+    goal.setBehind(lens==='behind')
+    camera.fov=fov;camera.updateProjectionMatrix()
     camera.position.copy(world(eye));camera.lookAt(world(aim))
+    // Long-lens sideline replay cameras can be outside the near touchline.
+    const inStand=lens==='sideline'&&Math.abs(eye.x)>17
+    lights.stands.metal.visible=lights.stands.fans.visible=!inStand
     renderer.render(scene,camera)
   }
   return {render,dispose(){
     observer.disconnect()
-    for(const mesh of [goalie.mesh,shooter.mesh,partner.mesh,pathDots])mesh.dispose()
+    for(const mesh of [goalie.mesh,shooter.mesh,partner.mesh,pathDots,goal.frame])mesh.dispose()
+    contacts.dispose()
     lights.dispose()
     campus.dispose()
   }}

@@ -5,13 +5,16 @@ import type {stadium,Lens} from './stadium.ts'
 export type Phase='menu'|'live'|'pause'|'report'|'review'
 export const shotNames={drive:'강슛',bend:'감아차기',lob:'칩슛',skip:'땅볼'}
 export const resultNames={goal:'실점',catch:'캐칭',parry:'선방',miss:'골문 밖'}
-export function status(s:Match){
+const simpleLabels=['낮게','근거리','높게','허리 높이']
+export function status(s:Match,simple=false){
   const g=s.keeper
+  const direction=g.side<0?'← ':g.side>0?'→ ':'정면 '
+  const gesture=!g.move?'':simple?direction+simpleLabels[g.move-1]:g.side?direction+labels[g.move-1]:front[g.move-1]
   return {
     n:Math.min(20,s.round+1),score:score(s),results:s.results.join(','),
     speed:s.speed,kind:shotNames[s.play.kind],
     result:s.finish>=0?resultNames[s.results[s.results.length-1]]:s.retry&&s.time<0?'세컨드 볼':'',
-    gesture:g.move?g.side?(g.side<0?'← ':'→ ')+labels[g.move-1]:front[g.move-1]:''
+    gesture
   }
 }
 export class Session{
@@ -21,6 +24,7 @@ export class Session{
   config:Config
   pad=new Input()
   sound=pitchSound()
+  followTouch=false
   camera={yaw:0,pitch:0}
   demo=create(138)
   archive:Match[][]=[]
@@ -97,6 +101,6 @@ export class Session{
       this.acc+=dt*60
       while(this.acc>=1&&!this.s.done){this.acc--;this.advance()}
     }
-    view.render(this.s,this.before,this.phase==='live'?this.acc:1,this.config.eyes?'eyes':'behind',this.camera.yaw,this.camera.pitch,undefined,0,this.config.keyboard?dt:undefined)
+    view.render(this.s,this.before,this.phase==='live'?this.acc:1,this.config.eyes?'eyes':'behind',this.camera.yaw,this.camera.pitch,undefined,0,this.config.keyboard||this.followTouch?dt:undefined)
   }
 }

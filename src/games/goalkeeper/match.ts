@@ -117,9 +117,10 @@ function nearest(a:Vec,b:Vec,p:Vec){
   const d=sub(b,a)
   return mix(a,b,limit(dot(sub(p,a),d)/(dot(d,d)||1)))
 }
+const palmContact=R+.147
 export function collide(body:Body,p:Vec){
   const {arms,legs,hip,chest,head}=body
-  for(const arm of arms)if(len(sub(arm.end,p))<R+.147)return {point:arm.end,hand:true}
+  for(const arm of arms)if(len(sub(arm.end,p))<palmContact)return {point:arm.end,hand:true}
   const core=nearest(hip,chest,p)
   if(len(sub(core,p))<R+.205)return {point:core,hand:false}
   if(len(sub(head,p))<R+.14)return {point:head,hand:false}
@@ -127,6 +128,17 @@ export function collide(body:Body,p:Vec){
     for(const point of [nearest(limb.joint,limb.mid,p),nearest(limb.mid,limb.end,p)]){
       if(len(sub(point,p))<R+.092)return {point,hand:false}
     }
+  }
+}
+function fingertip(body:Body,b:Ball){
+  for(const arm of body.arms){
+    const tip=add(arm.end,unit(sub(arm.end,arm.mid)),.135)
+    if(len(sub(tip,b.p))>=R+.10)continue
+    // A graze can only parry. Give the palms priority if the incoming ball is
+    // about to meet either one within the current pose's 60 Hz time step.
+    const next=add(b.p,b.u,1/60)
+    if(body.arms.some(a=>len(sub(nearest(b.p,next,a.end),a.end))<palmContact))return
+    return {point:tip,hand:false}
   }
 }
 function event(s:Match,name:string){s.event=name;s.stamp=s.tick}
@@ -137,7 +149,7 @@ function finish(s:Match,outcome:Outcome){
 function touch(s:Match,body:Body){
   const b=s.ball,g=s.keeper
   if(s.tick-s.contact<9 && s.contact>=0)return
-  const hit=collide(body,b.p)
+  const hit=collide(body,b.p)??(g.reach&&g.reach.weight>.5?fingertip(body,b):undefined)
   if(!hit)return
   const speed=len(b.u)
   const both=body.arms.every(a=>len(sub(a.end,b.p))<.38)
