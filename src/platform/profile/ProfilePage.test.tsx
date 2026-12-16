@@ -459,3 +459,17 @@ test('숫자 칸 이름과 값 유지(fm-stats), 탭은 fm-tabs', async () => {
   expect(first.querySelector('.fm-stat-value')!.textContent).toBe('29')
   expect(screen.getByRole('tablist', { name: '프로필 보기' }).className).toContain('fm-tabs')
 })
+
+test('본인 설정에서 게임 설정을 열고 화면 설정으로 돌아간다', async () => {
+  setup({ user_stats: emptyStats })
+  const own = renderAt('kane', '?tab=settings')
+  fireEvent.click(await screen.findByRole('button', { name: '게임 설정' }))
+  expect(await screen.findByRole('heading', { name:'게임 설정' })).toBeTruthy()
+  expect(where()).toBe('/u/kane?tab=settings&section=games')
+  fireEvent.click(screen.getByRole('button', { name: '화면 설정' }))
+  expect(where()).toBe('/u/kane?tab=settings')
+  own.unmount()
+  const other = renderAt('other', '?tab=settings&section=games')
+  await other.findByRole('heading', { name: 'other' })
+  expect(other.queryByRole('button', { name: '게임 설정' })).toBeNull()
+})

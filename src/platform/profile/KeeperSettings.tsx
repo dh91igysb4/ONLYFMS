@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react'
+import {
+  preferences, save, valid, reserved, keyboardConfig, labels, key, defaults, type Config,
+} from '../../games/goalkeeper/controls.ts'
+
+export function KeeperSettings({ notify }: { notify: (saved: boolean | null) => void }) {
+  const [cfg, set] = useState(preferences)
+  const [slot, bind] = useState(-1)
+  const [error, warn] = useState('')
+  function change(next: Config) {
+    notify(null)
+    if (next.codes.some(c => !valid(c,next.mode))) {
+      warn('이동키와 겹치는 보조 키를 먼저 바꿔 주세요.')
+      return
+    }
+    set(next)
+    warn('')
+    bind(-1)
+    notify(save(next))
+  }
+  useEffect(() => {
+    if (slot < 0) return
+    function listen(e: KeyboardEvent) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if(e.code === 'Escape') { bind(-1); warn(''); return }
+      if(e.repeat || e.ctrlKey || e.altKey || e.metaKey) return
+      if(!valid(e.code,cfg.mode) || (cfg.keyboard && reserved.includes(e.code)) ||
+        cfg.codes.some((code,i) => i !== slot && code === e.code)) {
+        warn('이미 사용 중이거나 지정할 수 없는 키입니다.')
+        return
+      }
+      change({...cfg, codes: cfg.codes.map((c,i)=>i===slot?e.code:c)})
+    }
+    window.addEventListener('keydown',listen,true)
+    return () => window.removeEventListener('keydown',listen,true)
+  })
+  return <>
+    <div className="ps-grid">
+      <label>조작 방식<select className="input" value={cfg.keyboard?'keys':'mouse'} onChange={e => change(e.target.value==='keys'?keyboardConfig(cfg):{...cfg,keyboard:false})}>
+        <option value="mouse">마우스 + 키보드</option><option value="keys">키보드 전용</option>
+      </select></label>
+      <label>이동 키<select className="input" value={cfg.mode} onChange={e => change({...cfg,mode:e.target.value as Config['mode']})}>
+        <option>WASD</option><option>방향키</option>
+      </select></label>
+      <label>카메라<select className="input" value={cfg.eyes?'eyes':'behind'} onChange={e => change({...cfg,eyes:e.target.value==='eyes'})}>
+        <option value="eyes">1인칭</option><option value="behind">3인칭</option>
+      </select></label>
+      <label><input type="checkbox" checked={cfg.audio} onChange={e => change({...cfg,audio:e.target.checked})} />경기 소리</label>
+    </div>
+    <h4>선방 보조 키</h4>
+    <p>버튼을 누른 다음 원하는 키를 입력하세요. Esc로 취소할 수 있습니다.</p>
+    <div className="ps-grid">
+      {labels.map((name,i)=><button key={name} className="btn btn-ghost" type="button" onClick={()=>{warn('');notify(null);bind(slot===i?-1:i)}}>
+        {name}　{slot===i?'입력 대기':key(cfg.codes[i])}
+      </button>)}
+    </div>
+    {error && <p role="alert">{error}</p>}
+    <p className="muted">F 준비 자세 전환 · {cfg.keyboard?'I 미들 · O 컬랩스 · V 시점 변경':'좌클릭 미들 · 우클릭 컬랩스'}</p>
+    <button type="button" className="btn btn-ghost" onClick={()=>change(defaults)}>goalkeeper 설정 초기화</button>
+  </>
+}

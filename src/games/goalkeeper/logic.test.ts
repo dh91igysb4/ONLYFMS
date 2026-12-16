@@ -1,294 +1,150 @@
-import { describe, expect, it } from 'vitest'
-import { ATTACKS, BALL_R, BOX_HALF_X, BOX_Z, MOUTH_X, MOUTH_Y, POST_X, TICK_HZ } from './constants.ts'
-import { logic } from './logic.ts'
-import type { Action } from './logic.ts'
-import {
-  F_BRACE, F_DIVE, ballStep, cloneState, crossing, curlSpin, diveHip, hasGloves, initState, keeperBody, planOf, scoreOf, solveKick, step, totalOf,
-} from './sim.ts'
-import type { Input, State } from './sim.ts'
-import { botGame } from './bots.ts'
+import {expect,it} from 'vitest'
+import {logic,type Action} from './logic.ts'
+import {collide,create,copy,fly,idle,launch,score,tick,type Match} from './match.ts'
+import {guardPose,rest,strikerPose} from './anatomy.ts'
+import {len,sub,v,R,WIDTH,HEIGHT} from './constants.ts'
+import {Input,defaults,valid,preferences,save} from './controls.ts'
+import {Session} from './session.ts'
+import {player,football} from './kit.ts'
 
-const ctx = { now: 0, startedAt: 0, deadline: null }
-const IDLE: Input = { mx: 0, mz: 0, up: 0, f: 0 }
-const puzzle = (seed: string) => ({ seed })
-
-function run(s: State, inp: Input, n: number): State {
-  for (let i = 0; i < n && !s.done; i++) step(s, inp)
-  return s
-}
-/** 슛이 나갈 때까지 */
-function toKick(s: State): State {
-  while (s.phase !== 'flight' && !s.done) step(s, IDLE)
-  return s
-}
-
-describe('공격 계획·슛', () => {
-  it('계획은 씨앗·번호의 순수 함수', () => {
-    expect(planOf('abc', 3)).toEqual(planOf('abc', 3))
-    expect(planOf('abc', 3)).not.toEqual(planOf('abd', 3))
+const ctx={now:0,startedAt:0,deadline:null}
+it('서버가 입력을 재계산하면 로컬 경기의 20개 결과와 모든 좌표가 일치한다',()=>{
+  const puzzle=logic.pickPuzzle(()=>.314,{dist:'mid'})
+  const start=logic.initState(puzzle,ctx)
+  let server=start
+  const game=new Session(start,{...defaults,audio:false},a=>{
+    const out=logic.apply(puzzle,server,a as Action,ctx)
+    if('error' in out)throw Error(out.error)
+    server=out.state
   })
-  it('키퍼 없이 차면 노린 자리(골문 안)를 지난다', () => {
-    let bad = 0
-    for (let sd = 0; sd < 30; sd++) {
-      for (let i = 0; i < ATTACKS; i++) {
-        const p = planOf(`s${sd}`, i)
-        for (const side of [-1, 1]) {
-          const tx = side * (MOUTH_X - p.margin)
-          const b = solveKick(p.kick[0], p.kick[1], tx, p.ty, p.speed, p.kind === 'curl' ? curlSpin(p.kick[0], p.spin) : 0, p.kind === 'chip')
-          const c = crossing(b)
-          if (!c || Math.abs(c.x) > MOUTH_X - BALL_R || c.y > MOUTH_Y - BALL_R || Math.hypot(c.x - tx, c.y - p.ty) > 0.25) bad++
-        }
-      }
-    }
-    expect(bad).toBe(0)
-  })
-  it('감아차기는 휜다(회전 없는 같은 슛과 지나는 자리가 다르다)', () => {
-    const b = { x: -6, y: BALL_R, z: 15, vx: 6, vy: 3, vz: -18, spin: 0.3 }
-    const c1 = crossing(b)!
-    const c2 = crossing({ ...b, spin: 0 })!
-    expect(Math.abs(c1.x - c2.x)).toBeGreaterThan(0.8)
-  })
-  it('기둥에 맞으면 튕긴다', () => {
-    const b = { x: POST_X, y: 1, z: 1, vx: 0, vy: 0, vz: -20, spin: 0 }
-    let hit = false
-    for (let i = 0; i < 60 && !hit; i++) hit = ballStep(b, 1 / 240)
-    expect(hit).toBe(true)
-    expect(b.vz).toBeGreaterThan(0)
-  })
-  it('가만히 선 키퍼는 모두 실점, 점수 0', () => {
-    const s = run(initState('idle'), IDLE, 1e6)
-    expect(s.done).toBe(true)
-    expect(s.results).toHaveLength(ATTACKS)
-    expect(s.results.every((r) => r === 'goal')).toBe(true)
-    expect(scoreOf(s)).toBe(0)
-  })
-})
-
-describe('슈팅 거리 옵션', () => {
-  it('옵션이 판에 담기고, 옵션 없는 옛 판(v1)은 섞어서와 같다', () => {
-    expect(logic.pickPuzzle(() => 0.5, { dist: 'far' }).dist).toBe('far')
-    expect(logic.pickPuzzle(() => 0.5, { dist: 'x' }).dist).toBe('mix')
-    const old = logic.initState({ seed: 'abc' }, ctx)
-    expect(old.dist).toBe('mix')
-    for (let i = 0; i < ATTACKS; i++) expect(planOf('abc', i, 'mix')).toEqual(planOf('abc', i))
-    expect(logic.puzzleKey({ seed: 'abc' })).toBe('abc')
-  })
-  it('가까이는 모두 일대일, 멀리는 모두 18 m 넘게, 박스 앞은 그 사이에서 찬다', () => {
-    for (let i = 0; i < ATTACKS; i++) {
-      const n = planOf('s1', i, 'near'), m = planOf('s1', i, 'mid'), f = planOf('s1', i, 'far')
-      expect(n.one).toBe(true)
-      expect(Math.hypot(...n.kick)).toBeLessThan(9)
-      expect(m.one).toBe(false)
-      expect(Math.hypot(...m.kick)).toBeGreaterThan(10)
-      expect(Math.hypot(...m.kick)).toBeLessThan(17)
-      expect(f.one).toBe(false)
-      expect(Math.hypot(...f.kick)).toBeGreaterThanOrEqual(18)
-    }
-    const s = logic.initState({ seed: 's1', dist: 'far' }, ctx)
-    expect(s.plan).toEqual(planOf('s1', 0, 'far'))
-  })
-})
-
-describe('키퍼', () => {
-  it('이동 입력 +x는 +x(동쪽)로, +z는 운동장 쪽으로 간다', () => {
-    const s = initState('mv')
-    run(s, { mx: 100, mz: 0, up: 0, f: 0 }, 30)
-    expect(s.keeper.x).toBeGreaterThan(1)
-    const t = initState('mv')
-    run(t, { mx: 0, mz: 100, up: 0, f: 0 }, 30)
-    expect(t.keeper.z).toBeGreaterThan(2)
-    expect(Math.abs(t.keeper.x)).toBeLessThan(1e-9)
-  })
-  it('골대 안으로 들어가지 않는다', () => {
-    const s = run(initState('mv'), { mx: 0, mz: -100, up: 0, f: 0 }, 60)
-    expect(s.keeper.z).toBeGreaterThan(0.1)
-  })
-  it('다이브는 누른 방향으로 몸을 날리고, 높이 값이 클수록 손이 높다', () => {
-    const lo = initState('dv')
-    step(lo, { mx: -100, mz: 0, up: 0, f: F_DIVE })
-    run(lo, IDLE, 15)
-    const hi = initState('dv')
-    step(hi, { mx: -100, mz: 0, up: 100, f: F_DIVE })
-    run(hi, IDLE, 15)
-    expect(lo.keeper.dive).not.toBeNull()
-    expect(lo.keeper.x).toBeLessThan(-1)
-    expect(keeperBody(hi.keeper).by).toBeGreaterThan(keeperBody(lo.keeper).by + 0.8)
-    expect(keeperBody(lo.keeper).bx).toBeLessThan(keeperBody(lo.keeper).ax)
-  })
-  it('방향 없이 다이브하면 제자리에서 뛴다', () => {
-    const s = initState('jp')
-    step(s, { mx: 0, mz: 0, up: 50, f: F_DIVE })
-    run(s, IDLE, 14)
-    expect(s.keeper.dive?.jump).toBe(true)
-    const [hx, hy] = diveHip(s.keeper.dive!)
-    expect(hx).toBe(0)
-    expect(keeperBody(s.keeper).by).toBeGreaterThan(2.5)
-    expect(hy).toBeGreaterThan(1.2)
-  })
-  it('다이브 뒤에는 잠시 넘어져 움직이지 못한다', () => {
-    const s = initState('dn')
-    step(s, { mx: 100, mz: 0, up: 0, f: F_DIVE })
-    run(s, IDLE, Math.ceil(0.5 * TICK_HZ) + 1)
-    expect(s.keeper.down).toBeGreaterThan(0)
-    const x = s.keeper.x
-    run(s, { mx: -100, mz: 0, up: 0, f: 0 }, 10)
-    expect(s.keeper.x).toBe(x)
-  })
-  it('페널티 박스 밖으로 걸어 나가지 못한다', () => {
-    // 공격이 끝나면 키퍼가 처음 자리로 돌아가므로 가장 멀리 간 값을 본다
-    const far = (inp: Input, of: (s: State) => number) => {
-      const s = initState('bx')
-      let m = -1e9
-      for (let i = 0; i < 6 * TICK_HZ; i++) {
-        step(s, inp)
-        expect(hasGloves(s.keeper)).toBe(true)
-        m = Math.max(m, of(s))
-      }
-      return m
-    }
-    expect(far({ mx: 0, mz: 100, up: 0, f: 0 }, (s) => s.keeper.z)).toBe(BOX_Z)
-    expect(far({ mx: 100, mz: 0, up: 0, f: F_BRACE }, (s) => s.keeper.x)).toBe(BOX_HALF_X)
-  })
-  it('박스 선 앞에서 바깥쪽으로 다이브해도 엉덩이는 선을 넘지 않는다', () => {
-    const s = initState('bd')
-    s.keeper.x = BOX_HALF_X - 0.5
-    step(s, { mx: 100, mz: 0, up: 0, f: F_DIVE })
-    for (let i = 0; i < TICK_HZ; i++) {
-      step(s, IDLE)
-      if (s.keeper.dive) expect(diveHip(s.keeper.dive)[0]).toBeLessThanOrEqual(BOX_HALF_X + 1e-9)
-      expect(s.keeper.x).toBeLessThanOrEqual(BOX_HALF_X)
-    }
-    const t = initState('bd')
-    t.keeper.z = BOX_Z - 0.3
-    step(t, { mx: 0, mz: 100, up: 0, f: F_DIVE })
-    run(t, IDLE, TICK_HZ)
-    expect(t.keeper.z).toBeLessThanOrEqual(BOX_Z)
-  })
-  it('장갑은 페널티 박스 안에서만', () => {
-    const s = initState('gl')
-    expect(hasGloves(s.keeper)).toBe(true)
-    s.keeper.z = BOX_Z + 1
-    expect(hasGloves(s.keeper)).toBe(false)
-  })
-})
-
-describe('막기', () => {
-  /** 공이 키퍼 정면으로 오게 공격 하나를 맞춘다 */
-  function straightAt(seed: string, speed: number): State {
-    const s = toKick(initState(seed))
-    s.ball = { x: 0, y: 1.0, z: 10, vx: 0, vy: 0.2, vz: -speed, spin: 0 }
-    s.keeper.x = 0
-    s.keeper.z = 0.8
-    return s
+  game.change('live')
+  while(!game.s.done && game.s.tick<12000){
+    if(game.s.time===7)game.pad.press(defaults,game.s.round%4+1)
+    game.advance()
   }
-  it('버티기 자세로 정면의 빠른 공을 잡는다', () => {
-    const s = straightAt('c1', 24)
-    run(s, { mx: 0, mz: 0, up: 0, f: F_BRACE }, 60)
-    expect(s.results[0]).toBe('catch')
-  })
-  it('그냥 서 있으면 빠른 공은 쳐낸다(막은 것)', () => {
-    const s = straightAt('c2', 24)
-    run(s, IDLE, 200)
-    expect(s.results[0]).toBe('save')
-  })
-  it('구석 슛을 다이브로 막는다', () => {
-    const s = toKick(initState('c4'))
-    s.keeper.x = 0
-    s.keeper.z = 0.8
-    s.ball = solveKick(0, 14, 2.9, 0.6, 22, 0, false)
-    // 공이 오는 쪽(+x)으로 다이브
-    while (s.ball.z > 0.8 + 22 * 0.4 && s.results.length === 0) step(s, IDLE)
-    step(s, { mx: 100, mz: 0, up: 20, f: F_DIVE })
-    run(s, IDLE, 120)
-    expect(s.results[0]).not.toBe('goal')
-    // 반대쪽으로 날면 실점
-    const t = toKick(initState('c4'))
-    t.keeper.x = 0
-    t.keeper.z = 0.8
-    t.ball = solveKick(0, 14, 2.9, 0.6, 22, 0, false)
-    while (t.ball.z > 0.8 + 22 * 0.4 && t.results.length === 0) step(t, IDLE)
-    step(t, { mx: -100, mz: 0, up: 20, f: F_DIVE })
-    run(t, IDLE, 120)
-    expect(t.results[0]).toBe('goal')
-  })
-  it('드리블 중인 공을 덮치면 잡는다', () => {
-    const s = initState('c5')
-    while (s.phase !== 'dribble') step(s, IDLE)
-    s.kicker.x = 0
-    s.kicker.z = 3
-    step(s, IDLE)
-    s.keeper.x = s.ball.x
-    s.keeper.z = s.ball.z
-    step(s, { mx: 0, mz: 0, up: 0, f: F_BRACE })
-    expect(s.results[0]).toBe('catch')
-  })
+  expect(game.s.results.length).toBe(20)
+  expect(server).toEqual(game.s)
+  expect(start.tick).toBe(0)
+  expect(score(server)).toBeLessThanOrEqual(1000)
+  expect(game.archive).toHaveLength(20)
+  expect(game.archive.every(clip=>clip.length>60)).toBe(true)
 })
-
-describe('로직', () => {
-  it('입력 묶음을 어떻게 나눠 보내도 결과가 같다', () => {
-    const p = puzzle('split')
-    const inputs: number[][] = []
-    for (let i = 0; i < 900; i++) inputs.push([(i * 37) % 201 - 100, (i * 11) % 61 - 30, (i * 7) % 101, i % 97 === 0 ? 2 : i % 5 === 0 ? 1 : 0])
-    const send = (chunk: number) => {
-      let s = logic.initState(p, ctx)
-      for (let i = 0; i < inputs.length; i += chunk) {
-        const d: number[] = []
-        for (const v of inputs.slice(i, i + chunk)) d.push(...v, 1)
-        const r = logic.apply(p, s, { type: 'a', d } as Action, ctx)
-        if ('error' in r) throw new Error(r.error)
-        s = r.state
+it('조작 데이터의 누락, 범위 초과, 비정수 및 과도한 길이를 거절한다',()=>{
+  const puzzle=logic.pickPuzzle(()=>.1,{})
+  for(const runs of [[],[1],[1,0,0,5,0,0],[1.1,0,0,1,1,0],[1,0,0,0,1,0],[601,0,0,0,0,1],[1,1000,0,0,0,0]]){
+    expect(logic.apply(puzzle,create(1),{type:'play',runs},ctx)).toEqual({error:'invalid_input'})
+  }
+})
+it('두 이동 모드에서 키를 누른 시점의 방향을 보존하고 좌우 동시 입력을 중립으로 처리한다',()=>{
+  for(const mode of ['WASD','방향키'] as const){
+    const [l,r]=mode==='WASD'?['KeyA','KeyD']:['ArrowLeft','ArrowRight']
+    const cfg={...defaults,mode}
+    const pad=new Input()
+    pad.held.add(l);pad.press(cfg,3);pad.held.add(r)
+    expect(pad.next(cfg).side).toBe(-1)
+    pad.press(cfg,1)
+    expect(pad.next(cfg).side).toBe(0)
+    pad.held.delete(l);pad.press(cfg,2);pad.held.clear()
+    expect(pad.next(cfg).side).toBe(1)
+    expect(pad.next(cfg).move).toBe(0)
+    expect(valid(l,mode)).toBe(false)
+  }
+  save({...defaults,codes:['KeyJ','KeyK','KeyL']})
+  expect(preferences().codes).toEqual(['KeyJ','KeyK','KeyL','Digit4'])
+  save(defaults)
+})
+it('12개 자세에서 시각 메시와 판정은 같은 손 좌표를 쓴다',()=>{
+  const rig=player(true)
+  for(const side of [-1,0,1])for(const move of [1,2,3,4]){
+    const g={...rest(),side,move,age:[0,.32,.22,.37,.34][move]}
+    const body=guardPose(g)
+    rig.draw(body)
+    for(const arm of body.arms){
+      expect(collide(body,arm.end)?.hand).toBe(true)
+      const data=rig.mesh.instanceMatrix.array
+      let found=false
+      for(let i=0;i<rig.mesh.count;i++){
+        const a=i*16+12
+        if(len(sub(arm.end,v(data[a],data[a+1],data[a+2])))<1e-5)found=true
       }
-      return s
+      expect(found).toBe(true)
     }
-    const a = send(60), b = send(7)
-    expect(b.tick).toBe(a.tick)
-    expect(b.keeper).toEqual(a.keeper)
-    expect(b.ball).toEqual(a.ball)
-    expect(b.results).toEqual(a.results)
-  })
-  it('앞 상태를 바꾸지 않는다', () => {
-    const p = puzzle('pure')
-    const s = logic.initState(p, ctx)
-    const copy = JSON.stringify(s)
-    logic.apply(p, s, { type: 'a', d: [100, 0, 0, 0, 120] }, ctx)
-    expect(JSON.stringify(s)).toBe(copy)
-  })
-  it('잘못된 입력은 거절', () => {
-    const p = puzzle('bad')
-    const s = logic.initState(p, ctx)
-    for (const d of [[], [0, 0, 0, 0], [101, 0, 0, 0, 1], [0, 0, -1, 0, 1], [0, 0, 0, 4, 1], [0, 0, 0, 0, 0], [0, 0, 0, 0, 1.5], [0, 0, 0, 0, 5000]]) {
-      expect('error' in logic.apply(p, s, { type: 'a', d }, ctx), JSON.stringify(d)).toBe(true)
-    }
-    expect('error' in logic.apply(p, s, { type: 'x' } as never, ctx)).toBe(true)
-  })
-  it('포기하면 끝나고, 끝난 판은 더 받지 않는다', () => {
-    const p = puzzle('gu')
-    const r = logic.apply(p, logic.initState(p, ctx), { type: 'give_up' }, ctx)
-    expect('state' in r && r.state.done).toBe(true)
-    if ('state' in r) expect('error' in logic.apply(p, r.state, { type: 'a', d: [0, 0, 0, 0, 1] }, ctx)).toBe(true)
-  })
-  it('점수는 0~1000, 공격 20개가 끝나면 판이 끝난다', () => {
-    for (let i = 0; i < 4; i++) {
-      const s = botGame(`lg${i}`)
-      expect(s.done).toBe(true)
-      expect(s.results).toHaveLength(ATTACKS)
-      const sc = logic.score(s, ctx)
-      expect(sc).toBeGreaterThan(0)
-      expect(sc).toBeLessThanOrEqual(1000)
-    }
-  })
-  it('모두 잡으면 1000점', () => {
-    const s = initState('full')
-    s.earned = totalOf('full')
-    expect(scoreOf(s)).toBe(1000)
-  })
-  it('상태 복사는 깊은 복사', () => {
-    const s = initState('cl')
-    const t = cloneState(s)
-    t.keeper.x = 5
-    t.ball.x = 5
-    t.results.push('goal')
-    expect(s.keeper.x).toBe(0)
-    expect(s.results).toHaveLength(0)
-  })
+    const y=body.arms[0].end.y
+    if(move===1)expect(y).toBeLessThan(.45)
+    if(move===2)expect(y).toBeGreaterThan(.55)
+    if(move===3)expect(y).toBeGreaterThan(2)
+    expect(Array.from(rig.mesh.instanceMatrix.array).every(Number.isFinite)).toBe(true)
+  }
+  expect(football().geometry.getAttribute('position').count).toBeGreaterThan(100)
+})
+it('정면 로우·하이·미들는 캐칭, 컬랩스는 블로킹으로 판정한다',()=>{
+  for(const move of [1,2,3,4]){
+    const s=create(move)
+    s.time=8;s.keeper={...rest(),move,age:[0,.3,.19,.32,.27][move]}
+    const body=guardPose({...s.keeper,age:s.keeper.age+1/60})
+    const point=body.arms[0].end
+    s.ball={p:v(0,move===2?.75:point.y,move===2?1.18:point.z+.1),u:v(0,0,-15),spin:0,lift:0}
+    for(let j=0;j<4&&s.finish<0&&s.contact<0;j++)tick(s)
+    expect(s.event).toBe(move===2?'glove':'catch')
+  }
+})
+it('양발 슈팅은 발끝에 공이 있고 네 구종 모두 목표를 통과한다',()=>{
+  const kinds=new Set(),feet=new Set()
+  for(let i=0;i<100;i++){
+    const k=create(137*i+4).play,b=launch(k)
+    const body=strikerPose(k,0)
+    const boot=body.legs[k.foot===1?1:0].end
+    expect(Math.abs(len(sub(k.origin,boot))-.21)).toBeLessThan(.022)
+    kinds.add(k.kind);feet.add(k.foot)
+    let top=0
+    for(let j=0;j<Math.round(k.seconds*240);j++){fly(b);top=Math.max(top,b.p.y)}
+    expect(Math.abs(b.p.x-k.target.x)).toBeLessThan(.1)
+    expect(Math.abs(b.p.z)).toBeLessThan(.11)
+    expect(b.p.y).toBeLessThan(HEIGHT)
+    if(k.kind==='skip')expect(top).toBeLessThan(.23)
+    if(k.kind==='lob')expect(b.u.y).toBeLessThan(0)
+  }
+  expect(feet.size).toBe(2);expect(kinds.size).toBe(4)
+})
+it('골대와 크로스바는 공을 튕기고 골은 공 전체가 넘어가야 인정된다',()=>{
+  for(const p of [v(WIDTH,1,.21),v(0,HEIGHT,.21),v(0,1,.22)]){
+    const s=create(12)
+    s.time=2;s.keeper.x=-6
+    s.ball={p:{...p},u:v(0,0,-16),spin:0,lift:0}
+    tick(s)
+    if(p.x||p.y===HEIGHT){expect(s.event).toBe('post');expect(s.ball.u.z).toBeGreaterThan(0)}
+    else{expect(s.ball.p.z).toBeGreaterThan(-R);expect(s.finish).toBe(-1);tick(s);expect(s.event).toBe('goal')}
+  }
+})
+it('전진하면 슈터가 칩슛을 선택하며 이전 프레임은 변하지 않는다',()=>{
+  const s=create(3,'near')
+  s.keeper.z=3;s.time=-29
+  const prev=copy(s)
+  tick(s)
+  expect(s.play.kind).toBe('lob')
+  expect(prev.time).toBe(-29)
+  expect(prev.play).not.toBe(s.play)
+})
+it('복기 중에는 경기가 멈추고 재생 위치를 바꿔도 새로운 입력이 생기지 않는다',()=>{
+  const data:unknown[]=[]
+  const g=new Session(create(8),{...defaults,audio:false},a=>data.push(a))
+  g.change('live')
+  while(g.s.round===0)g.advance()
+  g.change('pause')
+  const before=copy(g.s),n=data.length
+  g.replay(0)
+  const view={render:(m:Match)=>expect(m.round).toBe(0),dispose(){}}
+  g.frame(100,view);g.frame(200,view)
+  expect(g.cursor).toBeCloseTo(3)
+  g.playing=false;g.cursor=6;g.frame(500,view)
+  expect(g.s).toEqual(before);expect(data.length).toBe(n)
+})
+it('세컨드 볼은 같은 공격 안에서 끝나며 한 골만 계산한다',()=>{
+  const s=create(5)
+  s.round=1;s.partner=v(.1,R,6);s.time=52;s.tick=200;s.contact=154
+  s.ball={p:v(0,R,6),u:v(),spin:0,lift:0}
+  tick(s,idle)
+  expect(s.retry).toBe(true)
+  for(let i=0;i<300&&s.finish<0;i++)tick(s)
+  expect(s.results).toHaveLength(1)
 })

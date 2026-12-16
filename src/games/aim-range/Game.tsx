@@ -1,3 +1,4 @@
+import { AimFields } from './AimFields.tsx'
 // 에임 훈련장 화면 (설계 §8). 플랫폼 상태로 판을 시작하고, 같은 로직을 로컬에서 먼저 돌려 바로 반응한 뒤
 // 쏜 기록·걸음 기록을 묶어 onAction으로 보낸다. 3D 장면은 동적 import로만 불러 메인 번들에 넣지 않는다.
 // 지연: Pointer Lock unadjustedMovement(OS 가속 끔) + pointerrawupdate(프레임을 기다리지 않고 폴링마다 시점 갱신),
@@ -12,7 +13,7 @@ import type { Mode } from './constants.ts'
 import { headAdvance, isShotMode, logic, stepTick, tickMs } from './logic.ts'
 import type { Action, State } from './logic.ts'
 import {
-  CROSS_COLORS, cm360, hipDegPerCount, hipFov, loadBest, loadSettings, saveBest, saveSettings, scopedDegPerCount, scopedFov,
+  hipDegPerCount, hipFov, loadBest, loadSettings, saveBest, saveSettings, scopedDegPerCount, scopedFov,
 } from './sens.ts'
 import type { Settings } from './sens.ts'
 import { bodyAt, motionFor } from './targets.ts'
@@ -81,7 +82,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
   const [result, setResult] = useState<{ state: State; best: boolean; prevBest: number } | null>(null)
   const startedRef = useRef(false)
 
-  useEffect(() => saveSettings(settings), [settings])
+  useEffect(() => { saveSettings(settings) }, [settings])
 
   useEffect(() => {
     if (startedRef.current) return
@@ -461,87 +462,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
             {mode === 'spray' && ps.recoil === 'custom' && (
               <p className="ar-note">직접 조절 판은 연습용이라 기록과 JWD가 없습니다.</p>
             )}
-            <div className="ar-form">
-              <label>
-                감도 기준
-                <select className="input" value={s.game} onChange={(e) => set('game', e.target.value as Settings['game'])}>
-                  <option value="ow">오버워치</option>
-                  <option value="r6">레인보우식스 시즈</option>
-                  <option value="cm">직접 입력(cm/360)</option>
-                </select>
-              </label>
-              <label>
-                DPI
-                <input className="input" type="number" min={100} max={32000} step={50} value={s.dpi} onChange={(e) => set('dpi', Number(e.target.value))} />
-              </label>
-              {s.game === 'cm' ? (
-                <label>
-                  cm/360
-                  <input className="input" type="number" min={1} max={300} step={0.1} value={s.cm360} onChange={(e) => set('cm360', Number(e.target.value))} />
-                </label>
-              ) : (
-                <label>
-                  게임 안 감도
-                  <input className="input" type="number" min={0.01} max={100} step={0.01} value={s.sens} onChange={(e) => set('sens', Number(e.target.value))} />
-                </label>
-              )}
-              {s.game !== 'ow' && (
-                <label>
-                  세로 시야각
-                  <input className="input" type="number" min={60} max={90} step={1} value={s.fov} onChange={(e) => set('fov', Number(e.target.value))} />
-                </label>
-              )}
-              {s.game === 'r6' && mode === 'spray' && (
-                <label>
-                  2.5배율 조준 감도
-                  <input className="input" type="number" min={1} max={200} step={1} value={s.ads} onChange={(e) => set('ads', Number(e.target.value))} />
-                </label>
-              )}
-              <label>
-                조준점
-                <select className="input" value={s.crosshair} onChange={(e) => set('crosshair', e.target.value as Settings['crosshair'])}>
-                  <option value="dot">점</option>
-                  <option value="cross">십자</option>
-                </select>
-              </label>
-              <div className="ar-colors" role="radiogroup" aria-label="조준점 색">
-                {CROSS_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    role="radio"
-                    aria-checked={s.color === c}
-                    aria-label={c}
-                    className="ar-color"
-                    style={{ background: c }}
-                    onClick={() => set('color', c)}
-                  />
-                ))}
-              </div>
-              <label className="ar-check">
-                <input type="checkbox" checked={s.sound} onChange={(e) => set('sound', e.target.checked)} /> 효과음
-              </label>
-              {mode === 'spray' && ps.recoil === 'custom' && (
-                <>
-                  <label>
-                    수직 반동 {s.customUp}%
-                    <input type="range" min={0} max={300} step={5} value={s.customUp} onChange={(e) => set('customUp', Number(e.target.value))} />
-                  </label>
-                  <label>
-                    좌우 반동 {s.customSide}%
-                    <input type="range" min={0} max={300} step={5} value={s.customSide} onChange={(e) => set('customSide', Number(e.target.value))} />
-                  </label>
-                  <label>
-                    연사 속도 {s.customRpm} RPM
-                    <input type="range" min={300} max={1200} step={10} value={s.customRpm} onChange={(e) => set('customRpm', Number(e.target.value))} />
-                  </label>
-                </>
-              )}
-            </div>
-            <p className="ar-note">
-              지금 감도: 한 바퀴 {cm360(s).toFixed(1)}cm · 세로 시야각 {hipFov(s).toFixed(1)}°
-              {mode === 'spray' ? ` · 조준 시 ${scopedFov(s).toFixed(1)}°` : ''}
-            </p>
+            <AimFields s={s} set={set} spray={mode === 'spray'} custom={mode === 'spray' && ps.recoil === 'custom'} />
             <button type="button" className="btn btn-primary ar-start" onClick={() => engine.current?.start()}>
               시작
             </button>

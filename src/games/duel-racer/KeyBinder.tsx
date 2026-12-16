@@ -8,8 +8,12 @@ import { newButton, readPad, type PadInput } from './pad.ts'
 
 type Wait = { kind: 'kb' | 'pad'; action: Action; slot: number }
 
-export function KeyBinder({ onClose }: { onClose(): void }) {
+export function KeyBinder({ onClose, onSave }: { onClose?(): void; onSave?(saved: boolean): void }) {
   const map = useSyncExternalStore(subscribeKeyMap, getKeyMap)
+  function commit(next: typeof map | null) {
+    const ok = setKeyMap(next)
+    onSave?.(ok)
+  }
   const [wait, setWait] = useState<Wait | null>(null)
 
   useEffect(() => {
@@ -25,7 +29,7 @@ export function KeyBinder({ onClose }: { onClose(): void }) {
       e.stopImmediatePropagation()
       if (e.code === 'Escape') { setWait(null); return }
       if (wait.kind !== 'kb' || e.code === 'Enter' || !e.code) return
-      setKeyMap(bindKey(getKeyMap(), wait.action, wait.slot, e.code))
+      commit(bindKey(getKeyMap(), wait.action, wait.slot, e.code))
       setWait(null)
     }
     window.addEventListener('keydown', down, true)
@@ -44,7 +48,7 @@ export function KeyBinder({ onClose }: { onClose(): void }) {
       const b = newButton(prev, cur)
       prev = cur
       if (b !== null) {
-        setKeyMap(bindPad(getKeyMap(), wait.action, wait.slot, b))
+        commit(bindPad(getKeyMap(), wait.action, wait.slot, b))
         setWait(null)
         return
       }
@@ -68,7 +72,7 @@ export function KeyBinder({ onClose }: { onClose(): void }) {
         </button>
         {v !== undefined && !on && (
           <button type="button" aria-label={`${label} ${kind === 'kb' ? '키보드' : '패드'} ${i + 1}칸 지우기`} className="dr-bind-clear"
-            onClick={() => setKeyMap(clearSlot(getKeyMap(), kind, action, i))}>×</button>
+            onClick={() => commit(clearSlot(getKeyMap(), kind, action, i))}>×</button>
         )}
       </span>
     )
@@ -78,7 +82,7 @@ export function KeyBinder({ onClose }: { onClose(): void }) {
     <section className="dr-binder" role="region" aria-label="조작 설정">
       <div className="dr-binder-head">
         <h3>조작 설정</h3>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>닫기</button>
+        {onClose && <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>닫기</button>}
       </div>
       <p className="dr-board" role="status">
         {wait ? (wait.kind === 'kb' ? '바꿀 키를 누르세요 (Esc 취소)' : '바꿀 버튼을 누르세요 (Esc 취소)')
@@ -97,7 +101,7 @@ export function KeyBinder({ onClose }: { onClose(): void }) {
         </tbody>
       </table>
       <p className="dr-board">패드 왼쪽 스틱은 늘 조향입니다. Esc 나가기는 바꿀 수 없습니다</p>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setWait(null); setKeyMap(null) }}>기본값으로</button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setWait(null); commit(null) }}>기본값으로</button>
     </section>
   )
 }

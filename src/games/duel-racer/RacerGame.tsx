@@ -1,3 +1,4 @@
+import { SoundSettings } from './SoundSettings.tsx'
 // 레이싱 화면: 혼자 연습(설계 §5.5)과 온라인 대국(설계 §6). 물리(Rapier)·3D(Three)·레이스 코드는 여기서만 동적으로 불러온다.
 // HUD는 스냅숏을 몇 Hz로만 React 상태에 올린다(매 프레임 setState 금지). 차 그리기는 rAF 루프가 직접 한다.
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
@@ -551,29 +552,6 @@ function FullscreenButton({ target, inline = false }: { target: MutableRefObject
     <button type="button" className={inline ? 'btn btn-ghost' : 'btn btn-ghost dr-fs'} onClick={toggle}>
       전체화면
     </button>
-  )
-}
-
-/** 소리 켜기·전체 음량·엔진 음량(연습 메뉴, 레이스 중 소리 버튼 판) */
-function SoundSettings({ sound, onChange }: { sound: SoundPrefs; onChange(p: SoundPrefs): void }) {
-  const slider = (key: 'volume' | 'engine', label: string) => (
-    <label className="dr-sound-row">
-      <span>{label}</span>
-      <input
-        type="range" min={0} max={100} step={1} aria-label={label} disabled={!sound.on}
-        value={Math.round(sound[key] * 100)}
-        onChange={(e) => onChange({ ...sound, [key]: Number(e.currentTarget.value) / 100 })}
-      />
-    </label>
-  )
-  return (
-    <div className="dr-sound" role="group" aria-label="소리">
-      <button type="button" aria-pressed={sound.on} className={`btn btn-ghost btn-sm dr-ghost${sound.on ? ' is-on' : ''}`} onClick={() => onChange({ ...sound, on: !sound.on })}>
-        {sound.on ? '소리 켜짐' : '소리 꺼짐'}
-      </button>
-      {slider('volume', '전체 음량')}
-      {slider('engine', '엔진 소리')}
-    </div>
   )
 }
 

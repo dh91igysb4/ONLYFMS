@@ -83,18 +83,6 @@
 .ar-help { margin: 0; max-width: 520px; }
 .ar-note { margin: 0; font-size: 13px; color: var(--muted); }
 .ar-best { margin: 0; font-weight: 700; color: var(--win-text); }
-.ar-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px 12px;
-  width: min(100%, 620px);
-  text-align: left;
-}
-.ar-form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-.ar-check { display: flex !important; align-items: center; gap: 6px; }
-.ar-colors { display: flex; gap: 6px; align-items: center; }
-.ar-color { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; padding: 0; }
-.ar-color[aria-checked='true'] { border-color: var(--ink); }
 .ar-start { min-width: 160px; }
 .ar-result dl { display: grid; grid-template-columns: auto auto; gap: 4px 16px; margin: 0; }
 .ar-result dt { color: var(--muted); text-align: right; }

@@ -1,0 +1,30 @@
+.ps-nav { display:flex; flex-wrap:wrap; gap:6px; padding-bottom:12px; margin-bottom:16px; border-bottom:1px solid var(--line); }
+.ps-nav button { font:inherit; font-size:14px; font-weight:700; padding:9px 15px; border:1px solid transparent; border-radius:6px; background:transparent; color:var(--muted); cursor:pointer; }
+.ps-nav button:hover { border-color:var(--line); color:var(--ink); }
+.ps-nav button[aria-pressed=true] { color:var(--on-accent); background:var(--lime); }
+.ps-games { min-width:0; padding:4px; font-size:14px; }
+.ps-games-nav { border:0; padding:0; margin:14px 0 0; }
+.ps-games-nav button { border-color:var(--line); font-size:13px; padding:8px 11px; }
+.ps-games-nav button[aria-pressed=true] { background:var(--panel); border-color:var(--accent-strong); color:var(--accent-strong); }
+.ps-games p { margin:8px 0 14px; line-height:1.6; }
+.ps-games h4,.ps-games .dr-binder-head h3 { margin:18px 0 10px; font-size:15px; }
+.ps-notice { min-height:22px; color:var(--accent-strong); font-size:13px; padding-top:5px; }
+.ps-grid,.ps-games .ar-form,.ps-games .dr-sound { width:100%; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr)); align-items:center; gap:14px; }
+.ps-grid label,.ps-games .dr-sound-row { display:grid; gap:5px; color:var(--muted); font-size:13px; }
+.ps-games input,.ps-games select { min-width:0; max-width:100%; accent-color:var(--accent-strong); }
+.ps-games .ar-form input:invalid { border-color:var(--warn-text); }
+.ps-games .dr-sound button[aria-pressed=true] { color:var(--accent-strong); }
+.ps-games .dr-binder { margin-top:18px; border-top:1px solid var(--line); }
+.ps-games .dr-binds { border-collapse:collapse; width:100%; font-size:13px; }
+.ps-games .dr-binds :is(th,td) { text-align:left; border-bottom:1px solid var(--line); padding:6px 2px; }
+.ps-games .dr-bind-slot { display:inline-flex; align-items:center; margin:2px; }
+.ps-games .dr-bind-key { min-width:48px; justify-content:center; }
+.ps-games .dr-bind-key.is-on { border-color:var(--accent-strong); }
+.ps-games .dr-bind-clear { background:none; border:0; color:var(--muted); padding:5px; cursor:pointer; }
+.ps-games .dr-board { color:var(--muted); font-size:13px; }
+.ps-games .ar-note { font-size:13px; color:var(--muted); }
+.ps-games .dr-sound input { width:100%; }
+.ps-games .ps-notice:empty { min-height:6px; }
+.ps-games .ar-form .input { width:100%; }
+.ps-games .ar-form label { min-width:0; }
+.ps-games .ar-form .ar-check input { width:auto; }

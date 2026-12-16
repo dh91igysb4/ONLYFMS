@@ -1,0 +1,99 @@
+import {act,fireEvent,render,screen,waitFor} from '@testing-library/react'
+import {expect,it,vi} from 'vitest'
+import {Game} from './Game.tsx'
+import {create} from './match.ts'
+import {preferences,defaults,save} from './controls.ts'
+
+vi.mock('./stadium.ts',()=>({stadium:async()=>({render(){},dispose(){}})}))
+it('실제 키 이벤트, 설정 저장, 일시 정지와 재생을 거쳐 20회 경기를 마친다',async()=>{
+  let frame:FrameRequestCallback=()=>{}
+  const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
+  save({...defaults,audio:false})
+  const send=vi.fn()
+  const ui=render(<Game publicState={create(137)} score={null} finished={false} onAction={send} remainingMs={null} error={null} busy={false}/>)
+  try{
+    const click=(name:string|RegExp)=>fireEvent.click(screen.getByRole('button',{name}))
+    await screen.findByRole('button',{name:/킥오프/})
+    click(/조작 및 경기 설정/);click('방향키');click('미들 키 변경')
+    fireEvent.keyDown(window,{code:'Digit2'})
+    expect(screen.getByRole('status').textContent).toContain('이미')
+    fireEvent.keyDown(window,{code:'KeyQ'})
+    expect(preferences().codes[3]).toBe('KeyQ')
+    click(/킥오프/)
+    act(()=>frame(100))
+    fireEvent.keyDown(window,{code:'ArrowRight'})
+    fireEvent.keyDown(window,{code:'KeyQ'})
+    fireEvent.keyUp(window,{code:'ArrowRight'})
+    act(()=>frame(130))
+    expect(screen.getByText('→ 미들')).toBeTruthy()
+    act(()=>{for(let j=1;j<=36;j++)frame(130+200*j)})
+    fireEvent.keyDown(window,{code:'Escape'})
+    click('직전 장면')
+    send.mockClear()
+    click('골문 보기')
+    fireEvent.input(screen.getByRole('slider'),{target:{value:35}})
+    act(()=>frame(8200))
+    expect(send).not.toHaveBeenCalled()
+    click('닫기');click(/이어 하기/)
+    act(()=>{for(let j=0;j<900;j++)frame(8400+j*200)})
+    await waitFor(()=>expect(screen.getByText(/FULL TIME/)).toBeTruthy())
+    expect(screen.getAllByRole('button')).toHaveLength(20)
+  }finally{ui.unmount();raf.mockRestore();save(defaults)}
+})
+
+it.each([
+  ['',0,'미들'],['ShiftLeft',0,'로우'],['Space',0,'하이'],['Space',2,'컬랩스']
+] as const)('F 토글과 %s + 버튼 %i 입력',async(mod,button,label)=>{
+  let frame:FrameRequestCallback=()=>{}
+  const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
+  save({...defaults,audio:false})
+  const ui=render(<Game publicState={create(137)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
+  try{
+    fireEvent.click(await screen.findByRole('button',{name:/킥오프/}))
+    expect(screen.getByText(/준비 ON/)).toBeTruthy()
+    fireEvent.keyDown(window,{code:'KeyF'})
+    fireEvent.keyDown(window,{code:'KeyF',repeat:true})
+    fireEvent.keyUp(window,{code:'KeyF'})
+    fireEvent.keyDown(window,{code:'Escape'})
+    fireEvent.click(screen.getByRole('button',{name:/이어 하기/}))
+    expect(screen.getByText(/준비 OFF/)).toBeTruthy()
+    fireEvent.keyDown(window,{code:'KeyF'})
+    act(()=>frame(100))
+    fireEvent.keyDown(window,{code:'KeyA'})
+    if(mod)fireEvent.keyDown(window,{code:mod})
+    fireEvent.mouseDown(ui.container.querySelector('.ll-world')!,{button})
+    if(mod)fireEvent.keyUp(window,{code:mod})
+    fireEvent.keyUp(window,{code:'KeyA'})
+    act(()=>frame(140))
+    expect(screen.getByText('← '+label)).toBeTruthy()
+    expect(screen.getByText(/준비 ON/)).toBeTruthy()
+  }finally{ui.unmount();raf.mockRestore();save(defaults)}
+})
+
+it.each([
+  ['', 'KeyI','미들'],['ShiftLeft','KeyI','로우'],['Space','KeyI','하이'],['ShiftLeft','KeyO','컬랩스']
+] as const)('키보드 전용 %s + %s',async(mod,code,label)=>{
+  let frame:FrameRequestCallback=()=>{}
+  const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
+  save({...defaults,audio:false})
+  const ui=render(<Game publicState={create(137)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
+  try{
+    await screen.findByRole('button',{name:/킥오프/})
+    const key=(code:string)=>fireEvent.keyDown(window,{code})
+    key('KeyK')
+    expect(preferences().keyboard).toBe(true)
+    key('Enter')
+    key('KeyV')
+    expect(preferences().eyes).toBe(false)
+    key('Escape')
+    key('Enter')
+    act(()=>frame(100))
+    fireEvent.mouseDown(ui.container.querySelector('.ll-world')!,{button:2})
+    key('KeyD')
+    if(mod)key(mod)
+    key(code)
+    fireEvent.keyUp(window,{code:'KeyD'})
+    act(()=>frame(140))
+    expect(screen.getByText('→ '+label)).toBeTruthy()
+  }finally{ui.unmount();raf.mockRestore();save(defaults)}
+})
