@@ -1,4 +1,4 @@
-import {COUNT,HEIGHT,PIPE,R,WIDTH,add,dot,len,limit,mix,sub,unit,v,type Vec} from './constants.ts'
+import {COUNT,HEIGHT,PIPE,R,WIDTH,add,dot,ease,len,limit,mix,sub,unit,v,type Vec} from './constants.ts'
 import {distance,forwardStep,duration,guardPose,rest,type Body,type Guard,type Kick} from './anatomy.ts'
 
 export type Range='mix'|'near'|'mid'|'far'
@@ -187,10 +187,32 @@ function followUp(s:Match){
 export function carry(s:Match){
   return s.finish>=0 && s.results[s.results.length-1]==='catch'?limit((s.tick-s.finish)/16):0
 }
+// Predict only from the in-flight ball. Use the same drag, spin and bounce as live play.
+function trackGloves(s:Match){
+  const g=s.keeper,b=s.ball,old=g.reach
+  if(!g.move){delete g.reach;return}
+  const plane=g.z+.43
+  const arrival=b.u.z<-.5?(b.p.z-plane)/-b.u.z:Infinity
+  if(s.time>0&&s.finish<0&&s.contact<0&&arrival>=-.025&&arrival<.22){
+    const probe={...b,p:{...b.p},u:{...b.u}}
+    for(let i=0;i<54&&probe.p.z>plane;i++)fly(probe)
+    const point=v(probe.p.x,probe.p.y,plane)
+    const weight=ease(.035,.16,g.age)*(1-ease(.09,.22,arrival))
+    g.reach={
+      point:old?mix(old.point,point,.48):point,
+      weight:Math.min(weight,(old?.weight??0)+.2)
+    }
+  }else if(old){
+    // Release gradually after a parry or miss instead of chasing the rebound.
+    if(old.weight<=.12)delete g.reach
+    else g.reach={point:old.point,weight:old.weight-.12}
+  }
+}
 export function tick(s:Match,input:Pad=idle){
   if(s.done)return
   s.tick++;s.time++
   move(s.keeper,s.finish>=0?idle:input)
+  trackGloves(s)
   const body=guardPose(s.keeper,carry(s))
   if(s.finish>=0){
     if(s.tick-s.finish>=80){reset(s);return}

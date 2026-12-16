@@ -41,3 +41,48 @@ for(const side of [-1,1]){
     }
   })
 }
+
+import {len,sub,v} from './constants.ts'
+function incoming(x:number,y:number,side:number,move=4){
+  const s=create(12)
+  s.time=1
+  s.ball={p:v(x,y,8.4),u:v(0,1.8,-20),spin:0,lift:0}
+  tick(s,{...idle,move,side})
+  for(let i=1;i<20;i++)tick(s)
+  return s
+}
+for(const side of [-1,1]){
+  it('같은 미들 다이빙에서도 공 높이에 맞게 팔꿈치와 장갑만 조절한다 '+side,()=>{
+    const low=incoming(side*2.8,.77,side),high=incoming(side*2.8,1.28,side)
+    const a=guardPose(low.keeper),b=guardPose(high.keeper)
+    expect(a.hip).toEqual(b.hip)
+    expect(a.legs).toEqual(b.legs)
+    for(const i of [0,1]){
+      expect(b.arms[i].end.y-a.arms[i].end.y).toBeGreaterThan(.2)
+      for(const arm of [a.arms[i],b.arms[i]]){
+        expect(len(sub(arm.end,arm.mid))).toBeCloseTo(.365,5)
+        expect(len(sub(arm.mid,arm.joint))).toBeCloseTo(.365,5)
+      }
+    }
+    for(const s of [low,high]){
+      for(let i=0;i<60&&s.finish<0;i++)tick(s)
+      expect(s.results[0]).toBe('catch')
+    }
+  })
+}
+it('반대편 다이빙과 무입력은 자동 선방하지 않는다',()=>{
+  for(const s of [incoming(-2.8,1,1),incoming(2.8,1,0,0)]){
+    expect(guardPose(s.keeper)).toEqual(guardPose({...s.keeper,reach:undefined}))
+    for(let i=0;i<60&&s.finish<0;i++)tick(s)
+    expect(s.results[0]).toBe('goal')
+  }
+})
+it('슛 전이나 멀어지는 공에는 손을 유도하지 않는다',()=>{
+  for(const time of [-10,3]){
+    const s=create(1)
+    s.time=time
+    s.ball={p:v(0,1,2),u:v(0,0,time<0?-12:12),spin:0,lift:0}
+    tick(s,{...idle,move:4})
+    expect(s.keeper.reach).toBeUndefined()
+  }
+})

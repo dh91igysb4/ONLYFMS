@@ -3,6 +3,7 @@ import {v,add,sub,unit,dot,len,mix,ease,limit,sides,type Vec} from './constants.
 export interface Guard {
   x:number;z:number;vx:number;vz:number;stride:number
   move:number;side:number;age:number;brace:boolean
+  reach?:Readonly<{point:Readonly<Vec>;weight:number}>
 }
 export interface Limb { joint:Vec; mid:Vec; end:Vec }
 export interface Body { hip:Vec; chest:Vec; head:Vec; arms:Limb[]; legs:Limb[]; across:Vec; forward:Vec }
@@ -107,10 +108,33 @@ function chain(joint:Vec,target:Vec,pole:Vec,bone:number):Limb{
 function athlete(hip:Vec,up:Vec,across:Vec,forward:Vec,hands:Vec[],boots:Vec[]):Body{
   const chest=add(hip,up,.51), head=add(chest,up,.235)
   return {hip,chest,head,across,forward,
-    arms:sides.map((s,i)=>chain(add(chest,across,.202*s),hands[i],add(add(v(0,-1,0),forward,-.65),across,s*.52),.365)),
+    arms:sides.map((s,i)=>armChain(add(chest,across,.202*s),hands[i],forward,across,s)),
     legs:sides.map((s,i)=>chain(add(hip,across,s*.115),boots[i],add(forward,across,s*.24),.448))}
 }
+const armBone=.365
+function armChain(shoulder:Vec,hand:Vec,forward:Vec,across:Vec,side:number){
+  return chain(shoulder,hand,add(add(v(0,-1,0),forward,-.65),across,side*.52),armBone)
+}
 export function guardPose(g:Guard,carry=0):Body{
+  const body=basePose(g,carry)
+  if(!g.move||!g.reach)return body
+  const {point,weight}=g.reach
+  // Frame the ball with the palms along the shoulder line, even when diving sideways.
+  for(const i of [0,1]){
+    const arm=body.arms[i], side=sides[i]
+    const aim=add(point,body.across,side*.104)
+    const ray=sub(aim,arm.joint)
+    const reachable=add(arm.joint,unit(ray),Math.min(2*armBone,len(ray)))
+    const offset=sub(reachable,arm.end), gap=len(offset)
+    const influence=weight*(1-carry)*(1-ease(.12,.50,gap))*(1-ease(.80,1.40,len(ray)))
+    if(influence<=0)continue
+    const hand=add(arm.end,offset,influence*Math.min(1,.18/(gap||1)))
+    hand.y=Math.max(.116,hand.y)
+    body.arms[i]=armChain(arm.joint,hand,body.forward,body.across,side)
+  }
+  return body
+}
+function basePose(g:Guard,carry:number):Body{
   if(g.side && g.move)return flank(g,carry)
   const {move:m,side:s,age:t}=g
   const low=m===1, block=m===2, high=m===3

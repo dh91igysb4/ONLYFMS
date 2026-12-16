@@ -85,6 +85,13 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
       Object.assign(g,rest(),{move:3,side:-1,age:.386+.018*Math.sin(orbit),x:-.55})
     }
     if(!title&&g.move)g.age=Math.max(0,g.age-(1-a)/60)
+    if(!title&&g.move){
+      const from=prev.keeper.reach,to=g.reach
+      if(from||to)g.reach={
+        point:from&&to?mix(from.point,to.point,a):(from??to)!.point,
+        weight:(from?.weight??0)*(1-a)+(to?.weight??0)*a
+      }
+    }
     const body=guardPose(g,title?0:carry(s)), t=(s.time-1+a)/60
     const shotDirection=s.previousAim&&s.turnAt!==undefined?mix(s.previousAim,s.play.aim,ease(0,10,s.tick-s.turnAt+a)):s.play.aim
     const striker=strikerPose({...s.play,aim:shotDirection},t)
