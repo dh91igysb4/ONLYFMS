@@ -254,9 +254,11 @@ html:has(.ll[data-expanded=true]),body:has(.ll[data-expanded=true]){overflow:hid
 }
 
 .ll .ll-save-mode button{white-space:nowrap;padding-inline:3px}
-.ll-distance{grid-template-columns:calc(.84 * var(--key)) var(--key);column-gap:calc(.22 * var(--key))}
-.ll .ll-distance .ll-tackle{
-  grid-row:1 / span 2;align-self:center;height:calc(.84 * var(--key));font-size:clamp(13px,3.5cqh,17px)
+.ll-auto{
+  --key:clamp(62px,min(21cqw,23cqh),96px);
+  grid-template-columns:calc(.72 * var(--key)) var(--key);grid-template-rows:var(--key);
+  bottom:calc(var(--base) + .4 * var(--key));gap:clamp(9px,2cqw,16px)
 }
-.ll .ll-distance button:last-child{transform:translateX(-14%)}
+.ll .ll-auto .ll-tackle{height:calc(.72 * var(--key));transform:translateY(-32%);font-size:clamp(13px,3.5cqh,17px)}
+.ll .ll-auto button:last-child{transform:none;font-size:clamp(15px,4cqh,19px)}
 .ll[data-touch=true] .ll-bottom:empty{display:none}

@@ -171,11 +171,11 @@ it.each([
 })
 
 it.each([
-  ['key','Space','짧게'],['key','KeyQ','길게'],['key','KeyE','태클'],
-  ['keys','KeyI','짧게'],['keys','KeyO','길게'],
-  ['mouse','0','짧게'],['mouse','2','길게'],
-  ['touch','짧게','짧게'],['touch','길게','길게'],['touch','태클','태클']
-])('거리 선택 기본 입력 %s %s → %s',async(device,code,label)=>{
+  ['key','Space','다이빙'],['key','KeyQ','다이빙'],['key','KeyE','태클'],
+  ['keys','KeyI','다이빙'],['keys','KeyO','다이빙'],
+  ['mouse','0','다이빙'],['mouse','2','다이빙'],
+  ['touch','다이빙','다이빙'],['touch','태클','태클']
+])('통합 다이빙 기본 입력 %s %s → %s',async(device,code,label)=>{
   const touch=device==='touch'
   if(touch)Object.defineProperty(navigator,'maxTouchPoints',{value:5,configurable:true})
   let frame:FrameRequestCallback=()=>{}
@@ -184,10 +184,11 @@ it.each([
   const ui=render(<Game publicState={create(50)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
   try{
     const start=await screen.findByRole('button',{name:/킥오프/})
-    expect(screen.getByRole('button',{name:'거리 선택'}).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button',{name:'통합 다이빙'}).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(start)
     act(()=>frame(100))
     if(touch){
+      expect(ui.container.querySelectorAll('.ll-pads button')).toHaveLength(2)
       fireEvent.pointerDown(screen.getByRole('button',{name:code}))
     }else{
       fireEvent.keyDown(window,{code:'ControlLeft',ctrlKey:true})

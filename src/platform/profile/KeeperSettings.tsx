@@ -41,7 +41,7 @@ export function KeeperSettings({ notify }: { notify: (saved: boolean | null) => 
         <option value="mouse">마우스 + 키보드</option><option value="keys">키보드 전용</option>
       </select></label>
       <label>선방 방식<select className="input" value={cfg.scheme} onChange={e=>change({...cfg,scheme:e.target.value as Config['scheme']})}>
-        <option value="distance">거리 선택 (짧게·길게)</option>
+        <option value="auto">통합 다이빙</option>
         <option value="height">높이 선택 (낮게·높게)</option>
         <option value="manual">세부 조작 (4동작)</option>
       </select></label>
@@ -63,8 +63,9 @@ export function KeeperSettings({ notify }: { notify: (saved: boolean | null) => 
     </div>
     </>}
     {error && <p role="alert">{error}</p>}
-    {cfg.scheme==='distance' ? <>
-      <p className="muted">{cfg.mode} 이동·방향 · {cfg.keyboard?'Space / I':'Space / 좌클릭'} 짧게(캐칭) · {cfg.keyboard?'Q / O':'Q / 우클릭'} 길게(쳐내기) · 높이 자동</p>
+    {cfg.scheme==='auto' ? <>
+      <p className="muted">{cfg.mode} 이동·방향 · Space 또는 {cfg.keyboard?'I':'좌클릭'} 다이빙 · 높이와 거리 자동 조절</p>
+      <p className="muted">가까운 공은 잡고 먼 공은 쳐냅니다.</p>
       <p className="muted">Ctrl 누르고 수비 · Shift 질주 · E 슬라이딩 태클 · {cfg.keyboard
         ? '공 자동 추적 · V 시점 변경'
         : 'R 공 보기'}</p>

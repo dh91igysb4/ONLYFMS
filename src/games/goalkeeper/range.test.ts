@@ -5,10 +5,10 @@ import {append} from './controls.ts'
 import {logic} from './logic.ts'
 import {copy,create,idle,saves,tick,type Pad} from './match.ts'
 
-function flight(x:number,y:number,move:number,side=Math.sign(x)){
+function flight(x:number,y:number,move:number=saves.dive,side=Math.sign(x),vx=0){
   const s=create(55)
   s.time=4
-  s.ball={p:v(x,y,8.4),u:v(0,1.8,-20),spin:0,lift:0}
+  s.ball={p:v(x,y,8.4),u:v(vx,1.8,-20),spin:0,lift:0}
   const initial=copy(s),runs:number[]=[]
   const start={...idle,move,side,x:side}
   append(runs,start)
@@ -24,27 +24,46 @@ function flight(x:number,y:number,move:number,side=Math.sign(x)){
 }
 
 for(const side of [-1,1]){
-  it.each([[.17,1],[1,4],[2.05,3]])('좌우 '+side+' 방향에서 높이 %f에 맞춰 자세 %d를 고르고 사거리를 구별한다',(height,pose)=>{
-    const near=flight(side*1.6,height,saves.short)
+  it.each([[.17,1],[1,4],[2.05,3]])('같은 다이빙 입력으로 방향 '+side+', 높이 %f에 맞춰 자세 %d와 거리를 정한다',(height,pose)=>{
+    const near=flight(side*1.6,height)
     expect(near.pose).toMatchObject({action:'short',move:pose,side})
     expect(near.results).toEqual(['catch'])
-    expect(flight(side*3.2,height,saves.short).results).toEqual(['goal'])
-    const far=flight(side*3.2,height,saves.long)
+    const far=flight(side*3.2,height)
     expect(far.pose).toMatchObject({action:'long',move:pose,side})
     expect(far.results).toEqual(['parry'])
-    expect(flight(side*3.2,height,saves.long,-side).results).toEqual(['goal'])
+    expect(flight(side*3.2,height,saves.dive,-side).results).toEqual(['goal'])
+  })
+  it.each([2.3,2.5,2.7])('방향 '+side+' 거리 %fm의 허리 슛은 거리 전환 구간에서도 막는다',x=>{
+    const save=flight(side*x,1)
+    expect(['catch','parry']).toContain(save.results[0])
   })
 }
 
-it('정면에서 양손이 닿아도 긴 선방은 공을 쳐낸다',()=>{
-  expect(flight(0,1,saves.short).results).toEqual(['catch'])
-  expect(flight(0,1,saves.long).results).toEqual(['parry'])
+it('공의 위치와 슈터의 목표가 같아도 실제 횡속도에 따라 다이빙 거리가 달라진다',()=>{
+  const inward=flight(2.4,1,saves.dive,1,-2.3)
+  const outward=flight(2.4,1,saves.dive,1,2.3)
+  expect(inward.pose.action).toBe('short')
+  expect(inward.results).toEqual(['catch'])
+  expect(outward.pose.action).toBe('long')
+  expect(outward.results).toEqual(['parry'])
+})
+
+it('정면의 허리 높이 슛은 제자리에서 잡는다',()=>{
+  const front=flight(0,1)
+  expect(front.pose).toMatchObject({side:0,action:'short'})
+  expect(front.results).toEqual(['catch'])
+})
+
+it('기존 6번 입력 기록도 통합 다이빙과 같은 판정으로 재생한다',()=>{
+  for(const x of [1.6,3.2])expect(flight(x,1,6)).toEqual(flight(x,1))
 })
 
 it('발 또는 하체에 맞은 공은 짧은 다이빙에서도 캐칭하지 않는다',()=>{
   const s=create(47)
   s.time=4
-  tick(s,{...idle,move:saves.short,side:1})
+  s.ball={p:v(1.6,1,8.4),u:v(0,1.8,-20),spin:0,lift:0}
+  tick(s,{...idle,move:saves.dive,side:1,x:1})
+  expect(s.keeper.action).toBe('short')
   const boot=guardPose({...s.keeper,age:2/60}).legs[0].end
   s.ball={p:{...boot},u:v(0,0,-1),spin:0,lift:0}
   tick(s)
@@ -60,15 +79,15 @@ function travel(move:number,x:number,z:number,frames=30){
   return s.keeper
 }
 it('입력 순간의 전진·후진·대각선 방향을 유지하고 회복하면 행동을 해제한다',()=>{
-  for(const move of [saves.short,saves.long]){
-    const front=travel(move,0,1),back=travel(move,0,-1)
-    expect(front.z).toBeGreaterThan(3.5)
-    expect(back.z).toBeLessThan(3.5)
-    expect(front.z-3.5).toBeCloseTo(3.5-back.z)
-    const diagonal=travel(move,-1,1)
-    expect(diagonal.x).toBeLessThan(0)
-    expect(diagonal.z-3.5).toBeCloseTo(-diagonal.x)
-    expect(diagonal.z).toBeLessThan(front.z)
+  const front=travel(saves.dive,0,1),back=travel(saves.dive,0,-1)
+  expect(front.z).toBeGreaterThan(3.5)
+  expect(back.z).toBeLessThan(3.5)
+  expect(front.z-3.5).toBeCloseTo(3.5-back.z)
+  for(const x of [-1,1])for(const z of [-1,1]){
+    const diagonal=travel(saves.dive,x,z)
+    expect(x*diagonal.x).toBeGreaterThan(0)
+    expect(z*(diagonal.z-3.5)).toBeCloseTo(x*diagonal.x)
+    expect(Math.abs(diagonal.z-3.5)).toBeLessThan(front.z-3.5)
   }
   for(const move of Object.values(saves)){
     const done=travel(move,1,0,80)
@@ -102,4 +121,32 @@ it('전력 질주와 일반 이동, 수비 자세의 속도를 구별한다',()=
   expect(pace({...run,brace:true})).toBeCloseTo(2.4)
   expect(pace(run)).toBeCloseTo(5.5)
   expect(pace({...run,sprint:true})).toBeCloseTo(7.8)
+})
+
+it('슛을 차기 전에는 목표를 미리 읽지 않고, 늦은 다이빙은 먼 공을 놓친다',()=>{
+  const before=create(91)
+  const other=copy(before)
+  other.play={...before.play,target:v(3.4,2.2,0)}
+  const pad={...idle,move:saves.dive,x:1,side:1}
+  tick(before,pad)
+  tick(other,pad)
+  expect(before.keeper).toEqual(other.keeper)
+  expect(before.keeper.travel?.height).toBeUndefined()
+  const late=create(91)
+  late.time=4
+  late.ball={p:v(3.2,1,3),u:v(0,0,-20),spin:0,lift:0}
+  tick(late,pad)
+  for(let i=1;i<30&&late.finish<0;i++)tick(late)
+  expect(late.results).toEqual(['goal'])
+})
+
+it('이동한 골키퍼를 기준으로 다이빙 거리를 정한다',()=>{
+  const s=create(91)
+  s.keeper.x=1.6
+  s.time=4
+  s.ball={p:v(3.2,1,8.4),u:v(0,1.8,-20),spin:0,lift:0}
+  tick(s,{...idle,move:saves.dive,x:1,side:1})
+  expect(s.keeper.action).toBe('short')
+  for(let i=1;i<100&&s.finish<0;i++)tick(s)
+  expect(s.results).toEqual(['catch'])
 })

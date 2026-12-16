@@ -1,12 +1,12 @@
 import {fly,saves,type Match,type Pad} from './match.ts'
 export type Mode='WASD'|'방향키'
-export type Scheme='distance'|'height'|'manual'
+export type Scheme='auto'|'height'|'manual'
 export type Config={scheme:Scheme;keyboard?:boolean;mode:Mode;codes:string[];eyes:boolean;audio:boolean}
-export const defaults:Config={scheme:'distance',keyboard:false,mode:'WASD',codes:['Digit1','Digit2','Digit3','Digit4'],eyes:true,audio:true}
+export const defaults:Config={scheme:'auto',keyboard:false,mode:'WASD',codes:['Digit1','Digit2','Digit3','Digit4'],eyes:true,audio:true}
 export const labels=['로우','컬랩스','하이','미들']
 export const front=['정면 캐칭','1대1 블로킹','공중볼 캐칭','허리 캐칭']
 export const directions={WASD:['KeyA','KeyD','KeyW','KeyS'],'방향키':['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']}
-export const distanceKeys:Readonly<Partial<Record<string,number>>>={Space:saves.short,KeyQ:saves.long,KeyE:saves.tackle}
+export const autoKeys:Readonly<Partial<Record<string,number>>>={Space:saves.dive,KeyQ:saves.dive,KeyE:saves.tackle}
 export const reserved=['KeyI','KeyO','KeyV']
 export function keyboardConfig(c:Config):Config{
   const codes=[...c.codes]
@@ -24,7 +24,8 @@ export function preferences():Config{
   try{
     const c=JSON.parse(localStorage.getItem(storage)||'null')
     if(!c || typeof c!=='object')return defaults
-    if(!['distance','height','manual'].includes(c.scheme))c.scheme=c.assisted===false?'manual':'distance'
+    if(c.scheme==='distance')c.scheme='auto'
+    if(!['auto','height','manual'].includes(c.scheme))c.scheme=c.assisted===false?'manual':'auto'
     delete c.assisted
     if(Array.isArray(c?.codes)&&c.codes.length===3){
       const free=['Digit4','Digit5','Digit6','Digit7'].find(k=>!c.codes.includes(k))
@@ -68,7 +69,7 @@ export class Input{
     const [l,r,u,d]=directions[c.mode].map(k=>Number(this.held.has(k)))
     const axis=(n:number)=>Math.round(Math.max(-1,Math.min(1,n))*100)/100
     const x=axis(r-l+this.x),z=axis(u-d+this.z)
-    if(c.scheme!=='distance')return {x,z,move:0,side:0,brace:this.brace}
+    if(c.scheme!=='auto')return {x,z,move:0,side:0,brace:this.brace}
     const stick=this.touch&&!c.keyboard&&!l&&!r&&!u&&!d
     const sprint=this.held.has('ShiftLeft')||this.held.has('ShiftRight')||(stick&&Math.hypot(x,z)>.86)
     const brace=!sprint&&(this.held.has('ControlLeft')||this.held.has('ControlRight')||(stick&&Math.hypot(x,z)<.4))
@@ -76,8 +77,8 @@ export class Input{
   }
   action(c:Config,button:number,s:Match,shift=false){
     if(this.pending || (button!==0 && button!==2))return
-    if(c.scheme==='distance'){
-      this.press(c,button===0?saves.short:saves.long)
+    if(c.scheme==='auto'){
+      this.press(c,saves.dive)
       return
     }
     if(c.scheme==='height'){

@@ -1,7 +1,7 @@
 import { hipDegPerCount, loadSettings } from '../aim-range/sens.ts'
 import {useEffect,useRef,useState,type PointerEvent} from 'react'
 import type {GameProps} from '../ui.ts'
-import {keyboardConfig,reserved,defaults,directions,distanceKeys,front,key,labels,preferences,save,valid,type Config} from './controls.ts'
+import {keyboardConfig,reserved,defaults,directions,autoKeys,front,key,labels,preferences,save,valid,type Config} from './controls.ts'
 import {limit} from './constants.ts'
 import {saves,type Match} from './match.ts'
 import {Session,resultNames,status,type Phase} from './session.ts'
@@ -131,11 +131,11 @@ export function Game(props:GameProps){
       if(game.phase==='review'&&e.code==='Escape'){change(game.origin);return}
       if(game.phase!=='live'||e.altKey||e.metaKey)return
       const c=game.config
-      const distance=c.scheme==='distance'
-      if(e.ctrlKey&&!distance)return
+      const autoDive=c.scheme==='auto'
+      if(e.ctrlKey&&!autoDive)return
       if(e.code==='Escape'){change('pause');return}
-      if(distance){
-        const move=distanceKeys[e.code]
+      if(autoDive){
+        const move=autoKeys[e.code]
         if(move){
           e.preventDefault()
           if(!e.repeat)game.pad.press(c,move)
@@ -199,9 +199,9 @@ export function Game(props:GameProps){
     e.currentTarget.style.setProperty('--x',game.pad.x*32+'%')
     e.currentTarget.style.setProperty('--z',-game.pad.z*32+'%')
   }
-  const distance=cfg.scheme==='distance', manual=cfg.scheme==='manual'
+  const autoDive=cfg.scheme==='auto', manual=cfg.scheme==='manual'
   const schemes=<div className="ll-row ll-mode ll-save-mode">
-    <button aria-pressed={distance} onClick={()=>update({...cfg,scheme:'distance'})}>거리 선택</button>
+    <button aria-pressed={autoDive} onClick={()=>update({...cfg,scheme:'auto'})}>통합 다이빙</button>
     <button aria-pressed={cfg.scheme==='height'} onClick={()=>update({...cfg,scheme:'height'})}>높이 선택</button>
     <button aria-pressed={manual} onClick={()=>update({...cfg,scheme:'manual'})}>세부 · 4동작</button>
   </div>
@@ -209,14 +209,14 @@ export function Game(props:GameProps){
   const [low,high]=mobile?['아래 버튼','위 버튼']:cfg.keyboard?['I','O']:['좌클릭','우클릭']
   const [left,right]=cfg.mode==='WASD'?['A','D']:['←','→']
   const modeNames=cfg.keyboard?['Shift + I','O','Space + I','I']:['Shift + 좌클릭','우클릭','Space + 좌클릭','좌클릭']
-  const guide=distance?<>
+  const guide=autoDive?<>
     <div className="ll-guide">
-      <div><small>짧은 다이빙 · 캐칭</small><strong>{mobile?'짧게':cfg.keyboard?'Space / I':'Space / 좌클릭'}</strong></div>
-      <div><small>긴 다이빙 · 쳐내기</small><strong>{mobile?'길게':cfg.keyboard?'Q / O':'Q / 우클릭'}</strong></div>
+      <div><small>다이빙</small><strong>{mobile?'다이빙 버튼':cfg.keyboard?'Space / I':'Space / 좌클릭'}</strong></div>
+      <div><small>슬라이딩 태클</small><strong>{mobile?'태클 버튼':'E'}</strong></div>
     </div>
-    <p>{mobile?'스틱으로':cfg.mode+'로'} 방향을 정하세요. 공 높이에 맞춰 손을 뻗어요.</p>
-    <p>{mobile?'스틱을 놓으면 수비 자세, 끝까지 밀면 질주해요. 가까운 공은 태클로 잡으세요.':
-      'Ctrl 수비 자세 · Shift 질주 · E 슬라이딩 태클'+(cfg.keyboard?' · V 시점 전환':' · R 공 보기')}</p>
+    <p>{mobile?'스틱으로':cfg.mode+'로'} 방향을 잡고 다이빙하세요. 가까운 공은 잡고 먼 공은 쳐내요.</p>
+    <p>{mobile?'스틱을 놓으면 수비 자세, 끝까지 밀면 질주해요.':
+      'Ctrl 수비 자세 · Shift 질주'+(cfg.keyboard?' · V 시점 전환':' · R 공 보기')}</p>
   </>:<>
     <div className="ll-guide">
       <div><small>낮은 다이빙</small><strong>{low}</strong></div>
@@ -282,14 +282,14 @@ export function Game(props:GameProps){
       <div className="fm-card fm-info"><h3>훈련 정보 <small>개인 훈련</small></h3>
        <dl><dt>슈팅 거리</dt><dd>{rangeName}</dd><dt>진행 상황</dt><dd>{results.length} / 20회</dd><dt>획득 점수</dt><dd>{hud.score.toLocaleString()} / 1,000</dd></dl>
        <div className="fm-progress"><i style={{width:results.length*5+'%'}}/></div>
-       <div className="fm-flex"><button onClick={()=>update({...cfg,eyes:!cfg.eyes})}>시점　{cfg.eyes?'1인칭':'3인칭'}</button>{!distance&&<button onClick={toggleReady}>준비　{ready?'ON':'OFF'}</button>}</div>
+       <div className="fm-flex"><button onClick={()=>update({...cfg,eyes:!cfg.eyes})}>시점　{cfg.eyes?'1인칭':'3인칭'}</button>{!autoDive&&<button onClick={toggleReady}>준비　{ready?'ON':'OFF'}</button>}</div>
        {phase==='pause'&&<div className="fm-flex">
         {game.archive[results.length-1]&&<button onClick={()=>review(results.length-1)}>직전 장면</button>}
         <button onClick={()=>{change('report');send.current({type:'give_up'})}}>경기 종료</button>
        </div>}
       </div>
       <div className="fm-card fm-actions">
-        <h3>선방 조작 <small>{distance?'거리 선택 · 높이 자동':manual?'세부 · 4동작':'높이 선택'}</small></h3>
+        <h3>선방 조작 <small>{autoDive?'거리·높이 자동':manual?'세부 · 4동작':'높이 선택'}</small></h3>
         {!manual?guide:
         <table><thead><tr><th>유형</th><th>조작</th><th>정면 동작</th><th>보조 키</th></tr></thead>
         <tbody>{labels.map((l,i)=><tr key={l}><td><i/>{l}</td><td>{mobile?l:modeNames[i]}</td><td>{front[i]}</td><td>{key(cfg.codes[i])}</td></tr>)}</tbody></table>}
@@ -318,8 +318,8 @@ export function Game(props:GameProps){
         </div>)}
       </div>
       </>}
-      <div className="ll-row"><small>{cfg.keyboard?'공 자동 추적 · V 시점 전환':touch?manual?'스틱 이동 · 화면 드래그로 시선 조절':'스틱 이동 · 공 자동 추적':'마우스 시점 조절'}{!distance&&!mobile&&' · F 준비 자세 전환'}</small><button onClick={()=>update(defaults)}>초기화</button></div>
-      {!distance&&<div className="ll-row"><button onClick={toggleReady} aria-pressed={ready}>준비 자세 {ready?'ON':'OFF'}</button></div>}
+      <div className="ll-row"><small>{cfg.keyboard?'공 자동 추적 · V 시점 전환':touch?manual?'스틱 이동 · 화면 드래그로 시선 조절':'스틱 이동 · 공 자동 추적':'마우스 시점 조절'}{!autoDive&&!mobile&&' · F 준비 자세 전환'}</small><button onClick={()=>update(defaults)}>초기화</button></div>
+      {!autoDive&&<div className="ll-row"><button onClick={toggleReady} aria-pressed={ready}>준비 자세 {ready?'ON':'OFF'}</button></div>}
       </div>}
       {stats&&<div className="fm-card fm-options"><h3>슈팅 결과 <small>{results.length} / 20</small></h3>
       {(['catch','parry','miss','goal'] as const).map(r=>{
@@ -340,20 +340,19 @@ export function Game(props:GameProps){
         <button onClick={()=>change('pause')}>Ⅱ 정지</button></div>
       {hud.result&&<strong className="ll-call" data-result={hud.result}>{hud.result}{hud.result==='캐칭'?'　+50':hud.result==='선방'||hud.result==='골문 밖'?'　+40':''}</strong>}
       <div className="ll-bottom">
-        {!mobile&&!distance&&<span><kbd>F</kbd> 준비 {ready?'ON':'OFF'}</span>}
-        {distance&&!hud.gesture&&(hud.brace||hud.sprint)&&<span>{hud.brace?'수비 자세':'질주'}</span>}
-        {hud.gesture?<span>{hud.gesture}</span>:!mobile&&<span>{distance?
-          'Space 짧게 · Q 길게 · E 태클 · Ctrl 수비 · Shift 질주':!manual?
+        {!mobile&&!autoDive&&<span><kbd>F</kbd> 준비 {ready?'ON':'OFF'}</span>}
+        {autoDive&&!hud.gesture&&(hud.brace||hud.sprint)&&<span>{hud.brace?'수비 자세':'질주'}</span>}
+        {hud.gesture?<span>{hud.gesture}</span>:!mobile&&<span>{autoDive?
+          (cfg.keyboard?'Space / I':'Space / 좌클릭')+' 다이빙 · E 태클 · Ctrl 수비 · Shift 질주':!manual?
           left+' / '+right+' 방향 · '+low+' 낮게 · '+high+' 높게':
           cfg.keyboard?'I 미들 · Shift + I 로우 · Space + I 하이 · O 컬랩스':'좌클릭 미들 · Shift + 좌클릭 로우 · Space + 좌클릭 하이 · 우클릭 컬랩스'}</span>}
       </div>
       {touch&&!cfg.keyboard&&<>
         <div className="ll-stick" onPointerDown={e=>{if(stick.current!==-1)return;stick.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e)}}
          onPointerMove={moveStick} onLostPointerCapture={e=>{if(stick.current!==e.pointerId)return;stick.current=-1;game.pad.x=game.pad.z=0;e.currentTarget.removeAttribute('style')}}><i/></div>
-        {distance?<div className="ll-pads ll-simple ll-distance">
+        {autoDive?<div className="ll-pads ll-simple ll-auto">
           <button className="ll-tackle" onPointerDown={e=>{e.preventDefault();game.pad.press(cfg,saves.tackle)}}>태클</button>
-          <button onPointerDown={e=>{e.preventDefault();game.pad.press(cfg,saves.long)}}>길게</button>
-          <button onPointerDown={e=>{e.preventDefault();game.pad.press(cfg,saves.short)}}>짧게</button>
+          <button onPointerDown={e=>{e.preventDefault();game.pad.press(cfg,saves.dive)}}>다이빙</button>
         </div>:!manual?<div className="ll-pads ll-simple">
           <button onPointerDown={e=>{e.preventDefault();game.pad.action(cfg,2,game.s)}}>높게</button>
           <button onPointerDown={e=>{e.preventDefault();game.pad.action(cfg,0,game.s)}}>낮게</button>

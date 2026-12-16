@@ -5,7 +5,8 @@ export type Range='mix'|'near'|'mid'|'far'
 export type Outcome='goal'|'catch'|'parry'|'miss'
 export type Ball={p:Vec; u:Vec; spin:number; lift:number}
 export type Play=Kick & {kind:'drive'|'bend'|'lob'|'skip'; target:Vec; seconds:number}
-export const saves={short:5,long:6,tackle:7} as const
+// Codes 5 and 6 used to request different ranges. Both now resolve to the same dive.
+export const saves={dive:5,tackle:7} as const
 export type Pad={x:number;z:number;move:number;side:number;brace:boolean;sprint?:boolean}
 export const idle:Pad={x:0,z:0,move:0,side:0,brace:false}
 export interface Match {
@@ -92,45 +93,67 @@ export function launch(k:Play){
   return b
 }
 
+// Intercept the live flight at hand depth, including a forward or backward step.
+// Never read the planned target. A shot that has not been released cannot steer the keeper.
+function intercept(b:Ball,g:Guard){
+  const probe={...b,p:{...b.p},u:{...b.u}},future={...g}
+  for(let i=0;i<=240;i++){
+    future.age=i*dt
+    const plane=limit(g.z+forwardStep(future),.14,7.5)+.43
+    if(probe.p.z<=plane)return {dx:(probe.p.x-g.x)*g.side,height:probe.p.y,time:future.age}
+    fly(probe)
+  }
+}
+
+const catchStep=1.02, extendedStep=2.86
+function savePose(hit:{dx:number;height:number;time:number},canFold:boolean){
+  if(hit.height<.55)return 1
+  if(hit.height>=1.54)return 3
+  return canFold&&hit.dx>0&&hit.dx<1.68&&hit.time<.23?2:4
+}
+
 function startSave(s:Match,p:Pad){
   const g=s.keeper
   g.side=p.side;g.age=0;g.vx=g.vz=0
-  if(p.move<saves.short){g.move=p.move;return}
+  if(p.move<saves.dive){g.move=p.move;return}
   if(p.move===saves.tackle){
     g.action='tackle';g.move=1
     const yaw=g.side*.49
     g.travel={lateral:2.65*Math.abs(Math.sin(yaw)),depth:2.65*Math.cos(yaw)}
     return
   }
-  // Commit to the player's chosen direction. Subsequent stick movement cannot steer a dive.
-  const short=p.move===saves.short,range=short?1.02:2.86
+  // Fix direction on input. A centred save never turns into a sideways dive.
   const sideways=p.side?(Math.abs(p.x)||1):0
-  const dz=p.z/(Math.sqrt(sideways*sideways+p.z*p.z)||1)
-  g.action=short?'short':'long'
-  g.travel={
-    lateral:p.side?range*Math.sqrt(Math.max(0,1-dz*dz)):0,
-    depth:dz?dz*range:p.side?.25:short?.18:.64
-  }
+  const length=Math.hypot(sideways,p.z)||1
+  const x=sideways/length,z=p.z/length
+  const step=(range:number)=>({lateral:x*range,depth:z?z*range:p.side?.25:.18})
+  g.action='short'
+  g.travel=step(catchStep)
   g.move=4
   const b=s.ball
   if(s.time<=0||b.u.z>=0||b.p.z<=g.z)return
-  // Predict from the ball's observed motion, including curl, bounce, and the moving save plane.
-  const probe={...b,p:{...b.p},u:{...b.u}},future={...g}
-  for(let i=0;i<=240;i++){
-    future.age=i*dt
-    const plane=limit(g.z+forwardStep(future),.14,7.5)+.43
-    if(probe.p.z<=plane){
-      const dx=(probe.p.x-g.x)*g.side
-      if(probe.p.y<.55)g.move=1
-      else if(probe.p.y>=1.54)g.move=3
-      else if(short&&dx>0&&dx<1.68&&i*dt<.23)g.move=2
-      const spread=g.move===2?.87:1.10
-      const lateral=short&&dx>0?limit(dx-spread,.15,g.travel.lateral):g.travel.lateral
-      g.travel={...g.travel,lateral,height:limit(probe.p.y,.20,2.27)}
-      return
+  let hit=intercept(b,g)
+  if(!hit)return
+  if(hit.dx>0){
+    // Aim for contact at normal full extension. Keep the push-off and recovery
+    // clocks fixed so diving too early or too late can still miss.
+    const pose=savePose(hit,true)
+    const spread=pose===3?.95:pose===2?.87:1.10
+    const required=Math.max(.15,hit.dx-spread)
+    const age=pose===3?.36:.34
+    let range=catchStep,available=distance({...g,age})
+    if(required>available){
+      g.action='long'
+      range=extendedStep
+      g.travel=step(range)
+      available=distance({...g,age})
     }
-    fly(probe)
+    g.travel=step(range*Math.min(1,required/available))
+    // An angled dive also changes the depth at which the ball meets the gloves.
+    if(z)hit=intercept(b,g)??hit
   }
+  g.move=savePose(hit,g.action==='short')
+  g.travel={...g.travel,height:limit(hit.height,.20,2.27)}
 }
 function move(s:Match,p:Pad){
   const g=s.keeper

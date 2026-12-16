@@ -5,7 +5,7 @@ import type {stadium,Lens} from './stadium.ts'
 export type Phase='menu'|'live'|'pause'|'report'|'review'
 export const shotNames={drive:'강슛',bend:'감아차기',lob:'칩슛',skip:'땅볼'}
 export const resultNames={goal:'실점',catch:'캐칭',parry:'선방',miss:'골문 밖'}
-const actionLabels={short:'짧게',long:'길게',tackle:'태클'}
+const actionLabels={short:'다이빙',long:'다이빙',tackle:'태클'}
 const simpleLabels=['낮게','근거리','높게','허리 높이']
 export function status(s:Match,simple=false){
   const g=s.keeper
@@ -44,7 +44,7 @@ export class Session{
     this.phase=initial.done?'report':'menu'
   }
   get focusBall(){
-    return this.config.scheme==='distance'&&!this.config.keyboard&&this.pad.held.has('KeyR')
+    return this.config.scheme==='auto'&&!this.config.keyboard&&this.pad.held.has('KeyR')
   }
   flush(){
     if(this.pending.length){this.send({type:'play',runs:this.pending});this.pending=[]}

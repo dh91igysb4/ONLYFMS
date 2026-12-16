@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {logic,type Action} from './logic.ts'
-import {collide,create,copy,fly,idle,launch,score,tick,type Match} from './match.ts'
+import {collide,create,copy,fly,idle,launch,saves,score,tick,type Match} from './match.ts'
 import {guardPose,rest,strikerPose} from './anatomy.ts'
 import {len,sub,v,R,WIDTH,HEIGHT} from './constants.ts'
 import {Input,defaults,valid,preferences,save} from './controls.ts'
@@ -149,7 +149,7 @@ it('세컨드 볼은 같은 공격 안에서 끝나며 한 골만 계산한다',
   expect(s.results).toHaveLength(1)
 })
 
-it('거리 선택은 수비와 질주를 누르는 동안만 적용하고 멈출 때 공 보기 등 모든 입력을 해제한다',()=>{
+it('통합 다이빙은 수비와 질주를 누르는 동안만 적용하고 멈출 때 공 보기 등 모든 입력을 해제한다',()=>{
   const game=new Session(create(4),{...defaults,audio:false},()=>{})
   game.change('live')
   const pad=game.pad
@@ -160,14 +160,14 @@ it('거리 선택은 수비와 질주를 누르는 동안만 적용하고 멈출
   expect(pad.read(defaults)).toMatchObject({brace:false,sprint:true})
   pad.held.add('KeyR')
   expect(game.focusBall).toBe(true)
-  pad.press(defaults,6)
+  pad.press(defaults,saves.dive)
   game.change('pause')
   game.change('live')
   expect(game.focusBall).toBe(false)
   expect(pad.next(defaults)).toMatchObject({move:0,brace:false,sprint:false})
 })
 
-it('거리 선택의 세 동작과 질주가 서버 재생에서도 동일하게 적용된다',()=>{
+it('통합 다이빙과 태클, 질주가 서버 재생에서도 동일하게 적용된다',()=>{
   const initial=create(52),puzzle={seed:52,range:'mix' as const}
   let server=initial
   const game=new Session(initial,{...defaults,audio:false},a=>{
@@ -184,8 +184,8 @@ it('거리 선택의 세 동작과 질주가 서버 재생에서도 동일하게
   const actions=new Set()
   while(!game.s.done && game.s.tick<12000){
     if(game.s.time===5){
-      game.pad.x=game.s.round%2?1:-1
-      game.pad.press(defaults,5+game.s.round%3)
+      game.pad.x=Math.sign(game.s.play.target.x)
+      game.pad.press(defaults,game.s.round%3===2?saves.tackle:saves.dive)
       game.pad.x=0
     }
     game.advance()

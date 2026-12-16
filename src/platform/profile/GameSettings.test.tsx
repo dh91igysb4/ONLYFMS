@@ -42,19 +42,22 @@ test('저장이 막힌 브라우저에서는 저장 완료로 표시하지 않�
   expect(screen.getByText(/저장되지 않았습니다/)).toBeTruthy()
 })
 
-test('goalkeeper는 거리 선택이 기본이며 조작 방식과 이동 키에 맞는 안내를 보여준다', () => {
+test('goalkeeper는 통합 다이빙이 기본이며 조작 방식과 이동 키에 맞는 안내를 보여준다', () => {
   render(<GameSettings />)
   fireEvent.click(screen.getByText('goalkeeper'))
   const scheme = screen.getByLabelText('선방 방식') as HTMLSelectElement
-  expect(scheme.value).toBe('distance')
-  expect(Array.from(scheme.options, o => o.value)).toEqual(['distance', 'height', 'manual'])
-  expect(screen.getByText(/WASD 이동.*Space \/ 좌클릭 짧게.*Q \/ 우클릭 길게.*높이 자동/)).toBeTruthy()
+  expect(scheme.value).toBe('auto')
+  expect(scheme.selectedOptions[0].textContent).toBe('통합 다이빙')
+  expect(screen.getByText(/가까운 공은 잡고 먼 공은 쳐냅니다/)).toBeTruthy()
+  expect(screen.queryByText(/짧게|길게|우클릭/)).toBeNull()
+  expect(Array.from(scheme.options, o => o.value)).toEqual(['auto', 'height', 'manual'])
+  expect(screen.getByText(/WASD 이동.*Space 또는 좌클릭 다이빙.*높이와 거리 자동 조절/)).toBeTruthy()
   expect(screen.getByText(/Ctrl 누르고 수비.*Shift 질주.*E 슬라이딩 태클.*R 공 보기/)).toBeTruthy()
   expect(screen.queryByText(/F 준비 자세/)).toBeNull()
   expect(screen.queryByText('선방 보조 키')).toBeNull()
   fireEvent.change(screen.getByLabelText('이동 키'), {target:{value:'방향키'}})
   fireEvent.change(screen.getByLabelText('조작 방식'), {target:{value:'keys'}})
-  expect(screen.getByText(/방향키 이동.*Space \/ I 짧게.*Q \/ O 길게/)).toBeTruthy()
+  expect(screen.getByText(/방향키 이동.*Space 또는 I 다이빙/)).toBeTruthy()
   expect(screen.getByText(/공 자동 추적.*V 시점 변경/)).toBeTruthy()
   expect(screen.queryByText(/R 공 보기/)).toBeNull()
 })
@@ -78,8 +81,8 @@ test('goalkeeper는 선방 방식을 바꿔도 세부 조작의 보조 키와 �
   expect(screen.getByText(/I 낮게 · O 높게/)).toBeTruthy()
   expect(screen.getByText(/F 준비 자세/)).toBeTruthy()
   expect(screen.queryByText('선방 보조 키')).toBeNull()
-  choose('distance')
-  expect(preferences().scheme).toBe('distance')
+  choose('auto')
+  expect(preferences().scheme).toBe('auto')
   expect(preferences().keyboard).toBe(true)
   expect(preferences().codes[3]).toBe('KeyJ')
   fireEvent.click(screen.getByText('펨타듀 밸리'))
@@ -87,11 +90,11 @@ test('goalkeeper는 선방 방식을 바꿔도 세부 조작의 보조 키와 �
   choose('manual')
   expect(screen.getByRole('button', {name:/미들.*J/})).toBeTruthy()
   fireEvent.click(screen.getByRole('button', {name:'goalkeeper 설정 초기화'}))
-  expect(preferences().scheme).toBe('distance')
+  expect(preferences().scheme).toBe('auto')
   expect(screen.getByText(/R 공 보기/)).toBeTruthy()
 })
 
-test('이전에 저장한 세부 조작 키는 거리 선택으로 전환해도 보관한다', async () => {
+test('이전에 저장한 세부 조작 키는 통합 다이빙으로 전환해도 보관한다', async () => {
   const {preferences} = await import('../../games/goalkeeper/controls.ts')
   const codes = ['KeyQ', 'KeyE', 'KeyR', 'Digit4']
   localStorage.setItem('onlyfms.lastline.1', JSON.stringify({
@@ -100,7 +103,19 @@ test('이전에 저장한 세부 조작 키는 거리 선택으로 전환해도 
   render(<GameSettings />)
   fireEvent.click(screen.getByText('goalkeeper'))
   expect(screen.getByRole('button', {name:/로우.*Q/})).toBeTruthy()
-  fireEvent.change(screen.getByLabelText('선방 방식'), {target:{value:'distance'}})
-  expect(preferences()).toMatchObject({scheme:'distance', codes, eyes:false, audio:false})
+  fireEvent.change(screen.getByLabelText('선방 방식'), {target:{value:'auto'}})
+  expect(preferences()).toMatchObject({scheme:'auto', codes, eyes:false, audio:false})
   expect(screen.queryByText('선방 보조 키')).toBeNull()
+})
+
+test('기존 거리 선택 설정을 통합 다이빙으로 이관하고 다른 설정은 보존한다', async () => {
+  const {preferences} = await import('../../games/goalkeeper/controls.ts')
+  const stored = {scheme:'distance', keyboard:true, mode:'방향키', codes:['KeyJ','KeyK','KeyL','Digit4'], eyes:false, audio:false}
+  localStorage.setItem('onlyfms.lastline.1', JSON.stringify(stored))
+  render(<GameSettings />)
+  fireEvent.click(screen.getByText('goalkeeper'))
+  expect(preferences()).toEqual({...stored, scheme:'auto'})
+  expect(screen.getByText(/방향키 이동.*Space 또는 I 다이빙/)).toBeTruthy()
+  fireEvent.click(screen.getByLabelText('경기 소리'))
+  expect(JSON.parse(localStorage.getItem('onlyfms.lastline.1')!)).toEqual({...stored, scheme:'auto', audio:true})
 })
