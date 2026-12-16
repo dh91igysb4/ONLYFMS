@@ -141,7 +141,12 @@ export function Game(props:GameProps){
           if(!e.repeat)game.pad.press(c,move)
           return
         }
-        if(e.code.startsWith('Control')||e.code.startsWith('Shift')||(!c.keyboard&&e.code==='KeyR')){
+        if(e.code==='ControlLeft'||e.code==='ControlRight'){
+          e.preventDefault()
+          if(!e.repeat)game.pad.toggleDefense(c)
+          return
+        }
+        if(e.code.startsWith('Shift')||(!c.keyboard&&e.code==='KeyR')){
           e.preventDefault()
           game.pad.held.add(e.code)
           return
@@ -216,7 +221,7 @@ export function Game(props:GameProps){
     </div>
     <p>{mobile?'스틱으로':cfg.mode+'로'} 방향을 잡고 다이빙하세요. 가까운 공은 잡고 먼 공은 쳐내요.</p>
     <p>{mobile?'스틱을 놓으면 수비 자세, 끝까지 밀면 질주해요.':
-      'Ctrl 수비 자세 · Shift 질주'+(cfg.keyboard?' · V 시점 전환':' · R 공 보기')}</p>
+      'Ctrl 수비 자세 전환 · Shift 질주'+(cfg.keyboard?' · V 시점 전환':' · R 공 보기')}</p>
   </>:<>
     <div className="ll-guide">
       <div><small>낮은 다이빙</small><strong>{low}</strong></div>
@@ -343,12 +348,12 @@ export function Game(props:GameProps){
         {!mobile&&!autoDive&&<span><kbd>F</kbd> 준비 {ready?'ON':'OFF'}</span>}
         {autoDive&&!hud.gesture&&(hud.brace||hud.sprint)&&<span>{hud.brace?'수비 자세':'질주'}</span>}
         {hud.gesture?<span>{hud.gesture}</span>:!mobile&&<span>{autoDive?
-          (cfg.keyboard?'Space / I':'Space / 좌클릭')+' 다이빙 · E 태클 · Ctrl 수비 · Shift 질주':!manual?
+          (cfg.keyboard?'Space / I':'Space / 좌클릭')+' 다이빙 · E 태클 · Ctrl 수비 전환 · Shift 질주':!manual?
           left+' / '+right+' 방향 · '+low+' 낮게 · '+high+' 높게':
           cfg.keyboard?'I 미들 · Shift + I 로우 · Space + I 하이 · O 컬랩스':'좌클릭 미들 · Shift + 좌클릭 로우 · Space + 좌클릭 하이 · 우클릭 컬랩스'}</span>}
       </div>
       {touch&&!cfg.keyboard&&<>
-        <div className="ll-stick" onPointerDown={e=>{if(stick.current!==-1)return;stick.current=e.pointerId;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e)}}
+        <div className="ll-stick" onPointerDown={e=>{if(stick.current!==-1)return;stick.current=e.pointerId;if(autoDive)game.pad.ctrlBrace=undefined;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e)}}
          onPointerMove={moveStick} onLostPointerCapture={e=>{if(stick.current!==e.pointerId)return;stick.current=-1;game.pad.x=game.pad.z=0;e.currentTarget.removeAttribute('style')}}><i/></div>
         {autoDive?<div className="ll-pads ll-simple ll-auto">
           <button className="ll-tackle" onPointerDown={e=>{e.preventDefault();game.pad.press(cfg,saves.tackle)}}>태클</button>

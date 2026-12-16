@@ -149,12 +149,12 @@ it('세컨드 볼은 같은 공격 안에서 끝나며 한 골만 계산한다',
   expect(s.results).toHaveLength(1)
 })
 
-it('통합 다이빙은 수비와 질주를 누르는 동안만 적용하고 멈출 때 공 보기 등 모든 입력을 해제한다',()=>{
+it('일시 정지하면 수비 토글은 유지하고 질주와 공 보기, 대기 중인 다이빙은 해제한다',()=>{
   const game=new Session(create(4),{...defaults,audio:false},()=>{})
   game.change('live')
   const pad=game.pad
   expect(pad.read(defaults).brace).toBe(false)
-  pad.held.add('ControlLeft')
+  pad.toggleDefense(defaults)
   expect(pad.read(defaults)).toMatchObject({brace:true,sprint:false})
   pad.held.add('ShiftLeft')
   expect(pad.read(defaults)).toMatchObject({brace:false,sprint:true})
@@ -164,7 +164,36 @@ it('통합 다이빙은 수비와 질주를 누르는 동안만 적용하고 멈
   game.change('pause')
   game.change('live')
   expect(game.focusBall).toBe(false)
-  expect(pad.next(defaults)).toMatchObject({move:0,brace:false,sprint:false})
+  expect(pad.next(defaults)).toMatchObject({move:0,brace:true,sprint:false})
+  pad.toggleDefense(defaults)
+  expect(pad.read(defaults).brace).toBe(false)
+  expect(pad.read({...defaults,scheme:'height'}).brace).toBe(true)
+})
+
+it('질주 중에 수비 자세를 전환하면 질주를 끝낼 때 새 선택을 적용한다',()=>{
+  const pad=new Input()
+  pad.held.add('ShiftRight')
+  pad.toggleDefense(defaults)
+  expect(pad.read(defaults)).toMatchObject({brace:false,sprint:true})
+  pad.held.delete('ShiftRight')
+  expect(pad.read(defaults).brace).toBe(true)
+  pad.held.add('ShiftRight')
+  pad.toggleDefense(defaults)
+  pad.held.delete('ShiftRight')
+  expect(pad.read(defaults).brace).toBe(false)
+})
+
+it('터치 스틱은 정지 시 자동 수비하고 물리 키보드로도 자세를 전환할 수 있다',()=>{
+  const pad=new Input()
+  pad.touch=true
+  expect(pad.read(defaults).brace).toBe(true)
+  pad.x=.6
+  expect(pad.read(defaults).brace).toBe(false)
+  pad.x=0
+  pad.toggleDefense(defaults)
+  expect(pad.read(defaults).brace).toBe(false)
+  pad.toggleDefense(defaults)
+  expect(pad.read(defaults).brace).toBe(true)
 })
 
 it('통합 다이빙과 태클, 질주가 서버 재생에서도 동일하게 적용된다',()=>{
@@ -181,6 +210,9 @@ it('통합 다이빙과 태클, 질주가 서버 재생에서도 동일하게 �
   for(let i=0;i<14;i++)game.advance()
   expect(game.s.keeper.vx).toBeGreaterThan(5.5)
   game.pad.clear()
+  game.pad.toggleDefense(defaults)
+  game.advance()
+  expect(game.s.keeper.brace).toBe(true)
   const actions=new Set()
   while(!game.s.done && game.s.tick<12000){
     if(game.s.time===5){

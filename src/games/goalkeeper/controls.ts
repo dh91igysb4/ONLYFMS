@@ -62,9 +62,12 @@ function divePose(s:Match,side:number,height:1|3){
 export class Input{
   held=new Set<string>()
   x=0;z=0;brace=true
+  // Ctrl is a match toggle. The touch stick controls stance until Ctrl takes over.
+  ctrlBrace?:boolean
   touch=false
   pending:Pad|undefined
   clear(){this.held.clear();this.pending=undefined;this.x=this.z=0}
+  toggleDefense(c:Config){this.ctrlBrace=!(this.ctrlBrace??this.read(c).brace)}
   read(c:Config):Pad{
     const [l,r,u,d]=directions[c.mode].map(k=>Number(this.held.has(k)))
     const axis=(n:number)=>Math.round(Math.max(-1,Math.min(1,n))*100)/100
@@ -72,7 +75,7 @@ export class Input{
     if(c.scheme!=='auto')return {x,z,move:0,side:0,brace:this.brace}
     const stick=this.touch&&!c.keyboard&&!l&&!r&&!u&&!d
     const sprint=this.held.has('ShiftLeft')||this.held.has('ShiftRight')||(stick&&Math.hypot(x,z)>.86)
-    const brace=!sprint&&(this.held.has('ControlLeft')||this.held.has('ControlRight')||(stick&&Math.hypot(x,z)<.4))
+    const brace=!sprint&&(this.ctrlBrace??(stick&&Math.hypot(x,z)<.4))
     return {x,z,move:0,side:0,brace,sprint}
   }
   action(c:Config,button:number,s:Match,shift=false){

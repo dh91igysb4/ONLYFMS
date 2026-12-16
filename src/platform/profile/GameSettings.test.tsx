@@ -52,7 +52,7 @@ test('goalkeeper는 통합 다이빙이 기본이며 조작 방식과 이동 키
   expect(screen.queryByText(/짧게|길게|우클릭/)).toBeNull()
   expect(Array.from(scheme.options, o => o.value)).toEqual(['auto', 'height', 'manual'])
   expect(screen.getByText(/WASD 이동.*Space 또는 좌클릭 다이빙.*높이와 거리 자동 조절/)).toBeTruthy()
-  expect(screen.getByText(/Ctrl 누르고 수비.*Shift 질주.*E 슬라이딩 태클.*R 공 보기/)).toBeTruthy()
+  expect(screen.getByText(/Ctrl 수비 자세 전환.*Shift 질주.*E 슬라이딩 태클.*R 공 보기/)).toBeTruthy()
   expect(screen.queryByText(/F 준비 자세/)).toBeNull()
   expect(screen.queryByText('선방 보조 키')).toBeNull()
   fireEvent.change(screen.getByLabelText('이동 키'), {target:{value:'방향키'}})

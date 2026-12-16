@@ -66,7 +66,7 @@ export function KeeperSettings({ notify }: { notify: (saved: boolean | null) => 
     {cfg.scheme==='auto' ? <>
       <p className="muted">{cfg.mode} 이동·방향 · Space 또는 {cfg.keyboard?'I':'좌클릭'} 다이빙 · 높이와 거리 자동 조절</p>
       <p className="muted">가까운 공은 잡고 먼 공은 쳐냅니다.</p>
-      <p className="muted">Ctrl 누르고 수비 · Shift 질주 · E 슬라이딩 태클 · {cfg.keyboard
+      <p className="muted">Ctrl 수비 자세 전환 · Shift 질주 · E 슬라이딩 태클 · {cfg.keyboard
         ? '공 자동 추적 · V 시점 변경'
         : 'R 공 보기'}</p>
     </> : <>

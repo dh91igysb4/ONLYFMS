@@ -170,6 +170,41 @@ it.each([
   }
 })
 
+it('통합 다이빙에서 Ctrl로 수비 자세를 전환하고 질주와 일시 정지 후에도 유지한다',async()=>{
+  let frame:FrameRequestCallback=()=>{}
+  const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
+  save({...defaults,keyboard:true,audio:false})
+  const ui=render(<Game publicState={create(50)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
+  try{
+    fireEvent.click(await screen.findByRole('button',{name:/킥오프/}))
+    act(()=>{frame(100);frame(140)})
+    expect(screen.queryByText('수비 자세')).toBeNull()
+    fireEvent.keyDown(window,{code:'ControlLeft',ctrlKey:true})
+    fireEvent.keyDown(window,{code:'ControlLeft',ctrlKey:true,repeat:true})
+    fireEvent.keyUp(window,{code:'ControlLeft'})
+    act(()=>frame(180))
+    expect(screen.getByText('수비 자세')).toBeTruthy()
+
+    fireEvent.keyDown(window,{code:'KeyA'})
+    fireEvent.keyDown(window,{code:'ShiftLeft',shiftKey:true})
+    act(()=>frame(340))
+    expect(screen.getByText('질주')).toBeTruthy()
+    expect(screen.queryByText('수비 자세')).toBeNull()
+    fireEvent.keyUp(window,{code:'ShiftLeft'})
+    act(()=>frame(500))
+    expect(screen.getByText('수비 자세')).toBeTruthy()
+
+    fireEvent.keyDown(window,{code:'Escape'})
+    fireEvent.click(screen.getByRole('button',{name:/이어 하기/}))
+    act(()=>{frame(600);frame(640)})
+    expect(screen.getByText('수비 자세')).toBeTruthy()
+    fireEvent.keyDown(window,{code:'ControlRight',ctrlKey:true})
+    fireEvent.keyUp(window,{code:'ControlRight'})
+    act(()=>frame(680))
+    expect(screen.queryByText('수비 자세')).toBeNull()
+  }finally{ui.unmount();raf.mockRestore();save(defaults)}
+})
+
 it.each([
   ['key','Space','다이빙'],['key','KeyQ','다이빙'],['key','KeyE','태클'],
   ['keys','KeyI','다이빙'],['keys','KeyO','다이빙'],
