@@ -8,13 +8,13 @@ vi.mock('./stadium.ts',()=>({stadium:async()=>({render(){},dispose(){}})}))
 it('실제 키 이벤트, 설정 저장, 일시 정지와 재생을 거쳐 20회 경기를 마친다',async()=>{
   let frame:FrameRequestCallback=()=>{}
   const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
-  save({...defaults,audio:false})
+  save({...defaults,scheme:'manual',audio:false})
   const send=vi.fn()
   const ui=render(<Game publicState={create(137)} score={null} finished={false} onAction={send} remainingMs={null} error={null} busy={false}/>)
   try{
     const click=(name:string|RegExp)=>fireEvent.click(screen.getByRole('button',{name}))
     await screen.findByRole('button',{name:/킥오프/})
-    click(/조작 및 경기 설정/);click('방향키');click('미들 키 변경')
+    click('세부 · 4동작');click(/조작 및 경기 설정/);click('방향키');click('미들 키 변경')
     fireEvent.keyDown(window,{code:'Digit2'})
     expect(screen.getByRole('status').textContent).toContain('이미')
     fireEvent.keyDown(window,{code:'KeyQ'})
@@ -46,7 +46,7 @@ it.each([
 ] as const)('F 토글과 %s + 버튼 %i 입력',async(mod,button,label)=>{
   let frame:FrameRequestCallback=()=>{}
   const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
-  save({...defaults,audio:false})
+  save({...defaults,scheme:'manual',audio:false})
   const ui=render(<Game publicState={create(137)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
   try{
     fireEvent.click(await screen.findByRole('button',{name:/킥오프/}))
@@ -75,7 +75,7 @@ it.each([
 ] as const)('키보드 전용 %s + %s',async(mod,code,label)=>{
   let frame:FrameRequestCallback=()=>{}
   const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
-  save({...defaults,audio:false})
+  save({...defaults,scheme:'manual',audio:false})
   const ui=render(<Game publicState={create(137)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
   try{
     await screen.findByRole('button',{name:/킥오프/})
@@ -127,4 +127,120 @@ it('브라우저에서 전체화면을 종료하면 사이트 레이아웃으로
     fireEvent(document,new Event('fullscreenchange'))
     expect(root.dataset.expanded).toBe('false')
   }finally{ui.unmount()}
+})
+
+it.each([
+  ['mouse',0,'낮게'],['mouse',2,'높게'],
+  ['keys',0,'낮게'],['keys',2,'높게'],
+  ['touch',0,'낮게'],['touch',2,'높게']
+] as const)('두 버튼 조작 · %s %i → %s',async(device,button,label)=>{
+  const touch=device==='touch'
+  if(touch)Object.defineProperty(navigator,'maxTouchPoints',{value:5,configurable:true})
+  let frame:FrameRequestCallback=()=>{}
+  const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
+  save({...defaults,scheme:'height',audio:false,keyboard:device==='keys'})
+  const ui=render(<Game publicState={create(73)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
+  try{
+    const start=await screen.findByRole('button',{name:/킥오프/})
+    expect(screen.getByText('높은 다이빙')).toBeTruthy()
+    expect(screen.getByText('낮은 다이빙')).toBeTruthy()
+    fireEvent.click(start)
+    act(()=>frame(100))
+    if(touch){
+      expect(ui.container.querySelectorAll('.ll-pads button')).toHaveLength(2)
+      fireEvent.pointerDown(screen.getByRole('button',{name:label}))
+    }else{
+      fireEvent.keyDown(window,{code:'KeyA'})
+      if(device==='keys')fireEvent.keyDown(window,{code:button===0?'KeyI':'KeyO'})
+      else fireEvent.mouseDown(ui.container.querySelector('.ll-world')!,{button})
+      fireEvent.keyUp(window,{code:'KeyA'})
+    }
+    act(()=>frame(130))
+    expect(screen.getByText((touch?'정면 ':'← ')+label)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:/정지/}))
+    fireEvent.click(screen.getByRole('button',{name:'세부 · 4동작'}))
+    expect(preferences().scheme).toBe('manual')
+    fireEvent.click(screen.getByRole('button',{name:/이어 하기/}))
+    if(touch)expect(screen.getByRole('button',{name:'하이'})).toBeTruthy()
+  }finally{
+    ui.unmount()
+    if(touch)Reflect.deleteProperty(navigator,'maxTouchPoints')
+    raf.mockRestore()
+    save(defaults)
+  }
+})
+
+it('통합 다이빙에서 Ctrl로 수비 자세를 전환하고 질주와 일시 정지 후에도 유지한다',async()=>{
+  let frame:FrameRequestCallback=()=>{}
+  const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
+  save({...defaults,keyboard:true,audio:false})
+  const ui=render(<Game publicState={create(50)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
+  try{
+    fireEvent.click(await screen.findByRole('button',{name:/킥오프/}))
+    act(()=>{frame(100);frame(140)})
+    expect(screen.queryByText('수비 자세')).toBeNull()
+    fireEvent.keyDown(window,{code:'ControlLeft',ctrlKey:true})
+    fireEvent.keyDown(window,{code:'ControlLeft',ctrlKey:true,repeat:true})
+    fireEvent.keyUp(window,{code:'ControlLeft'})
+    act(()=>frame(180))
+    expect(screen.getByText('수비 자세')).toBeTruthy()
+
+    fireEvent.keyDown(window,{code:'KeyA'})
+    fireEvent.keyDown(window,{code:'ShiftLeft',shiftKey:true})
+    act(()=>frame(340))
+    expect(screen.getByText('질주')).toBeTruthy()
+    expect(screen.queryByText('수비 자세')).toBeNull()
+    fireEvent.keyUp(window,{code:'ShiftLeft'})
+    act(()=>frame(500))
+    expect(screen.getByText('수비 자세')).toBeTruthy()
+
+    fireEvent.keyDown(window,{code:'Escape'})
+    fireEvent.click(screen.getByRole('button',{name:/이어 하기/}))
+    act(()=>{frame(600);frame(640)})
+    expect(screen.getByText('수비 자세')).toBeTruthy()
+    fireEvent.keyDown(window,{code:'ControlRight',ctrlKey:true})
+    fireEvent.keyUp(window,{code:'ControlRight'})
+    act(()=>frame(680))
+    expect(screen.queryByText('수비 자세')).toBeNull()
+  }finally{ui.unmount();raf.mockRestore();save(defaults)}
+})
+
+it.each([
+  ['key','Space','다이빙'],['key','KeyQ','다이빙'],['key','KeyE','태클'],
+  ['keys','KeyI','다이빙'],['keys','KeyO','다이빙'],
+  ['mouse','0','다이빙'],['mouse','2','다이빙'],
+  ['touch','다이빙','다이빙'],['touch','태클','태클']
+])('통합 다이빙 기본 입력 %s %s → %s',async(device,code,label)=>{
+  const touch=device==='touch'
+  if(touch)Object.defineProperty(navigator,'maxTouchPoints',{value:5,configurable:true})
+  let frame:FrameRequestCallback=()=>{}
+  const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
+  save({...defaults,keyboard:device==='keys',audio:false})
+  const ui=render(<Game publicState={create(50)} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
+  try{
+    const start=await screen.findByRole('button',{name:/킥오프/})
+    expect(screen.getByRole('button',{name:'통합 다이빙'}).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(start)
+    act(()=>frame(100))
+    if(touch){
+      expect(ui.container.querySelectorAll('.ll-pads button')).toHaveLength(2)
+      fireEvent.pointerDown(screen.getByRole('button',{name:code}))
+    }else{
+      fireEvent.keyDown(window,{code:'ControlLeft',ctrlKey:true})
+      fireEvent.keyDown(window,{code:'KeyA',ctrlKey:true})
+      act(()=>frame(120))
+      expect(screen.getByText('수비 자세')).toBeTruthy()
+      if(device==='mouse')fireEvent.mouseDown(ui.container.querySelector('.ll-world')!,{button:Number(code)})
+      else expect(fireEvent.keyDown(window,{code,ctrlKey:true})).toBe(false)
+      fireEvent.keyUp(window,{code:'KeyA'})
+      fireEvent.keyUp(window,{code:'ControlLeft'})
+    }
+    act(()=>frame(150))
+    expect(screen.getByText((touch?'정면 ':'← ')+label)).toBeTruthy()
+  }finally{
+    ui.unmount()
+    if(touch)Reflect.deleteProperty(navigator,'maxTouchPoints')
+    raf.mockRestore()
+    save(defaults)
+  }
 })

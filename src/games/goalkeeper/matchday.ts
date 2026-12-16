@@ -1,44 +1,51 @@
 import * as T from 'three'
+import {terraces,turf} from './pitch.ts'
 
-export function matchday(scene:T.Scene,field:T.Group){
-  const haze=new T.FogExp2(0x102444,.019)
+export function matchday(scene:T.Scene,field:T.Group,coarse=false){
+  const haze=new T.FogExp2(0x1c314c,.016)
   scene.fog=haze
-  scene.background=new T.Color(0x071431)
-  scene.environmentIntensity=.26
+  scene.background=new T.Color(0x07152d)
+  scene.environmentIntensity=.19
   for(const obj of scene.children){
     if((obj as T.Mesh & {isSky?:boolean}).isSky) obj.visible=false
     if(obj instanceof T.HemisphereLight){
-      obj.color.setHex(0x92caff);obj.groundColor.setHex(0x313662);obj.intensity=.68
+      obj.color.setHex(0xb3d5ff);obj.groundColor.setHex(0x5e6a5b);obj.intensity=.74
     }
     if(obj instanceof T.DirectionalLight){
-      obj.color.setHex(0xe2f5ff)
-      obj.intensity=1.12
-      obj.target.position.copy(field.position).add(new T.Vector3(0,0,19))
-      obj.position.copy(obj.target.position).add(new T.Vector3(22,46,17))
-      Object.assign(obj.shadow.camera,{left:-39,right:39,top:39,bottom:-39,near:1,far:135})
+      obj.color.setHex(0xfff4e1)
+      obj.intensity=1.66
+      obj.target.position.copy(field.position).add(new T.Vector3(0,0,12))
+      obj.position.copy(obj.target.position).add(new T.Vector3(28,34,18))
+      Object.assign(obj.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:135})
       obj.shadow.camera.updateProjectionMatrix()
       obj.shadow.mapSize.set(2048,2048)
-      obj.shadow.bias=-.00016
+      obj.shadow.bias=-.00010
+      obj.shadow.normalBias=.018
+      obj.shadow.radius=coarse?1.25:2.1
     }
   }
-  const rim=new T.DirectionalLight(0x84bfff,1.34)
+  const rim=new T.DirectionalLight(0xc3deff,1.07)
   rim.position.set(-6,4,-5)
   scene.add(rim)
   const ground=scene.getObjectByName('campus-ground') as T.Mesh|undefined
-  if(ground&&!Array.isArray(ground.material)){
-    const mat=ground.material, prior=mat.onBeforeCompile.bind(mat)
-    mat.onBeforeCompile=(s,r)=>{
-      prior(s,r)
-      s.vertexShader='varying vec2 turfXZ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nturfXZ=position.xz;')
-      s.fragmentShader='varying vec2 turfXZ;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-        vec2 q=turfXZ-vec2(${field.position.x.toFixed(3)},${field.position.z.toFixed(3)});
-        if(abs(q.x)<16.75 && q.y>-.1 && q.y<52.0 && diffuseColor.g>diffuseColor.r*1.17){
-          float cut=smoothstep(-.08,.08,sin(q.y*.785398));
-          float wash=1.0-.33*smoothstep(7.,20.,abs(q.x));
-          diffuseColor.rgb*=vec3(.54,1.54,1.03)*(.81+.37*cut)*wash;
-        }`)
-    }
-  }
+  if(ground)turf(ground,field,coarse)
+  const stands=terraces(field,coarse)
+  // A twilight horizon also picks up the broadcast lights behind each goal.
+  const sky=new T.Mesh(new T.SphereGeometry(470,32,20),new T.ShaderMaterial({
+    depthWrite:false,side:T.BackSide,
+    vertexShader:`varying vec3 direction;
+      void main(){
+        direction=position;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`varying vec3 direction;
+      void main(){
+        float h=max(0.,normalize(direction).y);
+        gl_FragColor=vec4(mix(vec3(.004,.009,.032),vec3(.092,.144,.23),exp(-h*5.3)),1.);
+        #include <colorspace_fragment>
+      }`
+  }))
+  field.add(sky)
   // One batch for the floodlight arrays and their support frames.
   const rig=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial({toneMapped:false}),300)
   rig.count=0
@@ -58,7 +65,12 @@ export function matchday(scene:T.Scene,field:T.Group){
     box(x,8,z,.19,16,.19,0x17223b)
     box(x,16,z,5.1,1.65,.22,0x14223a)
     for(let i=-4;i<=4;i++)for(let j=-1;j<=1;j++)box(x+i*.54,16+j*.48,z,.45,.35,.27,0xe7fcff)
-    const halo=new T.Sprite(shine);halo.position.set(x,16,z-.22);halo.scale.set(17,10,1);field.add(halo)
+    for(const offset of [-.23,.23]){
+      const halo=new T.Sprite(shine)
+      halo.position.set(x,16,z+offset)
+      halo.scale.set(14,8,1)
+      field.add(halo)
+    }
   }
   field.add(rig)
   const maps:T.Texture[]=[glow]
@@ -86,5 +98,5 @@ export function matchday(scene:T.Scene,field:T.Group){
       }
     }
   }
-  return {haze,dispose(){rig.dispose();maps.forEach(m=>m.dispose())}}
+  return {haze,stands,dispose(){stands.dispose();rig.dispose();maps.forEach(m=>m.dispose())}}
 }

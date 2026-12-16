@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest'
 import {logic,type Action} from './logic.ts'
-import {collide,create,copy,fly,idle,launch,score,tick,type Match} from './match.ts'
+import {collide,create,copy,fly,idle,launch,saves,score,tick,type Match} from './match.ts'
 import {guardPose,rest,strikerPose} from './anatomy.ts'
 import {len,sub,v,R,WIDTH,HEIGHT} from './constants.ts'
 import {Input,defaults,valid,preferences,save} from './controls.ts'
@@ -31,7 +31,7 @@ it('서버가 입력을 재계산하면 로컬 경기의 20개 결과와 모든 
 })
 it('조작 데이터의 누락, 범위 초과, 비정수 및 과도한 길이를 거절한다',()=>{
   const puzzle=logic.pickPuzzle(()=>.1,{})
-  for(const runs of [[],[1],[1,0,0,5,0,0],[1.1,0,0,1,1,0],[1,0,0,0,1,0],[601,0,0,0,0,1],[1,1000,0,0,0,0]]){
+  for(const runs of [[],[1],[1,0,0,8,0,0],[1,0,0,5,0,3],[1.1,0,0,1,1,0],[1,0,0,0,1,0],[601,0,0,0,0,1],[1,1000,0,0,0,0]]){
     expect(logic.apply(puzzle,create(1),{type:'play',runs},ctx)).toEqual({error:'invalid_input'})
   }
 })
@@ -147,4 +147,83 @@ it('세컨드 볼은 같은 공격 안에서 끝나며 한 골만 계산한다',
   expect(s.retry).toBe(true)
   for(let i=0;i<300&&s.finish<0;i++)tick(s)
   expect(s.results).toHaveLength(1)
+})
+
+it('일시 정지하면 수비 토글은 유지하고 질주와 공 보기, 대기 중인 다이빙은 해제한다',()=>{
+  const game=new Session(create(4),{...defaults,audio:false},()=>{})
+  game.change('live')
+  const pad=game.pad
+  expect(pad.read(defaults).brace).toBe(false)
+  pad.toggleDefense(defaults)
+  expect(pad.read(defaults)).toMatchObject({brace:true,sprint:false})
+  pad.held.add('ShiftLeft')
+  expect(pad.read(defaults)).toMatchObject({brace:false,sprint:true})
+  pad.held.add('KeyR')
+  expect(game.focusBall).toBe(true)
+  pad.press(defaults,saves.dive)
+  game.change('pause')
+  game.change('live')
+  expect(game.focusBall).toBe(false)
+  expect(pad.next(defaults)).toMatchObject({move:0,brace:true,sprint:false})
+  pad.toggleDefense(defaults)
+  expect(pad.read(defaults).brace).toBe(false)
+  expect(pad.read({...defaults,scheme:'height'}).brace).toBe(true)
+})
+
+it('질주 중에 수비 자세를 전환하면 질주를 끝낼 때 새 선택을 적용한다',()=>{
+  const pad=new Input()
+  pad.held.add('ShiftRight')
+  pad.toggleDefense(defaults)
+  expect(pad.read(defaults)).toMatchObject({brace:false,sprint:true})
+  pad.held.delete('ShiftRight')
+  expect(pad.read(defaults).brace).toBe(true)
+  pad.held.add('ShiftRight')
+  pad.toggleDefense(defaults)
+  pad.held.delete('ShiftRight')
+  expect(pad.read(defaults).brace).toBe(false)
+})
+
+it('터치 스틱은 정지 시 자동 수비하고 물리 키보드로도 자세를 전환할 수 있다',()=>{
+  const pad=new Input()
+  pad.touch=true
+  expect(pad.read(defaults).brace).toBe(true)
+  pad.x=.6
+  expect(pad.read(defaults).brace).toBe(false)
+  pad.x=0
+  pad.toggleDefense(defaults)
+  expect(pad.read(defaults).brace).toBe(false)
+  pad.toggleDefense(defaults)
+  expect(pad.read(defaults).brace).toBe(true)
+})
+
+it('통합 다이빙과 태클, 질주가 서버 재생에서도 동일하게 적용된다',()=>{
+  const initial=create(52),puzzle={seed:52,range:'mix' as const}
+  let server=initial
+  const game=new Session(initial,{...defaults,audio:false},a=>{
+    const out=logic.apply(puzzle,server,a as Action,ctx)
+    if('error' in out)throw Error(out.error)
+    server=out.state
+  })
+  game.change('live')
+  game.pad.held.add('ShiftLeft')
+  game.pad.held.add('KeyD')
+  for(let i=0;i<14;i++)game.advance()
+  expect(game.s.keeper.vx).toBeGreaterThan(5.5)
+  game.pad.clear()
+  game.pad.toggleDefense(defaults)
+  game.advance()
+  expect(game.s.keeper.brace).toBe(true)
+  const actions=new Set()
+  while(!game.s.done && game.s.tick<12000){
+    if(game.s.time===5){
+      game.pad.x=Math.sign(game.s.play.target.x)
+      game.pad.press(defaults,game.s.round%3===2?saves.tackle:saves.dive)
+      game.pad.x=0
+    }
+    game.advance()
+    if(game.s.keeper.action)actions.add(game.s.keeper.action)
+  }
+  expect(actions).toEqual(new Set(['short','long','tackle']))
+  expect(game.s.results.length).toBe(20)
+  expect(server).toEqual(game.s)
 })

@@ -227,5 +227,38 @@ html:has(.ll[data-expanded=true]),body:has(.ll[data-expanded=true]){overflow:hid
 @container (max-width:500px){
   .ll-top .ll-board{position:absolute;top:46px;left:0}
   .ll-pads,.ll-stick{--edge:clamp(6px,4cqw,20px)}
-  .ll[data-touch=true] .ll-bottom{bottom:46%;padding:4px 9px}
+  .ll[data-touch=true] .ll-bottom{bottom:calc(7cqh + var(--safe-b,0px) + 138px);padding:4px 9px}
 }
+
+.ll-guide{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:14px 0}
+.ll-guide div{display:grid;justify-items:center;gap:6px;background:#302e49;padding:9px 2px;border-radius:5px}
+.ll-guide strong{color:var(--lime);font-size:clamp(13px,1.45cqw,17px)}
+.ll-guide small,.fm-actions p{color:#c7c7da}
+.fm-actions p{font-size:13px;line-height:1.55;margin:0}
+.fm-controls .ll-mode{margin:8px 0}
+.ll .fm-controls .ll-mode button{min-height:37px}
+.fm-controls .fm-awards{padding-top:8px}
+.ll-simple{
+  --key:clamp(54px,min(19cqw,19cqh),82px);
+  grid-template-columns:var(--key);grid-template-rows:repeat(2,var(--key));
+  gap:clamp(8px,2.4cqh,16px);bottom:calc(var(--base) + .14 * var(--key))
+}
+.ll .ll-simple button{font-weight:700;font-size:clamp(15px,4cqh,20px);background:#191e39c9;border:1.5px solid #eaf4ffad}
+.ll .ll-simple button:last-child{
+  transform:translateX(-22%);border-color:var(--lime);color:var(--lime);background:#111e31d6
+}
+.ll .ll-simple button:active{background:var(--lime);color:#061729}
+@container (max-width:315px){
+  .ll-simple{--key:44px;gap:4px}
+  .ll-stick{width:78px}
+}
+
+.ll .ll-save-mode button{white-space:nowrap;padding-inline:3px}
+.ll-auto{
+  --key:clamp(62px,min(21cqw,23cqh),96px);
+  grid-template-columns:calc(.72 * var(--key)) var(--key);grid-template-rows:var(--key);
+  bottom:calc(var(--base) + .4 * var(--key));gap:clamp(9px,2cqw,16px)
+}
+.ll .ll-auto .ll-tackle{height:calc(.72 * var(--key));transform:translateY(-32%);font-size:clamp(13px,3.5cqh,17px)}
+.ll .ll-auto button:last-child{transform:none;font-size:clamp(15px,4cqh,19px)}
+.ll[data-touch=true] .ll-bottom:empty{display:none}

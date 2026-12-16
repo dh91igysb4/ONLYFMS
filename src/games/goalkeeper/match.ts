@@ -1,11 +1,13 @@
-import {COUNT,HEIGHT,PIPE,R,WIDTH,add,dot,len,limit,mix,sub,unit,v,type Vec} from './constants.ts'
+import {COUNT,HEIGHT,PIPE,R,WIDTH,add,dot,ease,len,limit,mix,sub,unit,v,type Vec} from './constants.ts'
 import {distance,forwardStep,duration,guardPose,rest,type Body,type Guard,type Kick} from './anatomy.ts'
 
 export type Range='mix'|'near'|'mid'|'far'
 export type Outcome='goal'|'catch'|'parry'|'miss'
 export type Ball={p:Vec; u:Vec; spin:number; lift:number}
 export type Play=Kick & {kind:'drive'|'bend'|'lob'|'skip'; target:Vec; seconds:number}
-export type Pad={x:number;z:number;move:number;side:number;brace:boolean}
+// Codes 5 and 6 used to request different ranges. Both now resolve to the same dive.
+export const saves={dive:5,tackle:7} as const
+export type Pad={x:number;z:number;move:number;side:number;brace:boolean;sprint?:boolean}
 export const idle:Pad={x:0,z:0,move:0,side:0,brace:false}
 export interface Match {
   seed:number;range:Range;tick:number;round:number;time:number;done:boolean
@@ -91,21 +93,83 @@ export function launch(k:Play){
   return b
 }
 
-function move(g:Guard,p:Pad){
-  if(!g.move && p.move){
-    g.move=p.move;g.side=p.side;g.age=0
-    g.vx=g.vz=0
+// Intercept the live flight at hand depth, including a forward or backward step.
+// Never read the planned target. A shot that has not been released cannot steer the keeper.
+function intercept(b:Ball,g:Guard){
+  const probe={...b,p:{...b.p},u:{...b.u}},future={...g}
+  for(let i=0;i<=240;i++){
+    future.age=i*dt
+    const plane=limit(g.z+forwardStep(future),.14,7.5)+.43
+    if(probe.p.z<=plane)return {dx:(probe.p.x-g.x)*g.side,height:probe.p.y,time:future.age}
+    fly(probe)
   }
-  g.brace=p.brace&&!g.move
+}
+
+const catchStep=1.02, extendedStep=2.86
+function savePose(hit:{dx:number;height:number;time:number},canFold:boolean){
+  if(hit.height<.55)return 1
+  if(hit.height>=1.54)return 3
+  return canFold&&hit.dx>0&&hit.dx<1.68&&hit.time<.23?2:4
+}
+
+function startSave(s:Match,p:Pad){
+  const g=s.keeper
+  g.side=p.side;g.age=0;g.vx=g.vz=0
+  if(p.move<saves.dive){g.move=p.move;return}
+  if(p.move===saves.tackle){
+    g.action='tackle';g.move=1
+    const yaw=g.side*.49
+    g.travel={lateral:2.65*Math.abs(Math.sin(yaw)),depth:2.65*Math.cos(yaw)}
+    return
+  }
+  // Fix direction on input. A centred save never turns into a sideways dive.
+  const sideways=p.side?(Math.abs(p.x)||1):0
+  const length=Math.hypot(sideways,p.z)||1
+  const x=sideways/length,z=p.z/length
+  const step=(range:number)=>({lateral:x*range,depth:z?z*range:p.side?.25:.18})
+  g.action='short'
+  g.travel=step(catchStep)
+  g.move=4
+  const b=s.ball
+  if(s.time<=0||b.u.z>=0||b.p.z<=g.z)return
+  let hit=intercept(b,g)
+  if(!hit)return
+  if(hit.dx>0){
+    // Aim for contact at normal full extension. Keep the push-off and recovery
+    // clocks fixed so diving too early or too late can still miss.
+    const pose=savePose(hit,true)
+    const spread=pose===3?.95:pose===2?.87:1.10
+    const required=Math.max(.15,hit.dx-spread)
+    const age=pose===3?.36:.34
+    let range=catchStep,available=distance({...g,age})
+    if(required>available){
+      g.action='long'
+      range=extendedStep
+      g.travel=step(range)
+      available=distance({...g,age})
+    }
+    g.travel=step(range*Math.min(1,required/available))
+    // An angled dive also changes the depth at which the ball meets the gloves.
+    if(z)hit=intercept(b,g)??hit
+  }
+  g.move=savePose(hit,g.action==='short')
+  g.travel={...g.travel,height:limit(hit.height,.20,2.27)}
+}
+function move(s:Match,p:Pad){
+  const g=s.keeper
+  if(!g.move && p.move){
+    startSave(s,p)
+  }
+  g.brace=p.brace&&!g.move&&!p.sprint
   if(g.move){
     const old=distance(g), oldZ=forwardStep(g)
     g.age+=1/60
     g.x+=g.side*(distance(g)-old)
     g.z+=forwardStep(g)-oldZ
     if(!g.side && g.move===2 && g.age<.18)g.z+=.033
-    if(g.age>=duration(g)){g.move=g.side=g.age=0}
+    if(g.age>=duration(g)){g.move=g.side=g.age=0;delete g.action;delete g.travel}
   }else{
-    const scale=(g.brace?2.4:5.5)/Math.max(1,Math.sqrt(p.x*p.x+p.z*p.z))
+    const scale=(p.sprint?7.8:g.brace?2.4:5.5)/Math.max(1,Math.sqrt(p.x*p.x+p.z*p.z))
     g.vx+=limit(p.x*scale-g.vx,-.81,.81)
     g.vz+=limit(p.z*scale-g.vz,-.81,.81)
     g.x+=g.vx/60;g.z+=g.vz/60
@@ -117,9 +181,10 @@ function nearest(a:Vec,b:Vec,p:Vec){
   const d=sub(b,a)
   return mix(a,b,limit(dot(sub(p,a),d)/(dot(d,d)||1)))
 }
+const palmContact=R+.147
 export function collide(body:Body,p:Vec){
   const {arms,legs,hip,chest,head}=body
-  for(const arm of arms)if(len(sub(arm.end,p))<R+.147)return {point:arm.end,hand:true}
+  for(const arm of arms)if(len(sub(arm.end,p))<palmContact)return {point:arm.end,hand:true}
   const core=nearest(hip,chest,p)
   if(len(sub(core,p))<R+.205)return {point:core,hand:false}
   if(len(sub(head,p))<R+.14)return {point:head,hand:false}
@@ -127,6 +192,17 @@ export function collide(body:Body,p:Vec){
     for(const point of [nearest(limb.joint,limb.mid,p),nearest(limb.mid,limb.end,p)]){
       if(len(sub(point,p))<R+.092)return {point,hand:false}
     }
+  }
+}
+function fingertip(body:Body,b:Ball){
+  for(const arm of body.arms){
+    const tip=add(arm.end,unit(sub(arm.end,arm.mid)),.135)
+    if(len(sub(tip,b.p))>=R+.10)continue
+    // A graze can only parry. Give the palms priority if the incoming ball is
+    // about to meet either one within the current pose's 60 Hz time step.
+    const next=add(b.p,b.u,1/60)
+    if(body.arms.some(a=>len(sub(nearest(b.p,next,a.end),a.end))<palmContact))return
+    return {point:tip,hand:false}
   }
 }
 function event(s:Match,name:string){s.event=name;s.stamp=s.tick}
@@ -137,13 +213,17 @@ function finish(s:Match,outcome:Outcome){
 function touch(s:Match,body:Body){
   const b=s.ball,g=s.keeper
   if(s.tick-s.contact<9 && s.contact>=0)return
-  const hit=collide(body,b.p)
+  const hit=collide(body,b.p)??(g.reach&&g.reach.weight>.5?fingertip(body,b):undefined)
   if(!hit)return
   const speed=len(b.u)
   const both=body.arms.every(a=>len(sub(a.end,b.p))<.38)
   const block=g.move===2&&!g.side
-  if(!block && g.z<=5.6875 && (hit.hand || (g.brace&&hit.point!==body.head&&b.p.y>.75&&b.p.y<1.32)) &&
-      speed<(both?29:g.brace?22:17.5)){
+  const secure=g.action==='short'?hit.hand
+    :g.action==='tackle'?hit.hand&&b.p.y<.55
+    :g.action==='long'?false
+    :!block && (hit.hand || (g.brace&&hit.point!==body.head&&b.p.y>.75&&b.p.y<1.32)) &&
+      speed<(both?29:g.brace?22:17.5)
+  if(secure && g.z<=5.6875){
     b.u=v()
     finish(s,'catch')
     return
@@ -187,10 +267,32 @@ function followUp(s:Match){
 export function carry(s:Match){
   return s.finish>=0 && s.results[s.results.length-1]==='catch'?limit((s.tick-s.finish)/16):0
 }
+// Predict only from the in-flight ball. Use the same drag, spin and bounce as live play.
+function trackGloves(s:Match){
+  const g=s.keeper,b=s.ball,old=g.reach
+  if(!g.move||g.action==='tackle'){delete g.reach;return}
+  const plane=g.z+.43
+  const arrival=b.u.z<-.5?(b.p.z-plane)/-b.u.z:Infinity
+  if(s.time>0&&s.finish<0&&s.contact<0&&arrival>=-.025&&arrival<.22){
+    const probe={...b,p:{...b.p},u:{...b.u}}
+    for(let i=0;i<54&&probe.p.z>plane;i++)fly(probe)
+    const point=v(probe.p.x,probe.p.y,plane)
+    const weight=ease(.035,.16,g.age)*(1-ease(.09,.22,arrival))
+    g.reach={
+      point:old?mix(old.point,point,.48):point,
+      weight:Math.min(weight,(old?.weight??0)+.2)
+    }
+  }else if(old){
+    // Release gradually after a parry or miss instead of chasing the rebound.
+    if(old.weight<=.12)delete g.reach
+    else g.reach={point:old.point,weight:old.weight-.12}
+  }
+}
 export function tick(s:Match,input:Pad=idle){
   if(s.done)return
   s.tick++;s.time++
-  move(s.keeper,s.finish>=0?idle:input)
+  move(s,s.finish>=0?idle:input)
+  trackGloves(s)
   const body=guardPose(s.keeper,carry(s))
   if(s.finish>=0){
     if(s.tick-s.finish>=80){reset(s);return}
