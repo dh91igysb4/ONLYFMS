@@ -107,3 +107,23 @@ test('재접속으로 골키퍼 기록이 저장되면 지갑을 다시 읽는�
     stop()
   }
 })
+
+test('여러 골키퍼 경기 복구 시 같은 계정의 기록 간격을 지키고 원래 경기 ID를 유지한다', async () => {
+  vi.useFakeTimers()
+  try {
+    const records = ['g1', 'g2'].map((id) => ({ ...row(id), game_id: 'goalkeeper', score: 400 }))
+    localStorage.setItem('onlyfms:freeQueue', JSON.stringify(records))
+    upsert.mockResolvedValue({ error: null })
+    const recovery = flush(true)
+    await vi.advanceTimersByTimeAsync(2999)
+    expect(upsert).toHaveBeenCalledTimes(1)
+    expect(stored()).toEqual([records[1]])
+    await vi.advanceTimersByTimeAsync(1)
+    await recovery
+    await flush(true)
+    expect(upsert.mock.calls.map((c) => c[1])).toEqual(records)
+    expect(stored()).toEqual([])
+  } finally {
+    vi.useRealTimers()
+  }
+})
