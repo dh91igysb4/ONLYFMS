@@ -2,6 +2,7 @@ import {act,fireEvent,render,screen,waitFor} from '@testing-library/react'
 import {expect,it,vi} from 'vitest'
 import {Game} from './Game.tsx'
 import {create} from './match.ts'
+import {logic} from './logic.ts'
 import {preferences,defaults,save} from './controls.ts'
 
 vi.mock('./stadium.ts',()=>({stadium:async()=>({render(){},dispose(){}})}))
@@ -23,6 +24,7 @@ it('실제 키 이벤트, 설정 저장, 일시 정지와 재생을 거쳐 20회
     act(()=>frame(100))
     fireEvent.keyDown(window,{code:'ArrowRight'})
     fireEvent.keyDown(window,{code:'KeyQ'})
+    fireEvent.keyDown(window,{code:'Space'})
     fireEvent.keyUp(window,{code:'ArrowRight'})
     act(()=>frame(130))
     expect(screen.getByText('→ 미들')).toBeTruthy()
@@ -42,8 +44,8 @@ it('실제 키 이벤트, 설정 저장, 일시 정지와 재생을 거쳐 20회
 })
 
 it.each([
-  ['',0,'미들'],['ShiftLeft',0,'로우'],['Space',0,'하이'],['Space',2,'컬랩스']
-] as const)('F 토글과 %s + 버튼 %i 입력',async(mod,button,label)=>{
+  ['','미들'],['Digit1','로우'],['Digit3','하이'],['Digit2','컬랩스']
+] as const)('F 토글과 세부 조작 %s + Space 입력',async(mod,label)=>{
   let frame:FrameRequestCallback=()=>{}
   const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
   save({...defaults,scheme:'manual',audio:false})
@@ -61,7 +63,7 @@ it.each([
     act(()=>frame(100))
     fireEvent.keyDown(window,{code:'KeyA'})
     if(mod)fireEvent.keyDown(window,{code:mod})
-    fireEvent.mouseDown(ui.container.querySelector('.ll-world')!,{button})
+    fireEvent.keyDown(window,{code:'Space'})
     if(mod)fireEvent.keyUp(window,{code:mod})
     fireEvent.keyUp(window,{code:'KeyA'})
     act(()=>frame(140))
@@ -152,7 +154,7 @@ it.each([
     }else{
       fireEvent.keyDown(window,{code:'KeyA'})
       if(device==='keys')fireEvent.keyDown(window,{code:button===0?'KeyI':'KeyO'})
-      else fireEvent.mouseDown(ui.container.querySelector('.ll-world')!,{button})
+      else fireEvent.keyDown(window,{code:'Space',shiftKey:button===2})
       fireEvent.keyUp(window,{code:'KeyA'})
     }
     act(()=>frame(130))
@@ -206,9 +208,7 @@ it('통합 다이빙에서 Ctrl로 수비 자세를 전환하고 질주와 일�
 })
 
 it.each([
-  ['key','Space','다이빙'],['key','KeyQ','다이빙'],['key','KeyE','태클'],
-  ['keys','KeyI','다이빙'],['keys','KeyO','다이빙'],
-  ['mouse','0','다이빙'],['mouse','2','다이빙'],
+  ['key','Space','다이빙'],['key','KeyE','태클'],['keys','Space','다이빙'],
   ['touch','다이빙','다이빙'],['touch','태클','태클']
 ])('통합 다이빙 기본 입력 %s %s → %s',async(device,code,label)=>{
   const touch=device==='touch'
@@ -230,8 +230,7 @@ it.each([
       fireEvent.keyDown(window,{code:'KeyA',ctrlKey:true})
       act(()=>frame(120))
       expect(screen.getByText('수비 자세')).toBeTruthy()
-      if(device==='mouse')fireEvent.mouseDown(ui.container.querySelector('.ll-world')!,{button:Number(code)})
-      else expect(fireEvent.keyDown(window,{code,ctrlKey:true})).toBe(false)
+      expect(fireEvent.keyDown(window,{code,ctrlKey:true})).toBe(false)
       fireEvent.keyUp(window,{code:'KeyA'})
       fireEvent.keyUp(window,{code:'ControlLeft'})
     }
@@ -243,4 +242,35 @@ it.each([
     raf.mockRestore()
     save(defaults)
   }
+})
+
+it.each(['auto','height','manual'] as const)('%s 마우스 회전과 이동은 기록하되 좌우 클릭과 Q로 다이빙하지 않는다',async scheme=>{
+  let frame:FrameRequestCallback=()=>{}
+  const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
+  const send=vi.fn(),initial=create(50)
+  save({...defaults,scheme,audio:false})
+  const ui=render(<Game publicState={initial} score={null} finished={false} onAction={send} remainingMs={null} error={null} busy={false}/>)
+  try{
+    fireEvent.click(await screen.findByRole('button',{name:/킥오프/}))
+    act(()=>frame(100))
+    const field=ui.container.querySelector('.ll-world')!
+    const event=new MouseEvent('mousemove',{bubbles:true})
+    Object.defineProperty(event,'movementX',{value:1550})
+    fireEvent(field,event)
+    fireEvent.keyDown(window,{code:'KeyW'})
+    for(const button of [0,2]){
+      fireEvent.mouseDown(field,{button})
+      fireEvent.mouseUp(field,{button})
+    }
+    fireEvent.keyDown(window,{code:'KeyQ'})
+    act(()=>frame(280))
+    fireEvent.keyDown(window,{code:'Escape'})
+    const result=logic.apply({seed:50,range:'mix'},initial,send.mock.calls[0][0],{now:0,startedAt:0,deadline:null})
+    if('error' in result)throw Error(result.error)
+    const {keeper}=result.state
+    expect(keeper.move).toBe(0)
+    expect(keeper.yaw).toBeGreaterThan(1.4)
+    expect(keeper.vx).toBeGreaterThan(1)
+    expect(Math.abs(keeper.vz)).toBeLessThan(.1)
+  }finally{ui.unmount();raf.mockRestore();save(defaults)}
 })

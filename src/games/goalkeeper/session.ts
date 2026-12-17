@@ -1,5 +1,6 @@
 import {copy,create,idle,score,tick,type Match} from './match.ts'
 import {append,Input,front,labels,type Config} from './controls.ts'
+import {limit,wrapAngle} from './constants.ts'
 import {pitchSound} from './sound.ts'
 import type {stadium,Lens} from './stadium.ts'
 export type Phase='menu'|'live'|'pause'|'report'|'review'
@@ -41,7 +42,16 @@ export class Session{
   private send:(a:unknown)=>void
   constructor(initial:Match,c:Config,send:(a:unknown)=>void){
     this.s=copy(initial);this.before=copy(initial);this.config=c;this.send=send
+    if(this.fps)this.camera.yaw=initial.keeper.yaw??0
     this.phase=initial.done?'report':'menu'
+  }
+  get fps(){return this.config.eyes&&!this.config.keyboard&&!this.pad.touch}
+  get heading(){return this.fps?Math.round(this.camera.yaw*1000)/1000:0}
+  look(dx:number,dy:number){
+    if(this.phase!=='live'||this.focusBall||this.config.keyboard)return
+    const c=this.camera
+    c.yaw=this.fps?wrapAngle(c.yaw+dx):limit(c.yaw+dx,-1,1)
+    c.pitch=this.fps?limit(c.pitch-dy,-1.33,1.55):limit(c.pitch-dy,-.6,.6)
   }
   get focusBall(){
     return this.config.scheme==='auto'&&!this.config.keyboard&&this.pad.held.has('KeyR')
@@ -66,6 +76,8 @@ export class Session{
   }
   advance(){
     const s=this.s, p=this.pad.next(this.config)
+    // Quantise before simulation, so the server sees exactly the same heading.
+    p.yaw??=this.heading
     this.before=copy(s)
     tick(s,p)
     append(this.pending,p)
@@ -107,6 +119,6 @@ export class Session{
     }
     const follow=this.config.keyboard||(this.pad.touch&&this.config.scheme!=='manual')
     view.render(this.s,this.before,this.phase==='live'?this.acc:1,this.config.eyes?'eyes':'behind',
-      this.camera.yaw,this.camera.pitch,undefined,0,follow?dt:undefined,!follow&&this.focusBall?dt:undefined)
+      this.camera.yaw,this.camera.pitch,undefined,0,follow?dt:undefined,!follow&&this.focusBall?dt:undefined,this.fps)
   }
 }

@@ -1,5 +1,5 @@
 import type {Body,Guard} from './anatomy.ts'
-import {R,add,dot,ease,len,limit,mix,sides,sub,unit,v,type Vec} from './constants.ts'
+import {R,rotateYaw,add,dot,ease,len,limit,mix,sides,sub,unit,v,type Vec} from './constants.ts'
 
 export interface Glove {
   fingers:Vec
@@ -14,7 +14,7 @@ const reject=(a:Vec,b:Vec)=>add(a,b,-dot(a,b))
 // through the ground. Account for the thickness of the latex and padding.
 export function pocket(body:Body){
   const [a,b]=body.arms.map(arm=>arm.end)
-  const span=sub(b,a),front=unit(reject(v(0,0,1),unit(span)))
+  const span=sub(b,a),front=unit(reject(rotateYaw(v(0,0,1),body.yaw??0),unit(span)))
   const depth=Math.sqrt(Math.max(.04**2,(R+.025)**2-dot(span,span)/4))
   const p=add(mix(a,b,.5),front,depth)
   p.y=Math.max(R,p.y)
@@ -35,7 +35,7 @@ function wrist(ray:Vec,along:Vec,normal:Vec,grip:number):Glove{
   return {palm,fingers,grip}
 }
 
-export function gloves(body:Body,g:Guard,carry:number,open:number,ground:number):Glove[]{
+export function gloves(body:Body,g:Guard,carry:number,open:number,ground:number,sweep=0):Glove[]{
   const up=unit(sub(body.chest,body.hip)),front=v(0,0,1)
   const low=g.move===1||g.action==='tackle'
   const close=ease(0,.48,carry)
@@ -65,6 +65,7 @@ export function gloves(body:Body,g:Guard,carry:number,open:number,ground:number)
       else axis=add(axis,front,.46)
     }
     if(g.action==='tackle'||low&&!g.side)normal=add(v(0,.2,.42),inside,1)
+    if(g.parry?.hand===i)normal=add(normal,g.parry.direction,.48*sweep)
     const cushion=ground*(1-close)
     normal=mix(normal,add(v(0,-.82,.46),inside,.28),cushion*(bottom?.74:.27))
     const wrap=ball?unit(sub(ball,arm.end)):inside

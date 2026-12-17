@@ -1,16 +1,18 @@
 import {cross,gloves,type Glove} from './handling.ts'
-import {GRAVITY,v,add,sub,unit,dot,len,mix,ease,limit,sides,type Vec} from './constants.ts'
+import {GRAVITY,rotateYaw,v,add,sub,unit,dot,len,mix,ease,limit,sides,type Vec} from './constants.ts'
 
 export interface Guard {
   x:number;z:number;vx:number;vz:number;stride:number
   move:number;side:number;age:number;brace:boolean
   sprint?:boolean
+  yaw?:number
   reach?:Readonly<{point:Readonly<Vec>;weight:number}>
+  parry?:Readonly<{hand:number;age:number;direction:Vec}>
   action?:'short'|'long'|'tackle'
   travel?:Readonly<{lateral:number;depth:number;height?:number}>
 }
 export interface Limb { joint:Vec; mid:Vec; end:Vec }
-export interface Body { gloves?:Glove[]; hip:Vec; chest:Vec; head:Vec; arms:Limb[]; legs:Limb[]; across:Vec; forward:Vec }
+export interface Body { yaw?:number; gloves?:Glove[]; hip:Vec; chest:Vec; head:Vec; arms:Limb[]; legs:Limb[]; across:Vec; forward:Vec }
 export const rest=():Guard=>({x:0,z:.86,vx:0,vz:0,stride:0,move:0,side:0,age:0,brace:false})
 export const duration=(g:Guard)=>g.action==='tackle'?1.04:g.side?timings[g.move][4]:[0,.59,.66,.79,.57][g.move]
 const timings=[
@@ -189,14 +191,45 @@ function armChain(shoulder:Vec,hand:Vec,forward:Vec,across:Vec,side:number){
   return chain(shoulder,hand,pole,armBone,side*(1-2*ease(.48,.84,-forward.y)))
 }
 export function guardPose(g:Guard,carry=0):Body{
-  const body=solve(g,carry)
+  // Solve in the keeper's frame, then turn joints, glove planes and the catch
+  // pocket together. The reach target, like the incoming ball, is in field space.
+  const yaw=g.yaw??0
+  const local=yaw&&g.reach?{...g,reach:{...g.reach,point:rotateYaw(g.reach.point,-yaw,g)}}:g
+  const body=solve(local,carry)
+  // Follow the ball with the striking hand for a fraction of a second.
+  // Re-solve the elbow so the forearm cannot stretch on a fingertip save.
+  const touch=g.parry
+  const elapsed=touch?g.age-touch.age:0
+  const sweep=ease(0,.096,elapsed)*(1-ease(.1,.26,elapsed))*(1-ease(duration(g)-.12,duration(g),g.age))
+  if(touch&&sweep){
+    const i=touch.hand,arm=body.arms[i]
+    const hand=add(arm.end,touch.direction,.115*sweep)
+    body.arms[i]=armChain(arm.joint,hand,body.forward,body.across,sides[i])
+  }
   const side=g.side&&g.action!=='tackle'
   const [,reach,land,stop]=timings[g.move]
   const extend=side?reach*.79:g.action==='tackle'?.14:g.move===3?.26:.16
   const relax=side?stop:duration(g)-.16
   const open=g.move?ease(.022,extend,g.age)*(1-ease(relax,duration(g),g.age)):0
   const ground=side?ease(land-.08,stop,g.age):0
-  body.gloves=gloves(body,g,carry,open,ground)
+  body.gloves=gloves(body,local,carry,open,ground,sweep)
+  if(yaw){
+    const point=(p:Vec)=>rotateYaw(p,yaw,g)
+    body.yaw=yaw
+    body.chest=point(body.chest)
+    body.head=point(body.head)
+    body.forward=rotateYaw(body.forward,yaw)
+    body.across=rotateYaw(body.across,yaw)
+    for(const limb of [...body.arms,...body.legs]){
+      limb.joint=point(limb.joint)
+      limb.mid=point(limb.mid)
+      limb.end=point(limb.end)
+    }
+    for(const glove of body.gloves){
+      glove.fingers=rotateYaw(glove.fingers,yaw)
+      glove.palm=rotateYaw(glove.palm,yaw)
+    }
+  }
   return body
 }
 function solve(g:Guard,carry:number):Body{

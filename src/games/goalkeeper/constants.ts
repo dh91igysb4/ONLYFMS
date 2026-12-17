@@ -16,3 +16,11 @@ export function ease(a:number,b:number,x:number){
   return t*t*(3-2*t)
 }
 export const sides=[-1,1] as const
+
+// Positive yaw points to screen right. Field positions and velocities stay in metres.
+export const wrapAngle=(a:number)=>Math.atan2(Math.sin(a),Math.cos(a))
+export function rotateYaw(p:Vec,yaw:number,origin?:{x:number;z:number}){
+  const c=Math.cos(yaw),s=Math.sin(yaw),ox=origin?.x??0,oz=origin?.z??0
+  const x=p.x-ox,z=p.z-oz
+  return v(ox+x*c+z*s,p.y,oz+z*c-x*s)
+}

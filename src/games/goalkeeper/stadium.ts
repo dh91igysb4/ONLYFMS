@@ -10,7 +10,7 @@ import {loadFieldRig} from './fieldRig.ts'
 import {loadGear} from './gear.ts'
 import {player,football} from './kit.ts'
 import {rest,guardPose,strikerPose,duration} from './anatomy.ts'
-import {add,ease,limit,mix,sub,v,type Vec} from './constants.ts'
+import {add,ease,limit,mix,rotateYaw,sub,v,type Vec} from './constants.ts'
 import {keeperFrame,type Match} from './match.ts'
 
 export type Lens='eyes'|'behind'|'sideline'|'front'|'title'
@@ -74,9 +74,11 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
   const world=(p:Vec)=>new T.Vector3(field.position.x-p.x,floor+p.y,field.position.z+p.z)
   let tracking:Tracking|undefined
   const focus=new BallFocus()
-  function render(s:Match,prev:Match,a:number,lens:Lens,yaw:number,pitch:number,frames?:Match[],index=0,followDt?:number,focusDt?:number){
+  function render(s:Match,prev:Match,a:number,lens:Lens,yaw:number,pitch:number,frames?:Match[],index=0,followDt?:number,focusDt?:number,fps=false){
     if(s.round!==prev.round || prev.retry!==s.retry)a=1
     const {g,hold,p:sample}=keeperFrame(prev,s,a)
+    // Present mouse deltas immediately, including frames between physics ticks.
+    if(fps&&!g.move)g.yaw=yaw
     const title=lens==='title'
     lights.haze.density=title?.074:.016
     if(title){
@@ -133,10 +135,12 @@ export async function stadium(host:HTMLElement,progress:(n:number)=>void){
       // camera with the keeper so that the ball and the gloves still line up.
       const height=limit(body.head.y-.048,.40,2.12)
       const back=.30+.18*limit((84-userFov)/24)
-      eye=v(g.x+(body.head.x-g.x)*.7,height,g.z-back)
+      const facing=g.yaw??0
+      const head=rotateYaw(body.head,-facing,g)
+      eye=rotateYaw(v(g.x+(head.x-g.x)*.7,height,g.z-back),facing,g)
       const target=sub(s.play.origin,eye)
-      const angle=Math.atan2(target.x,Math.max(3,target.z))*.76+yaw
-      aim=add(eye,v(Math.sin(angle),pitch-.152,Math.cos(angle)))
+      const angle=fps?yaw:frames?facing:Math.atan2(target.x,Math.max(3,target.z))*.76+yaw
+      aim=add(eye,v(Math.sin(angle),fps?Math.tan(pitch-.15):pitch-.152,Math.cos(angle)))
       fov=userFov+small*21
     }else if(lens==='behind'){
       eye=v(g.x*.78,3.34,g.z-4.3)

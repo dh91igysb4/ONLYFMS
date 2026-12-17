@@ -38,6 +38,13 @@ node_modules/.bin/vitest run src/games/goalkeeper/gear.test.ts src/games/goalkee
 
 인체와 골격의 기반은 MakeHuman Community의 [MPFB2 인체 데이터](https://github.com/makehumancommunity/mpfb2/tree/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data)다. [데이터 라이선스](https://github.com/makehumancommunity/mpfb2/blob/232321450cb8f1090efb30dd70465c6749dc94d6/LICENSE.md)를 참조한다. 동작 설계에는 [다이빙 발구름 연구](https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2020.00013/full)와 FIFA의 [로우](https://www.fifatrainingcentre.com/en/environment/fifa-goalkeeper-training/goalkeeping-fundamentals/learning-to-dive-low.php), [미들](https://www.fifatrainingcentre.com/en/environment/fifa-goalkeeper-training/goalkeeping-fundamentals/learning-to-dive-at-mid-height.php), [하이 다이빙 훈련 자료](https://www.fifatrainingcentre.com/en/environment/fifa-goalkeeper-training/goalkeeping-fundamentals/learning-to-dive-high.php)를 참고했다.
 
+## 마우스 1인칭과 선방
+
+- 마우스로 몸과 시선을 돌린다. WASD나 방향키는 골키퍼의 현재 정면을 기준으로 움직인다. Space를 누른 순간의 방향으로 다이빙하며 공중에서 시선을 돌려도 궤적은 유지된다. R로 공을 잠시 볼 수 있다.
+- 마우스와 키보드를 함께 쓸 때 통합 다이빙은 Space, 슬라이딩 태클은 E다. 높이 선택 모드에서는 Space가 낮은 공, Shift + Space가 높은 공이다. 세부 모드에서는 보조 키를 누른 채 Space로 동작을 실행한다. 보조 키를 생략하면 미들이다.
+- 손이 슛에 닿으면 공의 높이와 골대까지의 거리에 따라 가까운 포스트 바깥이나 크로스바 위로 쳐낸다. 공의 속력은 접촉 전보다 줄어들고 중력과 항력은 계속 작용한다. 몸에 맞고 나온 공은 상대 선수가 다시 찰 수 있다.
+- 경기 로직 13의 입력 묶음은 반복 횟수, 두 이동 축, 동작, 좌우 방향, 이동 상태, 몸의 수평 각도 순서다. 각도는 밀리라디안 단위 정수로 기록한다. `clearance.test.ts`에서 좌우로 회전한 캐칭과 양쪽 288개 슛의 결과를 검사한다.
+
 ## 확인 방법
 
 `node_modules/.bin/vitest run src/games/goalkeeper`로 골격과 장갑 방향, 접촉, 캐칭과 쳐내기, 카메라 전환과 서버 재생을 검사한다. 게임에서 통합 다이빙을 선택하고 WASD와 Space로 방향을 바꿔 가며 선방한다. 1인칭과 3인칭을 전환하고 리플레이에서 낮은 공은 위 손으로 덮는지, 먼 상단 슛은 한 손으로 쳐내는지 확인한다.

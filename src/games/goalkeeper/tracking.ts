@@ -1,4 +1,4 @@
-import {add,ease,limit,sub,v,type Vec} from './constants.ts'
+import {wrapAngle,add,ease,limit,sub,v,type Vec} from './constants.ts'
 
 // Keep the horizon stable as the ball crosses the keeper or rebounds behind them.
 export class Tracking {
@@ -40,7 +40,7 @@ export class BallFocus {
       // Stop panning as the ball passes the keeper to avoid whipping the camera around.
       if(target.z>(eyes?.6:3.5)){
         const k=1-Math.exp(-16*focusDt)
-        yaw+=(Math.atan2(target.x,target.z)-yaw)*k
+        yaw+=wrapAngle(Math.atan2(target.x,target.z)-yaw)*k
         pitch+=(limit(Math.atan2(target.y,Math.hypot(target.x,target.z)),-.75,.62)-pitch)*k
       }
       this.last={yaw,pitch,eyes,round,time}
@@ -48,7 +48,7 @@ export class BallFocus {
       // The release has no input delta. Measure it on the interpolated match clock.
       const k=ease(0,.2,time-prev.time)
       if(k>=1){this.reset();return manual}
-      yaw+=(manualYaw-yaw)*k
+      yaw+=wrapAngle(manualYaw-yaw)*k
       pitch+=(manualPitch-pitch)*k
     }
     return add(eye,v(Math.sin(yaw),Math.tan(pitch),Math.cos(yaw)))

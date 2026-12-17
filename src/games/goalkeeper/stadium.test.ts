@@ -3,6 +3,8 @@ import {readFileSync} from 'node:fs'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import * as T from 'three'
 import {stadium,type Lens} from './stadium.ts'
+import {Session} from './session.ts'
+import {defaults} from './controls.ts'
 import {create,copy,tick,idle} from './match.ts'
 
 const cameraLog:T.PerspectiveCamera[]=[]
@@ -154,5 +156,27 @@ it('R 시선을 해제하면 원래 방향으로 복귀하고 리플레이와 �
     render('eyes',undefined,.1)
     render('eyes',1/60)
     expect(manual.angleTo(render())).toBeLessThan(1e-6)
+  }finally{app.dispose();vi.unstubAllGlobals()}
+})
+
+it('1인칭 마우스로 뒤를 돌아도 장갑은 시야 안의 같은 위치에 남는다',async()=>{
+  vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}})
+  const host=document.createElement('div')
+  Object.defineProperties(host,{clientWidth:{value:960},clientHeight:{value:540}})
+  const app=await stadium(host,()=>{})
+  try{
+    const game=new Session(create(14),{...defaults,audio:false},()=>{})
+    game.change('live')
+    game.frame(100,app)
+    const start=palms
+    for(const [i,yaw] of [Math.PI/2,Math.PI,-Math.PI/2,0].entries()){
+      game.look(Math.PI/2,0)
+      game.frame(120+i*20,app)
+      const aim=cameraLog.at(-1)!.getWorldDirection(new T.Vector3())
+      expect(aim.x).toBeCloseTo(-Math.sin(yaw)*Math.cos(.15),5)
+      expect(aim.z).toBeCloseTo(Math.cos(yaw)*Math.cos(.15),5)
+      expect(palms).toHaveLength(2)
+      for(const [j,p] of palms.entries())expect(p.distanceTo(start[j])).toBeLessThan(.0001)
+    }
   }finally{app.dispose();vi.unstubAllGlobals()}
 })
