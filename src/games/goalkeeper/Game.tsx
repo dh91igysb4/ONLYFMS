@@ -3,7 +3,7 @@ import {useEffect,useRef,useState,type PointerEvent} from 'react'
 import type {GameProps} from '../ui.ts'
 import {keyboardConfig,reserved,defaults,directions,manualGuide,front,key,labels,preferences,save,valid,type Config} from './controls.ts'
 import {saves,type Match} from './match.ts'
-import {Session,resultNames,status,type Phase} from './session.ts'
+import {Session,firstContact,resultNames,status,type Phase} from './session.ts'
 import './goalkeeper.css'
 
 export function Game(props:GameProps){
@@ -198,6 +198,7 @@ export function Game(props:GameProps){
   const review=(i:number)=>{game.replay(i);setPhase(game.phase)}
   const toggle=()=>redraw(n=>n+1)
   const frames=game.archive[game.selected]
+  const impact=phase==='review'&&frames?firstContact(frames):undefined
   const live=phase==='live'
   function moveStick(e:PointerEvent<HTMLDivElement>){
     if(stick.current!==e.pointerId)return
@@ -342,7 +343,9 @@ export function Game(props:GameProps){
       </div>
         {hud.speed>0&&<div className="ll-board">{hud.kind}　{hud.speed} km/h</div>}
         <button onClick={()=>change('pause')}>Ⅱ 정지</button></div>
-      {hud.result&&<strong className="ll-call" data-result={hud.result}>{hud.result}{hud.result==='캐칭'?'　+50':hud.result==='선방'||hud.result==='골문 밖'?'　+40':''}</strong>}
+      {hud.result&&<strong className="ll-call" data-result={hud.result}>{hud.result}{hud.result==='캐칭'?'　+50':hud.result==='선방'||hud.result==='골문 밖'?'　+40':''}
+        {hud.contact&&hud.result!=='캐칭'&&<small>{hud.contact}{hud.result==='실점'?'에 맞고 들어감':'에 맞음'}</small>}
+      </strong>}
       <div className="ll-bottom">
         {!mobile&&!autoDive&&<span><kbd>F</kbd> 준비 {ready?'ON':'OFF'}</span>}
         {autoDive&&!hud.gesture&&(hud.brace||hud.sprint)&&<span>{hud.brace?'수비 자세':'질주'}</span>}
@@ -373,7 +376,9 @@ export function Game(props:GameProps){
       <div className="ll-grid">{game.s.results.map((r,i)=><button key={i} disabled={!game.archive[i]} data-out={r} onClick={()=>review(i)}>{i+1} {resultNames[r]}</button>)}</div>
     </div></div>}
     {phase==='review'&&frames&&<div className="ll-film">
-      <div className="ll-top"><div className="ll-board">REPLAY　{game.selected+1} / 20</div><button onClick={()=>change(game.origin)}>닫기</button></div>
+      <div className="ll-top"><div className="ll-board">REPLAY　{game.selected+1} / 20</div>
+        {impact&&<button onClick={()=>{game.cursor=impact.cursor;game.playing=false;toggle()}}>{impact.label} 접촉 순간</button>}
+        <button onClick={()=>change(game.origin)}>닫기</button></div>
       <div className="ll-tools"><input type="range" aria-label="재생 위치" ref={slider} min={0} max={frames.length-1} defaultValue={0}
         onInput={e=>{game.cursor=e.currentTarget.valueAsNumber;game.playing=false;toggle()}}/>
         <button onClick={()=>{if(game.cursor===frames.length-1)game.cursor=0;game.playing=!game.playing;toggle()}}>{game.playing?'멈춤':'재생'}</button>

@@ -262,3 +262,5 @@ html:has(.ll[data-expanded=true]),body:has(.ll[data-expanded=true]){overflow:hid
 .ll .ll-auto .ll-tackle{height:calc(.72 * var(--key));transform:translateY(-32%);font-size:clamp(13px,3.5cqh,17px)}
 .ll .ll-auto button:last-child{transform:none;font-size:clamp(15px,4cqh,19px)}
 .ll[data-touch=true] .ll-bottom:empty{display:none}
+
+.ll-call small{display:block;text-align:center;font-size:13px;font-weight:700;margin-top:3px}

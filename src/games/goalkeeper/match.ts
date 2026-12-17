@@ -12,11 +12,13 @@ export type Pad={x:number;z:number;move:number;side:number;brace:boolean;sprint?
 // Run length, two axes, action, side, pace, absolute heading in milliradians.
 export const runSize=7
 export const idle:Pad={x:0,z:0,move:0,side:0,brace:false}
+type Surface='palm'|'back'|'fingers'|'torso'|'head'|'arm'|'leg'
+type Contact={point:Vec;hand:boolean;surface:Surface;glove?:number}
 export interface Match {
   seed:number;range:Range;tick:number;round:number;time:number;done:boolean
   keeper:Guard;ball:Ball;play:Play;results:Outcome[]
   partner:Vec;first?:Play;previousAim?:Vec;turnAt?:number
-  impact?:Readonly<{tick:number;phase:number;p:Readonly<Vec>}>
+  impact?:Readonly<{tick:number;phase:number;p:Readonly<Vec>;surface:Surface}>
   finish:number;event:string;stamp:number;contact:number;retry:boolean;speed:number
 }
 export function random(seed:number){
@@ -124,8 +126,12 @@ function intercept(b:Ball,g:Guard){
   const probe={...b,p:{...b.p},u:{...b.u}},future={...g}
   for(let i=0;i<=240;i++){
     future.age=i*dt
-    const depth=g.z+forwardStep(future)
-    const plane=(g.yaw?depth:limit(depth,.14,7.5))+.43
+    // Clamp on the pitch, then project back to the glove plane. Turning
+    // toward a post can otherwise predict a contact behind the goal line.
+    const step=rotateYaw(v(distance(future)*g.side,0,forwardStep(future)),g.yaw??0)
+    step.x=limit(g.x+step.x,-7,7)-g.x
+    step.z=limit(g.z+step.z,.14,7.5)-g.z
+    const plane=g.z+rotateYaw(step,-(g.yaw??0)).z+.43
     if(probe.p.z<=plane)return {dx:(probe.p.x-g.x)*g.side,height:probe.p.y,time:future.age}
     fly(probe)
   }
@@ -157,30 +163,36 @@ function startSave(s:Match,p:Pad){
   g.travel=step(p.side?catchStep*.64:catchStep)
   g.move=4
   const b=localFlight(s.ball,g)
-  if(s.time<=0||b.u.z>=0||b.p.z<=g.z)return
+  if(s.time<0||b.u.z>=0||b.p.z<=g.z)return
   g.travel=step(catchStep)
   let hit=intercept(b,g)
   if(!hit)return
-  if(hit.dx>0){
-    // Aim for contact at normal full extension. Keep the push-off and recovery
-    // clocks fixed so diving too early or too late can still miss.
+  // Within one step, stay on the feet and bring the chest behind the ball.
+  // A full lateral extension would put both gloves past the shot.
+  const compact=hit.dx>0&&hit.dx<1.08&&x>.7
+  if(compact){
+    g.travel={...step(limit(hit.dx-.16,.08,.85)/x),step:true}
+  }else if(hit.dx>0){
     const pose=savePose(hit,true)
     const spread=pose===3?.95:pose===2?.87:1.10
     const required=Math.max(.15,hit.dx-spread)
-    const age=pose===3?.36:.34
-    let range=catchStep,available=distance({...g,move:pose,age})
-    if(required>available){
-      g.action='long'
-      range=extendedStep
-      g.travel=step(range)
-      available=distance({...g,move:pose,age})
+    const extension=pose===3?.36:.34
+    const shortReach=distance({...g,move:pose,age:extension})
+    if(required>shortReach)g.action='long'
+    // Match the push to the live arrival time. The leg speed limit makes
+    // range nonlinear, so solve travel with the same curve as the actual dive.
+    const age=limit(hit.time-dt,extension-.03,extension+.04)
+    let low=0,high=g.action==='long'?extendedStep:catchStep
+    for(let i=0;i<10;i++){
+      const mid=(low+high)/2
+      if(distance({...g,move:pose,age,travel:step(mid)})<required)low=mid
+      else high=mid
     }
-    g.travel=step(range*Math.min(1,required/available))
-    // An angled dive also changes the depth at which the ball meets the gloves.
-    if(z)hit=intercept(b,g)??hit
+    g.travel=step(high)
   }
-  g.move=savePose(hit,g.action==='short')
-  g.travel={...g.travel,height:limit(hit.height,.20,2.27)}
+  if(z||g.yaw)hit=intercept(b,g)??hit
+  g.move=savePose(hit,!compact&&g.action==='short')
+  g.travel={...g.travel,height:limit(hit.height,g.side&&!compact?.20:.12,2.27)}
 }
 function move(s:Match,p:Pad){
   const g=s.keeper
@@ -226,30 +238,33 @@ function palmPoint(body:Body,i:number,p:Vec){
   return add(add(center,width,limit(dot(width,offset),-.055,.055)),
     glove.fingers,limit(dot(glove.fingers,offset),-.052,.088))
 }
-export function collide(body:Body,p:Vec){
+export function collide(body:Body,p:Vec):Contact|undefined{
   const {arms,legs,hip,chest,head}=body
   const a=palmPoint(body,0,p),b=palmPoint(body,1,p)
   const left=len(sub(a,p)),right=len(sub(b,p))
   if(Math.min(left,right)<palmContact){
-    const point=left===right?mix(a,b,.5):left<right?a:b
-    const i=left<right?0:1
+    // Resolve against an actual palm even on a perfectly centred shot.
+    // The midpoint between two palms can be empty space.
+    const i=left<=right?0:1
+    const point=i===0?a:b
     const face=body.gloves?.[i].palm
     const behind=face&&dot(sub(p,arms[i].end),face)<-.007
-    return behind?{point,hand:false,tip:true}:{point,hand:true}
+    return {point,hand:!behind,surface:behind?'back':'palm',glove:i}
   }
   const core=nearest(hip,chest,p)
-  if(len(sub(core,p))<R+.205)return {point:core,hand:false}
-  if(len(sub(head,p))<R+.14)return {point:head,hand:false}
+  if(len(sub(core,p))<R+.205)return {point:core,hand:false,surface:'torso'}
+  if(len(sub(head,p))<R+.14)return {point:head,hand:false,surface:'head'}
   for(const [i,limb] of [...arms,...legs].entries()){
+    const surface=i<arms.length?'arm':'leg'
     const upper=nearest(limb.joint,limb.mid,p)
-    if(len(sub(upper,p))<R+.092)return {point:upper,hand:false}
+    if(len(sub(upper,p))<R+.092)return {point:upper,hand:false,surface}
     const glove=body.gloves?.[i]
     const end=glove?add(limb.end,glove.fingers,-.069):limb.end
     const lower=nearest(limb.mid,end,p)
-    if(len(sub(lower,p))<R+(glove?.048:.092))return {point:lower,hand:false}
+    if(len(sub(lower,p))<R+(glove?.048:.092))return {point:lower,hand:false,surface}
   }
 }
-function fingertip(body:Body,b:Ball){
+function fingertip(body:Body,b:Ball):Contact|undefined{
   for(const [i,arm] of body.arms.entries()){
     const axis=body.gloves?.[i].fingers??unit(sub(arm.end,arm.mid))
     const palm=body.gloves?.[i].palm??body.forward
@@ -265,7 +280,7 @@ function fingertip(body:Body,b:Ball){
       const fingers=body.gloves?.[i].fingers
       return (!fingers||dot(sub(p,a.end),fingers)<.155)&&len(sub(p,palmPoint(body,i,p)))<palmContact
     }))return
-    return {point:tip,hand:false,tip:true}
+    return {point:tip,hand:false,surface:'fingers',glove:i}
   }
 }
 function event(s:Match,name:string){s.event=name;s.stamp=s.tick}
@@ -297,7 +312,7 @@ function parry(b:Ball,face:Vec,speed:number){
 function touch(s:Match,body:Body,phase=1){
   const b=s.ball,g=s.keeper
   if(s.tick-s.contact<9 && s.contact>=0)return
-  const hit=collide(body,b.p)??(g.reach&&g.reach.weight>.5?fingertip(body,b):undefined)
+  const hit=collide(body,b.p)??(g.move&&s.time>0?fingertip(body,b):undefined)
   if(!hit)return
   const speed=len(b.u)
   const both=body.arms.every(a=>len(sub(a.end,b.p))<.38)
@@ -305,12 +320,13 @@ function touch(s:Match,body:Body,phase=1){
   const secure=g.action==='short'?hit.hand
     :g.action==='tackle'?hit.hand&&b.p.y<.55
     :g.action==='long'?false
-    :!block && (hit.hand || (g.brace&&hit.point!==body.head&&b.p.y>.75&&b.p.y<1.32)) &&
+    :!block && (hit.hand || (g.brace&&hit.surface==='torso'&&b.p.y>.75&&b.p.y<1.32)) &&
       speed<(both?29:g.brace?22:17.5)
+  const surface=hit.surface
   function record(){
     // Keep the contact sample between the two render frames. A deflection
     // can already be well clear of the glove by the next 60 Hz tick.
-    s.impact={tick:s.tick,phase,p:{...b.p}}
+    s.impact={tick:s.tick,phase,p:{...b.p},surface}
   }
   if(secure && g.z<=5.6875){
     if(hit.hand){
@@ -329,17 +345,16 @@ function touch(s:Match,body:Body,phase=1){
   }
   // A padded glove presents a flatter striking surface than a bare limb.
   const radial=unit(sub(b.p,hit.point))
-  const glove=hit.hand||'tip' in hit
-  const index=len(sub(hit.point,body.arms[0].end))<len(sub(hit.point,body.arms[1].end))?0:1
-  const face=body.gloves?.[index].palm??v(0,0,1)
+  const glove=hit.glove!==undefined
   const front=rotateYaw(v(0,0,1),body.yaw??0)
+  const face=hit.glove===undefined?front:body.gloves?.[hit.glove].palm??front
   const n=glove&&dot(radial,front)>0&&dot(b.u,face)<0?unit(mix(radial,face,.38)):radial
   const closing=dot(b.u,n)
   if(closing>=0)return
   record()
-  if(glove&&g.move&&g.action!=='tackle'&&s.contact<0&&b.u.z<0&&dot(b.u,front)<-4&&b.p.z>PIPE+R){
+  if(hit.glove!==undefined&&g.move&&g.action!=='tackle'&&s.contact<0&&b.u.z<0&&dot(b.u,front)<-4&&b.p.z>PIPE+R){
     b.u=parry(b,face,speed)
-    g.parry={hand:index,age:g.age,direction:rotateYaw(unit(b.u),-(g.yaw??0))}
+    g.parry={hand:hit.glove,age:g.age,direction:rotateYaw(unit(b.u),-(g.yaw??0))}
   }else{
     // Body blocks, late ricochets and loose balls can still offer a second shot.
     const tangent=add(b.u,n,-closing)
@@ -386,21 +401,27 @@ function followUp(s:Match){
 export function carry(s:Match){
   return s.finish>=0 && s.results[s.results.length-1]==='catch'?limit((s.tick-s.finish)/16):0
 }
-// Keep the same reach and grip between simulation ticks in every camera and replay.
-export function keeperFrame(prev:Match,s:Match,a:number){
-  const g={...s.keeper}
-  const fromYaw=prev.keeper.yaw??0
+// Substep collision, live view and replay must sample the same hands.
+function sampleGuard(prev:Guard,next:Guard,a:number){
+  const g={...next}
+  const fromYaw=prev.yaw??0
   g.yaw=fromYaw+wrapAngle((g.yaw??0)-fromYaw)*a
-  g.x=prev.keeper.x+(g.x-prev.keeper.x)*a
-  g.z=prev.keeper.z+(g.z-prev.keeper.z)*a
+  g.x=prev.x+(g.x-prev.x)*a
+  g.z=prev.z+(g.z-prev.z)*a
+  g.stride=prev.stride+(g.stride-prev.stride)*a
   if(g.move){
-    g.age=Math.max(0,g.age-(1-a)/60)
-    const from=prev.keeper.reach,to=g.reach
+    const age=prev.move===g.move?prev.age:0
+    g.age=age+(next.age-age)*a
+    const from=prev.reach,to=g.reach
     if(from||to)g.reach={
       point:from&&to?mix(from.point,to.point,a):(from??to)!.point,
       weight:(from?.weight??0)*(1-a)+(to?.weight??0)*a
     }
   }
+  return g
+}
+export function keeperFrame(prev:Match,s:Match,a:number){
+  const g=sampleGuard(prev.keeper,s.keeper,a)
   const impact=s.impact
   let p=mix(prev.ball.p,s.ball.p,a)
   if(impact&&impact.tick===s.tick&&prev.tick!==s.tick){
@@ -435,6 +456,8 @@ export function tick(s:Match,input:Pad=idle){
   if(s.done)return
   s.tick++;s.time++
   const previous=s.time>0&&s.finish<0&&Math.abs(s.ball.p.z-s.keeper.z)<3?{...s.keeper}:null
+  // A dive on the strike tick may react to the released ball, never the prior setup.
+  if(s.time===0&&s.finish<0)s.ball={...launch(s.play),rotation:s.ball.rotation}
   move(s,s.finish>=0?{...idle,yaw:input.yaw}:input)
   trackGloves(s)
   const body=guardPose(s.keeper,carry(s))
@@ -488,7 +511,7 @@ export function tick(s:Match,input:Pad=idle){
     return
   }
   if(s.time===0){
-    s.ball={...launch(s.play),rotation:s.ball.rotation};s.speed=Math.round(len(s.ball.u)*3.6)
+    s.speed=Math.round(len(s.ball.u)*3.6)
     event(s,'strike')
     return
   }
@@ -500,13 +523,9 @@ export function tick(s:Match,input:Pad=idle){
       finish(s,Math.abs(b.p.x)<WIDTH-PIPE && b.p.y<HEIGHT-PIPE?'goal':s.contact>=0?'parry':'miss')
     }else if(Math.abs(b.p.z-s.keeper.z)<1.8){
       const g=s.keeper
-      if(previous&&j<3&&previous.move===g.move){
+      if(previous&&j<3){
         const f=(j+1)/4
-        const yaw=(previous.yaw??0)+wrapAngle((g.yaw??0)-(previous.yaw??0))*f
-        const pose=guardPose({...g,yaw,age:previous.age+f*(g.age-previous.age),
-          x:previous.x+f*(g.x-previous.x),z:previous.z+f*(g.z-previous.z),
-          stride:previous.stride+f*(g.stride-previous.stride)})
-        touch(s,pose,f)
+        touch(s,guardPose(sampleGuard(previous,g,f)),f)
       }else touch(s,body,(j+1)/4)
     }
   }

@@ -6,6 +6,13 @@ import type {stadium,Lens} from './stadium.ts'
 export type Phase='menu'|'live'|'pause'|'report'|'review'
 export const shotNames={drive:'강슛',bend:'감아차기',lob:'칩슛',skip:'땅볼'}
 export const resultNames={goal:'실점',catch:'캐칭',parry:'선방',miss:'골문 밖'}
+const surfaces={palm:'손바닥',back:'손등',fingers:'손끝',torso:'몸통',head:'머리',arm:'팔',leg:'다리'}
+export function firstContact(frames:Match[]){
+  const i=frames.findIndex(s=>s.impact?.tick===s.tick)
+  if(i<1)return
+  const hit=frames[i].impact!
+  return {cursor:i-1+hit.phase,label:surfaces[hit.surface]}
+}
 const actionLabels={short:'다이빙',long:'다이빙',tackle:'태클'}
 const simpleLabels=['낮게','근거리','높게','허리 높이']
 export function status(s:Match,simple=false){
@@ -17,6 +24,7 @@ export function status(s:Match,simple=false){
     n:Math.min(20,s.round+1),score:score(s),results:s.results.join(','),
     speed:s.speed,kind:shotNames[s.play.kind],
     result:s.finish>=0?resultNames[s.results[s.results.length-1]]:s.retry&&s.time<0?'세컨드 볼':'',
+    contact:s.finish>=0&&s.impact?surfaces[s.impact.surface]:'',
     gesture,brace:g.brace,sprint:!!g.sprint
   }
 }

@@ -274,3 +274,32 @@ it.each(['auto','height','manual'] as const)('%s 마우스 회전과 이동은 �
     expect(Math.abs(keeper.vz)).toBeLessThan(.1)
   }finally{ui.unmount();raf.mockRestore();save(defaults)}
 })
+
+it('맞은 부위를 표시하고 첫 접촉 순간에서 복기를 멈춘다',async()=>{
+  let frame:FrameRequestCallback=()=>{}
+  const raf=vi.spyOn(window,'requestAnimationFrame').mockImplementation(cb=>{frame=cb;return 1})
+  save({...defaults,audio:false})
+  const s=create(55)
+  s.time=4
+  s.ball={p:{x:2.4,y:1,z:8.4},u:{x:0,y:1.8,z:-20},spin:0,lift:0}
+  const ui=render(<Game publicState={s} score={null} finished={false} onAction={()=>{}} remainingMs={null} error={null} busy={false}/>)
+  try{
+    fireEvent.click(await screen.findByRole('button',{name:/킥오프/}))
+    act(()=>frame(100))
+    fireEvent.keyDown(window,{code:'KeyD'})
+    fireEvent.keyDown(window,{code:'Space'})
+    act(()=>{for(let t=200;t<=900;t+=100)frame(t)})
+    expect(screen.getByText('손바닥에 맞음')).toBeTruthy()
+    fireEvent.keyDown(window,{code:'Escape'})
+    fireEvent.click(screen.getByRole('button',{name:'직전 장면'}))
+    fireEvent.click(screen.getByRole('button',{name:'손바닥 접촉 순간'}))
+    act(()=>frame(1000))
+    const slider=screen.getByRole('slider') as HTMLInputElement
+    const position=slider.valueAsNumber
+    expect(position).toBeGreaterThan(0)
+    expect(position).toBeLessThan(Number(slider.max))
+    expect(screen.getByRole('button',{name:'재생'})).toBeTruthy()
+    act(()=>frame(1180))
+    expect(slider.valueAsNumber).toBe(position)
+  }finally{ui.unmount();raf.mockRestore();save(defaults)}
+})
