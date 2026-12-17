@@ -1,4 +1,4 @@
-import {fly,saves,type Match,type Pad} from './match.ts'
+import {fly,localFlight,runSize,saves,type Match,type Pad} from './match.ts'
 export type Mode='WASD'|'방향키'
 export type Scheme='auto'|'height'|'manual'
 export type Config={scheme:Scheme;keyboard?:boolean;mode:Mode;codes:string[];eyes:boolean;audio:boolean}
@@ -6,7 +6,6 @@ export const defaults:Config={scheme:'auto',keyboard:false,mode:'WASD',codes:['D
 export const labels=['로우','컬랩스','하이','미들']
 export const front=['정면 캐칭','1대1 블로킹','공중볼 캐칭','허리 캐칭']
 export const directions={WASD:['KeyA','KeyD','KeyW','KeyS'],'방향키':['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']}
-export const autoKeys:Readonly<Partial<Record<string,number>>>={Space:saves.dive,KeyQ:saves.dive,KeyE:saves.tackle}
 export const reserved=['KeyI','KeyO','KeyV']
 export function keyboardConfig(c:Config):Config{
   const codes=[...c.codes]
@@ -16,6 +15,10 @@ export function keyboardConfig(c:Config):Config{
   return {...c,keyboard:true,codes}
 }
 export const key=(c:string)=>c.replace(/^(Key|Digit)/,'')
+export function manualGuide(c:Config){
+  return c.keyboard?'I 미들 · Shift + I 로우 · Space + I 하이 · O 컬랩스':
+    labels.map((name,i)=>key(c.codes[i])+' '+name).join(' · ')+' 중 하나를 누른 채 Space로 다이빙'
+}
 export function valid(c:string,mode:Mode){
   return /^(Digit\d|Key[A-Z]|Numpad\d|Comma|Period|Slash|Semicolon|Quote|BracketLeft|BracketRight|Backquote|Minus|Equal)$/.test(c)&&!directions[mode].includes(c)&&c!=='KeyF'
 }
@@ -44,8 +47,8 @@ export function save(c:Config){
 }
 // Keep the chosen height. Both dives can meet a waist-high shot by adjusting
 // the pose, but a low dive never turns into a jump (or the reverse).
-function divePose(s:Match,side:number,height:1|3){
-  const {keeper:g,ball:b}=s
+function divePose(s:Match,side:number,height:1|3,yaw:number){
+  const g={...s.keeper,yaw},b=localFlight(s.ball,g)
   const plane=g.z+(side?.68:.45)
   if(s.time<0 || b.u.z>=0 || b.p.z<=plane)return height
   // Predict from the live ball only, with the same spin and bounce as the match.
@@ -78,24 +81,32 @@ export class Input{
     const brace=!sprint&&(this.ctrlBrace??(stick&&Math.hypot(x,z)<.4))
     return {x,z,move:0,side:0,brace,sprint}
   }
-  action(c:Config,button:number,s:Match,shift=false){
-    if(this.pending || (button!==0 && button!==2))return
-    if(c.scheme==='auto'){
-      this.press(c,saves.dive)
-      return
-    }
+  // Snapshot the angle and direction on keydown, before the next mouse event.
+  dive(c:Config,s:Match,yaw:number,shift:boolean){
+    if(this.pending)return
     if(c.scheme==='height'){
-      const p=this.read(c)
-      const side=Math.abs(p.x)<.25?0:Math.sign(p.x)
-      this.pending={...p,side,move:divePose(s,side,button===0?1:3)}
-      return
-    }
+      const high=shift||this.held.has('ShiftLeft')||this.held.has('ShiftRight')
+      this.height(c,s,high?3:1,yaw)
+    }else if(c.scheme==='manual'){
+      const preset=c.codes.findIndex(k=>this.held.has(k))
+      this.press(c,preset<0?4:preset+1,yaw)
+    }else this.press(c,saves.dive,yaw)
+  }
+  private height(c:Config,s:Match,height:1|3,yaw=0){
+    if(this.pending)return
+    const p=this.read(c)
+    const side=Math.abs(p.x)<.25?0:Math.sign(p.x)
+    this.pending={...p,side,yaw,move:divePose(s,side,height,yaw)}
+  }
+  action(c:Config,button:number,s:Match,shift=false){
+    if(this.pending||c.scheme==='auto'||(button!==0&&button!==2))return
+    if(c.scheme==='height')return this.height(c,s,button===0?1:3)
     const low=shift||this.held.has('ShiftLeft')||this.held.has('ShiftRight')
     this.press(c,button===2?2:this.held.has('Space')?3:low?1:4)
   }
-  press(c:Config,move:number){
+  press(c:Config,move:number,yaw?:number){
     const p=this.read(c)
-    this.pending??={...p,move,side:Math.abs(p.x)<.25?0:Math.sign(p.x)}
+    this.pending??={...p,move,yaw,side:Math.abs(p.x)<.25?0:Math.sign(p.x)}
   }
   next(c:Config){
     const p=this.pending??this.read(c)
@@ -104,8 +115,8 @@ export class Input{
   }
 }
 export function append(data:number[],p:Pad){
-  const row=[Math.round(p.x*100),Math.round(p.z*100),p.move,p.side,p.sprint?2:Number(p.brace)]
-  const i=data.length-6
+  const row=[Math.round(p.x*100),Math.round(p.z*100),p.move,p.side,p.sprint?2:Number(p.brace),Math.round((p.yaw??0)*1000)]
+  const i=data.length-runSize
   if(i>=0 && row.every((n,j)=>n===data[i+1+j]))data[i]++
   else data.push(1,...row)
 }

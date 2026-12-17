@@ -1,10 +1,9 @@
 import { hipDegPerCount, loadSettings } from '../aim-range/sens.ts'
 import {useEffect,useRef,useState,type PointerEvent} from 'react'
 import type {GameProps} from '../ui.ts'
-import {keyboardConfig,reserved,defaults,directions,autoKeys,front,key,labels,preferences,save,valid,type Config} from './controls.ts'
-import {limit} from './constants.ts'
+import {keyboardConfig,reserved,defaults,directions,manualGuide,front,key,labels,preferences,save,valid,type Config} from './controls.ts'
 import {saves,type Match} from './match.ts'
-import {Session,resultNames,status,type Phase} from './session.ts'
+import {Session,firstContact,resultNames,status,type Phase} from './session.ts'
 import './goalkeeper.css'
 
 export function Game(props:GameProps){
@@ -41,7 +40,7 @@ export function Game(props:GameProps){
   }
   function update(c:Config){
     if(c.codes.some(k=>!valid(k,c.mode))){warn('이동키와 겹치는 선방 키를 먼저 변경하세요.');return}
-    if(!!c.keyboard!==!!game.config.keyboard)game.camera={yaw:0,pitch:0}
+    if(!!c.keyboard!==!!game.config.keyboard||c.eyes!==game.config.eyes)game.camera={yaw:0,pitch:0}
     game.config=c;config(c);bind(-1)
     warn(save(c)?'':'브라우저 저장이 꺼져 있어 이번 경기에서만 적용됩니다.')
   }
@@ -134,11 +133,15 @@ export function Game(props:GameProps){
       const autoDive=c.scheme==='auto'
       if(e.ctrlKey&&!autoDive)return
       if(e.code==='Escape'){change('pause');return}
+      if(e.code==='Space'&&(autoDive||!c.keyboard)){
+        e.preventDefault()
+        if(!e.repeat)game.pad.dive(c,game.s,game.heading,e.shiftKey)
+        return
+      }
       if(autoDive){
-        const move=autoKeys[e.code]
-        if(move){
+        if(e.code==='KeyE'){
           e.preventDefault()
-          if(!e.repeat)game.pad.press(c,move)
+          if(!e.repeat)game.pad.press(c,saves.tackle,game.heading)
           return
         }
         if(e.code==='ControlLeft'||e.code==='ControlRight'){
@@ -156,14 +159,15 @@ export function Game(props:GameProps){
         e.preventDefault()
         if(e.repeat)return
         if(e.code==='KeyV')update({...c,eyes:!c.eyes})
-        else game.pad.action(c,e.code==='KeyI'?0:2,game.s,e.shiftKey)
+        else if(!autoDive)game.pad.action(c,e.code==='KeyI'?0:2,game.s,e.shiftKey)
         return
       }
       const code=c.scheme==='manual'?c.codes.indexOf(e.code):-1
       if(code>=0){
         e.preventDefault()
-        if(!e.repeat)game.pad.press(c,code+1)
-      }else if(directions[c.mode].includes(e.code)||(c.scheme==='manual'&&(e.code==='Space'||e.code.startsWith('Shift')))){
+        if(!c.keyboard)game.pad.held.add(e.code)
+        else if(!e.repeat)game.pad.press(c,code+1)
+      }else if(directions[c.mode].includes(e.code)||(!autoDive&&e.code.startsWith('Shift'))||(c.scheme==='manual'&&e.code==='Space')){
         e.preventDefault();game.pad.held.add(e.code)
       }
     }
@@ -171,9 +175,10 @@ export function Game(props:GameProps){
     const pause=()=>{if(game.phase==='live')change('pause')}
     const locked=()=>{if(!document.pointerLockElement)pause()}
     const rotate=(e:MouseEvent)=>{
-      if(document.pointerLockElement===container.firstElementChild&&game.phase==='live'&&!game.focusBall){
-        game.camera.yaw=limit(game.camera.yaw+e.movementX*radians,-1,1)
-        game.camera.pitch=limit(game.camera.pitch-e.movementY*radians,-.6,.6)
+      const locked=document.pointerLockElement
+      const overField=!locked&&game.fps&&e.target instanceof Node&&container.contains(e.target)
+      if((locked&&locked===container.firstElementChild)||overField){
+        game.look((e.movementX||0)*radians,(e.movementY||0)*radians)
       }
     }
     window.addEventListener('keydown',down)
@@ -193,6 +198,7 @@ export function Game(props:GameProps){
   const review=(i:number)=>{game.replay(i);setPhase(game.phase)}
   const toggle=()=>redraw(n=>n+1)
   const frames=game.archive[game.selected]
+  const impact=phase==='review'&&frames?firstContact(frames):undefined
   const live=phase==='live'
   function moveStick(e:PointerEvent<HTMLDivElement>){
     if(stick.current!==e.pointerId)return
@@ -211,17 +217,17 @@ export function Game(props:GameProps){
     <button aria-pressed={manual} onClick={()=>update({...cfg,scheme:'manual'})}>세부 · 4동작</button>
   </div>
   const mobile=touch&&!cfg.keyboard
-  const [low,high]=mobile?['아래 버튼','위 버튼']:cfg.keyboard?['I','O']:['좌클릭','우클릭']
+  const [low,high]=mobile?['아래 버튼','위 버튼']:cfg.keyboard?['I','O']:['Space','Shift + Space']
   const [left,right]=cfg.mode==='WASD'?['A','D']:['←','→']
-  const modeNames=cfg.keyboard?['Shift + I','O','Space + I','I']:['Shift + 좌클릭','우클릭','Space + 좌클릭','좌클릭']
+  const modeNames=cfg.keyboard?['Shift + I','O','Space + I','I']:cfg.codes.map(k=>key(k)+' + Space')
   const guide=autoDive?<>
     <div className="ll-guide">
-      <div><small>다이빙</small><strong>{mobile?'다이빙 버튼':cfg.keyboard?'Space / I':'Space / 좌클릭'}</strong></div>
+      <div><small>다이빙</small><strong>{mobile?'다이빙 버튼':'Space'}</strong></div>
       <div><small>슬라이딩 태클</small><strong>{mobile?'태클 버튼':'E'}</strong></div>
     </div>
-    <p>{mobile?'스틱으로':cfg.mode+'로'} 방향을 잡고 다이빙하세요. 가까운 공은 잡고 먼 공은 쳐내요.</p>
+    <p>{mobile?'스틱으로':cfg.mode+'로'} 방향을 잡고 다이빙하세요. 가까운 공은 잡고 먼 공은 골대 옆이나 위로 쳐내요.</p>
     <p>{mobile?'스틱을 놓으면 수비 자세, 끝까지 밀면 질주해요.':
-      'Ctrl 수비 자세 전환 · Shift 질주'+(cfg.keyboard?' · V 시점 전환':' · R 공 보기')}</p>
+      (!cfg.keyboard&&cfg.eyes?'마우스로 몸 돌리기 · ':'')+'Ctrl 수비 자세 전환 · Shift 질주'+(cfg.keyboard?' · V 시점 전환':' · R 공 보기')}</p>
   </>:<>
     <div className="ll-guide">
       <div><small>낮은 다이빙</small><strong>{low}</strong></div>
@@ -236,13 +242,9 @@ export function Game(props:GameProps){
   }
   const panel=phase==='menu'||phase==='pause'
   return <section className="ll" data-expanded={expanded} data-touch={touch&&!cfg.keyboard} data-phase={phase} data-settings={settings||stats} data-hub={panel} ref={stage} onContextMenu={e=>e.preventDefault()}>
-    <div className="ll-world" ref={host} onMouseDown={e=>{
-      if(!live||cfg.keyboard||e.button===1)return
-      e.preventDefault()
-      game.pad.action(cfg,e.button,game.s,e.shiftKey)
-    }} onPointerDown={e=>{
+    <div className="ll-world" ref={host} onPointerDown={e=>{
       if(!live||cfg.keyboard)return
-      if(e.pointerType==='mouse'&&e.button!==1)return
+      if(e.pointerType==='mouse'&&(game.fps||e.button!==1))return
       e.preventDefault()
       if(e.pointerType==='touch'){setTouch(true);if(!manual)return}
       look.current={id:e.pointerId,x:e.clientX,y:e.clientY}
@@ -251,9 +253,7 @@ export function Game(props:GameProps){
       onPointerMove={e=>{
         const old=look.current
         if(!old||old.id!==e.pointerId||document.pointerLockElement)return
-        if(game.focusBall){old.x=e.clientX;old.y=e.clientY;return}
-        game.camera.yaw=limit(game.camera.yaw+(e.clientX-old.x)*.004,-1,1)
-        game.camera.pitch=limit(game.camera.pitch-(e.clientY-old.y)*.004,-.6,.6)
+        game.look((e.clientX-old.x)*.004,(e.clientY-old.y)*.004)
         old.x=e.clientX;old.y=e.clientY
       }} onLostPointerCapture={()=>{look.current=null}}/>
     {panel&&<div className="fm">
@@ -273,7 +273,7 @@ export function Game(props:GameProps){
           e.currentTarget.blur()
           change('live')
           if(!touch&&!cfg.keyboard){
-            try{void host.current?.querySelector('canvas')?.requestPointerLock?.()?.catch(()=>{})}catch{ /* wheel drag fallback */ }
+            try{void host.current?.querySelector('canvas')?.requestPointerLock?.()?.catch(()=>{})}catch{ /* Unlocked mouse movement still works over the pitch. */ }
           }
         }}>
           {loading<100?'경기장 준비 '+loading+'%':phase==='pause'?'이어 하기':cfg.keyboard?'킥오프 · Enter':'킥오프'}　›
@@ -323,7 +323,7 @@ export function Game(props:GameProps){
         </div>)}
       </div>
       </>}
-      <div className="ll-row"><small>{cfg.keyboard?'공 자동 추적 · V 시점 전환':touch?manual?'스틱 이동 · 화면 드래그로 시선 조절':'스틱 이동 · 공 자동 추적':'마우스 시점 조절'}{!autoDive&&!mobile&&' · F 준비 자세 전환'}</small><button onClick={()=>update(defaults)}>초기화</button></div>
+      <div className="ll-row"><small>{cfg.keyboard?'공 자동 추적 · V 시점 전환':touch?manual?'스틱 이동 · 화면 드래그로 시선 조절':'스틱 이동 · 공 자동 추적':cfg.eyes?'마우스로 몸과 시선 회전':'마우스 시점 조절'}{!autoDive&&!mobile&&' · F 준비 자세 전환'}</small><button onClick={()=>update(defaults)}>초기화</button></div>
       {!autoDive&&<div className="ll-row"><button onClick={toggleReady} aria-pressed={ready}>준비 자세 {ready?'ON':'OFF'}</button></div>}
       </div>}
       {stats&&<div className="fm-card fm-options"><h3>슈팅 결과 <small>{results.length} / 20</small></h3>
@@ -343,14 +343,16 @@ export function Game(props:GameProps){
       </div>
         {hud.speed>0&&<div className="ll-board">{hud.kind}　{hud.speed} km/h</div>}
         <button onClick={()=>change('pause')}>Ⅱ 정지</button></div>
-      {hud.result&&<strong className="ll-call" data-result={hud.result}>{hud.result}{hud.result==='캐칭'?'　+50':hud.result==='선방'||hud.result==='골문 밖'?'　+40':''}</strong>}
+      {hud.result&&<strong className="ll-call" data-result={hud.result}>{hud.result}{hud.result==='캐칭'?'　+50':hud.result==='선방'||hud.result==='골문 밖'?'　+40':''}
+        {hud.contact&&hud.result!=='캐칭'&&<small>{hud.contact}{hud.result==='실점'?'에 맞고 들어감':'에 맞음'}</small>}
+      </strong>}
       <div className="ll-bottom">
         {!mobile&&!autoDive&&<span><kbd>F</kbd> 준비 {ready?'ON':'OFF'}</span>}
         {autoDive&&!hud.gesture&&(hud.brace||hud.sprint)&&<span>{hud.brace?'수비 자세':'질주'}</span>}
         {hud.gesture?<span>{hud.gesture}</span>:!mobile&&<span>{autoDive?
-          (cfg.keyboard?'Space / I':'Space / 좌클릭')+' 다이빙 · E 태클 · Ctrl 수비 전환 · Shift 질주':!manual?
+          'Space 다이빙 · E 태클 · Ctrl 수비 전환 · Shift 질주':!manual?
           left+' / '+right+' 방향 · '+low+' 낮게 · '+high+' 높게':
-          cfg.keyboard?'I 미들 · Shift + I 로우 · Space + I 하이 · O 컬랩스':'좌클릭 미들 · Shift + 좌클릭 로우 · Space + 좌클릭 하이 · 우클릭 컬랩스'}</span>}
+          manualGuide(cfg)}</span>}
       </div>
       {touch&&!cfg.keyboard&&<>
         <div className="ll-stick" onPointerDown={e=>{if(stick.current!==-1)return;stick.current=e.pointerId;if(autoDive)game.pad.ctrlBrace=undefined;e.currentTarget.setPointerCapture(e.pointerId);moveStick(e)}}
@@ -374,7 +376,9 @@ export function Game(props:GameProps){
       <div className="ll-grid">{game.s.results.map((r,i)=><button key={i} disabled={!game.archive[i]} data-out={r} onClick={()=>review(i)}>{i+1} {resultNames[r]}</button>)}</div>
     </div></div>}
     {phase==='review'&&frames&&<div className="ll-film">
-      <div className="ll-top"><div className="ll-board">REPLAY　{game.selected+1} / 20</div><button onClick={()=>change(game.origin)}>닫기</button></div>
+      <div className="ll-top"><div className="ll-board">REPLAY　{game.selected+1} / 20</div>
+        {impact&&<button onClick={()=>{game.cursor=impact.cursor;game.playing=false;toggle()}}>{impact.label} 접촉 순간</button>}
+        <button onClick={()=>change(game.origin)}>닫기</button></div>
       <div className="ll-tools"><input type="range" aria-label="재생 위치" ref={slider} min={0} max={frames.length-1} defaultValue={0}
         onInput={e=>{game.cursor=e.currentTarget.valueAsNumber;game.playing=false;toggle()}}/>
         <button onClick={()=>{if(game.cursor===frames.length-1)game.cursor=0;game.playing=!game.playing;toggle()}}>{game.playing?'멈춤':'재생'}</button>

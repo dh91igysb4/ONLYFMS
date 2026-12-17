@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  preferences, save, valid, reserved, keyboardConfig, labels, key, defaults, type Config,
+  preferences, save, valid, reserved, keyboardConfig, manualGuide, labels, key, defaults, type Config,
 } from '../../games/goalkeeper/controls.ts'
 
 export function KeeperSettings({ notify }: { notify: (saved: boolean | null) => void }) {
@@ -63,16 +63,17 @@ export function KeeperSettings({ notify }: { notify: (saved: boolean | null) => 
     </div>
     </>}
     {error && <p role="alert">{error}</p>}
+    {!cfg.keyboard&&cfg.eyes&&<p className="muted">마우스로 몸을 돌리면 이동과 다이빙 방향도 함께 바뀝니다.</p>}
     {cfg.scheme==='auto' ? <>
-      <p className="muted">{cfg.mode} 이동·방향 · Space 또는 {cfg.keyboard?'I':'좌클릭'} 다이빙 · 높이와 거리 자동 조절</p>
-      <p className="muted">가까운 공은 잡고 먼 공은 쳐냅니다.</p>
+      <p className="muted">{cfg.mode} 이동·방향 · Space 다이빙 · 높이와 거리 자동 조절</p>
+      <p className="muted">가까운 공은 잡고 먼 공은 골대 옆이나 위로 쳐냅니다.</p>
       <p className="muted">Ctrl 수비 자세 전환 · Shift 질주 · E 슬라이딩 태클 · {cfg.keyboard
         ? '공 자동 추적 · V 시점 변경'
         : 'R 공 보기'}</p>
     </> : <>
       <p className="muted">{cfg.scheme==='manual'
-        ? (cfg.keyboard?'I 미들 · Shift + I 로우 · Space + I 하이 · O 컬랩스':'좌클릭 미들 · Shift + 좌클릭 로우 · Space + 좌클릭 하이 · 우클릭 컬랩스')
-        : (cfg.keyboard?'I 낮게 · O 높게':'좌클릭 낮게 · 우클릭 높게')+' · 좌우 이동 키로 방향을 정하고 허리 높이는 둘 다 막을 수 있어요.'}</p>
+        ? manualGuide(cfg)
+        : (cfg.keyboard?'I 낮게 · O 높게':'Space 낮게 · Shift + Space 높게')+' · 좌우 이동 키로 방향을 정하고 허리 높이는 둘 다 막을 수 있어요.'}</p>
       <p className="muted">F 준비 자세 전환{cfg.keyboard?' · 공 자동 추적 · V 시점 변경':''}</p>
     </>}
     <button type="button" className="btn btn-ghost" onClick={()=>change(defaults)}>goalkeeper 설정 초기화</button>

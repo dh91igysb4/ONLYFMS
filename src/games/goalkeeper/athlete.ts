@@ -475,6 +475,7 @@ export function player(keeper:boolean,gear?:ReturnType<typeof keeperGear>){
   }
   function draw(body:Body,eye=false,target?:Vec,hold=0,ready=0){
     const forward=xyz(body.forward).normalize()
+    const facing=axis(Math.sin(body.yaw??0),0,Math.cos(body.yaw??0))
     // Body-space cues keep the dive identical at any replay speed.
     const bank=keeper?T.MathUtils.smoothstep(Math.abs(body.across.y),.12,.97):0
     const settle=bank*(1-T.MathUtils.smoothstep(body.hip.y,.29,.62))
@@ -528,12 +529,16 @@ export function player(keeper:boolean,gear?:ReturnType<typeof keeperGear>){
         boot.rotateZ(direction*bank*(.22+.62*lift))
       }
       if(eye&&sleeves[i]){
-        const start=xyz(body.head).addScaledVector(xyz(body.across),.235*side)
-        start.y-=.26
-        start.z=body.hip.z-.36
+        // Roll the shoulder anchors around the eye as the torso banks.
+        // A world-down offset puts the upper sleeve through the near plane.
+        const right=axis(facing.z,0,-facing.x)
+        const headOffset=xyz(body.head).sub(xyz(body.hip)).dot(right)
+        const start=xyz(body.hip).addScaledVector(right,.70*headOffset).addScaledVector(facing,-.36)
+        start.y=Math.max(.40,body.head.y-.048)
+        start.addScaledVector(xyz(body.across),.27*side).addScaledVector(vertical,-.32)
         segment(sleeves[i],start,a.mid,.365,forward)
       }
-      const restPalm=axis(-.43*side,-.82,.38)
+      const restPalm=axis(-.43*side,-.82,.38).applyAxisAngle(axis(0,1,0),body.yaw??0)
       const reach=segment(forearm,a.mid,a.end,.365,forward.clone().lerp(restPalm,ready))
       hand.position.copy(a.end)
       const glove=body.gloves?.[i]

@@ -1,10 +1,18 @@
 import {copy,create,idle,score,tick,type Match} from './match.ts'
 import {append,Input,front,labels,type Config} from './controls.ts'
+import {limit,wrapAngle} from './constants.ts'
 import {pitchSound} from './sound.ts'
 import type {stadium,Lens} from './stadium.ts'
 export type Phase='menu'|'live'|'pause'|'report'|'review'
 export const shotNames={drive:'강슛',bend:'감아차기',lob:'칩슛',skip:'땅볼'}
 export const resultNames={goal:'실점',catch:'캐칭',parry:'선방',miss:'골문 밖'}
+const surfaces={palm:'손바닥',back:'손등',fingers:'손끝',torso:'몸통',head:'머리',arm:'팔',leg:'다리'}
+export function firstContact(frames:Match[]){
+  const i=frames.findIndex(s=>s.impact?.tick===s.tick)
+  if(i<1)return
+  const hit=frames[i].impact!
+  return {cursor:i-1+hit.phase,label:surfaces[hit.surface]}
+}
 const actionLabels={short:'다이빙',long:'다이빙',tackle:'태클'}
 const simpleLabels=['낮게','근거리','높게','허리 높이']
 export function status(s:Match,simple=false){
@@ -16,6 +24,7 @@ export function status(s:Match,simple=false){
     n:Math.min(20,s.round+1),score:score(s),results:s.results.join(','),
     speed:s.speed,kind:shotNames[s.play.kind],
     result:s.finish>=0?resultNames[s.results[s.results.length-1]]:s.retry&&s.time<0?'세컨드 볼':'',
+    contact:s.finish>=0&&s.impact?surfaces[s.impact.surface]:'',
     gesture,brace:g.brace,sprint:!!g.sprint
   }
 }
@@ -41,7 +50,16 @@ export class Session{
   private send:(a:unknown)=>void
   constructor(initial:Match,c:Config,send:(a:unknown)=>void){
     this.s=copy(initial);this.before=copy(initial);this.config=c;this.send=send
+    if(this.fps)this.camera.yaw=initial.keeper.yaw??0
     this.phase=initial.done?'report':'menu'
+  }
+  get fps(){return this.config.eyes&&!this.config.keyboard&&!this.pad.touch}
+  get heading(){return this.fps?Math.round(this.camera.yaw*1000)/1000:0}
+  look(dx:number,dy:number){
+    if(this.phase!=='live'||this.focusBall||this.config.keyboard)return
+    const c=this.camera
+    c.yaw=this.fps?wrapAngle(c.yaw+dx):limit(c.yaw+dx,-1,1)
+    c.pitch=this.fps?limit(c.pitch-dy,-1.33,1.55):limit(c.pitch-dy,-.6,.6)
   }
   get focusBall(){
     return this.config.scheme==='auto'&&!this.config.keyboard&&this.pad.held.has('KeyR')
@@ -66,6 +84,8 @@ export class Session{
   }
   advance(){
     const s=this.s, p=this.pad.next(this.config)
+    // Quantise before simulation, so the server sees exactly the same heading.
+    p.yaw??=this.heading
     this.before=copy(s)
     tick(s,p)
     append(this.pending,p)
@@ -107,6 +127,6 @@ export class Session{
     }
     const follow=this.config.keyboard||(this.pad.touch&&this.config.scheme!=='manual')
     view.render(this.s,this.before,this.phase==='live'?this.acc:1,this.config.eyes?'eyes':'behind',
-      this.camera.yaw,this.camera.pitch,undefined,0,follow?dt:undefined,!follow&&this.focusBall?dt:undefined)
+      this.camera.yaw,this.camera.pitch,undefined,0,follow?dt:undefined,!follow&&this.focusBall?dt:undefined,this.fps)
   }
 }

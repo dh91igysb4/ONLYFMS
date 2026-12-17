@@ -19,6 +19,7 @@ it('서버가 입력을 재계산하면 로컬 경기의 20개 결과와 모든 
   })
   game.change('live')
   while(!game.s.done && game.s.tick<12000){
+    game.look(.017,-.02)
     if(game.s.time===7)game.pad.press(defaults,game.s.round%4+1)
     game.advance()
   }
@@ -31,7 +32,8 @@ it('서버가 입력을 재계산하면 로컬 경기의 20개 결과와 모든 
 })
 it('조작 데이터의 누락, 범위 초과, 비정수 및 과도한 길이를 거절한다',()=>{
   const puzzle=logic.pickPuzzle(()=>.1,{})
-  for(const runs of [[],[1],[1,0,0,8,0,0],[1,0,0,5,0,3],[1.1,0,0,1,1,0],[1,0,0,0,1,0],[601,0,0,0,0,1],[1,1000,0,0,0,0]]){
+  for(const runs of [[],[1],[1,0,0,8,0,0,0],[1,0,0,5,0,3,0],[1.1,0,0,1,1,0,0],
+    [1,0,0,0,1,0,0],[601,0,0,0,0,1,0],[1,1000,0,0,0,0,0],[1,0,0,0,0,0,3143],[1,0,0,0,0,0,-.5]]){
     expect(logic.apply(puzzle,create(1),{type:'play',runs},ctx)).toEqual({error:'invalid_input'})
   }
 })

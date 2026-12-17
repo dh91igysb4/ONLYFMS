@@ -1,18 +1,20 @@
 import {cross,gloves,type Glove} from './handling.ts'
-import {GRAVITY,v,add,sub,unit,dot,len,mix,ease,limit,sides,type Vec} from './constants.ts'
+import {GRAVITY,rotateYaw,v,add,sub,unit,dot,len,mix,ease,limit,sides,type Vec} from './constants.ts'
 
 export interface Guard {
   x:number;z:number;vx:number;vz:number;stride:number
   move:number;side:number;age:number;brace:boolean
   sprint?:boolean
+  yaw?:number
   reach?:Readonly<{point:Readonly<Vec>;weight:number}>
+  parry?:Readonly<{hand:number;age:number;direction:Vec}>
   action?:'short'|'long'|'tackle'
-  travel?:Readonly<{lateral:number;depth:number;height?:number}>
+  travel?:Readonly<{lateral:number;depth:number;height?:number;step?:boolean}>
 }
 export interface Limb { joint:Vec; mid:Vec; end:Vec }
-export interface Body { gloves?:Glove[]; hip:Vec; chest:Vec; head:Vec; arms:Limb[]; legs:Limb[]; across:Vec; forward:Vec }
+export interface Body { yaw?:number; gloves?:Glove[]; hip:Vec; chest:Vec; head:Vec; arms:Limb[]; legs:Limb[]; across:Vec; forward:Vec }
 export const rest=():Guard=>({x:0,z:.86,vx:0,vz:0,stride:0,move:0,side:0,age:0,brace:false})
-export const duration=(g:Guard)=>g.action==='tackle'?1.04:g.side?timings[g.move][4]:[0,.59,.66,.79,.57][g.move]
+export const duration=(g:Guard)=>g.action==='tackle'?1.04:g.side&&!g.travel?.step?timings[g.move][4]:[0,.59,.66,.79,.57][g.move]
 const timings=[
   [0,0,0,0,0,0,0,0,0],
   // plant, reach, hip contact, slide end, ready, lateral, forward, dip, low hold height
@@ -39,7 +41,7 @@ function rangeTravel(g:Guard){
   const push=tackle?.06:.08,brake=short?.19:tackle?.24:.30,stop=short?.42:tackle?.59:.54
   // For a jumping save, travel specifies the impulse at take-off. Braking
   // starts on landing even when the hands already reached the shot.
-  const airborne=g.side&&g.move>=3
+  const airborne=g.side&&g.move>=3&&!g.travel?.step
   const [, ,land,end]=timings[g.move]
   const impulseTime=glide(stop,push,brake,stop)
   const range=g.travel?Math.hypot(g.travel.lateral,g.travel.depth):0
@@ -189,14 +191,45 @@ function armChain(shoulder:Vec,hand:Vec,forward:Vec,across:Vec,side:number){
   return chain(shoulder,hand,pole,armBone,side*(1-2*ease(.48,.84,-forward.y)))
 }
 export function guardPose(g:Guard,carry=0):Body{
-  const body=solve(g,carry)
-  const side=g.side&&g.action!=='tackle'
+  // Solve in the keeper's frame, then turn joints, glove planes and the catch
+  // pocket together. The reach target, like the incoming ball, is in field space.
+  const yaw=g.yaw??0
+  const local=yaw&&g.reach?{...g,reach:{...g.reach,point:rotateYaw(g.reach.point,-yaw,g)}}:g
+  const body=solve(local,carry)
+  // Follow the ball with the striking hand for a fraction of a second.
+  // Re-solve the elbow so the forearm cannot stretch on a fingertip save.
+  const touch=g.parry
+  const elapsed=touch?g.age-touch.age:0
+  const sweep=ease(0,.096,elapsed)*(1-ease(.1,.26,elapsed))*(1-ease(duration(g)-.12,duration(g),g.age))
+  if(touch&&sweep){
+    const i=touch.hand,arm=body.arms[i]
+    const hand=add(arm.end,touch.direction,.115*sweep)
+    body.arms[i]=armChain(arm.joint,hand,body.forward,body.across,sides[i])
+  }
+  const side=g.side&&!g.travel?.step&&g.action!=='tackle'
   const [,reach,land,stop]=timings[g.move]
   const extend=side?reach*.79:g.action==='tackle'?.14:g.move===3?.26:.16
   const relax=side?stop:duration(g)-.16
   const open=g.move?ease(.022,extend,g.age)*(1-ease(relax,duration(g),g.age)):0
   const ground=side?ease(land-.08,stop,g.age):0
-  body.gloves=gloves(body,g,carry,open,ground)
+  body.gloves=gloves(body,local,carry,open,ground,sweep)
+  if(yaw){
+    const point=(p:Vec)=>rotateYaw(p,yaw,g)
+    body.yaw=yaw
+    body.chest=point(body.chest)
+    body.head=point(body.head)
+    body.forward=rotateYaw(body.forward,yaw)
+    body.across=rotateYaw(body.across,yaw)
+    for(const limb of [...body.arms,...body.legs]){
+      limb.joint=point(limb.joint)
+      limb.mid=point(limb.mid)
+      limb.end=point(limb.end)
+    }
+    for(const glove of body.gloves){
+      glove.fingers=rotateYaw(glove.fingers,yaw)
+      glove.palm=rotateYaw(glove.palm,yaw)
+    }
+  }
   return body
 }
 function solve(g:Guard,carry:number):Body{
@@ -246,7 +279,7 @@ function slide(g:Guard,carry:number):Body{
   return athlete(hip,up,across,forward,hands,feet)
 }
 function basePose(g:Guard,carry:number):Body{
-  if(g.side && g.move)return flank(g,carry)
+  if(g.side && g.move&&!g.travel?.step)return flank(g,carry)
   const {move:m,age:t}=g
   const low=m===1, block=m===2, high=m===3
   const prep=ease(0,.085,t)
@@ -255,18 +288,25 @@ function basePose(g:Guard,carry:number):Body{
   const stride=limit(Math.sqrt(g.vx*g.vx+g.vz*g.vz)/5)*(1-hold)
   const beat=1-4*Math.abs((g.stride%1)-.5)
   const base=.87-(g.brace?.12:0)-.045*stride*Math.abs(beat)
-  const up=unit(v(0,1,.16*(1-hold)+.08))
-  const across=v(1,0,0)
+  // Drop the hips and bring the shoulders over the ball for a ground scoop.
+  // Lowering only the palm target leaves the arms too short to reach the turf.
+  const drop=g.action==='short'?(1-ease(.5,.86,g.travel?.height??1))*prep*hold*(1-carry):0
+  const scoop=low?drop:0
+  const lean=g.travel?.step?g.side*.24*reach*(1-carry):0
+  const up=unit(v(lean,1,.16*(1-hold)+.08+.70*scoop))
+  const across=unit(v(1,-lean,0))
   const forward=cross(across,up)
   const air=4*limit((t-.085)/.6)*(1-limit((t-.085)/.6))
   const height=high?.87-.13*prep+(GRAVITY*.6**2/8)*air:low?.87-.455*prep:g.action&&m===4?.82:.87-.47*prep
-  const hip=v(g.x,base+(height-base)*hold,g.z)
+  const hip=v(g.x,base+(height-base)*hold-drop*(low?.068:.14),g.z)
   const feet:Vec[]=[], hands:Vec[]=[]
   for(const k of sides){
     const boot=add(hip,v(k*.31,.105-base+Math.max(0,k*beat)*.14*stride,k*beat*.31*stride))
     const ready=add(hip,v(k*(g.brace?.54:.41),g.brace?.22:.12-k*.1*stride*beat,.396))
     const glove=add(hip,m===4?v(k*.12,.13,.47):block?v(k*.78,.32,.32):high?v(.134*k,1.134,.35):v(.114*k,-.29,.33))
     if(g.travel?.height!==undefined)glove.y=g.travel.height
+    glove.x+=lean*.65
+    if(scoop)glove.z+=scoop*.09
     const toe=add(hip,v(k*(block?.82:low?.42:.195),.107-hip.y+(high?air*.344:0),block?(k<0?-.18:.19):0))
     const hand=mix(ready,glove,reach)
     hand.y=Math.max(.117,hand.y)
