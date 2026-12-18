@@ -1,5 +1,5 @@
 -- 자유 플레이 지급·my_wallet (밸리 경제 개편 Task 3, 설계 2026-12-03-valley-economy-design.md §4.3·§7·§8.1)
--- R(0) = 8,180, 투자 1,500이면 R = 14,780(곡선 둘째 점). 배율은 R(I)/R(0), 판당 금액은 내림.
+-- R(0) = 8,190, 투자 1,500이면 R = 14,790(곡선 둘째 점). 배율은 R(I)/R(0), 판당 금액은 내림.
 begin;
 select plan(37);
 
@@ -78,16 +78,16 @@ values ('33333333-0000-0000-0000-000000000018', :'v3', 'g-vs', 1, false, 3, 1, n
 select is((select delta from public.gold_ledger where ref = '33333333-0000-0000-0000-000000000018'), null::bigint,
   '100초 시점 판: 190·200초 판이 90초 이상 뒤라도 70·71초 판과 29초 간격이면 지급 없음');
 
--- ---------------------------------------------------------------- 진행 배율 (투자 1,500 → 14780 / 8180)
+-- ---------------------------------------------------------------- 진행 배율 (투자 1,500 → 14790 / 8190)
 insert into public.game_records (user_id, game_id, key, value) values
   (:'v2', 'vf-farm', 'econ_invest', 1500), (:'v2', 'va-hid-x', 'econ_invest', 0);
 insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count) values
   ('33333333-0000-0000-0000-000000000021', :'v2', 'g-vf', 1, false, 3, 1),
   ('33333333-0000-0000-0000-000000000022', :'v2', 'g-vf', 1, false, 9, 1);
 select is((select delta from public.gold_ledger where ref = '33333333-0000-0000-0000-000000000021'), 54::bigint,
-  '투자 1,500: floor(30 × 14780 / 8180) = 54');
+  '투자 1,500: floor(30 × 14790 / 8190) = 54');
 select is((select delta from public.gold_ledger where ref = '33333333-0000-0000-0000-000000000022'), 90::bigint,
-  '투자 1,500: 판당 상한 50 먼저 → floor(50 × 14780 / 8180) = 90');
+  '투자 1,500: 판당 상한 50 먼저 → floor(50 × 14790 / 8190) = 90');
 select is((select raw_delta from public.gold_ledger where ref = '33333333-0000-0000-0000-000000000022'), null::bigint,
   '한도 안이면 raw_delta 없음');
 
@@ -117,18 +117,18 @@ set local request.jwt.claims = :'V5';
 create temp table w5 on commit drop as select public.my_wallet() as j;
 reset role;
 select is((select j ->> 'econ_invest' from w2), '1500', 'my_wallet.econ_invest');
-select is((select j ->> 'daily_charge' from w2), '14780', 'my_wallet.daily_charge = C');
-select is((select j ->> 'allowance_max' from w2), '44340', 'my_wallet.allowance_max = 3C');
-select is((select (j -> 'econ_rate')::numeric from w2), 1.81::numeric, 'my_wallet.econ_rate = round(14780 / 8180, 2)');
+select is((select j ->> 'daily_charge' from w2), '14790', 'my_wallet.daily_charge = C');
+select is((select j ->> 'allowance_max' from w2), '44370', 'my_wallet.allowance_max = 3C');
+select is((select (j -> 'econ_rate')::numeric from w2), 1.81::numeric, 'my_wallet.econ_rate = round(14790 / 8190, 2)');
 select is((select (j ->> 'allowance')::bigint from w2), public._allowance_now(:'v2', now()), 'my_wallet.allowance = _allowance_now');
 select is((select (j ->> 'last_free_at')::timestamptz from w2),
   (select max(played_at) from public.free_plays where user_id = :'v2'), 'my_wallet.last_free_at = 최근 판 시각');
 select is((select (j ->> 'free_bonus_pct')::int from w2), 0, 'my_wallet.free_bonus_pct = 0 유지');
 select ok((select j ? 'prizes' and j ? 'today' and j ? 'earned_today' and j ? 'balance' from w2), 'my_wallet: 기존 키 유지');
 select is((select j -> 'last_free_at' from w5), 'null'::jsonb, '판이 없으면 last_free_at null');
-select is((select j ->> 'daily_charge' from w5), '8180', '투자 0: C = 8180');
+select is((select j ->> 'daily_charge' from w5), '8190', '투자 0: C = 8190');
 select is((select (j -> 'econ_rate')::numeric from w5), 1.00::numeric, '투자 0: econ_rate 1.00');
-select is((select j ->> 'allowance_max' from w5), '24540', '투자 0: 3C = 24540');
+select is((select j ->> 'allowance_max' from w5), '24570', '투자 0: 3C = 24570');
 
 -- ---------------------------------------------------------------- user_econ_rate
 set local role authenticated;
