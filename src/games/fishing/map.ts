@@ -174,6 +174,8 @@ export type FixtureAct =
   | { kind: 'mineLift' }
   // 마을 등대(maps/village.ts VAULT_FRONT): 마을 금고 패널. 금고 값·기부는 플랫폼 RPC, 여는 자리만 게임이 정한다
   | { kind: 'vault' }
+  // 마을회관 1층 게시판(v52): 일기예보 창
+  | { kind: 'forecast' }
 /** front 칸에 서서 front.facing을 보면 act */
 export type Fixture = { front: TileFacing; act: FixtureAct }
 /**

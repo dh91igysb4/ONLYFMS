@@ -4,7 +4,8 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { OnlinePeer } from '../../platform/world/presence.ts'
 import { AREAS, RARITY_NAMES, RODS, rodAtLeast, UNLOCKS, type AreaId } from './data.ts'
-import { LOW_TIDE_HOURS, SEASON_NAMES, conditionsAt, formatClock, isSnow, type Conditions } from './clock.ts'
+import { LOW_TIDE_HOURS, SEASON_NAMES, WEATHER_NAMES, conditionsAt, formatClock, type Conditions } from './clock.ts'
+import { forecastLine } from './forecast.ts'
 import {
   areaFish, areaRoute, filterFish, firstHop, fishBadge, placeMarkers, spotAnchors, spotAtTile, spotFish, teleporterInfo, unlockPlace,
   type FishFilter, type FishRow, type NotNow, type PlaceMarker,
@@ -135,13 +136,14 @@ export function MapPanel({ view, here: hereIn, now, innerWidth, layers, onLayers
   }
 
   const rod = RODS.find((r) => r.tier === view.rodTier)?.name ?? ''
-  const weather = isSnow(cond) ? '눈' : cond.weather === 'rain' ? '비' : '맑음'
+  const weather = WEATHER_NAMES[cond.weather]
   const map = mapFor(tab)
   const isOpen = opened.has(tab) || tab === hereArea
 
   return (
     <section className="fish-panel-body fish-mapview" aria-label="지도">
       <p className="muted" data-testid="fish-map-now">{`${SEASON_NAMES[cond.season]} · ${weather} · ${formatClock(cond.gameMinute)} · ${rod}`}</p>
+      <p className="muted" data-testid="fish-map-forecast">{`일기예보: ${forecastLine(now())}`}</p>
       <div className="fish-dex-tabs fish-map-tabs" role="tablist" aria-label="지역" ref={tabsRef}>
         {MAP_AREAS.map((a) => {
           const on = a.id === tab

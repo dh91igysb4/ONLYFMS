@@ -113,8 +113,8 @@ describe('농장 행동 (플래그 켬)', () => {
     expect(err(logic.apply(s, { type: 'farmSell', items: { potato: 11 }, seen: 12800 } as never, ctx()))).toBe('bad_items')
     // 한도 6,537(econRate 21,790): 감자 10개 = 10,537
     expect(ok(logic.apply(s, { type: 'farmSell', items: { potato: 10 }, seen: 10537 } as never, ctx(NOW, 0, 21790))).baseGold).toBe(10537)
-    // ctx에 econRate가 없으면 econRate(0)의 한도 2,454: 12,800 − (이익 8,800 − 2,454) = 6,454
-    expect(ok(logic.apply(s, { type: 'farmSell', items: { potato: 10 }, seen: 6454 } as never, ctx())).baseGold).toBe(6454)
+    // ctx에 econRate가 없으면 econRate(0)(8,190)의 한도 2,457: 12,800 − (이익 8,800 − 2,457) = 6,457
+    expect(ok(logic.apply(s, { type: 'farmSell', items: { potato: 10 }, seen: 6457 } as never, ctx())).baseGold).toBe(6457)
   })
 
   it('view에 farm이 나가고 publicView에는 없다', () => {
@@ -262,7 +262,7 @@ describe('농장 시설 짓기 seen 형식 (v34 후속)', () => {
 
 describe('농장 migrate (v33)', () => {
   it('migrate: v32 세이브 → farm null, 저장된 농장은 migrateFarm으로 읽는다', () => {
-    expect(logic.version).toBe(51)
+    expect(logic.version).toBe(52)
     expect(logic.init().farm).toBeNull()
     expect(logic.migrate({ ...logic.init(), farm: undefined }, 32).farm).toBeNull()
     const saved = { ...newFarm(), stock: { radish: 3 } }

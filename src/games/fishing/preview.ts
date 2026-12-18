@@ -54,9 +54,9 @@ export function previewScale(size: number): number {
   return Math.max(1, Math.min(MAX_SCALE, fit))
 }
 
-/** 다음 그리기까지(ms). 비·눈이면 효과용 짧은 간격, 아니면 다음 게임 10분 경계까지 */
+/** 다음 그리기까지(ms). 움직이는 날씨(맑음·무지개 말고 모두)면 효과용 짧은 간격, 아니면 다음 게임 10분 경계까지 */
 export function redrawDelayMs(cond: Conditions, nowMs: number): number {
-  if (cond.weather === 'rain') return PREVIEW_RAIN_FRAME_MS
+  if (cond.weather !== 'sun' && cond.weather !== 'rainbow') return PREVIEW_RAIN_FRAME_MS
   return CLOCK_STEP_MS - (((nowMs % CLOCK_STEP_MS) + CLOCK_STEP_MS) % CLOCK_STEP_MS)
 }
 

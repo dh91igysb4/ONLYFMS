@@ -51,7 +51,7 @@ import { HALL_ELEVATOR_ENTRY } from './maps/hall.ts'
 import { PREVIEW_ISLE_KEY, fishSellPrice, teleporterOpen, type Action, type DiscardAt, type Fish, type PendingView, type View } from './logic.ts'
 import { barParams, barResult, gaugeAt, initBar, stepBar, type Bar, type BarParams } from './minigame.ts'
 import { conditionsAt, nextTideChange, tideAt, type Conditions } from './clock.ts'
-import { drawWorld, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type SceneGhost, type ScenePeer } from './scene.ts'
+import { drawWorld, lastClockBox, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type SceneGhost, type ScenePeer } from './scene.ts'
 import { spriteDataUrl } from './sprites.ts'
 import {
   addHole, castTarget, interactionAt, interactionNear, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileAt, tileOf,
@@ -64,6 +64,7 @@ import { isSeam, seamAt, viewBounds } from './neighbours.ts'
 import { cameraFor, feetBlocked, keysVector, stepWalk, type MoveInput, type Player } from './walk.ts'
 import { loadPosition, savePosition, startPosition } from './position.ts'
 import { Controls, type ActionLabel, type ActionState } from './Controls.tsx'
+import { ForecastPanel } from './ForecastPanel.tsx'
 import { BagPanel, type BagTab, DexPanel, ShopPanel, TeleportPanel, UnlockPanel } from './Menus.tsx'
 import { GoalsPanel } from './GoalsPanel.tsx'
 import { rewardText, type Reward } from './daily.ts'
@@ -160,7 +161,7 @@ export function availableHeight(innerH: number, stageTop: number, belowH: number
 }
 
 /** unlock: 잠긴 문·선착장 앞에서 연 지역 해금 창, teleport: 순간이동기 앞에서 연 창, challenges: 도전과제 목록, map: 큰 지도 */
-type Menu = 'gallery' | 'bag' | 'valley' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault' | 'chop'
+type Menu = 'gallery' | 'bag' | 'valley' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault' | 'chop' | 'forecast'
 /** 열린 뒤 잠깐 누르기·클릭을 막는 창(서 있는 자리에서 행동으로 여는 창) */
 const outfitMemo = new WeakMap<object, Outfit>()
 /** 서버 view의 옷차림(모르는 id는 기본값). view 객체마다 한 번만 정리해 매 프레임 새 객체를 만들지 않는다 */
@@ -558,7 +559,7 @@ function interactionKey(i: Interaction): string {
 }
 /** 마을회관 고정물 앞 행동 버튼 이름 */
 const FIXTURE_ACTION: Readonly<Partial<Record<NonNullable<Interaction>['kind'], ActionLabel>>> = {
-  wardrobe: '옷 가게', laptop: '노트북', elevator: '엘리베이터', fame: '보기', notice: '살펴보기', fridge: '냉장고', trash: '쓰레기통', workbench: '작업대', gallery: '전시관', mineDoor: '들어가기', mineLift: '엘리베이터', vault: '살펴보기',
+  wardrobe: '옷 가게', laptop: '노트북', elevator: '엘리베이터', fame: '보기', notice: '살펴보기', fridge: '냉장고', trash: '쓰레기통', workbench: '작업대', gallery: '전시관', mineDoor: '들어가기', mineLift: '엘리베이터', vault: '살펴보기', forecast: '일기예보',
 }
 /** 개간 구역 나무·바위 앞 안내 */
 const FOREST_TREE_NOTICE = '오늘 벨 수 있는 나무는 숲에서 반짝이는 한 그루뿐입니다'
@@ -1205,6 +1206,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         setNotice(null)
         refreshVault()
         setMenu('vault')
+      } else if (at.kind === 'forecast') {
+        setNotice(null)
+        setMenu('forecast')
       } else if (at.kind === 'farm') {
         openFarmFixture(at.id)
       }
@@ -2037,6 +2041,15 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (!e) return
     if (e.ui.sel) setUi({ sel: null })
     else endEdit()
+  }
+  /** 누른 자리가 HUD 시계인가(논리 px). 시계를 누르면 일기예보 창 */
+  function clockHit(el: HTMLCanvasElement, clientX: number, clientY: number): boolean {
+    const box = lastClockBox()
+    if (!box) return false
+    const r = el.getBoundingClientRect()
+    const x = (clientX - r.left) * (fit.w / Math.max(1, r.width))
+    const y = (clientY - r.top) * (fit.h / Math.max(1, r.height))
+    return x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + box.h
   }
   /** 화면 위 자리 → 칸 */
   function tileOfPointer(el: HTMLCanvasElement, clientX: number, clientY: number): TilePos {
@@ -3162,7 +3175,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const unlockName = unlockTarget ? AREAS.find((a) => a.id === unlockTarget)?.name ?? unlockTarget : ''
   const PANEL_TITLES: Record<Menu, string> = {
     gallery: '전시관', bag: '가방', valley: '내 밸리', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
-    mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구', vault: '마을 금고', chop: '오늘의 나무',
+    mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구', vault: '마을 금고', chop: '오늘의 나무', forecast: '일기예보',
   }
   const panelTitle = menu ? PANEL_TITLES[menu] : ''
   // 벌목 창 캐릭터: 내 옷을 입고 도끼를 든 옆모습(서기·들기·내려치기). 창이 열렸을 때만 만든다
@@ -3198,6 +3211,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               }
               if (editRef.current) {
                 editPointerDown(e.currentTarget, e.clientX, e.clientY)
+                return
+              }
+              // 낚시 중이 아닐 때 HUD 시계를 누르면 일기예보(낚시 중에는 챔·감기 입력으로 둔다)
+              if (!menu && rt.phase === 'idle' && clockHit(e.currentTarget, e.clientX, e.clientY)) {
+                setNotice(null)
+                setMenu('forecast')
                 return
               }
               handlers.current.press('canvas', `canvas:${e.pointerId}`)
@@ -3405,6 +3424,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   onClose={closeMenu}
                 />
               )}
+              {menu === 'forecast' && <ForecastPanel now={serverNow} />}
               {menu === 'vault' && (vault === null && vaultLoading ? (
                 <p className="muted">금고를 불러오는 중입니다</p>
               ) : (

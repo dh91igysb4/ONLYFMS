@@ -1,10 +1,10 @@
 // 낚시 추첨·가격. 순수 함수만, 외부 의존 없음.
 import type { WorldLogic, WorldRecord } from '../types.ts'
-import { conditionsAt, isNight, type Conditions } from './clock.ts'
+import { conditionsAt, isNight, weatherIs, WEATHERS, type Conditions } from './clock.ts'
 import {
   AREAS, areaHasSpecies, areaMinRod, BAGS, bagSize, BUFF_FX, BUFFS, CHALLENGES, DEFAULT_AREAS, FRIDGES, fridgeSize, type FridgeTier, ISLE_LAYOUTS, type IsleLayoutId, HOOK_GRACE_MS, HOOK_WINDOW_MS, isBuffId,
   LEGEND_CHANCE, MAX_FIGHT_MS, MIN_FIGHT_MS, MYTHIC_CHANCE, PERFECT_MAX_MS, PIER_POWER_BONUS, RODS, SELL_DECAY, SPECIES, speciesAvailable, spotOpen, TACKLE_FX, tackleSlots, TACKLES,
-  TIDE_GRACE_MIN, UNLOCKS,
+  TIDE_GRACE_MIN, UNLOCKS, WEATHER_FX,
   type AreaId, type BagTier, type BuffId, type Challenge, type Rod, type RodTier, type Species, type TackleId, SHOES, type ShoeTier } from './data.ts'
 import { teleportFee, teleporterWorld } from './teleport.ts'
 import { DEFAULT_OUTFIT, isShopItem, isWearSlot, newlyEarned, ownsWear, WEAR, WEAR_SLOTS, wearItem, wearKey, type Outfit } from './wardrobe.ts'
@@ -100,8 +100,8 @@ export function rollCatch(rng: () => number, c: CastCtx): Catch {
     : c.research
       ? c.research.chance
       : special.rarity === 'mythic'
-      ? MYTHIC_CHANCE * (curious ? TACKLE_FX.curiousMythic : 1)
-      : LEGEND_CHANCE * (curious ? TACKLE_FX.curiousLegend : 1)
+      ? MYTHIC_CHANCE * (curious ? TACKLE_FX.curiousMythic : 1) * (special.legend?.chance ?? 1)
+      : LEGEND_CHANCE * (curious ? TACKLE_FX.curiousLegend : 1) * (special.legend?.chance ?? 1) * (c.cond.weather === 'thunder' ? WEATHER_FX.thunderLegend : 1)
 
   let species: Species
   if (special && r0 < chance) {
@@ -129,7 +129,8 @@ export function rollCatch(rng: () => number, c: CastCtx): Catch {
   const p = rng() ** (1.5 - Math.min(1.25, c.power + c.sizeBonus))
   const sizeCm = Math.round(species.minCm + p * (species.maxCm - species.minCm))
   const imugi = c.buffs?.includes('imugi-scale') ?? false
-  const biteDelayMs = Math.round((1500 + rng() * 4500) * rod.biteScale * (spinner ? TACKLE_FX.spinnerBite : 1) * (imugi ? BUFF_FX.imugiBite : 1))
+  const cloudy = c.cond.weather === 'cloudy' ? WEATHER_FX.cloudyBite : 1
+  const biteDelayMs = Math.round((1500 + rng() * 4500) * rod.biteScale * (spinner ? TACKLE_FX.spinnerBite : 1) * (imugi ? BUFF_FX.imugiBite : 1) * cloudy)
   return { species: species.id, sizeCm, biteDelayMs }
 }
 
@@ -179,7 +180,7 @@ export function challengeMatches(ch: Challenge, c: CatchFacts): boolean {
   if (ch.area !== c.area) return false
   if (f.spot !== undefined && f.spot !== c.spot) return false
   if (f.perfect && !c.perfect) return false
-  if (f.weather !== undefined && f.weather !== c.cond.weather) return false
+  if (f.weather !== undefined && !weatherIs(c.cond.weather, f.weather)) return false
   if (f.night && !isNight(c.cond.gameMinute)) return false
   if (f.minSizePct !== undefined && sizePercentile(c.species, c.sizeCm) < f.minSizePct) return false
   return true
@@ -1187,7 +1188,8 @@ function migrateIsle(raw: unknown, fromVersion: number): IsleState | null {
 /** pending 형식이 지금과 같아진 버전(v18). 그 전 세이브의 진행 중 낚시는 버린다 */
 const PENDING_FORMAT_SINCE = 18
 const SEASON_IDS: readonly string[] = ['spring', 'summer', 'autumn', 'winter']
-const WEATHER_IDS: readonly string[] = ['sun', 'rain']
+// v51까지는 'sun'·'rain'뿐이었고 둘 다 지금 날씨 목록에 그대로 있다
+const WEATHER_IDS: readonly string[] = WEATHERS
 /**
  * 진행 중 낚시를 버전이 바뀌어도 이어 준다(어종 확장 v19, 배포 순간 낚던 물고기를 잃지 않게).
  * 형식이 같은 버전(PENDING_FORMAT_SINCE 이상)이고 어종·지역·자리를 알고 값이 모두 온전할 때만, 아니면 null
@@ -1475,7 +1477,10 @@ export const logic: WorldLogic<State, Action, View> = {
   // 51: 벌목 미니게임 — 31그루가 KST 날짜마다 하나씩 돌아가며 켜지고(chop.ts treeOfDay), chop은 입력 기록 log를 받아 서버가 다시 돌린다
   //     (chopGame.ts: 30초, 점점 빨리 주는 기력, 잘못 베면 0.5초 멈칫). 나무 = min(35, ⌊벤 횟수 × 35/100⌋) × 도끼 단계, 넘친 몫은 버린다.
   //     데일리 d-gather는 벤 횟수, 업적 자원 캐기는 기본 나무 수만큼 센다. 세이브 형식 변화 없음(isle.gathered는 그날 나무 id 하나)
-  version: 51,
+  // 52: 날씨 개편 — 게임 하루마다 맑음·비였던 날씨가 실제 몇 분~수십 분 이어지는 9종(+무지개) 사슬(clock.ts weatherDay). 어종·과제의
+  //     날씨 조건은 날씨 하나 또는 묶음(맑은 날·비·눈·궂은 날). 옛 '비' 조건은 비·눈, 좁은 시간대 전설 8종은 날씨 조건(무지개 청새치는 무지개, ×3).
+  //     흐림은 입질 대기 ×0.9, 뇌우는 전설 ×1.5(WEATHER_FX). 세이브 형식 변화 없음(던질 때 저장한 옛 sun·rain 조건은 그대로 읽는다)
+  version: 52,
   wallet: true,
   init,
   migrate,

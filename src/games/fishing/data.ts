@@ -1,5 +1,5 @@
 // 낚시 어종·낚싯대 데이터. 순수 데이터, 외부 의존 없음(브라우저·Deno 공용).
-import { inHours, tideAt, type Conditions, type Season, type Weather } from './clock.ts'
+import { inHours, tideAt, weatherIs, type Conditions, type Season, type WeatherCond } from './clock.ts'
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'legend' | 'mythic'
 /** 신화 버프(신화를 잡으면 얻는 영구 강화). 신화마다 서로 다른 하나 */
@@ -24,13 +24,14 @@ export type Species = {
   seasons?: readonly Season[]
   /** [시작시, 끝시). 끝이 시작보다 작으면 자정을 넘는다. 없으면 하루 종일 */
   hours?: readonly [number, number]
-  /** 없으면 날씨 무관 */
-  weather?: Weather
+  /** 없으면 날씨 무관. 날씨 하나 또는 묶음(clear 맑은 날·wet 비·눈·storm 궂은 날, clock.ts) */
+  weather?: WeatherCond
   /**
    * 전설·신화 어종(세이브당 한 마리). power는 이 어종이 나오는 데 필요한 최소 던지기 힘 (rollCatch가 확인한다).
    * needs·buff는 신화만: needs는 먼저 잡아야 할 전설 id(그 자리 전설을 모두 넣는다), buff는 잡으면 얻는 버프.
+   * chance: 이 어종이 걸릴 확률 배율(없으면 1). 무지개 청새치는 무지개가 짧아 평소 전설보다 잘 걸리게 3(2026-12-19 사용자 결정)
    */
-  legend?: { power: number; needs?: readonly string[]; buff?: BuffId }
+  legend?: { power: number; needs?: readonly string[]; buff?: BuffId; chance?: number }
 }
 /** 낚싯대 단계. 5·6단계는 6단계 마무리에서 더한 고급 장비(일반·전설 어종 minRod는 1~4. 5부 난파선 어종이 5, 신화가 5·6(용왕 6)을 쓴다) */
 export type RodTier = 1 | 2 | 3 | 4 | 5 | 6
@@ -107,6 +108,11 @@ export const UNLOCKS: Readonly<Partial<Record<AreaId, { price: number; name: str
   wreck: { price: 330000, name: '원양 어선', minRod: 5 },
 }
 export const LEGEND_CHANCE = 0.08
+/**
+ * 날씨 효과(2026-12-19, logic v52): 흐림은 입질 대기 ×0.9, 뇌우는 전설 확률 ×1.5(신화는 그대로).
+ * 무지개 청새치처럼 어종마다 따로 두는 배율은 legend.chance
+ */
+export const WEATHER_FX = { cloudyBite: 0.9, thunderLegend: 1.5 } as const
 
 // ---------------------------------------------------------------- 물때 자리·지역 최소 낚싯대·신화 (낚시 5부)
 /** 화면·서버 시계 차이를 봐주는 여유: 이만큼(게임 분) 전에 열려 있었으면 던지기를 받는다 */
@@ -138,7 +144,7 @@ export const isBuffId = (v: unknown): v is BuffId => typeof v === 'string' && BU
  * spot: 그 자리, perfect: 완벽하게, weather: 그 날씨, night: 밤(20~5시, isNight), minSizePct: 크기 백분위 이상,
  * distinct: 서로 다른 어종 수를 센다. 조건은 모두 던질 때(pending) 기준이다.
  */
-export type ChallengeFilter = { spot?: string; perfect?: true; weather?: 'rain'; night?: true; minSizePct?: number; distinct?: true }
+export type ChallengeFilter = { spot?: string; perfect?: true; weather?: WeatherCond; night?: true; minSizePct?: number; distinct?: true }
 /**
  * freeBonusPct: 깨면 밸리 진행 투자액(econInvest)이 pct × CHALLENGE_VALUE_PER_PCT(invest.ts)만큼 는다 → 활동 한도의 하루 충전량(econRate)이 오른다
  * (2026-12-03 경제 개편 전에는 미니게임 골드 보너스였고, 필드 이름만 남았다). 열 개를 다 깨면 합 400. 지역 가중(마을·강·숲 작게,
@@ -149,14 +155,14 @@ export type Challenge = { id: string; area: AreaId; title: string; desc: string;
 // 숲은 설계 초안 "폭포에서 3종"이 폭포 어종 2종뿐이라 깰 수 없어 "숲에서 3종"으로 바꿨다.
 export const CHALLENGES: readonly Challenge[] = [
   { id: 'pier-perfect', area: 'village', title: '부두의 명수', desc: '부두에서 완벽하게 3마리 낚기', count: 3, filter: { spot: 'pier', perfect: true }, freeBonusPct: 20 },
-  { id: 'river-rain', area: 'river', title: '빗속의 강태공', desc: '비 오는 날 강에서 5마리 낚기', count: 5, filter: { weather: 'rain' }, freeBonusPct: 20 },
+  { id: 'river-rain', area: 'river', title: '빗속의 강태공', desc: '비·눈 오는 날 강에서 5마리 낚기', count: 5, filter: { weather: 'wet' }, freeBonusPct: 20 },
   { id: 'forest-variety', area: 'forest', title: '숲의 탐험가', desc: '숲에서 서로 다른 물고기 3종 낚기', count: 3, filter: { distinct: true }, freeBonusPct: 20 },
   { id: 'lake-night', area: 'lake', title: '호수의 밤', desc: '밤(20~5시)에 산 호수에서 5마리 낚기', count: 5, filter: { night: true }, freeBonusPct: 20 },
   { id: 'cave-deep', area: 'cave', title: '용암 낚시꾼', desc: '동굴 가장 깊은 용암에서 5마리 낚기', count: 5, filter: { spot: 'cave3' }, freeBonusPct: 60 },
   { id: 'island-big', area: 'island', title: '섬의 대물', desc: '섬에서 크기 상위 30% 물고기 3마리 낚기', count: 3, filter: { minSizePct: 0.7 }, freeBonusPct: 40 },
   // 낚시 5부 M2: 갯골은 하루 두 번 열리고 짱뚱어·낙지가 사계절, 늪지는 동사리가 사계절·밤낮
   { id: 'tideflat-creek', area: 'tideflat', title: '물때를 아는 사람', desc: '갯골에서 5마리 낚기', count: 5, filter: { spot: 'creek' }, freeBonusPct: 40 },
-  { id: 'swamp-rain-night', area: 'swamp', title: '안개 속의 밤낚시', desc: '비 오는 밤 늪지에서 3마리 낚기', count: 3, filter: { weather: 'rain', night: true }, freeBonusPct: 40 },
+  { id: 'swamp-rain-night', area: 'swamp', title: '안개 속의 밤낚시', desc: '비·눈 오는 밤 늪지에서 3마리 낚기', count: 3, filter: { weather: 'wet', night: true }, freeBonusPct: 40 },
   // 낚시 5부 M3: 산정 호수·난파선은 계절 조건이 없는 지역. 얼음 구멍은 곤들매기·금강모치가, 밤 심해는 가다랑어가 늘 나온다
   { id: 'summit-perfect', area: 'summit', title: '얼음 위의 인내', desc: '얼음 구멍에서 완벽하게 3마리 낚기', count: 3, filter: { spot: 'ice', perfect: true }, freeBonusPct: 60 },
   { id: 'wreck-abyss-night', area: 'wreck', title: '심해의 밤', desc: '밤(20~5시) 심해에서 5마리 낚기', count: 5, filter: { spot: 'abyss', night: true }, freeBonusPct: 80 },
@@ -175,8 +181,8 @@ export const SPECIES: Species[] = [
   { id: 'flounder', name: '도다리', rarity: 'uncommon', basePrice: 130, minCm: 20, maxCm: 45, difficulty: 0.45, minRod: 1, behavior: 'sinker', area: 'village', seasons: ['spring', 'summer'] },
   { id: 'squid', name: '오징어', rarity: 'uncommon', basePrice: 150, minCm: 20, maxCm: 40, difficulty: 0.5, minRod: 1, behavior: 'mixed', area: 'village', seasons: ['winter'], hours: [18, 2] },
   { id: 'hairtail', name: '갈치', rarity: 'uncommon', basePrice: 120, minCm: 60, maxCm: 120, difficulty: 0.55, minRod: 1, behavior: 'dart', area: 'village', seasons: ['autumn', 'winter'], hours: [20, 5] },
-  { id: 'conger', name: '붕장어', rarity: 'uncommon', basePrice: 110, minCm: 40, maxCm: 90, difficulty: 0.6, minRod: 1, behavior: 'smooth', area: 'village', seasons: ['spring', 'autumn'], hours: [16, 2], weather: 'rain' },
-  { id: 'pufferfish', name: '복어', rarity: 'uncommon', basePrice: 140, minCm: 15, maxCm: 35, difficulty: 0.72, minRod: 1, behavior: 'floater', area: 'village', seasons: ['summer'], hours: [12, 16], weather: 'sun' },
+  { id: 'conger', name: '붕장어', rarity: 'uncommon', basePrice: 110, minCm: 40, maxCm: 90, difficulty: 0.6, minRod: 1, behavior: 'smooth', area: 'village', seasons: ['spring', 'autumn'], hours: [16, 2], weather: 'wet' },
+  { id: 'pufferfish', name: '복어', rarity: 'uncommon', basePrice: 140, minCm: 15, maxCm: 35, difficulty: 0.72, minRod: 1, behavior: 'floater', area: 'village', seasons: ['summer'], weather: 'sun' },
   { id: 'red-seabream', name: '참돔', rarity: 'rare', basePrice: 300, minCm: 40, maxCm: 90, difficulty: 0.65, minRod: 2, behavior: 'mixed', area: 'village', seasons: ['spring', 'autumn'] },
   { id: 'seabass', name: '농어', rarity: 'rare', basePrice: 400, minCm: 50, maxCm: 100, difficulty: 0.7, minRod: 2, behavior: 'dart', area: 'village', seasons: ['summer', 'autumn'] },
   { id: 'yellowtail', name: '방어', rarity: 'rare', basePrice: 600, minCm: 60, maxCm: 110, difficulty: 0.75, minRod: 2, behavior: 'smooth', area: 'village', seasons: ['winter'] },
@@ -188,15 +194,15 @@ export const SPECIES: Species[] = [
   { id: 'skin-carp', name: '누치', rarity: 'common', basePrice: 45, minCm: 25, maxCm: 50, difficulty: 0.3, minRod: 1, behavior: 'smooth', area: 'river', seasons: ['spring', 'summer', 'autumn'], hours: [6, 19] },
   { id: 'aucha-perch', name: '꺽지', rarity: 'uncommon', basePrice: 90, minCm: 12, maxCm: 25, difficulty: 0.45, minRod: 1, behavior: 'sinker', area: 'river' },
   { id: 'sweetfish', name: '은어', rarity: 'uncommon', basePrice: 120, minCm: 15, maxCm: 30, difficulty: 0.5, minRod: 1, behavior: 'dart', area: 'river', seasons: ['summer'], hours: [6, 19] },
-  { id: 'catfish', name: '메기', rarity: 'uncommon', basePrice: 130, minCm: 30, maxCm: 80, difficulty: 0.55, minRod: 1, behavior: 'mixed', area: 'river', seasons: ['spring', 'summer', 'autumn'], weather: 'rain' },
+  { id: 'catfish', name: '메기', rarity: 'uncommon', basePrice: 130, minCm: 30, maxCm: 80, difficulty: 0.55, minRod: 1, behavior: 'mixed', area: 'river', seasons: ['spring', 'summer', 'autumn'], weather: 'wet' },
   { id: 'mandarin-fish', name: '쏘가리', rarity: 'rare', basePrice: 350, minCm: 25, maxCm: 55, difficulty: 0.7, minRod: 2, behavior: 'mixed', area: 'river' },
   { id: 'eel', name: '뱀장어', rarity: 'rare', basePrice: 400, minCm: 40, maxCm: 90, difficulty: 0.75, minRod: 2, behavior: 'smooth', area: 'river', seasons: ['summer', 'autumn'], hours: [20, 5] },
-  { id: 'golden-mandarin', name: '황금 쏘가리', rarity: 'legend', basePrice: 3000, minCm: 50, maxCm: 80, difficulty: 0.92, minRod: 3, behavior: 'mixed', area: 'river', seasons: ['summer'], weather: 'rain', legend: { power: 0.95 } },
+  { id: 'golden-mandarin', name: '황금 쏘가리', rarity: 'legend', basePrice: 3000, minCm: 50, maxCm: 80, difficulty: 0.92, minRod: 3, behavior: 'mixed', area: 'river', seasons: ['summer'], weather: 'wet', legend: { power: 0.95 } },
   // 숲
   { id: 'crucian', name: '붕어', rarity: 'common', basePrice: 25, minCm: 10, maxCm: 30, difficulty: 0.2, minRod: 1, behavior: 'mixed', area: 'forest', spots: ['pond'] },
   { id: 'carp', name: '잉어', rarity: 'common', basePrice: 40, minCm: 30, maxCm: 80, difficulty: 0.25, minRod: 1, behavior: 'smooth', area: 'forest', spots: ['pond'] },
   { id: 'bluegill', name: '블루길', rarity: 'common', basePrice: 15, minCm: 8, maxCm: 20, difficulty: 0.15, minRod: 1, behavior: 'mixed', area: 'forest', spots: ['pond'], seasons: ['spring', 'summer', 'autumn'], hours: [6, 19] },
-  { id: 'loach', name: '미꾸라지', rarity: 'uncommon', basePrice: 60, minCm: 8, maxCm: 18, difficulty: 0.4, minRod: 1, behavior: 'sinker', area: 'forest', spots: ['pond'], seasons: ['spring', 'summer', 'autumn'], weather: 'rain' },
+  { id: 'loach', name: '미꾸라지', rarity: 'uncommon', basePrice: 60, minCm: 8, maxCm: 18, difficulty: 0.4, minRod: 1, behavior: 'sinker', area: 'forest', spots: ['pond'], seasons: ['spring', 'summer', 'autumn'], weather: 'wet' },
   { id: 'snakehead', name: '가물치', rarity: 'uncommon', basePrice: 150, minCm: 40, maxCm: 90, difficulty: 0.65, minRod: 1, behavior: 'mixed', area: 'forest', spots: ['pond'], seasons: ['summer', 'autumn'], hours: [20, 5] },
   { id: 'stream-minnow', name: '버들치', rarity: 'common', basePrice: 20, minCm: 6, maxCm: 12, difficulty: 0.25, minRod: 1, behavior: 'dart', area: 'forest', spots: ['waterfall'] },
   { id: 'lenok', name: '열목어', rarity: 'rare', basePrice: 380, minCm: 30, maxCm: 70, difficulty: 0.72, minRod: 2, behavior: 'dart', area: 'forest', spots: ['waterfall'], seasons: ['autumn', 'winter'] },
@@ -206,10 +212,10 @@ export const SPECIES: Species[] = [
   { id: 'largemouth-bass', name: '큰입배스', rarity: 'common', basePrice: 70, minCm: 25, maxCm: 55, difficulty: 0.4, minRod: 1, behavior: 'mixed', area: 'lake' },
   { id: 'smelt', name: '빙어', rarity: 'common', basePrice: 30, minCm: 8, maxCm: 15, difficulty: 0.3, minRod: 1, behavior: 'dart', area: 'lake', seasons: ['winter'] },
   { id: 'masu-salmon', name: '산천어', rarity: 'uncommon', basePrice: 180, minCm: 20, maxCm: 40, difficulty: 0.55, minRod: 1, behavior: 'dart', area: 'lake', seasons: ['autumn', 'winter'], hours: [6, 19] },
-  { id: 'skygazer', name: '강준치', rarity: 'uncommon', basePrice: 160, minCm: 40, maxCm: 90, difficulty: 0.6, minRod: 1, behavior: 'smooth', area: 'lake', seasons: ['spring', 'summer'], weather: 'rain' },
+  { id: 'skygazer', name: '강준치', rarity: 'uncommon', basePrice: 160, minCm: 40, maxCm: 90, difficulty: 0.6, minRod: 1, behavior: 'smooth', area: 'lake', seasons: ['spring', 'summer'], weather: 'wet' },
   { id: 'israeli-carp', name: '향어', rarity: 'uncommon', basePrice: 150, minCm: 40, maxCm: 80, difficulty: 0.5, minRod: 1, behavior: 'smooth', area: 'lake', hours: [20, 5] },
   { id: 'sturgeon', name: '철갑상어', rarity: 'rare', basePrice: 700, minCm: 80, maxCm: 160, difficulty: 0.85, minRod: 2, behavior: 'sinker', area: 'lake', seasons: ['summer', 'winter'], hours: [6, 19] },
-  { id: 'silver-king-trout', name: '은빛 대왕송어', rarity: 'legend', basePrice: 4000, minCm: 70, maxCm: 120, difficulty: 0.95, minRod: 3, behavior: 'dart', area: 'lake', seasons: ['autumn'], hours: [4, 7], legend: { power: 0.95 } },
+  { id: 'silver-king-trout', name: '은빛 대왕송어', rarity: 'legend', basePrice: 4000, minCm: 70, maxCm: 120, difficulty: 0.95, minRod: 3, behavior: 'dart', area: 'lake', seasons: ['autumn'], weather: 'fog', legend: { power: 0.95 } },
   // 동굴
   { id: 'blind-fish', name: '장님고기', rarity: 'common', basePrice: 60, minCm: 8, maxCm: 20, difficulty: 0.3, minRod: 1, behavior: 'mixed', area: 'cave', spots: ['cave1'] },
   { id: 'cave-crayfish', name: '돌가재어', rarity: 'common', basePrice: 70, minCm: 10, maxCm: 25, difficulty: 0.35, minRod: 1, behavior: 'sinker', area: 'cave', spots: ['cave1'] },
@@ -223,54 +229,54 @@ export const SPECIES: Species[] = [
   { id: 'butterflyfish', name: '나비고기', rarity: 'common', basePrice: 120, minCm: 10, maxCm: 20, difficulty: 0.35, minRod: 1, behavior: 'dart', area: 'island', spots: ['lagoon'] },
   { id: 'blue-damsel', name: '청줄돔', rarity: 'common', basePrice: 110, minCm: 8, maxCm: 18, difficulty: 0.3, minRod: 1, behavior: 'smooth', area: 'island', spots: ['sea'] },
   { id: 'lionfish', name: '쏠배감펭', rarity: 'uncommon', basePrice: 340, minCm: 20, maxCm: 38, difficulty: 0.6, minRod: 1, behavior: 'smooth', area: 'island', spots: ['lagoon'], hours: [20, 5] },
-  { id: 'moray', name: '곰치', rarity: 'uncommon', basePrice: 360, minCm: 60, maxCm: 150, difficulty: 0.65, minRod: 1, behavior: 'sinker', area: 'island', spots: ['sea'], weather: 'rain' },
+  { id: 'moray', name: '곰치', rarity: 'uncommon', basePrice: 360, minCm: 60, maxCm: 150, difficulty: 0.65, minRod: 1, behavior: 'sinker', area: 'island', spots: ['sea'], weather: 'wet' },
   { id: 'stingray', name: '가오리', rarity: 'rare', basePrice: 850, minCm: 50, maxCm: 120, difficulty: 0.8, minRod: 2, behavior: 'sinker', area: 'island', spots: ['lagoon'] },
   { id: 'mahi', name: '만새기', rarity: 'rare', basePrice: 980, minCm: 60, maxCm: 140, difficulty: 0.82, minRod: 2, behavior: 'dart', area: 'island', spots: ['sea'], hours: [6, 19] },
-  { id: 'rainbow-marlin', name: '무지개 청새치', rarity: 'legend', basePrice: 8000, minCm: 150, maxCm: 300, difficulty: 0.98, minRod: 4, behavior: 'dart', area: 'island', spots: ['sea'], hours: [11, 14], weather: 'sun', legend: { power: 0.95 } },
+  { id: 'rainbow-marlin', name: '무지개 청새치', rarity: 'legend', basePrice: 8000, minCm: 150, maxCm: 300, difficulty: 0.98, minRod: 4, behavior: 'dart', area: 'island', spots: ['sea'], weather: 'rainbow', legend: { power: 0.95, chance: 3 } },
   // 갯벌(낚시 5부 M2). 갯골(creek)은 썰물에만 열린다(spotOpen) — 왕민어의 시간(2~5시)도 썰물 안
   { id: 'mudskipper', name: '짱뚱어', rarity: 'common', basePrice: 120, minCm: 10, maxCm: 20, difficulty: 0.35, minRod: 1, behavior: 'dart', area: 'tideflat', spots: ['creek'] },
   { id: 'small-octopus', name: '낙지', rarity: 'common', basePrice: 150, minCm: 20, maxCm: 50, difficulty: 0.4, minRod: 1, behavior: 'sinker', area: 'tideflat', spots: ['creek'] },
   { id: 'grass-goby', name: '풀망둑', rarity: 'common', basePrice: 100, minCm: 15, maxCm: 45, difficulty: 0.3, minRod: 1, behavior: 'mixed', area: 'tideflat', spots: ['estuary'] },
   { id: 'blue-crab', name: '꽃게', rarity: 'uncommon', basePrice: 320, minCm: 15, maxCm: 25, difficulty: 0.5, minRod: 1, behavior: 'mixed', area: 'tideflat', spots: ['creek'], seasons: ['spring', 'autumn'] },
-  { id: 'spoon-worm', name: '개불', rarity: 'uncommon', basePrice: 260, minCm: 10, maxCm: 30, difficulty: 0.45, minRod: 1, behavior: 'smooth', area: 'tideflat', spots: ['creek'], weather: 'rain' },
+  { id: 'spoon-worm', name: '개불', rarity: 'uncommon', basePrice: 260, minCm: 10, maxCm: 30, difficulty: 0.45, minRod: 1, behavior: 'smooth', area: 'tideflat', spots: ['creek'], weather: 'wet' },
   { id: 'grenadier-anchovy', name: '웅어', rarity: 'uncommon', basePrice: 280, minCm: 20, maxCm: 30, difficulty: 0.5, minRod: 1, behavior: 'dart', area: 'tideflat', spots: ['estuary'], seasons: ['spring', 'summer'] },
   { id: 'mitten-crab', name: '참게', rarity: 'uncommon', basePrice: 300, minCm: 5, maxCm: 10, difficulty: 0.55, minRod: 1, behavior: 'sinker', area: 'tideflat', spots: ['estuary'], seasons: ['autumn', 'winter'], hours: [20, 5] },
   { id: 'river-puffer', name: '황복', rarity: 'rare', basePrice: 1080, minCm: 20, maxCm: 45, difficulty: 0.8, minRod: 2, behavior: 'floater', area: 'tideflat', seasons: ['spring', 'summer'] },
-  { id: 'king-croaker', name: '왕민어', rarity: 'legend', basePrice: 5000, minCm: 70, maxCm: 130, difficulty: 0.93, minRod: 4, behavior: 'sinker', area: 'tideflat', spots: ['creek'], seasons: ['summer'], hours: [2, 5], legend: { power: 0.95 } },
+  { id: 'king-croaker', name: '왕민어', rarity: 'legend', basePrice: 5000, minCm: 70, maxCm: 130, difficulty: 0.93, minRod: 4, behavior: 'sinker', area: 'tideflat', spots: ['creek'], seasons: ['summer'], weather: 'downpour', legend: { power: 0.95 } },
   // 늪지(낚시 5부 M2). 비·밤 전용이 많다. 이무기는 신화(세이브당 한 마리, 백년 가물치·천년 자라를 먼저 잡아야 한다)
   { id: 'bitterling', name: '납자루', rarity: 'common', basePrice: 120, minCm: 5, maxCm: 10, difficulty: 0.35, minRod: 1, behavior: 'dart', area: 'swamp', spots: ['marsh'] },
   { id: 'dark-sleeper', name: '동사리', rarity: 'common', basePrice: 150, minCm: 10, maxCm: 25, difficulty: 0.4, minRod: 1, behavior: 'sinker', area: 'swamp' },
   { id: 'paradise-fish', name: '버들붕어', rarity: 'common', basePrice: 130, minCm: 5, maxCm: 10, difficulty: 0.35, minRod: 1, behavior: 'floater', area: 'swamp', spots: ['marsh'], seasons: ['spring', 'summer', 'autumn'], hours: [6, 19] },
   { id: 'bullfrog', name: '황소개구리', rarity: 'uncommon', basePrice: 300, minCm: 10, maxCm: 20, difficulty: 0.5, minRod: 1, behavior: 'floater', area: 'swamp', spots: ['marsh'], hours: [20, 5] },
   { id: 'bullhead', name: '동자개', rarity: 'uncommon', basePrice: 340, minCm: 15, maxCm: 30, difficulty: 0.55, minRod: 1, behavior: 'mixed', area: 'swamp', hours: [20, 5] },
-  { id: 'swamp-eel', name: '드렁허리', rarity: 'uncommon', basePrice: 380, minCm: 30, maxCm: 60, difficulty: 0.6, minRod: 1, behavior: 'smooth', area: 'swamp', spots: ['bog'], weather: 'rain' },
-  { id: 'softshell-turtle', name: '자라', rarity: 'rare', basePrice: 1200, minCm: 15, maxCm: 35, difficulty: 0.78, minRod: 3, behavior: 'sinker', area: 'swamp', spots: ['bog'], weather: 'rain' },
+  { id: 'swamp-eel', name: '드렁허리', rarity: 'uncommon', basePrice: 380, minCm: 30, maxCm: 60, difficulty: 0.6, minRod: 1, behavior: 'smooth', area: 'swamp', spots: ['bog'], weather: 'wet' },
+  { id: 'softshell-turtle', name: '자라', rarity: 'rare', basePrice: 1200, minCm: 15, maxCm: 35, difficulty: 0.78, minRod: 3, behavior: 'sinker', area: 'swamp', spots: ['bog'], weather: 'wet' },
   { id: 'lamprey', name: '칠성장어', rarity: 'rare', basePrice: 1300, minCm: 30, maxCm: 60, difficulty: 0.82, minRod: 3, behavior: 'smooth', area: 'swamp', spots: ['bog'], hours: [20, 5] },
-  { id: 'thousand-turtle', name: '천년 자라', rarity: 'legend', basePrice: 5500, minCm: 60, maxCm: 100, difficulty: 0.94, minRod: 4, behavior: 'sinker', area: 'swamp', spots: ['bog'], hours: [4, 8], weather: 'rain', legend: { power: 0.95 } },
-  { id: 'imugi', name: '이무기', rarity: 'mythic', basePrice: 20000, minCm: 300, maxCm: 600, difficulty: 0.97, minRod: 5, behavior: 'surge', area: 'swamp', spots: ['bog'], hours: [20, 5], weather: 'rain', legend: { power: 0.95, needs: ['century-snakehead', 'thousand-turtle'], buff: 'imugi-scale' } },
+  { id: 'thousand-turtle', name: '천년 자라', rarity: 'legend', basePrice: 5500, minCm: 60, maxCm: 100, difficulty: 0.94, minRod: 4, behavior: 'sinker', area: 'swamp', spots: ['bog'], weather: 'drizzle', legend: { power: 0.95 } },
+  { id: 'imugi', name: '이무기', rarity: 'mythic', basePrice: 20000, minCm: 300, maxCm: 600, difficulty: 0.97, minRod: 5, behavior: 'surge', area: 'swamp', spots: ['bog'], hours: [20, 5], weather: 'wet', legend: { power: 0.95, needs: ['century-snakehead', 'thousand-turtle'], buff: 'imugi-scale' } },
   // 산정 호수(낚시 5부 M3). 일 년 내내 얼어 있어 계절 조건이 없다. 얼음 구멍(ice)·온천(hotspring).
   // 천지 백룡은 신화(은빛 대왕송어·설백 자치를 먼저 잡아야 한다)
   { id: 'char', name: '곤들매기', rarity: 'common', basePrice: 150, minCm: 20, maxCm: 40, difficulty: 0.45, minRod: 1, behavior: 'mixed', area: 'summit', spots: ['ice'] },
   { id: 'gold-minnow', name: '금강모치', rarity: 'common', basePrice: 120, minCm: 6, maxCm: 10, difficulty: 0.4, minRod: 1, behavior: 'dart', area: 'summit', spots: ['ice'] },
   { id: 'spring-crucian', name: '온천붕어', rarity: 'common', basePrice: 160, minCm: 10, maxCm: 25, difficulty: 0.35, minRod: 1, behavior: 'smooth', area: 'summit', spots: ['hotspring'] },
   { id: 'burbot', name: '모캐', rarity: 'uncommon', basePrice: 390, minCm: 30, maxCm: 80, difficulty: 0.6, minRod: 1, behavior: 'sinker', area: 'summit', spots: ['ice'], hours: [20, 5] },
-  { id: 'snow-trout', name: '눈송어', rarity: 'uncommon', basePrice: 420, minCm: 25, maxCm: 50, difficulty: 0.6, minRod: 1, behavior: 'dart', area: 'summit', spots: ['ice'], weather: 'rain' },
+  { id: 'snow-trout', name: '눈송어', rarity: 'uncommon', basePrice: 420, minCm: 25, maxCm: 50, difficulty: 0.6, minRod: 1, behavior: 'dart', area: 'summit', spots: ['ice'], weather: 'wet' },
   { id: 'spring-tetra', name: '온천 열대어', rarity: 'uncommon', basePrice: 360, minCm: 4, maxCm: 8, difficulty: 0.55, minRod: 1, behavior: 'floater', area: 'summit', spots: ['hotspring'] },
   { id: 'taimen', name: '자치', rarity: 'rare', basePrice: 1500, minCm: 60, maxCm: 120, difficulty: 0.88, minRod: 4, behavior: 'dart', area: 'summit', spots: ['ice'] },
-  { id: 'snowwhite-taimen', name: '설백 자치', rarity: 'legend', basePrice: 6500, minCm: 90, maxCm: 150, difficulty: 0.95, minRod: 4, behavior: 'dart', area: 'summit', spots: ['ice'], hours: [5, 8], weather: 'sun', legend: { power: 0.95 } },
-  { id: 'white-dragon', name: '천지 백룡', rarity: 'mythic', basePrice: 24000, minCm: 200, maxCm: 400, difficulty: 0.98, minRod: 5, behavior: 'surge', area: 'summit', spots: ['ice'], hours: [0, 4], weather: 'sun', legend: { power: 0.95, needs: ['silver-king-trout', 'snowwhite-taimen'], buff: 'dragon-breath' } },
+  { id: 'snowwhite-taimen', name: '설백 자치', rarity: 'legend', basePrice: 6500, minCm: 90, maxCm: 150, difficulty: 0.95, minRod: 4, behavior: 'dart', area: 'summit', spots: ['ice'], weather: 'sun', legend: { power: 0.95 } },
+  { id: 'white-dragon', name: '천지 백룡', rarity: 'mythic', basePrice: 24000, minCm: 200, maxCm: 400, difficulty: 0.98, minRod: 5, behavior: 'surge', area: 'summit', spots: ['ice'], seasons: ['winter'], weather: 'wet', legend: { power: 0.95, needs: ['silver-king-trout', 'snowwhite-taimen'], buff: 'dragon-breath' } },
   // 난파선 앞바다(낚시 5부 M3). 섬 너머 먼 바다라 계절 조건이 없고, 모든 어종이 백골 낚싯대(5단계) 이상.
   // 용왕은 신화(다금바리·무지개 청새치·산갈치를 먼저 잡아야 하고 용왕의 낚싯대로만)
   { id: 'skipjack', name: '가다랑어', rarity: 'common', basePrice: 200, minCm: 40, maxCm: 80, difficulty: 0.5, minRod: 5, behavior: 'dart', area: 'wreck', spots: ['abyss'] },
   { id: 'amberjack', name: '잿방어', rarity: 'common', basePrice: 240, minCm: 60, maxCm: 150, difficulty: 0.55, minRod: 5, behavior: 'smooth', area: 'wreck', spots: ['wreck'] },
   { id: 'black-rockfish', name: '볼락', rarity: 'common', basePrice: 180, minCm: 15, maxCm: 35, difficulty: 0.45, minRod: 5, behavior: 'sinker', area: 'wreck', spots: ['wreck'] },
-  { id: 'sunfish', name: '개복치', rarity: 'uncommon', basePrice: 550, minCm: 100, maxCm: 250, difficulty: 0.55, minRod: 5, behavior: 'floater', area: 'wreck', spots: ['wreck'], weather: 'sun' },
+  { id: 'sunfish', name: '개복치', rarity: 'uncommon', basePrice: 550, minCm: 100, maxCm: 250, difficulty: 0.55, minRod: 5, behavior: 'floater', area: 'wreck', spots: ['wreck'], weather: 'clear' },
   { id: 'flyingfish', name: '날치', rarity: 'uncommon', basePrice: 420, minCm: 20, maxCm: 35, difficulty: 0.6, minRod: 5, behavior: 'dart', area: 'wreck', spots: ['abyss'], hours: [6, 19] },
-  { id: 'anglerfish', name: '아귀', rarity: 'uncommon', basePrice: 560, minCm: 40, maxCm: 100, difficulty: 0.7, minRod: 5, behavior: 'sinker', area: 'wreck', spots: ['abyss'], weather: 'rain' },
+  { id: 'anglerfish', name: '아귀', rarity: 'uncommon', basePrice: 560, minCm: 40, maxCm: 100, difficulty: 0.7, minRod: 5, behavior: 'sinker', area: 'wreck', spots: ['abyss'], weather: 'wet' },
   { id: 'bluefin', name: '참다랑어', rarity: 'rare', basePrice: 1400, minCm: 100, maxCm: 250, difficulty: 0.9, minRod: 5, behavior: 'dart', area: 'wreck', spots: ['abyss'] },
   { id: 'giant-squid', name: '대왕오징어', rarity: 'rare', basePrice: 1500, minCm: 200, maxCm: 600, difficulty: 0.92, minRod: 5, behavior: 'mixed', area: 'wreck', spots: ['abyss'], hours: [20, 5] },
-  { id: 'oarfish', name: '산갈치', rarity: 'legend', basePrice: 9000, minCm: 300, maxCm: 800, difficulty: 0.96, minRod: 5, behavior: 'smooth', area: 'wreck', spots: ['abyss'], hours: [22, 2], legend: { power: 0.95 } },
-  { id: 'dragon-king', name: '용왕', rarity: 'mythic', basePrice: 30000, minCm: 400, maxCm: 900, difficulty: 1, minRod: 6, behavior: 'surge', area: 'wreck', spots: ['abyss'], weather: 'rain', legend: { power: 0.98, needs: ['grouper', 'rainbow-marlin', 'oarfish'], buff: 'dragon-pearl' } },
+  { id: 'oarfish', name: '산갈치', rarity: 'legend', basePrice: 9000, minCm: 300, maxCm: 800, difficulty: 0.96, minRod: 5, behavior: 'smooth', area: 'wreck', spots: ['abyss'], weather: 'storm', legend: { power: 0.95 } },
+  { id: 'dragon-king', name: '용왕', rarity: 'mythic', basePrice: 30000, minCm: 400, maxCm: 900, difficulty: 1, minRod: 6, behavior: 'surge', area: 'wreck', spots: ['abyss'], weather: 'wet', legend: { power: 0.98, needs: ['grouper', 'rainbow-marlin', 'oarfish'], buff: 'dragon-pearl' } },
   // 확장(2026-11-25): 바닷가 마을. 조건 없는 상시 어종(자리마다 흔함4·드묾2·희귀1)
   { id: 'greenling', name: '노래미', rarity: 'common', basePrice: 40, minCm: 20, maxCm: 45, difficulty: 0.25, minRod: 1, behavior: 'sinker', area: 'village' },
   { id: 'halfbeak', name: '학꽁치', rarity: 'common', basePrice: 35, minCm: 20, maxCm: 40, difficulty: 0.2, minRod: 1, behavior: 'dart', area: 'village' },
@@ -379,7 +385,7 @@ export function speciesAvailable(s: Species, area: AreaId, spot: string, cond: C
   if (s.spots && !s.spots.includes(spot)) return false
   if (s.seasons && !s.seasons.includes(cond.season)) return false
   if (s.hours && !inHours(cond.gameMinute, s.hours)) return false
-  if (s.weather && s.weather !== cond.weather) return false
+  if (s.weather && !weatherIs(cond.weather, s.weather)) return false
   return s.minRod <= rodTier
 }
 

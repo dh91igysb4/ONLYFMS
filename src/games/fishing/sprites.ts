@@ -2157,6 +2157,84 @@ const ICON_SNOW = sprite({ g: '#8f9cab', G: '#dfe6ee', W: '#ffffff' }, [
   '..W..W..',
 ])
 
+// 날씨 개편(v52) 아이콘: 흐림·안개·가랑비·폭우·뇌우·눈보라·무지개
+const ICON_CLOUDY = sprite({ g: '#8f9cab', G: '#dfe6ee', W: '#f4f7fa' }, [
+  '........',
+  '...GG...',
+  '..GWWG..',
+  '.GGWGGGg',
+  'GGGGGGGg',
+  'gGGGGGgg',
+  '.gggggg.',
+  '........',
+])
+
+const ICON_FOG = sprite({ G: '#dfe6ee', g: '#aab6c3' }, [
+  '........',
+  'GGGGGG..',
+  '........',
+  '..gggggg',
+  '........',
+  'GGGGGGG.',
+  '........',
+  '.gggggg.',
+])
+
+const ICON_DRIZZLE = sprite({ g: '#8f9cab', G: '#dfe6ee', b: '#5aa9e6' }, [
+  '..GGG...',
+  '.GGGGGg.',
+  'GGGGGGgg',
+  'gggggggg',
+  '........',
+  '..b.....',
+  '.....b..',
+  '........',
+])
+
+const ICON_DOWNPOUR = sprite({ d: '#5d6875', D: '#8a96a4', b: '#5aa9e6' }, [
+  '..DDD...',
+  '.DDDDDd.',
+  'DDDDDDdd',
+  'dddddddd',
+  'b.b.b.b.',
+  '.b.b.b.b',
+  'b.b.b.b.',
+  '.b.b.b.b',
+])
+
+const ICON_THUNDER = sprite({ d: '#5d6875', D: '#8a96a4', y: '#ffd23f' }, [
+  '..DDD...',
+  '.DDDDDd.',
+  'DDDDDDdd',
+  'dddddddd',
+  '...yy...',
+  '..yy....',
+  '...yy...',
+  '..y.....',
+])
+
+const ICON_BLIZZARD = sprite({ g: '#8f9cab', G: '#dfe6ee', W: '#ffffff' }, [
+  '..GGG...',
+  '.GGGGGg.',
+  'GGGGGGgg',
+  'gggggggg',
+  'W.W.W.W.',
+  '.W.W.W.W',
+  'W.W.W.W.',
+  '.W.W.W.W',
+])
+
+const ICON_RAINBOW = sprite({ r: '#ff5f5f', o: '#ffa04a', y: '#ffe15a', g: '#6fd36a', b: '#5aa9e6' }, [
+  '..rrrr..',
+  '.roooor.',
+  'royyyyor',
+  'oyggggyo',
+  'ygb..bgy',
+  'gb....bg',
+  'b......b',
+  '........',
+])
+
 // ── HUD 시계 글자(4×6, 콜론 1×6): 캔버스 정수 좌표에 찍어 확대해도 또렷하다 ──
 const DIGIT_INK = { w: '#f4f1ff' }
 const DIGIT_ROWS: Record<string, string[]> = {
@@ -6145,6 +6223,13 @@ export const SPRITES: Record<string, Sprite> = {
   'icon-sun': ICON_SUN,
   'icon-rain': ICON_RAIN,
   'icon-snow': ICON_SNOW,
+  'icon-cloudy': ICON_CLOUDY,
+  'icon-fog': ICON_FOG,
+  'icon-drizzle': ICON_DRIZZLE,
+  'icon-downpour': ICON_DOWNPOUR,
+  'icon-thunder': ICON_THUNDER,
+  'icon-blizzard': ICON_BLIZZARD,
+  'icon-rainbow': ICON_RAINBOW,
   ...DIGITS,
   'digit-colon': DIGIT_COLON,
   'season-spring': SEASON_SPRING,

@@ -13,7 +13,8 @@ import { mineMapOf, type FloorView } from './mine/floors.ts'
 import { genFloor } from './mine/gen.ts'
 import { HALL } from './maps/hall.ts'
 import { cameraFor, type Player } from './walk.ts'
-import type { Conditions } from './clock.ts'
+import { WEATHERS, type Conditions } from './clock.ts'
+import { SUMMIT } from './maps/summit.ts'
 
 // 그려진 스프라이트의 화면 좌표(이동 반영)를 기록하려고 drawSprite를 감싼다. 그리기 자체는 실제 함수가 한다.
 vi.mock('./sprites.ts', async (importOriginal) => {
@@ -2062,5 +2063,65 @@ describe('shipOf (돌려 보는 시점의 난파선 윤곽)', () => {
     expect(rails).toBeGreaterThan(0)
     expect(rails).toBeLessThan(ship.edges.length)
     expect(shipOf(VILLAGE)).toBeNull()
+  })
+})
+
+/** 날씨 덧그림이 쓰는 그리기 함수(타원·호·그라데이션·배율)까지 받는 가짜 컨텍스트 */
+class WeatherCtx extends RecordingCtx {
+  globalAlpha = 1
+  lineWidth = 1
+  strokeStyle = ''
+  paths = 0
+  gradients = 0
+  beginPath() {
+    this.paths++
+  }
+  ellipse() {}
+  arc() {}
+  fill() {}
+  stroke() {}
+  scale() {}
+  createRadialGradient() {
+    this.gradients++
+    return { addColorStop() {} }
+  }
+}
+
+describe('날씨 덧그림 (v52)', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null)
+  })
+  const size = { w: 320, h: 480 }
+  const draw = (weather: Conditions['weather'], map = VILLAGE, tMs = 4000) => {
+    const ctx = new WeatherCtx()
+    const p = player(map === VILLAGE ? SPAWN.pos : map.spawn.pos)
+    const s = { ...scene('idle', p, size), map, camera: cameraFor(map, p.pos, size), cond: { ...NOON_SUN, weather }, tMs }
+    expect(() => drawWorld(asCtx(ctx), s, size), weather).not.toThrow()
+    expect(ctx.stack, weather).toHaveLength(0)
+    return ctx
+  }
+  const full = (c: RecordingCtx, color: string) => c.rects.filter((r) => r.w === size.w && r.h === size.h && r.color.includes(color)).length
+
+  test('모든 날씨가 마을·산정 호수에서 던지지 않고 save/restore가 짝이 맞는다', () => {
+    for (const w of WEATHERS) {
+      draw(w)
+      draw(w, SUMMIT)
+    }
+  })
+
+  test('폭우·뇌우만 화면을 어둡게, 안개·눈보라만 흰 막, 안개는 흐린 덩이(그라데이션)로 흐른다', () => {
+    for (const w of WEATHERS) {
+      const c = draw(w)
+      expect(full(c, '14, 18, 34') > 0, w).toBe(w === 'downpour' || w === 'thunder')
+      expect(c.gradients > 0, w).toBe(w === 'fog')
+    }
+  })
+
+  test('맑음보다 비·눈 날씨가 내리는 알갱이를 더 그린다(폭우 > 비 > 가랑비, 눈보라 > 눈)', () => {
+    const drops = (w: Conditions['weather']) => draw(w).rects.filter((r) => r.w <= 2 && r.h <= 5).length - draw('sun').rects.filter((r) => r.w <= 2 && r.h <= 5).length
+    expect(drops('drizzle')).toBeGreaterThan(0)
+    expect(drops('rain')).toBeGreaterThan(drops('drizzle'))
+    expect(drops('downpour')).toBeGreaterThan(drops('rain'))
+    expect(drops('blizzard')).toBeGreaterThan(drops('snow'))
   })
 })

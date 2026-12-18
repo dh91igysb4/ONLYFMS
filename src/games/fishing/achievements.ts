@@ -70,7 +70,7 @@ export const ACHIEVEMENTS: readonly AchvDef[] = [
   def('a-potion', 'gallery', '포션 마시기', [10, 50, 200], [1000, 5000, 15000], '연금술사', '병'),
   def('a-daily', 'daily', '데일리 셋 다 완료한 날', [7, 30, 100], [3000, 15000, 50000], '성실한 낚시꾼', '일'),
   def('a-weekly', 'daily', '주간 보너스', [4, 12, 30], [3000, 12000, 40000], '꾸준함의 상징', '주'),
-  hidden('h-dawn-turtle', '비 오는 새벽(4~8시) 수렁에서 천년 자라', '안개 속의 자라'),
+  hidden('h-dawn-turtle', '가랑비 오는 새벽(4~8시) 수렁에서 천년 자라', '안개 속의 자라'),
   hidden('h-dragon-perfect', '용왕을 퍼펙트로', '용왕의 벗'),
   hidden('h-two-mythic', '같은 날 신화 2마리', '신화의 날'),
   hidden('h-tiny', '그 종 최소 크기(하위 1%) 물고기 10종', '꼬마 수집가'),

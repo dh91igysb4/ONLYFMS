@@ -34,6 +34,8 @@ const FIXTURES: Fixture[] = [
   ...many([[21, 10], [22, 10]], 'down', { kind: 'notice', text: '들어갈 수 없습니다' }),
   // 엘리베이터(문은 왼쪽 벽). 계단은 fixture가 아니라 출구(exits)
   ...many([[37, 3], [37, 4], [37, 5]], 'right', { kind: 'elevator' }),
+  // 로비 위 벽 게시판(그림 interior.py): 일기예보
+  ...many([[5, 1], [6, 1], [7, 1]], 'up', { kind: 'forecast' }),
 ]
 
 export const HALL = defineMap('hall', [

@@ -1,7 +1,7 @@
 // 낚시 메뉴(가방·상점·도감·지역 해금·도전과제·순간이동기). 값과 규칙은 서버 view를 그대로 보여 주고, 행동은 콜백으로만 올린다.
 import { useEffect, useState, type ReactNode } from 'react'
 import { AREAS, areaHasSpecies, BAGS, bagSize, BUFFS, CHALLENGES, RODS, rodAtLeast, RARITY_NAMES, SHOES, SPECIES, TACKLES, tackleSlots, UNLOCKS, type AreaId, type BuffId, type Species, type TackleId } from './data.ts'
-import { SEASON_NAMES } from './clock.ts'
+import { SEASON_NAMES, WEATHER_COND_NAMES } from './clock.ts'
 import { discardFee, fishSellPrice, sellRatePct, soldToday, teleporterOpen, type DiscardAt, type Fish, type View } from './logic.ts'
 import { teleportFee } from './teleport.ts'
 import { spriteDataUrl } from './sprites.ts'
@@ -748,7 +748,7 @@ export function conditionLabel(s: Species): string {
   if (s.spots) parts.push(s.spots.map((x) => SPOT_NAMES[x] ?? x).join(' · '))
   parts.push(s.seasons ? s.seasons.map((x) => SEASON_NAMES[x]).join(' · ') : '사계절')
   if (s.hours) parts.push(`${s.hours[0]}~${s.hours[1]}시`)
-  if (s.weather) parts.push(s.weather === 'rain' ? '비' : '맑음')
+  if (s.weather) parts.push(WEATHER_COND_NAMES[s.weather])
   return parts.join(' · ')
 }
 

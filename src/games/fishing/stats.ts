@@ -1,6 +1,6 @@
 // 낚시 통계(데일리 과제·업적 설계 2026-11-28 §3). 순수 모듈.
 // 사건(goalEvents.ts)으로만 갱신한다. 업적 진행값과 숨은 업적 판정의 원본이다.
-import { isNight, type Conditions, type Season } from './clock.ts'
+import { isNight, isWet, type Conditions, type Season } from './clock.ts'
 import { SPECIES, type AreaId } from './data.ts'
 
 const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter']
@@ -94,7 +94,7 @@ function hiddenMet(e: GoalEvent, s: Stats): string[] {
   if (e.k === 'trash' && s.trash >= 100) out.push('h-trash')
   if (e.k !== 'catch') return out
   const h = e.cond.gameMinute / 60
-  const rain = e.cond.weather === 'rain'
+  const rain = isWet(e.cond.weather)
   if (e.species === 'thousand-turtle' && rain && h >= 4 && h < 8) out.push('h-dawn-turtle')
   if (e.species === 'dragon-king' && e.perfect) out.push('h-dragon-perfect')
   if (s.day.mythics >= 2) out.push('h-two-mythic')
