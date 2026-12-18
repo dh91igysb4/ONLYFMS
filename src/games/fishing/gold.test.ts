@@ -3,7 +3,7 @@
 // 밸리 경제 개편(설계 2026-12-03-valley-economy-design.md §2 실패 조건 1, §8.2)부터 수입이 활동 한도를 받는다. 한도 기준 기록은 느려서 pace.gate.test.ts(npm run test:gate)에 있다.
 // 낚시 수입은 사이트 하루 상한을 받지 않고, 판매 마릿수 감쇠(SELL_DECAY: 하루 200마리 100% → 150마리 50% → 150마리 20% → 5%, v43 전에는 첫 구간 150마리)를 받는다.
 // 기존 장비·해금 13개는 그대로, 그 뒤 품목은 장비 ×1.6·지역 해금 ×2.2(갯벌 제외)로 올렸다.
-// 기록 값(하루 1·2·3·5·10시간 = 21.4 / 14.7 / 13.3 / 12.3 / 11.0일, 한도 없음, 감쇠 첫 구간 200마리 v43)은 econSim 가정(성공률 80%, 사면 바로 산다)에 기댄다.
+// 기록 값(하루 1·2·3·5·10시간 = 22.0 / 15.2 / 13.9 / 13.1 / 11.1일, 한도 없음, 감쇠 첫 구간 200마리 v43, 제철 v53)은 econSim 가정(성공률 80%, 사면 바로 산다)에 기댄다.
 import { describe, expect, it } from 'vitest'
 import { REF } from '../economy.ts'
 import { AREAS, BAGS, CHALLENGES, DEFAULT_AREAS, RODS, SELL_DECAY, SPECIES, TACKLES, UNLOCKS, type AreaId, type TackleId } from './data.ts'
@@ -112,12 +112,13 @@ describe('하루 여러 시간 + 판매 마릿수 감쇠 (기록, ±5%)', () => 
   const near = (v: number, want: number) => expect(Math.abs(v - want) / want, `${v} vs ${want}`).toBeLessThan(0.05)
   // 감쇠 첫 구간 150 → 200마리(v43, 2026-12-08)로 다시 잼. 150마리 때(v27~v42) 24.3 / 17.2 / 16.0 / 14.8 / 12.2일,
   // 그 전(지역 가격 보정 v27 전) 25.1 / 17.7 / 16.3 / 15.1 / 13.0일. 활동 한도 기준 실제 진행은 pace.gate.test.ts가 본다
-  it('하루 1·2·3·5·10시간 = 21.4 / 14.7 / 13.3 / 12.3 / 11.0일', () => {
-    near(daysFor(1), 21.44)
-    near(daysFor(2), 14.71)
-    near(daysFor(3), 13.32)
-    near(daysFor(5), 12.33)
-    near(daysFor(10), 11.02)
+  // 제철 개편(v53)으로 다시 잼: 한 자리 연평균 수입이 조금 줄었다(v52 21.4 / 14.7 / 13.3 / 12.3 / 11.0일)
+  it('하루 1·2·3·5·10시간 = 22.0 / 15.2 / 13.9 / 13.1 / 11.1일', () => {
+    near(daysFor(1), 22.02)
+    near(daysFor(2), 15.19)
+    near(daysFor(3), 13.92)
+    near(daysFor(5), 13.05)
+    near(daysFor(10), 11.08)
   })
   it('오래 할수록 빠르지만 하루 10시간도 10일 넘게 걸린다(감쇠 150마리 때 12일, 어종 확장 v19 전에는 2주)', () => {
     expect(daysFor(1)).toBeGreaterThan(daysFor(3))
@@ -192,10 +193,11 @@ describe('갯벌·늪지 수입 (40칸, 회전+호기심, 얻을 수 있는 신�
     expect(creek).toBeLessThan(hourlyIncome('swamp', 'bog', gear(rod)))
   })
   // 갯벌은 지역 가격 보정(v27)으로 ×1.08: 그 전 87,600
-  it('기록 값(±5%): 낚싯대 4에서 갯골 94,800 · 수렁 107,800(지역 가격 보정 v27)', () => {
+  // 제철 개편(v53): 피라루쿠가 여름 제철이 되어 수렁 연평균이 107,800 → 101,000, 갯골은 투구게 가을 제철·민어 추가로 94,800 → 95,800
+  it('기록 값(±5%): 낚싯대 4에서 갯골 95,800 · 수렁 101,000(제철 v53)', () => {
     const near = (v: number, want: number) => expect(Math.abs(v - want) / want).toBeLessThan(0.05)
-    near(hourlyIncome('tideflat', 'creek', gear(4)), 94_800)
-    near(hourlyIncome('swamp', 'bog', gear(4)), 107_800)
+    near(hourlyIncome('tideflat', 'creek', gear(4)), 95_800)
+    near(hourlyIncome('swamp', 'bog', gear(4)), 101_000)
   })
   it('이무기의 비늘은 늪지와 백골 낚싯대가 있어야 얻었다고 본다', () => {
     expect(buffsAt(['swamp'], 4)).toEqual([])

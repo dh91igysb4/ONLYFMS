@@ -624,7 +624,7 @@ describe('fishing Game', () => {
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     const dex = screen.getByRole('region', { name: '도감' })
     const tabs = within(dex).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['바닷가 마을 0/19', '마을 강 0/12', '숲 0/19', '산 호수 0/13', '동굴 0/16', '섬 0/18', '갯벌 0/18', '늪지 0/16', '산정 호수 0/18', '난파선 앞바다 0/20'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['바닷가 마을 0/19', '마을 강 0/12', '숲 0/19', '산 호수 0/13', '동굴 0/16', '섬 0/19', '갯벌 0/19', '늪지 0/17', '산정 호수 0/20', '난파선 앞바다 0/21'])
     expect(within(dex).getByRole('tab', { name: /마을 강/ })).toHaveAttribute('aria-selected', 'true')
     expect(within(dex).getAllByText('???')).toHaveLength(12)
     fireEvent.click(within(dex).getByRole('tab', { name: /숲/ }))
@@ -633,11 +633,11 @@ describe('fishing Game', () => {
     expect(within(dex).getAllByText('???')).toHaveLength(19)
   })
 
-  test('dex shows per-area counts and the overall n/169 on top; caught names only on their tab', async () => {
+  test('dex shows per-area counts and the overall n/175 on top; caught names only on their tab', async () => {
     await mount(makeView({ dex: { anchovy: { count: 1, maxCm: 10 }, 'pale-chub': { count: 2, maxCm: 12 } } }))
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     const dex = screen.getByRole('region', { name: '도감' })
-    expect(within(dex).getByText('2/169종')).toBeInTheDocument()
+    expect(within(dex).getByText('2/175종')).toBeInTheDocument()
     expect(within(dex).getByRole('tab', { name: /바닷가 마을/ })).toHaveTextContent('1/19')
     expect(within(dex).getByRole('tab', { name: /마을 강/ })).toHaveTextContent('1/12')
     expect(within(dex).getByText('멸치')).toBeInTheDocument()
@@ -1107,11 +1107,11 @@ describe('fishing Game', () => {
     await flush()
     expect(calls('hook')).toHaveLength(1)
   })
-  test('dex shows spawn conditions only for caught species, legend mark, and n/169', async () => {
+  test('dex shows spawn conditions only for caught species, legend mark, and n/175', async () => {
     await mount(makeView({ dex: { pufferfish: { count: 1, maxCm: 20 }, grouper: { count: 1, maxCm: 90 } }, legends: ['grouper'] }))
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     const dex = screen.getByRole('region', { name: '도감' })
-    expect(within(dex).getByText('2/169종')).toBeInTheDocument()
+    expect(within(dex).getByText('2/175종')).toBeInTheDocument()
     expect(within(dex).getByText('여름 · 맑음')).toBeInTheDocument()
     expect(within(dex).getByText('부두 · 겨울')).toBeInTheDocument()
     expect(within(dex).getByText('전설')).toBeInTheDocument()

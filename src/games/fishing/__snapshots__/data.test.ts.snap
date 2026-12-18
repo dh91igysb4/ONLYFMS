@@ -1768,13 +1768,10 @@ exports[`fishing data > 기존 56종 값은 그대로(앞 56종 순서·값), �
   },
   {
     "area": "island",
-    "basePrice": 980,
+    "basePrice": 1150,
     "behavior": "dart",
+    "boost": 2,
     "difficulty": 0.82,
-    "hours": [
-      6,
-      19,
-    ],
     "id": "mahi",
     "maxCm": 140,
     "minCm": 60,
@@ -1784,6 +1781,7 @@ exports[`fishing data > 기존 56종 값은 그대로(앞 56종 순서·값), �
     "spots": [
       "sea",
     ],
+    "weather": "sun",
   },
   {
     "area": "island",
@@ -1934,8 +1932,9 @@ exports[`fishing data > 기존 56종 값은 그대로(앞 56종 순서·값), �
   },
   {
     "area": "tideflat",
-    "basePrice": 1080,
+    "basePrice": 1150,
     "behavior": "floater",
+    "boost": 2,
     "difficulty": 0.8,
     "id": "river-puffer",
     "maxCm": 45,
@@ -2090,13 +2089,9 @@ exports[`fishing data > 기존 56종 값은 그대로(앞 56종 순서·값), �
   },
   {
     "area": "swamp",
-    "basePrice": 1300,
+    "basePrice": 1050,
     "behavior": "smooth",
     "difficulty": 0.82,
-    "hours": [
-      20,
-      5,
-    ],
     "id": "lamprey",
     "maxCm": 60,
     "minCm": 30,
@@ -2256,8 +2251,9 @@ exports[`fishing data > 기존 75종 값은 그대로(앞 75종 순서·값), �
   },
   {
     "area": "summit",
-    "basePrice": 1500,
+    "basePrice": 1800,
     "behavior": "dart",
+    "boost": 3,
     "difficulty": 0.88,
     "id": "taimen",
     "maxCm": 120,
@@ -2265,6 +2261,10 @@ exports[`fishing data > 기존 75종 값은 그대로(앞 75종 순서·값), �
     "minRod": 4,
     "name": "자치",
     "rarity": "rare",
+    "seasons": [
+      "spring",
+      "autumn",
+    ],
     "spots": [
       "ice",
     ],
@@ -2413,8 +2413,9 @@ exports[`fishing data > 기존 75종 값은 그대로(앞 75종 순서·값), �
   },
   {
     "area": "wreck",
-    "basePrice": 1400,
+    "basePrice": 1800,
     "behavior": "dart",
+    "boost": 3,
     "difficulty": 0.9,
     "id": "bluefin",
     "maxCm": 250,
@@ -2422,19 +2423,19 @@ exports[`fishing data > 기존 75종 값은 그대로(앞 75종 순서·값), �
     "minRod": 5,
     "name": "참다랑어",
     "rarity": "rare",
+    "seasons": [
+      "autumn",
+      "winter",
+    ],
     "spots": [
       "abyss",
     ],
   },
   {
     "area": "wreck",
-    "basePrice": 1500,
+    "basePrice": 1250,
     "behavior": "mixed",
     "difficulty": 0.92,
-    "hours": [
-      20,
-      5,
-    ],
     "id": "giant-squid",
     "maxCm": 600,
     "minCm": 200,
@@ -2934,8 +2935,9 @@ exports[`fishing data > 어종 확장(2026-11-25): 새 75종은 앞 94종 뒤에
   },
   {
     "area": "tideflat",
-    "basePrice": 1030,
+    "basePrice": 1300,
     "behavior": "sinker",
+    "boost": 3,
     "difficulty": 0.82,
     "id": "horseshoe-crab",
     "maxCm": 60,
@@ -2943,6 +2945,9 @@ exports[`fishing data > 어종 확장(2026-11-25): 새 75종은 앞 94종 뒤에
     "minRod": 2,
     "name": "투구게",
     "rarity": "rare",
+    "seasons": [
+      "autumn",
+    ],
   },
   {
     "area": "tideflat",
@@ -3198,8 +3203,9 @@ exports[`fishing data > 어종 확장(2026-11-25): 새 75종은 앞 94종 뒤에
   },
   {
     "area": "island",
-    "basePrice": 910,
+    "basePrice": 1400,
     "behavior": "smooth",
+    "boost": 3,
     "difficulty": 0.85,
     "id": "hammerhead",
     "maxCm": 300,
@@ -3207,6 +3213,9 @@ exports[`fishing data > 어종 확장(2026-11-25): 새 75종은 앞 94종 뒤에
     "minRod": 2,
     "name": "귀상어",
     "rarity": "rare",
+    "seasons": [
+      "summer",
+    ],
     "spots": [
       "sea",
     ],
@@ -3276,8 +3285,9 @@ exports[`fishing data > 어종 확장(2026-11-25): 새 75종은 앞 94종 뒤에
   },
   {
     "area": "swamp",
-    "basePrice": 1250,
+    "basePrice": 1450,
     "behavior": "smooth",
+    "boost": 3,
     "difficulty": 0.85,
     "id": "arapaima",
     "maxCm": 300,
@@ -3285,6 +3295,9 @@ exports[`fishing data > 어종 확장(2026-11-25): 새 75종은 앞 94종 뒤에
     "minRod": 3,
     "name": "피라루쿠",
     "rarity": "rare",
+    "seasons": [
+      "summer",
+    ],
   },
   {
     "area": "summit",
@@ -3409,7 +3422,8 @@ exports[`fishing data > 어종 확장(2026-11-25): 새 75종은 앞 94종 뒤에
   {
     "area": "summit",
     "basePrice": 1500,
-    "behavior": "smooth",
+    "behavior": "mixed",
+    "boost": 3,
     "difficulty": 0.85,
     "id": "arowana",
     "maxCm": 100,
@@ -3417,6 +3431,9 @@ exports[`fishing data > 어종 확장(2026-11-25): 새 75종은 앞 94종 뒤에
     "minRod": 3,
     "name": "아로와나",
     "rarity": "rare",
+    "seasons": [
+      "winter",
+    ],
     "spots": [
       "hotspring",
     ],
@@ -3483,8 +3500,9 @@ exports[`fishing data > 어종 확장(2026-11-25): 새 75종은 앞 94종 뒤에
   },
   {
     "area": "wreck",
-    "basePrice": 1350,
+    "basePrice": 1500,
     "behavior": "smooth",
+    "boost": 2,
     "difficulty": 0.88,
     "id": "sawshark",
     "maxCm": 150,
@@ -3495,6 +3513,7 @@ exports[`fishing data > 어종 확장(2026-11-25): 새 75종은 앞 94종 뒤에
     "spots": [
       "wreck",
     ],
+    "weather": "wet",
   },
   {
     "area": "wreck",
@@ -3569,6 +3588,98 @@ exports[`fishing data > 어종 확장(2026-11-25): 새 75종은 앞 94종 뒤에
     "rarity": "uncommon",
     "spots": [
       "abyss",
+    ],
+  },
+]
+`;
+
+exports[`fishing data > 제철 개편(v53): 늘 나오는 희귀 6종이 SPECIES 맨 뒤에, 조건 없이 그 자리에 1`] = `
+[
+  {
+    "area": "summit",
+    "basePrice": 900,
+    "behavior": "mixed",
+    "difficulty": 0.8,
+    "id": "discus",
+    "maxCm": 20,
+    "minCm": 12,
+    "minRod": 3,
+    "name": "디스커스",
+    "rarity": "rare",
+    "spots": [
+      "hotspring",
+    ],
+  },
+  {
+    "area": "summit",
+    "basePrice": 1000,
+    "behavior": "dart",
+    "difficulty": 0.82,
+    "id": "coho",
+    "maxCm": 70,
+    "minCm": 40,
+    "minRod": 3,
+    "name": "은연어",
+    "rarity": "rare",
+    "spots": [
+      "ice",
+    ],
+  },
+  {
+    "area": "swamp",
+    "basePrice": 1000,
+    "behavior": "smooth",
+    "difficulty": 0.8,
+    "id": "bowfin",
+    "maxCm": 90,
+    "minCm": 40,
+    "minRod": 3,
+    "name": "보우핀",
+    "rarity": "rare",
+    "spots": [
+      "marsh",
+    ],
+  },
+  {
+    "area": "tideflat",
+    "basePrice": 900,
+    "behavior": "sinker",
+    "difficulty": 0.8,
+    "id": "croaker",
+    "maxCm": 90,
+    "minCm": 50,
+    "minRod": 2,
+    "name": "민어",
+    "rarity": "rare",
+  },
+  {
+    "area": "island",
+    "basePrice": 850,
+    "behavior": "mixed",
+    "difficulty": 0.8,
+    "id": "sailfish",
+    "maxCm": 250,
+    "minCm": 120,
+    "minRod": 2,
+    "name": "돛새치",
+    "rarity": "rare",
+    "spots": [
+      "sea",
+    ],
+  },
+  {
+    "area": "wreck",
+    "basePrice": 1000,
+    "behavior": "sinker",
+    "difficulty": 0.84,
+    "id": "striped-flounder",
+    "maxCm": 60,
+    "minCm": 30,
+    "minRod": 5,
+    "name": "줄가자미",
+    "rarity": "rare",
+    "spots": [
+      "wreck",
     ],
   },
 ]

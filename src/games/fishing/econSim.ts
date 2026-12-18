@@ -6,7 +6,7 @@
 //
 // 가정은 지갑 설계 §4의 REF 계산과 같다.
 // - 조건 평균: 계절 4개 균등, 게임 시각 0~1439분 10분 간격 균등, 날씨는 계절별 비율(clock.ts WEATHER_SHARE, 무지개는 맑음에 넣어 센다).
-// - 추첨: rollCatch와 같은 규칙(등급 가중치, 후보 없는 등급은 pickPool, 등급 안 균등). 전설은 빼고 센다
+// - 추첨: rollCatch와 같은 규칙(등급 가중치, 후보 없는 등급은 pickPool, 등급 안은 boost 가중). 전설은 빼고 센다
 //   (세이브당 한 번뿐인 수입이라 시간당 수입에 넣지 않는다 — 다 사는 시간을 조금 길게 잡는 쪽).
 // - 크기: 던지기 힘 0.8(부두는 +PIER_POWER_BONUS) → p = u^(1.5 − min(1.25, 힘)), price() 그대로(cm 반올림 포함).
 //   성공한 물고기의 20%가 퍼펙트.
@@ -90,7 +90,9 @@ export function fishValue(
         for (const r of RARITIES) {
           const pool = pickPool(byRarity, r)
           if (pool.length === 0) continue
-          v += (weight(r) / total) * (pool.reduce((a, s) => a + expectedPrice(s, spot), 0) / pool.length)
+          // 등급 안은 boost 가중(rollCatch pickBoosted)
+          const bw = pool.reduce((a, s) => a + (s.boost ?? 1), 0)
+          v += (weight(r) / total) * (pool.reduce((a, s) => a + (s.boost ?? 1) * expectedPrice(s, spot), 0) / bw)
         }
         sum += w * v
         wsum += w

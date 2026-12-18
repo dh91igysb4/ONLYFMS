@@ -123,7 +123,7 @@ export function rollCatch(rng: () => number, c: CastCtx): Catch {
     for (const s of available) if (!s.legend && s.rarity !== 'legend' && s.rarity !== 'mythic') byRarity[s.rarity].push(s)
     const pool = pickPool(byRarity, rarity)
     if (pool.length === 0) throw new Error(`no species for ${c.area}/${c.spot} at rod ${c.rodTier}`)
-    species = pool[Math.floor(r2 * pool.length)]
+    species = pickBoosted(pool, r2)
   }
 
   const p = rng() ** (1.5 - Math.min(1.25, c.power + c.sizeBonus))
@@ -132,6 +132,18 @@ export function rollCatch(rng: () => number, c: CastCtx): Catch {
   const cloudy = c.cond.weather === 'cloudy' ? WEATHER_FX.cloudyBite : 1
   const biteDelayMs = Math.round((1500 + rng() * 4500) * rod.biteScale * (spinner ? TACKLE_FX.spinnerBite : 1) * (imugi ? BUFF_FX.imugiBite : 1) * cloudy)
   return { species: species.id, sizeCm, biteDelayMs }
+}
+
+/** 등급 안 추첨: 가중치 boost(없으면 1). 모두 1이면 pool[⌊r × 길이⌋]와 같다 */
+export function pickBoosted(pool: readonly Species[], r: number): Species {
+  const total = pool.reduce((a, s) => a + (s.boost ?? 1), 0)
+  let pick = r * total
+  for (const s of pool) {
+    const w = s.boost ?? 1
+    if (pick < w) return s
+    pick -= w
+  }
+  return pool[pool.length - 1]
 }
 
 /** 이 판의 전설·신화 후보 하나: 자격 있는 전설(힘·안 잡음), 없으면 자격 있는 신화(힘·안 잡음·needs 모두 잡음) */
@@ -1480,7 +1492,11 @@ export const logic: WorldLogic<State, Action, View> = {
   // 52: 날씨 개편 — 게임 하루마다 맑음·비였던 날씨가 실제 몇 분~수십 분 이어지는 9종(+무지개) 사슬(clock.ts weatherDay). 어종·과제의
   //     날씨 조건은 날씨 하나 또는 묶음(맑은 날·비·눈·궂은 날). 옛 '비' 조건은 비·눈, 좁은 시간대 전설 8종은 날씨 조건(무지개 청새치는 무지개, ×3).
   //     흐림은 입질 대기 ×0.9, 뇌우는 전설 ×1.5(WEATHER_FX). 세이브 형식 변화 없음(던질 때 저장한 옛 sun·rain 조건은 그대로 읽는다)
-  version: 52,
+  // 53: 제철 개편 — 고급 자리마다 제철 희귀를 계절·날씨로 묶고 나오는 동안 등급 안 가중치 boost(×2~4, pickBoosted).
+  //     아로와나 겨울(섞임 싸움), 자치 봄·가을, 피라루쿠 여름, 투구게 가을, 귀상어 여름, 참다랑어 가을·겨울, 톱상어 비·눈, 만새기 맑음,
+  //     황복 ×2, 칠성장어·대왕오징어는 밤 조건 뺌. 값도 함께 조정. 늘 나오는 희귀 6종(디스커스·은연어·보우핀·민어·돛새치·줄가자미) 추가.
+  //     세이브 형식 변화 없음
+  version: 53,
   wallet: true,
   init,
   migrate,

@@ -10,7 +10,7 @@ import { migrateStats, newStats } from './stats.ts'
 import { newDaily } from './daily.ts'
 import { DONE_ACHV, newAchv } from './achievements.ts'
 import { econInvest } from './invest.ts'
-import { challengeMatches, decayedSale, discardFee, kstDay, sellRatePct, soldToday, LAST_GOLD_IN_SAVE, logic, pickPool, price, progressChallenges, rollCatch, PREVIEW_AREAS_KEY, PREVIEW_ISLE_KEY, sellPrice, sizePercentile, teleporterOpen, type Action, type CastCtx, type Fish, type IsleState, type Pending, type State, type View } from './logic.ts'
+import { challengeMatches, decayedSale, pickBoosted, discardFee, kstDay, sellRatePct, soldToday, LAST_GOLD_IN_SAVE, logic, pickPool, price, progressChallenges, rollCatch, PREVIEW_AREAS_KEY, PREVIEW_ISLE_KEY, sellPrice, sizePercentile, teleporterOpen, type Action, type CastCtx, type Fish, type IsleState, type Pending, type State, type View } from './logic.ts'
 import { newEcon } from './research.ts'
 import { newGallery } from './gallery.ts'
 import { M1_FIXTURE, SPECIES_BEFORE_EXPANSION, TMP_DEEP, TMP_FLAT, TMP_MYTH, steadyChopLog, withSpeciesPrefix, withTempData } from './testFixtures.ts'
@@ -436,7 +436,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(52)
+    expect(logic.version).toBe(53)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -955,18 +955,18 @@ describe('fishing WorldLogic', () => {
     expect(m.pending).toBeNull()
   })
 
-  it("records: empty state -> 0, 0, '0/169'; after a catch biggest detail is the species name", () => {
+  it("records: empty state -> 0, 0, '0/175'; after a catch biggest detail is the species name", () => {
     expect(logic.records(logic.init())).toEqual([
       { key: 'total_earned', value: 0 },
       { key: 'biggest', value: 0 },
-      { key: 'dex', value: 0, detail: '0/169' },
+      { key: 'dex', value: 0, detail: '0/175' },
       { key: 'challenges', value: 0, detail: '0/10' },
     ])
     const s = fresh({ totalEarned: 70, dex: { anchovy: { count: 1, maxCm: 12 }, grouper: { count: 1, maxCm: 100 } } })
     expect(logic.records(s).filter((r) => r.key !== 'achv')).toEqual([
       { key: 'total_earned', value: 70 },
       { key: 'biggest', value: 100, detail: '다금바리' },
-      { key: 'dex', value: 2, detail: '2/169' },
+      { key: 'dex', value: 2, detail: '2/175' },
       { key: 'challenges', value: 0, detail: '0/10' },
     ])
   })
@@ -1897,8 +1897,8 @@ describe('산정 호수·난파선 (logic.version 13)', () => {
     expect(b.state.buffs).toEqual(['imugi-scale', 'dragon-breath', 'dragon-pearl'])
     expect(b.state.legends).toContain('dragon-king')
   })
-  it('records: dex n/169', () => {
-    expect(logic.records(logic.init()).find((r) => r.key === 'dex')).toEqual({ key: 'dex', value: 0, detail: '0/169' })
+  it('records: dex n/175', () => {
+    expect(logic.records(logic.init()).find((r) => r.key === 'dex')).toEqual({ key: 'dex', value: 0, detail: '0/175' })
   })
   it('migrate v12 세이브(갯벌·늪지·이무기) → 그대로; v13 세이브(산정·난파선·새 신화·버프 셋) → 그대로, version 13', () => {
     const v12 = {
@@ -2295,7 +2295,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(52)
+    expect(logic.version).toBe(53)
   })
 })
 
@@ -2884,7 +2884,7 @@ describe('광산 철광석 1개 (v38)', () => {
   it('v37 세이브는 그대로 옮겨진다', () => {
     const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
     expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
-    expect(logic.version).toBe(52)
+    expect(logic.version).toBe(53)
   })
 })
 
@@ -2892,7 +2892,7 @@ describe('판매 감쇠 첫 구간 200마리 (v43)', () => {
   it('v42 세이브는 그대로 옮겨진다(세이브 형식 변화 없음)', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 42)).toEqual(raw)
-    expect(logic.version).toBe(52)
+    expect(logic.version).toBe(53)
   })
 })
 
@@ -2900,7 +2900,7 @@ describe('마을 금고 후원 (v39)', () => {
   it('v38 세이브는 그대로 옮겨진다', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 38)).toEqual(raw)
-    expect(logic.version).toBe(52)
+    expect(logic.version).toBe(53)
   })
 })
 
@@ -3130,5 +3130,45 @@ describe('날씨 개편 (v52)', () => {
     const now = T0 + 7 * 60_000
     const r = ok(play(fresh(), { type: 'cast', area: 'pier', power: 0.5 }, ctx(now)))
     expect(r.state.pending?.cond.weather).toBe(conditionsAt(now).weather)
+  })
+})
+
+describe('제철 개편 (v53)', () => {
+  const sp = (id: string, boost?: number): Species => ({ ...SPECIES[0], id, boost })
+  it('boost가 모두 1이면 pickBoosted는 옛 pool[floor(r × 길이)]와 같다', () => {
+    const pool = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => sp(id))
+    for (let i = 0; i < 1000; i++) {
+      const r = i / 1000
+      expect(pickBoosted(pool, r).id).toBe(pool[Math.floor(r * pool.length)].id)
+    }
+  })
+  it('boost만큼 몫이 커진다: [×3, 1, 1]이면 r < 0.6이 첫 어종', () => {
+    const pool = [sp('a', 3), sp('b'), sp('c')]
+    expect(pickBoosted(pool, 0).id).toBe('a')
+    expect(pickBoosted(pool, 0.599).id).toBe('a')
+    expect(pickBoosted(pool, 0.6).id).toBe('b')
+    expect(pickBoosted(pool, 0.8).id).toBe('c')
+    expect(pickBoosted(pool, 0.99999).id).toBe('c')
+  })
+  it('겨울 온천의 희귀는 아로와나(×3)가 가장 자주, 다른 계절에는 아로와나가 없다', () => {
+    const rare = (season: Season) => SPECIES.filter((s) => s.rarity === 'rare' && speciesAvailable(s, 'summit', 'hotspring', cond(season, 12), 4))
+    const winter = rare('winter')
+    expect(winter.map((s) => s.id)).toContain('arowana')
+    const total = winter.reduce((a, s) => a + (s.boost ?? 1), 0)
+    let lo = 0
+    for (const s of winter) {
+      if (s.id === 'arowana') expect(pickBoosted(winter, (lo + 0.5) / total).id).toBe('arowana')
+      lo += s.boost ?? 1
+    }
+    for (const season of ['spring', 'summer', 'autumn'] as const) expect(rare(season).map((s) => s.id)).not.toContain('arowana')
+  })
+  it('v52 세이브(제철이 지난 어종을 걸어 둔 낚시 포함)는 그대로 옮겨지고 그대로 끝난다', () => {
+    const pending = { species: 'arowana', sizeCm: 80, biteDelayMs: 3000, startedAt: T0, hookedAt: BITE, area: 'summit' as const, spot: 'hotspring', cond: cond('summer', 12), power: 0.5 }
+    const raw = { ...logic.init(), areas: [...DEFAULT_AREAS, 'summit' as const], rodTier: 4 as const, pending }
+    const m = logic.migrate(structuredClone(raw), 52) as State
+    expect(m).toEqual(raw)
+    const r = ok(play(m, { type: 'resolve', success: true, perfect: false }, ctx(BITE + MIN_FIGHT_MS)))
+    expect(r.state.pending).toBeNull()
+    expect(r.state.bag.some((f) => f.species === 'arowana')).toBe(true)
   })
 })

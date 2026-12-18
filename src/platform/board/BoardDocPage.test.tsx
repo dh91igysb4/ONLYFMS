@@ -47,11 +47,11 @@ test('가이드북 문서 안 링크([[#제목]])는 모두 있는 문단을 가
   for (const t of targets) expect(titles).toContain(t)
 })
 
-test('가이드북 부록은 어종 169종이고 화폐는 JWD로 적는다', () => {
+test('가이드북 부록은 어종 175종이고 화폐는 JWD로 적는다', () => {
   const body = getBoardDoc('fishing-guide')!.body
   const appendix = body.slice(body.indexOf('== 전체 어종 =='))
   const fish = appendix.split('\n').filter((l) => /^\|\| .+ \|\| (흔함|드묾|희귀|전설|신화) \|\|/.test(l))
-  expect(fish).toHaveLength(169)
+  expect(fish).toHaveLength(175)
   expect(body).not.toMatch(/\d G\b/)
 })
 
