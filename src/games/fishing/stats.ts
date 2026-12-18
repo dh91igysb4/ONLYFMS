@@ -1,6 +1,6 @@
 // 낚시 통계(데일리 과제·업적 설계 2026-11-28 §3). 순수 모듈.
 // 사건(goalEvents.ts)으로만 갱신한다. 업적 진행값과 숨은 업적 판정의 원본이다.
-import { isNight, isWet, type Conditions, type Season } from './clock.ts'
+import { isNight, isWet, WEATHERS, type Conditions, type Season, type Weather } from './clock.ts'
 import { SPECIES, type AreaId } from './data.ts'
 
 const SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter']
@@ -56,6 +56,8 @@ export type Stats = {
   /** 하위 1%(≤ 0.01) */
   tiny: string[]
   seasons: Season[]
+  /** 낚아 본 날씨(v54, WEATHERS 순서) */
+  weathers: Weather[]
   day: StatsDay
   /** 하루 포획 최고 */
   dayBest: number
@@ -80,7 +82,7 @@ export const CLEAN_SELL = 150
 
 export const newDay = (day = ''): StatsDay => ({ day, catches: 0, income: 0, sold: 0, mythics: 0 })
 export const newStats = (): Stats => ({
-  catches: 0, perfects: 0, perfectRun: 0, perfectBest: 0, bySpot: {}, big: [], max: [], tiny: [], seasons: [],
+  catches: 0, perfects: 0, perfectRun: 0, perfectBest: 0, bySpot: {}, big: [], max: [], tiny: [], seasons: [], weathers: [],
   day: newDay(), dayBest: 0, cleanDays: 0, teleports: 0, trash: 0, gathers: 0, potions: 0, researchCatches: 0,
   legendPerfect: [], dailyDays: 0, weeklies: 0, hidden: [],
 })
@@ -102,6 +104,7 @@ function hiddenMet(e: GoalEvent, s: Stats): string[] {
   if (rarityOf(e.species) === 'legend' && h < 1) out.push('h-midnight')
   if (e.bagFull && e.bagCap >= 60) out.push('h-full-bag')
   if (e.spot === 'ice' && e.perfect && e.cond.season === 'winter' && rain && isNight(e.cond.gameMinute)) out.push('h-snow-night')
+  if (rarityOf(e.species) === 'legend' && e.cond.weather === 'thunder') out.push('h-thunder-legend')
   return out
 }
 
@@ -128,6 +131,7 @@ export function applyStats(s0: Stats, events: readonly GoalEvent[], now: number)
           max: p >= 0.99 ? add(s.max, e.species) : s.max,
           tiny: p <= 0.01 ? add(s.tiny, e.species) : s.tiny,
           seasons: s.seasons.includes(e.cond.season) ? s.seasons : SEASONS.filter((x) => x === e.cond.season || s.seasons.includes(x)),
+          weathers: s.weathers.includes(e.cond.weather) || !WEATHERS.includes(e.cond.weather) ? s.weathers : WEATHERS.filter((x) => x === e.cond.weather || s.weathers.includes(x)),
           day,
           dayBest: Math.max(s.dayBest, day.catches),
           researchCatches: s.researchCatches + (e.research ? 1 : 0),
@@ -193,11 +197,12 @@ export function migrateStats(raw: unknown, dex: Record<string, { count: number; 
   const d = isObj(raw.day) ? raw.day : {}
   const bySpot: Record<string, number> = {}
   if (isObj(raw.bySpot)) for (const [k, v] of Object.entries(raw.bySpot)) if (/^[a-z0-9]+:[a-z0-9]+$/.test(k) && int(v) > 0) bySpot[k] = int(v)
-  const hiddenIds = ['h-dawn-turtle', 'h-dragon-perfect', 'h-two-mythic', 'h-tiny', 'h-midnight', 'h-full-bag', 'h-trash', 'h-snow-night']
+  const hiddenIds = ['h-dawn-turtle', 'h-dragon-perfect', 'h-two-mythic', 'h-tiny', 'h-midnight', 'h-full-bag', 'h-trash', 'h-snow-night', 'h-thunder-legend']
   return {
     catches: int(raw.catches), perfects: int(raw.perfects), perfectRun: int(raw.perfectRun), perfectBest: int(raw.perfectBest),
     bySpot, big: known(raw.big), max: known(raw.max), tiny: known(raw.tiny),
     seasons: Array.isArray(raw.seasons) ? SEASONS.filter((x) => (raw.seasons as unknown[]).includes(x)) : [],
+    weathers: Array.isArray(raw.weathers) ? WEATHERS.filter((x) => (raw.weathers as unknown[]).includes(x)) : [],
     day: { day: typeof d.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.day) ? d.day : '', catches: int(d.catches), income: int(d.income), sold: int(d.sold), mythics: int(d.mythics) },
     dayBest: int(raw.dayBest), cleanDays: int(raw.cleanDays), teleports: int(raw.teleports), trash: int(raw.trash),
     gathers: int(raw.gathers), potions: int(raw.potions), researchCatches: int(raw.researchCatches),

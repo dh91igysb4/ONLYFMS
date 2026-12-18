@@ -2,6 +2,7 @@
 // 한국 시간 하루 첫 행동 때 그 사람이 할 수 있는 과제만 쉬움·보통·어려움 하나씩 뽑아 세이브에 둔다. 보상은 골드 없이 어분·미끼·재료.
 import { conditionsAt, isWet, weatherDay, type Season } from './clock.ts'
 import { AREAS, SPECIES, type AreaId } from './data.ts'
+import { SEASON_DEX } from './seasonDex.ts'
 import { MAT_MAX, stageB, type MatArea } from './gallery.ts'
 import { MAT_CAP, MAT_LABEL, type Mats } from './isleEcon.ts'
 import { featureOn, type BaitKind } from './research.ts'
@@ -68,6 +69,13 @@ const always = () => true
 function spotSpecies(area: AreaId, spot: string, c: Ctx): string[] {
   return SPECIES.filter((s) => s.area === area && !s.legend && s.minRod <= c.rod && (!s.spots || s.spots.includes(spot)) && (!s.seasons || s.seasons.includes(c.season))).map((s) => s.id)
 }
+/** 그 사람이 오늘 계절에 낚을 수 있는(지역이 열렸고 낚싯대가 되는) 제철 어종 */
+function seasonCatchable(c: Ctx): string[] {
+  return SEASON_DEX[c.season].filter((id) => {
+    const sp = SPECIES.find((x) => x.id === id)
+    return !!sp && c.areas.includes(sp.area) && sp.minRod <= c.rod
+  })
+}
 const spotsOf = (area: AreaId) => AREAS.find((a) => a.id === area)?.spots ?? []
 const lowestIsle = (s: State): keyof Mats => (s.isle && s.isle.mats.stone < s.isle.mats.wood ? 'stone' : 'wood')
 
@@ -99,6 +107,8 @@ export const CANDIDATES: readonly Cand[] = [
     },
   },
   { id: 'd-night', tier: 'normal', n: [5, 10], ok: always },
+  // 제철 낚기(v54): 오늘 계절의 계절 도감 어종(seasonDex.ts SEASON_DEX). 그 사람이 낚을 수 있는 제철 어종이 3종 이상일 때만
+  { id: 'd-season', tier: 'normal', n: [3, 6], ok: (_s, c) => seasonCatchable(c).length >= 3 },
   { id: 'd-rain', tier: 'normal', n: [5, 8], ok: (_s, c) => c.rainToday },
   { id: 'd-pier', tier: 'normal', n: [5, 5], ok: always },
   { id: 'd-grind', tier: 'normal', n: [5, 15], ok: () => featureOn('bait'), extra: () => ({ baits: { attractor: 2 } }) },
@@ -275,6 +285,8 @@ function step(t: DailyTask, e: GoalEvent): DailyTask {
       return e.k === 'catch' && night ? inc(1) : t
     case 'd-rain':
       return e.k === 'catch' && isWet(e.cond.weather) ? inc(1) : t
+    case 'd-season':
+      return e.k === 'catch' && SEASON_DEX[e.cond.season].includes(e.species) ? inc(1) : t
     case 'd-two-areas': {
       if (e.k !== 'catch') return t
       const perArea = { ...(t.perArea ?? {}), [e.area]: ((t.perArea ?? {})[e.area] ?? 0) + 1 }
@@ -402,6 +414,7 @@ export function taskText(t: Pick<DailyTask, 'id' | 'target' | 'area' | 'spot' | 
     case 'd-variety': return `${area} 한 자리에서 서로 다른 ${t.target}종`
     case 'd-night': return `밤(20~5시)에 ${t.target}마리`
     case 'd-rain': return `비·눈 올 때 ${t.target}마리`
+    case 'd-season': return `제철 어종 ${t.target}마리(계절 도감 어종)`
     case 'd-pier': return `부두에서 크기 상위 50% ${t.target}마리`
     case 'd-grind': return `어분 ${t.target}개 만들기`
     case 'd-tide': return `갯골에서 ${t.target}마리`

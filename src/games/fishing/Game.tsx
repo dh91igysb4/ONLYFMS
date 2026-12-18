@@ -20,7 +20,8 @@ import { BoatPanel, IsleChoosePanel, WorkbenchPanel } from './IslePanels.tsx'
 import { EditBar, type EditUi } from './EditBar.tsx'
 import { ROT_KEYS, ROT_MAPS, project, rotProj, rotateInput, viewOf } from './rotView.ts'
 import { brushList, buildGhost, moveGhost, moveTo, nudge, select, targetAt, targetSpan, turn, type Brush, type EditPlace, type Ghost } from './placing.ts'
-import type { DecoPlaced } from './deco.ts'
+import { DECOS, type DecoPlaced } from './deco.ts'
+import { SEASON_DECOS, SEASON_TITLES } from './seasonDex.ts'
 import { ISLE_ZONES, MAT_CAP, type ToolId } from './isleEcon.ts'
 import { BAIT_RECIPES, LICENSE_PRICE, farmOn, featureOn, mineOn, type BaitKind } from './research.ts'
 import { EnergyBar, MineFloorPanel, MineRepairPanel } from './MinePanels.tsx'
@@ -50,7 +51,7 @@ import { facilityScene } from './facility.ts'
 import { HALL_ELEVATOR_ENTRY } from './maps/hall.ts'
 import { PREVIEW_ISLE_KEY, fishSellPrice, teleporterOpen, type Action, type DiscardAt, type Fish, type PendingView, type View } from './logic.ts'
 import { barParams, barResult, gaugeAt, initBar, stepBar, type Bar, type BarParams } from './minigame.ts'
-import { conditionsAt, nextTideChange, tideAt, type Conditions } from './clock.ts'
+import { SEASON_NAMES, conditionsAt, nextTideChange, tideAt, type Conditions, type Season } from './clock.ts'
 import { drawWorld, lastClockBox, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type SceneGhost, type ScenePeer } from './scene.ts'
 import { spriteDataUrl } from './sprites.ts'
 import {
@@ -223,7 +224,7 @@ type Outcome =
   | { kind: 'caught'; fish: Fish; isNew: boolean; buff?: BuffId; meal?: boolean }
   | { kind: 'lost'; early: boolean }
 /** 행동 응답 result.goals(logic GoalsResult) */
-type GoalsNote = { daily?: string[]; rewards?: Reward[]; allDone?: true; weekly?: true; achv?: { id: string; tier: number; gold: number }[] }
+type GoalsNote = { daily?: string[]; rewards?: Reward[]; allDone?: true; weekly?: true; achv?: { id: string; tier: number; gold: number }[]; season?: { added: number; n: number; of: number; cleared?: Season } }
 const GOAL_NOTE_MS = 5000
 const MEDALS = ['동', '은', '금']
 /** 과제 완료·업적 알림 문구. 없으면 null */
@@ -232,6 +233,14 @@ export function goalsText(g: GoalsNote | undefined): string | null {
   const parts: string[] = []
   const got = (g.rewards ?? []).map(rewardText).filter(Boolean).join(', ')
   if (g.daily?.length) parts.push(`오늘의 과제 완료${g.allDone ? '(셋 다!)' : ''}${g.weekly ? ' · 주간 보너스' : ''}${got ? `: ${got}` : ''}`)
+  if (g.season) {
+    const s = g.season
+    if (s.cleared) {
+      const t = SEASON_TITLES.find((x) => x.season === s.cleared)
+      const deco = DECOS.find((x) => x.id === SEASON_DECOS[s.cleared!])
+      parts.push(`${SEASON_NAMES[s.cleared]} 도감 완성! 이제 칭호 "${t?.title ?? ''}"·꾸미기 「${deco?.name ?? ''}」(작업대)를 쓸 수 있습니다`)
+    } else parts.push(`계절 도감 ${s.n}/${s.of}종`)
+  }
   for (const a of g.achv ?? []) {
     const d = ACHIEVEMENTS.find((x) => x.id === a.id)
     if (!d) continue
@@ -453,6 +462,7 @@ const FISHING_MESSAGES: Record<string, string> = {
   no_exit: '아직 내려갈 길이 없습니다',
   need_cave: '동굴을 먼저 열어야 합니다',
   need_vault_gift: '마을 금고에 더 기부해야 합니다',
+  need_season_dex: '그 계절 도감을 완성해야 합니다',
   not_enough_wood: '나무가 모자랍니다',
   need_pick: '곡괭이 단계가 모자랍니다',
   not_enough_gems: '보석이 모자랍니다',
@@ -3457,6 +3467,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   onMake={(id, price) => void ownAct({ type: 'makeFurn', id, price })}
                   onMakeDeco={(id, price) => void ownAct({ type: 'makeDeco', id, price })}
                   {...(vault ? { donated: vault.me.gift } : {})}
+                  {...(view.seasonDex ? { seasonDex: view.seasonDex } : {})}
                   {...(view.mine ? { bombs: view.mine.bombs, onBomb: (n: number) => void craftBombs(n) } : {})}
                 />
               )}

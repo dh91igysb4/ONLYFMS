@@ -61,6 +61,24 @@ describe('WorkbenchPanel 기념 등불', () => {
   })
 })
 
+describe('WorkbenchPanel 계절 꾸미기(v54)', () => {
+  const isle = { ...newIsle('twin'), mats: { wood: 99, stone: 99, iron: 99, crystal: 99, goldOre: 99 } }
+  const row = (name: string) => screen.getByText(new RegExp(`^${name} ·`)).closest('li') as HTMLElement
+  test('그 계절 도감을 완성하지 않았으면 꺼지고 조건을, 완성했으면 켠다', () => {
+    render(<WorkbenchPanel isle={isle} gold={99_999} busy={false} onCraft={noop} onClear={noop} onBuild={noop} onMake={noop} onMakeDeco={noop} seasonDex={{ week: 0, caught: [], clears: { summer: 1 } }} />)
+    fireEvent.click(screen.getByRole('tab', { name: '꾸미기' }))
+    expect(row('벚나무')).toHaveTextContent('봄 도감을 한 번 완성하면 만들 수 있습니다(칭호 "봄의 낚시꾼"도 함께 받습니다)')
+    for (const name of ['벚나무', '단풍나무', '눈사람']) expect(row(name).querySelector('button'), name).toBeDisabled()
+    expect(row('파라솔').querySelector('button')).toBeEnabled()
+    expect(row('가로등').querySelector('button')).toBeEnabled()
+  })
+  test('계절 도감 값을 모르면(옛 서버) 계절 꾸미기는 막는다', () => {
+    render(<WorkbenchPanel isle={isle} gold={99_999} busy={false} onCraft={noop} onClear={noop} onBuild={noop} onMake={noop} onMakeDeco={noop} />)
+    fireEvent.click(screen.getByRole('tab', { name: '꾸미기' }))
+    expect(row('파라솔').querySelector('button')).toBeDisabled()
+  })
+})
+
 describe('WorkbenchPanel 폭탄 줄', () => {
   const mats = (stone: number, iron: number) => ({ wood: 0, stone, iron, crystal: 0, goldOre: 0 })
   const open = (stone: number, iron: number, bombs: number | undefined, onBomb = vi.fn()) => {

@@ -4,6 +4,7 @@ import { AREAS, BAGS, RODS, SHOES, SPECIES, TACKLES } from './data.ts'
 import { THEMES, THEME_PARTS } from './gallery.ts'
 import { ownedFacilities } from './facility.ts'
 import { isPatronTitle, patronTitleText } from './patron.ts'
+import { isSeasonTitle, seasonTitleText } from './seasonDex.ts'
 import type { State } from './logic.ts'
 
 export type AchvCat = 'collect' | 'skill' | 'record' | 'explore' | 'economy' | 'isle' | 'gallery' | 'daily' | 'hidden'
@@ -50,6 +51,8 @@ export const ACHIEVEMENTS: readonly AchvDef[] = [
   def('a-day', 'record', '하루 포획', [100, 200, 300], [2000, 6000, 15000], '새벽부터 밤까지', '마리'),
   def('a-areas', 'explore', '지역 열기', [5, 8, 10], [3000, 10000, 30000], '개척자', '곳'),
   def('a-seasons', 'explore', '네 계절 모두 낚기', [4], [10000], '사계절 낚시꾼', '계절'),
+  // 날씨 업적(v54): 낚아 본 날씨 가짓수(맑음·무지개·흐림·안개·가랑비·비·폭우·뇌우·눈·눈보라)
+  def('a-weathers', 'explore', '여러 날씨에서 낚기', [4, 7, 10], [2000, 6000, 20000], '일기예보관', '가지'),
   def('a-tide', 'explore', '갯골 낚시', [10, 50, 200], [2000, 6000, 20000], '물때를 읽는 자', '마리'),
   def('a-ice', 'explore', '얼음 구멍', [50, 200, 500], [3000, 10000, 25000], '얼음 위의 장인', '마리'),
   def('a-abyss', 'explore', '심해', [50, 200, 500], [5000, 15000, 40000], '심연을 본 자', '마리'),
@@ -78,6 +81,7 @@ export const ACHIEVEMENTS: readonly AchvDef[] = [
   hidden('h-full-bag', '가방 60칸 가득 채우기', '짐꾼'),
   hidden('h-trash', '쓰레기통에 100마리 버리기', '환경 지킴이'),
   hidden('h-snow-night', '겨울 눈 오는 밤 얼음 구멍에서 퍼펙트', '설야의 낚시꾼'),
+  hidden('h-thunder-legend', '뇌우 속에서 전설 낚기', '번개를 낚은 자'),
 ]
 
 const FISHING = AREAS.filter((a) => a.spots.length > 0).map((a) => a.id)
@@ -102,6 +106,7 @@ export function achvValue(s: State, id: string): number {
     case 'a-day': return st.dayBest
     case 'a-areas': return FISHING.filter((a) => s.areas.includes(a)).length
     case 'a-seasons': return st.seasons.length
+    case 'a-weathers': return st.weathers.length
     case 'a-tide': return st.bySpot['tideflat:creek'] ?? 0
     case 'a-ice': return st.bySpot['summit:ice'] ?? 0
     case 'a-abyss': return st.bySpot['wreck:abyss'] ?? 0
@@ -168,11 +173,11 @@ export function achvScore(a: Achv): { score: number; count: number } {
 
 /** 칭호를 가졌는가(그 업적 마지막 단계) */
 export const hasTitle = (a: Achv, id: string): boolean => {
-  if (isPatronTitle(id)) return false // 후원 칭호는 업적이 아니라 기부 누계가 정한다(setTitle이 ctx.donated로 검사)
+  if (isPatronTitle(id) || isSeasonTitle(id)) return false // 후원·계절 칭호는 업적이 아니라 기부 누계·계절 도감이 정한다(setTitle이 검사)
   const d = ACHIEVEMENTS.find((x) => x.id === id)
   return !!d && (a.tiers[id] ?? 0) >= d.tiers.length
 }
-export const titleText = (id: string | null): string | null => (id ? ACHIEVEMENTS.find((x) => x.id === id)?.title ?? patronTitleText(id) : null)
+export const titleText = (id: string | null): string | null => (id ? ACHIEVEMENTS.find((x) => x.id === id)?.title ?? patronTitleText(id) ?? seasonTitleText(id) : null)
 
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
 /** 세이브에서 읽기: 알려진 업적 id·단계 범위만, 칭호는 가진 것만 */
@@ -184,8 +189,8 @@ export function migrateAchv(raw: unknown): Achv {
     if (typeof v === 'number' && Number.isInteger(v) && v > 0) tiers[d.id] = Math.min(v, d.tiers.length)
   }
   const a: Achv = { tiers, title: null }
-  // 후원 칭호는 기부가 줄지 않으므로 저장된 값을 그대로 둔다
-  return typeof raw.title === 'string' && (hasTitle(a, raw.title) || isPatronTitle(raw.title)) ? { ...a, title: raw.title } : a
+  // 후원·계절 칭호는 기부 누계·계절 도감 완성 횟수가 줄지 않으므로 저장된 값을 그대로 둔다
+  return typeof raw.title === 'string' && (hasTitle(a, raw.title) || isPatronTitle(raw.title) || isSeasonTitle(raw.title)) ? { ...a, title: raw.title } : a
 }
 
 /** 모든 단계를 받은 업적 상태(시험에서 업적 골드를 빼고 보고 싶을 때) */

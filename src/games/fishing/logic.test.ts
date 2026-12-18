@@ -419,7 +419,7 @@ function asOldFish(raw: unknown, m: State): State {
 // + v20 신발(옛 세이브는 기본 장화)
 /** v31 통계·데일리·업적을 뺀 모양(옛 migrate 시험이 v30 모양으로 비교할 때) */
 const noGoals = (x: object) => { const { stats: _s, daily: _d, achv: _a, ...rest } = x as Record<string, unknown>; return rest }
-const W0 = { wardrobe: [] as string[], outfit: { ...DEFAULT_OUTFIT }, sold: { day: '', n: 0 }, fridge: [] as Fish[], shoesTier: 1, isle: null, farm: null, mine: null }
+const W0 = { wardrobe: [] as string[], outfit: { ...DEFAULT_OUTFIT }, sold: { day: '', n: 0 }, fridge: [] as Fish[], shoesTier: 1, isle: null, farm: null, mine: null, seasonDex: { week: -1, caught: [] as string[], clears: {} } }
 const ok = (r: Played) => {
   if ('error' in r) throw new Error(`unexpected error ${r.error}`)
   return r
@@ -436,7 +436,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(53)
+    expect(logic.version).toBe(54)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -1710,7 +1710,7 @@ describe('migrate 버프 (v11)', () => {
   })
   it('v10(옷장) 세이브: 산 옷·업적 옷·입은 옷이 그대로 남고 buffs []', () => {
     const v10 = { ...v9, wardrobe: ['hat:straw', 'top:marine', 'hat:crown'], outfit: { ...DEFAULT_OUTFIT, hat: 'straw', top: 'marine' } }
-    expect(migrateW(v10, 10)).toEqual({ ...v10, buffs: [], sold: { day: '', n: 0 }, fridge: [], shoesTier: 1, isle: null, farm: null, mine: null })
+    expect(migrateW(v10, 10)).toEqual({ ...v10, buffs: [], sold: { day: '', n: 0 }, fridge: [], shoesTier: 1, isle: null, farm: null, mine: null, seasonDex: { week: -1, caught: [], clears: {} } })
     // 옷장 행동은 v11에서도 그대로
     const s = migrateW(v10, 10)
     const r = play(s, { type: 'wear', slot: 'hat', id: 'crown' }, { now: T0, rng: fixedRng })
@@ -2103,7 +2103,7 @@ describe('v14 지갑 계약', () => {
     const { gold: _g, ...rest } = v13
     expect(m).not.toHaveProperty('gold')
     const legacyBag = rest.bag.map((f, i) => ({ ...f, id: i + 1, origin: 'legacy' }))
-    expect(m).toEqual({ ...rest, bag: legacyBag, nextFishId: 3, sold: { day: '', n: 0 }, fridge: [], shoesTier: 1, isle: null, econ: newEcon(), gallery: newGallery(), stats: migrateStats(undefined, rest.dex, newGallery()), daily: newDaily(), achv: newAchv(), farm: null, mine: null })
+    expect(m).toEqual({ ...rest, bag: legacyBag, nextFishId: 3, sold: { day: '', n: 0 }, fridge: [], shoesTier: 1, isle: null, econ: newEcon(), gallery: newGallery(), stats: migrateStats(undefined, rest.dex, newGallery()), daily: newDaily(), achv: newAchv(), farm: null, mine: null, seasonDex: { week: -1, caught: [], clears: {} } })
     expect(logic.legacyGold!(v13, 13)).toBe(123_456)
     // 이전 뒤(v14) 세이브를 다시 읽어도 같고, 골드는 다시 나오지 않는다
     expect(logic.migrate(JSON.parse(JSON.stringify(m)), 14)).toEqual(m)
@@ -2295,7 +2295,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(53)
+    expect(logic.version).toBe(54)
   })
 })
 
@@ -2690,6 +2690,18 @@ describe('내 섬 D단계 바깥 꾸미기 (v25, 설계 2026-11-26-my-isle-d §4
     expect(r.state.isle!.mats).toMatchObject({ wood: 0, stone: 0, iron: 0 })
     expect(r.state.gold).toBe(0)
   })
+  it('계절 꾸미기는 그 계절 도감을 한 번 완성해야 만든다(v54)', () => {
+    const mats = { wood: 4, stone: 1, iron: 1, crystal: 0, goldOre: 0 }
+    const s = fresh({ gold: 3000, isle: isle({ mats }) })
+    for (const [id, season] of [['cherryTree', 'spring'], ['parasol', 'summer'], ['mapleTree', 'autumn'], ['snowman', 'winter']] as const) {
+      const a = { type: 'makeDeco', id, price: 3000 } as const
+      expect(err(play(s, a, ctx())), id).toBe('need_season_dex')
+      expect(err(play({ ...s, seasonDex: { week: 0, caught: [], clears: { [season === 'spring' ? 'winter' : 'spring']: 3 } } }, a, ctx())), id).toBe('need_season_dex')
+      const r = ok(play({ ...s, seasonDex: { week: 0, caught: [], clears: { [season]: 1 } } }, a, ctx()))
+      expect(r.state.isle!.decoBox, id).toEqual({ [id]: 1 })
+      expect(r.state.gold).toBe(0)
+    }
+  })
   it('후원자 조끼는 기부 50만을 넘기는 행동에서 옷장에 들어오고 migrate 뒤에도 남는다', () => {
     const s = fresh({})
     const a = { type: 'setTitle', id: null } as const
@@ -2884,7 +2896,7 @@ describe('광산 철광석 1개 (v38)', () => {
   it('v37 세이브는 그대로 옮겨진다', () => {
     const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
     expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
-    expect(logic.version).toBe(53)
+    expect(logic.version).toBe(54)
   })
 })
 
@@ -2892,7 +2904,7 @@ describe('판매 감쇠 첫 구간 200마리 (v43)', () => {
   it('v42 세이브는 그대로 옮겨진다(세이브 형식 변화 없음)', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 42)).toEqual(raw)
-    expect(logic.version).toBe(53)
+    expect(logic.version).toBe(54)
   })
 })
 
@@ -2900,7 +2912,7 @@ describe('마을 금고 후원 (v39)', () => {
   it('v38 세이브는 그대로 옮겨진다', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 38)).toEqual(raw)
-    expect(logic.version).toBe(53)
+    expect(logic.version).toBe(54)
   })
 })
 
@@ -3172,3 +3184,22 @@ describe('제철 개편 (v53)', () => {
     expect(r.state.bag.some((f) => f.species === 'arowana')).toBe(true)
   })
 })
+
+describe('계절 도감 (v54)', () => {
+  it('v53 세이브에는 계절 도감이 없다 → 빈 도감, 나머지는 그대로', () => {
+    const { seasonDex: _sd, ...v53 } = logic.init()
+    const m = logic.migrate(structuredClone({ ...v53, rodTier: 3 }), 53)
+    expect(m).toEqual({ ...logic.init(), rodTier: 3 })
+    expect(m.seasonDex).toEqual({ week: -1, caught: [], clears: {} })
+  })
+  it('v54 세이브는 계절 도감을 읽어 둔다(모르는 어종·이상한 횟수는 버린다)', () => {
+    const raw = { ...logic.init(), seasonDex: { week: 0, caught: ['anchovy', 'nope'], clears: { winter: 2, summer: -1 } } }
+    expect(logic.migrate(structuredClone(raw), 54).seasonDex).toEqual({ week: 0, caught: ['anchovy'], clears: { winter: 2 } })
+    expect(logic.migrate(structuredClone({ ...raw, seasonDex: 'x' }), 54).seasonDex).toEqual({ week: -1, caught: [], clears: {} })
+  })
+  it('view에 계절 도감이 나간다(화면 「계절 도감」 탭)', () => {
+    const s = { ...logic.init(), seasonDex: { week: 4, caught: ['anchovy'], clears: { spring: 1 } } }
+    expect(logic.view(s, { now: T0, gold: 0 }).seasonDex).toEqual(s.seasonDex)
+  })
+})
+

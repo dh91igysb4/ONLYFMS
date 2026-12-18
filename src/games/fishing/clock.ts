@@ -135,6 +135,15 @@ export function seasonAt(nowMs: number): Season {
   return SEASONS[mod(Math.floor((nowMs - SEASON_ANCHOR_MS) / WEEK_MS), 4)]
 }
 
+/** 첫 봄부터 센 계절 주 번호(KST 월요일 0시마다 1씩). 계절 도감(seasonDex.ts)이 이 번호로 주마다 새로 연다 */
+export function seasonWeek(nowMs: number): number {
+  return Math.floor((nowMs - SEASON_ANCHOR_MS) / WEEK_MS)
+}
+/** 계절 주 번호의 계절 */
+export const seasonOfWeek = (week: number): Season => SEASONS[mod(week, 4)]
+/** 계절 주 번호가 끝나는 시각(다음 계절이 시작하는 시각) */
+export const seasonWeekEnd = (week: number): number => SEASON_ANCHOR_MS + (week + 1) * WEEK_MS
+
 const dayCache = new Map<number, readonly WeatherSpan[]>()
 /**
  * KST 날짜 하나(0시~24시)의 날씨 구간들. 사슬은 KST 0시마다 그 계절 비율로 뽑은 날씨에서 새로 시작한다(앞날과 0시에 끊길 수 있다).
