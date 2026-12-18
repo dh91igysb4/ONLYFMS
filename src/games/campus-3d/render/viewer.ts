@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { droneToThree, heightAt } from './data.ts'
 import type { Scene } from './data.ts'
-import { makePost } from './look.ts'
+import { fitCampusDepth, makePost } from './look.ts'
 import type { Body } from './collide.ts'
 import { buildCampus } from './campusScene.ts'
 import { PITCH_MAX, dragTurn, mouseTurn, orient, turnLook } from './fpsLook.ts'
@@ -53,10 +53,18 @@ export async function createViewer(
     onLock?: (locked: boolean) => void
   },
 ): Promise<Viewer> {
-  const campus = await buildCampus(host, opts)
+  const campus = await buildCampus(host, { ...opts, detailed: true })
   const { renderer, scene, sceneData, terrain, m, W, H, world, coarse } = campus
+  // 나무와 건물은 고정이다. 문이 움직일 때만 그림자를 갱신한다.
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
   const camera = new THREE.PerspectiveCamera(ORBIT_FOV, 1, 0.1, 3000)
   const post = makePost(renderer, scene, camera, coarse)
+  const fitDepth = fitCampusDepth(scene, camera)
+  function render() {
+    fitDepth()
+    post.render()
+  }
   const controls = new OrbitControls(camera, renderer.domElement)
   controls.enableDamping = true
   controls.dampingFactor = 0.12
@@ -66,6 +74,7 @@ export async function createViewer(
   camera.position.set(W / 2 + 40, 170, H + 120)
   controls.target.set(W / 2, 0, H / 2)
   controls.update()
+  const overview = camera.position.clone()
 
   let mode: ViewMode = 'orbit'
   let dirty = true
@@ -205,7 +214,10 @@ export async function createViewer(
         dz = (-fwd * cy + side * sy) * sp
       }
       const before = `${body.x},${body.z},${body.feet}`
-      if (campus.updateDoors(body, dt)) dirty = true
+      if (campus.updateDoors(body, dt)) {
+        renderer.shadowMap.needsUpdate = true
+        dirty = true
+      }
       world.step(body, dx, dz, jumpQueued, dt)
       jumpQueued = false
       // 땅에서 계단·턱을 오르내릴 때만 눈이 부드럽게 따라가고, 뛰거나 떨어질 때는 그대로 붙는다
@@ -216,7 +228,7 @@ export async function createViewer(
       if (before !== `${body.x},${body.z},${body.feet}` || gap !== 0) placeWalker()
     }
     if (dirty) {
-      post.render()
+      render()
       dirty = false
     }
   })
@@ -248,9 +260,12 @@ export async function createViewer(
         const dir = new THREE.Vector3()
         camera.getWorldDirection(dir)
         const p = prev === 'orbit' ? controls.target : camera.position
-        body = world.spawn(Math.max(0, Math.min(W, p.x)), Math.max(0, Math.min(H, p.z))) ?? body
+        // 전체 보기의 중심은 본관 벽 바로 옆이다. 기본 시점에서만 본관 출입구 앞 보행로에 내린다.
+        const fromOverview = prev === 'orbit' && terrain.refined && camera.position.distanceTo(overview) < .01
+        const entrance = fromOverview ? world.spawn(702.5 * m, 659 * m, 0) : null
+        body = entrance ?? world.spawn(Math.max(0, Math.min(W, p.x)), Math.max(0, Math.min(H, p.z))) ?? body
         eyeY = body.feet + EYE
-        look.yaw = Math.atan2(dir.x, -dir.z)
+        look.yaw = entrance ? 0 : Math.atan2(dir.x, -dir.z)
         look.pitch = 0
         const s = loadSettings()
         radPerCount = (hipDegPerCount(s) * Math.PI) / 180
@@ -290,7 +305,7 @@ export async function createViewer(
     renderOnce() {
       looping = false
       if (mode === 'orbit') controls.update()
-      post.render()
+      render()
     },
     dispose() {
       renderer.setAnimationLoop(null)

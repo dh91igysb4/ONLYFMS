@@ -130,13 +130,17 @@ export function detailGeometries(items: DetItem[], at: { x: number; y: number; z
     let g: THREE.BufferGeometry
     if (it.t === 'box') {
       const [cx, cy, cz, sx, sy, sz, rz, tilt] = it.p
-      g = new THREE.BoxGeometry(sx * m, sz * m, sy * m)
+      // Height quantization can collapse thin coping onto the roof. Give it
+      // thickness above the original plane, keeping the collision data intact.
+      const thickness = sz === 0 ? .07 : sz
+      g = new THREE.BoxGeometry(sx * m, thickness * m, sy * m)
+      if (sz === 0) g.translate(0, thickness * m / 2, 0)
       // 기울임: 자기 남북 축(+y)이 아래로(X축 돌림), 그다음 z축 돌림(동 → 남 쪽으로 rz°)
       const e = new THREE.Euler((tilt * Math.PI) / 180, (-rz * Math.PI) / 180, 0, 'YXZ')
       g.applyMatrix4(new THREE.Matrix4().compose(W(cx, cy, cz), new THREE.Quaternion().setFromEuler(e), new THREE.Vector3(1, 1, 1)))
     } else if (it.t === 'cyl') {
       const [cx, cy, z0, z1, r0, r1, seg, cap, a0, a1] = it.p
-      const h = (z1 - z0) * m
+      const h = (z1 === z0 ? .07 : z1 - z0) * m
       // a0~a1°(동 0 → 남 90)이 있으면 그 부채꼴만(three 각 θ: x = sin θ, z = cos θ → θ = 90° − a)
       g = a1 === undefined
         ? new THREE.CylinderGeometry(r1 * m, r0 * m, h, seg, 1, !cap)
