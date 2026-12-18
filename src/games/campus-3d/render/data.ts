@@ -228,9 +228,9 @@ export function placeTrees(scene:Scene,t:Terrain) {
 
 // 기존 학습관 모델의 계단 옆 상자 한 개는 새 옹벽으로 대체한다.
 // 기존 자료 그대로 로딩할 때도 골목을 가로막지 않도록 렌더링과 충돌 양쪽에서 제외.
-export function siteDetails(art:string, items:DetItem[], t:Terrain) {
+export function siteDetails(art:string, items:DetItem[], t:Terrain, hasFacade = false, hasSite = false) {
   if (!t.refined) return items
-  if (art==='main') return items.concat(rearCourt(),lobbyDetails())
+  if (art==='main') return items.concat(rearCourt(hasFacade, hasSite), lobbyDetails(hasFacade))
   items=items.concat(exterior(art))
   // 실제 통행 공간에 서 있는 기둥만 판정한다. 화분, 장식용 원통은 제외.
   if (art==='study'||art==='research') items=items.map(it=>{
@@ -262,24 +262,26 @@ export function siteDetails(art:string, items:DetItem[], t:Terrain) {
 }
 
 // 본관 뒤편 사진 007·019·17-44-56. 본관 모델의 로컬 좌표계에서 옹벽 부속과 화단을 추가한다.
-function rearCourt(): DetItem[] {
+function rearCourt(hasFacade: boolean, hasSite: boolean): DetItem[] {
   const detail: DetItem[]=[]
   const bar=(p:Extract<DetItem,{t:'bar'}>['p'],c:number)=>detail.push({t:'bar',p,c,m:0})
-  // 원통 벽체와 같은 중심. 화단의 바깥 지름은 골목의 흰 선 안에 둔다.
-  for (const [bottom,top,r,c] of [[-2.4,.24,19.6,0x655046],[.24,.6,19.85,0xd4d1bf],[.6,.77,18.95,0x576944]]) {
-    detail.push({t:'cyl',p:[175,32.5,bottom,top,r,r,60,1],c,m:0})
-  }
-  // 원통의 좁고 깊은 세로창과 인방
-  for(let row=0;row<4;row++) for(const angle of [-108,-90,-72,-54,-36,-18,0]) {
-    const a=angle*Math.PI/180, x=Math.sin(a), y=-Math.cos(a)
-    const base=[21,37,54,71][row]
-    for(const [r,w,h,c] of [[16.03,2.65,8.5,0x302a26],[16.16,1.9,7.65,0x475b64]]) {
-      detail.push({t:'box',p:[175+x*r,32.5+y*r,base,w,.23,h,angle,0],c,m:4})
+  if (!hasFacade) {
+    // 원통 벽체와 같은 중심. 화단의 바깥 지름은 골목의 흰 선 안에 둔다.
+    for (const [bottom,top,r,c] of [[-2.4,.24,19.6,0x655046],[.24,.6,19.85,0xd4d1bf],[.6,.77,18.95,0x576944]]) {
+      detail.push({t:'cyl',p:[175,32.5,bottom,top,r,r,60,1],c,m:0})
     }
-    for(const z of [base-4.25,base+2,base+4.25]) bar([175+16.27*x-1.4*y,32.5+16.27*y+1.4*x,z,175+16.27*x+1.4*y,32.5+16.27*y-1.4*x,z,.11],0x938775)
+    // 원통의 좁고 깊은 세로창과 인방
+    for(let row=0;row<4;row++) for(const angle of [-108,-90,-72,-54,-36,-18,0]) {
+      const a=angle*Math.PI/180, x=Math.sin(a), y=-Math.cos(a)
+      const base=[21,37,54,71][row]
+      for(const [r,w,h,c] of [[16.03,2.65,8.5,0x302a26],[16.16,1.9,7.65,0x475b64]]) {
+        detail.push({t:'box',p:[175+x*r,32.5+y*r,base,w,.23,h,angle,0],c,m:4})
+      }
+      for(const z of [base-4.25,base+2,base+4.25]) bar([175+16.27*x-1.4*y,32.5+16.27*y+1.4*x,z,175+16.27*x+1.4*y,32.5+16.27*y-1.4*x,z,.11],0x938775)
+    }
   }
   // 사진 020. 기존 개구부보다 작은 반경을 덧씌우지 않고 벽돌 인방의 면만 따라간다.
-  for(const x of [262,297.5,333]){
+  if (!hasSite) for(const x of [262,297.5,333]){
     for(const y of [153.91,157.09]){
       const point=(j:number,r:number)=>{
         const a=j*Math.PI/40

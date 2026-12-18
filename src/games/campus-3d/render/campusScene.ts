@@ -12,6 +12,9 @@ import type { DetItem, MeshArrays, Scene, Terrain } from './data.ts'
 import { buildingMaterials, detailGeometries, imageMeshes } from './materials.ts'
 import { leafCards, trees } from './foliage.ts'
 import { SUN_DIR, groundMaterial, setupSky } from './look.ts'
+import { brickUVs, mainHallDetail } from './mainHall.ts'
+import { alignSite, loadSite, refinedBuildings } from './siteDetail.ts'
+import { loadWoojung } from './woojung.ts'
 import { World, addDetBoxes, addMeshFaces } from './collide.ts'
 
 export type Campus = {
@@ -48,7 +51,7 @@ function meshGeometry(a: MeshArrays): THREE.BufferGeometry {
   return g
 }
 
-export function terrainGeometry(t: Terrain, size: [number, number], m: number): THREE.BufferGeometry {
+export function terrainGeometry(t: Terrain, size: [number, number], m: number, hasSite = false): THREE.BufferGeometry {
   const { w, h, step } = t
   const pos = new Float32Array(w * h * 3)
   const uv = new Float32Array(w * h * 2)
@@ -65,7 +68,10 @@ export function terrainGeometry(t: Terrain, size: [number, number], m: number): 
   const idx = new Uint32Array((w - 1) * (h - 1) * 6)
   let o = 0
   for (let j = 0; j < h - 1; j++) {
+    // 상세 운동장 안쪽만 비운다. 경계의 한 칸과 보행용 높이 배열은 남긴다.
+    const fieldRow = hasSite && j * step >= 182 && (j + 1) * step <= 496
     for (let i = 0; i < w - 1; i++) {
+      if (fieldRow && i * step >= 804 && (i + 1) * step <= 996) continue
       if (t.refined) {
         const x = (i + .5) * step, z = (j + .5) * step
         if (detailedHeight(x,z) !== undefined || wallAt(x,z)) continue
@@ -93,19 +99,35 @@ function edgeGrass(): THREE.DataTexture {
 
 export async function buildCampus(
   host: HTMLElement,
-  opts: { base: string; onProgress?: (done: number, total: number) => void },
+  opts: { base: string; detailed?: boolean; onProgress?: (done: number, total: number) => void },
 ): Promise<Campus> {
   const base = opts.base.endsWith('/') ? opts.base : `${opts.base}/`
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
   const sceneData = (await (await fetch(`${base}scene.json`)).json()) as Scene
   const m = sceneData.voxM
   const arts = [...new Set(sceneData.buildings.map((b) => b.art))]
-  const total = arts.length + 2
+  // 골키퍼는 자체 경기장과 골대를 배치하므로 둘러보기에서만 교체한다.
+  const dorm = sceneData.buildings.find(b => b.id === 'dorm1')
+  const main = sceneData.buildings.find(b => b.art === 'main')
+  const extraTextures = new Set<THREE.Texture>()
+  const total = arts.length + 2 + (opts.detailed ? 1 + Number(!!dorm) + Number(!!main) : 0)
   let done = 0
   const tick = () => opts.onProgress?.(++done, total)
   const detArts = [...new Set(sceneData.buildings.filter((b) => b.det).map((b) => b.art))]
-  const [terrainBuf, groundTex, ...artBufs] = await Promise.all([
-    fetchBin(`${base}terrain.bin.gz`).then((b) => (tick(), b)),
+  async function optional<T>(name: string, job: Promise<T>) {
+    try { return await job }
+    catch (error) {
+      console.warn(name + ' 상세 모델을 불러오지 못해 기본 모델을 사용합니다.', error)
+      return null
+    } finally { tick() }
+  }
+  const terrainJob = fetchBin(`${base}terrain.bin.gz`).then(buf => parseTerrain(buf, sceneData.step)).finally(tick)
+  const siteJob = opts.detailed && optional('지형', loadSite(base, extraTextures))
+  const dormJob = opts.detailed && dorm && optional('우정1관', loadWoojung(base, dorm, m, extraTextures))
+  const hallJob = opts.detailed && main && optional('본관', terrainJob.then(t =>
+    mainHallDetail(base, new THREE.Vector3(main.x * m, main.z * m, main.y * m), t.refined ? m : undefined)))
+  const [terrain, site, dormModel, hall, groundTex, ...artBufs] = await Promise.all([
+    terrainJob, siteJob, dormJob, hallJob,
     new THREE.TextureLoader().loadAsync(`${base}ground.jpg`).then((t) => (tick(), t)),
     ...arts.map((a) => fetchBin(`${base}b-${a}.bin.gz`).then((b) => (tick(), b))),
   ])
@@ -113,12 +135,12 @@ export async function buildCampus(
   const detOf = new Map<string, DetItem[]>(
     await Promise.all(detArts.map(async (a) => [a, (await (await fetch(`${base}b-${a}.det.json`)).json()) as DetItem[]] as const)),
   )
-  const terrain = parseTerrain(terrainBuf, sceneData.step)
 
   const shell=artBuf.get('main')
   if(terrain.refined && shell) artBuf.set('main',openLobby(shell))
   placeTrees(sceneData, terrain)
-  for (const [art,items] of detOf) detOf.set(art,siteDetails(art,items,terrain))
+  const hasSite = !!site && alignSite(site, terrain, sceneData)
+  for (const [art,items] of detOf) detOf.set(art, siteDetails(art, items, terrain, !!hall, hasSite))
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   renderer.shadowMap.enabled = true
@@ -130,6 +152,12 @@ export async function buildCampus(
   renderer.domElement.style.touchAction = 'none'
 
   const scene = new THREE.Scene()
+  if (site && hasSite) scene.add(site)
+  if (hall) {
+    scene.add(hall.facade)
+    extraTextures.add(hall.cedar)
+    if (hall.masonry.map) extraTextures.add(hall.masonry.map)
+  }
   // 하늘(대기 산란)과 같은 하늘에서 받은 반사·주변광, 먼 곳은 지평선 빛 안개
   scene.environment = setupSky(scene, renderer)
   scene.environmentIntensity = 0.55
@@ -155,7 +183,7 @@ export async function buildCampus(
   if (terrain.refined) sitePaving(groundTex)
   groundTex.colorSpace = THREE.SRGBColorSpace
   groundTex.anisotropy = renderer.capabilities.getMaxAnisotropy()
-  const ground = new THREE.Mesh(terrainGeometry(terrain, sceneData.size, m), groundMaterial(groundTex, [W, H], coarse))
+  const ground = new THREE.Mesh(terrainGeometry(terrain, sceneData.size, m, hasSite), groundMaterial(groundTex, [W, H], coarse))
   ground.name = 'campus-ground'
   ground.receiveShadow = true
   scene.add(ground)
@@ -172,7 +200,14 @@ export async function buildCampus(
   for (const b of sceneData.buildings) {
     const buf = artBuf.get(b.art)
     if (!buf) continue
-    const mesh = new THREE.Mesh(meshGeometry(parseMesh(buf, b, m)), mats)
+    if (hasSite && refinedBuildings.has(b.id)) continue
+    if (b === dorm && dormModel) {
+      scene.add(dormModel)
+      continue
+    }
+    const localMats = b === main && hall ? mats.slice() : mats
+    if (b === main && hall) localMats[1] = hall.masonry
+    const mesh = new THREE.Mesh(meshGeometry(parseMesh(buf, b, m)), localMats)
     mesh.name = b.id
     mesh.castShadow = true
     mesh.receiveShadow = true
@@ -180,7 +215,10 @@ export async function buildCampus(
     const det = detOf.get(b.art)
     if (!det) continue
     for (const [mt, g] of detailGeometries(det, b, m)) {
-      const dm = new THREE.Mesh(g, mats[mt] ?? mats[0])
+      if (b === main && hall && mt === 1) {
+        brickUVs(g, { x: (b.x + 175) * m, z: (b.y + 32.5) * m, radius: 16 * m })
+      }
+      const dm = new THREE.Mesh(g, localMats[mt] ?? localMats[0])
       dm.name = `${b.id}-det-${mt}`
       dm.castShadow = true
       dm.receiveShadow = true
@@ -222,6 +260,7 @@ export async function buildCampus(
         if (Array.isArray(mat)) mat.forEach((x) => x.dispose())
         else mat?.dispose()
       })
+      extraTextures.forEach(t => t.dispose())
       groundTex.dispose()
       for (const mt of mats) {
         const t = mt as THREE.MeshStandardMaterial

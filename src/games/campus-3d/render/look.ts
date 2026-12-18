@@ -172,6 +172,35 @@ export type Post = {
   dispose(): void
 }
 
+/**
+ * 운동장 선과 잔디처럼 가까운 두 면이 원경에서도 구분되도록 근평면을 빈 공간만큼
+ * 멀리 둔다. GTAO가 쓰는 원근 투영 방식은 유지한다. 바깥 풀밭이 넓어서 캠퍼스
+ * 전체를 한 상자에 넣지 않고 고정된 물체별로 처음 한 번만 범위를 잰다.
+ */
+export function fitCampusDepth(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+  const bounds: THREE.Box3[] = []
+  for (const child of scene.children) {
+    if (child instanceof Sky) continue
+    const box = new THREE.Box3().setFromObject(child)
+    if (!box.isEmpty()) bounds.push(box)
+  }
+  const minNear = camera.near
+  return () => {
+    let gap = Infinity
+    for (const box of bounds) {
+      gap = Math.min(gap, box.distanceToPoint(camera.position))
+      if (gap === 0) break
+    }
+    // 근평면의 모서리도 가장 가까운 물체까지 거리의 절반 이내에 둔다.
+    const projection = camera.projectionMatrix.elements
+    const corner = Math.hypot(1, 1 / projection[0], 1 / projection[5])
+    const near = Math.max(minNear, Math.min(50, gap / (2 * corner)))
+    if (near === camera.near) return
+    camera.near = near
+    camera.updateProjectionMatrix()
+  }
+}
+
 /** 그리기: 장면 → 구석 그늘(GTAO, 거친 기기는 뺀다) → 톤 매핑·sRGB */
 export function makePost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, coarse: boolean): Post {
   const size = renderer.getSize(new THREE.Vector2())

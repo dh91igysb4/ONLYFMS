@@ -41,7 +41,7 @@ export function openLobby(buf:ArrayBuffer) {
   return dst.buffer
 }
 
-export function lobbyDetails():DetItem[] {
+export function lobbyDetails(hasFacade=false):DetItem[] {
   const parts:DetItem[]=[]
   function box(x:number,z:number,h:number,w:number,d:number,t:number,c:number,m=0) {
     parts.push({t:'box',p:[x,z,h,w,d,t,0,0],c,m})
@@ -63,7 +63,7 @@ export function lobbyDetails():DetItem[] {
   for(const {left,right,z} of portals) {
     const mid=(left+right)/2, width=right-left, pitch=width/4, top=z===24?14:12
     // 사진 027의 전면 목재 차양. 높이 변환 때 두께가 0이 된 밑판과 줄눈을 복원한다.
-    if(z===104){
+    if(z===104 && !hasFacade){
       box(mid,109.25,11.89,width,10.5,.22,0xdcd6c5)
       for(let i=1;i<6;i++)box(mid,114.57,12+1.5*i,width,.1,.105,0x392921)
       for(const x of [left,right]){
