@@ -21,7 +21,7 @@ type Props = {
   research: boolean
   selected: CastBait | null
   onSelect(b: CastBait | null): void
-  /** count는 최대로 만들기에서만(없으면 1개) */
+  /** count는 2개 이상일 때만(없으면 1개) */
   onMake(kind: BaitKind, count?: number): void
   onLicense(): void
   /** 자동 어분 기준 저장(G), null이면 끈다(v30) */
@@ -42,6 +42,12 @@ export function EconSection({ view, busy, research, selected, onSelect, onMake, 
     return k === 'attractor' || (e.license && found(k).length > 0)
   }
   const pity = (id: string) => e.pity[id] ?? 0
+  // 미끼별로 고친 개수 칸 글자. 없으면 1개.
+  const [qty, setQty] = useState<Partial<Record<BaitKind, string>>>({})
+  const make = (k: BaitKind, count: number) => {
+    onMake(k, ...(count > 1 ? [count] : []))
+    setQty((q) => ({ ...q, [k]: undefined }))
+  }
   return (
     <div className="fish-gear" role="group" aria-label="미끼·연구">
       <h3 className="fish-panel-sub">미끼·연구</h3>
@@ -65,18 +71,36 @@ export function EconSection({ view, busy, research, selected, onSelect, onMake, 
         {kinds.map((k) => {
           const r = BAIT_RECIPES[k]
           const n = canMake(k) ? maxBait(k, e.meal, view.gold) : 0
+          const text = qty[k] ?? '1'
+          const c = /^\d+$/.test(text) ? Number(text) : Number.NaN
+          const ok = Number.isInteger(c) && c >= 1 && c <= n
           return (
             <li key={k} className="fish-rod">
               <div className="fish-rod-info">
                 <strong>{`${BAIT_NAMES[k]} ${e.baits[k]}개`}</strong>
                 <span className="muted">{`${BAIT_DESC[k]} · ${gold(r.gold)} + 어분 ${r.meal}`}</span>
                 {n > 1 && <span className="muted">{`최대 ${n}개 · ${gold(r.gold * n)} + 어분 ${r.meal * n}`}</span>}
+                {ok && c > 1 && <span className="muted">{`고른 ${c}개 · ${gold(r.gold * c)} + 어분 ${r.meal * c}`}</span>}
               </div>
               <div className="fish-bait-actions">
-                <button type="button" className="btn btn-primary btn-sm" aria-label={`${BAIT_NAMES[k]} 만들기`} disabled={busy || !canMake(k)} onClick={() => onMake(k)}>
-                  만들기
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" aria-label={`${BAIT_NAMES[k]} 최대 ${n}개 만들기`} disabled={busy || n < 2} onClick={() => onMake(k, n)}>
+                <span className="fish-sell-qty">
+                  <input
+                    className="input input-sm"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={Math.max(1, n)}
+                    step={1}
+                    aria-label={`${BAIT_NAMES[k]} 만들 개수`}
+                    value={text}
+                    disabled={!canMake(k)}
+                    onChange={(ev) => setQty((q) => ({ ...q, [k]: ev.target.value }))}
+                  />
+                  <button type="button" className="btn btn-primary btn-sm" aria-label={ok && c > 1 ? `${BAIT_NAMES[k]} ${c}개 만들기` : `${BAIT_NAMES[k]} 만들기`} disabled={busy || !canMake(k) || !ok} onClick={() => make(k, c)}>
+                    {ok && c > 1 ? `${c}개 만들기` : '만들기'}
+                  </button>
+                </span>
+                <button type="button" className="btn btn-ghost btn-sm" aria-label={`${BAIT_NAMES[k]} 최대 ${n}개 만들기`} disabled={busy || n < 2} onClick={() => make(k, n)}>
                   {n > 1 ? `최대 ${n}개` : '최대'}
                 </button>
               </div>

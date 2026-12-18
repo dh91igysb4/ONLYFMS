@@ -42,6 +42,26 @@ describe('EconSection', () => {
     fireEvent.click(max)
     expect(on.onMake).toHaveBeenCalledWith('attractor', 2)
   })
+  test('개수 고르기: 칸에 3을 넣으면 「3개 만들기」 → onMake(attractor, 3), 고른 개수의 총액을 보여 준다', () => {
+    const on = econ(makeView({ gold: 1000, econ: { ...newEcon(), meal: 10 } }))
+    const input = screen.getByRole('spinbutton', { name: '집어 미끼 만들 개수' }) as HTMLInputElement
+    expect(input.value).toBe('1')
+    fireEvent.change(input, { target: { value: '3' } })
+    expect(screen.getByText(/고른 3개 · 150 JWD \+ 어분 3/)).toBeTruthy()
+    const btn = screen.getByRole('button', { name: '집어 미끼 3개 만들기' })
+    expect(btn.textContent).toBe('3개 만들기')
+    fireEvent.click(btn)
+    expect(on.onMake).toHaveBeenCalledWith('attractor', 3)
+    expect(input.value).toBe('1')
+  })
+  test('개수 고르기: 최대를 넘거나 0·빈칸이면 만들기 버튼이 막힌다', () => {
+    econ(makeView({ gold: 1000, econ: { ...newEcon(), meal: 10 } }))
+    const input = screen.getByRole('spinbutton', { name: '집어 미끼 만들 개수' })
+    for (const v of ['11', '0', '']) {
+      fireEvent.change(input, { target: { value: v } })
+      expect((screen.getByRole('button', { name: '집어 미끼 만들기' }) as HTMLButtonElement).disabled).toBe(true)
+    }
+  })
   test('최대가 1개 이하면 최대로 만들기 버튼은 막힌다(만들기 버튼과 같다)', () => {
     econ(makeView({ gold: 1000, econ: { ...newEcon(), meal: 1 } }))
     expect((screen.getByRole('button', { name: /집어 미끼 최대 .*만들기/ }) as HTMLButtonElement).disabled).toBe(true)
