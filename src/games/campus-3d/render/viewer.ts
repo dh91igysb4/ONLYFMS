@@ -74,6 +74,7 @@ export async function createViewer(
   camera.position.set(W / 2 + 40, 170, H + 120)
   controls.target.set(W / 2, 0, H / 2)
   controls.update()
+  const overview = camera.position.clone()
 
   let mode: ViewMode = 'orbit'
   let dirty = true
@@ -259,9 +260,12 @@ export async function createViewer(
         const dir = new THREE.Vector3()
         camera.getWorldDirection(dir)
         const p = prev === 'orbit' ? controls.target : camera.position
-        body = world.spawn(Math.max(0, Math.min(W, p.x)), Math.max(0, Math.min(H, p.z))) ?? body
+        // 전체 보기의 중심은 본관 벽 바로 옆이다. 기본 시점에서만 본관 출입구 앞 보행로에 내린다.
+        const fromOverview = prev === 'orbit' && terrain.refined && camera.position.distanceTo(overview) < .01
+        const entrance = fromOverview ? world.spawn(702.5 * m, 659 * m, 0) : null
+        body = entrance ?? world.spawn(Math.max(0, Math.min(W, p.x)), Math.max(0, Math.min(H, p.z))) ?? body
         eyeY = body.feet + EYE
-        look.yaw = Math.atan2(dir.x, -dir.z)
+        look.yaw = entrance ? 0 : Math.atan2(dir.x, -dir.z)
         look.pitch = 0
         const s = loadSettings()
         radPerCount = (hipDegPerCount(s) * Math.PI) / 180
