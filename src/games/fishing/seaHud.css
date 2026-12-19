@@ -41,6 +41,15 @@
   font: 650 13px/1.35 var(--fv-type);
 }
 .fish[data-compact] .fv-look-tip { top: calc(var(--fv-top) + 69px); }
+.fv-sens {
+  position: absolute; top: calc(var(--fv-top) + 40px); left: 50%; translate: -50% 0; z-index: 2;
+  display: flex; align-items: center; gap: 8px; padding: 4px 12px; white-space: nowrap;
+  background: var(--fv-glass); border-radius: 14px; border: var(--fv-edge); color: var(--fv-paper);
+  font: 650 13px/1.35 var(--fv-type);
+}
+.fv-sens input { width: 140px; accent-color: var(--fv-amber); }
+.fv-sens output { min-width: 2.2em; text-align: end; font-variant-numeric: tabular-nums; }
+.fish[data-compact] .fv-sens { top: calc(var(--fv-top) + 109px); }
 .fish[data-sea] .fv-icon { flex: none; display: block; pointer-events: none; }
 .fish[data-sea] :is(button, input, select, [tabindex]):focus-visible {
   outline: 3px solid #fef593; outline-offset: 2px;

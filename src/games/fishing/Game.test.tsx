@@ -1190,6 +1190,55 @@ describe('fishing Game', () => {
     }
   })
 
+  test('1인칭 마우스 감도는 마우스를 놓았을 때 막대로 바꾸고, 같은 방향으로 그 배율만큼 돈다', async () => {
+    const { draw } = stubLiveRenderer()
+    try {
+      localStorage.removeItem('fishing-look-sens')
+      const r = await mount(makeView(), SAND)
+      await vi.dynamicImportSettled()
+      await advance(50)
+      const el = canvas() as HTMLCanvasElement
+      stubMouseLock(el)
+      const frame = () => draw.mock.calls.at(-1)!
+      fireEvent.keyDown(window, { code: 'KeyF' })
+      await advance(50)
+      expect(document.pointerLockElement).toBe(el)
+      expect(screen.queryByLabelText('마우스 감도')).toBeNull()
+      fireEvent.keyDown(window, { key: 'Escape' })
+      await advance(50)
+      const slider = screen.getByLabelText('마우스 감도') as HTMLInputElement
+      expect(slider.value).toBe('1')
+      fireEvent.change(slider, { target: { value: '2' } })
+      expect(localStorage.getItem('fishing-look-sens')).toBe('2')
+      fireEvent.pointerDown(el, { pointerId: 1, pointerType: 'mouse' })
+      fireEvent.pointerUp(el, { pointerId: 1, pointerType: 'mouse' })
+      expect(document.pointerLockElement).toBe(el)
+      expect(frame()[0].rot?.deg).toBeCloseTo(180)
+      // 감도 1에서 90°를 돌리던 움직임의 절반이 감도 2에서 같은 쪽으로 90°를 돌린다.
+      const motion = new MouseEvent('mousemove', { bubbles: true })
+      Object.defineProperties(motion, { movementX: { value: Math.PI / 4 / .0026 }, movementY: { value: 0 } })
+      fireEvent(el, motion)
+      await advance(50)
+      expect(frame()[0].rot?.deg).toBeCloseTo(90)
+      r.unmount()
+      // 다시 열어도 저장한 감도를 쓴다.
+      const again = await mount(makeView(), SAND)
+      await vi.dynamicImportSettled()
+      await advance(50)
+      fireEvent.keyDown(window, { code: 'KeyF' })
+      await advance(50)
+      fireEvent.keyDown(window, { key: 'Escape' })
+      await advance(50)
+      expect((screen.getByLabelText('마우스 감도') as HTMLInputElement).value).toBe('2')
+      again.unmount()
+    } finally {
+      localStorage.removeItem('fishing-look-sens')
+      Reflect.deleteProperty(document, 'pointerLockElement')
+      Reflect.deleteProperty(document, 'exitPointerLock')
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
+  })
+
   test('1인칭에서 고정 해제는 던지기를 취소하고 다시 고정한 뒤 왼쪽 버튼을 뗄 때 한 번만 던진다', async () => {
     stubLiveRenderer()
     try {
