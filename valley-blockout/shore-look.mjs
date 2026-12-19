@@ -233,7 +233,9 @@ export function makePainter(renderer,time){
     if(scene.userData.chooseDetail?.(pivot,pxPerTile,perspective))renderer.shadowMap.needsUpdate=true
     scene.userData.galleryDetail?.(camera,h)
     uniforms.covered.value=scene.userData.updateCover(angle,yaw,perspective?camera.position:null,first?noSubject:player)
-    if(scene.userData.shadowBudget?.(camera,renderer.shadowMap.needsUpdate,perspective&&!first))renderer.shadowMap.needsUpdate=true
+    // The shadow cache (shadow-cache.mjs) keeps the scenery's shadow while
+    // people walk, so the scenery's own shadow is always drawn whole.
+    if(scene.userData.shadowBudget?.(camera,renderer.shadowMap.needsUpdate,false))renderer.shadowMap.needsUpdate=true
     const neighbours=scene.userData.adjacent??[]
     for(const b of neighbours){
       const data=b.scene.userData
@@ -252,7 +254,7 @@ export function makePainter(renderer,time){
       if(data.treeClearance)data.treeClearance.value=first?.8:0
       if(data.chooseDetail?.(near,pxPerTile,perspective))b.shadowDirty=true
       if(data.updateCover(angle,yaw,perspective?other.position:null,proxy))uniforms.covered.value=true
-      if(data.shadowBudget?.(other,b.shadowDirty,perspective&&!first))b.shadowDirty=true
+      if(data.shadowBudget?.(other,b.shadowDirty,false))b.shadowDirty=true
     }
     // Keep every map in its original local space (including lights, shadow
     // projections and occlusion queries) but share one depth buffer and AO.

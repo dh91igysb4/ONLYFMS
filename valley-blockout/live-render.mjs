@@ -13,7 +13,7 @@ import {makeBuilding} from './buildings.mjs'
 import {placeOrbit,placeEye} from './shore-camera.mjs'
 import {eyeHeight} from './shore-walker.mjs'
 import {makePainter} from './shore-look.mjs'
-import {renderDensity} from './render-budget.mjs'
+import {renderDensity,frameMeter} from './render-budget.mjs'
 import {terrainSampler} from './watershed.mjs'
 import {catchDisplay,fishingFX,castPosition} from './live-fishing.mjs'
 import {sandTrail} from './live-sand.mjs'
@@ -30,6 +30,7 @@ import {mineVault} from './mine-vault.mjs'
 import {iceFishing} from './ice-fishing.mjs'
 import {liveWeather} from './weather.mjs'
 import {isleSnapshots} from './isle-preview.mjs'
+import {shadowCache} from './shadow-cache.mjs'
 
 const {clamp}=T.MathUtils
 
@@ -59,6 +60,9 @@ export function buildLiveScene(frame,time={value:0}){
   const town=drawTown(world,scene,time,frame)
   const weather=liveWeather(scene,frame.map,time)
   const ice=world.id==='summit'?iceFishing(scene,ground,time,shape,coast.material.userData.bores):null
+  // Everything built so far is scenery for the shadow cache. The player and
+  // what is added below (friends, tackle, catches, effects) moves.
+  scene.userData.fixedShadow=new Set(scene.children.filter(o=>o!==player))
   let oldHoles=frame.dyn?.holes
   function updateIce(s){
     // Game replaces the immutable set on opening/refreezing. Update only
@@ -155,11 +159,14 @@ export function createLiveRenderer(canvas){
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   renderer.shadowMap.autoUpdate=false
+  const shadows=shadowCache(renderer)
+  // /world/fishing?stats=1 shows FPS, frame time and draw calls on the device.
+  const meter=frameMeter(renderer)
   const time={value:0},paint=makePainter(renderer,time)
   const orbit=new T.PerspectiveCamera(29,1,.05,180)
   const plan=new T.OrthographicCamera(-1,1,1,-1,.05,88)
   const pivot=new T.Vector3()
-  let active,key,map,width,height,first,previousPose,frame,region
+  let active,key,map,width,height,first,previousPose,previousScenery,settle,frame,region
   const forArea=id=>adjacentFrame(frame,id,region)
   const borders=createBorders(id=>{
     const state=forArea(id)
@@ -178,6 +185,7 @@ export function createLiveRenderer(canvas){
   }
   function render(s,size,view={}){
     if(renderer.getContext().isContextLost())throw Error('WebGL context lost')
+    if(meter)renderer.info.reset()
     frame=s;region=view.region
     const next=sceneKey(s)
     if(!active||map!==s.map||key!==next){
@@ -217,13 +225,26 @@ export function createLiveRenderer(canvas){
     borders.update(!s.edit&&(view.connect??!view.focus)?[x,z]:null,s.tMs/1000,matches)
     const p=player.position
     // A stationary angler's arms and rod still cast a moving shadow.
-    const castingPose=rig.motion||s.farmAction?Math.floor(s.tMs/(w<720?220:110)):
-      scene.userData.farmMotion?.length?Math.floor(s.tMs/(w<720?400:211)):0
-    const pose=[p.x,p.z,s.player.facing,s.player.heading,s.phase,rig.revision,active.peerRevision,castingPose,!!s.edit].join(',')
-    if(eye!==first||pose!==previousPose||s.swingMs!=null||s.others?.some(o=>o.moving||o.swingMs!=null)){
+    const castingPose=rig.motion||s.farmAction?Math.floor(s.tMs/(w<720?220:110)):0
+    // Farm machines turn inside the scenery itself, so they redraw it all.
+    const turning=scene.userData.farmMotion?.length?Math.floor(s.tMs/(w<720?400:211)):0
+    const pose=[p.x,p.z,s.player.facing,s.player.heading,s.phase,rig.revision,active.peerRevision,castingPose].join(',')
+    const scenery=[eye,!!s.edit,turning].join(',')
+    if(scenery!==previousScenery){
       renderer.shadowMap.needsUpdate=true
-      previousPose=pose
+      previousScenery=scenery
       first=eye
+    }
+    if(pose!==previousPose||s.swingMs!=null||s.others?.some(o=>o.moving||o.swingMs!=null)){
+      // Only the people and their gear moved: redraw them over the cached
+      // scenery. Once they settle, redraw everything once, so any change to
+      // the scenery during the action (a felled tree, a broken rock) shows.
+      renderer.shadowMap.movers=scene
+      previousPose=pose
+      settle=true
+    }else if(settle){
+      renderer.shadowMap.needsUpdate=true
+      settle=false
     }
     rig.setEye(eye)
     player.visible=(!eye||!!cast||!!s.farmAction||striking)&&!view.hidePlayer
@@ -269,6 +290,7 @@ export function createLiveRenderer(canvas){
     }
     active.fishing(s,camera,target,eye)
     paint(scene,camera,pitch,yaw,pivot,player,eye)
+    meter?.(performance.now(),scene)
     const project=v=>{
       const a=v.project(camera)
       return {x:(1+a.x)*size.w/2,y:(1-a.y)*size.h/2}
@@ -288,6 +310,7 @@ export function createLiveRenderer(canvas){
   return {render,drop,previewIsle,dispose(){
     previewIsle.clear()
     drop()
+    shadows.dispose()
     paint.dispose()
     renderer.dispose()
   }}
