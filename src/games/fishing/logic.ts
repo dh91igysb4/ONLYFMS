@@ -1,10 +1,10 @@
 // 낚시 추첨·가격. 순수 함수만, 외부 의존 없음.
 import type { WorldLogic, WorldRecord } from '../types.ts'
-import { conditionsAt, isNight, type Conditions } from './clock.ts'
+import { conditionsAt, isNight, seasonOfWeek, weatherIs, WEATHERS, type Conditions, type Season } from './clock.ts'
 import {
   AREAS, areaHasSpecies, areaMinRod, BAGS, bagSize, BUFF_FX, BUFFS, CHALLENGES, DEFAULT_AREAS, FRIDGES, fridgeSize, type FridgeTier, ISLE_LAYOUTS, type IsleLayoutId, HOOK_GRACE_MS, HOOK_WINDOW_MS, isBuffId,
   LEGEND_CHANCE, MAX_FIGHT_MS, MIN_FIGHT_MS, MYTHIC_CHANCE, PERFECT_MAX_MS, PIER_POWER_BONUS, RODS, SELL_DECAY, SPECIES, speciesAvailable, spotOpen, TACKLE_FX, tackleSlots, TACKLES,
-  TIDE_GRACE_MIN, UNLOCKS,
+  TIDE_GRACE_MIN, UNLOCKS, WEATHER_FX,
   type AreaId, type BagTier, type BuffId, type Challenge, type Rod, type RodTier, type Species, type TackleId, SHOES, type ShoeTier } from './data.ts'
 import { teleportFee, teleporterWorld } from './teleport.ts'
 import { DEFAULT_OUTFIT, isShopItem, isWearSlot, newlyEarned, ownsWear, WEAR, WEAR_SLOTS, wearItem, wearKey, type Outfit } from './wardrobe.ts'
@@ -31,6 +31,7 @@ import { DECOS, DECO_MAX, DECO_ROTATES, decoAt, decoSpan, isDecoId, type DecoId,
 import { HOUSE_MAX, ISLE_ZONES, MAT_CAP, MAT_KEYS, TOOL_IDS, TOOL_MAX, clearCost, hasMats, houseCost, houseNeedsCleared, minusMats, newMats, toolCost, zoneNeeds, type Mats, type ToolId } from './isleEcon.ts'
 import { FURNITURE, FURN_ROTATES, ROOM_MAX, canPlace, furnAt, furnSpan, isFurnId, type FurnId, type Placed } from './home.ts'
 import { spanAnchors, type Rot } from './span.ts'
+import { SEASON_DEX, isSeasonTitle, migrateSeasonDex, newSeasonDex, progressSeasonDex, seasonDecoOk, seasonTitleOk, type SeasonDex } from './seasonDex.ts'
 /** 가구 종류마다 보관함 최대 개수 */
 const FURN_CAP = 99
 import {
@@ -100,8 +101,8 @@ export function rollCatch(rng: () => number, c: CastCtx): Catch {
     : c.research
       ? c.research.chance
       : special.rarity === 'mythic'
-      ? MYTHIC_CHANCE * (curious ? TACKLE_FX.curiousMythic : 1)
-      : LEGEND_CHANCE * (curious ? TACKLE_FX.curiousLegend : 1)
+      ? MYTHIC_CHANCE * (curious ? TACKLE_FX.curiousMythic : 1) * (special.legend?.chance ?? 1)
+      : LEGEND_CHANCE * (curious ? TACKLE_FX.curiousLegend : 1) * (special.legend?.chance ?? 1) * (c.cond.weather === 'thunder' ? WEATHER_FX.thunderLegend : 1)
 
   let species: Species
   if (special && r0 < chance) {
@@ -123,14 +124,27 @@ export function rollCatch(rng: () => number, c: CastCtx): Catch {
     for (const s of available) if (!s.legend && s.rarity !== 'legend' && s.rarity !== 'mythic') byRarity[s.rarity].push(s)
     const pool = pickPool(byRarity, rarity)
     if (pool.length === 0) throw new Error(`no species for ${c.area}/${c.spot} at rod ${c.rodTier}`)
-    species = pool[Math.floor(r2 * pool.length)]
+    species = pickBoosted(pool, r2)
   }
 
   const p = rng() ** (1.5 - Math.min(1.25, c.power + c.sizeBonus))
   const sizeCm = Math.round(species.minCm + p * (species.maxCm - species.minCm))
   const imugi = c.buffs?.includes('imugi-scale') ?? false
-  const biteDelayMs = Math.round((1500 + rng() * 4500) * rod.biteScale * (spinner ? TACKLE_FX.spinnerBite : 1) * (imugi ? BUFF_FX.imugiBite : 1))
+  const cloudy = c.cond.weather === 'cloudy' ? WEATHER_FX.cloudyBite : 1
+  const biteDelayMs = Math.round((1500 + rng() * 4500) * rod.biteScale * (spinner ? TACKLE_FX.spinnerBite : 1) * (imugi ? BUFF_FX.imugiBite : 1) * cloudy)
   return { species: species.id, sizeCm, biteDelayMs }
+}
+
+/** 등급 안 추첨: 가중치 boost(없으면 1). 모두 1이면 pool[⌊r × 길이⌋]와 같다 */
+export function pickBoosted(pool: readonly Species[], r: number): Species {
+  const total = pool.reduce((a, s) => a + (s.boost ?? 1), 0)
+  let pick = r * total
+  for (const s of pool) {
+    const w = s.boost ?? 1
+    if (pick < w) return s
+    pick -= w
+  }
+  return pool[pool.length - 1]
 }
 
 /** 이 판의 전설·신화 후보 하나: 자격 있는 전설(힘·안 잡음), 없으면 자격 있는 신화(힘·안 잡음·needs 모두 잡음) */
@@ -179,7 +193,7 @@ export function challengeMatches(ch: Challenge, c: CatchFacts): boolean {
   if (ch.area !== c.area) return false
   if (f.spot !== undefined && f.spot !== c.spot) return false
   if (f.perfect && !c.perfect) return false
-  if (f.weather !== undefined && f.weather !== c.cond.weather) return false
+  if (f.weather !== undefined && !weatherIs(c.cond.weather, f.weather)) return false
   if (f.night && !isNight(c.cond.gameMinute)) return false
   if (f.minSizePct !== undefined && sizePercentile(c.species, c.sizeCm) < f.minSizePct) return false
   return true
@@ -319,6 +333,8 @@ export type State = {
   farm: FarmState | null
   /** 광산(v37). 갱도를 보수(mineRepair)하기 전엔 null */
   mine: MineState | null
+  /** 계절 도감(v54): 이번 계절 주에 낚은 제철 어종과 계절마다 완성한 횟수 */
+  seasonDex: SeasonDex
 }
 /** 버리는 곳(v18): 가방(어디서나, 50%)·마을회관 쓰레기통(5%) */
 export type DiscardAt = 'bag' | 'trash'
@@ -443,7 +459,7 @@ export const newIsle = (layout: IsleLayoutId): IsleState => ({
   house: 0, furniture: {}, placed: [], decoBox: {}, deco: [],
 })
 // econ은 v27 서버부터 나간다: 옛 서버 응답에는 없으니 화면은 없으면 newEcon()으로 본다.
-export type View = Omit<State, 'pending' | 'buffs' | 'sold' | 'fridge' | 'shoesTier' | 'isle' | 'nextFishId' | 'econ' | 'gallery' | 'stats' | 'daily' | 'achv' | 'farm' | 'mine'> & { pending: PendingView | null; farm?: FarmState | null; mine?: MineView | null; buffs?: BuffId[]; sold?: Sold; fridge?: Fish[]; shoesTier?: ShoeTier; isle?: State['isle']; econ?: Econ; gallery?: Gallery; stats?: Stats; daily?: Daily; achv?: Achv; gold: number }
+export type View = Omit<State, 'pending' | 'buffs' | 'sold' | 'fridge' | 'shoesTier' | 'isle' | 'nextFishId' | 'econ' | 'gallery' | 'stats' | 'daily' | 'achv' | 'farm' | 'mine' | 'seasonDex'> & { pending: PendingView | null; seasonDex?: SeasonDex; farm?: FarmState | null; mine?: MineView | null; buffs?: BuffId[]; sold?: Sold; fridge?: Fish[]; shoesTier?: ShoeTier; isle?: State['isle']; econ?: Econ; gallery?: Gallery; stats?: Stats; daily?: Daily; achv?: Achv; gold: number }
 
 type Out = { state: State; result?: unknown; gold?: number; baseGold?: number } | { error: string }
 type Ctx = { now: number; rng: () => number; gold: number; econRate?: number; donated?: number }
@@ -489,6 +505,7 @@ const init = (): State => ({
   achv: newAchv(),
   farm: null,
   mine: null,
+  seasonDex: newSeasonDex(),
 })
 
 const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -922,6 +939,9 @@ function legacyGold(raw: unknown, fromVersion: number): number {
 }
 
 // 옛 세이브의 gold는 읽지 않는다(legacyGold가 지갑으로 옮긴다).
+/** 계절 도감(seasonDex)이 생긴 버전 */
+const SEASON_DEX_VERSION = 54
+
 function migrate(raw: unknown, fromVersion: number): State {
   const base = init()
   if (!isObj(raw)) return base
@@ -1032,6 +1052,8 @@ function migrate(raw: unknown, fromVersion: number): State {
     // v36 이하에는 광산이 없다(null). 망가진 모양은 고쳐 읽는다. v41 이하는 deepest를 40층 기준으로 옮긴다(mine/state.ts).
     // migrate에는 시계가 없어 체력 시각은 표시 ENERGY_UNSET_AT(하루치로 읽고, 다음 행동에서 그 시각으로 잰다: apply·mine/actions.ts)
     mine: migrateMine(raw.mine, fromVersion, ENERGY_UNSET_AT),
+    // v53 이하에는 계절 도감이 없다(빈 도감, 다음 포획부터 센다)
+    seasonDex: fromVersion >= SEASON_DEX_VERSION ? migrateSeasonDex(raw.seasonDex) : newSeasonDex(),
   }
 }
 
@@ -1187,7 +1209,8 @@ function migrateIsle(raw: unknown, fromVersion: number): IsleState | null {
 /** pending 형식이 지금과 같아진 버전(v18). 그 전 세이브의 진행 중 낚시는 버린다 */
 const PENDING_FORMAT_SINCE = 18
 const SEASON_IDS: readonly string[] = ['spring', 'summer', 'autumn', 'winter']
-const WEATHER_IDS: readonly string[] = ['sun', 'rain']
+// v51까지는 'sun'·'rain'뿐이었고 둘 다 지금 날씨 목록에 그대로 있다
+const WEATHER_IDS: readonly string[] = WEATHERS
 /**
  * 진행 중 낚시를 버전이 바뀌어도 이어 준다(어종 확장 v19, 배포 순간 낚던 물고기를 잃지 않게).
  * 형식이 같은 버전(PENDING_FORMAT_SINCE 이상)이고 어종·지역·자리를 알고 값이 모두 온전할 때만, 아니면 null
@@ -1380,12 +1403,20 @@ function setTitle(state: State, a: Record<string, unknown>, donated: number): Ou
     if (!patronTitleOk(a.id, donated)) return { error: 'need_vault_gift' }
     return { state: { ...state, achv: { ...state.achv, title: a.id } } }
   }
+  if (typeof a.id === 'string' && isSeasonTitle(a.id)) {
+    if (!seasonTitleOk(state.seasonDex, a.id)) return { error: 'need_season_dex' }
+    return { state: { ...state, achv: { ...state.achv, title: a.id } } }
+  }
   if (typeof a.id !== 'string' || !hasTitle(state.achv, a.id)) return { error: 'no_title' }
   return { state: { ...state, achv: { ...state.achv, title: a.id } } }
 }
 
 /** 행동 결과에 붙는 데일리·업적 알림(없으면 결과에 넣지 않는다) */
-export type GoalsResult = { daily?: string[]; rewards?: Reward[]; allDone?: true; weekly?: true; achv?: { id: string; tier: number; gold: number }[] }
+export type GoalsResult = {
+  daily?: string[]; rewards?: Reward[]; allDone?: true; weekly?: true; achv?: { id: string; tier: number; gold: number }[]
+  /** 계절 도감(v54): 이번에 새로 채운 제철 어종 수와 이번 주 진행, 다 채운 계절 */
+  season?: { added: number; n: number; of: number; cleared?: Season }
+}
 
 /**
  * 데일리·업적 처리(설계 §4): 사건 → 통계 → 오늘 과제 진행·보상 → 업적 단계 지급 → 오늘 과제가 없으면 뽑기.
@@ -1399,6 +1430,8 @@ function withGoals(prev: State, r: { state: State; result?: unknown; gold?: numb
   let state: State = events.length > 0 ? { ...s0, stats: applyStats(s0.stats, events, ctx.now) } : s0
   const d = progressDaily(state, events, ctx.now)
   state = d.state
+  const sd = progressSeasonDex(state.seasonDex ?? newSeasonDex(), events, ctx.now)
+  if (sd.added.length > 0) state = { ...state, seasonDex: sd.dex }
   const a = grantAchievements(state)
   state = ensureDaily(a.state, ctx.now, ctx.rng)
   const goals: GoalsResult = {
@@ -1407,6 +1440,7 @@ function withGoals(prev: State, r: { state: State; result?: unknown; gold?: numb
     ...(d.allDone ? { allDone: true as const } : {}),
     ...(d.weekly ? { weekly: true as const } : {}),
     ...(a.got.length > 0 ? { achv: a.got } : {}),
+    ...(sd.added.length > 0 ? { season: { added: sd.added.length, n: sd.dex.caught.length, of: SEASON_DEX[seasonOfWeek(sd.dex.week)].length, ...(sd.cleared ? { cleared: sd.cleared } : {}) } } : {}),
   }
   const hasGoals = Object.keys(goals).length > 0
   const result = hasGoals ? { ...(isObj(r.result) ? r.result : {}), goals } : r.result
@@ -1475,7 +1509,17 @@ export const logic: WorldLogic<State, Action, View> = {
   // 51: 벌목 미니게임 — 31그루가 KST 날짜마다 하나씩 돌아가며 켜지고(chop.ts treeOfDay), chop은 입력 기록 log를 받아 서버가 다시 돌린다
   //     (chopGame.ts: 30초, 점점 빨리 주는 기력, 잘못 베면 0.5초 멈칫). 나무 = min(35, ⌊벤 횟수 × 35/100⌋) × 도끼 단계, 넘친 몫은 버린다.
   //     데일리 d-gather는 벤 횟수, 업적 자원 캐기는 기본 나무 수만큼 센다. 세이브 형식 변화 없음(isle.gathered는 그날 나무 id 하나)
-  version: 51,
+  // 52: 날씨 개편 — 게임 하루마다 맑음·비였던 날씨가 실제 몇 분~수십 분 이어지는 9종(+무지개) 사슬(clock.ts weatherDay). 어종·과제의
+  //     날씨 조건은 날씨 하나 또는 묶음(맑은 날·비·눈·궂은 날). 옛 '비' 조건은 비·눈, 좁은 시간대 전설 8종은 날씨 조건(무지개 청새치는 무지개, ×3).
+  //     흐림은 입질 대기 ×0.9, 뇌우는 전설 ×1.5(WEATHER_FX). 세이브 형식 변화 없음(던질 때 저장한 옛 sun·rain 조건은 그대로 읽는다)
+  // 53: 제철 개편 — 고급 자리마다 제철 희귀를 계절·날씨로 묶고 나오는 동안 등급 안 가중치 boost(×2~4, pickBoosted).
+  //     아로와나 겨울(섞임 싸움), 자치 봄·가을, 피라루쿠 여름, 투구게 가을, 귀상어 여름, 참다랑어 가을·겨울, 톱상어 비·눈, 만새기 맑음,
+  //     황복 ×2, 칠성장어·대왕오징어는 밤 조건 뺌. 값도 함께 조정. 늘 나오는 희귀 6종(디스커스·은연어·보우핀·민어·돛새치·줄가자미) 추가.
+  //     세이브 형식 변화 없음
+  // 54: 계절 도감(seasonDex.ts, 세이브 seasonDex) — 계절 주마다 그 계절 제철 어종을 다 낚으면 계절 칭호(season-*)·계절 꾸미기
+  //     (벚나무·파라솔·단풍나무·눈사람). 데일리 「제철 낚기」(d-season), 업적 「여러 날씨에서 낚기」(a-weathers)·숨은 업적 「번개를 낚은 자」
+  //     (h-thunder-legend, 통계 weathers). 데일리 뽑기 후보가 늘어 같은 난수의 과제가 달라진다
+  version: 54,
   wallet: true,
   init,
   migrate,
@@ -1634,6 +1678,7 @@ function makeDeco(state: State, a: Record<string, unknown>, gold: number, donate
   const d = DECOS.find((x) => x.id === a.id)
   if (!d) return { error: 'bad_deco' }
   if (d.id === 'memorialLamp' && donated < LAMP_NEED) return { error: 'need_vault_gift' }
+  if (!seasonDecoOk(state.seasonDex, d.id)) return { error: 'need_season_dex' }
   if ((isle.decoBox[d.id] ?? 0) >= FURN_CAP) return { error: 'deco_full' }
   if (a.price !== d.cost.gold) return { error: 'price_changed' }
   if (!hasMats(isle.mats, d.cost)) return { error: 'not_enough_mats' }

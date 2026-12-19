@@ -29,7 +29,7 @@ function withScroll(run: (scrolled: string[]) => void) {
 test('가이드북: 제목·최근 수정·분류·목차가 뜨고 고치기·추천 같은 버튼은 없다', () => {
   renderDoc('fishing-guide')
   expect(screen.getByRole('heading', { level: 2, name: '펨타듀 밸리 가이드북' })).toBeTruthy()
-  expect(screen.getByText('최근 수정 시각: 2026. 12. 9.')).toBeTruthy()
+  expect(screen.getByText('최근 수정 시각: 2026. 12. 19.')).toBeTruthy()
   expect(document.querySelector('.board-cat-name')?.textContent).toBe('펨타듀 밸리')
   const toc = screen.getByRole('navigation', { name: '목차' })
   const items = Array.from(toc.querySelectorAll('li')).map((li) => li.textContent)
@@ -47,11 +47,11 @@ test('가이드북 문서 안 링크([[#제목]])는 모두 있는 문단을 가
   for (const t of targets) expect(titles).toContain(t)
 })
 
-test('가이드북 부록은 어종 169종이고 화폐는 JWD로 적는다', () => {
+test('가이드북 부록은 어종 175종이고 화폐는 JWD로 적는다', () => {
   const body = getBoardDoc('fishing-guide')!.body
   const appendix = body.slice(body.indexOf('== 전체 어종 =='))
   const fish = appendix.split('\n').filter((l) => /^\|\| .+ \|\| (흔함|드묾|희귀|전설|신화) \|\|/.test(l))
-  expect(fish).toHaveLength(169)
+  expect(fish).toHaveLength(175)
   expect(body).not.toMatch(/\d G\b/)
 })
 

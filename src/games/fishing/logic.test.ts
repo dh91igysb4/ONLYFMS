@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { rngFromSeed } from '../../shared/rng.ts'
 import { teleportFee, teleporterWorld } from './teleport.ts'
 import { DEFAULT_OUTFIT, isShopItem, newlyEarned, ownsWear, unlockMet, WEAR, wearKey } from './wardrobe.ts'
-import { SEASON_ANCHOR_MS, conditionsAt, type Conditions, type Season, type Weather } from './clock.ts'
+import { SEASON_ANCHOR_MS, conditionsAt, isWet, type Conditions, type Season, type Weather } from './clock.ts'
 import { AREAS, FISHING_AREAS, FRIDGE_SIZE, FRIDGES, fridgeSize, TP_BASE, TP_PER_10, BAGS, bagSize, BUFF_FX, CHALLENGES, DEFAULT_AREAS, HOOK_GRACE_MS, HOOK_WINDOW_MS, LEGEND_CHANCE, MIN_FIGHT_MS, MYTHIC_CHANCE, PIER_POWER_BONUS, ISLE_LAYOUTS, RODS, SPECIES, speciesAvailable, TACKLE_FX, TACKLES, UNLOCKS, type AreaId, type Species, type TackleId } from './data.ts'
 import { HOUSE_MOVE_COST, canDecorate, canMoveTo, isleArrival, isleDoorFront, isleMap, isleZoneTiles } from './isle.ts'
 import { ALL_AREAS_OPEN, isWalkable, reachableTiles, tileAt } from './map.ts'
@@ -10,7 +10,7 @@ import { migrateStats, newStats } from './stats.ts'
 import { newDaily } from './daily.ts'
 import { DONE_ACHV, newAchv } from './achievements.ts'
 import { econInvest } from './invest.ts'
-import { challengeMatches, decayedSale, discardFee, kstDay, sellRatePct, soldToday, LAST_GOLD_IN_SAVE, logic, pickPool, price, progressChallenges, rollCatch, PREVIEW_AREAS_KEY, PREVIEW_ISLE_KEY, sellPrice, sizePercentile, teleporterOpen, type Action, type CastCtx, type Fish, type IsleState, type Pending, type State, type View } from './logic.ts'
+import { challengeMatches, decayedSale, pickBoosted, discardFee, kstDay, sellRatePct, soldToday, LAST_GOLD_IN_SAVE, logic, pickPool, price, progressChallenges, rollCatch, PREVIEW_AREAS_KEY, PREVIEW_ISLE_KEY, sellPrice, sizePercentile, teleporterOpen, type Action, type CastCtx, type Fish, type IsleState, type Pending, type State, type View } from './logic.ts'
 import { newEcon } from './research.ts'
 import { newGallery } from './gallery.ts'
 import { M1_FIXTURE, SPECIES_BEFORE_EXPANSION, TMP_DEEP, TMP_FLAT, TMP_MYTH, steadyChopLog, withSpeciesPrefix, withTempData } from './testFixtures.ts'
@@ -158,12 +158,13 @@ describe('rollCatch', () => {
       expect(roll({ ...r, legends: ['golden-mandarin'] }, 0.01)).not.toBe('golden-mandarin')
       expect(roll(r, 0.5)).not.toBe('golden-mandarin')
     })
-    it('은빛 대왕송어: 호수·가을 4~7시·rod 3·power 0.95에서만', () => {
-      const r = { area: 'lake' as const, spot: 'lake', cond: cond('autumn', 5), rodTier: 3 as const, power: 0.95 }
+    it('은빛 대왕송어: 호수·가을 안개(v52, 시간 무관)·rod 3·power 0.95에서만', () => {
+      const r = { area: 'lake' as const, spot: 'lake', cond: cond('autumn', 5, 'fog'), rodTier: 3 as const, power: 0.95 }
       expect(roll(r, 0.01)).toBe('silver-king-trout')
+      expect(roll({ ...r, cond: cond('autumn', 15, 'fog') }, 0.01)).toBe('silver-king-trout')
       expect(roll({ ...r, power: 0.94 }, 0.01)).not.toBe('silver-king-trout')
-      expect(roll({ ...r, cond: cond('spring', 5) }, 0.01)).not.toBe('silver-king-trout')
-      expect(roll({ ...r, cond: cond('autumn', 8) }, 0.01)).not.toBe('silver-king-trout')
+      expect(roll({ ...r, cond: cond('spring', 5, 'fog') }, 0.01)).not.toBe('silver-king-trout')
+      expect(roll({ ...r, cond: cond('autumn', 5) }, 0.01)).not.toBe('silver-king-trout')
       expect(roll({ ...r, rodTier: 2 }, 0.01)).not.toBe('silver-king-trout')
       expect(roll({ ...r, legends: ['silver-king-trout'] }, 0.01)).not.toBe('silver-king-trout')
     })
@@ -175,14 +176,26 @@ describe('rollCatch', () => {
       expect(roll({ ...r, rodTier: 3 }, 0.01)).not.toBe('fire-dragonfish')
       expect(roll({ ...r, power: 0.94 }, 0.01)).not.toBe('fire-dragonfish')
     })
-    it('무지개 청새치: sea·맑음·11~14시·rod 4·power 0.95에서만', () => {
-      const r = { area: 'island' as const, spot: 'sea', cond: cond('summer', 12), rodTier: 4 as const, power: 0.95 }
+    it('무지개 청새치: sea·무지개(v52, 시간 무관)·rod 4·power 0.95에서만, 확률은 전설의 3배', () => {
+      const r = { area: 'island' as const, spot: 'sea', cond: cond('summer', 12, 'rainbow'), rodTier: 4 as const, power: 0.95 }
       expect(roll(r, 0.01)).toBe('rainbow-marlin')
+      expect(roll({ ...r, cond: cond('summer', 3, 'rainbow') }, 0.01)).toBe('rainbow-marlin')
+      expect(roll(r, 3 * LEGEND_CHANCE - 1e-9)).toBe('rainbow-marlin')
+      expect(roll(r, 3 * LEGEND_CHANCE)).not.toBe('rainbow-marlin')
       expect(roll({ ...r, spot: 'lagoon' }, 0.01)).not.toBe('rainbow-marlin')
+      expect(roll({ ...r, cond: cond('summer', 12) }, 0.01)).not.toBe('rainbow-marlin')
       expect(roll({ ...r, cond: cond('summer', 12, 'rain') }, 0.01)).not.toBe('rainbow-marlin')
-      expect(roll({ ...r, cond: cond('summer', 14) }, 0.01)).not.toBe('rainbow-marlin')
-      expect(roll({ ...r, cond: cond('summer', 10) }, 0.01)).not.toBe('rainbow-marlin')
       expect(roll({ ...r, rodTier: 3 }, 0.01)).not.toBe('rainbow-marlin')
+    })
+    it('날씨 효과(v52): 뇌우는 전설 ×1.5(신화는 그대로), 흐림은 입질 대기 ×0.9, 다른 날씨는 그대로', () => {
+      const g = { area: 'river' as const, spot: 'river', cond: cond('summer', 12, 'thunder'), rodTier: 3 as const, power: 0.95 }
+      expect(roll(g, 1.5 * LEGEND_CHANCE - 1e-9)).toBe('golden-mandarin')
+      expect(roll(g, 1.5 * LEGEND_CHANCE)).not.toBe('golden-mandarin')
+      expect(roll({ ...g, cond: cond('summer', 12, 'rain') }, 1.5 * LEGEND_CHANCE - 1e-9)).not.toBe('golden-mandarin')
+      const bite = (w: Weather) => rollCatch(sequence(0.9, 0.5, 0.5, 0.5, 0.5), ctxOf({ cond: cond('spring', 12, w) })).biteDelayMs
+      expect(bite('cloudy')).toBe(Math.round((1500 + 0.5 * 4500) * 0.9))
+      expect(bite('sun')).toBe(1500 + 0.5 * 4500)
+      expect(bite('fog')).toBe(bite('sun'))
     })
     it('백년 가물치: power 0.1에서도 봄 밤 연못 rod 3이면 후보(power 0), 그 외 조건은 아님', () => {
       const f = { area: 'forest' as const, spot: 'pond', cond: cond('spring', 22), rodTier: 3 as const, power: 0.1 }
@@ -406,7 +419,7 @@ function asOldFish(raw: unknown, m: State): State {
 // + v20 신발(옛 세이브는 기본 장화)
 /** v31 통계·데일리·업적을 뺀 모양(옛 migrate 시험이 v30 모양으로 비교할 때) */
 const noGoals = (x: object) => { const { stats: _s, daily: _d, achv: _a, ...rest } = x as Record<string, unknown>; return rest }
-const W0 = { wardrobe: [] as string[], outfit: { ...DEFAULT_OUTFIT }, sold: { day: '', n: 0 }, fridge: [] as Fish[], shoesTier: 1, isle: null, farm: null, mine: null }
+const W0 = { wardrobe: [] as string[], outfit: { ...DEFAULT_OUTFIT }, sold: { day: '', n: 0 }, fridge: [] as Fish[], shoesTier: 1, isle: null, farm: null, mine: null, seasonDex: { week: -1, caught: [] as string[], clears: {} } }
 const ok = (r: Played) => {
   if ('error' in r) throw new Error(`unexpected error ${r.error}`)
   return r
@@ -423,7 +436,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(51)
+    expect(logic.version).toBe(54)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -838,7 +851,7 @@ describe('fishing WorldLogic', () => {
 
   it('5·6단계 낚싯대로도 4단계와 같은 규칙으로 던진다(전설 포함)', () => {
     for (const rodTier of [5, 6] as const) {
-      const c = rollCatch(() => 0.01, { rodTier, power: 0.95, sizeBonus: 0, area: 'island', spot: 'sea', cond: cond('summer', 12), legends: [], equipped: [] })
+      const c = rollCatch(() => 0.01, { rodTier, power: 0.95, sizeBonus: 0, area: 'island', spot: 'sea', cond: cond('summer', 12, 'rainbow'), legends: [], equipped: [] })
       expect(c.species).toBe('rainbow-marlin')
     }
   })
@@ -942,18 +955,18 @@ describe('fishing WorldLogic', () => {
     expect(m.pending).toBeNull()
   })
 
-  it("records: empty state -> 0, 0, '0/169'; after a catch biggest detail is the species name", () => {
+  it("records: empty state -> 0, 0, '0/175'; after a catch biggest detail is the species name", () => {
     expect(logic.records(logic.init())).toEqual([
       { key: 'total_earned', value: 0 },
       { key: 'biggest', value: 0 },
-      { key: 'dex', value: 0, detail: '0/169' },
+      { key: 'dex', value: 0, detail: '0/175' },
       { key: 'challenges', value: 0, detail: '0/10' },
     ])
     const s = fresh({ totalEarned: 70, dex: { anchovy: { count: 1, maxCm: 12 }, grouper: { count: 1, maxCm: 100 } } })
     expect(logic.records(s).filter((r) => r.key !== 'achv')).toEqual([
       { key: 'total_earned', value: 70 },
       { key: 'biggest', value: 100, detail: '다금바리' },
-      { key: 'dex', value: 2, detail: '2/169' },
+      { key: 'dex', value: 2, detail: '2/175' },
       { key: 'challenges', value: 0, detail: '0/10' },
     ])
   })
@@ -1199,12 +1212,16 @@ describe('도전과제', () => {
     expect(more.result).toEqual({ caught: { id: 1, origin: 'normal' as const, species: 'goby', sizeCm: 10, perfect: true } })
   })
 
-  it('강 비: 비 오는 날 던지고 맑은 날 거둬도 센다; 맑은 날 던지고 비 올 때 거두면 안 센다', () => {
-    // 거두는 시각(now)은 맑은 날·다른 계절이어도 된다(챈 시각은 싸움 시간 상한 안으로)
-    const sunnyNow = nowAt(5, 9)
+  it('강 비: 비·눈 오는 때 던지고 맑은 때 거둬도 센다; 맑은 때 던지고 비 올 때 거두면 안 센다', () => {
+    // 거두는 시각(now)은 맑은 때·다른 계절이어도 된다(챈 시각은 싸움 시간 상한 안으로)
+    let sunnyNow = nowAt(5, 9)
+    while (isWet(conditionsAt(sunnyNow).weather)) sunnyNow += 60_000
     const rainCast = hooked({ area: 'river', spot: 'river', species: 'pale-chub', cond: cond('summer', 12, 'rain'), hookedAt: sunnyNow - 5000 })
-    expect(conditionsAt(sunnyNow).weather === 'sun' || conditionsAt(sunnyNow).season !== 'summer').toBe(true)
     expect(land(rainCast, false, sunnyNow).state.challenges['river-rain']).toEqual({ progress: 1, done: false })
+    // v52: 가랑비·겨울 눈도 비·눈 묶음이라 센다, 흐림·안개는 아니다
+    expect(land(hooked({ area: 'river', spot: 'river', species: 'pale-chub', cond: cond('spring', 12, 'drizzle') })).state.challenges['river-rain']).toEqual({ progress: 1, done: false })
+    expect(land(hooked({ area: 'river', spot: 'river', species: 'pale-chub', cond: cond('winter', 12, 'snow') })).state.challenges['river-rain']).toEqual({ progress: 1, done: false })
+    expect(land(hooked({ area: 'river', spot: 'river', species: 'pale-chub', cond: cond('spring', 12, 'cloudy') })).state.challenges).toEqual({})
     const sunCast = hooked({ area: 'river', spot: 'river', species: 'pale-chub', cond: cond('summer', 12, 'sun') })
     expect(land(sunCast).state.challenges).toEqual({})
     expect(landTimes({ area: 'river', spot: 'river', species: 'pale-chub', cond: cond('winter', 3, 'rain') }, 5).challenges['river-rain']).toEqual({ progress: 5, done: true })
@@ -1693,7 +1710,7 @@ describe('migrate 버프 (v11)', () => {
   })
   it('v10(옷장) 세이브: 산 옷·업적 옷·입은 옷이 그대로 남고 buffs []', () => {
     const v10 = { ...v9, wardrobe: ['hat:straw', 'top:marine', 'hat:crown'], outfit: { ...DEFAULT_OUTFIT, hat: 'straw', top: 'marine' } }
-    expect(migrateW(v10, 10)).toEqual({ ...v10, buffs: [], sold: { day: '', n: 0 }, fridge: [], shoesTier: 1, isle: null, farm: null, mine: null })
+    expect(migrateW(v10, 10)).toEqual({ ...v10, buffs: [], sold: { day: '', n: 0 }, fridge: [], shoesTier: 1, isle: null, farm: null, mine: null, seasonDex: { week: -1, caught: [], clears: {} } })
     // 옷장 행동은 v11에서도 그대로
     const s = migrateW(v10, 10)
     const r = play(s, { type: 'wear', slot: 'hat', id: 'crown' }, { now: T0, rng: fixedRng })
@@ -1755,8 +1772,8 @@ describe('갯벌·늪지 (logic.version 12)', () => {
     // r0가 신화 확률 이상이면 일반 등급
     expect(rollCatch(sequence(MYTHIC_CHANCE, 0.5, 0.5, 0.5, 0.5), ctxOf({ ...night, rodTier: 5, legends: ['century-snakehead', 'thousand-turtle'] })).species).not.toBe('imugi')
   })
-  it('천년 자라가 남았으면 같은 판에서 천년 자라가 후보(이무기 아님): 비 오는 4시', () => {
-    const c = ctxOf({ area: 'swamp', spot: 'bog', cond: cond('spring', 4, 'rain'), power: 0.95, rodTier: 5, legends: ['century-snakehead'] })
+  it('천년 자라가 남았으면 같은 판에서 천년 자라가 후보(이무기 아님): 가랑비 오는 밤(v52)', () => {
+    const c = ctxOf({ area: 'swamp', spot: 'bog', cond: cond('spring', 22, 'drizzle'), power: 0.95, rodTier: 5, legends: ['century-snakehead'] })
     expect(rollCatch(sequence(0, 0.5, 0.5, 0.5, 0.5), c).species).toBe('thousand-turtle')
   })
   it('이무기를 잡으면 legends·buffs(imugi-scale)', () => {
@@ -1845,15 +1862,15 @@ describe('산정 호수·난파선 (logic.version 13)', () => {
       expect(sp.spots).toContain(spot)
     }
   })
-  it('천지 백룡: 맑은 0~4시 얼음 구멍, 백골 + 은빛 대왕송어·설백 자치 + 힘 0.95 + r0 0 → 백룡; 하나라도 빠지면 아니다', () => {
-    const base = { area: 'summit' as const, spot: 'ice', cond: cond('summer', 2), power: 0.95, rodTier: 5 as const, legends: ['silver-king-trout', 'snowwhite-taimen'] }
+  it('천지 백룡: 겨울 눈·눈보라(v52) 얼음 구멍, 백골 + 은빛 대왕송어·설백 자치 + 힘 0.95 + r0 0 → 백룡; 하나라도 빠지면 아니다', () => {
+    const base = { area: 'summit' as const, spot: 'ice', cond: cond('winter', 2, 'snow'), power: 0.95, rodTier: 5 as const, legends: ['silver-king-trout', 'snowwhite-taimen'] }
     const roll = (over: Partial<CastCtx> = {}, r0 = 0) => rollCatch(sequence(r0, 0.5, 0.5, 0.5, 0.5), ctxOf({ ...base, ...over })).species
     expect(roll()).toBe('white-dragon')
-    expect(roll({ cond: cond('winter', 2) })).toBe('white-dragon')
+    expect(roll({ cond: cond('winter', 14, 'blizzard') })).toBe('white-dragon')
     expect(roll({ legends: ['snowwhite-taimen'] })).not.toBe('white-dragon')
     expect(roll({ rodTier: 4 })).not.toBe('white-dragon')
+    expect(roll({ cond: cond('winter', 2) })).not.toBe('white-dragon')
     expect(roll({ cond: cond('summer', 2, 'rain') })).not.toBe('white-dragon')
-    expect(roll({ cond: cond('summer', 5) })).not.toBe('white-dragon')
     expect(roll({ spot: 'hotspring' })).not.toBe('white-dragon')
     expect(roll({}, MYTHIC_CHANCE)).not.toBe('white-dragon')
   })
@@ -1880,8 +1897,8 @@ describe('산정 호수·난파선 (logic.version 13)', () => {
     expect(b.state.buffs).toEqual(['imugi-scale', 'dragon-breath', 'dragon-pearl'])
     expect(b.state.legends).toContain('dragon-king')
   })
-  it('records: dex n/169', () => {
-    expect(logic.records(logic.init()).find((r) => r.key === 'dex')).toEqual({ key: 'dex', value: 0, detail: '0/169' })
+  it('records: dex n/175', () => {
+    expect(logic.records(logic.init()).find((r) => r.key === 'dex')).toEqual({ key: 'dex', value: 0, detail: '0/175' })
   })
   it('migrate v12 세이브(갯벌·늪지·이무기) → 그대로; v13 세이브(산정·난파선·새 신화·버프 셋) → 그대로, version 13', () => {
     const v12 = {
@@ -2086,7 +2103,7 @@ describe('v14 지갑 계약', () => {
     const { gold: _g, ...rest } = v13
     expect(m).not.toHaveProperty('gold')
     const legacyBag = rest.bag.map((f, i) => ({ ...f, id: i + 1, origin: 'legacy' }))
-    expect(m).toEqual({ ...rest, bag: legacyBag, nextFishId: 3, sold: { day: '', n: 0 }, fridge: [], shoesTier: 1, isle: null, econ: newEcon(), gallery: newGallery(), stats: migrateStats(undefined, rest.dex, newGallery()), daily: newDaily(), achv: newAchv(), farm: null, mine: null })
+    expect(m).toEqual({ ...rest, bag: legacyBag, nextFishId: 3, sold: { day: '', n: 0 }, fridge: [], shoesTier: 1, isle: null, econ: newEcon(), gallery: newGallery(), stats: migrateStats(undefined, rest.dex, newGallery()), daily: newDaily(), achv: newAchv(), farm: null, mine: null, seasonDex: { week: -1, caught: [], clears: {} } })
     expect(logic.legacyGold!(v13, 13)).toBe(123_456)
     // 이전 뒤(v14) 세이브를 다시 읽어도 같고, 골드는 다시 나오지 않는다
     expect(logic.migrate(JSON.parse(JSON.stringify(m)), 14)).toEqual(m)
@@ -2278,7 +2295,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(51)
+    expect(logic.version).toBe(54)
   })
 })
 
@@ -2673,6 +2690,18 @@ describe('내 섬 D단계 바깥 꾸미기 (v25, 설계 2026-11-26-my-isle-d §4
     expect(r.state.isle!.mats).toMatchObject({ wood: 0, stone: 0, iron: 0 })
     expect(r.state.gold).toBe(0)
   })
+  it('계절 꾸미기는 그 계절 도감을 한 번 완성해야 만든다(v54)', () => {
+    const mats = { wood: 4, stone: 1, iron: 1, crystal: 0, goldOre: 0 }
+    const s = fresh({ gold: 3000, isle: isle({ mats }) })
+    for (const [id, season] of [['cherryTree', 'spring'], ['parasol', 'summer'], ['mapleTree', 'autumn'], ['snowman', 'winter']] as const) {
+      const a = { type: 'makeDeco', id, price: 3000 } as const
+      expect(err(play(s, a, ctx())), id).toBe('need_season_dex')
+      expect(err(play({ ...s, seasonDex: { week: 0, caught: [], clears: { [season === 'spring' ? 'winter' : 'spring']: 3 } } }, a, ctx())), id).toBe('need_season_dex')
+      const r = ok(play({ ...s, seasonDex: { week: 0, caught: [], clears: { [season]: 1 } } }, a, ctx()))
+      expect(r.state.isle!.decoBox, id).toEqual({ [id]: 1 })
+      expect(r.state.gold).toBe(0)
+    }
+  })
   it('후원자 조끼는 기부 50만을 넘기는 행동에서 옷장에 들어오고 migrate 뒤에도 남는다', () => {
     const s = fresh({})
     const a = { type: 'setTitle', id: null } as const
@@ -2867,7 +2896,7 @@ describe('광산 철광석 1개 (v38)', () => {
   it('v37 세이브는 그대로 옮겨진다', () => {
     const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
     expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
-    expect(logic.version).toBe(51)
+    expect(logic.version).toBe(54)
   })
 })
 
@@ -2875,7 +2904,7 @@ describe('판매 감쇠 첫 구간 200마리 (v43)', () => {
   it('v42 세이브는 그대로 옮겨진다(세이브 형식 변화 없음)', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 42)).toEqual(raw)
-    expect(logic.version).toBe(51)
+    expect(logic.version).toBe(54)
   })
 })
 
@@ -2883,7 +2912,7 @@ describe('마을 금고 후원 (v39)', () => {
   it('v38 세이브는 그대로 옮겨진다', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 38)).toEqual(raw)
-    expect(logic.version).toBe(51)
+    expect(logic.version).toBe(54)
   })
 })
 
@@ -3090,3 +3119,87 @@ describe('돌려 놓기·도면 편집 옮기기 (v50)', () => {
     expect(logic.migrate({ ...logic.init(), isle: old }, 49).isle!.placed).toEqual([{ id: 'bed', tx: 1, ty: 2 }])
   })
 })
+
+describe('날씨 개편 (v52)', () => {
+  it('v51 세이브(던질 때 조건이 옛 sun·rain)는 그대로 옮겨지고, 비로 던진 낚시는 비·눈 과제로 센다', () => {
+    const pending = { species: 'pale-chub', sizeCm: 10, biteDelayMs: 3000, startedAt: T0, hookedAt: BITE, area: 'river' as const, spot: 'river', cond: cond('winter', 12, 'rain'), power: 0.5 }
+    const raw = { ...logic.init(), areas: [...DEFAULT_AREAS], pending }
+    const m = logic.migrate(structuredClone(raw), 51) as State
+    expect(m).toEqual(raw)
+    const r = ok(play(m, { type: 'resolve', success: true, perfect: false }, ctx(BITE + MIN_FIGHT_MS)))
+    expect(r.state.challenges['river-rain']).toEqual({ progress: 1, done: false })
+    const sunny = logic.migrate(structuredClone({ ...raw, pending: { ...pending, cond: cond('spring', 12, 'sun') } }), 51) as State
+    expect(sunny.pending?.cond.weather).toBe('sun')
+  })
+  it('새 날씨로 던진 진행 중 낚시도 다시 읽는다(모르는 날씨는 버린다)', () => {
+    const pending = { species: 'pale-chub', sizeCm: 10, biteDelayMs: 3000, startedAt: T0, hookedAt: null, area: 'river' as const, spot: 'river', cond: cond('summer', 12, 'thunder'), power: 0.5 }
+    const raw = { ...logic.init(), pending }
+    expect((logic.migrate(structuredClone(raw), 52) as State).pending?.cond.weather).toBe('thunder')
+    const bad = { ...raw, pending: { ...pending, cond: { ...pending.cond, weather: 'hail' } } }
+    expect((logic.migrate(structuredClone(bad), 52) as State).pending).toBeNull()
+  })
+  it('던지기는 서버 시각의 날씨(conditionsAt)를 저장한다', () => {
+    const now = T0 + 7 * 60_000
+    const r = ok(play(fresh(), { type: 'cast', area: 'pier', power: 0.5 }, ctx(now)))
+    expect(r.state.pending?.cond.weather).toBe(conditionsAt(now).weather)
+  })
+})
+
+describe('제철 개편 (v53)', () => {
+  const sp = (id: string, boost?: number): Species => ({ ...SPECIES[0], id, boost })
+  it('boost가 모두 1이면 pickBoosted는 옛 pool[floor(r × 길이)]와 같다', () => {
+    const pool = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => sp(id))
+    for (let i = 0; i < 1000; i++) {
+      const r = i / 1000
+      expect(pickBoosted(pool, r).id).toBe(pool[Math.floor(r * pool.length)].id)
+    }
+  })
+  it('boost만큼 몫이 커진다: [×3, 1, 1]이면 r < 0.6이 첫 어종', () => {
+    const pool = [sp('a', 3), sp('b'), sp('c')]
+    expect(pickBoosted(pool, 0).id).toBe('a')
+    expect(pickBoosted(pool, 0.599).id).toBe('a')
+    expect(pickBoosted(pool, 0.6).id).toBe('b')
+    expect(pickBoosted(pool, 0.8).id).toBe('c')
+    expect(pickBoosted(pool, 0.99999).id).toBe('c')
+  })
+  it('겨울 온천의 희귀는 아로와나(×3)가 가장 자주, 다른 계절에는 아로와나가 없다', () => {
+    const rare = (season: Season) => SPECIES.filter((s) => s.rarity === 'rare' && speciesAvailable(s, 'summit', 'hotspring', cond(season, 12), 4))
+    const winter = rare('winter')
+    expect(winter.map((s) => s.id)).toContain('arowana')
+    const total = winter.reduce((a, s) => a + (s.boost ?? 1), 0)
+    let lo = 0
+    for (const s of winter) {
+      if (s.id === 'arowana') expect(pickBoosted(winter, (lo + 0.5) / total).id).toBe('arowana')
+      lo += s.boost ?? 1
+    }
+    for (const season of ['spring', 'summer', 'autumn'] as const) expect(rare(season).map((s) => s.id)).not.toContain('arowana')
+  })
+  it('v52 세이브(제철이 지난 어종을 걸어 둔 낚시 포함)는 그대로 옮겨지고 그대로 끝난다', () => {
+    const pending = { species: 'arowana', sizeCm: 80, biteDelayMs: 3000, startedAt: T0, hookedAt: BITE, area: 'summit' as const, spot: 'hotspring', cond: cond('summer', 12), power: 0.5 }
+    const raw = { ...logic.init(), areas: [...DEFAULT_AREAS, 'summit' as const], rodTier: 4 as const, pending }
+    const m = logic.migrate(structuredClone(raw), 52) as State
+    expect(m).toEqual(raw)
+    const r = ok(play(m, { type: 'resolve', success: true, perfect: false }, ctx(BITE + MIN_FIGHT_MS)))
+    expect(r.state.pending).toBeNull()
+    expect(r.state.bag.some((f) => f.species === 'arowana')).toBe(true)
+  })
+})
+
+describe('계절 도감 (v54)', () => {
+  it('v53 세이브에는 계절 도감이 없다 → 빈 도감, 나머지는 그대로', () => {
+    const { seasonDex: _sd, ...v53 } = logic.init()
+    const m = logic.migrate(structuredClone({ ...v53, rodTier: 3 }), 53)
+    expect(m).toEqual({ ...logic.init(), rodTier: 3 })
+    expect(m.seasonDex).toEqual({ week: -1, caught: [], clears: {} })
+  })
+  it('v54 세이브는 계절 도감을 읽어 둔다(모르는 어종·이상한 횟수는 버린다)', () => {
+    const raw = { ...logic.init(), seasonDex: { week: 0, caught: ['anchovy', 'nope'], clears: { winter: 2, summer: -1 } } }
+    expect(logic.migrate(structuredClone(raw), 54).seasonDex).toEqual({ week: 0, caught: ['anchovy'], clears: { winter: 2 } })
+    expect(logic.migrate(structuredClone({ ...raw, seasonDex: 'x' }), 54).seasonDex).toEqual({ week: -1, caught: [], clears: {} })
+  })
+  it('view에 계절 도감이 나간다(화면 「계절 도감」 탭)', () => {
+    const s = { ...logic.init(), seasonDex: { week: 4, caught: ['anchovy'], clears: { spring: 1 } } }
+    expect(logic.view(s, { now: T0, gold: 0 }).seasonDex).toEqual(s.seasonDex)
+  })
+})
+

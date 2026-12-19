@@ -5,6 +5,7 @@
 // 마을회관 외관·실내 배경은 생성 파일 hallArt.ts(scripts/build-hall-art.py)에서 온다.
 
 import { FISH_ART } from './fishArt.ts'
+import { SEASON_FISH_ART } from './fishArtSeason.ts'
 import { GALLERY_FLOOR, HALL_EXTERIOR, HALL_FLOOR, HALL_GALLERY, HALL_INTERIOR } from './hallArt.ts'
 import { FARM_ART } from './farmArt.ts'
 import { LIGHTHOUSE_ART } from './lighthouseArt.ts'
@@ -2155,6 +2156,84 @@ const ICON_SNOW = sprite({ g: '#8f9cab', G: '#dfe6ee', W: '#ffffff' }, [
   '..W..W..',
   '.W..W...',
   '..W..W..',
+])
+
+// 날씨 개편(v52) 아이콘: 흐림·안개·가랑비·폭우·뇌우·눈보라·무지개
+const ICON_CLOUDY = sprite({ g: '#8f9cab', G: '#dfe6ee', W: '#f4f7fa' }, [
+  '........',
+  '...GG...',
+  '..GWWG..',
+  '.GGWGGGg',
+  'GGGGGGGg',
+  'gGGGGGgg',
+  '.gggggg.',
+  '........',
+])
+
+const ICON_FOG = sprite({ G: '#dfe6ee', g: '#aab6c3' }, [
+  '........',
+  'GGGGGG..',
+  '........',
+  '..gggggg',
+  '........',
+  'GGGGGGG.',
+  '........',
+  '.gggggg.',
+])
+
+const ICON_DRIZZLE = sprite({ g: '#8f9cab', G: '#dfe6ee', b: '#5aa9e6' }, [
+  '..GGG...',
+  '.GGGGGg.',
+  'GGGGGGgg',
+  'gggggggg',
+  '........',
+  '..b.....',
+  '.....b..',
+  '........',
+])
+
+const ICON_DOWNPOUR = sprite({ d: '#5d6875', D: '#8a96a4', b: '#5aa9e6' }, [
+  '..DDD...',
+  '.DDDDDd.',
+  'DDDDDDdd',
+  'dddddddd',
+  'b.b.b.b.',
+  '.b.b.b.b',
+  'b.b.b.b.',
+  '.b.b.b.b',
+])
+
+const ICON_THUNDER = sprite({ d: '#5d6875', D: '#8a96a4', y: '#ffd23f' }, [
+  '..DDD...',
+  '.DDDDDd.',
+  'DDDDDDdd',
+  'dddddddd',
+  '...yy...',
+  '..yy....',
+  '...yy...',
+  '..y.....',
+])
+
+const ICON_BLIZZARD = sprite({ g: '#8f9cab', G: '#dfe6ee', W: '#ffffff' }, [
+  '..GGG...',
+  '.GGGGGg.',
+  'GGGGGGgg',
+  'gggggggg',
+  'W.W.W.W.',
+  '.W.W.W.W',
+  'W.W.W.W.',
+  '.W.W.W.W',
+])
+
+const ICON_RAINBOW = sprite({ r: '#ff5f5f', o: '#ffa04a', y: '#ffe15a', g: '#6fd36a', b: '#5aa9e6' }, [
+  '..rrrr..',
+  '.roooor.',
+  'royyyyor',
+  'oyggggyo',
+  'ygb..bgy',
+  'gb....bg',
+  'b......b',
+  '........',
 ])
 
 // ── HUD 시계 글자(4×6, 콜론 1×6): 캔버스 정수 좌표에 찍어 확대해도 또렷하다 ──
@@ -6145,6 +6224,13 @@ export const SPRITES: Record<string, Sprite> = {
   'icon-sun': ICON_SUN,
   'icon-rain': ICON_RAIN,
   'icon-snow': ICON_SNOW,
+  'icon-cloudy': ICON_CLOUDY,
+  'icon-fog': ICON_FOG,
+  'icon-drizzle': ICON_DRIZZLE,
+  'icon-downpour': ICON_DOWNPOUR,
+  'icon-thunder': ICON_THUNDER,
+  'icon-blizzard': ICON_BLIZZARD,
+  'icon-rainbow': ICON_RAINBOW,
   ...DIGITS,
   'digit-colon': DIGIT_COLON,
   'season-spring': SEASON_SPRING,
@@ -6217,6 +6303,7 @@ export const SPRITES: Record<string, Sprite> = {
   'map-teleporter': MAP_TELEPORTER,
   // 어종 확장(2026-11-25) 75종
   ...FISH_ART,
+  ...SEASON_FISH_ART,
   // 내 농장: 흙·작물 8종×4단계·표지판·창고(farmArt.ts)
   ...FARM_ART,
   // 마을 금고: 등대 0~5단계·동상 받침대(lighthouseArt.ts)

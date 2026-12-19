@@ -42,7 +42,7 @@ ISLE = {
     'bush': isle_models.ALL['bush'],
     'bush2': isle_models.ALL['bush2'],
     'rowboat': isle_models.ALL['rowboat'],
-    **{f'deco-{k}': isle_models.ALL[k] for k in ('fence', 'bench', 'lamp', 'crystalLamp', 'memorialLamp', 'mailbox', 'pot', 'flag', 'statue', 'fountain')},
+    **{f'deco-{k}': isle_models.ALL[k] for k in ('fence', 'bench', 'lamp', 'crystalLamp', 'memorialLamp', 'mailbox', 'pot', 'flag', 'statue', 'fountain', 'cherryTree', 'mapleTree', 'parasol', 'snowman')},
 }
 FARM = {
     **{f'farm-{k}': farm_models.ALL[k] for k in ('stove', 'oven', 'mill', 'dairy', 'smoker', 'storage', 'barn')},

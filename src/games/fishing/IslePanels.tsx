@@ -12,6 +12,8 @@ import { mineOn } from './research.ts'
 import { FURNITURE, type FurnId } from './home.ts'
 import { DECOS, type DecoId } from './deco.ts'
 import { LAMP_NEED } from './patron.ts'
+import { seasonDecoOk, seasonOfDeco, SEASON_TITLES, type SeasonDex } from './seasonDex.ts'
+import { SEASON_NAMES } from './clock.ts'
 import type { IsleState } from './logic.ts'
 
 type BoatProps = {
@@ -107,6 +109,8 @@ type WorkbenchProps = {
   onMakeDeco: (id: DecoId, price: number) => void
   /** 마을 금고 직접 기부 누계(기념 등불 문턱). 모르면 undefined: 버튼을 막지 않고 서버가 판단한다 */
   donated?: number
+  /** 계절 도감(계절 꾸미기 문턱, v54). 없으면 계절 꾸미기를 잠근다 */
+  seasonDex?: SeasonDex
   /** 가진 폭탄 수. 광산을 보수했을 때만 넘긴다(없으면 폭탄 줄을 그리지 않는다) */
   bombs?: number
   /** 폭탄 n개 만들기 */
@@ -117,7 +121,7 @@ type BenchTab = 'tools' | 'clear' | 'house' | 'furn' | 'deco'
 const BENCH_TABS: readonly [BenchTab, string][] = [['tools', '도구'], ['clear', '개간'], ['house', '집'], ['furn', '가구'], ['deco', '꾸미기']]
 
 /** 작업대(내 섬 B 설계 §5.5): 도구 올리기·다음 구역 개간. 가진 재료를 맨 위에 */
-export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, onMake, onMakeDeco, donated, bombs, onBomb }: WorkbenchProps) {
+export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, onMake, onMakeDeco, donated, seasonDex, bombs, onBomb }: WorkbenchProps) {
   const [tab, setTab] = useState<BenchTab>('tools')
   const next = isle.cleared + 1
   return (
@@ -210,13 +214,15 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
         <ul className="fish-workbench-list">
           {DECOS.map((d) => {
             const lamp = d.id === 'memorialLamp'
-            const locked = lamp && donated !== undefined && donated < LAMP_NEED
+            const season = seasonOfDeco(d.id)
+            const locked = (lamp && donated !== undefined && donated < LAMP_NEED) || (!!season && !seasonDecoOk(seasonDex, d.id))
             return (
               <li key={d.id} className="fish-rod">
                 <div className="fish-rod-info">
                   <strong>{`${d.name} · 가진 것 ${isle.decoBox?.[d.id] ?? 0}`}</strong>
                   <span className="muted">{costLine(d.cost)}</span>
                   {lamp && <span className={locked ? 'fish-shop-note' : 'muted'}>{LAMP_NOTE}</span>}
+                  {season && <span className={locked ? 'fish-shop-note' : 'muted'}>{`${SEASON_NAMES[season]} 도감을 한 번 완성하면 만들 수 있습니다(칭호 "${SEASON_TITLES.find((t) => t.season === season)?.title ?? ''}"도 함께 받습니다)`}</span>}
                 </div>
                 <button type="button" className="btn btn-primary btn-sm" disabled={busy || locked || !enough(isle.mats, gold, d.cost)} onClick={() => onMakeDeco(d.id, d.cost.gold)}>만들기</button>
               </li>

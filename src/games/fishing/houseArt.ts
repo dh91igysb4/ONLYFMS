@@ -718,6 +718,88 @@ const DECO_STONE_PATH = ((): Art => {
   return art({ s: '#a9adb1', S: '#8f9499', h: '#c3c7ca', j: '#6a6f75', J: '#7d8287' }, b.done())
 })()
 
+// ── 계절 꾸미기(v54, 계절 도감 보상): 16×N. 키 큰 것은 잎·갓을 위에 두어 걷기 막음(아래 8줄)이 줄기·받침 폭이 되게 한다
+const SEASON: Pal = {
+  ...DECO,
+  A: '#ffe6ee', // 벚꽃 빛
+  B: '#f6b6ca', // 벚꽃
+  E: '#d988a5', // 벚꽃 그늘
+  d: '#5e3b38', // 벚나무 껍질
+  H: '#f9be55', // 단풍 빛
+  J: '#e46a38', // 단풍
+  K: '#b3402b', // 단풍 그늘
+  M: '#f8fbfd', // 눈
+  Q: '#dce5ee', // 눈 그늘
+  U: '#a9b8c8', // 눈 깊은 그늘
+  X: '#26262c', // 숯·모자
+  z: '#f0882c', // 당근
+}
+const season = (b: Brush): Art => art(SEASON, b.done())
+
+/** 잎 덩어리 여러 개(바깥 테 k → 그늘 → 바탕 → 빛)를 칠하는 나무 갓 */
+function crown(b: Brush, blobs: readonly (readonly [number, number, number])[], shade: string, base: string, light: string): Brush {
+  for (const [x, y, r] of blobs) b.disc(x, y, r + 1, 'k')
+  for (const [x, y, r] of blobs) b.disc(x, y, r, shade)
+  for (const [x, y, r] of blobs) b.disc(x - 0.6, y - 0.8, r - 1, base)
+  for (const [x, y, r] of blobs) b.disc(x - 1.4, y - 1.8, Math.max(0.8, r - 3.2), light)
+  return b
+}
+
+/** 벚나무(봄): 넓게 퍼진 분홍 꽃 갓 아래로 검붉은 줄기가 두 갈래로 갈라진다. 흰 꽃잎 점 */
+const DECO_CHERRY_TREE = (() => {
+  const b = crown(paint(16, 30), [[3.5, 10, 3.3], [12, 10, 3.3], [8, 9.5, 4.5], [5, 5.5, 4], [11, 5.5, 4], [8, 3.5, 3]], 'E', 'B', 'B')
+  b.dots([[4, 3], [5, 3], [8, 1], [9, 1], [11, 3], [12, 3], [7, 6], [2, 7], [13, 7], [10, 8]], 'A').dots([[3, 4], [9, 2], [6, 8], [12, 6], [2, 9], [14, 9], [9, 5]], 'l')
+  // 줄기·두 갈래 가지(갓 밑으로 드러난다)
+  b.fill(7, 15, 2, 13, 'd').fill(7, 15, 1, 13, 'W').fill(6, 16, 1, 12, 'k').fill(9, 16, 1, 12, 'k')
+  b.dots([[6, 14], [5, 13], [4, 12], [9, 14], [10, 13], [11, 12]], 'd').dots([[6, 15], [5, 14], [4, 13], [9, 15], [10, 14], [11, 13], [3, 12], [12, 12]], 'k')
+  b.dots([[6, 27], [9, 27]], 'd').dots([[5, 27], [10, 27]], 'k').fill(4, 28, 8, 1, 'k').fill(5, 29, 7, 1, 'h')
+  return season(b)
+})()
+
+/** 단풍나무(가을): 곧은 회갈색 줄기, 둥글게 솟은 붉은·주황 갓에 노란 잎 점 */
+const DECO_MAPLE_TREE = season(crown(paint(16, 30)
+  .fill(7, 15, 2, 13, 'W').fill(7, 15, 1, 13, 'w').fill(6, 15, 1, 13, 'k').fill(9, 15, 1, 13, 'k').dots([[5, 15], [10, 16]], 'W')
+  .dots([[6, 27], [9, 27]], 'W').dots([[5, 27], [10, 27]], 'k').fill(4, 28, 8, 1, 'k').fill(5, 29, 7, 1, 'h'),
+  [[8, 11, 5], [4.5, 9, 3.6], [11.5, 9, 3.6], [8, 5.5, 5]], 'K', 'J', 'H')
+  .dots([[5, 4], [10, 7], [3, 10], [12, 12], [7, 9], [9, 3]], 'y').dots([[6, 13], [10, 13], [4, 12]], 'K'))
+
+/** 파라솔(여름): 꼭지에서 퍼지는 빨강·흰 줄무늬 갓(아래 끝은 그늘, 가장자리 물결 술), 흰 쇠 기둥, 둥근 돌 받침 */
+const DECO_PARASOL = (() => {
+  const b = paint(16, 30)
+  // 갓: 꼭지(7.5, -1)에서 아래로 넓어지는 낮은 원뿔. 꼭지에서 본 각도로 여덟 조각을 번갈아 칠한다
+  for (let y = 1; y <= 8; y++) {
+    const half = Math.min(7.5, 0.5 + y)
+    for (let x = Math.ceil(7.5 - half); x <= Math.floor(7.5 + half); x++) {
+      const t = Math.atan2(x - 7.5, y + 1.5) / (Math.PI / 2)
+      const red = Math.floor(t * 3.2 + 10) % 2 === 0
+      const low = y >= 7
+      b.dots([[x, y]], red ? (low ? 'R' : 'r') : low ? 'L' : 'l')
+    }
+  }
+  for (let y = 1; y <= 8; y++) {
+    const half = Math.min(7.5, 0.5 + y)
+    b.dots([[Math.ceil(7.5 - half) - (y < 8 ? 1 : 0), y], [Math.floor(7.5 + half) + (y < 8 ? 1 : 0), y]], 'k')
+  }
+  b.fill(7, 0, 2, 1, 'k').dots([[6, 1], [9, 1]], 'k').fill(0, 9, 16, 1, 'k')
+  for (let x = 1; x < 15; x += 3) b.dots([[x, 9], [x + 1, 9]], 'R').dots([[x, 10]], 'k')
+  // 기둥과 받침
+  b.fill(7, 10, 2, 15, 'x').fill(8, 10, 1, 15, 's').fill(6, 13, 4, 1, 'S').dots([[6, 12], [9, 12]], 'k')
+  b.fill(5, 25, 6, 2, 's').fill(5, 25, 6, 1, 'x').fill(9, 26, 2, 1, 'S').box(4, 24, 8, 4, 'k').fill(5, 28, 6, 1, 'Z').fill(4, 29, 8, 1, 'h')
+  return season(b)
+})()
+
+/** 눈사람(겨울): 눈덩이 셋(아래가 크다), 숯 눈·단추, 당근 코, 붉은 목도리, 나뭇가지 팔, 검은 모자 */
+const DECO_SNOWMAN = season(paint(16, 26)
+  .disc(7.5, 20, 6.2, 'k').disc(7.5, 20, 5.4, 'Q').disc(7, 19.4, 4.4, 'M').fill(3, 23, 10, 1, 'U').dots([[11, 21], [12, 20]], 'U')
+  .disc(7.5, 12.5, 4.6, 'k').disc(7.5, 12.5, 3.8, 'Q').disc(7, 12, 2.9, 'M').dots([[10, 14]], 'U')
+  .disc(7.5, 6.5, 3.4, 'k').disc(7.5, 6.5, 2.6, 'Q').disc(7.1, 6.1, 1.8, 'M')
+  .fill(4, 9, 8, 2, 'r').fill(4, 10, 8, 1, 'R').dots([[3, 9], [12, 9], [3, 10], [12, 10]], 'k').fill(9, 11, 2, 3, 'r').dots([[10, 13]], 'R')
+  .dots([[6, 6], [9, 6]], 'X').dots([[8, 7], [9, 7]], 'z').dots([[10, 7]], 'O')
+  .dots([[7, 12], [7, 14]], 'X')
+  .dots([[3, 12], [2, 11], [1, 10], [0, 9], [1, 8], [12, 12], [13, 11], [14, 10], [15, 9], [14, 8]], 'W').dots([[2, 12], [1, 11], [13, 12], [14, 11]], 'D')
+  .fill(4, 3, 7, 1, 'X').fill(5, 0, 5, 3, 'X').fill(5, 2, 5, 1, 'r').dots([[5, 0]], 'I')
+  .fill(3, 25, 10, 1, 'h'))
+
 /** 집 외관(isle.ts HOUSE_SPRITES의 1~4단계)·집 안 타일·가구 10종·바깥 꾸미기 10종 */
 export const HOUSE_ART: Record<string, Art> = {
   hut: hut(),
@@ -748,6 +830,10 @@ export const HOUSE_ART: Record<string, Art> = {
   'deco-flag': tallen(DECO_FLAG, 10, 11, 14),
   'deco-statue': tallen(DECO_STATUE, 12, 13, 6),
   'deco-fountain': DECO_FOUNTAIN,
+  'deco-cherryTree': DECO_CHERRY_TREE,
+  'deco-mapleTree': DECO_MAPLE_TREE,
+  'deco-parasol': DECO_PARASOL,
+  'deco-snowman': DECO_SNOWMAN,
   'home-floor': HOME_FLOOR,
   'home-wall-upper': HOME_WALL_UPPER,
   'home-wall-lower': HOME_WALL_LOWER,

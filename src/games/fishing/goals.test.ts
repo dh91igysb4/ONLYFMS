@@ -1,13 +1,15 @@
 // 데일리 과제·업적(설계 2026-11-28-fishing-daily-achievements-design.md): 통계·사건·데일리·업적·logic 연결(v31).
 import { describe, expect, it } from 'vitest'
 import { conditionsAt } from './clock.ts'
-import { DEFAULT_AREAS, MIN_FIGHT_MS, RODS, SPECIES, type AreaId } from './data.ts'
+import { DEFAULT_AREAS, FISHING_AREAS, MIN_FIGHT_MS, RODS, SPECIES, type AreaId } from './data.ts'
 import { logic, newIsle, type State } from './logic.ts'
 import { newMine, type MineFloor, type MineObj } from './mine/state.ts'
 import { applyStats, kstDayOf, migrateStats, newStats, type GoalEvent } from './stats.ts'
 import { chopSeed, treeOfDay } from './chop.ts'
 import { steadyChopLog } from './testFixtures.ts'
 import { goalEvents } from './goalEvents.ts'
+import { SEASON_DEX, newSeasonDex } from './seasonDex.ts'
+import { WEATHERS } from './clock.ts'
 import {
   CANDIDATES, INCOME_REF, TIERS, allDoneReward, baseReward, dailyRng, ensureDaily, grantReward, migrateDaily, newDaily, progressDaily, rainOnDay,
   rerollDaily, stageOf, target, taskText, weekStart, weeklyReward, type DailyTask,
@@ -243,16 +245,16 @@ describe('데일리(daily.ts)', () => {
 })
 
 describe('업적(achievements.ts)', () => {
-  it('표: 단계 오름차순, 골드·점수 길이, 단계형 34·숨은 8, 골드 합계 2,132,000', () => {
-    expect(ACHIEVEMENTS.filter((d) => d.cat !== 'hidden')).toHaveLength(34)
-    expect(ACHIEVEMENTS.filter((d) => d.cat === 'hidden')).toHaveLength(8)
+  it('표: 단계 오름차순, 골드·점수 길이, 단계형 35·숨은 9, 골드 합계 2,180,000', () => {
+    expect(ACHIEVEMENTS.filter((d) => d.cat !== 'hidden')).toHaveLength(35)
+    expect(ACHIEVEMENTS.filter((d) => d.cat === 'hidden')).toHaveLength(9)
     for (const d of ACHIEVEMENTS) {
       expect(d.gold.length, d.id).toBe(d.tiers.length)
       expect(d.score.length, d.id).toBe(d.tiers.length)
       for (let i = 1; i < d.tiers.length; i++) expect(d.tiers[i]).toBeGreaterThan(d.tiers[i - 1])
     }
     expect(new Set(ACHIEVEMENTS.map((d) => d.id)).size).toBe(ACHIEVEMENTS.length)
-    expect(ACHIEVEMENTS.reduce((a, d) => a + d.gold.reduce((x, y) => x + y, 0), 0)).toBe(2_132_000)
+    expect(ACHIEVEMENTS.reduce((a, d) => a + d.gold.reduce((x, y) => x + y, 0), 0)).toBe(2_180_000)
   })
   it('새로 넘은 단계마다 골드, 같은 단계는 두 번 안 준다', () => {
     const s = base({ totalEarned: 1_500_000 })
@@ -345,3 +347,63 @@ describe('logic 연결(v31)', () => {
     expect(r.state.achv.tiers['a-earned']).toBe(1)
   })
 })
+
+describe('계절 도감·제철 낚기·날씨 업적(v54)', () => {
+  const season = conditionsAt(T).season
+  const list = SEASON_DEX[season]
+  const other = SEASON_DEX.winter.find((id) => !list.includes(id))!
+  const sp = (id: string) => SPECIES.find((x) => x.id === id)!
+  it('d-season: 오늘 계절 제철 어종만 센다, 낚을 수 있는 제철 어종이 3종 이상일 때만 나온다', () => {
+    expect(season).toBe('spring')
+    const cand = CANDIDATES.find((c) => c.id === 'd-season')!
+    expect(cand.tier).toBe('normal')
+    const all = FISHING_AREAS.map((a) => a.id)
+    const c = (rod: number, areas: AreaId[]) => ({ rod, areas, season, rainToday: false, stage: stageOf(base()) })
+    expect(cand.ok(base(), c(6, all))).toBe(true)
+    expect(cand.ok(base(), c(6, []))).toBe(false)
+    const mk = base({ daily: { ...newDaily(), day: '2026-11-28', tasks: [{ id: 'd-season', tier: 'normal', target: 2, progress: 0, done: false, reward: { meal: 5 } }] } })
+    const o1 = progressDaily(mk, [catchEv({ species: list[0] }), catchEv({ species: 'goby' }), catchEv({ species: other }), { k: 'miss' }], T)
+    expect(o1.state.daily.tasks[0]).toMatchObject({ progress: 1, done: false })
+    const o = progressDaily(o1.state, [catchEv({ species: list[1] })], T)
+    expect(o.state.daily.tasks[0]).toMatchObject({ progress: 2, done: true })
+    expect(taskText({ id: 'd-season', target: 4 })).toBe('제철 어종 4마리(계절 도감 어종)')
+  })
+  it('통계 weathers는 날씨 순서로 쌓이고 a-weathers 진행값이 된다, 뇌우 속 전설은 숨은 업적', () => {
+    const w = (weather: (typeof WEATHERS)[number], species = 'goby') => catchEv({ species, cond: { ...conditionsAt(T), gameMinute: 600, weather } })
+    let st = applyStats(newStats(), [w('rain'), w('sun'), w('rain'), w('thunder')], T)
+    expect(st.weathers).toEqual(['sun', 'rain', 'thunder'])
+    expect(st.hidden).toEqual([])
+    st = applyStats(st, [w('thunder', 'grouper')], T)
+    expect(st.hidden).toEqual(['h-thunder-legend'])
+    expect(achvValue(base({ stats: st }), 'a-weathers')).toBe(3)
+    const def = ACHIEVEMENTS.find((d) => d.id === 'a-weathers')!
+    expect([def.tiers, def.gold, def.title]).toEqual([[4, 7, 10], [2000, 6000, 20000], '일기예보관'])
+    expect(migrateStats({ ...st, weathers: ['thunder', 'x', 'sun', 3] }, {}, newGallery()).weathers).toEqual(['sun', 'thunder'])
+    expect(migrateStats({ ...st, weathers: undefined }, {}, newGallery()).weathers).toEqual([])
+    expect(migrateStats({ ...st, hidden: ['h-thunder-legend', 'h-x'] }, {}, newGallery()).hidden).toEqual(['h-thunder-legend'])
+  })
+  it('잡으면 계절 도감이 채워지고 결과에 알린다, 마지막 한 종에서 완성·칭호·꾸미기', () => {
+    const first = list[0]
+    const r = catchAt(hooked(first, sp(first).minCm, sp(first).area, 'x', { achv: DONE_ACHV }))
+    expect(r.state.seasonDex.caught).toEqual([first])
+    expect((r.result as { goals: { season: unknown } }).goals.season).toEqual({ added: 1, n: 1, of: list.length })
+    const last = list[list.length - 1]
+    const almost = { ...newSeasonDex(), week: r.state.seasonDex.week, caught: list.slice(0, -1) }
+    const r2 = catchAt(hooked(last, sp(last).minCm, sp(last).area, 'x', { achv: DONE_ACHV, seasonDex: almost }))
+    expect(r2.state.seasonDex.clears).toEqual({ spring: 1 })
+    expect((r2.result as { goals: { season: unknown } }).goals.season).toEqual({ added: 1, n: list.length, of: list.length, cleared: 'spring' })
+    // 칭호: 완성 전에는 고를 수 없다
+    expect(logic.apply(base(), { type: 'setTitle', id: 'season-spring' }, { now: T, rng: () => 0.5, gold: 0 })).toEqual({ error: 'need_season_dex' })
+    const t = ok(logic.apply(r2.state, { type: 'setTitle', id: 'season-spring' }, { now: T, rng: () => 0.5, gold: 0 }))
+    expect(t.state.achv.title).toBe('season-spring')
+    expect(JSON.parse(logic.avatar!(t.state))).toMatchObject({ title: '봄의 낚시꾼' })
+    expect(logic.migrate(JSON.parse(JSON.stringify(t.state)), logic.version).achv.title).toBe('season-spring')
+    expect(hasTitle(t.state.achv, 'season-spring')).toBe(false) // 업적 칭호가 아니다(계절 도감이 정한다)
+  })
+  it('제철이 아닌 어종·놓침은 계절 도감 결과를 붙이지 않는다', () => {
+    const r = catchAt(hooked('goby', 10, 'village', 'shore', { achv: DONE_ACHV }))
+    expect(r.state.seasonDex).toEqual(newSeasonDex())
+    expect((r.result as { goals?: { season?: unknown } }).goals?.season).toBeUndefined()
+  })
+})
+

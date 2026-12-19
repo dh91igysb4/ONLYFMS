@@ -672,6 +672,151 @@ def fountain():
     return m
 
 
+# ─────────── 계절 꾸미기(v54, 계절 도감 보상) ───────────
+SPAL = {**DPAL, 'A': '#ffe6ee', 'B': '#f6b6ca', 'E': '#d988a5', 'd': '#5e3b38', 'H': '#f9be55', 'J': '#e46a38', 'K': '#b3402b',
+        'M': '#f8fbfd', 'Q': '#dce5ee', 'U': '#a9b8c8', 'X': '#26262c', 'z': '#f0882c'}
+
+
+def _blobs(m, blobs, cols, speck, seed, zs=1.15, cut=(0.5, -0.25)):
+    """잎·꽃 덩어리(납작한 공 여럿). cols = (위, 가운데, 아래) 색, speck = [(확률, 색)]"""
+    top, mid, low = cols
+    rng = np.random.default_rng(seed)
+    for x in range(m.X):
+        for y in range(m.Y):
+            for z in range(m.Z):
+                for (cx, cy, cz, r_) in blobs:
+                    d = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 + ((z + 0.5 - cz) * zs) ** 2
+                    if d <= r_ * r_:
+                        nz = (z + 0.5 - cz) * zs / r_
+                        c = top if nz > cut[0] else (mid if nz > cut[1] else low)
+                        u = rng.random()
+                        for (pr, sc) in speck:
+                            if u < pr:
+                                c = sc
+                                break
+                            u -= pr
+                        m.box(x, x + 1, y, y + 1, z, z + 1, c)
+                        n = np.array([x + 0.5 - cx, y + 0.5 - cy, (z + 0.5 - cz) * zs]); n /= np.linalg.norm(n) + 1e-9
+                        m.rnorm[x, y, z] = n
+                        break
+
+
+def _limb(m, a, b, r, c):
+    """a → b 굵기 r 가지(복셀 줄)"""
+    a, b = np.array(a, float), np.array(b, float)
+    steps = int(np.ceil(np.linalg.norm(b - a) * 2)) + 1
+    for i in range(steps + 1):
+        p = a + (b - a) * i / steps
+        for dx in range(-r, r + 1):
+            for dy in range(-r, r + 1):
+                if dx * dx + dy * dy <= r * r + 0.5:
+                    m.put(int(p[0]) + dx, int(p[1]) + dy, int(p[2]), c)
+
+
+def cherry_tree():
+    """벚나무(봄): 키 약 40(2.8 m). 검붉은 줄기가 세 갈래로 퍼지고, 넓고 납작한 분홍 꽃 덩어리, 흰 꽃잎 점"""
+    m = Model(30, 30, 44, SPAL)
+    cx, cy = 15, 15
+    for x in range(30):
+        for y in range(30):
+            r2 = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2
+            if r2 <= 2.6:
+                m.box(x, x + 1, y, y + 1, 0, 17, 'd')
+            if r2 <= 5.5:
+                m.box(x, x + 1, y, y + 1, 0, 2, 'D')
+    for (bx, by, bz) in ((8, 13, 26), (22, 12, 26), (15, 22, 25), (14, 9, 28)):
+        _limb(m, (cx, cy, 15), (bx, by, bz), 1, 'd')
+    _blobs(m, [(15, 15, 30, 9.5), (8, 14, 27, 6.5), (22, 13, 27, 6.5), (15, 22, 26, 6.5), (14, 8, 28, 6.5), (15, 14, 36, 6.5)],
+           ('A', 'B', 'E'), [(0.06, 'l'), (0.12, 'E')], 7, zs=1.35, cut=(0.72, -0.3))
+    return m
+
+
+def maple_tree():
+    """단풍나무(가을): 키 약 42. 곧은 회갈색 줄기, 둥글게 솟은 붉은·주황 갓에 노란 잎 점"""
+    m = Model(28, 28, 46, SPAL)
+    cx, cy = 14, 14
+    for x in range(28):
+        for y in range(28):
+            r2 = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2
+            if r2 <= 2.6:
+                m.box(x, x + 1, y, y + 1, 0, 20, 'W')
+            if r2 <= 5.5:
+                m.box(x, x + 1, y, y + 1, 0, 2, 'D')
+    for (bx, by, bz) in ((9, 14, 26), (19, 13, 26), (14, 19, 27)):
+        _limb(m, (cx, cy, 18), (bx, by, bz), 1, 'W')
+    _blobs(m, [(14, 14, 32, 10.5), (9, 15, 29, 6.5), (19, 13, 29, 6.5), (14, 19, 29, 6.5), (13, 13, 38, 6)],
+           ('H', 'J', 'K'), [(0.06, 'y'), (0.06, 'H'), (0.12, 'K')], 11, zs=1.0, cut=(0.78, -0.3))
+    return m
+
+
+def parasol():
+    """파라솔(여름): 빨강·흰 여덟 조각 갓(가장자리 술), 흰 쇠 기둥, 둥근 돌 받침. 갓 끝 높이 약 26(1.8 m)"""
+    m = Model(24, 24, 34, SPAL)
+    cx, cy = 12, 12
+    for x in range(24):
+        for y in range(24):
+            dx, dy = x + 0.5 - cx, y + 0.5 - cy
+            r = math.hypot(dx, dy)
+            if r <= 3.6:
+                m.box(x, x + 1, y, y + 1, 0, 2, 's'); m.paint(x, x + 1, y, y + 1, 1, 2, 'x')
+            if r <= 10.5:
+                zt = int(round(31 - r * 0.45))
+                sector = int(((math.atan2(dy, dx) + math.pi) / (2 * math.pi)) * 8 + 0.5) % 8
+                red = sector % 2 == 0
+                rim = r > 9.6
+                c = ('R' if red else 'L') if rim else ('r' if red else 'l')
+                nr = np.array([dx / (r + 1e-9) * 0.45, dy / (r + 1e-9) * 0.45, 1.0]); nr /= np.linalg.norm(nr)
+                m.box(x, x + 1, y, y + 1, zt - (2 if rim else 1), zt + 1, c, n=nr)
+    m.box(11, 13, 11, 13, 2, 30, 'x'); m.paint(12, 13, 11, 13, 2, 30, 's')
+    m.box(10, 14, 10, 14, 18, 19, 'S')
+    m.box(11, 13, 11, 13, 31, 33, 'I')
+    return m
+
+
+def snowman():
+    """눈사람(겨울): 눈덩이 셋(아래가 크다), 숯 눈·단추, 당근 코(앞 +y), 붉은 목도리, 나뭇가지 팔, 검은 모자. 키 약 29"""
+    m = Model(24, 18, 32, SPAL)
+    cx, cy = 12, 9
+    balls = [(5.5, 6.2), (14.2, 4.6), (21.0, 3.6)]
+    for x in range(24):
+        for y in range(18):
+            for z in range(26):
+                for (cz, r_) in balls:
+                    d = (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 + (z + 0.5 - cz) ** 2
+                    if d <= r_ * r_:
+                        nz = (z + 0.5 - cz) / r_
+                        m.box(x, x + 1, y, y + 1, z, z + 1, 'M' if nz > 0.2 else ('Q' if nz > -0.55 else 'U'))
+                        n = np.array([x + 0.5 - cx, y + 0.5 - cy, z + 0.5 - cz]); n /= np.linalg.norm(n) + 1e-9
+                        m.rnorm[x, y, z] = n
+                        break
+    # 목도리(머리와 몸 사이 고리) + 앞으로 늘어진 끝
+    for x in range(24):
+        for y in range(18):
+            r = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+            if r <= 3.9:
+                m.box(x, x + 1, y, y + 1, 17, 19, 'r'); m.paint(x, x + 1, y, y + 1, 17, 18, 'R')
+    m.box(13, 15, 12, 13, 13, 18, 'r'); m.paint(13, 15, 12, 13, 13, 14, 'R')
+    # 숯 눈·단추, 당근 코
+    for (x, z) in ((10, 22), (13, 22)):
+        m.box(x, x + 1, 12, 13, z, z + 1, 'X')
+    for z in (11, 14):
+        m.box(11, 13, 13, 14, z, z + 1, 'X')
+    for i, y in enumerate((12, 13, 14, 15)):
+        m.box(11, 13 if i < 2 else 12, y, y + 1, 20, 21 if i else 22, 'z')
+    # 나뭇가지 팔
+    _limb(m, (7, 9, 15), (2, 9, 19), 0, 'W'); _limb(m, (3, 9, 18), (2, 9, 21), 0, 'D')
+    _limb(m, (17, 9, 15), (22, 9, 19), 0, 'W'); _limb(m, (21, 9, 18), (22, 9, 21), 0, 'D')
+    # 모자: 챙 → 붉은 띠 → 높은 통
+    for x in range(24):
+        for y in range(18):
+            r = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+            if r <= 3.8:
+                m.box(x, x + 1, y, y + 1, 24, 25, 'X')
+            if r <= 2.7:
+                m.box(x, x + 1, y, y + 1, 25, 30, 'X'); m.paint(x, x + 1, y, y + 1, 25, 26, 'r')
+    return m
+
+
 ALL = {
     'hut': (hut, (156, 160), -120, (5, 4)),
     'cottage': (cottage, (156, 160), -120, (5, 4)),
@@ -697,4 +842,8 @@ ALL = {
     'flag': (flag, (32, 48), -40, (2, 1)),
     'statue': (statue, (28, 40), -32, (2, 1)),
     'fountain': (fountain, (48, 56), -38, (2, 1)),
+    'cherryTree': (cherry_tree, None, None, (3, 2)),
+    'mapleTree': (maple_tree, None, None, (3, 2)),
+    'parasol': (parasol, None, None, (2, 1)),
+    'snowman': (snowman, None, None, (2, 1)),
 }

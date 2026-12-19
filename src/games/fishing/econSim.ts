@@ -5,8 +5,8 @@
 // 서버·화면 어디서도 import하지 않는다(world 번들에 들어가지 않는다). 순수 함수만.
 //
 // 가정은 지갑 설계 §4의 REF 계산과 같다.
-// - 조건 평균: 계절 4개 균등, 게임 시각 0~1439분 10분 간격 균등, 날씨 맑음 75%·비 25%(RAIN_CHANCE).
-// - 추첨: rollCatch와 같은 규칙(등급 가중치, 후보 없는 등급은 pickPool, 등급 안 균등). 전설은 빼고 센다
+// - 조건 평균: 계절 4개 균등, 게임 시각 0~1439분 10분 간격 균등, 날씨는 계절별 비율(clock.ts WEATHER_SHARE, 무지개는 맑음에 넣어 센다).
+// - 추첨: rollCatch와 같은 규칙(등급 가중치, 후보 없는 등급은 pickPool, 등급 안은 boost 가중). 전설은 빼고 센다
 //   (세이브당 한 번뿐인 수입이라 시간당 수입에 넣지 않는다 — 다 사는 시간을 조금 길게 잡는 쪽).
 // - 크기: 던지기 힘 0.8(부두는 +PIER_POWER_BONUS) → p = u^(1.5 − min(1.25, 힘)), price() 그대로(cm 반올림 포함).
 //   성공한 물고기의 20%가 퍼펙트.
@@ -16,7 +16,7 @@
 // - 낚시 5부: 물때 자리(tideSpots)는 열린 시각만 그 자리, 닫힌 시각은 같은 지역 첫 늘 열린 자리에서 낚는다고 본다.
 //   지역 최소 낚싯대(areaMinRod)보다 낮으면 그 지역 수입 0. 신화 버프는 얻을 수 있게 되는 즉시 얻었다고 본다(buffsAt):
 //   이무기의 비늘은 입질, 용왕의 여의주는 판매가에 넣고, 백룡의 숨결(바)은 성공률 고정 가정이라 넣지 않는다.
-import { RAIN_CHANCE, type Conditions, type Season } from './clock.ts'
+import { WEATHER_SHARE, WEATHERS, type Conditions, type Season } from './clock.ts'
 import {
   AREAS, areaMinRod, BAGS, BUFF_FX, PIER_POWER_BONUS, RODS, SELL_DECAY, SPECIES, speciesAvailable, spotOpen, TACKLE_FX, tackleSlots, TACKLES, UNLOCKS,
   type AreaId, type BagTier, type BuffId, type Rod, type RodTier, type Species, type TackleId,
@@ -71,23 +71,28 @@ export function fishValue(
   const curious = equipped.includes('curious')
   const weight = (r: NormalRarity) => rod.weights[r] * (curious && r === 'rare' ? TACKLE_FX.curiousRare : 1)
   const total = RARITIES.reduce((a, r) => a + weight(r), 0)
+  // 지역·자리·낚싯대만으로 먼저 거른다(계절·시간·날씨는 아래에서)
+  const here = SPECIES.filter((s) => !s.legend && s.rarity !== 'legend' && s.rarity !== 'mythic' && s.area === area && (!s.spots || s.spots.includes(spot)) && s.minRod <= rodTier)
   let sum = 0
   let wsum = 0
   for (const season of SEASONS) {
     for (let gameMinute = 0; gameMinute < 1440; gameMinute += 10) {
       if (minutes && !minutes(gameMinute)) continue
-      for (const weather of ['sun', 'rain'] as const) {
-        const w = weather === 'rain' ? RAIN_CHANCE : 1 - RAIN_CHANCE
+      for (const weather of WEATHERS) {
+        const w = WEATHER_SHARE[season][weather] ?? 0
+        if (w <= 0) continue
         const cond: Conditions = { gameMinute, gameDay: 0, season, weather }
         const byRarity: Record<NormalRarity, Species[]> = { common: [], uncommon: [], rare: [] }
-        for (const s of SPECIES) {
-          if (!s.legend && s.rarity !== 'legend' && s.rarity !== 'mythic' && speciesAvailable(s, area, spot, cond, rodTier)) byRarity[s.rarity].push(s)
+        for (const s of here) {
+          if (speciesAvailable(s, area, spot, cond, rodTier)) byRarity[s.rarity as NormalRarity].push(s)
         }
         let v = 0
         for (const r of RARITIES) {
           const pool = pickPool(byRarity, r)
           if (pool.length === 0) continue
-          v += (weight(r) / total) * (pool.reduce((a, s) => a + expectedPrice(s, spot), 0) / pool.length)
+          // 등급 안은 boost 가중(rollCatch pickBoosted)
+          const bw = pool.reduce((a, s) => a + (s.boost ?? 1), 0)
+          v += (weight(r) / total) * (pool.reduce((a, s) => a + (s.boost ?? 1) * expectedPrice(s, spot), 0) / bw)
         }
         sum += w * v
         wsum += w

@@ -30,7 +30,8 @@ const researchCast = { type: 'cast', area: 'village', spot: 'pier', power: 0.95,
 
 describe('지역 가격 보정(r4)', () => {
   it('섬·갯벌·산정 호수만 오르고 전설·신화 가격은 그대로', () => {
-    const want: Record<string, number> = { clownfish: 100, stingray: 850, mahi: 980, 'horseshoe-crab': 1030, 'river-puffer': 1080, taimen: 1500, arowana: 1500, hammerhead: 910 }
+    // 제철 개편(v53)에서 다시 조정한 값: 만새기 980 → 1,150, 투구게 1,030 → 1,300, 황복 1,080 → 1,150, 자치 1,500 → 1,800, 귀상어 910 → 1,400(아로와나는 그대로)
+    const want: Record<string, number> = { clownfish: 100, stingray: 850, mahi: 1150, 'horseshoe-crab': 1300, 'river-puffer': 1150, taimen: 1800, arowana: 1500, hammerhead: 1400 }
     for (const [id, p] of Object.entries(want)) expect(SPECIES.find((s) => s.id === id)!.basePrice, id).toBe(p)
     expect(SPECIES.filter((s) => s.legend).map((s) => [s.id, s.basePrice])).toMatchSnapshot()
   })

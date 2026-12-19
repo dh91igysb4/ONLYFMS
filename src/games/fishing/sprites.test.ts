@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RODS, SPECIES } from './data.ts'
+import { WEATHERS } from './clock.ts'
 import { TILE } from './map.ts'
 import { VILLAGE } from './maps/village.ts'
 import { SILHOUETTE, SPRITES, drawSprite } from './sprites.ts'
@@ -151,7 +152,7 @@ describe('SPRITES', () => {
   })
 
   it('weather icons exist and are small', () => {
-    for (const name of ['icon-sun', 'icon-rain', 'icon-snow']) {
+    for (const name of WEATHERS.map((w) => `icon-${w}`)) {
       expect(SPRITES[name], name).toBeDefined()
       expect(SPRITES[name].w, name).toBeLessThanOrEqual(10)
       expect(SPRITES[name].h, name).toBeLessThanOrEqual(10)

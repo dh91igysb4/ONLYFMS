@@ -1,17 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import {
-  GAME_DAY_MS,
-  RAIN_CHANCE,
+  RAINBOW_SEASONS,
   SEASON_ANCHOR_MS,
+  WEATHERS,
+  WEATHER_NEXT,
+  WEATHER_PULL,
+  WEATHER_SECONDS,
+  WEATHER_SHARE,
   conditionsAt,
+  forecast,
   formatClock,
   inHours,
   isNight,
   isSnow,
+  isWet,
   nextTideChange,
   nightLevel,
+  seasonAt,
   tideAt,
-  weatherOf,
+  weatherAt,
+  weatherDay,
+  weatherIs,
+  weatherSpanAt,
+  type Weather,
 } from './clock.ts'
 
 const at = (y: number, mo: number, d: number, h: number, mi = 0, s = 0) => Date.UTC(y, mo - 1, d, h - 9, mi, s) // KST 시각 → ms
@@ -35,34 +46,122 @@ describe('clock', () => {
     expect(conditionsAt(SEASON_ANCHOR_MS - 1).season).toBe('winter')
   })
 
-  it('날씨: 같은 게임 날짜는 같은 날씨, 10,000일 중 비 22~28%, 게임 날짜 안에서는 바뀌지 않는다', () => {
-    for (const d of [-5, 0, 1, 20_000, 123_456]) {
-      expect(weatherOf(d)).toBe(weatherOf(d))
-    }
-    let rain = 0
-    for (let d = 20_000; d < 30_000; d++) if (weatherOf(d) === 'rain') rain++
-    expect(rain / 10_000).toBeGreaterThan(RAIN_CHANCE - 0.03)
-    expect(rain / 10_000).toBeLessThan(RAIN_CHANCE + 0.03)
-    // 음수 날짜도 유한한 값이 나온다
-    expect(['sun', 'rain']).toContain(weatherOf(-12345))
-    // 하루 시작과 끝-1ms의 날씨가 같다
-    for (let k = 0; k < 200; k++) {
-      const start = (20_000 + k) * GAME_DAY_MS - 9 * 3_600_000
-      const a = conditionsAt(start)
-      const b = conditionsAt(start + GAME_DAY_MS - 1)
-      expect(a.gameDay).toBe(b.gameDay)
-      expect(a.weather).toBe(b.weather)
-      expect(a.weather).toBe(weatherOf(a.gameDay))
+  const DAY = 86_400_000
+  const KST = 9 * 3_600_000
+  const firstDay = Math.floor((SEASON_ANCHOR_MS + KST) / DAY)
+
+  it('날씨 사슬: 하루 구간이 KST 0시부터 24시까지 빈틈없이 이어지고, 길이는 표 범위 안(0시에 잘린 마지막 구간만 짧다)', () => {
+    for (let d = firstDay - 3; d < firstDay + 60; d++) {
+      const spans = weatherDay(d)
+      expect(spans[0].from).toBe(d * DAY - KST)
+      expect(spans.at(-1)!.to).toBe((d + 1) * DAY - KST)
+      spans.forEach((sp, i) => {
+        if (i > 0) expect(sp.from).toBe(spans[i - 1].to)
+        const [lo, hi] = WEATHER_SECONDS[sp.weather]
+        const sec = (sp.to - sp.from) / 1000
+        expect(Number.isInteger(sec)).toBe(true)
+        expect(sec).toBeLessThanOrEqual(hi)
+        if (i < spans.length - 1) expect(sec).toBeGreaterThanOrEqual(lo)
+      })
     }
   })
 
-  it('날씨 골든 값: 해시가 바뀌면 지난 날짜의 날씨가 달라지므로 고정한다', () => {
-    const golden: [number, string][] = [[-2, 'rain'], [0, 'sun'], [1, 'rain'], [2, 'sun'], [20_005, 'rain'], [20_006, 'sun']]
-    for (const [d, w] of golden) expect(weatherOf(d), String(d)).toBe(w)
+  it('날씨 사슬: 이웃으로만 넘어가고, 바로 전 날씨로 곧장 돌아가지 않으며(남는 이웃이 없을 때만), 무지개는 봄·여름 비 뒤 맑음·흐림 앞에만', () => {
+    for (let d = firstDay; d < firstDay + 56; d++) {
+      const season = seasonAt(d * DAY - KST)
+      const seq = weatherDay(d).map((x) => x.weather)
+      const plain = seq.filter((w) => w !== 'rainbow')
+      for (let i = 1; i < plain.length; i++) expect(WEATHER_NEXT[plain[i - 1]], `${plain[i - 1]}→${plain[i]}`).toContain(plain[i])
+      for (let i = 2; i < plain.length; i++) {
+        if (plain[i] !== plain[i - 2]) continue
+        const near = WEATHER_NEXT[plain[i - 1]].filter((x) => (WEATHER_PULL[season][x] ?? 0) > 0)
+        expect(near, `${season} ${plain[i - 2]}→${plain[i - 1]}→${plain[i]}`).toEqual([plain[i]])
+      }
+      seq.forEach((w, i) => {
+        if (w !== 'rainbow') return
+        expect(RAINBOW_SEASONS).toContain(season)
+        if (i > 0) expect(isWet(seq[i - 1])).toBe(true)
+        if (i < seq.length - 1) expect(['sun', 'cloudy']).toContain(seq[i + 1])
+      })
+    }
   })
 
-  it('isSnow: 겨울 비만 눈, 겨울 맑음·다른 계절 비는 아니다', () => {
+  it('날씨 비율: 계절마다 400일(약 34,000구간) 돌린 시간 비율이 표(WEATHER_SHARE)와 ±3%p 안, 겨울만 눈·눈보라', () => {
+    const days = (season: number) => Array.from({ length: 400 }, (_, k) => firstDay + 28 * Math.floor(k / 7) + 7 * season + (k % 7))
+    ;(['spring', 'summer', 'autumn', 'winter'] as const).forEach((season, si) => {
+      const tot: Partial<Record<Weather, number>> = {}
+      let sum = 0
+      for (const d of days(si)) {
+        expect(seasonAt(d * DAY - KST)).toBe(season)
+        for (const sp of weatherDay(d)) {
+          tot[sp.weather] = (tot[sp.weather] ?? 0) + (sp.to - sp.from)
+          sum += sp.to - sp.from
+        }
+      }
+      const pct = (w: Weather) => (100 * (tot[w] ?? 0)) / sum
+      for (const w of WEATHERS) {
+        if (w === 'rainbow') continue
+        const want = WEATHER_SHARE[season][w] ?? 0
+        const got = pct(w) + (w === 'sun' ? pct('rainbow') : 0)
+        expect(Math.abs(got - want), `${season} ${w} ${got.toFixed(1)}%`).toBeLessThanOrEqual(3)
+      }
+      const snowy = (['snow', 'blizzard'] as const).some((w) => (tot[w] ?? 0) > 0)
+      expect(snowy).toBe(season === 'winter')
+      if (season === 'winter') for (const w of ['drizzle', 'rain', 'downpour', 'thunder', 'rainbow'] as const) expect(tot[w] ?? 0, w).toBe(0)
+      // 무지개는 봄·여름 시간의 1~5%
+      if (RAINBOW_SEASONS.includes(season)) {
+        expect(pct('rainbow')).toBeGreaterThan(1)
+        expect(pct('rainbow')).toBeLessThan(5)
+      } else expect(tot.rainbow ?? 0).toBe(0)
+    })
+  })
+
+  it('날씨는 시각만의 함수: conditionsAt·weatherAt·weatherSpanAt이 같은 값, 구간 경계 1ms 전후', () => {
+    for (const sp of weatherDay(firstDay + 30).slice(0, 20)) {
+      expect(weatherAt(sp.from)).toBe(sp.weather)
+      expect(weatherAt(sp.to - 1)).toBe(sp.weather)
+      expect(conditionsAt(sp.from + 1234).weather).toBe(sp.weather)
+      expect(weatherSpanAt(sp.from + 1)).toEqual(sp)
+    }
+  })
+
+  it('날씨 골든 값: 해시·표가 바뀌면 지난 시각의 날씨(던질 때 조건)가 달라지므로 고정한다', () => {
+    const golden: [number, Weather][] = [
+      [at(2026, 11, 23, 0), 'fog'],
+      [at(2026, 11, 30, 12, 34), 'cloudy'],
+      [at(2026, 12, 9, 7, 5), 'sun'],
+      [at(2026, 12, 19, 6, 30), 'blizzard'],
+      [at(2027, 1, 2, 23, 59), 'rain'],
+      [at(2027, 3, 15, 15, 0), 'drizzle'],
+    ]
+    for (const [t, w] of golden) expect(weatherAt(t), new Date(t).toISOString()).toBe(w)
+  })
+
+  it('일기예보: 지금 구간부터 끝 시각까지 빈틈없이, KST 0시를 넘어도 이어지고 같은 날씨는 합친다', () => {
+    const now = at(2026, 12, 25, 22, 17)
+    const list = forecast(now, now + 4 * 3_600_000)
+    expect(list[0].from).toBeLessThanOrEqual(now)
+    expect(list[0].weather).toBe(weatherAt(now))
+    for (let i = 1; i < list.length; i++) {
+      expect(list[i].from).toBe(list[i - 1].to)
+      expect(list[i].weather).not.toBe(list[i - 1].weather)
+    }
+    expect(list.at(-1)!.to).toBeGreaterThanOrEqual(now + 4 * 3_600_000)
+    expect(list.some((x) => x.from <= at(2026, 12, 26, 0) && x.to > at(2026, 12, 26, 0))).toBe(true)
+  })
+
+  it('weatherIs: 날씨 하나는 그대로, 묶음은 맑은 날·비·눈·궂은 날', () => {
+    expect(weatherIs('rain', 'rain')).toBe(true)
+    expect(weatherIs('drizzle', 'rain')).toBe(false)
+    expect(WEATHERS.filter((w) => weatherIs(w, 'clear'))).toEqual(['sun', 'rainbow', 'cloudy', 'fog'])
+    expect(WEATHERS.filter((w) => weatherIs(w, 'wet'))).toEqual(['drizzle', 'rain', 'downpour', 'thunder', 'snow', 'blizzard'])
+    expect(WEATHERS.filter((w) => weatherIs(w, 'storm'))).toEqual(['downpour', 'thunder', 'blizzard'])
+  })
+
+  it('isSnow: 눈·눈보라, 그리고 옛 세이브의 겨울 비만 눈', () => {
     const c = { gameMinute: 0, gameDay: 0 }
+    expect(isSnow({ ...c, season: 'winter', weather: 'snow' })).toBe(true)
+    expect(isSnow({ ...c, season: 'winter', weather: 'blizzard' })).toBe(true)
     expect(isSnow({ ...c, season: 'winter', weather: 'rain' })).toBe(true)
     expect(isSnow({ ...c, season: 'winter', weather: 'sun' })).toBe(false)
     for (const season of ['spring', 'summer', 'autumn'] as const) {

@@ -26,7 +26,7 @@ import type { Outfit } from './wardrobe.ts'
 import { computeGround, ON_NEIGHBOUR_GROUND, WATER_GROUND, type Ground } from './ground.ts'
 import { FOAM_BAND, SAND_BAND, SHORE_LINE, WET_BAND, shoreBands, shoreClassAt, shoreField, type ShoreField } from './shore.ts'
 import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from './footprints.ts'
-import { formatClock, isSnow, nightLevel, type Conditions, type Tide } from './clock.ts'
+import { formatClock, isSnow, isWet, nightLevel, type Conditions, type Tide, type Weather } from './clock.ts'
 import { FACILITY_SIZE } from './facility.ts'
 import { forestShown, treeSpots } from './forestGaps.ts'
 import { ROT_FOOT_MAPS, ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
@@ -297,6 +297,12 @@ const C = {
   rain: '#bfe6f7',
   snow: '#ffffff',
   fog: '24, 32, 30', // 늪 안개(어두운 녹회색)
+  // 날씨(v52): 흐림 구름 그림자·궂은 날 어둠, 안개·눈보라 흰 막, 번개, 무지개 띠
+  cloudShade: '18, 22, 36',
+  storm: '14, 18, 34',
+  mist: '226, 232, 236',
+  flash: '244, 248, 255',
+  rainbow: ['#ff5f5f', '#ffa04a', '#ffe15a', '#6fd36a', '#5aa9e6', '#8a6fe0'],
   mythicRing: '#fff1a8',
   mythicRingEdge: '#ffc94a',
   tidePlate: 'rgba(20, 16, 40, 0.65)',
@@ -1550,25 +1556,142 @@ function drawOutcome(ctx: CanvasRenderingContext2D, s: WorldScene, cx: number, t
   }
 }
 
-/** 비·눈: tMs로만 정해지는 위치라 같은 시각이면 같은 그림. 겨울(또는 늘 눈 맵)이면 눈, 아니면 비. */
+/** 그 맵에서 보이는 날씨: 늘 눈 맵(산정 호수)에서는 가랑비·비가 눈, 폭우가 눈보라로 보인다 */
+export function shownWeather(w: Weather, snowy: boolean): Weather {
+  if (!snowy) return w
+  return w === 'drizzle' || w === 'rain' ? 'snow' : w === 'downpour' ? 'blizzard' : w
+}
+
+/** 내리는 것 한 종류: 개수 배율, 속도(px/ms), 줄 길이, 옆으로 흐르는 비율(세로 1px당) */
+type Fall = { snow: boolean; count: number; speed: number; len: number; slant: number }
+const FALLS: Partial<Record<Weather, Fall>> = {
+  drizzle: { snow: false, count: 0.4, speed: 0.22, len: 2, slant: 0.06 },
+  rain: { snow: false, count: 1, speed: RAIN_SPEED, len: 3, slant: 0.1 },
+  downpour: { snow: false, count: 2.4, speed: 0.42, len: 5, slant: 0.16 },
+  thunder: { snow: false, count: 2.4, speed: 0.42, len: 5, slant: 0.16 },
+  snow: { snow: true, count: 1, speed: SNOW_SPEED, len: 2, slant: 0 },
+  blizzard: { snow: true, count: 2.6, speed: 0.09, len: 2, slant: 1.6 },
+}
+
+/** 비·눈: tMs로만 정해지는 위치라 같은 시각이면 같은 그림. 날씨마다 개수·속도·기울기가 다르다(FALLS) */
 function drawPrecipitation(ctx: CanvasRenderingContext2D, cond: Conditions, tMs: number, w: number, h: number, snowy = false): void {
-  if (cond.weather !== 'rain') return
-  const snow = snowy || isSnow(cond)
-  const count = snow ? SNOW_COUNT : RAIN_COUNT
-  const speed = snow ? SNOW_SPEED : RAIN_SPEED
-  ctx.fillStyle = snow ? C.snow : C.rain
+  // v51 세이브 조건의 겨울 'rain'은 눈으로(isSnow)
+  const shown = isSnow(cond) && cond.weather === 'rain' ? 'snow' : shownWeather(cond.weather, snowy)
+  const fall = FALLS[shown]
+  if (!fall) return
+  const base = fall.snow ? SNOW_COUNT : RAIN_COUNT
+  const count = Math.round(base * fall.count)
+  ctx.fillStyle = fall.snow ? C.snow : C.rain
   for (let i = 0; i < count; i++) {
     const x0 = hash(i, 1) % w
     const y0 = hash(i, 2) % h
     const v = 0.8 + (hash(i, 3) % 5) / 10
-    const y = (y0 + tMs * speed * v) % h
-    if (snow) {
-      const x = x0 + Math.round(Math.sin(tMs / 700 + i) * 3)
+    const y = (y0 + tMs * fall.speed * v) % h
+    if (fall.snow) {
+      // 눈보라는 옆으로 크게 날린다(가로도 화면에서 돈다)
+      const drift = fall.slant ? (tMs * fall.speed * v * fall.slant) % w : 0
+      const x = (x0 + drift + Math.sin(tMs / 700 + i) * 3 + w) % w
       ctx.fillRect(Math.round(x), Math.round(y), 2, 2)
     } else {
-      ctx.fillRect(Math.round(x0 - y * 0.1), Math.round(y), 1, 3)
+      ctx.fillRect(Math.round(x0 - y * fall.slant), Math.round(y), 1, fall.len)
     }
   }
+}
+
+/** 구름 그림자(흐림): 큰 그림자 셋이 천천히 비스듬히 지나간다 */
+const CLOUD_SHADOWS = 3
+const CLOUD_SPEED = 0.006 // px/ms
+function drawCloudShadows(ctx: CanvasRenderingContext2D, tMs: number, w: number, h: number): void {
+  ctx.fillStyle = `rgba(${C.cloudShade}, 0.08)`
+  ctx.fillRect(0, 0, w, h)
+  const span = w + h + 240
+  for (let i = 0; i < CLOUD_SHADOWS; i++) {
+    const rx = 70 + (hash(i, 11) % 50)
+    const ry = 34 + (hash(i, 12) % 20)
+    const p = (hash(i, 13) % span + tMs * CLOUD_SPEED * (0.8 + i * 0.2)) % span
+    const cx = p - 120
+    const cy = ((hash(i, 14) % (h + 80)) - 40 + p * 0.35) % (h + 80)
+    ctx.fillStyle = `rgba(${C.cloudShade}, 0.12)`
+    ctx.beginPath()
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+}
+
+/** 안개·눈보라의 흰 막. 안개는 옆으로 흐르는 옅은 덩이(가장자리가 흐린 타원)를 함께 */
+const FOG_PUFFS = 5
+function drawMist(ctx: CanvasRenderingContext2D, weather: Weather, tMs: number, w: number, h: number): void {
+  const fog = weather === 'fog'
+  ctx.fillStyle = `rgba(${C.mist}, ${fog ? 0.2 : 0.16})`
+  ctx.fillRect(0, 0, w, h)
+  if (!fog) return
+  for (let i = 0; i < FOG_PUFFS; i++) {
+    const rx = w * (0.35 + (hash(i, 21) % 20) / 100)
+    const ry = 26 + (hash(i, 24) % 22)
+    const span = w + rx * 2
+    const x = ((tMs * 0.01 * (1 + i * 0.3) + (hash(i, 23) % span)) % span) - rx
+    const y = (hash(i, 22) % h) + Math.sin(tMs / 5000 + i) * 6
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(rx / ry, 1)
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, ry)
+    g.addColorStop(0, `rgba(${C.mist}, 0.16)`)
+    g.addColorStop(1, `rgba(${C.mist}, 0)`)
+    ctx.fillStyle = g
+    ctx.fillRect(-ry, -ry, ry * 2, ry * 2)
+    ctx.restore()
+  }
+}
+
+/** 궂은 날(폭우·뇌우)은 화면을 조금 어둡게 */
+function drawStormDim(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  ctx.fillStyle = `rgba(${C.storm}, 0.18)`
+  ctx.fillRect(0, 0, w, h)
+}
+
+/** 번개(뇌우): 6~13초마다 한 번 번쩍. tMs로만 정해진다 */
+const FLASH_MS = 160
+export function lightningAlpha(tMs: number): number {
+  const slot = Math.floor(tMs / 6500)
+  const at = slot * 6500 + (hash(slot, 31) % 6500)
+  const dt = tMs - at
+  if (dt < 0 || dt >= FLASH_MS) return 0
+  // 두 번 번쩍(처음 강하게, 잠깐 쉬고 약하게)
+  return dt < 60 ? 0.55 : dt < 90 ? 0 : 0.3 * (1 - (dt - 90) / (FLASH_MS - 90))
+}
+function drawLightning(ctx: CanvasRenderingContext2D, tMs: number, w: number, h: number): void {
+  const a = lightningAlpha(tMs)
+  if (a <= 0) return
+  ctx.fillStyle = `rgba(${C.flash}, ${a})`
+  ctx.fillRect(0, 0, w, h)
+}
+
+/** 무지개: 화면 위쪽에 걸친 반투명 띠 여섯 줄 */
+function drawRainbow(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const band = Math.max(2, Math.round(Math.min(w, h) / 60))
+  const r0 = Math.round(Math.max(w, h) * 0.62)
+  const cx = Math.round(w * 0.62)
+  const cy = Math.round(h * 0.2) + r0
+  ctx.save()
+  ctx.globalAlpha = 0.3
+  ctx.lineWidth = band
+  C.rainbow.forEach((color, i) => {
+    ctx.strokeStyle = color
+    ctx.beginPath()
+    ctx.arc(cx, cy, r0 - i * band, Math.PI * 1.08, Math.PI * 1.92)
+    ctx.stroke()
+  })
+  ctx.restore()
+}
+
+/** 바깥 맵의 날씨 덧그림(밤 색조 전). 비·눈 위에 어둠·막을 겹친다. 번개는 밤에도 밝게 밤 색조 뒤에 따로(drawOverlay) */
+function drawWeather(ctx: CanvasRenderingContext2D, cond: Conditions, tMs: number, w: number, h: number, snowy: boolean): void {
+  const shown = shownWeather(cond.weather, snowy)
+  if (shown === 'cloudy') drawCloudShadows(ctx, tMs, w, h)
+  if (shown === 'rainbow') drawRainbow(ctx, w, h)
+  if (shown === 'downpour' || shown === 'thunder') drawStormDim(ctx, w, h)
+  drawPrecipitation(ctx, cond, tMs, w, h, snowy)
+  if (shown === 'fog' || shown === 'blizzard') drawMist(ctx, shown, tMs, w, h)
 }
 
 /** 밤 색조: 화면 전체를 한 번에 덮는다 */
@@ -1579,13 +1702,26 @@ function drawNightTint(ctx: CanvasRenderingContext2D, cond: Conditions, w: numbe
   ctx.fillRect(0, 0, w, h)
 }
 
+/** HUD·예보 날씨 아이콘 이름. 늘 눈 맵에서는 보이는 날씨(shownWeather), 옛 겨울 'rain'은 눈 */
+export function weatherIcon(cond: Pick<Conditions, 'weather' | 'season'>, snowy = false): string {
+  const w = isSnow({ ...cond, gameMinute: 0, gameDay: 0 }) && cond.weather === 'rain' ? 'snow' : shownWeather(cond.weather, snowy)
+  return `icon-${w}`
+}
+
+/** 마지막으로 그린 HUD 시계 자리(논리 px). 화면이 시계를 누른 것인지 볼 때 쓴다(누르면 일기예보) */
+let lastClock: Box | null = null
+export function lastClockBox(): Box | null {
+  return lastClock
+}
+
 /** HUD 시계: 반투명 판 위에 계절 아이콘, 날씨 아이콘, 픽셀 숫자 `14:30`(10분 단위). box는 hudLayout의 clock. */
 function drawClock(ctx: CanvasRenderingContext2D, cond: Conditions, box: Box, snowy = false): void {
+  lastClock = box
   rect(ctx, box.x, box.y, box.w, box.h, C.clockPlate)
   let x = box.x + CLOCK_PAD
   drawSprite(ctx, `season-${cond.season}`, x, box.y + 2, 1)
   x += SEASON_ICON_W + CLOCK_ICON_GAP
-  drawSprite(ctx, cond.weather === 'sun' ? 'icon-sun' : snowy || isSnow(cond) ? 'icon-snow' : 'icon-rain', x, box.y + 2, 1)
+  drawSprite(ctx, weatherIcon(cond, snowy), x, box.y + 2, 1)
   x += WEATHER_ICON_W + CLOCK_TEXT_GAP
   for (const ch of formatClock(cond.gameMinute)) {
     const name = ch === ':' ? 'digit-colon' : `digit-${ch}`
@@ -1609,9 +1745,10 @@ const FOG_FAR = 7 * TILE
 const FOG_BASE = 0.25
 /** 비네트를 칠하는 칸 크기(px). 캐시가 없을 때(직접 그리기)도 이 크기로 칠한다 */
 const FOG_CELL = 8
-/** 안개 짙기 0~0.75: 기본 0.35 + 밤 0.25 × nightLevel + 비 0.15 */
+/** 안개 짙기 0~0.75: 기본 0.35 + 밤 0.25 × nightLevel + 비·눈 0.15(안개 날씨 0.1) */
 export function fogDensity(cond: Conditions): number {
-  return Math.min(0.75, 0.35 + 0.25 * nightLevel(cond.gameMinute) + (cond.weather === 'rain' ? 0.15 : 0))
+  const weather = isWet(cond.weather) ? 0.15 : cond.weather === 'fog' ? 0.1 : 0
+  return Math.min(0.75, 0.35 + 0.25 * nightLevel(cond.gameMinute) + weather)
 }
 /** 캐릭터와의 거리(px)에 따른 비네트 알파 비율(0~1) */
 function fogRamp(d: number): number {
@@ -1758,8 +1895,9 @@ function drawOverlay(ctx: CanvasRenderingContext2D, s: WorldScene, screenX: numb
   const top = sy - PLAYER_H
   // 실내(동굴 등)에는 비·눈이 오지 않고 밤 색조도 없다. 시계는 그대로
   if (!s.map.indoor) {
-    drawPrecipitation(ctx, s.cond, s.tMs, w, h, s.map.snowy)
+    drawWeather(ctx, s.cond, s.tMs, w, h, !!s.map.snowy)
     drawNightTint(ctx, s.cond, w, h)
+    if (s.cond.weather === 'thunder') drawLightning(ctx, s.tMs, w, h)
   }
   // 안개는 밤 색조 다음, HUD 앞. 캐릭터 몸 가운데를 맑은 둘레의 중심으로
   if (s.map.fog) drawFog(ctx, s.cond, screenX, sy - PLAYER_H / 2, w, h)

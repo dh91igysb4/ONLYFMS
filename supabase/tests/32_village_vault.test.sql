@@ -1,6 +1,6 @@
 -- 마을 금고: 테이블·자동 적립·충전량 바닥 (설계 2026-12-05-village-vault-design.md §4, 계획 Task 2)
 -- 단계 문턱 600,000 / 1,800,000 / 3,800,000 / 7,000,000 / 12,000,000 → 바닥 15,000 / 25,000 / 35,000 / 45,000 / 55,000.
--- R(0) = 8,180, 투자 1,420,300이면 R = 94,200(곡선 점). 금고는 한 줄이라 이 파일 안에서 순서대로 쌓인다. fixture는 superuser.
+-- R(0) = 8,190, 투자 1,420,300이면 R = 95,800(곡선 점). 금고는 한 줄이라 이 파일 안에서 순서대로 쌓인다. fixture는 superuser.
 begin;
 select plan(80);
 
@@ -40,15 +40,15 @@ select ok(not has_function_privilege('authenticated', 'public._vault_floor()', '
 select ok(not has_function_privilege('authenticated', 'public._econ_rate_of(uuid)', 'execute'), '_econ_rate_of: authenticated 실행 불가');
 select ok(not has_function_privilege('authenticated', 'public._vault_given(uuid)', 'execute'), '_vault_given: authenticated 실행 불가');
 select is(public._vault_floor(), 0::bigint, '0단계 바닥 0');
-select is(public._econ_rate_of(:'u4'), 8180::bigint, '0단계: 투자 0의 _econ_rate_of = _econ_rate(0)');
+select is(public._econ_rate_of(:'u4'), 8190::bigint, '0단계: 투자 0의 _econ_rate_of = _econ_rate(0)');
 
--- 바닥이 미니게임·한도에 반영되기 전 기준값 (투자 0, 30일 쉼 → 3C = 24,540, 판당 30 × 8180/8180)
+-- 바닥이 미니게임·한도에 반영되기 전 기준값 (투자 0, 30일 쉼 → 3C = 24,570, 판당 30 × 8190/8190)
 insert into public.wallets (user_id, allowance, allowance_at) values (:'u4', 0, now() - interval '30 days');
-select is(public._allowance_now(:'u4', now()), 24540::bigint, '0단계: _allowance_now = 3 × 8,180');
+select is(public._allowance_now(:'u4', now()), 24570::bigint, '0단계: _allowance_now = 3 × 8,190');
 insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count)
 values ('44444444-0000-0000-0000-000000000001', :'u4', 'g-vv', 1, false, 3, 1);
 select is((select delta from public.gold_ledger where ref = '44444444-0000-0000-0000-000000000001'), 30::bigint,
-  '0단계: 판당 30 × 8180 / 8180 = 30');
+  '0단계: 판당 30 × 8190 / 8190 = 30');
 
 -- ---------------------------------------------------------------- 1. world 초과: 넘은 2,000 중 지급되지 않는 50% = 1,000
 insert into public.wallets (user_id, allowance, allowance_at) values (:'u1', 1000, now());
@@ -111,8 +111,8 @@ update public.wallets set allowance = 0, allowance_at = now() - interval '30 day
 select is(public._allowance_now(:'u4', now()), 45000::bigint, '1단계: _allowance_now = 3 × 15,000');
 insert into public.free_plays (client_id, user_id, game_id, logic_version, solved, score, action_count)
 values ('44444444-0000-0000-0000-000000000002', :'u4', 'g-vv', 1, false, 3, 1);
-select is((select delta from public.gold_ledger where ref = '44444444-0000-0000-0000-000000000002'), 55::bigint,
-  '1단계: 판당 floor(30 × 15000 / 8180) = 55');
+select is((select delta from public.gold_ledger where ref = '44444444-0000-0000-0000-000000000002'), 54::bigint,
+  '1단계: 판당 floor(30 × 15000 / 8190) = 54');
 set local role authenticated;
 set local request.jwt.claims = :'U4';
 create temp table w4 on commit drop as select public.my_wallet() as j;
@@ -120,7 +120,7 @@ create temp table r4 on commit drop as select public.user_econ_rate('vvfour') as
 reset role;
 select is((select j ->> 'daily_charge' from w4), '15000', '1단계: my_wallet.daily_charge = 15,000');
 select is((select j ->> 'allowance_max' from w4), '45000', '1단계: my_wallet.allowance_max = 45,000');
-select is((select (j -> 'econ_rate')::numeric from w4), 1.83::numeric, '1단계: my_wallet.econ_rate = round(15000 / 8180, 2)');
+select is((select (j -> 'econ_rate')::numeric from w4), 1.83::numeric, '1단계: my_wallet.econ_rate = round(15000 / 8190, 2)');
 select is((select j ->> 'econ_invest' from w4), '0', 'my_wallet.econ_invest는 투자액 그대로 (0)');
 select is((select r from r4), 1.83::numeric, '1단계: user_econ_rate = 1.83');
 
@@ -160,7 +160,7 @@ select is(public._vault_add(:'u3', 8000000, 'gift', 'vault', 'g3'), true, '8,000
 select is((select stage from public.vault), 5, '12,000,000: 5단계');
 select is(public._vault_floor(), 55000::bigint, '5단계 바닥 55,000');
 select is(public._econ_rate_of(:'u4'), 55000::bigint, '5단계: 투자 0 → 55,000');
-select is(public._econ_rate_of(:'u3'), 94200::bigint, '5단계: 곡선 94,200인 사람은 그대로');
+select is(public._econ_rate_of(:'u3'), 95800::bigint, '5단계: 곡선 95,800인 사람은 그대로');
 select public._vault_add(:'u3', 1000000, 'gift', 'vault', 'g4');
 select is((select stage from public.vault), 5, '5단계 뒤에도 받지만 단계는 5에서 멈춘다');
 

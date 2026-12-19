@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { availableHeight, canvasScale, fitFullscreen, fitScene, Game, hudTopFor, TOUCH_HINT_BAND } from './Game.tsx'
 import { ApiError, world, worldPlayers, worldVisit } from '../../lib/api.ts'
-import { drawWorld, releaseSceneCache } from './scene.ts'
+import { drawWorld, lastClockBox, releaseSceneCache } from './scene.ts'
 import { releaseMinimapCache } from './minimap.ts'
 import { barResult } from './minigame.ts'
 import { HOOK_WINDOW_MS, MIN_FIGHT_MS, SPECIES } from './data.ts'
@@ -109,7 +109,7 @@ vi.mock('../index.ts', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../index.ts')>()
   return { ...orig, getWorld: (id: string) => { const w = orig.getWorld(id); return w && { ...w, manifest: { ...w.manifest, hidden: roomGate.hidden } } } }
 })
-vi.mock('./scene.ts', () => ({ drawWorld: vi.fn(), releaseSceneCache: vi.fn(), galleryScene: vi.fn(() => ({ exhibits: [], tape: [], theme: null })), SCENE_W: 160, SCENE_H: 240, statuePlateAt: () => ({ x: 9 * 16 + 8, y: 25 * 16 }) }))
+vi.mock('./scene.ts', () => ({ drawWorld: vi.fn(), releaseSceneCache: vi.fn(), galleryScene: vi.fn(() => ({ exhibits: [], tape: [], theme: null })), SCENE_W: 160, SCENE_H: 240, statuePlateAt: () => ({ x: 9 * 16 + 8, y: 25 * 16 }), lastClockBox: vi.fn(() => null) }))
 vi.mock('./chopArt.ts', async (orig) => ({ ...(await orig<typeof import('./chopArt.ts')>()), drawChop: vi.fn() }))
 /** 명예의 전당 불러오기(플랫폼). 테스트마다 결과를 정한다 */
 const fameGate = vi.hoisted(() => ({ load: null as null | ((game: string, admin: boolean) => Promise<unknown>) }))
@@ -624,7 +624,7 @@ describe('fishing Game', () => {
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     const dex = screen.getByRole('region', { name: '도감' })
     const tabs = within(dex).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['바닷가 마을 0/19', '마을 강 0/12', '숲 0/19', '산 호수 0/13', '동굴 0/16', '섬 0/18', '갯벌 0/18', '늪지 0/16', '산정 호수 0/18', '난파선 앞바다 0/20'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['바닷가 마을 0/19', '마을 강 0/12', '숲 0/19', '산 호수 0/13', '동굴 0/16', '섬 0/19', '갯벌 0/19', '늪지 0/17', '산정 호수 0/20', '난파선 앞바다 0/21'])
     expect(within(dex).getByRole('tab', { name: /마을 강/ })).toHaveAttribute('aria-selected', 'true')
     expect(within(dex).getAllByText('???')).toHaveLength(12)
     fireEvent.click(within(dex).getByRole('tab', { name: /숲/ }))
@@ -633,11 +633,11 @@ describe('fishing Game', () => {
     expect(within(dex).getAllByText('???')).toHaveLength(19)
   })
 
-  test('dex shows per-area counts and the overall n/169 on top; caught names only on their tab', async () => {
+  test('dex shows per-area counts and the overall n/175 on top; caught names only on their tab', async () => {
     await mount(makeView({ dex: { anchovy: { count: 1, maxCm: 10 }, 'pale-chub': { count: 2, maxCm: 12 } } }))
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     const dex = screen.getByRole('region', { name: '도감' })
-    expect(within(dex).getByText('2/169종')).toBeInTheDocument()
+    expect(within(dex).getByText('2/175종')).toBeInTheDocument()
     expect(within(dex).getByRole('tab', { name: /바닷가 마을/ })).toHaveTextContent('1/19')
     expect(within(dex).getByRole('tab', { name: /마을 강/ })).toHaveTextContent('1/12')
     expect(within(dex).getByText('멸치')).toBeInTheDocument()
@@ -1071,6 +1071,23 @@ describe('fishing Game', () => {
     }
   })
 
+  test('HUD 시계(날씨 칸)를 누르면 일기예보 창, 다른 자리를 누르면 열리지 않는다', async () => {
+    await mount(makeView())
+    vi.mocked(lastClockBox).mockReturnValue({ x: 100, y: 0, w: 40, h: 12 })
+    try {
+      tapCanvas() // jsdom 캔버스 크기 0: 누른 자리는 논리 (0, 0)이라 시계 밖
+      await flush()
+      expect(screen.queryByRole('region', { name: '일기예보' })).toBeNull()
+      vi.mocked(lastClockBox).mockReturnValue({ x: 0, y: 0, w: 40, h: 12 })
+      tapCanvas()
+      await flush()
+      const panel = screen.getByRole('region', { name: '일기예보' })
+      expect(within(panel).getByTestId('fish-forecast-now')).toHaveTextContent(/지금 .+ · \d+분 남음/)
+      expect(calls('cast')).toHaveLength(0)
+    } finally {
+      vi.mocked(lastClockBox).mockReturnValue(null)
+    }
+  })
   test('canvas taps hook during a bite but do not cast from idle', async () => {
     const view = makeView()
     await mount(view)
@@ -1090,12 +1107,12 @@ describe('fishing Game', () => {
     await flush()
     expect(calls('hook')).toHaveLength(1)
   })
-  test('dex shows spawn conditions only for caught species, legend mark, and n/169', async () => {
+  test('dex shows spawn conditions only for caught species, legend mark, and n/175', async () => {
     await mount(makeView({ dex: { pufferfish: { count: 1, maxCm: 20 }, grouper: { count: 1, maxCm: 90 } }, legends: ['grouper'] }))
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     const dex = screen.getByRole('region', { name: '도감' })
-    expect(within(dex).getByText('2/169종')).toBeInTheDocument()
-    expect(within(dex).getByText('여름 · 12~16시 · 맑음')).toBeInTheDocument()
+    expect(within(dex).getByText('2/175종')).toBeInTheDocument()
+    expect(within(dex).getByText('여름 · 맑음')).toBeInTheDocument()
     expect(within(dex).getByText('부두 · 겨울')).toBeInTheDocument()
     expect(within(dex).getByText('전설')).toBeInTheDocument()
     expect(within(dex).queryByText('봄 · 가을')).not.toBeInTheDocument() // 못 잡은 멸치
@@ -1124,15 +1141,18 @@ describe('fishing Game', () => {
 describe('conditionLabel', () => {
   const sp = (id: string) => SPECIES.find((s) => s.id === id)!
   test('formats season, hours, weather and legend spot', () => {
-    expect(conditionLabel(sp('pufferfish'))).toBe('여름 · 12~16시 · 맑음')
-    expect(conditionLabel(sp('conger'))).toBe('봄 · 가을 · 16~2시 · 비')
+    expect(conditionLabel(sp('pufferfish'))).toBe('여름 · 맑음')
+    expect(conditionLabel(sp('conger'))).toBe('봄 · 가을 · 16~2시 · 비·눈')
+    expect(conditionLabel(sp('rainbow-marlin'))).toBe('바다 · 사계절 · 무지개')
+    expect(conditionLabel(sp('oarfish'))).toBe('심해 · 사계절 · 궂은 날')
+    expect(conditionLabel(sp('sunfish'))).toBe('난파선 · 사계절 · 맑은 날')
     expect(conditionLabel(sp('goby'))).toBe('사계절')
     expect(conditionLabel(sp('grouper'))).toBe('부두 · 겨울')
   })
   test('spots가 있는 어종은 전설이 아니어도 자리를 앞에 붙이고, 없으면 붙이지 않는다', () => {
     expect(conditionLabel(sp('stream-minnow'))).toBe('폭포 · 사계절')
     expect(conditionLabel(sp('snakehead'))).toBe('연못 · 여름 · 가을 · 20~5시')
-    expect(conditionLabel(sp('catfish'))).toBe('봄 · 여름 · 가을 · 비')
+    expect(conditionLabel(sp('catfish'))).toBe('봄 · 여름 · 가을 · 비·눈')
     expect(conditionLabel(sp('pale-chub'))).toBe('사계절')
   })
   test('legend spot comes from spots: shore → 해안, unknown id stays as is', () => {
@@ -3564,6 +3584,16 @@ describe('마을회관', () => {
     expect(actionButton()).toHaveTextContent('노트북')
     await act1()
     expect(onOpenGames).toHaveBeenCalledTimes(1)
+  })
+
+  test('로비 게시판 앞(위를 봄): 행동 일기예보 → 일기예보 창(지금 날씨·앞으로 3시간)', async () => {
+    stubTouch()
+    await mount(makeView(), at(6, 1, 'up'))
+    expect(actionButton()).toHaveTextContent('일기예보')
+    await act1()
+    const panel = screen.getByRole('region', { name: '일기예보' })
+    expect(within(panel).getByTestId('fish-forecast-now')).toHaveTextContent(/지금 .+ · \d+분 남음/)
+    expect(within(panel).getByRole('list', { name: '앞으로 3시간' }).children.length).toBeGreaterThan(0)
   })
 
   test('잠긴 6번 문 앞: 행동 살펴보기 → 안내', async () => {

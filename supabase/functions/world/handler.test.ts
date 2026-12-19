@@ -1123,11 +1123,11 @@ t('action_id: 하루 지난 기록은 그 사용자의 다음 기록 때 지운�
 })
 
 // ---------------------------------------------------------------- ctx.econRate (개인 농장 Task 2)
-t('ctx.econRate: wallet game gets 8180 with no invest', async () => {
+t('ctx.econRate: wallet game gets 8190 with no invest', async () => {
   const u = await user()
   const r = await act(u, { type: 'rate' }, 'test-wallet-base')
   assert.equal(r.status, 200)
-  assert.equal((r.body.result as { econRate: number }).econRate, 8180)
+  assert.equal((r.body.result as { econRate: number }).econRate, 8190)
 })
 
 t('ctx.econRate: equals _econ_rate(_econ_invest(user)) once invest exists', async () => {

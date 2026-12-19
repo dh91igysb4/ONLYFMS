@@ -3,7 +3,7 @@
 // 좌표는 칸 단위. 표시 자리는 칸 가운데를 정수로 두고, 여러 칸에 걸친 것(가장자리 출구·문·순간이동기)은 .5가 될 수 있다.
 
 import { AREAS, CHALLENGES, DEFAULT_AREAS, SPECIES, speciesAvailable, spotOpen, type AreaId, type Rarity, type Species } from './data.ts'
-import { inHours, type Conditions } from './clock.ts'
+import { inHours, weatherIs, type Conditions } from './clock.ts'
 import {
   ALL_AREAS_OPEN, TILE, WATER_KINDS, interactionAt, isWalkable, reachableTiles, doorSpot, tileAt,
   type Facing, type MapDef, type MapDynamic, type Opened, type Rect,
@@ -225,7 +225,7 @@ function notNow(s: Species, legendDone: boolean, needs: boolean, cond: Condition
   if (s.minRod > rodTier) return 'rod'
   if (s.seasons && !s.seasons.includes(cond.season)) return 'season'
   if (s.hours && !inHours(cond.gameMinute, s.hours)) return 'hours'
-  if (s.weather && s.weather !== cond.weather) return 'weather'
+  if (s.weather && !weatherIs(cond.weather, s.weather)) return 'weather'
   return null
 }
 

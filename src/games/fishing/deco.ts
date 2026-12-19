@@ -2,7 +2,7 @@
 import type { Cost } from './isleEcon.ts'
 import { ONE, rotSpan, spanCovers, type Rot, type Span } from './span.ts'
 
-export type DecoId = 'path' | 'stonePath' | 'lawn' | 'flowers' | 'fence' | 'bench' | 'lamp' | 'mailbox' | 'pot' | 'flag' | 'statue' | 'fountain' | 'crystalLamp' | 'memorialLamp'
+export type DecoId = 'path' | 'stonePath' | 'lawn' | 'flowers' | 'fence' | 'bench' | 'lamp' | 'mailbox' | 'pot' | 'flag' | 'statue' | 'fountain' | 'crystalLamp' | 'memorialLamp' | 'cherryTree' | 'parasol' | 'mapleTree' | 'snowman'
 export type Deco = { id: DecoId; name: string; cost: Cost }
 /** 섬에 놓을 수 있는 꾸미기 수(최고 단계) */
 export const DECO_MAX = 150
@@ -23,6 +23,11 @@ export const DECOS: readonly Deco[] = [
   { id: 'fountain', name: '분수', cost: { wood: 0, stone: 30, iron: 10, gold: 30000 } },
   { id: 'crystalLamp', name: '수정 등', cost: { wood: 0, stone: 0, iron: 1, crystal: 3, gold: 2500 } },
   { id: 'memorialLamp', name: '기념 등불', cost: { wood: 2, stone: 2, iron: 1, gold: 3000 } },
+  // 계절 꾸미기(v54): 그 계절 도감(seasonDex.ts)을 한 번 완성하면 만들 수 있다
+  { id: 'cherryTree', name: '벚나무', cost: { wood: 4, stone: 0, iron: 0, gold: 3000 } },
+  { id: 'parasol', name: '파라솔', cost: { wood: 2, stone: 0, iron: 1, gold: 3000 } },
+  { id: 'mapleTree', name: '단풍나무', cost: { wood: 4, stone: 0, iron: 0, gold: 3000 } },
+  { id: 'snowman', name: '눈사람', cost: { wood: 1, stone: 1, iron: 0, gold: 3000 } },
 ]
 export const isDecoId = (v: unknown): v is DecoId => typeof v === 'string' && DECOS.some((d) => d.id === v)
 /** 밟고 지나가는 꾸미기(땅 그림만 바뀐다) */
