@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>펨타듀 밸리 · 접속 점검</title>
+<style>
+body{margin:3vw auto;max-width:1150px;padding:0 2vw;color:#f8eed7;background:#163338;font:16px/1.5 system-ui}
+button{color:#143434;background:#ffd995;font:inherit;font-weight:bold;border:0;padding:.5em 1em;border-radius:.55em}
+button:disabled{opacity:.6} section{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1em}
+figure{margin:0} canvas{display:block;border-radius:.6em;width:100%} li{margin:.28em}
+</style>
+<h1>펨타듀 밸리 · 접속 점검</h1>
+<p>로그인한 계정으로 진행도와 공개 섬을 불러옵니다. 실시간 통신은 임시 방에서만 확인합니다.</p>
+<button disabled>점검 시작</button>
+<ul aria-live="polite"></ul><section></section>
+<script type="module">
+if (import.meta.env.DEV && ['localhost','127.0.0.1'].includes(location.hostname)) {
+  import('./session.mjs').then(m=>m.start())
+}
+</script>
+</html>

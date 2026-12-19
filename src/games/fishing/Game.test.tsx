@@ -109,7 +109,7 @@ vi.mock('../index.ts', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../index.ts')>()
   return { ...orig, getWorld: (id: string) => { const w = orig.getWorld(id); return w && { ...w, manifest: { ...w.manifest, hidden: roomGate.hidden } } } }
 })
-vi.mock('./scene.ts', () => ({ drawWorld: vi.fn(), releaseSceneCache: vi.fn(), galleryScene: vi.fn(() => ({ exhibits: [], tape: [], theme: null })), SCENE_W: 160, SCENE_H: 240, statuePlateAt: () => ({ x: 9 * 16 + 8, y: 25 * 16 }), lastClockBox: vi.fn(() => null) }))
+vi.mock('./scene.ts', () => ({ drawLiveOverlay: vi.fn(), drawWorld: vi.fn(), releaseSceneCache: vi.fn(), galleryScene: vi.fn(() => ({ exhibits: [], tape: [], theme: null })), SCENE_W: 160, SCENE_H: 240, statuePlateAt: () => ({ x: 9 * 16 + 8, y: 25 * 16 }), lastClockBox: vi.fn(() => null) }))
 vi.mock('./chopArt.ts', async (orig) => ({ ...(await orig<typeof import('./chopArt.ts')>()), drawChop: vi.fn() }))
 /** 명예의 전당 불러오기(플랫폼). 테스트마다 결과를 정한다 */
 const fameGate = vi.hoisted(() => ({ load: null as null | ((game: string, admin: boolean) => Promise<unknown>) }))
@@ -142,9 +142,11 @@ vi.mock('./minigame.ts', async (importOriginal) => {
 // jsdom의 PointerEvent는 pointerId를 빠뜨릴 수 있어 MouseEvent를 상속한 최소 폴리필을 쓴다.
 class TestPointerEvent extends MouseEvent {
   pointerId: number
+  pointerType: string
   constructor(type: string, init: PointerEventInit = {}) {
     super(type, init)
     this.pointerId = init.pointerId ?? 1
+    this.pointerType = init.pointerType ?? ''
   }
 }
 const OriginalPointerEvent = window.PointerEvent
@@ -234,6 +236,25 @@ const tapCanvas = () => {
 }
 const key = (code: string, down: boolean) =>
   down ? fireEvent.keyDown(window, { code, key: code }) : fireEvent.keyUp(window, { code, key: code })
+
+function stubLiveRenderer() {
+  vi.stubGlobal('WebGL2RenderingContext', class {})
+  const draw = vi.fn((..._args: Parameters<import('../../../valley-blockout/live-render.mjs').LiveRenderer['render']>) => ({
+    at: (x: number, y: number) => ({ x, y }), tip: null, foot: { x: 0, y: 0 }, first: false,
+  }))
+  const dispose = vi.fn()
+  vi.doMock('../../../valley-blockout/live-render.mjs', () => ({ createLiveRenderer: () => ({ render: draw, dispose }) }))
+  return { draw, dispose }
+}
+
+function stubMouseLock(el: HTMLCanvasElement) {
+  const setLock = (target: Element | null) => {
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, value: target })
+    document.dispatchEvent(new Event('pointerlockchange'))
+  }
+  el.requestPointerLock = vi.fn(async () => setLock(el))
+  document.exitPointerLock = vi.fn(() => setLock(null))
+}
 
 const POS_KEY = 'fishing-pos:u1'
 const tileCenter = (tx: number, ty: number): Vec => ({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 })
@@ -1068,6 +1089,140 @@ describe('fishing Game', () => {
       delete (HTMLElement.prototype as { requestFullscreen?: unknown }).requestFullscreen
       delete (document as { fullscreenElement?: unknown }).fullscreenElement
       delete (document as { exitFullscreen?: unknown }).exitFullscreen
+    }
+  })
+
+  test('3D 화면을 끌면 수평·수직으로 돌고 입질을 기다리며 둘러봐도 챔으로 처리하지 않는다', async () => {
+    const { draw } = stubLiveRenderer()
+    try {
+      const view = makeView()
+      await mount(view)
+      await vi.dynamicImportSettled()
+      await advance(50)
+      const drag = (pointerType: string) => {
+        const data = { pointerId: 5, pointerType, clientX: 240, clientY: 180 }
+        fireEvent.pointerDown(canvas(), data)
+        const end = { ...data, clientX: 341, clientY: 241 }
+        fireEvent.pointerMove(canvas(), end)
+        fireEvent.pointerUp(canvas(), end)
+      }
+      const frame = () => draw.mock.calls.at(-1)!
+      drag('mouse')
+      await advance(50)
+      expect(frame()[0].rot?.deg).toBeCloseTo(360 - 360 * 101 / 590)
+      expect(frame()[2]?.pitch).toBeGreaterThan(.81)
+      expect(frame()[0].player.pos).toEqual(PIER.pos)
+      expect(calls('cast')).toHaveLength(0)
+      route({ cast: () => { const p = pending(3000); return ok({ ...view, pending: p }, p) } })
+      press()
+      await advance(300)
+      release()
+      await flush()
+      drag('touch')
+      await advance(50)
+      expect(frame()[0].rot?.deg).toBeCloseTo(360 - 360 * 202 / 590)
+      expect(frame()[0].phase).toBe('waiting')
+      expect(calls('resolve')).toHaveLength(0)
+      expect(calls('hook')).toHaveLength(0)
+    } finally {
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
+  })
+
+  test('1인칭에서 마우스로 시선을 돌린 뒤 옆·뒤로 걸어도 시선이 유지된다. 가방·채팅·Esc는 마우스를 놓는다', async () => {
+    const { draw } = stubLiveRenderer()
+    try {
+      const r = await mount(makeView(), SAND)
+      await vi.dynamicImportSettled()
+      await advance(50)
+      const el = canvas() as HTMLCanvasElement
+      stubMouseLock(el)
+      const key = (code: string) => fireEvent.keyDown(window, { code })
+      const esc = () => fireEvent.keyDown(window, { key: 'Escape' })
+      const frame = () => draw.mock.calls.at(-1)!
+      key('KeyF')
+      await advance(50)
+      expect(document.pointerLockElement).toBe(el)
+      expect(frame()[2]?.first).toBe(true)
+      expect(frame()[0].rot?.deg).toBeCloseTo(180)
+      const motion = new MouseEvent('mousemove', { bubbles: true })
+      Object.defineProperties(motion, { movementX: { value: Math.PI / 2 / .0026 }, movementY: { value: 100 } })
+      fireEvent(el, motion)
+      await advance(50)
+      expect(frame()[0].rot?.deg).toBeCloseTo(90)
+      expect(frame()[2]?.pitch).toBeCloseTo(Math.PI / 15 + .26)
+      for (const [code, dx, dy] of [['KeyD', 0, -1], ['KeyA', 0, 1], ['KeyS', 1, 0], ['KeyW', -1, 0]] as const) {
+        const start = frame()[0].player.pos
+        key(code)
+        await advance(70)
+        fireEvent.keyUp(window, { code })
+        const { pos, facing } = frame()[0].player
+        expect((pos.x - start.x) * dx + (pos.y - start.y) * dy).toBeGreaterThan(1)
+        expect(facing).toBe('left')
+        expect(frame()[0].rot?.deg).toBeCloseTo(90)
+      }
+      key('KeyE')
+      expect(document.pointerLockElement).toBeNull()
+      esc()
+      const recapture = () => {
+        fireEvent.pointerDown(el, { pointerId: 1, pointerType: 'mouse' })
+        fireEvent.pointerUp(el, { pointerId: 1, pointerType: 'mouse' })
+      }
+      recapture()
+      expect(document.pointerLockElement).toBe(el)
+      key('KeyT')
+      expect(document.pointerLockElement).toBeNull()
+      expect(screen.getByRole('textbox')).toHaveFocus()
+      esc()
+      recapture()
+      esc()
+      expect(document.pointerLockElement).toBeNull()
+      expect(r.container.querySelector('.fv-reticle')).toBeInTheDocument()
+      key('KeyF')
+      await advance(50)
+      expect(frame()[2]?.first).toBe(false)
+      expect(frame()[0].rot?.deg).toBe(0)
+      r.unmount()
+    } finally {
+      Reflect.deleteProperty(document, 'pointerLockElement')
+      Reflect.deleteProperty(document, 'exitPointerLock')
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
+  })
+
+  test('1인칭에서 고정 해제는 던지기를 취소하고 다시 고정한 뒤 왼쪽 버튼을 뗄 때 한 번만 던진다', async () => {
+    stubLiveRenderer()
+    try {
+      const view = makeView()
+      await mount(view, PIER)
+      await vi.dynamicImportSettled()
+      await advance(50)
+      route({ cast: () => { const p = pending(3000); return ok({ ...view, pending: p }, p) } })
+      const el = canvas() as HTMLCanvasElement
+      stubMouseLock(el)
+      fireEvent.keyDown(window, { code: 'KeyF' })
+      fireEvent.mouseDown(el, { button: 0 })
+      await advance(300)
+      expect(el.closest('.fish')).toHaveAttribute('data-phase', 'charging')
+      act(() => document.exitPointerLock())
+      fireEvent.mouseUp(el, { button: 0 })
+      expect(el.closest('.fish')).toHaveAttribute('data-phase', 'idle')
+      expect(calls('cast')).toHaveLength(0)
+      fireEvent.pointerDown(el, { pointerType: 'mouse' })
+      fireEvent.pointerUp(el, { pointerType: 'mouse' })
+      expect(el.closest('.fish')).toHaveAttribute('data-phase', 'idle')
+      expect(document.pointerLockElement).toBe(el)
+      fireEvent.mouseDown(el, { button: 0 })
+      await advance(300)
+      fireEvent.mouseUp(el, { button: 0 })
+      await flush()
+      expect(calls('cast')).toHaveLength(1)
+      expect(el.closest('.fish')).toHaveAttribute('data-phase', 'waiting')
+      act(() => document.exitPointerLock())
+    } finally {
+      Reflect.deleteProperty(document, 'pointerLockElement')
+      Reflect.deleteProperty(document, 'exitPointerLock')
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
     }
   })
 
@@ -3129,6 +3284,74 @@ describe('fishing Game: 온라인(같은 지역 친구)', () => {
     expect(JSON.parse(me.outfit)).toEqual(DEFAULT_OUTFIT)
   })
 
+  test('3D 옷장에서 저장한 얼굴은 장면과 송신에 반영하고 친구의 외형과 분리한다', async () => {
+    const { draw } = stubLiveRenderer()
+    const { encodeFace, preset } = await import('../../../valley-blockout/portrait-settings.mjs')
+    const mine = encodeFace(preset('D')), theirs = encodeFace(preset('C'))
+    const view = makeView({ wardrobe: ['top:marine'], outfit: { ...DEFAULT_OUTFIT, top: 'marine' } })
+    const friend = { ...DEFAULT_OUTFIT, hair: 'bob' }
+    roomGate.peers = [peer({ outfit: JSON.stringify({ ...friend, faceCode: theirs, held: 'axe' }) })]
+    vi.doMock('../../../valley-blockout/live-fitting.mjs', () => ({
+      fittingView: () => ({ draw: vi.fn(), dispose: vi.fn() }),
+    }))
+    try {
+      await mount(view, SAND)
+      await vi.dynamicImportSettled()
+      await advance(50)
+      route({ setFace: () => ok({ ...view, faceCode: mine }) })
+      const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+      click('가방')
+      fireEvent.click(screen.getByRole('tab', { name: '도구·장비' }))
+      click('옷장')
+      await advance(300) // 옷장이 열릴 때의 연속 터치 방지
+      click('얼굴 편집')
+      click('D형')
+      click('얼굴 저장')
+      await flush()
+      expect(calls('setFace')).toEqual([{ game: 'fishing', action: 'act', payload: { type: 'setFace', code: mine } }])
+      click('닫기')
+      await advance(60)
+      const frame = () => draw.mock.calls.at(-1)![0]
+      expect(frame().faceCode).toBe(mine)
+      expect(frame().outfit).toEqual(view.outfit)
+      expect(JSON.parse(roomGate.joins[0].room.tick.mock.calls.at(-1)![1].outfit)).toEqual({ ...view.outfit, faceCode: mine })
+      expect(frame().others?.[0]).toMatchObject({ outfit: friend, held: 'axe', faceCode: theirs })
+      roomGate.peers = [peer({ outfit: JSON.stringify({ ...friend, faceCode: 'bad' }) })]
+      await advance(50)
+      expect(frame().others?.[0].faceCode).toBeUndefined()
+      expect(frame().others?.[0].outfit).toEqual(friend)
+    } finally {
+      vi.doUnmock('../../../valley-blockout/live-fitting.mjs')
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
+  })
+
+  test('3D 이름표는 현재 프레임의 투영을 쓰고, 화면 뒤 친구와 잘못된 찌 위치를 숨긴다', async () => {
+    const { draw } = stubLiveRenderer()
+    const nameAt = vi.fn((_id: string | null): Vec | null => ({ x: 47, y: 55 }))
+    draw.mockImplementation(() => ({ at: () => ({ x: -40, y: -40 }), nameAt, tip: null, foot: { x: 0, y: 0 }, first: false }))
+    const bobber = { x: SAND.pos.x, y: SAND.pos.y + 48 }
+    const cast = (x: number) => peer({ act: 'fish', outfit: JSON.stringify({ cast: 'waiting', bobber: { ...bobber, x } }) })
+    roomGate.peers = [cast(bobber.x)]
+    try {
+      const { container } = await mount(makeView(), SAND)
+      await vi.dynamicImportSettled()
+      await advance(60)
+      const frame = () => draw.mock.calls.at(-1)![0].others?.[0]
+      expect(frame()).toMatchObject({ id: 'u2', act: 'fish', cast: 'waiting', bobber })
+      expect(nameAt).toHaveBeenCalledWith('u2')
+      const tag = container.querySelector<HTMLElement>('.fish-peer-tag')!
+      expect(tag.hidden).toBe(false)
+      roomGate.peers = [cast(1e10)]
+      nameAt.mockReturnValue(null)
+      await advance(55)
+      expect(frame()?.bobber).toBeUndefined()
+      expect(tag.hidden).toBe(true)
+    } finally {
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
+  })
+
   test('방에 친구가 있으면 장면 others와 이름표', async () => {
     roomGate.peers = [peer()]
     const { container } = await mount(makeView(), SAND)
@@ -3505,6 +3728,101 @@ describe('fishing Game: 말풍선 (설계 2026-11-25-fishing-chat)', () => {
     roomGate.peers = []
     roomGate.hidden = false
     authGate.admin = false
+  })
+
+  test('3D 가방 안에서도 T·Y와 숫자 도구가 동작하고 Esc는 소통 창부터 닫는다', async () => {
+    stubLiveRenderer()
+    const restore = stubStage({ width: 1280, innerH: 720 })
+    try {
+      const r = await mount(makeView({ isle: newIsle('crescent') }))
+      await vi.dynamicImportSettled()
+      await advance(50)
+      fireEvent.keyDown(window, { code: 'KeyE' })
+      const dialog = screen.getByRole('dialog', { name: '가방' })
+      const button = (name: string | RegExp) => within(dialog).getByRole('button', { name })
+      fireEvent.keyDown(dialog, { code: 'Digit3' })
+      expect(button(/곡괭이/)).toHaveAttribute('aria-pressed', 'true')
+      fireEvent.keyDown(dialog, { code: 'KeyT' })
+      const chat = within(dialog).getByRole('textbox', { name: '할 말' })
+      expect(chat).toHaveFocus()
+      fireEvent.keyDown(chat, { code: 'Digit1' })
+      fireEvent.keyDown(chat, { code: 'KeyY' })
+      fireEvent.keyDown(chat, { key: 'Escape', isComposing: true })
+      expect(chat).toHaveFocus()
+      expect(button(/곡괭이/)).toHaveAttribute('aria-pressed', 'true')
+      say('부두에서 만나자')
+      await advance(50)
+      expect(lastTick().show).toBe('c:부두에서 만나자')
+      fireEvent.keyDown(chat, { key: 'Escape' })
+      expect(chat).not.toBeInTheDocument()
+      expect(dialog).toHaveFocus()
+      fireEvent.keyDown(dialog, { code: 'KeyY' })
+      expect(button('👍')).toHaveFocus()
+      fireEvent.click(button('👍'))
+      await advance(50)
+      expect(lastTick().show).toBe('e:like')
+      expect(dialog).toHaveFocus()
+      fireEvent.click(button('이모트'))
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(dialog).toHaveFocus()
+      expect(screen.queryByRole('group', { name: '이모트' })).toBeNull()
+      fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true })
+      expect(button('전체화면')).toHaveFocus()
+      fireEvent.keyDown(button('전체화면'), { key: 'Tab' })
+      expect(button('닫기')).toHaveFocus()
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(r.container.querySelector('.fish')).toHaveFocus()
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(calls('cast')).toHaveLength(0)
+    } finally {
+      restore()
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
+  })
+
+  test('3D 터치 화면에서 지도를 열고 도구·소통을 쓴 뒤 가방으로 바로 전환한다', async () => {
+    stubTouch()
+    stubLiveRenderer()
+    const restore = stubStage({ width: 390, innerH: 844 })
+    try {
+      await mount(makeView({ isle: newIsle('crescent') }))
+      await vi.dynamicImportSettled()
+      await advance(50)
+      const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+      click('메뉴')
+      click('지도')
+      const map = screen.getByRole('dialog', { name: '지도' })
+      click(/도끼/)
+      expect(within(map).getByRole('button', { name: /도끼/ })).toHaveAttribute('aria-pressed', 'true')
+      click('소통·화면')
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(within(map).getByRole('button', { name: '소통·화면' })).toHaveFocus()
+      click('소통·화면')
+      click('말')
+      expect(within(map).getByRole('textbox', { name: '할 말' })).toHaveFocus()
+      say('지도 보는 중')
+      await advance(50)
+      expect(lastTick().show).toBe('c:지도 보는 중')
+      click('말 입력 닫기')
+      expect(map).toHaveFocus()
+      click('소통·화면')
+      click('이모트')
+      click('🎣')
+      await advance(50)
+      expect(lastTick().show).toBe('e:fish')
+      expect(map).toHaveFocus()
+      click('메뉴')
+      click('가방')
+      const bag = screen.getByRole('dialog', { name: '가방' })
+      expect(bag).toHaveFocus()
+      fireEvent.click(within(bag).getByRole('tab', { name: '도구·장비' }))
+      expect(within(bag).getAllByRole('group', { name: '도구' })).toHaveLength(1)
+      click('닫기')
+      expect(screen.getByRole('button', { name: /도끼/ })).toHaveAttribute('aria-pressed', 'true')
+    } finally {
+      restore()
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
   })
 
   test('말 → 입력 → 보내기: 5초 동안 내 머리 위 말풍선과 tick show, 입력칸은 비고 열린 채', async () => {
@@ -3990,6 +4308,38 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     expect(want.facing).not.toBe(opposite)
   })
 
+  test('3D에서 대각선으로 걷고 옆 나무를 베면 휘두른 뒤에도 대상 쪽을 본다', async () => {
+    const { draw } = stubLiveRenderer()
+    const frame = () => draw.mock.calls.at(-1)![0]
+    try {
+      const near = nearChop()
+      await mount(makeView({ areas: ['village', 'forest'], isle: newIsle('crescent') }), near)
+      await vi.dynamicImportSettled()
+      key('KeyD', true)
+      key('KeyW', true)
+      await advance(50)
+      key('KeyW', false)
+      key('KeyD', false)
+      await advance(50)
+      const before = frame().player
+      expect(before.heading).toBe(7)
+      expect(before.facing).not.toBe(near.facing)
+      press()
+      release()
+      await advance(50)
+      expect(frame().held).toBe('axe')
+      expect(frame().swingMs).toBeGreaterThanOrEqual(0)
+      expect(frame().player.facing).toBe(near.facing)
+      await advance(350)
+      expect(frame().swingMs).toBeNull()
+      expect(frame().player).toMatchObject({ facing: near.facing, pos: before.pos })
+      expect(frame().player.heading).toBeUndefined()
+      expect(calls('chop')).toHaveLength(0)
+    } finally {
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
+  })
+
   test('판 도중 창을 닫으면 그때까지의 기록을 보낸다', async () => {
     const view = makeView({ areas: ['village', 'forest'], isle: newIsle('crescent') })
     const at = nearChop()
@@ -4089,6 +4439,20 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     expect(lastScene().map.stumps).toEqual([{ tx: t.tx, ty: t.ty }])
   })
 
+  test('숲을 떠나지 않아도 한국 자정에 그루터기가 사라지고 다음 나무가 켜진다', async () => {
+    vi.setSystemTime(Date.UTC(2026, 11, 18, 14, 59, 59, 500))
+    const day = kstDayOf(Date.now())
+    const tree = treeOfDay(day)
+    const isle = { ...newIsle('crescent'), gathered: { day, ids: [tree.id] } }
+    await mount(makeView({ areas: ['village', 'forest'], isle }), nearChop())
+    await advance(50)
+    expect(lastScene().map.stumps).toEqual([{ tx: tree.tx, ty: tree.ty }])
+    await advance(600)
+    expect(lastScene().map.stumps).toEqual([])
+    expect(lastScene().readyNodes).toMatchObject([treeOfDay('2026-12-19')])
+    expect(calls('chop')).toHaveLength(0)
+  })
+
   test('오늘 이미 벴으면(다른 창) 판을 보낸 뒤 안내', async () => {
     const view = makeView({ areas: ['village', 'forest'], isle: newIsle('crescent') })
     await mount(view, nearChop())
@@ -4127,7 +4491,10 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
     expect(screen.queryByRole('region', { name: '작업대' })).not.toBeInTheDocument()
     await advance(400)
     expect(lastScene().map).toBe(isleMap('twin', 1))
+    expect(lastScene().island?.opening?.cells.length).toBeGreaterThan(0)
     expect(screen.getByText('개간했습니다 (1/8)')).toBeInTheDocument()
+    await advance(1800)
+    expect(lastScene().island?.opening).toBeUndefined()
   })
 
   test('옛 서버(v22, isle에 재료 없음)여도 작업대 창이 죽지 않고 새로고침 안내', async () => {
@@ -4485,6 +4852,83 @@ describe('내 섬 D단계: 바깥 꾸미기 (설계 2026-11-26-my-isle-d §4.5)'
     throw new Error('no spot')
   }
   const AT_ARR: At = { area: 'isle', pos: tileCenter(arr.tx, arr.ty), facing: 'up' }
+
+  test('3D HUD는 화면 너비를 채우고 소형 메뉴와 가방의 닫기·초점을 분리한다', async () => {
+    const { draw } = stubLiveRenderer()
+    const restore = stubStage({ width: 390, innerH: 844 })
+    try {
+      const r = await mount(makeView({ bag: [{ id: 1, origin: 'normal', species: 'anchovy', sizeCm: 10, perfect: false }] }))
+      await vi.dynamicImportSettled()
+      await advance(50)
+      expect(canvas()).toHaveAttribute('width', '390')
+      expect(draw.mock.calls.at(-1)?.[0]).toMatchObject({ externalHud: true })
+      const fold = screen.getByRole('button', { name: '메뉴' })
+      fireEvent.click(fold)
+      expect(fold).toHaveAttribute('aria-expanded', 'true')
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(fold).toHaveFocus()
+      expect(fold).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(fold)
+      fireEvent.click(screen.getByRole('button', { name: '가방' }))
+      const panel = screen.getByRole('dialog', { name: '가방' })
+      expect(panel).toHaveFocus()
+      expect(panel.querySelector('.fv-catch')).toBeInTheDocument()
+      expect(within(panel).getByRole('button', { name: '메뉴' })).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(r.container.querySelector('.fish')).toHaveFocus()
+      r.unmount()
+    } finally {
+      restore()
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
+  })
+
+  test('3D 도면에서 가리킨 칸으로 벤치 미리보기와 회전·저장·퇴장을 처리한다', async () => {
+    const { draw, dispose } = stubLiveRenderer()
+    try {
+      const isle = { ...newIsle('twin'), decoBox: { bench: 1 } }
+      const at = benchSpot(isle)
+      const editAt = vi.fn(() => at)
+      draw.mockImplementation(s => ({
+        at: (x, y) => ({ x, y }), tip: null, foot: { x: 0, y: 0 }, first: false, editAt: s.edit ? editAt : undefined,
+      }))
+      const view = makeView({ isle })
+      const r = await mount(view, AT_ARR)
+      await vi.dynamicImportSettled()
+      await advance(50)
+      expect(draw.mock.calls.at(-1)?.[0].layout).toBe('twin')
+      expect(draw.mock.calls.at(-1)?.[0].map).toBe(isleMap('twin'))
+      fireEvent.click(screen.getByRole('button', { name: '꾸미기' }))
+      await advance(50)
+      expect(draw.mock.calls.at(-1)?.[0].edit).toBeDefined()
+      const bar = screen.getByRole('region', { name: '꾸미기 도면 편집' })
+      fireEvent.click(within(bar).getByRole('option', { name: /벤치/ }))
+      fireEvent.keyDown(window, { code: 'KeyR', key: 'r' })
+      await advance(20)
+      const canvas = screen.getByLabelText('펨타듀 밸리') as HTMLCanvasElement
+      pointer('down', canvas, 7, 42, 47)
+      await advance(30)
+      expect(draw.mock.calls.at(-1)?.[0].edit?.ghosts).toMatchObject([
+        { at, span: [1, 2], tone: 'ok', sprite: 'deco-bench-r' },
+      ])
+      const deco = [{ id: 'bench' as const, ...at, rot: 1 as const }]
+      route({ decorate: () => ok({ ...view, isle: { ...isle, decoBox: {}, deco } }) })
+      pointer('up', canvas, 7, 42, 47)
+      expect(editAt).toHaveBeenCalled()
+      await flush()
+      fireEvent.keyDown(window, { key: 'Escape', code: 'Escape' })
+      await advance(50)
+      expect(calls('decorate')).toHaveLength(1)
+      expect(calls('decorate')[0]).toMatchObject({ payload: { type: 'decorate', id: 'bench', ...at, rot: 1 } })
+      expect(draw.mock.calls.at(-1)?.[0].edit).toBeUndefined()
+      expect(draw.mock.calls.at(-1)?.[0].map).toBe(isleMap('twin', 0, 0, deco))
+      r.unmount()
+      expect(dispose).toHaveBeenCalledOnce()
+    } finally {
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
+  })
 
   test('꾸미기 버튼은 내 섬에서만, 누르면 도면 편집: 물건을 고르고 R로 돌려 칸을 누르면 decorate(rot 1)', async () => {
     const isle = { ...newIsle('twin'), decoBox: { bench: 1 } }
@@ -4908,6 +5352,20 @@ describe('마을 금고(등대 앞)', () => {
     const plate = container.querySelector<HTMLElement>('span.fish-peer-tag[data-id="vault-statue"]')
     expect(plate?.dataset.kind).toBe('plate')
     expect(plate?.querySelector('.fish-peer-name')?.textContent).toBe('가')
+  })
+
+  test('3D 동상은 받침대에 이름을 새기므로 시야 밖의 HTML 명판을 띄우지 않는다', async () => {
+    const { draw } = stubLiveRenderer()
+    draw.mockImplementation(() => ({ at: () => ({ x: 20, y: 20 }), nameAt: () => null, tip: null, foot: { x: 0, y: 0 }, first: true }))
+    try {
+      const { container } = await mount(makeView(), VAULT_AT)
+      await vi.dynamicImportSettled()
+      await advance(60)
+      expect(draw.mock.calls.at(-1)?.[0].vault?.top?.handle).toBe('가')
+      expect(container.querySelector('[data-id="vault-statue"]')).toBeNull()
+    } finally {
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
   })
 
   test('금고를 못 받으면 장면에 넘기지 않고(0단계·빈 받침대) 창은 다시 시도', async () => {

@@ -8,13 +8,13 @@ import { SPECIES } from '../data.ts'
 import { defineMap, type Fixture } from '../map.ts'
 import { HALL_STAIRS } from './hall.ts'
 
-const MYTHIC_AT: readonly (readonly [number, number])[] = [[15, 3], [17, 3], [19, 3]]
+// 위 단상은 도감 순서와 별개로 용왕이 중앙에 선다.
+const MYTHIC_ROW = ['imugi', 'dragon-king', 'white-dragon'] as const
 const LEGEND_AT: readonly (readonly [number, number])[] = [7, 10].flatMap((y) => [8, 11, 14, 21, 24].map((x) => [x, y] as const))
-const mythics = SPECIES.filter((s) => s.rarity === 'mythic').map((s) => s.id)
 const legends = SPECIES.filter((s) => s.rarity === 'legend').map((s) => s.id)
 /** 어종 → 받침대 칸(못 걷는 칸). 앞 칸(아래)에서 위를 보면 전시관 창 */
 export const HALL2_PEDESTALS: Readonly<Record<string, { tx: number; ty: number }>> = Object.fromEntries([
-  ...mythics.map((id, i) => [id, { tx: MYTHIC_AT[i][0], ty: MYTHIC_AT[i][1] }]),
+  ...MYTHIC_ROW.map((id, i) => [id, { tx: 15 + 2 * i, ty: 3 }]),
   ...legends.map((id, i) => [id, { tx: LEGEND_AT[i][0], ty: LEGEND_AT[i][1] }]),
 ])
 /** 안내 데스크(전시관 창) 칸 */

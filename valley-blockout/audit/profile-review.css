@@ -1,0 +1,30 @@
+.pf-review { width: min(900px, 94%); margin: auto; padding: 22px 0; font: 500 16px/1.4 system-ui,sans-serif; color: #173d40; --accent-strong:#884412; }
+.pf-review header, .pf-review nav, .pf-review h2, .pf-account, .pf-plinth label { display: flex; align-items: center; gap: 12px; }
+.pf-review header { justify-content: space-between; color:#fff4dc; }
+.pf-review h1, .pf-review h2, .pf-review p { margin: 0; }
+.pf-review h1 { font-size: clamp(20px,4vw,28px); }
+.pf-review header span { font-size: 14px; color:#f6d884; }
+.pf-review h2 { font-size: 19px; font-weight: 800; }
+.pf-review nav { margin: 14px 0; gap: 7px; }
+.pf-review nav button { cursor:pointer; background: #325357; color:#fff5dc; border:0; border-radius: 24px; padding:10px 21px; font: inherit; font-weight: 700; }
+.pf-review nav button[aria-pressed=true] { background:#ffcf73; color:#452b19; }
+.pf-pair,.pf-right { display: grid; gap: 14px; min-width: 0; }
+.pf-pair { grid-template-columns: 45% 1fr; }
+.pf-review section:not(.fish-fame) { background: #fff5de; padding: 18px 22px; border-radius: 20px; }
+.pf-review section.pf-plinth { background: radial-gradient(ellipse at 50% 38%,#ecf7eb,#c5e8db 54%,#92c4bf); display:flex; flex-direction:column; }
+.pf-plinth canvas { display:block; margin: auto; align-self:center; width:100%; max-width:385px; background:radial-gradient(ellipse 35% 7% at 50% 89%,#20353275, transparent); }
+.pf-plinth label { justify-content: center; font-weight:700; }
+.pf-plinth input { width:60%; accent-color:#186262; }
+.pf-account { gap: 25px; min-height: 226px; }
+.pf-account p { margin-top: 6px; font-size: 15px; }
+.pf-account .avatar { display:inline-flex; justify-content:center; background:#f0d49d; }
+.pf-review .fish-fame { margin-top: 8px; padding: 0; overflow:visible; }
+.pf-review .fish-fame-title { color: #376266; font-weight:600; font-size:15px; }
+.pf-review .fish-fame .muted { color:#4d6261; }
+.pf-review .fish-fame-nav button { color:#1a4a48; background:#ebdfc3; }
+@media(max-width:720px) {
+ .pf-pair { grid-template-columns: 1fr; }
+ .pf-review section:not(.fish-fame) { padding: 14px; }
+ .pf-review .pf-plinth canvas { max-width: 248px; }
+ .pf-account { gap: 14px; }
+}

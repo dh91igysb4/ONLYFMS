@@ -1,0 +1,46 @@
+.fish-peer-tags[data-world] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.fish-peer-tags[data-world] .fish-peer-tag:not([hidden]) {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  white-space: nowrap;
+  gap: 2px;
+  font: 650 13px/17px 'Pretendard Variable', system-ui, sans-serif;
+  letter-spacing: 0;
+  text-shadow: none;
+}
+.fish-peer-tags[data-world] .fish-peer-tag[data-kind='plate'] { translate: -50% 0; }
+.fish-peer-tags[data-world] .fish-peer-tag > :where(span:not(.fish-peer-emote)) {
+  padding: 2px 8px;
+  border-radius: 7px;
+  color: #fff9e3;
+  background: #33271cdb;
+  border: 1px solid #ffdf9652;
+  clip-path: none;
+  box-shadow: 0 2px 4px #37231030;
+  font: inherit;
+}
+.fish-peer-tags[data-world] .fish-peer-tag > .fish-peer-say {
+  background: #fff9e8;
+  border-color: #866b4766;
+  color: #352814;
+  padding: 5px 9px;
+  white-space: normal;
+  max-width: min(175px, 48vw);
+  overflow-wrap: anywhere;
+}
+.fish-peer-tags[data-world] .fish-peer-tag > .fish-peer-title { color: #ffdc85; font-size: 11px; }
+.fish-peer-tags[data-world] .fish-peer-emote { font-size: 23px; line-height: 26px; }
+.fish-peer-tags[data-world] .fish-peer-tag > .fish-peer-card { background: #183f39f0; font-size: 12px; max-width: min(240px, 68vw); white-space: normal; text-align: center; }
+.fish-peer-tags[data-world] .fish-peer-card[data-tone='rare'] { border-color: #85d9fa; }
+.fish-peer-tags[data-world] .fish-peer-card[data-tone='legend'] { border-color: #ffc453; }
+.fish-peer-tags[data-world] .fish-peer-card[data-tone='mythic'] { border-color: #e2bbff; }

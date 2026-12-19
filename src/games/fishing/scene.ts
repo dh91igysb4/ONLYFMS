@@ -26,7 +26,8 @@ import type { Outfit } from './wardrobe.ts'
 import { computeGround, ON_NEIGHBOUR_GROUND, WATER_GROUND, type Ground } from './ground.ts'
 import { FOAM_BAND, SAND_BAND, SHORE_LINE, WET_BAND, shoreBands, shoreClassAt, shoreField, type ShoreField } from './shore.ts'
 import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from './footprints.ts'
-import { formatClock, isSnow, isWet, nightLevel, type Conditions, type Tide, type Weather } from './clock.ts'
+import { drillStage } from './iceDrill.ts'
+import { fogDensity, formatClock, isSnow, type Weather, nightLevel, type Conditions, type Tide } from './clock.ts'
 import { FACILITY_SIZE } from './facility.ts'
 import { forestShown, treeSpots } from './forestGaps.ts'
 import { ROT_FOOT_MAPS, ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
@@ -51,6 +52,8 @@ export type WorldScene = {
   cond: Conditions
   /** HUD 시계를 이 y(논리 px) 아래에 둔다. 터치에서 캔버스 위에 겹치는 안내 줄을 피한다. 데스크톱은 0 */
   hudTop: number
+  /** The live game draws its own display at device resolution. */
+  externalHud?: boolean
   /** 지역 전환 페이드: 화면 전체 검정 채우기 알파(0~1). 0이면 그리지 않는다 */
   fade: number
   /** 열린 지역. 여기 없는 지역의 문은 잠긴 그림(look)으로 덮는다 */
@@ -59,6 +62,7 @@ export type WorldScene = {
   teleporterOn: boolean
   /** 입은 옷. 없으면 원래 그림. 옷차림마다 15장을 한 번만 합성해 캐시한다(outfit.ts) */
   outfit?: Outfit
+  faceCode?: string
   /** 맵의 움직이는 상태(물때·얼음 구멍). 없으면 STATIC_DYNAMIC */
   dyn?: MapDynamic
   /** 얼음 구멍을 뚫는 중: 칸과 지난 시간(ms). 없으면 null */
@@ -83,6 +87,13 @@ export type WorldScene = {
   readyNodes?: readonly { tx: number; ty: number; kind: NodeKind }[]
   /** 내 농장: 갈린 이랑·작물 단계·공사 예정지 테두리·표지판·건물·창고·가축(farmArt.ts farmScene) */
   farm?: FarmScene
+  island?: {
+    cleared: number
+    deco: readonly import('./deco.ts').DecoPlaced[]
+    opening?: ReturnType<typeof import('./isleArt.ts').clearanceFrame>
+  }
+  gathering?: import('./gatherMotion.ts').GatherFrame
+  farmAction?: import('./farmMotion.ts').FarmActionFrame
   /** 동굴(cave) 맵의 갱도 입구 상태: true면 보수해 열린 입구, 아니면 무너진 입구 */
   mineOpen?: boolean
   /** 폐광: 놓은 폭탄 칸(심지가 타는 중). 없으면 null·생략 */
@@ -98,7 +109,7 @@ export type WorldScene = {
 }
 
 /** 도면 편집 미리보기: 왼쪽 위 칸·칸 수·색조(ok 초록, bad 빨강, aim 흰 테두리만, sel 고른 물건의 지금 자리 금빛)·덧그릴 그림 */
-export type SceneGhost = { at: { tx: number; ty: number }; span: readonly [number, number]; tone: 'ok' | 'bad' | 'aim' | 'sel'; sprite: string | null }
+export type SceneGhost = { at: { tx: number; ty: number }; span: readonly [number, number]; tone: 'ok' | 'bad' | 'aim' | 'sel'; sprite: string | null; model?: string }
 
 const GHOST_TONE = {
   ok: ['rgba(120, 230, 120, 0.36)', '#8af08a'],
@@ -205,7 +216,7 @@ function isMineExitTile(map: MapDef, tx: number, ty: number): boolean {
 
 /** 같은 지역 친구 한 명. pos는 발 중앙(월드 픽셀) */
 /** holding: 자랑으로 머리 위에 든 어종 id(설계 2026-11-25-fishing-brag-discard). 없으면 null·생략 */
-export type ScenePeer = { pos: Vec; facing: Facing; moving: boolean; walkMs: number; act: 'walk' | 'fish'; outfit: Outfit; holding?: string | null; held?: HeldTool; swingMs?: number | null }
+export type ScenePeer = { id?: string; heading?: number; cast?: import('./peerArt.ts').PeerCast; bobber?: Vec; pos: Vec; facing: Facing; moving: boolean; walkMs: number; act: 'walk' | 'fish'; outfit: Outfit; faceCode?: string; holding?: string | null; held?: HeldTool; swingMs?: number | null }
 
 /** 화면 좌표 사각형 */
 export type Box = { x: number; y: number; w: number; h: number }
@@ -1685,12 +1696,12 @@ function drawRainbow(ctx: CanvasRenderingContext2D, w: number, h: number): void 
 }
 
 /** 바깥 맵의 날씨 덧그림(밤 색조 전). 비·눈 위에 어둠·막을 겹친다. 번개는 밤에도 밝게 밤 색조 뒤에 따로(drawOverlay) */
-function drawWeather(ctx: CanvasRenderingContext2D, cond: Conditions, tMs: number, w: number, h: number, snowy: boolean): void {
+function drawWeather(ctx: CanvasRenderingContext2D, cond: Conditions, tMs: number, w: number, h: number, snowy: boolean, spatial = false): void {
   const shown = shownWeather(cond.weather, snowy)
   if (shown === 'cloudy') drawCloudShadows(ctx, tMs, w, h)
   if (shown === 'rainbow') drawRainbow(ctx, w, h)
   if (shown === 'downpour' || shown === 'thunder') drawStormDim(ctx, w, h)
-  drawPrecipitation(ctx, cond, tMs, w, h, snowy)
+  if (!spatial) drawPrecipitation(ctx, cond, tMs, w, h, snowy)
   if (shown === 'fog' || shown === 'blizzard') drawMist(ctx, shown, tMs, w, h)
 }
 
@@ -1745,11 +1756,7 @@ const FOG_FAR = 7 * TILE
 const FOG_BASE = 0.25
 /** 비네트를 칠하는 칸 크기(px). 캐시가 없을 때(직접 그리기)도 이 크기로 칠한다 */
 const FOG_CELL = 8
-/** 안개 짙기 0~0.75: 기본 0.35 + 밤 0.25 × nightLevel + 비·눈 0.15(안개 날씨 0.1) */
-export function fogDensity(cond: Conditions): number {
-  const weather = isWet(cond.weather) ? 0.15 : cond.weather === 'fog' ? 0.1 : 0
-  return Math.min(0.75, 0.35 + 0.25 * nightLevel(cond.gameMinute) + weather)
-}
+export { fogDensity }
 /** 캐릭터와의 거리(px)에 따른 비네트 알파 비율(0~1) */
 function fogRamp(d: number): number {
   if (d <= FOG_NEAR) return FOG_BASE
@@ -1889,29 +1896,65 @@ export function drawWorld(ctx: CanvasRenderingContext2D, s: WorldScene, size: Sc
   drawOverlay(ctx, s, Math.round(s.player.pos.x) - cam.x, Math.round(s.player.pos.y) - cam.y, w, h)
 }
 
+export type SceneProjection = {
+  at: (x: number, y: number, elevation?: number) => Vec
+  foot: Vec
+  tip: Vec | null
+  first: boolean
+  nameAt?: (id: string | null) => Vec | null
+  editAt?: (x: number, y: number) => { tx: number; ty: number }
+  fishing3D?: boolean
+  weather3D?: boolean
+  headY?: number
+}
+
+/** 입체 지형 위에서도 원작의 낚시·날씨·시간·전환 표시를 그대로 쓴다. */
+export function drawLiveOverlay(ctx: CanvasRenderingContext2D, s: WorldScene, size: SceneSize, view: SceneProjection): void {
+  ctx.clearRect(0, 0, size.w, size.h)
+  ctx.imageSmoothingEnabled = false
+  const { foot, tip, at } = view
+  if (view.fishing3D) {
+    drawOverlay(ctx, s, Math.round(foot.x), Math.round(foot.y), size.w, size.h, view)
+    return
+  }
+  if (s.bobber && (s.held ?? 'rod') === 'rod') {
+    const b = at(s.bobber.x, s.bobber.y, 0.05)
+    const lineTip: [number, number] | null = tip ? [Math.round(tip.x), Math.round(tip.y)] : null
+    drawBobber(ctx, s, { x: Math.round(b.x), y: Math.round(b.y) }, lineTip)
+  }
+  if (s.holding) drawHeld(ctx, s.holding, Math.round(foot.x), Math.round(foot.y) - PLAYER_H, s.tMs)
+  for (const peer of s.others ?? []) if (peer.holding) {
+    const p = at(peer.pos.x, peer.pos.y)
+    drawHeld(ctx, peer.holding, Math.round(p.x), Math.round(p.y) - PLAYER_H, s.tMs)
+  }
+  drawOverlay(ctx, s, Math.round(foot.x), Math.round(foot.y), size.w, size.h, view)
+}
+
 /** 장면 위 화면 좌표 덧그림(날씨·밤·안개·빛고리·HUD·페이드). sx·sy = 화면에서 캐릭터 발 가운데 */
-function drawOverlay(ctx: CanvasRenderingContext2D, s: WorldScene, screenX: number, sy: number, w: number, h: number): void {
+function drawOverlay(ctx: CanvasRenderingContext2D, s: WorldScene, screenX: number, sy: number, w: number, h: number, live?: SceneProjection): void {
   const dyn = s.dyn ?? STATIC_DYNAMIC
-  const top = sy - PLAYER_H
+  const top = live?.headY ?? sy - PLAYER_H
   // 실내(동굴 등)에는 비·눈이 오지 않고 밤 색조도 없다. 시계는 그대로
   if (!s.map.indoor) {
-    drawWeather(ctx, s.cond, s.tMs, w, h, !!s.map.snowy)
+    drawWeather(ctx, s.cond, s.tMs, w, h, !!s.map.snowy, live?.weather3D)
     drawNightTint(ctx, s.cond, w, h)
     if (s.cond.weather === 'thunder') drawLightning(ctx, s.tMs, w, h)
   }
   // 안개는 밤 색조 다음, HUD 앞. 캐릭터 몸 가운데를 맑은 둘레의 중심으로
-  if (s.map.fog) drawFog(ctx, s.cond, screenX, sy - PLAYER_H / 2, w, h)
+  if (s.map.fog && !live?.weather3D) drawFog(ctx, s.cond, screenX, sy - PLAYER_H / 2, w, h)
   const flash = s.mythicFlashMs
   if (flash != null && flash >= 0 && flash < MYTHIC_FLASH_MS) drawMythicRing(ctx, flash, screenX, sy - PLAYER_H / 2)
 
   // HUD (화면 좌표)
-  const hud = hudLayout(screenX, w, h, s.hudTop)
-  if (s.phase === 'charging') drawGauge(ctx, s.gauge, screenX, top, w, h)
-  if (s.phase === 'fighting' && s.bar && s.barParams) drawTrack(ctx, s.bar, s.barParams, s.tMs, hud.track)
-  drawOutcome(ctx, s, screenX, top, w)
-  // 시계는 낚시 트랙의 반대쪽 위, 모든 단계에서
-  drawClock(ctx, s.cond, hud.clock, s.map.snowy)
-  if (s.map.tidal) drawTideIcon(ctx, dyn.tide, hud.clock)
+  if (!s.externalHud) {
+    const hud = hudLayout(screenX, w, h, s.hudTop)
+    if (s.phase === 'charging') drawGauge(ctx, s.gauge, screenX, top, w, h)
+    if (s.phase === 'fighting' && s.bar && s.barParams) drawTrack(ctx, s.bar, s.barParams, s.tMs, hud.track)
+    // 시계는 낚시 트랙의 반대쪽 위, 모든 단계에서
+    drawClock(ctx, s.cond, hud.clock, s.map.snowy)
+    if (s.map.tidal) drawTideIcon(ctx, dyn.tide, hud.clock)
+  }
+  if (!live?.fishing3D) drawOutcome(ctx, s, screenX, top, w)
   // 지역 전환 페이드는 HUD까지 덮도록 맨 마지막에, 화면 전체를 한 번에
   if (s.fade > 0) {
     ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, s.fade)})`
@@ -2721,11 +2764,11 @@ function hallWallFace(s: WorldScene): WallFace {
       }
     }
     if (dy === 1) {
-      // 명예의 전당 액자(1층 위 벽 x16~34, drawFame의 칸 그대로 면 위 4px에)
-      if (lv === 'hall' && ty === FAME_ROW && tx >= 16 && s.fame) {
+      // 1층 진열장과 북벽에 붙은 액자는 각자 있는 줄을 기준으로 옮긴다.
+      if (lv === 'hall' && s.fame?.some(f => (f.ty ?? FAME_ROW) === ty && (f.tx === tx || (f.look === 'mount' && f.tx + 1 === tx)))) {
         const fame = s.fame
         along((c) => {
-          c.translate(0, 4 - FAME_ROW * TILE)
+          c.translate(0, 4 - ty * TILE)
           drawFame(c, fame)
         }, 'x')
         return
@@ -3515,7 +3558,7 @@ function drawHoles(ctx: CanvasRenderingContext2D, s: WorldScene, k: number, tx0:
     drawSprite(ctx, `tile-hole-${(k + tx + ty * 3) % 2}`, tx * TILE, ty * TILE, 1)
   }
   const d = s.drill
-  if (d) drawSprite(ctx, `drill-${d.ms < 400 ? 0 : d.ms < 800 ? 1 : 2}`, d.tx * TILE, d.ty * TILE, 1)
+  if (d) drawSprite(ctx, `drill-${drillStage(d.ms)}`, d.tx * TILE, d.ty * TILE, 1)
 }
 
 /** 순간이동기 탑: 구조물 칸(2×2) 왼쪽 위에서 한 칸 위부터 그린다(탑 끝이 위 칸으로 솟는다). 켜져 있으면 등롱 불빛을 얹는다 */
@@ -3810,8 +3853,8 @@ function drawFacility(ctx: CanvasRenderingContext2D, id: FacilityId, x: number, 
 
 /** 명예의 전당 벽 전시(1줄): 박제는 나무 판 + 물고기, 액자는 금테 + 1위 얼굴(없으면 빈 얼굴) */
 function drawFame(ctx: CanvasRenderingContext2D, frames: readonly FameFrame[]): void {
-  const y = FAME_ROW * TILE
   for (const f of frames) {
+    const y = (f.ty ?? FAME_ROW) * TILE
     const x = f.tx * TILE
     if (f.look === 'mount') {
       rect(ctx, x + 2, y + 1, 2 * TILE - 4, TILE - 2, FAME_C.board)

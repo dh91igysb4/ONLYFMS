@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CHOP_GAME, advance, energyOf, newChopSim, press, woodFor, type ChopSim, type Side } from './chopGame.ts'
 import { CHOP_FLY_MS, CHOP_H, CHOP_W, drawChop, type ChopFly, type ChopPose } from './chopArt.ts'
+import type { ChopLook, ChopStage } from '../../../valley-blockout/chop-stage.mjs'
 import type { Sprite } from './sprites.ts'
 
 export type ChopResult = { n: number; base: number; cuts: number; misses: number }
@@ -15,6 +16,7 @@ type Props = {
   wood: number
   woodCap: number
   hero: Record<ChopPose, Sprite>
+  models?: ChopLook
   /** 기록을 보낸다. 실패하면 null(오류 안내는 부르는 쪽이 한다) */
   onSubmit: (log: number[]) => Promise<ChopResult | null>
   onClose: () => void
@@ -27,11 +29,41 @@ const DROP_MS = 70
 
 type Phase = 'ready' | 'play' | 'sending' | 'done' | 'failed'
 
-export function ChopPanel({ seed, axe, wood, woodCap, hero, onSubmit, onClose }: Props) {
+export function ChopPanel({ seed, axe, wood, woodCap, hero, models, onSubmit, onClose }: Props) {
   const [phase, setPhase] = useState<Phase>('ready')
   const [hud, setHud] = useState<{ cuts: number; misses: number; energy: number; left: number; stunned: boolean }>({ cuts: 0, misses: 0, energy: 1, left: CHOP_GAME.durationMs, stunned: false })
   const [result, setResult] = useState<ChopResult | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const stageCanvas = useRef<HTMLCanvasElement | null>(null)
+  const stage = useRef<ChopStage | null>(null)
+  const look = useRef(models)
+  look.current = models
+  const in3D = !!models
+  useEffect(() => {
+    const canvas = stageCanvas.current
+    if (!canvas || !in3D) return
+    let stopped = false
+    // If loading takes longer than the ready screen, finish that round in
+    // pixel mode. Never compile a shader in the middle of a timed attempt.
+    void import('../../../valley-blockout/chop-stage.mjs').then(({ createChopStage }) => {
+      if (stopped || phaseRef.current !== 'ready') return
+      const view = createChopStage(canvas)
+      stage.current = view
+      view.draw({ ...look.current, seed, cuts: 0, side: 0, stunned: false, flies: [], drop: 0, since: Infinity, now: performance.now() })
+      canvas.style.visibility = 'visible'
+    }).catch(() => {
+      if (stopped) return
+      stage.current?.dispose()
+      stage.current = null
+      canvas.style.visibility = 'hidden'
+    })
+    return () => {
+      stopped = true
+      stage.current?.dispose()
+      stage.current = null
+      canvas.style.visibility = 'hidden'
+    }
+  }, [in3D, seed])
   const g = useRef({
     sim: newChopSim() as ChopSim,
     log: [] as number[],
@@ -94,13 +126,22 @@ export function ChopPanel({ seed, axe, wood, woodCap, hero, onSubmit, onClose }:
       const stunned = phaseRef.current === 'play' && t < s.sim.stunUntil
       const since = now - s.pressAt
       const pose: ChopPose = since < RAISE_MS ? 'raise' : since < STRIKE_MS ? 'strike' : 'idle'
-      const ctx = canvasRef.current?.getContext('2d')
-      if (ctx) {
-        drawChop(ctx, {
-          seed, cuts: s.sim.cuts, side: s.side, pose, stunned, now,
-          drop: Math.max(0, 1 - (now - s.cutAt) / DROP_MS),
-          flies: s.flies, hero: heroRef.current,
-        })
+      const picture = {
+        seed, cuts: s.sim.cuts, side: s.side, stunned, now,
+        drop: Math.max(0, 1 - (now - s.cutAt) / DROP_MS), flies: s.flies,
+      }
+      if (stage.current) {
+        try {
+          stage.current.draw({ ...look.current, ...picture, since })
+        } catch {
+          if (stageCanvas.current) stageCanvas.current.style.visibility = 'hidden'
+          stage.current.dispose()
+          stage.current = null
+        }
+      }
+      if (!stage.current) {
+        const ctx = canvasRef.current?.getContext('2d')
+        if (ctx) drawChop(ctx, { ...picture, pose, hero: heroRef.current })
       }
       setHud((h) => {
         const next = { cuts: s.sim.cuts, misses: s.sim.misses, energy: energyOf(s.sim), left: CHOP_GAME.durationMs - s.sim.t, stunned }
@@ -179,6 +220,7 @@ export function ChopPanel({ seed, axe, wood, woodCap, hero, onSubmit, onClose }:
       <div className="fish-chop-fit">
       <div className="fish-chop-stage">
         <canvas ref={canvasRef} width={CHOP_W} height={CHOP_H} aria-label="벌목" />
+        {in3D && <canvas ref={stageCanvas} aria-hidden="true" style={{ position: 'absolute', inset: 0, visibility: 'hidden', imageRendering: 'auto' }} />}
         {phase !== 'ready' && (
           <>
             <div className="fish-chop-count" aria-live="off">{hud.cuts}</div>

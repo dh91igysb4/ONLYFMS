@@ -37,7 +37,7 @@ test('avatar 행이 있으면 등록된 화면으로 그린다', async () => {
     { game_id: 'test-world', key: 'avatar', value: 0, detail: '{"hat":"cap"}' },
   ])
   render(<AvatarSection handle="kane" />)
-  expect(await screen.findByText('그림:{"hat":"cap"}:4')).toBeTruthy()
+  expect(await screen.findByText('그림:{"hat":"cap"}:7')).toBeTruthy()
   expect(screen.getByText('테스트 캐릭터')).toBeTruthy()
   expect(screen.getByText('테스트 월드')).toBeTruthy()
   expect(rpcMock).toHaveBeenCalledWith('user_records', { p_handle: 'kane' })
@@ -74,5 +74,5 @@ test('숨김 게임은 관리자에게만', async () => {
   a.unmount()
   auth.admin = true
   render(<AvatarSection handle="kane" />)
-  expect(await screen.findByText('그림:d:4')).toBeTruthy()
+  expect(await screen.findByText('그림:d:7')).toBeTruthy()
 })

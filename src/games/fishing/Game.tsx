@@ -11,14 +11,16 @@ import { joinWorldPresence, type OnlinePeer, type WorldPresence } from '../../pl
 import { syncTags, type Tag } from './peerTags.ts'
 import { BRAG_MS, bragCard, CHAT_GAP_MS, CHAT_MAX, CHAT_MS, cleanChat, EMOTE_MS, EMOTES, encodeBrag, encodeChat, encodeEmote, parseShow, type EmoteId, type Show } from './show.ts'
 import { SPRITES, type Sprite } from './sprites.ts'
-import { AREAS, BAGS, FRIDGES, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
+import { AREAS, BAGS, bagSize, FRIDGES, BUFFS, CHALLENGES, DEFAULT_AREAS, HOOK_WINDOW_MS, MIN_FIGHT_MS, rodAtLeast, RODS, SHOES, shoeSpeed, SPECIES, UNLOCKS, type AreaId, type BuffId, type IsleLayoutId, type TackleId } from './data.ts'
+import { newlyCleared, clearanceFrame, type Clearance } from './isleArt.ts'
 import { HOUSE_MOVE_COST, isleArrival, isleZoneTiles, placeKey, placeName, type IsleShape, type TilePos } from './isle.ts'
 import { chopSeed, choppedToday, forestMap, treeOfDay } from './chop.ts'
 import { ChopPanel, type ChopResult } from './ChopPanel.tsx'
 import type { Placed } from './home.ts'
 import { BoatPanel, IsleChoosePanel, WorkbenchPanel } from './IslePanels.tsx'
 import { EditBar, type EditUi } from './EditBar.tsx'
-import { ROT_KEYS, ROT_MAPS, project, rotProj, rotateInput, viewOf } from './rotView.ts'
+import { ROT_KEYS, ROT_MAPS, project, rotProj, rotateInput } from './rotView.ts'
+import { useGameLook } from './useGameLook.ts'
 import { brushList, buildGhost, moveGhost, moveTo, nudge, select, targetAt, targetSpan, turn, type Brush, type EditPlace, type Ghost } from './placing.ts'
 import { DECOS, type DecoPlaced } from './deco.ts'
 import { SEASON_DECOS, SEASON_TITLES } from './seasonDex.ts'
@@ -30,6 +32,8 @@ import { BOMB_DAILY, type GemId } from './mine/data.ts'
 import type { BombResult, HitResult } from './mine/actions.ts'
 import type { FloorView } from './mine/floors.ts'
 import { FarmBedPanel, FarmMachinePanel, FarmPenPanel, FarmSitePanel, FarmStoragePanel, farmArrivalNote, farmMessage, withObject } from './FarmPanels.tsx'
+import { blastCue, gatherFrame, hitCue, IMPACT_MS, type GatherPlayback } from './gatherMotion.ts'
+import { farmGestures, playFarmGesture, type FarmPlayback } from './farmMotion.ts'
 import { farmScene, type FarmScene } from './farmArt.ts'
 import { FARM_ARRIVAL, ISLE_FROM_FARM, bedOfFixture, farmBeds, siteOfFixture } from './maps/farm.ts'
 import { ANIMAL_LABELS, BEDS_PER_STEP, CROPS, FACILITIES, GOODS, RECIPES, itemLabel, type AnimalId, type CropId, type FacilityId, type GoodsId, type ItemId, type RecipeId } from './farm/data.ts'
@@ -51,9 +55,11 @@ import { facilityScene } from './facility.ts'
 import { HALL_ELEVATOR_ENTRY } from './maps/hall.ts'
 import { PREVIEW_ISLE_KEY, fishSellPrice, teleporterOpen, type Action, type DiscardAt, type Fish, type PendingView, type View } from './logic.ts'
 import { barParams, barResult, gaugeAt, initBar, stepBar, type Bar, type BarParams } from './minigame.ts'
-import { SEASON_NAMES, conditionsAt, nextTideChange, tideAt, type Conditions, type Season } from './clock.ts'
-import { drawWorld, lastClockBox, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type SceneGhost, type ScenePeer } from './scene.ts'
-import { spriteDataUrl } from './sprites.ts'
+import { DRILL_MS } from './iceDrill.ts'
+import { SEASON_NAMES, conditionsAt, KST_OFFSET_MS, nextTideChange, tideAt, type Conditions, type Season } from './clock.ts'
+import { drawWorld, lastClockBox, drawLiveOverlay, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type SceneGhost, type ScenePeer, type SceneProjection } from './scene.ts'
+import type { LiveFrame, LiveRenderer } from '../../../valley-blockout/live-render.mjs'
+import { ItemIcon, ItemArt } from './ItemIcon.tsx'
 import {
   addHole, castTarget, interactionAt, interactionNear, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileAt, tileOf,
   type FameSlot, type Facing, type Interaction, type MapDef, type MapDynamic, type Opened, type TileFacing, type Vec,
@@ -78,12 +84,17 @@ import { FridgePanel } from './FridgePanel.tsx'
 import { allBoards, boardIndexFor, fameFrames, type FameFrame } from './fame.ts'
 import { loadHallOfFame, type HallOfFame } from '../../platform/world/hallOfFame.ts'
 import { releaseMinimapCache } from './minimap.ts'
-import { decodeOutfit, normalizeOutfit, playerSprites } from './outfit.ts'
-import { encodeSwing, heldOf, parseSwing, SWING_BEAT_MS, swings, TOOLS, toolFor, withHeld, type HeldTool } from './tools.ts'
+import { peerAppearance, publicLook } from './peerArt.ts'
+import { normalizeOutfit, playerSprites } from './outfit.ts'
+import { encodeSwing, parseSwing, SWING_BEAT_MS, swings, TOOLS, toolFor, type HeldTool } from './tools.ts'
 import { ValleyPanel } from './ValleyPanel.tsx'
 import { ToolBar, type ToolTiers } from './ToolBar.tsx'
 import { DEFAULT_OUTFIT, type Outfit, type WearSlot } from './wardrobe.ts'
 import './fishing.css'
+import './peer3d.css'
+import { SeaStatus, FishingMeter, type FishingDisplay, type SkyDisplay } from './SeaHud.tsx'
+import { HudIcon } from './HudArt.tsx'
+import './seaHud.css'
 
 const OUTCOME_MS = 1200
 /** 전설은 세이브당 한 번뿐이라 알림을 더 오래 보여 준다 */
@@ -174,21 +185,6 @@ function outfitOf(view: View | null): Outfit {
   outfitMemo.set(view, o)
   return o
 }
-const heldMemo = new Map<string, HeldTool>()
-/** 친구 outfit 문자열의 든 도구(모르는 값·깨진 JSON은 낚싯대). 문자열마다 한 번만 읽는다 */
-function peerHeld(raw: string): HeldTool {
-  const hit = heldMemo.get(raw)
-  if (hit) return hit
-  let h: HeldTool = 'rod'
-  try {
-    h = heldOf(JSON.parse(raw))
-  } catch {
-    /* 깨진 옷 문자열: 낚싯대 */
-  }
-  if (heldMemo.size > 64) heldMemo.clear()
-  heldMemo.set(raw, h)
-  return h
-}
 /** 휘두르기 한 번의 길이(들어 올리기 + 내려치기) */
 const SWING_MS = SWING_BEAT_MS * 2
 /** 숫자 키(e.code) → 도구 */
@@ -197,7 +193,7 @@ const TOOL_KEYS: Readonly<Record<string, HeldTool>> = Object.fromEntries(TOOLS.m
 function toolTiers(view: View | null): ToolTiers {
   const rod = RODS.find((r) => r.tier === view?.rodTier)?.name.replace(/ 낚싯대$/, '') ?? '대나무'
   const t = view?.isle?.tools
-  return { rod, axe: t?.axe ?? null, pick: t?.pick ?? null, shovel: t?.shovel ?? null }
+  return { rod, rodTier: view?.rodTier ?? 1, axe: t?.axe ?? null, pick: t?.pick ?? null, shovel: t?.shovel ?? null }
 }
 const toolOpen = (view: View | null, t: HeldTool): boolean => toolTiers(view)[t] !== null
 /** 낚시 중 단계: 도구를 바꾸지 않는다 */
@@ -268,6 +264,7 @@ const ownShapeOf = (i: IsleLike): IsleShape | null => {
 }
 type Runtime = {
   phase: Phase
+  phaseAt: number
   busy: boolean
   /** 지금 누르고 있는 것들의 열쇠. 하나라도 있으면 미니게임 바가 올라간다 */
   held: Set<string>
@@ -341,9 +338,6 @@ type Runtime = {
   tool: HeldTool
   /** 도끼·곡괭이를 휘두르기 시작한 시각(performance.now). 다 휘둘렀거나 걸으면 null(§4.2.1) */
   swingAt: number | null
-  /** 돌려 보는 시점(섬·농장): 지금 그리는 각도와 가는 각도(도, 45° 단위). 맵을 바꿔도 그대로 */
-  rotDeg: number
-  rotTarget: number
 }
 /** 지역 전환 페이드 한 방향의 길이 */
 const FADE_MS = 150
@@ -351,8 +345,7 @@ const FADE_MS = 150
 const TRANSITION_STEP_MAX_MS = 34
 /** 도착한 지역 이름을 보이는 시간 */
 const AREA_NOTICE_MS = 1500
-/** 얼음 구멍 하나를 뚫는 시간 */
-export const DRILL_MS = 1200
+export { DRILL_MS }
 /** 썰물이 끝나기 이만큼(게임 분) 전에 "곧 밀물입니다" */
 const TIDE_WARN_MIN = 30
 const TIDE_WARN_TEXT = '곧 밀물입니다'
@@ -631,7 +624,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const chatInputRef = useRef<HTMLInputElement>(null)
   const lastChatAt = useRef(-Infinity)
   const tagsRef = useRef<HTMLDivElement>(null)
-  const peerOutfits = useRef(new Map<string, Outfit>())
+  const peerOutfits = useRef(new Map<string, ReturnType<typeof peerAppearance>>())
   /** 친구가 휘두르기를 보낸 것을 처음 받은 시각(Date.now, 친구 id별). 휘두르기 show가 사라지면 지운다 */
   const peerSwings = useRef(new Map<string, number>())
   // 다른 지역까지 포함한 접속 중 친구(온라인 2단계-1): 게임 전체 프레즌스, 지역과 무관하게 한 번 들어간다
@@ -676,14 +669,17 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
   const onOpenGamesRef = useRef(onOpenGames)
   onOpenGamesRef.current = onOpenGames
+  const fameSeq = useRef(0)
   const refreshFame = () => {
+    const seq = ++fameSeq.current
     loadHallOfFame(gameId, !!profile?.is_admin).then(
       (h) => {
+        if (!alive.current || seq !== fameSeq.current) return
         fameFramesRef.current = fameFrames(h, gameId)
         setHof(h)
         setHofError(false)
       },
-      () => setHofError(true),
+      () => { if (alive.current && seq === fameSeq.current) setHofError(true) },
     )
   }
   const hofRef = useRef<HallOfFame | null>(null)
@@ -692,9 +688,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const deadFame = (i: Interaction): boolean =>
     i?.kind === 'fame' && hofRef.current !== null && boardIndexFor(hofRef.current, gameId, i.slot) === null
   /** 명예의 전당 액자가 있는 맵에 들어왔으면 새로 불러온다 */
-  const enteredMap = (m: MapDef) => {
+  const enteredMap = (m: MapDef, first = false) => {
     if (m.fixtures.some((f) => f.act.kind === 'fame')) refreshFame()
-    if (m.fixtures.some((f) => f.act.kind === 'vault')) refreshVault()
+    if (first || m.fixtures.some((f) => f.act.kind === 'vault')) refreshVault()
   }
   const opened = useMemo(() => openedOf(view), [view])
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -727,12 +723,16 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const [mapLayers, setMapLayers] = useState<MapLayers>(DEFAULT_LAYERS)
 
   const rootRef = useRef<HTMLElement>(null)
-  /** 열린 창(.fish-panel). 창이 열리거나 바뀌면 초점을 창 자체로 옮긴다(Tab이 창 안 단추부터, 스페이스는 여전히 행동) */
+  /** 열린 창과 그 안의 조작줄. 창이 열리거나 바뀌면 초점을 창 자체로 옮긴다. */
   const panelRef = useRef<HTMLDivElement>(null)
   /** 사용자가 지금 전체화면을 원하는지, 요소 전체화면 요청이 아직 끝나지 않았는지 */
   const wantFullscreen = useRef(false)
   const fullscreenPending = useRef(false)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const terrainRef = useRef<HTMLCanvasElement>(null)
+  const liveRef = useRef<LiveRenderer | null>(null)
+  const projectionRef = useRef<SceneProjection | null>(null)
+  const [use3D, setUse3D] = useState(() => typeof WebGL2RenderingContext !== 'undefined')
   const stageRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<View | null>(null)
@@ -755,12 +755,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const map = VILLAGE
     const player: Player = { pos: { ...VILLAGE.spawn.pos }, facing: VILLAGE.spawn.facing, moving: false, walkMs: 0 }
     return {
-      phase: 'idle', busy: false, held: new Set(), chargeKey: null, openPress: null, chargeStart: 0, gauge: 0, castPower: 0,
+      phase: 'idle', phaseAt: 0, busy: false, held: new Set(), chargeKey: null, openPress: null, chargeStart: 0, gauge: 0, castPower: 0,
       player, stick: STOP, keys: { ...NO_KEYS }, hereKey: interactionKey(interactionFor(map, player, openedOf(null))), hereFacing: player.facing, castSpot: 'shore', bobber: null,
       offset: 0, hookServerNow: 0, bar: null, params: null, settling: false, caughtSpecies: null, lastFrame: 0, map, trans: null, fade: 0,
       holes: [], holeSet: new Set(), drill: null, tideWarnKey: null, mythicAt: null, owner: null, isleView: null, floor: 1,
       minePending: false, mineQ: null, mineDownAfter: 0, bomb: null,
-      tool: 'rod', swingAt: null, rotDeg: loadRotView() * 45, rotTarget: loadRotView() * 45,
+      tool: 'rod', swingAt: null,
     }
   })
   const [here, setHere] = useState<Interaction>(() => interactionFor(rt.map, rt.player, openedOf(null)))
@@ -770,6 +770,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
 
   // ------------------------------------------------------------ 도우미
   const setPhase = (p: Phase) => {
+    if (rt.phase !== p) rt.phaseAt = performance.now()
     rt.phase = p
     setPhaseState(p)
   }
@@ -791,6 +792,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const holdFor = (at: Interaction) => {
     const t = toolFor(at)
     if (t && toolOpen(viewRef.current, t)) setHeld(t)
+  }
+  /** 행동이 확정되면 대상 쪽을 본다. 3D에서는 동작이 끝나도 마지막 대각 걸음으로 되돌아가지 않는다. */
+  const faceAction = () => {
+    const heading = liveRef.current ? undefined : rt.player.heading
+    if (rt.player.facing !== rt.hereFacing || heading !== rt.player.heading) {
+      rt.player = { ...rt.player, facing: rt.hereFacing, heading }
+    }
   }
   /** 지금 맵의 움직이는 상태: 서버 보정 시각의 물때와 이 방문의 얼음 구멍 */
   const dynAt = (cond: Conditions): MapDynamic => ({ tide: tideAt(cond.gameMinute), holes: rt.holeSet })
@@ -822,6 +830,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
   /** 초점을 게임으로 돌려 스페이스(던지기)가 방금 누른 버튼을 다시 누르지 않게 한다 */
   const focusGame = () => rootRef.current?.focus({ preventScroll: true })
+  const focusSurface = () => (panelRef.current ?? rootRef.current)?.focus({ preventScroll: true })
   /** 지금 자리의 상호작용. 남의 섬에서는 고정물(텐트 안내 등) 행동이 없다 */
   const hereAt = (areas: Opened, dyn: MapDynamic): Interaction => {
     // 앞 칸 먼저(예전과 같다). 옆 칸 대상은 앞 칸이 비고 꾸미기·안내도 없을 때만 본다
@@ -841,8 +850,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const zone = sh ? isleZoneTiles(sh.layout).get(`${tx + dx},${ty + dy}`) : undefined
       if (sh && zone !== undefined && zone > (sh.cleared ?? 0)) return { kind: 'notice', text: ZONE_TREE_NOTICE }
     }
-    // 앞 칸에 아무것도 없으면 옆·뒤 칸 대상으로 돌아선다(쓸 수 없는 대상은 건너뛰고 다음 대상을 본다)
-    if (!at && !frontRaw) {
+    // 1인칭은 시선 앞 칸만 사용한다. 다른 시점은 옆·뒤에도 대상이 있는지 확인한다.
+    if (!at && !frontRaw && !look.fps) {
       const near = interactionNear(rt.map, rt.player.pos, rt.player.facing, areas, dyn, usable)
       at = near.at
       rt.hereFacing = near.facing
@@ -881,7 +890,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     rt.map = start.area === 'forest' ? forestNow(v) : mapFor(start.area, shape) ?? VILLAGE
     rt.player = { pos: { ...start.pos }, facing: start.facing, moving: false, walkMs: 0 }
     syncOwnIsle()
-    enteredMap(rt.map)
+    // Wait for the load transaction to publish the migrated avatar.
+    enteredMap(rt.map, true)
     const at = hereAt(areas, dynNow())
     rt.hereKey = interactionKey(at)
     setHere(at)
@@ -939,7 +949,14 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (alive.current) setBusy(false)
     }
   }
-  const act = <R,>(payload: Action) => send<R>({ game: gameId, action: 'act', payload })
+  const act = async <R,>(payload: Action) => {
+    const res = await send<R>({ game: gameId, action: 'act', payload })
+    if (alive.current && (payload.type === 'setFace' || payload.type === 'wear' || payload.type === 'buyWear')) {
+      if (rt.map.id === 'village') refreshVault(true)
+      if (rt.map.id === 'hall') refreshFame()
+    }
+    return res
+  }
 
   /** 오늘 과제가 아직 없으면 뽑게 한다(서버는 행동이 있어야 뽑는다). 실패해도 조용히 넘어간다 */
   async function openDaily(v: View | null) {
@@ -1097,6 +1114,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
 
   // ------------------------------------------------------------ 입력
   function press(source: Source, key: string) {
+    if (look.fps && rt.phase === 'idle' && !rt.drill) rt.player = look.face(rt.player)
     rt.held.add(key)
     // 폐광 캐기 줄: 곡괭이질 요청이 진행 중이어도 행동 누르기를 받는다(뗄 때 줄에 넣는다)
     if (rt.busy && rt.minePending && source === 'action' && rt.phase === 'idle' && rt.map.id === 'mine' && !rt.trans && !menuRef.current) {
@@ -1118,6 +1136,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         // 충전부터는 걷지 않으므로 자리와 방향이 그대로 고정된다.
         // 뗀 알림을 잃은 상점 누르기가 남아 있으면 버린다(같은 열쇠의 떼기를 상점 쪽이 가로채지 않게).
         setNotice(null)
+        faceAction()
         holdFor(at)
         rt.openPress = null
         rt.chargeKey = key
@@ -1150,7 +1169,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (!at || interactionKey(at) !== pressedAt) return
       if (queueing && at.kind !== 'node') return
       // 옆 칸 대상이면 그쪽으로 돌아선 뒤 행동한다(휘두르기·내려놓기 방향이 맞게)
-      if (rt.hereFacing !== rt.player.facing) rt.player = { ...rt.player, facing: rt.hereFacing }
+      faceAction()
       holdFor(at)
       if (at.kind === 'drill') {
         startDrill()
@@ -1323,9 +1342,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (menuRef.current) closeMenu()
     startTransition('isle', isleArrival(shape.layout), owner && handle ? `${handle}의 섬` : undefined, { ...shape, owner })
   }
-  /** 지금 있는(또는 갈) 섬·집의 맵 값: 남의 섬이면 구경 값, 아니면 내 서버 상태 */
   /** 숲 맵: 오늘 벤 나무(그 뷰의 섬 기록, 섬이 없으면 없음)를 뺀 벌목 나무 nodes. 날짜는 서버와 같은 한국 시간 하루 */
-  const forestNow = (v: View | null | undefined) => forestMap(kstDayOf(Date.now() + rt.offset), choppedToday(v?.isle, Date.now() + rt.offset))
+  const forestDay = useRef<number | null>(null)
+  const forestNow = (v: View | null | undefined, now = Date.now() + rt.offset) => {
+    forestDay.current = Math.floor((now + KST_OFFSET_MS) / 86_400_000)
+    return forestMap(kstDayOf(now), choppedToday(v?.isle, now))
+  }
   /** 지금 섬(내 섬 또는 구경하는 섬)의 시설 외형. 남의 섬은 publicView의 facilities(옛 서버면 없음) */
   const facilitiesHere = () => {
     if (rt.owner !== null) {
@@ -1335,6 +1357,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const v = viewRef.current
     return v?.isle ? facilityScene(v.isle.layout, galleryOf(v).projects) : []
   }
+  /** 지금 있는(또는 갈) 섬·집의 맵 값: 남의 섬이면 구경 값, 아니면 내 서버 상태 */
   const shapeNow = (): IsleShape | null => (rt.owner !== null ? shapeOf(rt.isleView?.isle) : ownShapeOf(viewRef.current?.isle))
   /** 내 섬·집에서 서버 상태가 바뀌었으면(짓기·놓기·치우기) 페이드 없이 맵만 바꾼다(서 있는 칸은 그대로 걸을 수 있다) */
   const refreshOwnPlace = () => {
@@ -1452,12 +1475,18 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       setMenu('farmStorage')
     }
   }
+  const farmPlayback = useRef<FarmPlayback>({ queue: [] })
   /** 농장 행동: 성공하면 done(결과)을 잠깐 알리고 true, 실패하면 농장 문구로 알리고 false */
   async function farmAct<R>(payload: Action, done: (r: R | null) => string | null): Promise<boolean> {
     setNotice(null)
     try {
+      const before = viewRef.current?.farm
       const res = await act<R>(payload)
       if (!alive.current) return true
+      if (before && res.view.farm && rt.map.id === 'farm') {
+        const pending = farmPlayback.current
+        pending.queue = [...pending.queue, ...farmGestures(before, res.view.farm, payload)].slice(-4)
+      }
       const text = done(res.result ?? null)
       if (text) flashInfo(text, TIDE_NOTICE_MS)
       return true
@@ -1571,6 +1600,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
 
   // ------------------------------------------------------------ 내 섬 B(설계 2026-11-26-my-isle-b §5.5)
   /** 벌목 미니게임(v51): 오늘의 나무 id와 그 나무 날짜의 가지 씨앗. 창이 열려 있는 동안 둔다 */
+  const gathering = useRef<GatherPlayback | null>(null)
+  const chopStill = useRef(false)
   const [chopAt, setChopAt] = useState<{ id: string; seed: number } | null>(null)
   /** 숲 오늘의 나무 앞에서 행동: 섬이 없으면 안내만, 있으면 미니게임 창 */
   function openChop(id: string) {
@@ -1590,7 +1621,15 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     try {
       const res = await act<{ res: 'wood' } & ChopResult>({ type: 'chop', id, log })
       if (!alive.current) return null
-      if (rt.map.id === 'forest' && !rt.trans) rt.map = forestNow(res.view)
+      if (rt.map.id === 'forest' && !rt.trans) {
+        const tree = rt.map.nodes.find(n => n.id === id)
+        rt.map = forestNow(res.view)
+        if (tree && res.result && rt.map.stumps?.some(p => p.tx === tree.tx && p.ty === tree.ty)) {
+          gathering.current = { map: rt.map, event: {
+            kind: 'wood', tx: tree.tx, ty: tree.ty, nodes: [tree], broken: true, goods: res.result.n > 0 ? ['wood'] : [],
+          } }
+        }
+      }
       return res.result ?? null
     } catch (e) {
       if (!alive.current) return null
@@ -1667,7 +1706,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     else {
       const at = hereAt(opened, dynNow())
       if (at?.kind !== 'node') return
-      if (rt.hereFacing !== rt.player.facing) rt.player = { ...rt.player, facing: rt.hereFacing }
+      faceAction()
       if (rt.swingAt === null && swings(rt.tool)) rt.swingAt = performance.now()
       hitRock(at.id)
     }
@@ -1690,6 +1729,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   /** 곡괭이질 { tx, ty, at }: 깨졌으면 나온 것·출구 알림 */
   function hitRock(id: string) {
     const [tx, ty] = id.split(',').map(Number)
+    const before = rt.map
+    const node = before.nodes.find(n => n.id === id)
+    const contact = (rt.swingAt ?? performance.now()) + IMPACT_MS
     const floor = rt.floor
     const at = standHere()
     setNotice(null)
@@ -1700,6 +1742,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (!alive.current || rt.map.id !== 'mine' || rt.floor !== floor || rt.trans) return
       syncMine(res.view)
       const r = res.result
+      if (node && r && !rt.trans) gathering.current = { map: rt.map, before, event: hitCue(node, r), start: Math.max(performance.now(), contact) }
       if (!r?.broke) return
       if (r.exit) holdMineDown()
       const note = [hitResultNote(r), r.exit ? exitNote(r.exit, floor) : null].filter(Boolean).join(' · ')
@@ -1751,8 +1794,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         await show
         // 연출 중에 층을 떠났으면(전환이 rt.bomb을 지운다) 늦은 결과로 새 층을 덮거나 알리지 않는다
         if (!alive.current || rt.bomb !== placed) return
+        const old = rt.map
         syncMine(res.view)
         const r = res.result
+        if (r && !rt.trans) gathering.current = { map: rt.map, event: blastCue(old, rt.map, t.tx, t.ty, r), start: performance.now() }
         if (r?.exit) holdMineDown()
         if (r) flashInfo([bombNote(r), r.exit ? exitNote(r.exit, floor) : null].filter(Boolean).join(' · '), TIDE_NOTICE_MS)
       } finally {
@@ -1860,6 +1905,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     }
   }
   /** 다음 구역 개간: 창을 닫고 같은 자리에서 페이드로 넓어진 섬을 그린다 */
+  const clearance = useRef<Clearance | null>(null)
   async function clearIsle(zone: number, price: number) {
     setNotice(null)
     try {
@@ -1870,6 +1916,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       if (menuRef.current === 'workbench') closeMenu()
       if (rt.map.id !== 'isle' || rt.owner !== null || rt.trans) return
       const { tx, ty } = standTile(rt.map, rt.player.pos)
+      const expanded = mapFor('isle', ownShapeOf(isle))
+      if (expanded) clearance.current = { map: expanded, cells: newlyCleared(rt.map, expanded) }
       startTransition('isle', { tx, ty, facing: rt.player.facing }, `개간했습니다 (${isle.cleared}/${ISLE_ZONES})`, { ...ownShapeOf(isle)!, owner: null })
     } catch (e) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
@@ -1901,13 +1949,29 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   /** 마지막으로 그린 카메라(화면 왼쪽 위의 월드 좌표). 누른 자리를 칸으로 바꿀 때 쓴다 */
   const camRef = useRef({ x: 0, y: 0 })
   /** 돌리기 단추를 보이는가(섬·농장, 도면 편집이 아닐 때). 프레임이 바뀔 때만 맞춘다 */
+  const sea = use3D && !editUi
+  // Keep the camera buttons (plus decorating on a home island) outside
+  // the centred tools. Touch also needs the right edge for the action button.
+  const stageWidth = fit.w * fit.scale
+  const stageHeight = fit.h * fit.scale
+  const compact = sea && (stageWidth < (onOwnIsle ? 1140 : 1000) || stageHeight < (touch ? 850 : 560))
+  const skyRef = useRef<SkyDisplay>(null)
+  const meterRef = useRef<FishingDisplay>(null)
+  const [tray, setTray] = useState<'main' | 'sub' | null>(null)
+  const trayTrigger = useRef<HTMLButtonElement | null>(null)
   const [rotShown, setRotShown] = useState(false)
   const rotShownRef = useRef(false)
-  /** 시점을 45° 돌린다(d = -1 왼쪽, 1 오른쪽). 각도는 이 브라우저에 남긴다 */
+  const look = useGameLook({
+    canvas: canvasRef, enabled: sea && !!view, blocked: !!(menu || tray || chatOpen || emoteOpen),
+    state: rt, initialView: loadRotView, saveView: saveRotView,
+    trigger: down => down ? press('action', 'fps') : release('fps'),
+    tap: key => { press('canvas', key); release(key) },
+    cancel: () => { if (rt.held.has('fps')) dropInput() },
+  })
+  /** 시점을 45° 돌린다. 1인칭에서는 눈이, 3인칭에서는 지형이 돈다. */
   const turnView = (d: -1 | 1) => {
     if (!ROT_MAPS.has(rt.map.id) || editRef.current) return
-    rt.rotTarget += 45 * d
-    saveRotView(viewOf(rt.rotTarget))
+    look.turn(d)
   }
   /** 편집 요청은 차례로 보낸다(연달아 놓을 때 앞 요청의 결과를 보고 다음을 판단한다) */
   const editQ = useRef<Promise<void>>(Promise.resolve())
@@ -2064,9 +2128,11 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   /** 화면 위 자리 → 칸 */
   function tileOfPointer(el: HTMLCanvasElement, clientX: number, clientY: number): TilePos {
     const r = el.getBoundingClientRect()
-    const x = (clientX - r.left) * (fit.w / Math.max(1, r.width)) + camRef.current.x
-    const y = (clientY - r.top) * (fit.h / Math.max(1, r.height)) + camRef.current.y
-    return { tx: Math.floor(x / TILE), ty: Math.floor(y / TILE) }
+    const x = (clientX - r.left) * (fit.w / Math.max(1, r.width))
+    const y = (clientY - r.top) * (fit.h / Math.max(1, r.height))
+    return projectionRef.current?.editAt?.(x, y) ?? {
+      tx: Math.floor((x + camRef.current.x) / TILE), ty: Math.floor((y + camRef.current.y) / TILE),
+    }
   }
   const swipeOn = (e: { ui: EditUi }) => e.ui.swipe && e.ui.tab !== 'edit'
   function editSwipeAt(t: TilePos) {
@@ -2123,18 +2189,20 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const p = editPlace()
     if (!e || !p) return []
     const me = meTile()
-    const toned = (g: Ghost): SceneGhost => ({ at: g.at, span: g.span, tone: g.ok ? 'ok' : 'bad', sprite: g.sprite })
+    const toned = (g: Ghost, model: string): SceneGhost => ({
+      at: g.at, span: g.span, tone: g.ok ? 'ok' : 'bad', sprite: g.sprite, model: g.sprite ?? model,
+    })
     const sel = e.ui.tab === 'edit' ? e.ui.sel : null
     if (sel) {
       const t = sel.target
       const out: SceneGhost[] = [{ at: { tx: t.tx, ty: t.ty }, span: targetSpan(t), tone: 'sel', sprite: null }]
       const moved = sel.at.tx !== t.tx || sel.at.ty !== t.ty || sel.rot !== ((t.kind === 'deco' || t.kind === 'furn') ? t.rot : 0)
-      if (moved) out.push(toned(moveGhost(p, sel, me)))
+      if (moved) out.push(toned(moveGhost(p, sel, me), t.kind === 'deco' ? 'deco-' + t.id : t.kind))
       return out
     }
     const c = e.cursor
     if (!c) return []
-    if (e.ui.tab === 'build' && e.ui.brush) return [toned(buildGhost(p, e.ui.brush, c, me))]
+    if (e.ui.tab === 'build' && e.ui.brush) return [toned(buildGhost(p, e.ui.brush, c, me), 'deco-' + e.ui.brush.id)]
     const hit = targetAt(p, c.tx, c.ty)
     if (hit) return [{ at: { tx: hit.tx, ty: hit.ty }, span: targetSpan(hit), tone: e.ui.tab === 'delete' ? 'bad' : 'aim', sprite: null }]
     return [{ at: c, span: [1, 1], tone: 'aim', sprite: null }]
@@ -2195,6 +2263,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     syncOwnIsle()
     if (changed) enteredMap(next)
     rt.player = at ? { ...rt.player, pos: at } : { pos: { x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }, facing, moving: false, walkMs: 0 }
+    if (!at) look.arrive(rt.player)
     savePlayer()
     // 섬·집 안 이름은 주인으로(내 섬·내 집·{아이디}의 집)
     const placeLabel = (next.id === 'isle' || next.id === 'home') && go
@@ -2246,16 +2315,20 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     // 걷기는 대기 중이고 메뉴가 닫혀 있을 때만. 충전부터 결과 표시까지는 자리·방향이 고정된다.
     const wasMoving = rt.player.moving
     let started = false
-    const cond = conditionsAt(Date.now() + rt.offset)
+    const serverNow = Date.now() + rt.offset
+    const cond = conditionsAt(serverNow)
+    if (rt.map.id === 'forest' && !rt.trans && forestDay.current !== Math.floor((serverNow + KST_OFFSET_MS) / 86_400_000)) {
+      rt.map = forestNow(viewRef.current, serverNow)
+    }
     const dyn = dynAt(cond)
     stepDrill(dt)
-    // 돌려 보는 시점: 섬·농장에서 꾸미기 도면 편집이 아닐 때. 누르면 돌린 화면으로 바로 바뀐다
+    // 이동과 렌더링은 같은 프레임의 카메라 방향을 사용한다.
     const rotOn = ROT_MAPS.has(rt.map.id) && !editRef.current
     if (rotOn !== rotShownRef.current) {
       rotShownRef.current = rotOn
       setRotShown(rotOn)
     }
-    rt.rotDeg = rt.rotTarget = ((rt.rotTarget % 360) + 360) % 360
+    const yaw = look.yaw()
     if (rt.trans) {
       stepTransition(dt)
     } else if (editRef.current) {
@@ -2263,10 +2336,11 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     } else if (rt.phase === 'idle' && !menuRef.current && !rt.drill) {
       const raw = rt.stick.x !== 0 || rt.stick.y !== 0 ? rt.stick : keysVector(rt.keys)
       // 돌려 보는 시점에서는 화면 기준 방향(위 = 화면 위)을 땅 방향으로 바꾼다
-      const input = rotOn ? rotateInput(raw, rt.rotDeg) : raw
+      const input = rotOn ? rotateInput(raw, yaw) : raw
       // 걸으면 휘두르기가 끊긴다(자랑 동작과 같다)
       if (input.x !== 0 || input.y !== 0) rt.swingAt = null
       rt.player = stepWalk(rt.map, rt.player, input, dt, opened, dyn, shoeSpeed(viewRef.current?.shoesTier ?? 1))
+      if (look.fps && rt.swingAt === null) rt.player = look.face(rt.player)
       // 걷는 중에만 출구를 본다(낚시 단계·메뉴·전환 중에는 보지 않는다). 안 연 지역·맵이 없는 지역으로 가는 출구는 무시한다
       // 이웃 맵과 이어진 변은 페이드 없이 같은 자리로 넘어간다(설 수 없는 자리면 그냥 막힌다)
       const seam = seamAt(rt.map, rt.player.pos, input, opened, dyn)
@@ -2298,8 +2372,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const ed = editRef.current
     const camera = cameraFor(rt.map, ed ? { x: Math.round(ed.cam.x), y: Math.round(ed.cam.y) } : { x: Math.round(pos.x), y: Math.round(pos.y) }, size)
     camRef.current = camera
-    const proj = rotOn ? rotProj(rt.player.pos, rt.rotDeg, size.w, size.h, viewBounds(rt.map)) : null
-    const toScreen = (x: number, y: number) => (proj ? project(proj, x, y) : { x: x - Math.round(camera.x), y: y - Math.round(camera.y) })
+    const angle = look.yaw() // 문을 건넌 프레임에는 도착 방향을 쓴다.
+    const proj = rotOn ? rotProj(rt.player.pos, angle, size.w, size.h, viewBounds(rt.map)) : null
+    const live = use3D ? liveRef.current : null
+    const toScreen = (x: number, y: number) => {
+      return proj ? project(proj, x, y) : { x: x - Math.round(camera.x), y: y - Math.round(camera.y) }
+    }
     // 자랑·이모트 끝내기: 시간이 지나면, 자랑은 걷거나 낚시를 시작하면 바로
     const sh = showRef.current
     const castingNow = rt.phase === 'charging' || rt.phase === 'waiting' || rt.phase === 'bite' || rt.phase === 'fighting'
@@ -2307,14 +2385,27 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     // 휘두르기는 두 박자(SWING_MS)가 지나면 끝난다
     if (rt.swingAt !== null && now - rt.swingAt >= SWING_MS) rt.swingAt = null
     const swingMs = rt.swingAt === null ? null : now - rt.swingAt
-    const others = stepOnline(toScreen, swingMs !== null && swings(rt.tool) ? encodeSwing(rt.tool as 'axe' | 'pick') : null)
+    const { others, drawTags } = stepOnline(toScreen, swingMs !== null && swings(rt.tool) ? encodeSwing(rt.tool as 'axe' | 'pick') : null)
     // 캔버스는 화면 해상도(논리 크기 × 배율)라 논리 좌표로 그리도록 배율을 건다(돌린 땅이 화면 픽셀로 보인다)
     ctx.setTransform(fit.scale, 0, 0, fit.scale, 0, 0)
-    drawWorld(ctx, {
-      rot: proj ? { deg: rt.rotDeg } : undefined,
+    const pending = gathering.current
+    const gather = pending?.map === rt.map && !rt.trans ? gatherFrame(pending, now, !!menuRef.current) : undefined
+    if (pending && !gather && (pending.map !== rt.map || rt.trans || pending.start != null)) gathering.current = null
+    const island = rt.map.id === 'isle' ? shapeNow() : null
+    const opening = clearance.current && !rt.trans ? clearanceFrame(clearance.current, rt.map, now) : undefined
+    if (clearance.current && !rt.trans && !opening) clearance.current = null
+    const scene: LiveFrame = {
+      gathering: gather,
+      layout: island?.layout,
+      island: island ? { cleared: island.cleared ?? 0, deco: island.deco ?? [], opening } : undefined,
+      floor: rt.floor,
+      rot: proj ? { deg: angle } : undefined,
       map: rt.map,
       phase: rt.phase,
       tMs: now,
+      phaseMs: Math.max(0, now - rt.phaseAt),
+      reeling: rt.phase === 'fighting' && rt.held.size > 0,
+      landing: rt.phase === 'caught' ? rt.bobber : null,
       gauge: rt.gauge,
       player: rt.player,
       // 캐릭터는 반올림한 자리에 그려지므로 카메라도 반올림한 자리를 따라간다(홀수 폭에서 1px 흔들림 방지)
@@ -2325,10 +2416,12 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       caughtSpecies: rt.caughtSpecies,
       cond,
       hudTop: hudTopFor(touch, fit.scale),
+      externalHud: !!live && sea,
       fade: rt.fade,
       opened,
       teleporterOn: tpOpen(viewRef.current, rt.map.id),
       outfit: outfitOf(viewRef.current),
+      faceCode: viewRef.current?.faceCode,
       held: rt.tool,
       swingMs,
       dyn: dynAt(cond),
@@ -2345,9 +2438,54 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       mineOpen: !!viewRef.current?.mine,
       ...bombScene(now),
       vault: rt.map.id === 'village' ? sceneVaultOf(vaultRef.current) : undefined,
+      farmAction: playFarmGesture(farmPlayback.current, now, rt.map.id !== 'farm' || !!rt.trans || rt.phase !== 'idle' || rt.player.moving || swingMs != null, !!menuRef.current),
       farm: rt.map.id === 'farm' && viewRef.current?.farm ? farmSceneNow(viewRef.current.farm, Date.now() + rt.offset) : undefined,
       edit: ed ? { ghosts: editGhosts() } : undefined,
-    }, size)
+    }
+    const terrain = terrainRef.current
+    // The full-screen timed challenge owns the foreground. Keep the last
+    // rendered forest behind the panel while the same game clock advances.
+    const still = !!live && !!terrain && menuRef.current === 'chop' && !rt.trans && swingMs === null && terrain.style.visibility === 'visible'
+    if (still && chopStill.current) { drawTags(projectionRef.current); return }
+    chopStill.current = still
+    if (live && terrain) {
+      try {
+        // A fast reply can precede blade contact. Keep the exact previous
+        // mesh, glints and exit for the wind-up, without delaying game state.
+        const windup = gather && gather.ms < 0 && swingMs !== null && pending?.before
+        const projection = live.render(windup ? { ...scene, map: windup, gathering: undefined } : scene, size, {
+          first: look.fps, pitch: look.pitch(),
+          // Read only local state for the landscape across a border. Switching
+          // rooms, saving, notifications and permissions belong to swapMap.
+          region: (id) => {
+            const state = viewRef.current
+            const teleporterOn = tpOpen(state, id)
+            if (id === 'village') return { teleporterOn, vault: sceneVaultOf(vaultRef.current) }
+            if (id === 'forest') {
+              const map = forestMap(kstDayOf(serverNow), choppedToday(state?.isle, serverNow))
+              return { map, teleporterOn, readyNodes: state?.isle ? map.nodes : undefined }
+            }
+            return { teleporterOn }
+          },
+        })
+        terrain.style.visibility = 'visible'
+        projectionRef.current = projection
+        if (sea) {
+          skyRef.current?.update(cond, !!rt.map.tidal, !!rt.map.snowy)
+          meterRef.current?.update(scene.gauge, scene.bar, scene.barParams)
+        }
+        drawLiveOverlay(ctx, scene, size, projection)
+        drawTags(projection)
+        return
+      } catch (error) {
+        console.warn('펨타듀 밸리 3D 화면을 표시할 수 없어 기본 화면으로 전환합니다.', error)
+        setUse3D(false)
+      }
+    }
+    if (terrain) terrain.style.visibility = 'hidden'
+    projectionRef.current = null
+    drawWorld(ctx, scene, size)
+    drawTags(null)
   }
 
   /** 놓은 폭탄의 연출: 심지(bombAt) BOMB_FUSE_MS 뒤 터짐(blast, t 0..1) */
@@ -2364,7 +2502,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
    * 같은 지역 친구: 지금 지역 방에 있게 맞추고(전환 중·첫 상태 전에는 방 없음), 내 상태를 보내고, 친구 목록과 이름표를 돌려준다.
    * 실시간 값은 그리기에만 쓴다. 시계는 Date.now()(방이 받은 시각과 같은 시계).
    */
-  function stepOnline(toScreen: (x: number, y: number) => { x: number; y: number }, swing: string | null): ScenePeer[] {
+  function stepOnline(toScreen: (x: number, y: number) => { x: number; y: number }, swing: string | null) {
     // 장소 키: 지역 id, 섬이면 isle-<주인 id>(내 섬이면 내 id: 손님과 같은 방). 농장은 늘 내 것이라 farm-<내 id>(남과 방을 같이 쓰지 않는다)
     // 광산은 층마다 방이 다르다(mine-<층>)
     const place = placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'home' || rt.map.id === 'farm' ? rt.owner ?? profile?.id ?? null : null, rt.floor)
@@ -2381,16 +2519,14 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       presenceRef.current = pres
     }
     const room = roomRef.current?.room
-    const tags: Tag[] = []
+    const tags: (Tag & { lift?: number })[] = []
     const out: ScenePeer[] = []
     const mine = showRef.current
     /** 이름표 자리(머리 위, 자랑으로 든 물고기가 있으면 그 위)와 카드·이모트 */
-    const tagFor = (id: string, handle: string, x0: number, y0: number, show: Show | null, title?: string): Tag => {
+    const tagFor = (id: string, handle: string, x0: number, y0: number, show: Show | null, title?: string): Tag & { lift: number } => {
       const fish = show?.kind === 'brag' ? SPRITES[`fish-${show.species}`] : undefined
-      const at = toScreen(Math.round(x0), Math.round(y0))
-      const x = Math.round(at.x) * fit.scale
-      const y = (Math.round(at.y) - PEER_H - (fish ? fish.h * 2 + 4 : 0)) * fit.scale
-      const t: Tag = { id, handle, x, y, visible: x >= 0 && x <= fit.w * fit.scale && y >= 0 && y <= fit.h * fit.scale }
+      const lift = PEER_H + (fish ? fish.h * 2 + 4 : 0)
+      const t: Tag & { lift: number } = { id, handle, x: x0, y: y0, lift, visible: false }
       if (show?.kind === 'brag') t.card = bragCard(show)
       if (show?.kind === 'emote') t.emote = show.char
       if (show?.kind === 'chat') t.say = show.text
@@ -2407,7 +2543,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       presenceRef.current?.update({ id: profile.id, handle: profile.handle, area: place, act, ...standTile(rt.map, p.pos) }, t)
       room.tick(t, {
         id: profile.id, handle: profile.handle, x: p.pos.x, y: p.pos.y, facing: p.facing, moving: p.moving, act,
-        outfit: JSON.stringify(withHeld(outfitOf(viewRef.current), rt.tool)),
+        outfit: publicLook(outfitOf(viewRef.current), rt.tool, viewRef.current?.faceCode, p.heading, rt.phase, rt.bobber),
         // 자랑·이모트·말풍선을 보이는 중이면 휘두르기는 싣지 않는다
         ...(mine ? { show: mine.code } : swing ? { show: swing } : {}),
         ...(myTitle ? { tag: myTitle } : {}),
@@ -2416,13 +2552,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const swingsSeen = peerSwings.current
       const seen = new Set<string>()
       for (const o of room.peers(t)) {
-        let outfit = memo.get(o.outfit)
-        if (!outfit) {
-          outfit = decodeOutfit(o.outfit)
+        let appearance = memo.get(o.outfit)
+        if (!appearance) {
+          appearance = peerAppearance(o.outfit)
           if (memo.size > 64) memo.clear()
-          memo.set(o.outfit, outfit)
+          memo.set(o.outfit, appearance)
         }
-        const held = peerHeld(o.outfit)
+        const { outfit, held, faceCode } = appearance
         const show = parseShow(o.show)
         const holding = show?.kind === 'brag' ? show.species : null
         // 휘두르기: 받은 시각부터 두 박자를 잰다(show가 남아 있어도 다시 휘두르지 않는다)
@@ -2435,22 +2571,34 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         }
         // 폐광 층은 사람마다 모양이 달라 다른 사람과 이름표를 그리지 않는다(접속 방 mine-<층>은 그대로)
         if (rt.map.id === 'mine') continue
-        out.push({ pos: { x: o.x, y: o.y }, facing: o.facing, moving: o.moving, walkMs: o.moving ? t : 0, act: o.act, outfit, holding, held, swingMs })
+        const { heading, cast, bobber } = appearance
+        const inRange = bobber && bobber.x >= 0 && bobber.x < rt.map.w * TILE && bobber.y >= 0 && bobber.y < rt.map.h * TILE && Math.hypot(bobber.x - o.x, bobber.y - o.y) <= 7 * TILE
+        out.push({ id: o.id, heading, cast: o.act === 'fish' ? cast : undefined, bobber: o.act === 'fish' && inRange ? bobber : undefined,
+          pos: { x: o.x, y: o.y }, facing: o.facing, moving: o.moving, walkMs: o.moving ? t : 0, act: o.act, outfit, faceCode, holding, held, swingMs })
         tags.push(tagFor(o.id, o.handle, o.x, o.y, show, o.tag))
       }
       for (const id of swingsSeen.keys()) if (!seen.has(id)) swingsSeen.delete(id)
     }
-    // 후원자 동상 명판: 캔버스 글꼴로는 한글이 깨지므로 친구 이름표와 같은 HTML 글자로 받침대 아래에 띄운다
+    // 2D 명판은 HTML로 그린다. 3D에서는 받침대 자체에 이름이 새겨져 있다.
     const statueTop = rt.map.id === 'village' && !rt.trans ? vaultRef.current?.top ?? null : null
     if (statueTop && statueTop.handle !== '') {
       const at = statuePlateAt()
-      const sc = toScreen(at.x, at.y)
-      const x = Math.round(sc.x) * fit.scale
-      const y = Math.round(sc.y) * fit.scale
-      tags.push({ id: 'vault-statue', handle: statueTop.handle, x, y, visible: x >= 0 && x <= fit.w * fit.scale && y >= 0 && y <= fit.h * fit.scale, plate: true })
+      tags.push({ id: 'vault-statue', handle: statueTop.handle, x: at.x, y: at.y, visible: false, plate: true })
     }
-    if (tagsRef.current) syncTags(tagsRef.current, tags)
-    return out
+    // The current orbit, animated hats and raised trophy are known only after render.
+    function drawTags(view: SceneProjection | null) {
+      if (!tagsRef.current) return
+      const placed = (view?.nameAt ? tags.filter(tag => !tag.plate) : tags).map((tag) => {
+        const anchor = view?.nameAt?.(tag.id === profile?.id ? null : tag.id)
+        if (view?.nameAt && !anchor) return tag
+        const point = anchor ?? view?.at(tag.x, tag.y) ?? toScreen(Math.round(tag.x), Math.round(tag.y))
+        const x = Math.round(point.x * fit.scale)
+        const y = Math.round((point.y - (anchor ? 0 : tag.lift ?? 0)) * fit.scale)
+        return { ...tag, x, y, visible: x >= 0 && x <= fit.w * fit.scale && y >= 0 && y <= fit.h * fit.scale }
+      })
+      syncTags(tagsRef.current, placed, view?.nameAt ? fit.w * fit.scale : undefined)
+    }
+    return { others: out, drawTags }
   }
 
   // 이벤트·프레임 콜백이 늘 최신 함수를 부르게 한다
@@ -2459,18 +2607,36 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (menuRef.current !== 'map' && (!viewRef.current || rt.trans)) return
     toggleMenu('map')
   }
-  /** 열린 창 닫기(Esc). 어느 창이든 같은 길로 닫는다 */
+  // Esc는 화면에 가장 나중에 올린 조작부터 한 번에 하나씩 닫는다.
+  const closeSocial = () => {
+    setChatOpen(false)
+    setEmoteOpen(false)
+    focusSurface()
+  }
   const closePanel = () => {
-    if (menuRef.current) closeMenu()
+    if (sea && tray) {
+      setTray(null)
+      trayTrigger.current?.focus({ preventScroll: true })
+    } else if (sea && (chatOpen || emoteOpen)) closeSocial()
+    else if (menuRef.current) closeMenu()
+    else return false
+    return true
   }
   /** 단축키: 가방·도감·과제는 열고 닫기, 말은 열고 입력칸에 초점, 이모트는 열고 닫기 */
   const hotkey = (k: 'bag' | 'valley' | 'dex' | 'challenges' | 'chat' | 'emote') => {
+    if (sea && (k === 'chat' || k === 'emote')) {
+      setTray(null)
+      if (k === 'chat') setEmoteOpen(false)
+      else setChatOpen(false)
+    }
     if (k === 'chat') {
       setChatHint(null)
       if (chatOpen) chatInputRef.current?.focus()
       else setChatOpen(true)
-    } else if (k === 'emote') setEmoteOpen((o) => !o)
-    else toggleMenu(k)
+    } else if (k === 'emote') {
+      if (sea && emoteOpen) closeSocial()
+      else setEmoteOpen((o) => !o)
+    } else toggleMenu(k)
   }
   const handlers = useRef({ press, release, frame, toggleMap, closePanel, hotkey, pickTool, bombKey, editRotate, editEsc, editConfirm })
   handlers.current = { press, release, frame, toggleMap, closePanel, hotkey, pickTool, bombKey, editRotate, editEsc, editConfirm }
@@ -2481,9 +2647,40 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (menu) panelRef.current?.focus({ preventScroll: true })
   }, [menu])
   useEffect(() => {
+    if (!sea) return
+    if (emoteOpen) bottomRef.current?.querySelector<HTMLButtonElement>('.fish-emotes button')?.focus({ preventScroll: true })
+    else if (tray) bottomRef.current?.querySelector<HTMLButtonElement>(`.fish-menu-${tray} button`)?.focus({ preventScroll: true })
+  }, [sea, tray, emoteOpen])
+  // 휴대폰 키보드가 레이아웃 높이를 그대로 두고 화면만 가리는 경우에도 입력칸을 보인다.
+  // 캔버스 크기는 유지하고 가려지는 만큼만 대화상자 안쪽 여백을 늘린다.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    const dialog = panelRef.current
+    const frame = dialog?.parentElement
+    if (!sea || !chatOpen || !viewport || !dialog || !frame) return
+    const fitKeyboard = () => {
+      const rect = frame.getBoundingClientRect()
+      const reduced = viewport.scale === 1 && viewport.height < window.innerHeight
+      const top = reduced ? Math.max(0, viewport.offsetTop - rect.top) : 0
+      const bottom = reduced ? Math.max(0, rect.bottom - viewport.offsetTop - viewport.height) : 0
+      dialog.style.setProperty('--fv-covered-top', top + 'px')
+      dialog.style.setProperty('--fv-covered-bottom', bottom + 'px')
+    }
+    fitKeyboard()
+    viewport.addEventListener('resize', fitKeyboard)
+    viewport.addEventListener('scroll', fitKeyboard)
+    window.addEventListener('scroll', fitKeyboard)
+    return () => {
+      viewport.removeEventListener('resize', fitKeyboard)
+      viewport.removeEventListener('scroll', fitKeyboard)
+      window.removeEventListener('scroll', fitKeyboard)
+      dialog.style.removeProperty('--fv-covered-top')
+      dialog.style.removeProperty('--fv-covered-bottom')
+    }
+  }, [sea, menu, chatOpen, fullscreen])
+  useEffect(() => {
     alive.current = true
     void load()
-    refreshVault()
     // 섬 이름용 섬 주인 목록(실패하면 "누군가의 섬")
     worldPlayers(gameId, PREVIEW_ISLE_KEY).then((list) => { if (alive.current) setIslePlayers(list) }, () => {})
     const pending = timers.current
@@ -2508,10 +2705,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   // 마지막 위치: 걸음이 멈출 때(프레임), 탭이 가려질 때, 화면을 떠날 때 저장한다.
   // 창이 초점을 잃거나 가려지면 키·손가락을 뗀 알림을 놓칠 수 있으므로 누르고 있던 입력을 모두 놓는다.
   useEffect(() => {
-    const onBlur = () => dropInput()
+    const onBlur = () => { look.cancelDrag(); dropInput() }
     const onVisibility = () => {
       if (document.visibilityState !== 'hidden') return
-      dropInput()
+      onBlur()
       savePlayer()
     }
     window.addEventListener('blur', onBlur)
@@ -2537,6 +2734,35 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     Math.min(m.energyMax, m.energy + (Math.max(0, Date.now() + rt.offset - viewAtRef.current) / ENERGY_DAY_MS) * m.energyDay)
 
   const loaded = view !== null
+  useEffect(() => {
+    setTray(null)
+  }, [menu, compact, phase])
+  useEffect(() => {
+    if (sea && FISHING_PHASES.has(phase)) {
+      setChatOpen(false)
+      setEmoteOpen(false)
+    }
+  }, [phase, sea])
+
+  // 같은 게임 루프와 서버 상태를 그린다. 도면 편집은 원래 격자와 포인터 판정을 사용한다.
+  useEffect(() => {
+    const canvas = terrainRef.current
+    if (!use3D || !loaded || !canvas) return
+    let cancelled = false
+    void import('../../../valley-blockout/live-render.mjs').then(({ createLiveRenderer }) => {
+      if (!cancelled) liveRef.current = createLiveRenderer(canvas)
+    }).catch((error: unknown) => {
+      if (cancelled) return
+      console.warn('펨타듀 밸리 3D 불러오기 실패', error)
+      setUse3D(false)
+    })
+    return () => {
+      cancelled = true
+      liveRef.current?.dispose()
+      liveRef.current = null
+      projectionRef.current = null
+    }
+  }, [loaded, use3D])
 
   // rAF 루프: 마운트돼 있고 탭이 보일 때만 하나 돈다
   useEffect(() => {
@@ -2590,6 +2816,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   useEffect(() => {
     const el = stageRef.current
     if (!loaded || !el) return
+    // In 3D the controls float over the scene. Never subtract their height.
     const available = (): [number, number] => {
       if (fullscreen) return [el.clientWidth, el.clientHeight]
       const bottom = bottomRef.current
@@ -2597,10 +2824,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const gap = root ? parseFloat(getComputedStyle(root).rowGap) || 0 : 0
       const belowH = (bottom?.offsetHeight ?? 0) + gap
       const stageTop = el.getBoundingClientRect().top + window.scrollY
-      return [el.clientWidth, availableHeight(window.innerHeight, stageTop, belowH)]
+      return [el.clientWidth, sea ? Math.max(SCENE_H, window.innerHeight - stageTop) : availableHeight(window.innerHeight, stageTop, belowH)]
     }
     const measure = () => {
-      const next = fullscreen ? fitFullscreen(...available()) : fitScene(...available())
+      const next = fullscreen || sea ? fitFullscreen(...available()) : fitScene(...available())
       setFit((prev) => (prev.scale === next.scale && prev.w === next.w && prev.h === next.h ? prev : next))
     }
     measure()
@@ -2613,7 +2840,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       window.removeEventListener('resize', measure)
       window.removeEventListener('orientationchange', measure)
     }
-  }, [loaded, fullscreen])
+  }, [loaded, fullscreen, sea])
 
   // 전체화면: 게임 전체가 화면을 덮는 고정 덮개가 된다(아이폰 사파리처럼 요소 전체화면이 없어도 동작).
   // 있는 동안 페이지 스크롤을 막고, Esc(메뉴 창이 없을 때)나 브라우저 전체화면 종료로 나간다.
@@ -2690,10 +2917,11 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   // Esc = 열린 창(지도·가방·상점 등 모든 창) 닫기. 캡처 단계에서 받아 멈추므로 전체화면 나가기 등 다른 Esc 처리로 새지 않는다.
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !menuRef.current) return
+      if (e.key !== 'Escape' || e.isComposing) return
+      if (canvasRef.current && document.pointerLockElement === canvasRef.current) look.unlock()
+      else if (!handlers.current.closePanel()) return
       e.preventDefault()
       e.stopImmediatePropagation()
-      handlers.current.closePanel()
     }
     window.addEventListener('keydown', esc, true)
     return () => window.removeEventListener('keydown', esc, true)
@@ -2724,15 +2952,19 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const d = ROT_KEYS[e.code]
-      if (!d || e.repeat || e.ctrlKey || e.metaKey || e.altKey || menuRef.current) return
+      const perspective = e.code === 'KeyF' && sea && !!view && !chatOpen && !emoteOpen && !tray
+      if ((!d && !perspective) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || menuRef.current) return
       const t = e.target
       if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select') !== null)) return
       e.preventDefault()
-      turnView(d)
+      if (perspective) {
+        look.toggle(true)
+        focusGame()
+      } else turnView(d)
     }
     window.addEventListener('keydown', down)
     return () => window.removeEventListener('keydown', down)
-  }, [rt])
+  }, [rt, sea, !!view, look.fps, chatOpen, emoteOpen, tray])
   // 단축키(e.code라 한글 입력 상태에서도): M 지도, E 가방, V 내 밸리, Q 도감, G 과제(다시 누르면 닫기), T 말 입력칸, Y 이모트, 1~4 도구 칸, B 폐광 폭탄.
   // 입력칸에서 칠 때·낚시 중·다른 창이 열려 있을 때는 무시한다(말·이모트·도구는 창이 열려 있어도 된다)
   useEffect(() => {
@@ -2801,6 +3033,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     const show = parseShow(code)
     if (show) showRef.current = { code, show, until: Date.now() + EMOTE_MS }
     setEmoteOpen(false)
+    if (sea) focusSurface()
   }
 
   /** 말하기: 정리한 말이 비면 무시, 3초에 한 번. 보낸 뒤 입력칸은 비우고 열어 둔다 */
@@ -2811,7 +3044,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       setChatOpen(false)
       setChatText('')
       setChatHint(null)
-      focusGame()
+      focusSurface()
       return
     }
     const now = Date.now()
@@ -3079,7 +3312,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const trapPanelTab = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Tab') return
     const panel = e.currentTarget
-    const items = [...panel.querySelectorAll<HTMLElement>(PANEL_FOCUSABLE)].filter((el) => !el.hasAttribute('disabled'))
+    const items = [...panel.querySelectorAll<HTMLElement>(PANEL_FOCUSABLE)].filter(
+      (el) => !el.hasAttribute('disabled') && el.checkVisibility?.() !== false,
+    )
     if (items.length === 0) return
     const first = items[0]
     const last = items[items.length - 1]
@@ -3105,7 +3340,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
 
   function toggleFullscreen() {
     const root = rootRef.current
-    focusGame()
+    focusSurface()
     if (fullscreen) {
       wantFullscreen.current = false
       setFullscreen(false)
@@ -3181,7 +3416,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
             : { label: IDLE_ACTION[held], enabled: false }
   // 대기 중 안내 줄은 앞에 할 수 있는 일이 있을 때만(데스크톱). 걷기 안내는 띄우지 않는다
   const idleHint = touch || !action.enabled ? undefined : `스페이스로 ${action.label}`
-  const hint = menu || (fullscreen && notices) ? null : phase === 'idle' ? idleHint : HINTS[phase]
+  const hint = menu || (sea && (tray || chatOpen || emoteOpen)) || ((fullscreen || sea) && notices) ? null : phase === 'idle' ? idleHint : HINTS[phase]
   const unlockName = unlockTarget ? AREAS.find((a) => a.id === unlockTarget)?.name ?? unlockTarget : ''
   const PANEL_TITLES: Record<Menu, string> = {
     gallery: '전시관', bag: '가방', valley: '내 밸리', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
@@ -3196,23 +3431,229 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const placeNow = placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'farm' ? rt.owner ?? userId : null, rt.floor)
   const placeLabel = placeName(placeNow, { selfId: userId, players: islePlayers }) ?? areaNameOf(rt.map.id as AreaId)
 
+  // 3D 창에서는 같은 도구·소통 줄을 대화상자 안에 둔다. 스크롤과 Tab 순서가 게임 뒤로 새지 않는다.
+  const docked = sea && !!menu
+  const dismissSocial = sea && (
+    <button type="button" className="btn btn-ghost btn-sm fv-dismiss" aria-label={chatOpen ? '말 입력 닫기' : '이모트 닫기'} onClick={closeSocial}>
+      <HudIcon name="close" />
+    </button>
+  )
+  const controls = (
+    <div className="fish-bottom" ref={bottomRef}>
+      {!docked && tray && compact && <div className="fv-backdrop" onPointerDown={() => { setTray(null); focusSurface() }} />}
+      {chatOpen && (
+        <form
+          className="fish-chat"
+          onSubmit={(e) => {
+            e.preventDefault()
+            chat()
+          }}
+        >
+          <input
+            ref={chatInputRef}
+            autoFocus
+            className="input"
+            type="text"
+            aria-label="할 말"
+            placeholder={compact ? '같은 지역에 할 말' : '같은 지역 친구에게 5초 동안 보입니다'}
+            maxLength={CHAT_MAX}
+            value={chatText}
+            enterKeyHint="send"
+            autoComplete="off"
+            onChange={(e) => setChatText(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary btn-sm">
+            보내기
+          </button>
+          {dismissSocial}
+          {chatHint && <p className="fish-shop-note" role="status">{chatHint}</p>}
+        </form>
+      )}
+      {emoteOpen && (
+        <div className="fish-emotes" role="group" aria-label="이모트">
+          {EMOTES.map((e) => (
+            <button key={e.id} type="button" className="btn btn-ghost btn-sm" onClick={() => emote(e.id)}>
+              {e.char}
+            </button>
+          ))}
+          {!compact && dismissSocial}
+        </div>
+      )}
+      {editUi && (() => {
+        const p = editPlace()
+        const sel = editUi.sel
+        return (
+          <EditBar
+            ui={editUi}
+            list={p ? brushList(p, view.isle?.decoBox ?? {}, view.isle?.furniture ?? {}) : []}
+            home={rt.map.id === 'home'}
+            busy={busy}
+            canConfirm={!!(p && sel && moveGhost(p, sel, meTile()).ok)}
+            gold={view.gold}
+            onTab={(t) => setUi({ tab: t, sel: null })}
+            onBrush={(b: Brush) => setUi({ brush: editUi.brush?.id === b.id && editUi.brush.kind === b.kind ? editUi.brush : b })}
+            onRotate={editRotate}
+            onSwipe={() => setUi({ swipe: !editUi.swipe })}
+            onNudge={(dx, dy) => sel && setUi({ sel: nudge(sel, dx, dy) })}
+            onConfirm={editConfirm}
+            onCancel={() => setUi({ sel: null })}
+            onClose={endEdit}
+          />
+        )
+      })()}
+      <div className="fish-hands" hidden={!!editUi}>
+        {/* 광산 층 이름: 폰에서는 게임 위 줄이 숨겨지므로 늘 보이는 아래 줄에 둔다 */}
+        {!docked && floorTitle && <strong className="fish-floor">{floorTitle}</strong>}
+        {!docked && floorTitle && view.mine && <EnergyBar energy={mineEnergy(view.mine)} max={view.mine.energyMax} />}
+        {!docked && floorTitle && view.mine && !touch && <span className="fish-floor-bombs muted">{`폭탄 ${view.mine.bombs} · B`}</span>}
+        <ToolBar
+          held={held}
+          illustrated={sea}
+          tiers={toolTiers(view)}
+          locked={menuLocked}
+          onPick={(t) => {
+            pickTool(t)
+            if (!docked) focusGame()
+          }}
+        />
+      </div>
+      {compact && (['main','sub'] as const).map(id => (
+        <button type="button" key={id} className={`fv-fold fv-${id}`} aria-expanded={tray === id}
+          aria-label={id === 'main' ? '메뉴' : emoteOpen ? '이모트 닫기' : '소통·화면'} disabled={id === 'main' && menuLocked}
+          onClick={e => {
+            if (id === 'sub' && emoteOpen) return closeSocial()
+            trayTrigger.current = e.currentTarget
+            setTray(tray === id ? null : id)
+            setChatOpen(false)
+            setEmoteOpen(false)
+          }}>
+          <HudIcon name={tray === id || (id === 'sub' && emoteOpen) ? 'close' : id === 'main' ? 'menu' : 'more'} />
+        </button>
+      ))}
+      <div className="fish-menu" onClick={e => {
+        if (compact && (e.target as Element).closest('button')) setTray(null)
+      }}>
+        {(!docked || !compact || tray === 'main') && <div className="fish-menu-main" role="group" aria-label="메뉴">
+          {MAIN_MENUS.map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={`btn btn-sm ${menu === m ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={menu === m}
+              disabled={menuLocked}
+              title={`단축키 ${HOTKEY_LABEL[m]}`}
+              aria-keyshortcuts={HOTKEY_LABEL[m]}
+              onClick={() => (m === 'map' ? toggleMap() : toggleMenu(m))}
+            >
+              <span className="fish-menu-key" aria-hidden="true">{HOTKEY_LABEL[m]}</span>
+              {sea && <HudIcon name={m} />}{MENU_LABELS[m]}
+            </button>
+          ))}
+        </div>}
+        {(!docked || !compact || tray === 'sub') && <div className="fish-menu-sub" role="group" aria-label="소통·화면">
+          <button
+            type="button"
+            className={`btn btn-sm ${chatOpen ? 'btn-primary' : 'btn-ghost'}`}
+            data-social="talk"
+            aria-pressed={chatOpen}
+            aria-expanded={chatOpen}
+            title="단축키 T"
+            aria-keyshortcuts="T"
+            onClick={() => {
+              if (sea) setEmoteOpen(false)
+              setChatOpen((o) => !o)
+              setChatHint(null)
+            }}
+          >
+            {sea && <HudIcon name="talk" />}말
+          </button>
+          {!docked && rotShown && (
+            <>
+              {typeof WebGL2RenderingContext !== 'undefined' && (
+                <button type="button" className="btn btn-sm btn-ghost" aria-pressed={use3D} onClick={() => { setUse3D(!use3D); focusGame() }}>3D</button>
+              )}
+              {use3D && <button type="button" className="btn btn-sm btn-ghost" aria-pressed={look.fps}
+                aria-keyshortcuts="F" title="시점 전환 · F" onClick={e => {
+                  look.toggle(!touch || (e.nativeEvent as PointerEvent).pointerType === 'mouse')
+                  focusGame()
+                }}>{sea && <HudIcon name="camera" />}1인칭</button>}
+              <button type="button" className="btn btn-sm btn-ghost" title="시점 왼쪽으로 돌리기 · 단축키 Z" aria-label="시점 왼쪽으로 돌리기" aria-keyshortcuts="Z" onClick={() => { turnView(-1); focusGame() }}>
+                {sea ? <HudIcon name="left" /> : '↺'}
+              </button>
+              <button type="button" className="btn btn-sm btn-ghost" title="시점 오른쪽으로 돌리기 · 단축키 X" aria-label="시점 오른쪽으로 돌리기" aria-keyshortcuts="X" onClick={() => { turnView(1); focusGame() }}>
+                {sea ? <HudIcon name="right" /> : '↻'}
+              </button>
+            </>
+          )}
+          {!docked && onOwnIsle && (
+            <button
+              type="button"
+              className={`btn btn-sm ${editUi ? 'btn-primary' : 'btn-ghost'}`}
+              aria-pressed={!!editUi}
+              onClick={() => {
+                if (editRef.current) endEdit()
+                else startEdit()
+                focusGame()
+              }}
+            >
+              꾸미기
+            </button>
+          )}
+          <button
+            type="button"
+            className={`btn btn-sm ${emoteOpen ? 'btn-primary' : 'btn-ghost'}`}
+            data-social="emote"
+            aria-pressed={emoteOpen}
+            aria-expanded={emoteOpen}
+            title="단축키 Y"
+            aria-keyshortcuts="Y"
+            onClick={() => { if (sea) setChatOpen(false); setEmoteOpen((o) => !o) }}
+          >
+            {sea && <HudIcon name="smile" />}이모트
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm ${fullscreen ? 'btn-primary' : 'btn-ghost'}`}
+            data-screen=""
+            aria-pressed={fullscreen}
+            disabled={phase === 'fighting'}
+            onClick={toggleFullscreen}
+          >
+            {sea && <HudIcon name={fullscreen ? 'collapse' : 'expand'} />}{fullscreen ? '나가기' : '전체화면'}
+          </button>
+        </div>}
+      </div>
+    </div>
+  )
+
   return (
-    <section className={fullscreen ? 'fish fish-full' : 'fish'} ref={rootRef} tabIndex={-1}>
+    <section className={fullscreen ? 'fish fish-full' : 'fish'} ref={rootRef} tabIndex={-1}
+      data-sea={sea || undefined} data-compact={compact || undefined} data-tray={tray ?? undefined}
+      data-touch={touch || undefined} data-phase={phase} data-locked={menuLocked || undefined} data-menu={menu ?? undefined}
+      data-low={stageHeight < 480 && stageWidth >= 600 || undefined}
+      data-narrow={stageWidth < 360 || undefined} data-plan={use3D && editUi ? true : undefined}>
+      <ItemArt.Provider value={use3D}>
       <div className="fish-top">
+        {sea ? <SeaStatus onForecast={() => { if (!menu && rt.phase === 'idle') toggleMenu('forecast') }} place={placeLabel} gold={gold(view.gold)} count={view.bag.length} capacity={bagSize(view.bagTier)}
+          display={skyRef} initial={{ cond: conditionsAt(serverNow()), tidal: !!rt.map.tidal, snowy: !!rt.map.snowy }} /> : <>
         <strong className="fish-place" aria-label={`지금 있는 곳 ${placeLabel}`}>{placeLabel}</strong>
         <strong className="fish-gold">{gold(view.gold)}</strong>
+        </>}
       </div>
 
       <div className="fish-stage" ref={stageRef}>
         <div className="fish-frame" style={{ width: fit.w * fit.scale, height: fit.h * fit.scale }}>
+          {use3D && <canvas aria-hidden="true" ref={terrainRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', visibility: 'hidden' }} />}
           <canvas
             ref={canvasRef}
             className="fish-canvas"
             aria-label="펨타듀 밸리"
             width={fit.w * fit.scale}
             height={fit.h * fit.scale}
-            style={{ width: fit.w * fit.scale, height: fit.h * fit.scale }}
+            style={{ position: 'relative', width: fit.w * fit.scale, height: fit.h * fit.scale }}
+            onContextMenu={e => { if (sea) e.preventDefault() }}
             onPointerDown={(e) => {
+              if (document.pointerLockElement === e.currentTarget) return
               e.preventDefault()
               try {
                 e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -3224,32 +3665,42 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                 return
               }
               // 낚시 중이 아닐 때 HUD 시계를 누르면 일기예보(낚시 중에는 챔·감기 입력으로 둔다)
-              if (!menu && rt.phase === 'idle' && clockHit(e.currentTarget, e.clientX, e.clientY)) {
+              if (!use3D && !menu && rt.phase === 'idle' && clockHit(e.currentTarget, e.clientX, e.clientY)) {
                 setNotice(null)
                 setMenu('forecast')
                 return
               }
-              handlers.current.press('canvas', `canvas:${e.pointerId}`)
+              if (!look.start(e)) handlers.current.press('canvas', `canvas:${e.pointerId}`)
             }}
             onPointerMove={(e) => {
               if (editRef.current) editPointerMove(e.currentTarget, e.clientX, e.clientY)
+              else look.move(e)
             }}
             onPointerUp={(e) => {
               if (editRef.current) editPointerUp(e.currentTarget, e.clientX, e.clientY)
-              else handlers.current.release(`canvas:${e.pointerId}`)
+              else if (!look.finish(e)) handlers.current.release(`canvas:${e.pointerId}`)
             }}
             onPointerCancel={(e) => {
               if (editRef.current) editRef.current.drag = null
-              else handlers.current.release(`canvas:${e.pointerId}`)
+              else if (!look.finish(e, true)) handlers.current.release(`canvas:${e.pointerId}`)
             }}
             onLostPointerCapture={(e) => {
               if (editRef.current) editRef.current.drag = null
-              else handlers.current.release(`canvas:${e.pointerId}`)
+              else if (!look.finish(e, true)) handlers.current.release(`canvas:${e.pointerId}`)
             }}
             onPointerLeave={() => {
               if (editRef.current && !editRef.current.drag) editRef.current.cursor = null
             }}
           />
+          {look.fps && !menu && !tray && !chatOpen && !emoteOpen && (
+            <div className="fv-look" aria-hidden="true">
+              <span className="fv-reticle" />
+              {!touch && !menuLocked && <span className="fv-look-tip">
+                {look.locked ? 'Esc 마우스 해제' : look.fallback ? '드래그로 둘러보기' : '클릭해 마우스 고정'} · F 시점 전환
+              </span>}
+            </div>
+          )}
+          {sea && <FishingMeter display={meterRef} phase={phase} />}
           <div className="fish-peer-tags" ref={tagsRef} aria-hidden="true" />
           {touch && !menu && !editUi && (
             <Controls
@@ -3275,7 +3726,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                 <>
                   {isMythic(outcome.fish.species) ? (
                     <strong className="fish-new fish-toast-mythic">
-                      <img src={spriteDataUrl('mythic-badge', 2)} alt="" />
+                      <ItemIcon id="mythic-badge" sprite="mythic-badge" />
                       신화의 물고기!
                     </strong>
                   ) : isLegend(outcome.fish.species) ? (
@@ -3301,13 +3752,16 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               )}
             </div>
           )}
-          {hint && !outcome && <p className={touch ? 'fish-hint fish-hint-top' : 'fish-hint'}>{hint}</p>}
-          {!menu && !outcome && <PotionTags gallery={galleryOf(view)} on={featureOn('alchemy')} top={potionTagsTop(hudTopFor(touch, fit.scale), fit.scale)} />}
+          {hint && !outcome && <p className={touch ? 'fish-hint fish-hint-top' : 'fish-hint'} role={sea ? 'status' : undefined}>
+            {sea && phase === 'idle' ? <><kbd>{look.fps && look.locked ? '왼쪽 클릭' : 'Space'}</kbd>{action.label}</> : hint}
+          </p>}
+          {!menu && !outcome && <PotionTags gallery={galleryOf(view)} on={featureOn('alchemy')} top={sea ? (compact ? 76 : 22) : potionTagsTop(hudTopFor(touch, fit.scale), fit.scale)} />}
           {menu && (
             <div
               ref={panelRef}
-              className="fish-panel"
+              className="fish-dialog"
               role="dialog"
+              aria-modal={sea || undefined}
               aria-labelledby="fish-panel-title"
               tabIndex={-1}
               onKeyDown={trapPanelTab}
@@ -3315,346 +3769,212 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               onPointerUpCapture={guardPanel}
               onClickCapture={guardPanel}
             >
-              <div className="fish-panel-head">
-                <h3 className="fish-panel-title" id="fish-panel-title">{panelTitle}</h3>
-                <button type="button" className="btn btn-ghost btn-sm" title={touch ? undefined : '단축키 Esc'} aria-keyshortcuts="Escape" onClick={closeMenu}>
-                  닫기
-                </button>
+              <div className="fish-panel" key={menu}>
+                <div className="fish-panel-head">
+                  <h3 className="fish-panel-title" id="fish-panel-title">
+                    {sea && <HudIcon name={MAIN_MENUS.find(m => m === menu) ?? 'valley'} />}{panelTitle}
+                  </h3>
+                  {sea && <span className="fv-panel-money"><HudIcon name="coin" />{gold(view.gold)}</span>}
+                  <button type="button" className="btn btn-ghost btn-sm" title={touch ? undefined : '단축키 Esc'} aria-keyshortcuts="Escape" onClick={closeMenu}>
+                    닫기
+                  </button>
+                </div>
+                {menu === 'bag' && (
+                  <BagPanel
+                    models={sea}
+                    view={view}
+                    atShop={atShop}
+                    busy={busy}
+                    onEquip={(ids) => void equip(ids)}
+                    onLock={(i, l) => void lockFish(i, l)}
+                    tab={bagTab}
+                    onTab={setBagTab}
+                    held={held}
+                    tiers={toolTiers(view)}
+                    toolsLocked={menuLocked}
+                    onPickTool={sea ? undefined : (t) => {
+                      pickTool(t)
+                      focusGame()
+                    }}
+                    onWardrobe={() => setMenu('wardrobe')}
+                    onBrag={brag}
+                    onDiscard={(is, fee, at) => void discard(is, fee, at)}
+                    {...(featureOn('bait')
+                      ? {
+                          onGrind: (is: number[]) => void grind(is),
+                          ...(featureOn('exhibit') ? { onDonate: (i: number) => void donate(i) } : {}),
+                          ...(featureOn('alchemy') && stageB(galleryOf(view)) ? { onExtract: (is: number[]) => void extract(is) } : {}),
+                          econ: (
+                            <EconSection
+                              view={view}
+                              busy={busy}
+                              research={featureOn('research')}
+                              selected={castBait}
+                              onSelect={setCastBait}
+                              onMake={makeBait}
+                              onLicense={buyLicense}
+                              onAutoMeal={setAutoMeal}
+                              {...(featureOn('exhibit') ? { onOpenGallery: () => setMenu('gallery') } : {})}
+                            />
+                          ),
+                        }
+                      : {})}
+                  />
+                )}
+                {menu === 'gallery' && featureOn('exhibit') && <GalleryPanel view={view} busy={busy} onAct={(a, done) => void econAct(a, done)} />}
+                {menu === 'trash' && (
+                  <BagPanel models={sea} view={view} atShop={false} busy={busy} discardAt="trash" onEquip={(ids) => void equip(ids)} onLock={(i, l) => void lockFish(i, l)} onDiscard={(is, fee, at) => void discard(is, fee, at)} />
+                )}
+                {menu === 'fridge' && (
+                  <FridgePanel models={sea} view={view} busy={busy} onStore={(i) => void moveFish('store', i)} onTakeOut={(i) => void moveFish('takeOut', i)} onBuyFridge={(t) => void buyFridge(t)} />
+                )}
+                {menu === 'shop' && (
+                  <ShopPanel
+                    view={view}
+                    busy={busy}
+                    onSell={() => void sell()}
+                    onBuy={(t) => void buyRod(t)}
+                    onBuyBag={(t) => void buyBag(t)}
+                    onBuyShoes={(t) => void buyShoes(t)}
+                    onBuyTackle={(id) => void buyTackle(id)}
+                    onSellGems={(items, seen) => void sellGems(items, seen)}
+                    farm={farmOn() ? view.farm : null}
+                    farmRate={farmRate}
+                    now={serverNow}
+                    onSellProduce={sellFarm}
+                  />
+                )}
+                {menu === 'wardrobe' && (
+                  <WardrobePanel
+                    view={view} canBuy={atWardrobe} busy={busy} onWear={(sl, id) => void wear(sl, id)}
+                    onBuy={(sl, id) => void buyWear(sl, id)}
+                    onFace={use3D ? async (code) => {
+                      const res = await act({ type: 'setFace', code })
+                      return res.view.faceCode === code
+                    } : undefined}
+                  />
+                )}
+                {menu === 'fame' && (
+                  <FamePanel
+                    key={`${fameSlot ? JSON.stringify(fameSlot) : ''}-${hof ? 1 : 0}`}
+                    boards={hof ? allBoards(hof, gameId) : null}
+                    start={hof && fameSlot ? boardIndexFor(hof, gameId, fameSlot) ?? 0 : 0}
+                    error={hofError}
+                  />
+                )}
+                {menu === 'elevator' && <ElevatorPanel here={rt.map.id} canGo={(a) => opened.has(a)} onGo={(a) => { closeMenu(); startTransition(a, HALL_ELEVATOR_ENTRY) }} />}
+                {menu === 'boat' && (
+                  <BoatPanel
+                    busy={busy}
+                    friends={boatFriends}
+                    note={boatNote}
+                    onIsland={boatIsland}
+                    onMine={boatMine}
+                    onFriends={() => void boatFriendList()}
+                    onFriend={(p) => void visitFriend(p)}
+                  />
+                )}
+                {menu === 'isle' && <IsleChoosePanel preview={use3D ? { renderer: liveRef, projects: view.gallery?.projects } : undefined} busy={busy} onChoose={(l) => void chooseIsle(l)} />}
+                {menu === 'mineRepair' && (
+                  <MineRepairPanel wood={view.isle?.mats.wood ?? 0} hasIsle={!!view.isle} busy={busy} onRepair={() => void repairMine()} />
+                )}
+                {menu === 'mineFloor' && view.mine && (
+                  <MineFloorPanel
+                    deepest={view.mine.deepest}
+                    here={rt.map.id === 'mine' ? rt.floor : 'door'}
+                    // 머무는 층은 입구 창에서만 이어 간다(폐광 안 엘리베이터에서는 지금 층이 그 층이다)
+                    resume={rt.map.id !== 'mine' ? view.mine.here?.floor ?? null : null}
+                    busy={busy}
+                    onGo={(to) => void liftTo(to)}
+                  />
+                )}
+                {menu === 'chop' && chopAt && view.isle && (
+                  <ChopPanel
+                    key={chopAt.id}
+                    seed={chopAt.seed}
+                    axe={view.isle.tools.axe}
+                    wood={view.isle.mats.wood}
+                    woodCap={MAT_CAP}
+                    hero={chopHero()}
+                    models={use3D ? { outfit: outfitOf(view), faceCode: view.faceCode } : undefined}
+                    onSubmit={(log) => submitChop(chopAt.id, log)}
+                    onClose={closeMenu}
+                  />
+                )}
+                {menu === 'vault' && (vault === null && vaultLoading ? (
+                  <p className="muted">금고를 불러오는 중입니다</p>
+                ) : (
+                  <VaultPanel view={vault} balance={view.gold} busy={busy || vaultBusy} onDonate={donateVault} onRetry={() => refreshVault()} />
+                ))}
+                {menu === 'farmBed' && view.farm && (
+                  <FarmBedPanel key={farmBed} farm={view.farm} bed={farmBed} now={serverNow} gold={view.gold} busy={busy} onHarvest={harvestBed} onPlant={plantBed} />
+                )}
+                {menu === 'farmStorage' && view.farm && <FarmStoragePanel farm={view.farm} />}
+                {menu === 'farmSite' && view.farm && view.isle && (
+                  <FarmSitePanel farm={view.farm} mats={view.isle.mats} id={farmSite} gold={view.gold} busy={busy} onBuild={buildFarm} />
+                )}
+                {menu === 'farmMachine' && view.farm && (
+                  <FarmMachinePanel farm={view.farm} facility={farmSite} now={serverNow} gold={view.gold} busy={busy} onRun={runFarmMachine} />
+                )}
+                {menu === 'farmPen' && view.farm && (
+                  <FarmPenPanel farm={view.farm} facility={farmSite} now={serverNow} gold={view.gold} busy={busy} onTend={tendPen} onBuy={buyFarmAnimal} />
+                )}
+                {menu === 'workbench' && view.isle && !(view.isle.tools && view.isle.mats && view.isle.furniture && view.isle.decoBox && typeof view.isle.house === 'number') && (
+                  <p className="muted">게임이 새 버전으로 바뀌는 중입니다. 잠시 뒤 새로고침해 주세요</p>
+                )}
+                {menu === 'workbench' && view.isle?.tools && view.isle.mats && view.isle.furniture && view.isle.decoBox && typeof view.isle.house === 'number' && (
+                  <WorkbenchPanel
+                    {...(view.seasonDex ? { seasonDex: view.seasonDex } : {})}
+                    preview={use3D ? { renderer: liveRef, projects: view.gallery?.projects } : undefined}
+                    isle={view.isle}
+                    gold={view.gold}
+                    busy={busy}
+                    onCraft={(t, tier, p) => void craftTool(t, tier, p)}
+                    onClear={(z, p) => void clearIsle(z, p)}
+                    onBuild={(level, price) => void ownAct({ type: 'build', level, price })}
+                    onMake={(id, price) => void ownAct({ type: 'makeFurn', id, price })}
+                    onMakeDeco={(id, price) => void ownAct({ type: 'makeDeco', id, price })}
+                    {...(vault ? { donated: vault.me.gift } : {})}
+                    {...(view.mine ? { bombs: view.mine.bombs, onBomb: (n: number) => void craftBombs(n) } : {})}
+                  />
+                )}
+                {menu === 'unlock' && unlockTarget && (
+                  <UnlockPanel view={view} area={unlockTarget} busy={busy} onUnlock={() => void unlock(unlockTarget)} />
+                )}
+                {menu === 'valley' && <ValleyPanel view={view} now={serverNow()} farmOn={farmOn()} />}
+                {menu === 'dex' && <DexPanel now={serverNow()} view={view} currentArea={rt.map.id} models={use3D} />}
+                {menu === 'forecast' && <ForecastPanel now={serverNow} />}
+                {menu === 'challenges' && <GoalsPanel models={use3D} view={view} busy={busy} now={Date.now() + rt.offset} donated={vault?.me.gift ?? 0} onReroll={(i) => void goalAct({ type: 'dailyReroll', index: i }, '과제를 바꿨습니다')} onTitle={(id) => void goalAct({ type: 'setTitle', id }, id ? '칭호를 바꿨습니다' : '칭호를 숨겼습니다')} />}
+                {menu === 'map' && (
+                  <MapPanel
+                    view={view}
+                    illustrated={sea}
+                    here={mapHere(rt.map, rt.player, (a) => mapFor(a, shapeNow()))}
+                    now={serverNow}
+                    innerWidth={(sea ? Math.min(fit.w * fit.scale - 16, 840) : fit.w * fit.scale) - 2 * PANEL_PAD}
+                    layers={mapLayers}
+                    onLayers={setMapLayers}
+                    online={onlinePeers}
+                    names={{ selfId: userId, players: islePlayers }}
+                    place={placeNow}
+                  />
+                )}
+                {menu === 'teleport' && (
+                  <TeleportPanel view={view} area={tpArea} busy={busy} onTeleport={(to) => void teleport(to)} />
+                )}
               </div>
-              {menu === 'bag' && (
-                <BagPanel
-                  view={view}
-                  atShop={atShop}
-                  busy={busy}
-                  onEquip={(ids) => void equip(ids)}
-                  onLock={(i, l) => void lockFish(i, l)}
-                  tab={bagTab}
-                  onTab={setBagTab}
-                  held={held}
-                  tiers={toolTiers(view)}
-                  toolsLocked={menuLocked}
-                  onPickTool={(t) => {
-                    pickTool(t)
-                    focusGame()
-                  }}
-                  onWardrobe={() => setMenu('wardrobe')}
-                  onBrag={brag}
-                  onDiscard={(is, fee, at) => void discard(is, fee, at)}
-                  {...(featureOn('bait')
-                    ? {
-                        onGrind: (is: number[]) => void grind(is),
-                        ...(featureOn('exhibit') ? { onDonate: (i: number) => void donate(i) } : {}),
-                        ...(featureOn('alchemy') && stageB(galleryOf(view)) ? { onExtract: (is: number[]) => void extract(is) } : {}),
-                        econ: (
-                          <EconSection
-                            view={view}
-                            busy={busy}
-                            research={featureOn('research')}
-                            selected={castBait}
-                            onSelect={setCastBait}
-                            onMake={makeBait}
-                            onLicense={buyLicense}
-                            onAutoMeal={setAutoMeal}
-                            {...(featureOn('exhibit') ? { onOpenGallery: () => setMenu('gallery') } : {})}
-                          />
-                        ),
-                      }
-                    : {})}
-                />
-              )}
-              {menu === 'gallery' && featureOn('exhibit') && <GalleryPanel view={view} busy={busy} onAct={(a, done) => void econAct(a, done)} />}
-              {menu === 'trash' && (
-                <BagPanel view={view} atShop={false} busy={busy} discardAt="trash" onEquip={(ids) => void equip(ids)} onLock={(i, l) => void lockFish(i, l)} onDiscard={(is, fee, at) => void discard(is, fee, at)} />
-              )}
-              {menu === 'fridge' && (
-                <FridgePanel view={view} busy={busy} onStore={(i) => void moveFish('store', i)} onTakeOut={(i) => void moveFish('takeOut', i)} onBuyFridge={(t) => void buyFridge(t)} />
-              )}
-              {menu === 'shop' && (
-                <ShopPanel
-                  view={view}
-                  busy={busy}
-                  onSell={() => void sell()}
-                  onBuy={(t) => void buyRod(t)}
-                  onBuyBag={(t) => void buyBag(t)}
-                  onBuyShoes={(t) => void buyShoes(t)}
-                  onBuyTackle={(id) => void buyTackle(id)}
-                  onSellGems={(items, seen) => void sellGems(items, seen)}
-                  farm={farmOn() ? view.farm : null}
-                  farmRate={farmRate}
-                  now={serverNow}
-                  onSellProduce={sellFarm}
-                />
-              )}
-              {menu === 'wardrobe' && (
-                <WardrobePanel view={view} canBuy={atWardrobe} busy={busy} onWear={(sl, id) => void wear(sl, id)} onBuy={(sl, id) => void buyWear(sl, id)} />
-              )}
-              {menu === 'fame' && (
-                <FamePanel
-                  key={`${fameSlot ? JSON.stringify(fameSlot) : ''}-${hof ? 1 : 0}`}
-                  boards={hof ? allBoards(hof, gameId) : null}
-                  start={hof && fameSlot ? boardIndexFor(hof, gameId, fameSlot) ?? 0 : 0}
-                  error={hofError}
-                />
-              )}
-              {menu === 'elevator' && <ElevatorPanel here={rt.map.id} canGo={(a) => opened.has(a)} onGo={(a) => { closeMenu(); startTransition(a, HALL_ELEVATOR_ENTRY) }} />}
-              {menu === 'boat' && (
-                <BoatPanel
-                  busy={busy}
-                  friends={boatFriends}
-                  note={boatNote}
-                  onIsland={boatIsland}
-                  onMine={boatMine}
-                  onFriends={() => void boatFriendList()}
-                  onFriend={(p) => void visitFriend(p)}
-                />
-              )}
-              {menu === 'isle' && <IsleChoosePanel busy={busy} onChoose={(l) => void chooseIsle(l)} />}
-              {menu === 'mineRepair' && (
-                <MineRepairPanel wood={view.isle?.mats.wood ?? 0} hasIsle={!!view.isle} busy={busy} onRepair={() => void repairMine()} />
-              )}
-              {menu === 'mineFloor' && view.mine && (
-                <MineFloorPanel
-                  deepest={view.mine.deepest}
-                  here={rt.map.id === 'mine' ? rt.floor : 'door'}
-                  // 머무는 층은 입구 창에서만 이어 간다(폐광 안 엘리베이터에서는 지금 층이 그 층이다)
-                  resume={rt.map.id !== 'mine' ? view.mine.here?.floor ?? null : null}
-                  busy={busy}
-                  onGo={(to) => void liftTo(to)}
-                />
-              )}
-              {menu === 'chop' && chopAt && view.isle && (
-                <ChopPanel
-                  key={chopAt.id}
-                  seed={chopAt.seed}
-                  axe={view.isle.tools.axe}
-                  wood={view.isle.mats.wood}
-                  woodCap={MAT_CAP}
-                  hero={chopHero()}
-                  onSubmit={(log) => submitChop(chopAt.id, log)}
-                  onClose={closeMenu}
-                />
-              )}
-              {menu === 'forecast' && <ForecastPanel now={serverNow} />}
-              {menu === 'vault' && (vault === null && vaultLoading ? (
-                <p className="muted">금고를 불러오는 중입니다</p>
-              ) : (
-                <VaultPanel view={vault} balance={view.gold} busy={busy || vaultBusy} onDonate={donateVault} onRetry={() => refreshVault()} />
-              ))}
-              {menu === 'farmBed' && view.farm && (
-                <FarmBedPanel key={farmBed} farm={view.farm} bed={farmBed} now={serverNow} gold={view.gold} busy={busy} onHarvest={harvestBed} onPlant={plantBed} />
-              )}
-              {menu === 'farmStorage' && view.farm && <FarmStoragePanel farm={view.farm} />}
-              {menu === 'farmSite' && view.farm && view.isle && (
-                <FarmSitePanel farm={view.farm} mats={view.isle.mats} id={farmSite} gold={view.gold} busy={busy} onBuild={buildFarm} />
-              )}
-              {menu === 'farmMachine' && view.farm && (
-                <FarmMachinePanel farm={view.farm} facility={farmSite} now={serverNow} gold={view.gold} busy={busy} onRun={runFarmMachine} />
-              )}
-              {menu === 'farmPen' && view.farm && (
-                <FarmPenPanel farm={view.farm} facility={farmSite} now={serverNow} gold={view.gold} busy={busy} onTend={tendPen} onBuy={buyFarmAnimal} />
-              )}
-              {menu === 'workbench' && view.isle && !(view.isle.tools && view.isle.mats && view.isle.furniture && view.isle.decoBox && typeof view.isle.house === 'number') && (
-                <p className="muted">게임이 새 버전으로 바뀌는 중입니다. 잠시 뒤 새로고침해 주세요</p>
-              )}
-              {menu === 'workbench' && view.isle?.tools && view.isle.mats && view.isle.furniture && view.isle.decoBox && typeof view.isle.house === 'number' && (
-                <WorkbenchPanel
-                  isle={view.isle}
-                  gold={view.gold}
-                  busy={busy}
-                  onCraft={(t, tier, p) => void craftTool(t, tier, p)}
-                  onClear={(z, p) => void clearIsle(z, p)}
-                  onBuild={(level, price) => void ownAct({ type: 'build', level, price })}
-                  onMake={(id, price) => void ownAct({ type: 'makeFurn', id, price })}
-                  onMakeDeco={(id, price) => void ownAct({ type: 'makeDeco', id, price })}
-                  {...(vault ? { donated: vault.me.gift } : {})}
-                  {...(view.seasonDex ? { seasonDex: view.seasonDex } : {})}
-                  {...(view.mine ? { bombs: view.mine.bombs, onBomb: (n: number) => void craftBombs(n) } : {})}
-                />
-              )}
-              {menu === 'unlock' && unlockTarget && (
-                <UnlockPanel view={view} area={unlockTarget} busy={busy} onUnlock={() => void unlock(unlockTarget)} />
-              )}
-              {menu === 'valley' && <ValleyPanel view={view} now={serverNow()} farmOn={farmOn()} />}
-              {menu === 'dex' && <DexPanel view={view} currentArea={rt.map.id} />}
-              {menu === 'challenges' && <GoalsPanel view={view} busy={busy} now={Date.now() + rt.offset} donated={vault?.me.gift ?? 0} onReroll={(i) => void goalAct({ type: 'dailyReroll', index: i }, '과제를 바꿨습니다')} onTitle={(id) => void goalAct({ type: 'setTitle', id }, id ? '칭호를 바꿨습니다' : '칭호를 숨겼습니다')} />}
-              {menu === 'map' && (
-                <MapPanel
-                  view={view}
-                  here={mapHere(rt.map, rt.player, (a) => mapFor(a, shapeNow()))}
-                  now={serverNow}
-                  innerWidth={fit.w * fit.scale - 2 * PANEL_PAD}
-                  layers={mapLayers}
-                  onLayers={setMapLayers}
-                  online={onlinePeers}
-                  names={{ selfId: userId, players: islePlayers }}
-                  place={placeNow}
-                />
-              )}
-              {menu === 'teleport' && (
-                <TeleportPanel view={view} area={tpArea} busy={busy} onTeleport={(to) => void teleport(to)} />
-              )}
+              {docked && notices && <div className="fish-notices">{notices}</div>}
+              {docked && controls}
             </div>
           )}
-          {fullscreen && notices && <div className={touch ? 'fish-notices fish-notices-top' : 'fish-notices'}>{notices}</div>}
+          {!docked && (fullscreen || sea) && notices && <div className={touch ? 'fish-notices fish-notices-top' : 'fish-notices'}>{notices}</div>}
         </div>
       </div>
 
-      {!fullscreen && notices}
+      {!fullscreen && !sea && notices}
 
-      <div className="fish-bottom" ref={bottomRef}>
-        {chatOpen && (
-          <form
-            className="fish-chat"
-            onSubmit={(e) => {
-              e.preventDefault()
-              chat()
-            }}
-          >
-            <input
-              ref={chatInputRef}
-              autoFocus
-              className="input"
-              type="text"
-              aria-label="할 말"
-              placeholder="같은 지역 친구에게 5초 동안 보입니다"
-              maxLength={CHAT_MAX}
-              value={chatText}
-              enterKeyHint="send"
-              autoComplete="off"
-              onChange={(e) => setChatText(e.target.value)}
-            />
-            <button type="submit" className="btn btn-primary btn-sm">
-              보내기
-            </button>
-            {chatHint && <p className="fish-shop-note" role="status">{chatHint}</p>}
-          </form>
-        )}
-        {emoteOpen && (
-          <div className="fish-emotes" role="group" aria-label="이모트">
-            {EMOTES.map((e) => (
-              <button key={e.id} type="button" className="btn btn-ghost btn-sm" onClick={() => emote(e.id)}>
-                {e.char}
-              </button>
-            ))}
-          </div>
-        )}
-        {editUi && (() => {
-          const p = editPlace()
-          const sel = editUi.sel
-          return (
-            <EditBar
-              ui={editUi}
-              list={p ? brushList(p, view.isle?.decoBox ?? {}, view.isle?.furniture ?? {}) : []}
-              home={rt.map.id === 'home'}
-              busy={busy}
-              canConfirm={!!(p && sel && moveGhost(p, sel, meTile()).ok)}
-              gold={view.gold}
-              onTab={(t) => setUi({ tab: t, sel: null })}
-              onBrush={(b: Brush) => setUi({ brush: editUi.brush?.id === b.id && editUi.brush.kind === b.kind ? editUi.brush : b })}
-              onRotate={editRotate}
-              onSwipe={() => setUi({ swipe: !editUi.swipe })}
-              onNudge={(dx, dy) => sel && setUi({ sel: nudge(sel, dx, dy) })}
-              onConfirm={editConfirm}
-              onCancel={() => setUi({ sel: null })}
-              onClose={endEdit}
-            />
-          )
-        })()}
-        <div className="fish-hands" hidden={!!editUi}>
-          {/* 광산 층 이름: 폰에서는 게임 위 줄이 숨겨지므로 늘 보이는 아래 줄에 둔다 */}
-          {floorTitle && <strong className="fish-floor">{floorTitle}</strong>}
-          {floorTitle && view.mine && <EnergyBar energy={mineEnergy(view.mine)} max={view.mine.energyMax} />}
-          {floorTitle && view.mine && !touch && <span className="fish-floor-bombs muted">{`폭탄 ${view.mine.bombs} · B`}</span>}
-          <ToolBar
-            held={held}
-            tiers={toolTiers(view)}
-            locked={menuLocked}
-            onPick={(t) => {
-              pickTool(t)
-              focusGame()
-            }}
-          />
-        </div>
-        <div className="fish-menu">
-          <div className="fish-menu-main" role="group" aria-label="메뉴">
-            {MAIN_MENUS.map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`btn btn-sm ${menu === m ? 'btn-primary' : 'btn-ghost'}`}
-                aria-pressed={menu === m}
-                disabled={menuLocked}
-                title={`단축키 ${HOTKEY_LABEL[m]}`}
-                aria-keyshortcuts={HOTKEY_LABEL[m]}
-                onClick={() => (m === 'map' ? toggleMap() : toggleMenu(m))}
-              >
-                <span className="fish-menu-key" aria-hidden="true">{HOTKEY_LABEL[m]}</span>
-                {MENU_LABELS[m]}
-              </button>
-            ))}
-          </div>
-          <div className="fish-menu-sub" role="group" aria-label="소통·화면">
-            <button
-              type="button"
-              className={`btn btn-sm ${chatOpen ? 'btn-primary' : 'btn-ghost'}`}
-              aria-pressed={chatOpen}
-              aria-expanded={chatOpen}
-              title="단축키 T"
-              aria-keyshortcuts="T"
-              onClick={() => {
-                setChatOpen((o) => !o)
-                setChatHint(null)
-              }}
-            >
-              말
-            </button>
-            {rotShown && (
-              <>
-                <button type="button" className="btn btn-sm btn-ghost" title="시점 왼쪽으로 돌리기 · 단축키 Z" aria-label="시점 왼쪽으로 돌리기" aria-keyshortcuts="Z" onClick={() => { turnView(-1); focusGame() }}>
-                  ↺
-                </button>
-                <button type="button" className="btn btn-sm btn-ghost" title="시점 오른쪽으로 돌리기 · 단축키 X" aria-label="시점 오른쪽으로 돌리기" aria-keyshortcuts="X" onClick={() => { turnView(1); focusGame() }}>
-                  ↻
-                </button>
-              </>
-            )}
-            {onOwnIsle && (
-              <button
-                type="button"
-                className={`btn btn-sm ${editUi ? 'btn-primary' : 'btn-ghost'}`}
-                aria-pressed={!!editUi}
-                onClick={() => {
-                  if (editRef.current) endEdit()
-                  else startEdit()
-                  focusGame()
-                }}
-              >
-                꾸미기
-              </button>
-            )}
-            <button
-              type="button"
-              className={`btn btn-sm ${emoteOpen ? 'btn-primary' : 'btn-ghost'}`}
-              aria-pressed={emoteOpen}
-              aria-expanded={emoteOpen}
-              title="단축키 Y"
-              aria-keyshortcuts="Y"
-              onClick={() => setEmoteOpen((o) => !o)}
-            >
-              이모트
-            </button>
-            <button
-              type="button"
-              className={`btn btn-sm ${fullscreen ? 'btn-primary' : 'btn-ghost'}`}
-              aria-pressed={fullscreen}
-              disabled={phase === 'fighting'}
-              onClick={toggleFullscreen}
-            >
-              {fullscreen ? '나가기' : '전체화면'}
-            </button>
-          </div>
-        </div>
-      </div>
+      {!docked && controls}
+      </ItemArt.Provider>
     </section>
   )
 }

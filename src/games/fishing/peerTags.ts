@@ -38,7 +38,28 @@ function part(host: HTMLElement, cls: string, text: string | undefined, before: 
   return el
 }
 
-export function syncTags(container: HTMLElement, tags: Tag[]): void {
+type Label = { el: HTMLElement; x: number; y: number }
+
+// Read sizes together, then write transforms. Lift the rear label when
+// two silhouettes cross. Leave a statue's plaque fixed to its pedestal.
+function stackLabels(entries: Label[], width: number) {
+  const labels = entries.map(({ el, x, y }) => {
+    const half = el.offsetWidth / 2
+    return { el, x: Math.max(half, Math.min(width - half, x)), y, half, height: el.offsetHeight }
+  }).sort((a, b) => b.y - a.y)
+  for (let i = 0; i < labels.length; i++) {
+    const a = labels[i]
+    for (let j = 0; j < i; j++) {
+      const b = labels[j]
+      if (Math.abs(a.x - b.x) < a.half + b.half + 3) a.y = Math.min(a.y, b.y - b.height - 3)
+    }
+    a.el.style.transform = `translate(${Math.round(a.x)}px, ${Math.round(Math.max(a.height, a.y))}px)`
+  }
+}
+
+export function syncTags(container: HTMLElement, tags: Tag[], width?: number): void {
+  const entries: Label[] = []
+  container.toggleAttribute('data-world', width !== undefined)
   const keep = new Set(tags.map((t) => t.id))
   for (const el of [...container.querySelectorAll<HTMLSpanElement>('span.fish-peer-tag')]) {
     if (!keep.has(el.dataset.id ?? '')) el.remove()
@@ -60,7 +81,9 @@ export function syncTags(container: HTMLElement, tags: Tag[]): void {
     if (card && t.card && card.dataset.tone !== t.card.tone) card.dataset.tone = t.card.tone
     if (t.plate) el.dataset.kind = 'plate'
     else delete el.dataset.kind
-    el.style.transform = `translate(${Math.round(t.x)}px, ${Math.round(t.y)}px)`
     el.hidden = !t.visible
+    if (width !== undefined && t.visible && !t.plate) entries.push({ el, x: t.x, y: t.y })
+    else el.style.transform = `translate(${Math.round(t.x)}px, ${Math.round(t.y)}px)`
   }
+  if (width !== undefined && entries.length) stackLabels(entries, width)
 }

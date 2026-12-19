@@ -1,6 +1,7 @@
 // 광산 창(광산 설계 docs/superpowers/specs/2026-12-04-mine-design.md §6).
 // 보수 창: 동굴 갱도 입구에서 처음 한 번 나무로 보수한다. 층 고르기 창: 갱도 입구·엘리베이터에서 1층과 도달한 엘리베이터 층.
 // 보석 팔기: 마을 상점 창 안의 한 구역. 금액은 서버 mineSellGems와 같은 GEMS 가격으로 세어 seen으로 보낸다.
+import { ItemIcon } from './ItemIcon.tsx'
 import { ENTER_ENERGY, GEMS, GEM_IDS, REPAIR_WOOD, liftFloors, type GemId } from './mine/data.ts'
 import { energyText } from './mine/nav.ts'
 import type { MineState } from './mine/state.ts'
@@ -78,7 +79,7 @@ export function GemSellSection({ gems, busy = false, onSell }: GemProps) {
       <ul className="fish-workbench-list">
         {rows.map((r) => (
           <li key={r.id} className="fish-farm-row">
-            <span>{`${GEMS[r.id].name} ${r.n}개 · 개당 ${jwd(r.price)} · ${jwd(r.n * r.price)}`}</span>
+            <span><ItemIcon id={`gem-${r.id}`} />{`${GEMS[r.id].name} ${r.n}개 · 개당 ${jwd(r.price)} · ${jwd(r.n * r.price)}`}</span>
           </li>
         ))}
       </ul>

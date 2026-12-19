@@ -14,6 +14,7 @@ import type { Facing } from './map.ts'
 import { mapFor } from './maps/index.ts'
 import { placeName } from './isle.ts'
 import type { PlaceNames } from './preview.ts'
+import { FishIcon } from './FishIcon.tsx'
 import { MINIMAP_PX, minimapScale, minimapUrl, spotHighlightUrl } from './minimap.ts'
 import { buffLine, conditionLabel, dexItemClass, RarityBadge, SPOT_NAMES } from './Menus.tsx'
 import { spriteDataUrl } from './sprites.ts'
@@ -27,7 +28,6 @@ const MARK_SCALE = 2
 /** 표시 버튼(28px)·현재 위치(18px)의 반폭 */
 const MARK_HALF = 14
 const YOU_HALF = 9
-const ICON_SCALE = 2
 const CHECK_MS = 1000
 const gold = (n: number) => `${n.toLocaleString('ko-KR')} JWD`
 const areaName = (id: AreaId) => AREAS.find((a) => a.id === id)?.name ?? id
@@ -73,6 +73,7 @@ type MapPanelProps = {
   now(): number
   /** 패널 안쪽 폭(css px). 축소 그림 정수 배율 계산용 */
   innerWidth: number
+  illustrated?: boolean
   layers: MapLayers
   onLayers(next: MapLayers): void
   /** 다른 지역까지 포함한 접속 중 친구(나 제외, 온라인 2단계-1). 탭 인원 수와 지도 위 점 */
@@ -90,7 +91,7 @@ const MAP_AREAS = AREAS.filter((a) => mapFor(a.id)?.onWorldMap === true)
 
 const condKey = (c: Conditions) => `${c.gameDay}|${formatClock(c.gameMinute)}|${c.season}|${c.weather}`
 
-export function MapPanel({ view, here: hereIn, now, innerWidth, layers, onLayers, online = [], names, place }: MapPanelProps) {
+export function MapPanel({ view, here: hereIn, now, innerWidth, illustrated, layers, onLayers, online = [], names, place }: MapPanelProps) {
   // 지도 탭에 없는 지역의 자리는 쓰지 않는다(탭·물고기 목록이 없는 지역을 열지 않게)
   const here = hereIn && MAP_AREAS.some((a) => a.id === hereIn.area) ? hereIn : null
   const hereArea = here?.area ?? null
@@ -195,6 +196,7 @@ export function MapPanel({ view, here: hereIn, now, innerWidth, layers, onLayers
           filtering={filtering}
           layers={layers}
           innerWidth={innerWidth}
+          illustrated={illustrated}
           pick={pick}
           onPick={setPick}
           onTab={goTab}
@@ -238,6 +240,7 @@ type OpenProps = {
   filtering: boolean
   layers: MapLayers
   innerWidth: number
+  illustrated?: boolean
   pick: Pick | null
   onPick(p: Pick | null): void
   onTab(a: AreaId, p?: Pick | null): void
@@ -245,11 +248,11 @@ type OpenProps = {
   friends: OnlinePeer[]
 }
 
-function OpenArea({ area, view, here, opened, cond, hourKey, fishView, areaRows, filter, filtering, layers, innerWidth, pick, onPick, onTab, lastOther, friends }: OpenProps) {
+function OpenArea({ area, view, here, opened, cond, hourKey, fishView, areaRows, filter, filtering, layers, innerWidth, illustrated, pick, onPick, onTab, lastOther, friends }: OpenProps) {
   const map = mapFor(area)!
   const k = minimapScale(innerWidth, map)
   const P = MINIMAP_PX * k
-  const url = minimapUrl(map)
+  const url = minimapUrl(map, illustrated)
   const anchors = spotAnchors(map)
   const marks = placeMarkers(map, opened)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -352,7 +355,7 @@ function OpenArea({ area, view, here, opened, cond, hourKey, fishView, areaRows,
         <h4 className="fish-map-detail-title" aria-live="polite">{detailTitle}</h4>
         {pickedSpot && spotNote(area, pickedSpot) && <p className="muted">{spotNote(area, pickedSpot)}</p>}
         {pickedSpot && spotRows[pickedSpot] ? (
-          <FishList rows={filterFish(spotRows[pickedSpot], filter)} view={view} />
+          <FishList illustrated={illustrated} rows={filterFish(spotRows[pickedSpot], filter)} view={view} />
         ) : pickedMark ? (
           <MarkDetail mark={pickedMark} area={area} view={view} here={hereArea} onTab={onTab} />
         ) : (
@@ -415,7 +418,7 @@ function AreaSummary({ rows, route, tpFee }: { rows: FishRow[]; route: ReturnTyp
   )
 }
 
-export function FishList({ rows, view }: { rows: FishRow[]; view: View }) {
+export function FishList({ rows, view, illustrated }: { illustrated?: boolean; rows: FishRow[]; view: View }) {
   if (rows.length === 0) return <p className="muted">조건에 맞는 물고기가 없습니다</p>
   return (
     <ul className="fish-dex" aria-label="물고기 목록">
@@ -424,7 +427,7 @@ export function FishList({ rows, view }: { rows: FishRow[]; view: View }) {
         const entry = r.found ? view.dex[s.id] : undefined
         return (
           <li key={s.id} className={dexItemClass(s)}>
-            <img src={spriteDataUrl(`fish-${s.id}`, ICON_SCALE, { silhouette: !r.found })} alt={r.found ? s.name : '미발견 물고기'} />
+            <FishIcon id={s.id} models={illustrated} silhouette={!r.found} alt={r.found ? s.name : '미발견 물고기'} />
             <span className="fish-dex-info">
               {r.found ? (
                 <strong>

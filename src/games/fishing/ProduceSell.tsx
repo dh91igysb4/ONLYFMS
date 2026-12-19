@@ -1,6 +1,7 @@
 // 농산물 팔기: 상점 창의 한 구역. 농장 창고의 품목을 품목별(개수를 골라)·전체로 판다(예전 농장 출하함 창의 내용).
 // 개수 칸은 처음에 가진 개수 전부이고, 1~가진 개수가 아니면 팔기 단추가 꺼진다. 서버 farmSell은 원래 품목별 개수를 받는다.
 // 금액 계산(sellQuote)은 서버와 같은 순수 함수라 화면이 본 금액을 seen으로 보낸다. 한도를 넘은 작물은 씨앗값만(§5).
+import { ItemIcon } from './ItemIcon.tsx'
 import { useState } from 'react'
 import { farmMarginCap } from '../economy.ts'
 import { itemLabel, type ItemId } from './farm/data.ts'
@@ -45,7 +46,7 @@ export function ProduceSell({ farm, now, econRate, busy, onSell }: Props) {
           const pay = ok ? sellQuote(farm, { [id]: k }, t, econRate).pay : 0
           return (
             <li key={id} className="fish-farm-row">
-              <span>{`${itemLabel(id)} ${n}개`}</span>
+              <span><ItemIcon id={`farm-${id}`} />{`${itemLabel(id)} ${n}개`}</span>
               <span className="fish-sell-qty">
                 <input
                   className="input input-sm"

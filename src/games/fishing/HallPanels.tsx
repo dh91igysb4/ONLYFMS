@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { FameBoard } from '../../platform/world/hallOfFame.ts'
 import type { AreaId } from './data.ts'
+import { RankPortrait } from './Avatar.tsx'
 
 type FameProps = { boards: readonly FameBoard[] | null; start: number; error: boolean }
 
@@ -22,9 +23,12 @@ export function FamePanel({ boards, start, error }: FameProps) {
           {b.rows.map((r, n) => (
             <li key={`${r.handle}-${n}`} className="fish-fame-row">
               <span className="fish-fame-rank">{n + 1}위</span>
-              <span className="fish-fame-handle">{r.handle}</span>
-              <span className="fish-fame-value">{r.text}</span>
-              {r.detail && <span className="fish-fame-detail muted">{r.detail}</span>}
+              <RankPortrait data={r.avatar} />
+              <div className="fish-fame-result">
+                <span className="fish-fame-handle">{r.handle}</span>
+                <span className="fish-fame-value">{r.text}</span>
+                {r.detail && <span className="fish-fame-detail muted">{r.detail}</span>}
+              </div>
             </li>
           ))}
         </ol>

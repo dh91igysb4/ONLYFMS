@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { SPRITES, drawSprite, drawSpriteData } from './sprites.ts'
 import { decodeOutfit, playerSprites } from './outfit.ts'
-import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, blastSprite, drawWorld, shipOf, hudLayout, hudSide, mineFloorDecor, mineWallDecor, releaseSceneCache, statuePlateAt, type Box, type Phase, type WorldScene } from './scene.ts'
+import { LIGHTHOUSE_SPRITE, ROCK_SPRITE, blastSprite, drawLiveOverlay, drawWorld, shipOf, hudLayout, hudSide, mineFloorDecor, mineWallDecor, releaseSceneCache, statuePlateAt, type Box, type Phase, type WorldScene } from './scene.ts'
 import type { BarParams } from './minigame.ts'
 import { TILE, castTarget, defineMap, pierEnd, tileAt, type Facing, type Opened, type Vec } from './map.ts'
 import { DEFAULT_AREAS, type AreaId } from './data.ts'
@@ -37,6 +37,7 @@ class RecordingCtx {
   images: unknown[][] = []
   sprites: SpriteCall[] = []
   texts: { text: string; x: number; y: number }[] = []
+  clearRect() {}
   fillText(text: string, x: number, y: number) {
     this.texts.push({ text, x: x + this.tx, y: y + this.ty })
   }
@@ -1200,6 +1201,22 @@ describe('움직이는 맵 장면', () => {
       const v = new RecordingCtx()
       drawWorld(asCtx(v), scene('idle', player(SPAWN.pos), { w: W, h: H }), { w: W, h: H })
       expect(fogRects(v)).toHaveLength(0)
+    })
+    test('입체 날씨를 그렸으면 비·눈과 안개를 덧칠하지 않고 밤과 전환 효과는 유지한다', () => {
+      const size = { w: W, h: H }
+      const view = { first: true, at: () => PIER_SPOT, foot: PIER_SPOT, tip: null, fishing3D: true }
+      for (const season of ['winter', 'summer'] as const) {
+        const s = at(SWAMP, 15, 15, { externalHud: true, cond: { ...NOON_SUN, season, weather: 'rain' } })
+        const fallback = new RecordingCtx()
+        drawLiveOverlay(asCtx(fallback), s, size, view)
+        expect(fallback.rects.length).toBeGreaterThan(10)
+        const live = new RecordingCtx()
+        drawLiveOverlay(asCtx(live), s, size, { ...view, weather3D: true })
+        expect(live.rects).toHaveLength(0)
+        expect(live.images).toHaveLength(0)
+        drawLiveOverlay(asCtx(live), { ...s, fade: 0.5, cond: { ...s.cond, gameMinute: 0 } }, size, { ...view, weather3D: true })
+        expect(live.rects.filter(r => r.w === W && r.h === H)).toHaveLength(2)
+      }
     })
     test('늘 눈 맵: 여름 비도 눈(입자·HUD 아이콘)', () => {
       const c = new RecordingCtx()

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>친구와 바닷가 · 펨타듀 밸리</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{background:#f7f6ee;color:#203c34;margin:0;font:15px/1.5 system-ui,sans-serif;word-break:keep-all}
+main{max-width:1240px;margin:0 auto;padding:24px clamp(12px,3vw,38px)}
+header,nav,footer,.bar,.tabs,.options,.tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+header,nav,.bar,footer{justify-content:space-between}
+small{font-weight:700;color:#925d28;font-size:13px}
+h1{margin:0;font-size:29px;letter-spacing:-.055em}
+a{font-weight:650;color:#235848;text-underline-offset:4px}
+button,select{font:inherit;font-weight:620;color:inherit;background:#fffef8;min-height:41px;padding:7px 14px;border:1px solid #dad9cd;border-radius:10px;cursor:pointer}
+button:hover,select:hover{border-color:#245b45}
+button:focus-visible,select:focus-visible{outline:3px solid #e5ac55;outline-offset:2px}
+button[aria-pressed=true]{background:#235844;border-color:#235844;color:#fff}
+nav{margin:16px 0 13px}
+figure{position:relative;margin:0;overflow:hidden;border-radius:18px;background:#84b6a3;height:clamp(360px,53vh,660px)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.tools{position:absolute;right:12px;bottom:12px;gap:5px}
+.tools button{color:#fff;background:#132c23d9;border-color:#ffffff45;min-width:41px;font-size:14px}
+.tools button:hover{background:#142d23}
+.bar{margin-top:12px;min-height:60px;padding:10px 14px;border-radius:14px;border:1px solid #dddbcc;background:#fffef9}
+.bar button,.bar select{font-size:14px;min-height:38px}
+p{margin:0;flex:1;min-width:206px;font-weight:550}
+footer{font-size:13px;color:#5a7066;padding-top:13px}
+@media(max-width:760px){
+ main{padding:14px 10px}h1{font-size:24px}nav{margin:10px 0}.tabs{flex-wrap:nowrap;width:100%;gap:4px}
+ button,select{font-size:14px;min-height:40px;padding:7px 10px}.tabs button{flex:1;padding:7px 3px}
+ figure{height:clamp(300px,46vh,510px)}.tools{bottom:8px;right:8px}
+ .bar{padding:12px}.options{width:100%}.options button,.options select{flex:auto}
+}
+/* tags */
+</style></head><body>
+<main>
+<header><div><small>펨타듀 밸리　/　3D 미리보기</small><h1>친구와 바닷가</h1></div><a href="live.html">전체 지역 보기 ↗</a></header>
+<nav><div class="tabs" aria-label="장면">
+<button data-view="friends">모임</button><button data-view="walk">산책</button><button data-view="pier">낚시</button><button data-view="sand">발자국</button><button data-view="lighthouse">등대</button><button data-view="spring">온천</button>
+</div><div class="options">
+<button id="names">이름표</button><button id="night" hidden>밤</button><button id="pause">일시정지</button>
+</div></nav>
+<figure>
+<canvas id="view" aria-label="드래그로 시점을 돌려 보세요"></canvas>
+<div class="fish-peer-tags" id="namesLayer"></div>
+<div class="tools"><button id="out" aria-label="축소">−</button><button id="in" aria-label="확대">＋</button><button id="reset">원위치</button></div>
+</figure>
+<div class="bar">
+<p id="hint"></p>
+<div class="options">
+<button id="change">민들레 옷 갈아입기</button>
+<button id="brag">참돔 자랑</button>
+<button id="alone">혼자 보기</button>
+<select id="cast" aria-label="낚시 동작"><option value="auto">낚시 동작 반복</option><option value="charging">준비</option><option value="waiting">투척과 대기</option><option value="bite">입질</option><option value="fighting">힘겨루기</option></select>
+<button id="again">다시 보기</button>
+</div></div>
+<footer><span>예시 캐릭터로 재생해요. 실제 접속이나 채팅 전송은 없어요.</span><a href="isle.html">내 섬 가꾸기 ↗</a></footer>
+</main>
+<script>/* bundle */</script>
+</body></html>

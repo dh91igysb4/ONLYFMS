@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>펨타듀 밸리 · 원작과 3D 비교</title>
+<style>
+:root{--ink:#1d3836;--dim:#526860;--sea:#1b5c55;--line:#dcded2;--warm:#faf7ef;--paper:#fffefa;--ochre:#a26525;--sun:#f6c65c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--warm);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;word-break:keep-all}
+main{max-width:1230px;margin:auto;padding:0 clamp(15px,4vw,46px) 52px}
+header,nav,.row,.filters,.seg,.legend,footer,.captures,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.bar,footer{justify-content:space-between}
+header{padding:25px 0 19px;gap:14px}
+.brand{display:flex;align-items:center;gap:13px}
+h1,h2,h3,p{margin:0}
+h1{font-size:23px;line-height:1.18;letter-spacing:-.9px}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.28;letter-spacing:-1.4px;margin-bottom:6px}
+h3{font-size:18px;letter-spacing:-.45px}
+p,small,footer{color:var(--dim)}
+small,footer{font-size:13px}
+a,button,input,select{color:var(--sea);font:inherit}
+a,button,select,input[type=range]{cursor:pointer}
+button,a{text-decoration:none;font-weight:650}
+a:hover{text-decoration:underline}
+button,select,input:not([type=range]),.download{min-height:41px;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:8px 14px;color:var(--ink);line-height:1.4}
+select{padding-right:26px}
+button:disabled,select:disabled{opacity:.52;cursor:default}
+button:hover:enabled,.download:hover{background:#eff2e6;border-color:#99b2a7}
+:focus-visible{outline:3px solid #d57f30;outline-offset:2px}
+nav{border-bottom:1px solid #d1d9cd;gap:27px;flex-wrap:nowrap}
+nav button{background:none;border:none;border-radius:0;font-size:16px;letter-spacing:-.2px;border-bottom:3px solid transparent;padding:11px 2px;color:var(--dim)}
+nav button[aria-pressed=true]{border-color:var(--sea);color:var(--sea)}
+section{margin-top:23px}
+.intro{margin:0 0 19px;align-items:end}
+.pill{font-size:12px;font-weight:700;padding:5px 11px;border-radius:30px;display:inline-block;background:#e0eee1;color:#255f4e}
+.code,code{font:12px/1.5 ui-monospace,SFMono-Regular,monospace;letter-spacing:-.1px;overflow-wrap:anywhere;color:var(--dim)}
+.deck,.geography{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 319px}
+.card{background:var(--paper);border-radius:18px;border:1px solid var(--line);overflow:hidden}
+.studio{display:grid;grid-template-columns:40% 60%;isolation:isolate}
+.frame{position:relative;min-height:352px;background:#e8e1d6;overflow:hidden}
+.frame:first-child{border-right:3px solid white;background:#efe9dc}
+canvas{display:block;max-width:100%}
+.frame canvas{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
+#old{image-rendering:pixelated}
+#new{touch-action:pan-y;cursor:grab}
+#new:active{cursor:grabbing}
+.tag{position:absolute;top:15px;left:15px;background:#173f39e8;color:white;border-radius:8px;padding:5px 11px;font-size:13px;font-weight:650;pointer-events:none}
+.frame:last-of-type .tag{background:#ffedb2;color:#473512}
+.stagebar{padding:12px 18px;display:flex;align-items:center;gap:11px;grid-column:1/-1;border-top:1px solid var(--line);font-size:14px}
+.stagebar input{flex:1;min-width:34px;accent-color:var(--sea)}
+.stagebar output{font-variant-numeric:tabular-nums;width:36px;text-align:right}
+.stagebar button{padding:5px 10px;min-height:35px}
+aside{padding:20px}
+aside label,.group-title{display:block;font-size:14px;font-weight:650;margin:12px 0 5px}
+aside select{width:100%;font-weight:500;background:#f9f8f1}
+aside .seg{gap:4px;flex-wrap:nowrap}
+aside .seg button{flex:1;padding:8px 1px;font-size:14px}
+.seg button[aria-pressed=true],.seg button[aria-pressed=true]:hover,.active,.active:hover:enabled{color:white;background:var(--sea);border-color:var(--sea)}
+aside .bar{margin-bottom:5px}
+aside code{display:block;margin-top:12px}
+.footnote{margin-top:13px;font-size:14px}
+details{border-top:1px solid var(--line);margin-top:18px;padding-top:15px}
+summary{font-size:16px;font-weight:700;cursor:pointer}
+.captures{margin-top:10px;gap:7px}
+.captures a{background:#e8edde;color:#245146;padding:7px 12px;font-size:14px;border-radius:9px}
+.gallery{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px}
+.gallery a{display:block;overflow:hidden;font-size:14px}
+.gallery img{width:100%;aspect-ratio:1.62;object-fit:cover;object-position:center 27%;display:block}
+.gallery span{display:block;padding:8px 11px}
+footer{margin-top:30px;border-top:1px solid var(--line);padding:14px 0}
+#grid{cursor:crosshair;max-height:60vh;max-width:100%;width:auto;height:auto;margin:auto;border-radius:6px;touch-action:pan-y}
+.mapwrap{display:flex;align-items:center;justify-content:center;padding:17px;background:#193e3d}
+.legend{font-size:13px;gap:8px 14px;margin:12px 0}
+.legend b{display:inline-block;width:12px;height:12px;background:var(--color);border-radius:3px;margin-right:6px;vertical-align:-1px}
+#point{min-height:49px;padding:11px;background:#f4f2e9;border-radius:10px;color:#425951;font-size:14px}
+#tiles{font-weight:650;line-height:1.85;margin:12px 0}
+#tileInfo{font-size:14px}
+#tileInfo p+ p{margin-top:7px}
+.filters{gap:9px;margin:12px 0}
+.filters input{flex:1;min-width:160px}
+.filters select{max-width:100%}
+.filters button{font-size:14px}
+#states{gap:6px}
+#states button{font-size:14px;padding:7px 11px}
+#states button span{margin-left:6px;font-variant-numeric:tabular-nums}
+#listing{margin-top:13px}
+.entry{display:grid;grid-template-columns:1.1fr .58fr 1.45fr 1.5fr;gap:15px;align-items:center;padding:14px 18px;font-size:14px}
+.entry+.entry{border-top:1px solid #e8e8df}
+.entry strong,.entry code{display:block}
+.entry>div{min-width:0;overflow-wrap:anywhere}
+.entry.head{background:#e5ecdf;color:#36584b;font-size:13px;font-weight:700;padding:11px 18px}
+.entry span.pill{white-space:nowrap}
+.entry canvas{float:left;width:43px;height:43px;image-rendering:pixelated;margin-right:10px}
+.missing{color:#9a4533;background:#fae3d8}.partial{color:#855e17;background:#fcf0c9}.ui{color:#4c6274;background:#e4edf1}
+.entry small{display:block;overflow-wrap:anywhere}
+.entry button{padding:0;min-height:20px;background:none;color:var(--sea);text-decoration:underline;border:none}
+#pager{margin-top:12px;justify-content:center}
+#problem{padding:20px;background:#fff1cd}
+[hidden]{display:none!important}
+@media(max-width:940px){.deck,.geography{grid-template-columns:1fr}.frame{min-height:clamp(288px,50vw,438px)}aside.controls{display:grid;grid-template-columns:1fr 1fr;gap:6px 15px}.controls .bar,aside code{grid-column:1/-1}.entry{grid-template-columns:1fr .65fr 1.1fr 1.35fr;gap:10px}.gallery{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:660px){header{padding:17px 0 10px}h1{font-size:20px}nav{gap:18px}nav button{font-size:15px}.intro{margin-bottom:12px}section{margin-top:18px}p{font-size:14px}header .download,.desktop{display:none}.frame{min-height:clamp(224px,61vw,330px)}.stagebar{gap:7px;padding:8px 10px}.stagebar button{font-size:13px}.tag{top:8px;left:8px;font-size:12px;padding:3px 7px}.studio{grid-template-columns:37% 63%}aside{padding:15px}aside.controls{grid-template-columns:1fr 1fr;gap:0 12px}.wide{grid-column:1/-1}.controls label{margin-top:9px}.controls select{padding:7px 5px}.gallery{grid-template-columns:1fr 1fr}.entry{grid-template-columns:1fr auto;gap:7px;padding:14px}.entry.head{display:none}.entry>div:nth-child(n+3){grid-column:1/-1}.entry>div:nth-child(3){border-left:2px solid var(--line);padding-left:10px}.filters input{flex:1 0 100%}#states button{padding:4px 8px;font-size:13px;min-height:36px}.filters select{flex:1;width:120px}.mapwrap{padding:8px}.mapwrap canvas{width:100%}#point{font-size:13px}}
+#quick{margin:20px 0}#quick button{font-size:14px}#tiles .pill{margin-right:8px}#activity{max-width:100%;text-overflow:ellipsis}
+#point{min-height:45px}#tiles{line-height:1.5;margin:15px 0 10px}
+#maps .geography{align-items:start}
+@media(max-width:940px){#maps aside{grid-row:1;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}#maps aside>*{min-width:0}#maps aside h3,#tiles,#tileInfo,#maps aside #detail{grid-column:1/-1}#maps aside h3,#maps aside #detail{display:none}#maps aside>label[for=place]{grid-column:1;grid-row:1}#maps aside #place{grid-column:1;grid-row:2}#useControls{grid-column:2;grid-row:1/3}#maps aside label{margin:0 0 4px}#maps aside #filter{grid-column:2;grid-row:3}#maps aside label[for=filter]{align-self:center}#maps aside select{padding:6px;font-size:14px}#tiles{margin:0}#maps aside{padding:12px}}
+</style>
+<main>
+<header><div class="brand">
+<svg width="52" height="52" viewBox="0 0 56 56" aria-hidden="true"><rect x="1" y="1" width="54" height="54" rx="17" fill="#174f47"/><path d="M18 27Q31 13 46 27Q32 40 18 29L10 35V21Z" fill="#ffdf91"/><circle cx="38" cy="26" r="2" fill="#174f47"/><path d="M13 41q5-4 10 0t10 0t10 0" stroke="#e7f0db" fill="none" stroke-width="2.5" stroke-linecap="round"/><path d="M21 16Q28 4 35 16" fill="#f49858"/></svg>
+<div><h1>펨타듀 밸리</h1><small>원작과 3D 비교 · 그래픽 작업실</small></div></div>
+<a class="download" href="inventory.csv" download>전체 목록 CSV ↓</a></header>
+<nav aria-label="비교 항목"><button data-view="gear">장비 비교</button><button data-view="maps">기능 지도</button><button data-view="list">원작 대조표</button></nav>
+<section id="gear">
+<div class="intro bar"><div><h2>같은 장비, 두 가지 모습</h2><p>원작의 한 장면을 두 화면에 적용했어. 3D 모델을 좌우로 돌려 볼 수 있어.</p></div><span class="pill desktop">본편 저장과 분리된 시안</span></div>
+<div class="deck">
+<div class="card studio">
+<div class="frame"><canvas id="old" aria-label="원작 마을 캐릭터"></canvas><span class="tag">원작</span></div>
+<div class="frame"><canvas id="new" aria-label="3D 캐릭터 착용 모습"></canvas><span class="tag">3D 시안</span></div>
+<div class="stagebar"><label for="angle">회전</label><input type="range" min="-180" max="180" value="17" id="angle"><output id="degrees"></output><button id="straight">정면</button><button id="reverse">뒷면</button><button id="clay" aria-pressed="false">단색</button></div>
+</div>
+<aside class="card controls"><div class="bar"><h3>착용 상태</h3><span class="code">WorldScene</span></div>
+<div class="wide"><span class="group-title">손에 든 도구</span><div class="seg" id="tool"></div></div>
+<div><label for="hat">모자</label><select id="hat"></select></div>
+<div><label for="rodSkin">낚싯대 외형</label><select id="rodSkin"></select></div>
+<div class="wide"><label for="gesture">동작</label><select id="gesture"></select></div>
+<code id="outfit"></code></aside>
+</div>
+<p id="problem" hidden></p>
+<p class="footnote">여기서는 기본 복장에 모자와 낚싯대만 바꿔 봐. <a href="wardrobe.html">3D 옷장</a>에서는 얼굴과 옷장 74개 항목을 조합해서 산책할 수 있어. <a href="fishing.html">낚시 재생과 175종 도감</a>, <a href="season.html">신규 어종 6종</a>, <a href="year.html">계절 도감</a>, <a href="gallery.html">마을회관 전시관</a>도 확인해 봐.</p>
+<div id="gallery" class="gallery"></div>
+<details><summary>첫 렌더와 수정 결과</summary>
+<p class="footnote">비니의 폭과 기울기를 조정하고, 도구를 들 때 어깨와 팔꿈치를 함께 움직이게 했어. 곡괭이 양끝이 잘리지 않게 소품 촬영 거리도 조정했어.</p>
+<div id="versions" class="captures"></div></details>
+</section>
+<section id="maps" hidden>
+<div class="intro bar"><div><h2>원작 기능을 쓸 수 있는 자리</h2><p id="stats"></p></div><a href="access.csv" download class="download">기능별 경로 CSV ↓</a></div>
+<div class="geography">
+<div><div class="card mapwrap"><canvas id="grid" aria-label="3D 지형의 기능별 접근 지도"></canvas></div>
+<div id="pathLegend" class="legend"><span><b style="--color:#fffdf5;border:2px solid #154743;border-radius:50%"></b>출발</span><span><b style="--color:#ffcf56"></b>예시 경로</span><span><b style="--color:#e86243;border-radius:50%"></b>도착</span><span><b style="--color:#0e786b;border-radius:50%"></b>후보 자리</span><span>△ 바라볼 방향</span></div>
+<div id="legacyLegend" class="legend" hidden><span><b style="--color:#c8e3c7"></b>양쪽 통행</span><span><b style="--color:#466662"></b>양쪽 차단</span><span><b style="--color:#ef7956"></b>3D에서 막힘</span><span><b style="--color:#60caf0"></b>3D에서 열림</span><span><b style="--color:#ffc44c"></b>경계 차이</span><span>○ 낚시　◇ 얼음 뚫기</span></div>
+<div id="point" role="status"></div></div>
+<aside class="card"><h3>접근 경로 확인</h3>
+<label for="place">지역과 배치</label><select id="place"></select>
+<div id="useControls"><label for="activity">원작 기능</label><select id="activity"></select>
+<label id="tideBox" hidden><input id="highTide" type="checkbox"> 밀물 가정</label></div>
+<label for="filter">지도 표시</label><select id="filter"><option value="access">기능별 접근 경로</option><option value="both">참고용 · 좌표 겹쳐 보기</option><option value="original">원작만</option><option value="tour">산책 모드만</option></select>
+<label id="castBox" hidden><input type="checkbox" id="casts" checked> 낚시와 얼음 뚫기 위치</label>
+<div id="tiles"></div><div id="tileInfo"></div>
+<button id="detail" style="margin-top:16px">이 배치의 대조표</button></aside>
+</div>
+<div class="captures" id="quick"><b>바로 보기</b></div>
+<details><summary>검사 기준과 좌표 자료</summary><p class="footnote">현재 3D 지형의 시작점에서 도구를 쓸 수 있는 방향, 물가, 시설 앞 또는 출구까지 걸을 경로가 있는지 검사했어. 후보가 여러 곳이면 가까운 한 곳을 보여 줘. 실제 낚시, 구매, 해금 같은 행동은 원작의 조건과 판정에 연결해야 해.</p>
+<p class="footnote">기본은 전 지역 개방, 썰물, 얼음 구멍이 없는 예시야. 섬과 집은 예시 배치이고 폐광은 고정 난수로 만든 층이야. 선행 채굴 경로는 길을 막는 다른 광물을 치울 수 있다고 가정했어. 좌표는 왼쪽 위 (0, 0)에서 시작해.</p>
+<p id="fishStats" class="footnote"></p><a href="locations.csv" download>좌표 비교 자료 CSV ↓</a></details>
+</section>
+<section id="list" hidden>
+<div class="intro bar"><div><h2>원작 대조표</h2><p id="total"></p></div><a class="download" href="inventory.csv" download>CSV ↓</a></div>
+<div id="states" class="seg"></div>
+<div class="filters"><input id="query" type="search" aria-label="목록 검색" placeholder="이름, ID, 파일명 검색"><select id="group" aria-label="분류"></select><button id="reset">초기화</button></div>
+<div id="explain"><small>대응 확인은 개별 모델 생성이나 기능별 동선 검사에 한정해. 일부 대응은 임시 모형이나 미완성 연결, 미연결은 원작에 대응하는 표시가 필요한 항목이야.</small></div>
+<div id="summary" role="status" style="margin-top:14px"></div>
+<div id="listing" class="card"></div><div id="pager" class="row"></div>
+</section>
+<footer><span id="version"></span><div class="row"><a href="inventory.json" download>전체 JSON</a> · <a href="access.csv" download>기능별 경로 CSV</a> · <a href="inventory.csv" download>전체 CSV</a></div></footer>
+</main>
+<script>const REPORT=/* report */</script>
+<script>/* script */</script>
+</html>

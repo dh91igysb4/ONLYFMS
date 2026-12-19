@@ -109,8 +109,92 @@ function render(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => v
 const miniCache = new Map<string, string | null>()
 const highlightCache = new Map<string, string | null>()
 
+/** Same cell centres as the pixel map. The larger chart draws one continuous
+ * roof per row, inset shadows, shallows, and distinct tree canopies. */
+export function drawChart(ctx: CanvasRenderingContext2D, map: MapDef, p: number): void {
+  const color: Partial<Record<TileKind, string>> = {
+    grass:'#8fc576', flower:'#90c576', sand:'#f6daa0', water:'#4b9ec4', river:'#5bb5cd',
+    path:'#edc88d', tree:'#8fc576', snowpine:'#d9eff4', palm:'#f6daa0',
+    building:'#c76544', door:'#ffda83', cliff:'#9b937c', pier:'#be8650', bridge:'#be8650',
+  }
+  const fill = (x:number, y:number, w:number, h:number, c:string) => {
+    ctx.fillStyle = c
+    ctx.fillRect(x*p, y*p, w*p, h*p)
+  }
+  const dot = (x:number, y:number, radius:number, c:string) => {
+    ctx.fillStyle = c
+    ctx.beginPath()
+    ctx.arc(x*p, y*p, radius*p, 0, Math.PI*2)
+    ctx.fill()
+  }
+  const at = (x:number, y:number) => tileAt(map,x,y)
+  for (let y=0; y<map.h; y++) for (let x=0; x<map.w; x++) {
+    const k = at(x,y)
+    if (!k) continue
+    const ground = k === 'rock' ? [at(x-1,y),at(x+1,y),at(x,y-1),at(x,y+1)]
+      .find(t => t==='sand' || t==='grass' || t==='snow' || t==='cave-floor') : null
+    const base = ground ?? k
+    fill(x,y,1,1,color[base] ?? MINIMAP_LOOK[base].base)
+  }
+  for (let y=0; y<map.h; y++) for (let x=0; x<map.w; x++) {
+    const kind = at(x,y)
+    if (!kind) continue
+    const n = ((x*47+y*17+x*y*13)%37)/37
+    if (kind === 'water' || kind === 'river' || kind === 'lagoon' || kind === 'lake') {
+      const coast = [at(x,y-1), at(x+1,y), at(x,y+1), at(x-1,y)]
+      coast.forEach((k,i) => {
+        if (k !== 'sand' && k !== 'grass' && k !== 'cliff') return
+        fill(x,y,1,1,'#83e7d88a')
+        fill(x+(i === 1 ? .9 : 0), y+(i === 2 ? .9 : 0), i % 2 ? .1 : 1, i%2?1:.1, '#fffcdf')
+      })
+      if (n<.11) fill(x+.15,y+.32+n*4,.35+n*3,.07,'#dcfff794')
+    } else if (kind === 'tree' || kind === 'palm' || kind === 'snowpine' || kind === 'deadtree') {
+      const cx = x+.41+n*.18, cy = y+.47
+      fill(cx-.08,y+.63,.16,.36,'#755034')
+      if (kind !== 'deadtree') {
+        dot(cx,cy+.1,.43,'#255b4c')
+        dot(cx,cy,.41,n>.4?'#368764':'#408e58')
+        dot(cx-.09,cy-.1,.27,kind==='snowpine'?'#f8f8e9':n>.4?'#73b866':'#95bd61')
+      }
+    } else if (kind === 'rock' || kind === 'cliff') {
+      dot(x+.5,y+.53,.47,'#70797e')
+      dot(x+.45,y+.42,.38,'#b6b3a5')
+    } else if (kind === 'building') {
+      fill(x,y+.81,1,.19,'#ad5138')
+      if (at(x,y-1)!==kind) fill(x,y,1,.2,'#ffbd79')
+      if (at(x+1,y)!==kind) fill(x+.86,y,.14,1,'#8d4a38')
+      if (at(x,y+1)!==kind) {
+        fill(x,y+.3,1,.7,'#ffdda3')
+        if (x%2===0) fill(x+.23,y+.45,.54,.42,'#425d69')
+      }
+    } else if (kind === 'door') {
+      fill(x+.14,y+.13,.72,.87,'#704634')
+      dot(x+.63,y+.61,.09,'#ffd27c')
+    } else if (kind === 'pier' || kind === 'bridge' || kind === 'dock' || kind === 'boardwalk') {
+      fill(x,y,1,.1,'#80552f')
+      fill(x,y+.14,1,.1,'#f2c789')
+    } else if (kind === 'flower') {
+      dot(x+.5,y+.5,.24,'#ffebbb')
+      dot(x+.5,y+.5,.12,'#f08762')
+    } else if (kind === 'sand' || kind === 'grass' || kind === 'path') {
+      if (n < .18) dot(x+.34+n,y+.31+n*2,.09,'#fff8c983')
+    } else if (MINIMAP_LOOK[kind].mark !== MINIMAP_LOOK[kind].base) {
+      dot(x+.5,y+.5,.26,MINIMAP_LOOK[kind].mark)
+    }
+  }
+}
+
 /** 맵 id별 PNG 주소. 처음 한 번만 그린다. 그리지 못하면 null(그 null도 해제 전까지 캐시) */
-export function minimapUrl(map: MapDef): string | null {
+export function minimapUrl(map: MapDef, illustrated = false): string | null {
+  if (illustrated) {
+    const key = `chart:${map.id}`
+    if (!miniCache.has(key)) {
+      const p = Math.min(14, Math.max(1, Math.floor(1024 / Math.max(map.w, map.h))))
+      miniCache.set(key, render(map.w * p, map.h * p, ctx => drawChart(ctx, map, p)))
+    }
+    const chart = miniCache.get(key)
+    if (chart) return chart
+  }
   if (miniCache.has(map.id)) return miniCache.get(map.id)!
   const url = render(map.w * MINIMAP_PX, map.h * MINIMAP_PX, (ctx) => drawMinimap(ctx, map))
   miniCache.set(map.id, url)

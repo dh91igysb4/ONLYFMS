@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>펨타듀 밸리 · 마을회관 D안</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,2vw,32px);min-height:100vh;color:#25483b;background:#f3f3e9;font:15px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}
+header,nav,footer,.group,header>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,nav,footer{justify-content:space-between}
+h1{font-size:23px;letter-spacing:-.8px;margin:0}
+small{font-weight:650;color:#597663;font-size:13px}
+header span{color:#996133;background:#eee2c5;padding:5px 9px;border-radius:6px;font-weight:800}
+nav{margin:16px 0 14px}
+.group{background:#e2e8db;padding:4px;border-radius:11px;gap:2px}
+a,button{color:inherit;font:inherit;font-weight:660;text-decoration:none;cursor:pointer;border:0;background:none;border-radius:8px;padding:8px 17px}
+a{border:1px solid #b8c7b9;font-size:14px}
+button:hover,a:hover{background:#fff8e8}
+button[aria-pressed=true]{background:#21594b;color:white}
+main{display:grid;grid-template-columns:2.4fr 1fr;gap:14px}
+article{background:white;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;border:1px solid #dce2d7}
+h2{margin:0;font-size:16px;line-height:1.5;display:flex;align-items:center;justify-content:space-between;padding:12px 20px 0}
+h2 span{font:600 11px ui-monospace,monospace;letter-spacing:1px;color:#76917d}
+.pane{min-height:0;position:relative;flex:1;min-width:0}
+.pane>*{position:absolute;inset:0;height:100%;width:100%;object-fit:contain}
+canvas{cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+.views{height:clamp(260px,calc(50dvh - 169px),41vw);display:flex;flex-direction:row;margin:3px 16px 13px}
+main.single{display:block}
+.single .views{height:max(360px,calc(100dvh - 257px))}
+.compare .views{flex-direction:column}
+.compare .short .views{flex-direction:row}
+.compare .pane:first-child{border-bottom:1px solid #e5e8dd}
+.compare .short .pane:first-child{border-bottom:0;border-right:1px solid #e5e8dd}
+footer{margin-top:14px;color:#607967;font-size:13px;font-weight:600}
+footer button{background:white}
+@media(max-width:800px){main{display:block}article{margin-bottom:12px}button,a{font-size:13px;padding:8px 11px}.views{height:40vw}.short .views{height:70vw}.compare .short .views{flex-direction:column}.compare .short .pane:first-child{border:0}.single .views{height:68vh}.views{margin:3px 7px 8px}h1{font-size:19px}}
+</style>
+<header><div><h1>펨타듀 밸리 · 마을회관</h1><span>D안</span><small>14 × 5칸</small></div><a href="village.html#village">마을에서 보기 ↗</a></header>
+<nav><div id="angles" class="group"></div><div id="media" class="group"></div></nav>
+<main></main>
+<footer><span id="help"></span><button id="reset">시점 초기화</button></footer>
+<script>/* bundle */</script></html>

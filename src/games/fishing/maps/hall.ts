@@ -5,6 +5,13 @@
 // x31~34 복도에서 유리문(x35, y14~16)으로 들어간다. 자판기 옆 벤치·칸막이 벽은 뺐다(x8~9 y1~6은 로비 바닥).
 import { defineMap, type Fixture, type FixtureAct, type Facing } from '../map.ts'
 
+export const FAME_ROW = 1
+export const FAME_SITE_TX = 21
+export const FAME_SITE_PLACES = [
+  ...Array.from({ length: 14 }, (_, i) => ({ tx: FAME_SITE_TX + i, ty: FAME_ROW })),
+  { tx: 15, ty: 0 },
+] as const
+
 const at = (tx: number, ty: number, facing: Facing, act: FixtureAct): Fixture => ({ front: { tx, ty, facing }, act })
 const many = (cells: readonly (readonly [number, number])[], facing: Facing, act: FixtureAct): Fixture[] => cells.map(([tx, ty]) => at(tx, ty, facing, act))
 
@@ -18,12 +25,12 @@ const FIXTURES: Fixture[] = [
   // 1번 방: 냉장고(오른쪽 벽, 개인 보관함) · 쓰레기통(왼쪽 벽, 버리기 부담금 5%)
   ...many([[13, 1], [13, 2], [13, 3]], 'right', { kind: 'fridge' }),
   ...many([[11, 1], [11, 2], [11, 3]], 'left', { kind: 'trash' }),
-  // 명예의 전당: 박제(최대어, 2칸) · 누적 수익 · 도감 · 도전과제, 게임 액자 13칸(x22~34, 게임마다 하나)
+  // 명예의 전당: 박제(최대어, 2칸) · 누적 수익 · 도감 · 도전과제 · 게임별 액자
   ...many([[16, 2], [17, 2]], 'up', { kind: 'fame', slot: { group: 'record', key: 'biggest' } }),
   at(18, 2, 'up', { kind: 'fame', slot: { group: 'record', key: 'total_earned' } }),
   at(19, 2, 'up', { kind: 'fame', slot: { group: 'record', key: 'dex' } }),
   at(20, 2, 'up', { kind: 'fame', slot: { group: 'record', key: 'challenges' } }),
-  ...Array.from({ length: 14 }, (_, i) => at(21 + i, 2, 'up', { kind: 'fame', slot: { group: 'site', index: i } })),
+  ...FAME_SITE_PLACES.map(({ tx, ty }, index) => at(tx, ty + 1, 'up', { kind: 'fame', slot: { group: 'site', index } })),
   // 7번 방 노트북 두 대 → 게임 목록
   at(16, 11, 'down', { kind: 'laptop' }),
   at(18, 14, 'down', { kind: 'laptop' }),

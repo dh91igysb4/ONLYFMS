@@ -28,6 +28,14 @@ describe('마을회관 2층(hall2)', () => {
     const top = Object.entries(HALL2_PEDESTALS).filter(([, p]) => p.ty === 3).map(([id]) => id)
     expect(top.sort()).toEqual(SPECIES.filter((s) => s.rarity === 'mythic').map((s) => s.id).sort())
   })
+  it('신화 전시물은 기증 순서와 무관하게 왼쪽 이무기, 중앙 용왕, 오른쪽 천지 백룡 순으로 놓인다', () => {
+    const state = galleryScene({ exhibits: ['white-dragon', 'imugi', 'dragon-king'], expansions: 0, theme: null, projects: [] })
+    expect([...state.exhibits].sort((a, b) => a.tx - b.tx)).toEqual([
+      { tx: 15, ty: 3, species: 'imugi' },
+      { tx: 17, ty: 3, species: 'dragon-king' },
+      { tx: 19, ty: 3, species: 'white-dragon' },
+    ])
+  })
   it('엘리베이터·계단 구역(x35~41)은 1층과 칸·벽이 같다', () => {
     for (let ty = 0; ty < HALL.h; ty++) expect(HALL2.rows[ty].slice(35), `row ${ty}`).toBe(HALL.rows[ty].slice(35))
     for (const k of HALL.walls) if (Number(k.slice(2).split(',')[0]) >= 35) expect(HALL2.walls.has(k), k).toBe(true)

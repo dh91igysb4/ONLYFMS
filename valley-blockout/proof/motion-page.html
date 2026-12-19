@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>펨타듀 밸리 · 낚시꾼 동작 연구</title>
+<style>
+*{box-sizing:border-box}body{font:15px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:#19453d;background:#f6f4eb;margin:0}
+main{max-width:1120px;margin:5vh auto;padding:3vw}h1{font-size:clamp(22px,4vw,36px);letter-spacing:-.05em}
+canvas{width:100%;aspect-ratio:3.38;display:block;background:linear-gradient(#f7eeda,#eedcbe);border-radius:20px}section{overflow-x:auto}
+article{min-width:650px}nav{display:flex;align-items:center;gap:16px}label{display:flex;justify-content:space-around;font-weight:700;margin:15px 0 28px}
+input{accent-color:#206655;flex:1}button{border:none;border-radius:14px;padding:13px 21px;background:#18483e;color:white;font:inherit;cursor:pointer}
+a{color:inherit}p{line-height:1.7}
+</style>
+<main>
+<a href="./index.html">← 그래픽 작업 기록</a>
+<h1>낚시꾼의 움직임</h1>
+<section><article><canvas id="motion" aria-label="네 가지 동작 비교"></canvas><label><span>걷기</span><span>달리기</span><span>낚싯대 던지기</span><span>손갈퀴 쓰기</span></label></article></section>
+<nav><button id="play">멈추기</button><input aria-label="동작 진행률" id="pose" type="range" min="0" max="1000"></nav>
+<p>재생을 멈추고 막대를 움직이면 발바닥과 무릎, 손목을 살펴볼 수 있어요. 산책에는 걷기를 적용했어요. 나머지 세 동작은 자세를 검토하는 시연용이에요.</p>
+</main><script>/* bundle */</script></html>

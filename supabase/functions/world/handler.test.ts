@@ -635,6 +635,55 @@ const realCall = async (uid: string, body: unknown): Promise<Res> => {
   return { status: res.status, body: await res.json() }
 }
 
+t('real fishing: v54 seasonal catches survive the 3D upgrade and a subsequent face edit', async () => {
+  const u = await user('approved', true)
+  const code = '1DDDDDDDD42312e443624555555555555'
+  const seasonDex = { week: 0, caught: ['anchovy'], clears: { winter: 1 } }
+  const dex = { coho: { count: 1, maxCm: 53 }, sailfish: { count: 1, maxCm: 155 } }
+  const saved = { ...fishingLogic.init(), seasonDex, dex }
+  await sql`insert into public.world_saves (user_id, game_id, state, logic_version)
+            values (${u}, 'fishing', ${sql.json(saved)}, 54)`
+  const load = { game: 'fishing', action: 'load' }
+  assert.equal((await realCall(u, load)).status, 200)
+  assert.equal((await realCall(u, { game: 'fishing', action: 'act', payload: { type: 'setFace', code } })).status, 200)
+  assert.equal((await realCall(u, load)).status, 200)
+  const [row] = await sql`select logic_version, state from public.world_saves where user_id = ${u} and game_id = 'fishing'`
+  assert.equal(row.logic_version, fishingLogic.version)
+  assert.deepEqual(row.state.seasonDex, seasonDex)
+  assert.deepEqual(row.state.dex, dex)
+  assert.equal(row.state.faceCode, code)
+})
+
+t('real fishing: v51 face reaches the public record on load and a face edit updates all three displays', async () => {
+  const u = await user('approved', true)
+  const handle = 'portrait' + seq
+  const previous = '1BBBBBBBB493029493326055555555555'
+  const code = '1DDDDDDDD42312e443624555555555555'
+  const state = { ...fishingLogic.init(), faceCode: previous, totalEarned: 998765432 }
+  await sql`update public.profiles set handle = ${handle} where id = ${u}`
+  await sql`insert into public.world_saves (user_id, game_id, state, logic_version)
+            values (${u}, 'fishing', ${sql.json(state)}, 51)`
+  await sql`insert into public.game_records (user_id, game_id, key, value, detail)
+            values (${u}, 'fishing', 'avatar', 0, ${JSON.stringify(state.outfit)})`
+  assert.equal((await realCall(u, { game: 'fishing', action: 'load' })).status, 200)
+  const [row] = await sql`select detail from public.game_records where user_id = ${u} and game_id = 'fishing' and key = 'avatar'`
+  assert.deepEqual(JSON.parse(row.detail), { ...state.outfit, faceCode: previous })
+
+  assert.equal((await realCall(u, { game: 'fishing', action: 'act', payload: { type: 'setFace', code } })).status, 200)
+  const expected = { ...state.outfit, faceCode: code }
+  await sql.begin(async tx => {
+    await tx`select set_config('request.jwt.claim.sub', ${u}, true)`
+    await tx`insert into public.vault_log (user_id, kind, amount, reason, ref) values (${u}, 'auto', 998765432, 'test', 'portrait')`
+    const [r] = await tx`select public.user_records(${handle}) as profile,
+      public.hall_of_fame('fishing')->'records' as fame, public.vault_view('fishing')->'top' as patron`
+    assert.deepEqual(JSON.parse(r.profile.find((p: { key: string }) => p.key === 'avatar').detail), expected)
+    assert.deepEqual(JSON.parse(r.fame.find((p: { handle: string }) => p.handle === handle).avatar), expected)
+    assert.equal(r.patron.handle, handle)
+    assert.deepEqual(JSON.parse(r.patron.avatar), expected)
+    await tx`delete from public.vault_log where user_id = ${u}`
+  })
+})
+
 t('real fishing: v13 save gold moves to the wallet once on first load (floor), save becomes v14 without gold', async () => {
   const u = await user('approved', true)
   await fishingV13(u, 12345.7)

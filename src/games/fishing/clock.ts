@@ -282,3 +282,8 @@ export function nextTideChange(gameMinute: number): number {
   const edges = LOW_TIDE_HOURS.flatMap(([from, to]) => [from * 60, to * 60]).sort((a, b) => a - b)
   return edges.find((e) => e > m) ?? edges[0]
 }
+
+/** 안개 짙기 0~0.75: 기본 0.35 + 밤 0.25 × nightLevel + 비 0.15 */
+export function fogDensity(cond: Conditions): number {
+  return Math.min(0.75, 0.35 + 0.25 * nightLevel(cond.gameMinute) + (isWet(cond.weather) ? 0.15 : cond.weather === 'fog' ? 0.1 : 0))
+}
