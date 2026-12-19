@@ -1609,24 +1609,10 @@ function drawPrecipitation(ctx: CanvasRenderingContext2D, cond: Conditions, tMs:
   }
 }
 
-/** 구름 그림자(흐림): 큰 그림자 셋이 천천히 비스듬히 지나간다 */
-const CLOUD_SHADOWS = 3
-const CLOUD_SPEED = 0.006 // px/ms
-function drawCloudShadows(ctx: CanvasRenderingContext2D, tMs: number, w: number, h: number): void {
+/** 흐림: 화면 전체를 살짝 어둡게. 화면에 붙은 타원 그림자는 캐릭터를 따라다니는 것처럼 보여 뺐다(2026-12-20) */
+function drawCloudShade(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.fillStyle = `rgba(${C.cloudShade}, 0.08)`
   ctx.fillRect(0, 0, w, h)
-  const span = w + h + 240
-  for (let i = 0; i < CLOUD_SHADOWS; i++) {
-    const rx = 70 + (hash(i, 11) % 50)
-    const ry = 34 + (hash(i, 12) % 20)
-    const p = (hash(i, 13) % span + tMs * CLOUD_SPEED * (0.8 + i * 0.2)) % span
-    const cx = p - 120
-    const cy = ((hash(i, 14) % (h + 80)) - 40 + p * 0.35) % (h + 80)
-    ctx.fillStyle = `rgba(${C.cloudShade}, 0.12)`
-    ctx.beginPath()
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2)
-    ctx.fill()
-  }
 }
 
 /** 안개·눈보라의 흰 막. 안개는 옆으로 흐르는 옅은 덩이(가장자리가 흐린 타원)를 함께 */
@@ -1698,7 +1684,7 @@ function drawRainbow(ctx: CanvasRenderingContext2D, w: number, h: number): void 
 /** 바깥 맵의 날씨 덧그림(밤 색조 전). 비·눈 위에 어둠·막을 겹친다. 번개는 밤에도 밝게 밤 색조 뒤에 따로(drawOverlay) */
 function drawWeather(ctx: CanvasRenderingContext2D, cond: Conditions, tMs: number, w: number, h: number, snowy: boolean, spatial = false): void {
   const shown = shownWeather(cond.weather, snowy)
-  if (shown === 'cloudy') drawCloudShadows(ctx, tMs, w, h)
+  if (shown === 'cloudy') drawCloudShade(ctx, w, h)
   if (shown === 'rainbow') drawRainbow(ctx, w, h)
   if (shown === 'downpour' || shown === 'thunder') drawStormDim(ctx, w, h)
   if (!spatial) drawPrecipitation(ctx, cond, tMs, w, h, snowy)
