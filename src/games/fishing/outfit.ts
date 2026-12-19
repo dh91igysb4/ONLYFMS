@@ -5,6 +5,7 @@
 // 도구를 들면 낚싯대 칸을 먼저 몸 그림으로 메운 뒤(rodless) 같은 순서로 입히고, 마지막에 toolArt.ts 덧그림을 칠한다.
 // 낚싯대도 서기·걷기 그림에서는 같은 길로 원래 대를 지우고 손에 쥔 덧그림(ROD_HOLD)을 칠한다. 던지기·감기는 원래 그림 그대로(줄 끝 ROD_TIP).
 import { SPRITES, type Sprite } from './sprites.ts'
+import { isFaceCode } from './portrait.ts'
 import { BOTTOM_ART, HAIR_ART, HAIR_COLORS, HAT_ART, ROD_ART, TOP_ART, type Dir, type DirLayers, type Layer, type Pattern } from './wearArt.ts'
 import { DEFAULT_OUTFIT, WEAR_SLOTS, wearItem, type Outfit } from './wardrobe.ts'
 import { ROD_HOLD, TOOL_ART, TOOL_COLORS, type ToolPose } from './toolArt.ts'
@@ -69,13 +70,22 @@ export function normalizeOutfit(raw: unknown): Outfit {
   return o
 }
 
-/** 프로필 캐릭터 문자열(logic.avatar의 JSON) → 옷차림. 깨진 값은 기본 옷차림 */
-export function decodeOutfit(data: string): Outfit {
+/** 프로필, 순위표와 동상 모두 같은 공개 기록을 읽는다. 옛 기록은 얼굴 코드가 없다. */
+export function decodeAvatar(data: string) {
+  let raw: Record<string, unknown> = {}
   try {
-    return normalizeOutfit(JSON.parse(data))
-  } catch {
-    return { ...DEFAULT_OUTFIT }
+    const value = JSON.parse(data)
+    if (value && typeof value === 'object' && !Array.isArray(value)) raw = value
+  } catch { /* 기본 외형 */ }
+  return {
+    outfit: normalizeOutfit(raw),
+    faceCode: isFaceCode(raw.faceCode) ? raw.faceCode : undefined,
+    title: typeof raw.title === 'string' && raw.title.length > 0 && raw.title.length <= 24 ? raw.title : null,
   }
+}
+
+export function decodeOutfit(data: string): Outfit {
+  return decodeAvatar(data).outfit
 }
 
 export const outfitKey = (o: Outfit): string => WEAR_SLOTS.map((s) => o[s]).join('|')

@@ -1,5 +1,6 @@
 // 낚시 경제 P1 화면(경제 설계 r4 §2.2): 어분·미끼 만들기, 연구 해금, 다음 투척에 쓸 미끼·대상 고르기.
 // 값과 규칙은 서버 view(econ)와 research.ts를 그대로 보여 주고, 행동은 콜백으로만 올린다. 기능 플래그가 꺼져 있으면 Game이 그리지 않는다.
+import { ItemIcon } from './ItemIcon.tsx'
 import { SPECIES } from './data.ts'
 import { useState } from 'react'
 import { AUTO_MEAL_MAX, BAIT_RECIPES, LICENSE_PRICE, maxBait, newEcon, type BaitKind, type Econ } from './research.ts'
@@ -56,7 +57,7 @@ export function EconSection({ view, busy, research, selected, onSelect, onMake, 
           전시관
         </button>
       )}
-      <p className="muted">{`어분 ${e.meal}개 · 일반 물고기를 "어분" 모드로 갈아 만듭니다`}</p>
+      <p className="muted"><ItemIcon id="meal" />{`어분 ${e.meal}개 · 일반 물고기를 "어분" 모드로 갈아 만듭니다`}</p>
       <AutoMeal current={e.autoMeal} busy={busy} onSave={onAutoMeal} />
       {research && !e.license && (
         <div className="fish-discard-confirm">
@@ -76,6 +77,7 @@ export function EconSection({ view, busy, research, selected, onSelect, onMake, 
           const ok = Number.isInteger(c) && c >= 1 && c <= n
           return (
             <li key={k} className="fish-rod">
+              <ItemIcon id={`bait-${k}`} />
               <div className="fish-rod-info">
                 <strong>{`${BAIT_NAMES[k]} ${e.baits[k]}개`}</strong>
                 <span className="muted">{`${BAIT_DESC[k]} · ${gold(r.gold)} + 어분 ${r.meal}`}</span>

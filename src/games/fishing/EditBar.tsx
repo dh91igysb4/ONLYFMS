@@ -1,7 +1,7 @@
 // 꾸미기 도면 편집 막대(2026-12-13): 만들기·편집·삭제 탭, 만들기 물건 줄, 편집 옮기기 단추. 조작 상태는 Game.tsx가 쥔다.
 import { HOUSE_MOVE_COST } from './isle.ts'
 import { brushName, brushRotates, brushSprite, targetName, targetRotates, type Brush, type EditTab, type Selection } from './placing.ts'
-import { spriteDataUrl } from './sprites.ts'
+import { ItemIcon } from './ItemIcon.tsx'
 
 export type EditUi = { tab: EditTab; brush: Brush | null; sel: Selection | null; swipe: boolean }
 
@@ -59,7 +59,7 @@ export function EditBar({ ui, list, home, busy, canConfirm, gold, onTab, onBrush
                 const sp = brushSprite(brush)
                 return (
                   <button key={brush.id} type="button" role="option" aria-selected={sameBrush(ui.brush, brush)} className={`fish-edit-item${sameBrush(ui.brush, brush) ? ' on' : ''}`} onClick={() => onBrush(brush)}>
-                    {sp && <img src={spriteDataUrl(sp, 1)} alt="" />}
+                    <ItemIcon id={`${brush.kind}-${brush.id}`} sprite={sp} scale={1} />
                     <span>{brushName(brush)}</span>
                     <span className="fish-edit-count">{count}</span>
                   </button>

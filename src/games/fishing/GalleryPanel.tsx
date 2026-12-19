@@ -1,6 +1,9 @@
 // 낚시 경제 P2~P4 화면(경제 설계 r4 §2.2·2.4·2.5): 영구 전시, 지역 재료, 포션, 전시관 확장, 완료 후 목표·테마.
 // 값과 규칙은 서버 view(gallery)와 gallery.ts를 그대로 보여 주고, 행동은 onAct로만 올린다. 기능 플래그가 꺼져 있으면 Game이 그리지 않는다.
+import { useContext } from 'react'
 import { SPECIES } from './data.ts'
+import { ItemArt, ItemIcon } from './ItemIcon.tsx'
+import { FishIcon } from './FishIcon.tsx'
 import {
   ADV_CALM_ALT, ADV_POTIONS, CALM_ALT, DONATE_NEED, EXPANSIONS, MAT_AREAS, POTION_IDS, POTIONS, PROJECTS, SPECIAL_IDS, THEMES,
   expansionMats, exhibitFee, hasMats, newGallery, stageB, stageC, type Gallery, type MatArea, type PotionId, type Recipe,
@@ -22,6 +25,7 @@ export const galleryOf = (view: Pick<View, 'gallery'>): Gallery => view.gallery 
 type Props = { view: View; busy: boolean; onAct(a: Action, done: string): void }
 
 export function GalleryPanel({ view, busy, onAct }: Props) {
+  const models = useContext(ItemArt)
   const g = galleryOf(view)
   const B = stageB(g)
   const C = stageC(g)
@@ -40,6 +44,7 @@ export function GalleryPanel({ view, busy, onAct }: Props) {
           const fee = exhibitFee(id)!
           return (
             <li key={id} className={`fish-rod${shown ? ' fish-rod-owned' : ''}`}>
+              {models && found && <FishIcon id={id} models />}
               <div className="fish-rod-info">
                 <strong>{found ? s.name : '???'}</strong>
                 <span className="muted">{shown ? '전시 중' : !found ? '아직 발견하지 않았습니다' : `기증 ${n}/${DONATE_NEED} · 전시료 ${gold(fee)}`}</span>
@@ -58,7 +63,11 @@ export function GalleryPanel({ view, busy, onAct }: Props) {
       {B && (
         <>
           <h3 className="fish-panel-sub">지역 재료</h3>
-          <p className="muted">{MAT_AREAS.map((a) => `${AREA_NAMES[a]} ${g.mats[a] ?? 0}`).join(' · ')}</p>
+          {models ? (
+            <ul className="fv-extracts" aria-label="지역 재료">
+              {MAT_AREAS.map(a => <li key={a}><ItemIcon id={`extract-${a}`} />{AREA_NAMES[a]} {g.mats[a] ?? 0}</li>)}
+            </ul>
+          ) : <p className="muted">{MAT_AREAS.map((a) => `${AREA_NAMES[a]} ${g.mats[a] ?? 0}`).join(' · ')}</p>}
           <p className="muted">가방 "추출" 모드에서 일반 물고기를 그 지역 재료로 바꿉니다(흔함 1·드묾 2·희귀 3)</p>
 
           <h3 className="fish-panel-sub">포션</h3>
@@ -73,6 +82,7 @@ export function GalleryPanel({ view, busy, onAct }: Props) {
               ]
               return (
                 <li key={id} className="fish-rod">
+                  <ItemIcon id={`potion-${id}`} />
                   <div className="fish-rod-info">
                     <strong>{`${POTION_NAMES[id]}${left > 0 ? ` · 남은 ${minutes(left)}` : ''}${(g.stock[id] ?? 0) > 0 ? ` · 보관 ${g.stock[id]}병` : ''}`}</strong>
                     <span className="muted">{`${POTION_DESC[id]} · ${recipes.map((x) => `${x.label} ${gold(x.r.gold)}(${matsLabel(x.r.mats)})`).join(' / ')}`}</span>

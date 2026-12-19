@@ -81,3 +81,18 @@ describe('말풍선', () => {
     expect([...s.children].map((x) => x.className)).toEqual(['fish-peer-say', 'fish-peer-emote', 'fish-peer-name'])
   })
 })
+
+test('3D에서는 겹치는 친구를 위로 비키고 화면 끝의 긴 이름을 안쪽에 붙인다', () => {
+  const c = document.createElement('div')
+  const group = [tag('a', '가', 28, 105), tag('b', '나', 55, 100)]
+  syncTags(c, group, 280)
+  for (const el of spans(c)) {
+    Object.defineProperty(el, 'offsetWidth', { value: 90 })
+    Object.defineProperty(el, 'offsetHeight', { value: 24 })
+  }
+  syncTags(c, group, 280)
+  expect(spans(c).map(s => s.style.transform)).toEqual(['translate(45px, 105px)', 'translate(55px, 78px)'])
+  syncTags(c, group)
+  expect(spans(c)[0].style.transform).toBe('translate(28px, 105px)')
+  expect(c.hasAttribute('data-world')).toBe(false)
+})

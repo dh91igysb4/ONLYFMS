@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 섬 · 펨타듀 밸리</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:#f8f6ed;color:#203b34;font:15px/1.5 system-ui,sans-serif;word-break:keep-all}
+main{max-width:1420px;margin:auto;padding:24px clamp(16px,4vw,66px)}
+header,nav,footer,.bar,.set,.tools,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,footer,nav,.line{justify-content:space-between}
+header{margin-bottom:18px}small,.amber{font-size:13px;color:#8b612d;font-weight:700}
+h1{font-size:30px;letter-spacing:-.06em;line-height:1.3;margin:0}h2{margin:0 0 13px;font-size:20px;letter-spacing:-.03em}
+a{color:#275c49;text-underline-offset:4px;font-size:14px;font-weight:650}
+button,select{font:inherit;color:inherit;background:#fffefa;border:1px solid #d7d6c5;min-height:42px;border-radius:11px;padding:8px 13px;cursor:pointer;font-weight:650}
+button:hover,select:hover{border-color:#8da182}button:disabled{opacity:.47;cursor:default}button:focus-visible,canvas:focus-visible{outline:3px solid #ecac46;outline-offset:2px}
+[aria-pressed=true],.main{color:white;background:#215740;border-color:#215740}
+section{display:grid;grid-template-columns:minmax(0,1fr) 282px;gap:17px;margin:15px 0}
+figure{position:relative;margin:0;border-radius:18px;overflow:hidden;background:#88b7a0;min-height:clamp(455px,42vw,686px)}
+canvas{display:block;touch-action:none;cursor:grab;position:absolute;inset:0;width:100%;height:100%}
+canvas:active{cursor:grabbing}canvas.edit{cursor:crosshair}
+#marks{pointer-events:none}
+.tools,output{position:absolute}output,.tools button{border-radius:10px;color:#fff;background:#10291fda;border:1px solid #ffffff3d;font-size:14px;font-weight:630;backdrop-filter:blur(8px)}
+output{left:14px;top:14px;padding:8px 12px;pointer-events:none}.tools{right:14px;bottom:14px;gap:5px}.tools button{min-width:40px}
+aside{background:#fffef9;border:1px solid #dfddcd;border-radius:18px;padding:18px}
+p{font-size:14px;color:#506457;margin:12px 0}
+aside input[type=range]{width:100%;margin:11px 0}input{accent-color:#245740}
+aside .bar>*{flex:1}aside button{font-size:14px;padding:8px 10px}aside select{width:100%;margin-bottom:10px}
+hr{border:0;border-top:1px solid #e4dfd1;margin:16px 0}
+label{display:block;margin-bottom:7px;font-weight:650;font-size:14px}
+footer{font-size:13px;color:#617060;border-top:1px solid #dfddcd;padding-top:12px}
+#info{min-height:44px;margin-bottom:0}#cost{line-height:1.8;white-space:pre-line}#links{display:grid;gap:8px}
+@media(max-width:850px){main{padding:13px 11px}h1{font-size:24px}header{margin-bottom:13px}
+section{grid-template-columns:1fr;gap:10px;margin:10px 0}figure{min-height:clamp(314px,48vh,520px)}
+button,select{font-size:14px;padding:7px 10px}nav .bar{order:2;width:100%}nav .bar button{flex:1}
+nav .set{margin-left:auto}.tools{right:8px;bottom:8px}output{top:8px;left:8px}output,.tools button{font-size:13px}
+aside{padding:13px}h2{font-size:17px;margin-bottom:8px}hr{margin:10px 0}aside p{margin:7px 0}
+#links{grid-template-columns:repeat(3,1fr)}#info{min-height:20px}}
+</style></head><body><main>
+<header><div><small>펨타듀 밸리　/　3D 미리보기</small><h1>내 섬 가꾸기</h1></div><a href="live.html">전체 지역 보기 ↗</a></header>
+<nav aria-label="섬 둘러보기">
+<select id="layout" aria-label="섬 모양"></select>
+<div class="bar"><button data-mode="garden">정원</button><button data-mode="clear">개간</button><button data-mode="edit">꾸미기</button><button data-mode="coast">해상 시설</button></div>
+<div class="set"><button id="night">밤</button><button id="guest">방문자</button></div>
+</nav>
+<section>
+<figure><canvas id="room" tabindex="0" aria-label="섬을 드래그해 회전하거나 꾸밀 칸을 선택하세요"></canvas><canvas id="marks" aria-hidden="true"></canvas>
+<output id="status"></output>
+<div class="tools"><button id="less" aria-label="축소">−</button><button id="more" aria-label="확대">＋</button><button id="showAll">섬 전체</button><button id="reset">원위치</button></div>
+</figure>
+<aside>
+<div id="viewPanel">
+<h2>집과 정원</h2>
+<label for="house">집 단계</label><select id="house"></select>
+<div class="bar"><button id="planted">예시 정원</button><button id="work">직접 꾸미기</button></div>
+<p id="houseNote"></p><hr>
+<label for="zone" class="line">개간 진행도 <b class="amber" id="level"></b></label>
+<input id="zone" type="range" min="0" max="8" step="1">
+<div class="bar"><button id="start">처음 섬</button><button id="end">개간 완료</button></div>
+</div>
+<div id="clearPanel" hidden>
+<h2>개간 구역</h2>
+<div class="line"><button id="prev">이전</button><b id="step"></b><button id="next">다음</button></div>
+<p id="cost"></p>
+<div class="bar"><button id="before">개간 전</button><button id="after">개간 후</button></div>
+<p>노란색은 이 구역을 개간하면 열리는 땅이에요. 지도를 드래그해 시점을 돌려 보세요.</p>
+</div>
+<div id="coastPanel" hidden>
+<h2>해상 시설</h2><div id="links"></div><p>시설은 섬마다 정해진 바다 칸에 있어요.</p>
+<div class="bar"><button id="built">시설 표시</button><button id="dock">선착장</button></div>
+</div>
+<div id="editPanel" hidden>
+<h2>직접 꾸미기</h2>
+<div class="bar"><button data-tool="build">놓기</button><button data-tool="move">이동</button><button data-tool="delete">회수</button></div><hr>
+<select id="item" aria-label="놓을 장식"></select>
+<div class="bar"><button id="turn">회전 R</button><button id="accept" class="main">여기로 이동</button></div>
+<p id="help"></p>
+<div class="bar"><button id="cancel">선택 해제</button><button id="undo">실행 취소</button></div>
+</div>
+<hr><p id="info" role="status"></p>
+</aside></section>
+<footer><span>연습용 섬이에요. 변경은 이 화면에만 남고, 계정의 재료와 골드는 소모되지 않아요.</span><a href="gather.html">채광과 벌목 ↗</a></footer>
+</main><script>/* bundle */</script></body></html>

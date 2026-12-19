@@ -6,7 +6,7 @@ import { getAvatarComponent } from '../../games/ui.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 
 type Row = { game_id: string; key: string; value: number; detail: string | null }
-const SCALE = 4
+const SCALE = 7
 
 /**
  * 프로필 요약 탭 맨 위의 게임 캐릭터. manifest `avatar` 선언, 서버 `user_records`의 avatar 행, 화면 등록(`getAvatarComponent`)만으로 그린다.

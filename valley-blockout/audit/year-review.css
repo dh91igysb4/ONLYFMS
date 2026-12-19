@@ -1,0 +1,17 @@
+body{margin:0;background:#182f32}
+#hud-demo .year-preview { width:min(880px,100%); height:auto; margin:0 auto; box-sizing:border-box; padding:16px; display:block }
+#hud-demo .year-preview .fish-panel { width:100%; max-width:none; max-height:none; box-sizing:border-box; overflow:visible; display:block; padding:18px; border-radius:21px; }
+.year-preview header,.year-preview nav { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:18px }
+.year-preview :is(header>a,nav button:last-child) { margin-left:auto }
+.year-preview header a { color:#ffdb95; font-size:15px }
+.year-preview header small { color:#b7d9d5 }
+.year-preview header h1 { font:800 25px/1.3 system-ui; color:#ffefd1; margin:4px 0 0 }
+.year-preview .fv-season { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+.year-preview .fv-season li:has(.fish-specimen) { grid-column:1/-1 }
+@media(max-width:680px){
+  #hud-demo .year-preview{padding:6px}
+  #hud-demo .year-preview .fish-panel{padding:12px}
+  .year-preview .fv-season{grid-template-columns:1fr}
+  .year-preview nav{gap:4px}
+  .year-preview nav button.btn{padding:6px 9px!important}
+}

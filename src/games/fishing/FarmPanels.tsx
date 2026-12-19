@@ -2,6 +2,7 @@
 // 이랑 창: 다 자란 칸 모두 거두기, 빈 칸(또는 고른 칸) 모두 심기, 칸별 남은 시간. 창고 창: 목록만. (농산물 판매는 상점 창, ProduceSell.tsx)
 // 공사 예정지 창(§4.4): 비용·재료·조건과 안 되는 이유, 짓기. 우리 창(§4.5): 마리별 상태, 모두 수거하고 먹이 주기, 가축 사기.
 // 설비 창(§4.6): 대기열 2칸, 다 된 것 꺼내기, 품목 넣기(꺼냄·넣기 가능 여부는 서버와 같은 runMachine으로 미리 센다).
+import { ItemIcon } from './ItemIcon.tsx'
 import { useEffect, useState } from 'react'
 import { MAT_LABEL as MAT_LABELS, type MatCost, type Mats } from './isleEcon.ts'
 import {
@@ -148,7 +149,7 @@ export function FarmBedPanel({ farm, bed, now, gold, busy, onHarvest, onPlant }:
               </button>
             ) : (
               <>
-                <span>{`칸 ${j + 1} ${CROPS[p.crop].label}`}</span>
+                <span><ItemIcon id={`farm-${p.crop}`} />{`칸 ${j + 1} ${CROPS[p.crop].label}`}</span>
                 <span className={p.readyAt <= t ? 'fish-farm-ready' : 'muted'}>{p.readyAt <= t ? '다 자람' : leftText(p.readyAt - t)}</span>
               </>
             )}
@@ -187,12 +188,12 @@ export function FarmStoragePanel({ farm }: { farm: FarmState }) {
       <p className="muted">품목마다 최대 999개</p>
       {items.length === 0 ? <p className="muted">창고가 비었습니다</p> : (
         <ul className="fish-workbench-list">
-          {items.map(([id, n]) => <li key={id}>{`${itemLabel(id)} ${n}개`}</li>)}
+          {items.map(([id, n]) => <li key={id}><ItemIcon id={`farm-${id}`} />{`${itemLabel(id)} ${n}개`}</li>)}
         </ul>
       )}
       {seeds.length > 0 && (
         <ul className="fish-workbench-list" aria-label="씨앗">
-          {seeds.map(([c, n]) => <li key={c}>{`${CROPS[c].label} 씨앗 ${n}개`}</li>)}
+          {seeds.map(([c, n]) => <li key={c}><ItemIcon id={`seed-${c}`} />{`${CROPS[c].label} 씨앗 ${n}개`}</li>)}
         </ul>
       )}
     </section>
@@ -240,7 +241,7 @@ export function FarmSitePanel({ farm, mats, id, gold, busy, onBuild }: SiteProps
       <p>비용 <strong>{jwd(f.gold)}</strong></p>
       {need.length > 0 && (
         <ul className="fish-workbench-list" aria-label="재료">
-          {need.map((k) => <li key={k} className={mats[k] < (fc[k] ?? 0) ? 'fish-shop-note' : undefined}>{`${MAT_LABELS[k]} ${fc[k]}개 (가진 것 ${mats[k]})`}</li>)}
+          {need.map((k) => <li key={k} className={mats[k] < (fc[k] ?? 0) ? 'fish-shop-note' : undefined}><ItemIcon id={`mat-${k}`} />{`${MAT_LABELS[k]} ${fc[k]}개 (가진 것 ${mats[k]})`}</li>)}
         </ul>
       )}
       {(f.needs.length > 0 || f.harvestDays > 0) && (
@@ -357,7 +358,7 @@ export function FarmMachinePanel({ farm, facility, now, gold, busy, onRun }: Mac
           const done = j.doneAt <= t
           return (
             <li key={i} className="fish-farm-row">
-              <span>{`칸 ${i + 1} ${RECIPES[j.recipe].label}`}</span>
+              <span><ItemIcon id={`farm-${j.recipe}`} />{`칸 ${i + 1} ${RECIPES[j.recipe].label}`}</span>
               <span className={done ? 'fish-farm-ready' : 'muted'}>{done ? '다 됨' : leftText(j.doneAt - t)}</span>
             </li>
           )
@@ -376,7 +377,7 @@ export function FarmMachinePanel({ farm, facility, now, gold, busy, onRun }: Mac
           return (
             <li key={r} className="fish-farm-row">
               <span>
-                <strong>{def.label}</strong>
+                <strong><ItemIcon id={`farm-${r}`} />{def.label}</strong>
                 <br />
                 <span className={short ? 'fish-shop-note' : 'muted'}>{`${inputs} · ${leftText(def.minutes * 60_000)} · 수수료 ${jwd(def.fee)} · ${recipeOut(r)}`}</span>
               </span>

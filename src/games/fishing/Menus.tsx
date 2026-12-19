@@ -1,10 +1,13 @@
 // 낚시 메뉴(가방·상점·도감·지역 해금·도전과제·순간이동기). 값과 규칙은 서버 view를 그대로 보여 주고, 행동은 콜백으로만 올린다.
+import { ItemIcon } from './ItemIcon.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
 import { AREAS, areaHasSpecies, BAGS, bagSize, BUFFS, CHALLENGES, RODS, rodAtLeast, RARITY_NAMES, SHOES, SPECIES, TACKLES, tackleSlots, UNLOCKS, type AreaId, type BuffId, type Species, type TackleId } from './data.ts'
 import { SEASON_NAMES, WEATHER_COND_NAMES } from './clock.ts'
 import { discardFee, fishSellPrice, sellRatePct, soldToday, teleporterOpen, type DiscardAt, type Fish, type View } from './logic.ts'
 import { teleportFee } from './teleport.ts'
-import { spriteDataUrl } from './sprites.ts'
+import { SeasonTab } from './SeasonTab.tsx'
+import { FishIcon } from './FishIcon.tsx'
+import { FishViewer } from './FishViewer.tsx'
 import { GemSellSection } from './MinePanels.tsx'
 import type { GemId } from './mine/data.ts'
 import { GEMS, GEM_IDS } from './mine/data.ts'
@@ -18,7 +21,6 @@ import { stockList } from './FarmPanels.tsx'
 import { ProduceSell } from './ProduceSell.tsx'
 import { econRate } from '../economy.ts'
 
-const ICON_SCALE = 2
 /** 신화를 뺀 어종이 요구하는 가장 높은 낚싯대. 이보다 높은 단계는 "고급 장비"(신화만 그 단계를 요구할 수 있다) */
 const PREMIUM_ROD = Math.max(...SPECIES.filter((s) => s.rarity !== 'mythic').map((s) => s.minRod))
 /** 그 낚싯대가 있어야 들어가는 지역 이름들(난파선 앞바다는 백골 이상) */
@@ -76,7 +78,7 @@ function BuffList({ buffs }: { buffs: readonly BuffId[] }) {
         {BUFFS.map((b, i) =>
           buffs.includes(b.id) ? (
             <li key={b.id} className="fish-rod fish-rod-owned">
-              <img className="fish-buff-icon" src={spriteDataUrl(`buff-${b.id}`, ICON_SCALE)} alt="" />
+              <ItemIcon className="fish-buff-icon" id={`buff-${b.id}`} sprite={`buff-${b.id}`} />
               <div className="fish-rod-info">
                 <strong>{b.name}</strong>
                 <span className="muted">{b.desc}</span>
@@ -98,6 +100,7 @@ function BuffList({ buffs }: { buffs: readonly BuffId[] }) {
 }
 
 type BagProps = {
+  models?: boolean
   view: View
   atShop: boolean
   busy: boolean
@@ -147,7 +150,7 @@ const MULTI: readonly BagMode[] = ['discard', 'grind', 'extract']
 const isOrdinaryFish = (id: string) => knownSpecies(id) && !isLegend(id) && !isMythic(id)
 
 /** atShop: 상점(마을회관 자판기) 앞에 서 있는가. 아니면 어디서 팔 수 있는지 알려 준다. 칸을 누르면 모드에 따라 잠금·자랑·버리기. */
-export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBrag, onDiscard, discardAt = 'bag', onGrind, onDonate, onExtract, econ, tab: tabProp, onTab, held, tiers, onPickTool, toolsLocked }: BagProps) {
+export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardrobe, onBrag, onDiscard, discardAt = 'bag', onGrind, onDonate, onExtract, econ, tab: tabProp, onTab, held, tiers, onPickTool, toolsLocked }: BagProps) {
   const [tabState, setTabState] = useState<BagTab>('fish')
   const trash = discardAt === 'trash'
   const tab: BagTab = trash ? 'fish' : (tabProp ?? tabState)
@@ -200,7 +203,7 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
               const id = equipped[i]
               return (
                 <li key={i} data-testid="fish-slot" className={`fish-slot${id ? '' : ' fish-slot-empty'}`}>
-                  {id && <img src={spriteDataUrl(`tackle-${id}`, ICON_SCALE)} alt="" />}
+                  {id && <ItemIcon id={`tackle-${id}`} sprite={`tackle-${id}`} />}
                 </li>
               )
             })}
@@ -210,7 +213,7 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
               const on = equipped.includes(t.id)
               return (
                 <li key={t.id} className={`fish-rod${on ? ' fish-rod-owned' : ''}`}>
-                  <img src={spriteDataUrl(`tackle-${t.id}`, ICON_SCALE)} alt="" />
+                  <ItemIcon id={`tackle-${t.id}`} sprite={`tackle-${t.id}`} />
                   <div className="fish-rod-info">
                     <strong>{t.name}</strong>
                     <span className="muted">{t.desc}</span>
@@ -366,7 +369,7 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
                 }}
               >
                 {f.locked && <span className="fish-cell-lock" aria-hidden="true" />}
-                {knownSpecies(f.species) && <img src={spriteDataUrl(`fish-${f.species}`, ICON_SCALE)} alt="" />}
+                {knownSpecies(f.species) && <FishIcon id={f.species} models={models} />}
                 <span className="fish-cell-size">{f.sizeCm}cm</span>
                 <span className="fish-cell-price">{priceLabel(f, buffsOf(view))}</span>
               </button>
@@ -390,7 +393,7 @@ export function BagPanel({ view, atShop, busy, onEquip, onLock, onWardrobe, onBr
       </div>
       {tab === 'tools' && (
         <>
-          {held && tiers && onPickTool && <ToolBar held={held} tiers={tiers} locked={toolsLocked ?? false} onPick={onPickTool} />}
+          {held && tiers && onPickTool && <ToolBar illustrated={models} held={held} tiers={tiers} locked={toolsLocked ?? false} onPick={onPickTool} />}
           {gearBody}
           {econ}
         </>
@@ -411,8 +414,8 @@ function BagMats({ mats, meal }: { mats: Mats | undefined; meal: number }) {
   return (
     <>
       <ul className="fish-workbench-list" aria-label="재료">
-        <li>{`어분 ${meal}`}</li>
-        {mats && MAT_KEYS.map((k) => <li key={k}>{`${MAT_LABEL[k]} ${mats[k]}`}</li>)}
+        <li><ItemIcon id="meal" />{`어분 ${meal}`}</li>
+        {mats && MAT_KEYS.map((k) => <li key={k}><ItemIcon id={`mat-${k}`} />{`${MAT_LABEL[k]} ${mats[k]}`}</li>)}
       </ul>
       {!mats && <p className="muted">내 섬을 고르면 섬 재료가 생깁니다</p>}
     </>
@@ -427,7 +430,7 @@ function BagProduce({ farm }: { farm: FarmState | null | undefined }) {
     <>
       {items.length === 0 ? <p className="muted">창고가 비었습니다</p> : (
         <ul className="fish-workbench-list" aria-label="농산물">
-          {items.map(([id, n]) => <li key={id}>{`${itemLabel(id)} ${n}개 · 개당 ${jwdText(itemSale(id))}`}</li>)}
+          {items.map(([id, n]) => <li key={id}><ItemIcon id={`farm-${id}`} />{`${itemLabel(id)} ${n}개 · 개당 ${jwdText(itemSale(id))}`}</li>)}
         </ul>
       )}
       <p className="fish-shop-note">마을회관 상점에서 팔 수 있습니다 (오늘 농장 이익 한도를 넘으면 씨앗값)</p>
@@ -441,7 +444,7 @@ function BagGems({ gems }: { gems: MineState['gems'] | undefined }) {
   if (rows.length === 0) return <p className="muted">폐광에서 캐면 생깁니다</p>
   return (
     <ul className="fish-workbench-list" aria-label="보석">
-      {rows.map((r) => <li key={r.id}>{`${GEMS[r.id].name} ${r.n}개 · 개당 ${jwdText(GEMS[r.id].price)}`}</li>)}
+      {rows.map((r) => <li key={r.id}><ItemIcon id={`gem-${r.id}`} />{`${GEMS[r.id].name} ${r.n}개 · 개당 ${jwdText(GEMS[r.id].price)}`}</li>)}
     </ul>
   )
 }
@@ -487,7 +490,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
           const short = view.gold < rod.price
           return (
             <li key={rod.tier} className={`fish-rod${owned ? ' fish-rod-owned' : ''}`}>
-              <img src={spriteDataUrl(`rod-${rod.tier}`, ICON_SCALE)} alt="" />
+              <ItemIcon id={`rod-${rod.tier}`} sprite={`rod-${rod.tier}`} />
               <div className="fish-rod-info">
                 <strong>{rod.name}</strong>
                 <span className="muted">{rod.price === 0 ? '기본' : gold(rod.price)}</span>
@@ -521,6 +524,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
           const name = `${bag.size}칸 가방`
           return (
             <li key={bag.tier} className={`fish-rod${owned ? ' fish-rod-owned' : ''}`}>
+              <ItemIcon id={`bag-${bag.tier}`} />
               <div className="fish-rod-info">
                 <strong>{name}</strong>
                 <span className="muted">{bag.price === 0 ? '기본' : gold(bag.price)}</span>
@@ -552,6 +556,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
           const short = view.gold < sh.price
           return (
             <li key={sh.tier} className={`fish-rod${owned ? ' fish-rod-owned' : ''}`}>
+              <ItemIcon id={`shoes-${sh.tier}`} />
               <div className="fish-rod-info">
                 <strong>{sh.name}</strong>
                 <span className="muted">{sh.price === 0 ? '기본' : gold(sh.price)}</span>
@@ -583,7 +588,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
           const on = equippedTackles.includes(t.id)
           return (
             <li key={t.id} className={`fish-rod${owned ? ' fish-rod-owned' : ''}`}>
-              <img src={spriteDataUrl(`tackle-${t.id}`, ICON_SCALE)} alt="" />
+              <ItemIcon id={`tackle-${t.id}`} sprite={`tackle-${t.id}`} />
               <div className="fish-rod-info">
                 <strong>{t.name}</strong>
                 <span className="muted">{t.desc}</span>
@@ -759,7 +764,9 @@ export function dexOrder(list: readonly Species[]): Species[] {
   return list.map((s, i) => ({ s, i })).sort((a, b) => RARITY_RANK[a.s.rarity] - RARITY_RANK[b.s.rarity] || a.s.basePrice - b.s.basePrice || a.i - b.i).map((x) => x.s)
 }
 
-export function DexPanel({ view, currentArea }: { view: View; currentArea?: AreaId }) {
+export function DexPanel({ view, currentArea, models = false, now = Date.now() }: { view: View; now?: number; currentArea?: AreaId; models?: boolean }) {
+  const [seasonal, setSeasonal] = useState(false)
+  const [inspected, inspect] = useState<string | null>(null)
   const tabs = AREAS.filter((a) => areaHasSpecies(a.id))
   const [picked, setPicked] = useState<AreaId | undefined>(currentArea)
   const active = tabs.find((a) => a.id === picked) ?? tabs[0]
@@ -767,9 +774,12 @@ export function DexPanel({ view, currentArea }: { view: View; currentArea?: Area
   const inArea = (id: AreaId) => dexOrder(SPECIES.filter((s) => s.area === id))
   return (
     <section className="fish-panel-body" aria-label="도감">
-      <p className="muted">
-        {found}/{SPECIES.length}종
-      </p>
+      {models && <div className="fv-dex-switch">
+        <button type="button" className="btn btn-sm" aria-pressed={!seasonal} onClick={() => setSeasonal(false)}>전체 도감</button>
+        <button type="button" className="btn btn-sm" aria-pressed={seasonal} onClick={() => setSeasonal(true)}>계절 도감</button>
+      </div>}
+      {models && seasonal ? <SeasonTab models view={view} now={now} /> : <>
+      <p className="muted">{found}/{SPECIES.length}종</p>
       <div className="fish-dex-tabs" role="tablist" aria-label="지역">
         {tabs.map((a) => {
           const list = inArea(a.id)
@@ -781,7 +791,7 @@ export function DexPanel({ view, currentArea }: { view: View; currentArea?: Area
               role="tab"
               aria-selected={on}
               className={`fish-dex-tab${on ? ' fish-dex-tab-on' : ''}`}
-              onClick={() => setPicked(a.id)}
+              onClick={() => { setPicked(a.id); inspect(null) }}
             >
               {a.name} {list.filter((s) => view.dex[s.id]).length}/{list.length}
             </button>
@@ -794,11 +804,8 @@ export function DexPanel({ view, currentArea }: { view: View; currentArea?: Area
           const needs = s.rarity === 'mythic' ? s.legend?.needs ?? [] : []
           const line = buffLine(s)
           return (
-            <li key={s.id} className={dexItemClass(s)}>
-              <img
-                src={spriteDataUrl(`fish-${s.id}`, ICON_SCALE, { silhouette: !entry })}
-                alt={entry ? s.name : '미발견 물고기'}
-              />
+            <li key={s.id} className={dexItemClass(s) + (models && entry && inspected === s.id ? ' fish-view-open' : '')}>
+              <FishIcon id={s.id} models={models} silhouette={!entry} alt={entry ? s.name : '미발견 물고기'} />
               {entry ? (
                 <>
                   <span className="fish-dex-info">
@@ -813,6 +820,11 @@ export function DexPanel({ view, currentArea }: { view: View; currentArea?: Area
                     {s.legend && <span className="muted">세이브당 한 마리 · 잡았습니다</span>}
                     {line && <span className="fish-dex-buff">{line}</span>}
                   </span>
+                  {models && <button type="button" className="btn btn-sm btn-ghost" aria-label={s.name + ' 3D 보기'}
+                    aria-expanded={inspected === s.id} onClick={() => inspect(inspected === s.id ? null : s.id)}>
+                    {inspected === s.id ? '접기' : '3D'}
+                  </button>}
+                  {models && inspected === s.id && <FishViewer species={s} />}
                 </>
               ) : s.rarity === 'mythic' ? (
                 // 안 잡은 신화: 이름·조건·버프와 먼저 잡을 전설 이름은 숨기고 수만 보인다
@@ -833,6 +845,7 @@ export function DexPanel({ view, currentArea }: { view: View; currentArea?: Area
           )
         })}
       </ul>
+      </>}
     </section>
   )
 }

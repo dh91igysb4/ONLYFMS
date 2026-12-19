@@ -78,6 +78,7 @@
 .fish-toast-wrap { white-space: normal; width: max-content; max-width: calc(100% - 24px); text-align: center; }
 .fish-toast-price { color: var(--win-text); font-weight: 700; font-variant-numeric: tabular-nums; }
 
+.fish-dialog { position: absolute; inset: 0; outline: none; }
 .fish-panel {
   position: absolute;
   inset: 0;
@@ -169,6 +170,16 @@
 }
 .fish-slot-empty { opacity: 0.5; }
 .fish-dex-item { font-size: 14px; }
+.fish-dex-item .btn { flex-shrink: 0; }
+.fish-dex-item.fish-view-open { flex-wrap: wrap; }
+.fish-view-open .fish-dex-info { flex: 1 1 45%; }
+.fish-specimen { flex-basis: 100%; text-align: center; color: var(--muted); }
+.fish-specimen canvas {
+  display: block; width: 100%; height: clamp(160px, 35vh, 320px);
+  background: radial-gradient(ellipse at top, var(--px-blue), var(--px-paper-lo));
+  cursor: grab; touch-action: none;
+}
+.fish-specimen canvas:focus-visible { outline: 2px solid var(--accent-strong); }
 .fish-dex-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .fish-dex-legend { margin-left: 6px; padding: 0 6px; border-radius: 6px; font-size: 12px; color: var(--on-accent); background: var(--accent-strong); }
 .fish-dex-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -469,6 +480,7 @@
 
 /* 같은 지역 친구 이름표(온라인 1단계). 캔버스 위에 겹치고 입력은 통과시킨다. 색은 theme 토큰 */
 .fish-peer-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.fish-peer-tag[hidden] { display: none; }
 .fish-peer-tag {
   position: absolute; left: 0; top: 0; translate: -50% -100%;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
@@ -513,11 +525,16 @@
 .fish-fame { display: flex; flex-direction: column; gap: 8px; }
 .fish-fame-title { margin: 0; font-size: 1rem; }
 .fish-fame-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.fish-fame-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-.fish-fame-rank { font-weight: 700; color: var(--accent-strong); min-width: 2.5em; }
+.fish-fame-row, .fish-vault-name { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; min-width: 0; }
+.fish-fame-row { padding: 4px 0; }
+.fish-fame-row + .fish-fame-row { border-top: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 12%, transparent); }
+.fish-rank-face { flex: none; display: grid; padding: 2px; border-radius: 50%; overflow: hidden; background: linear-gradient(#b1dcd6,#e8f3dc); }
+.fish-fame-row:first-child .fish-rank-face { background: linear-gradient(#ffce6c,#fff1c8); }
+.fish-fame-rank { font-weight: 700; color: var(--accent-strong); min-width: 2em; }
+.fish-fame-result { min-width: 0; flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .fish-fame-handle { font-weight: 600; }
 .fish-fame-value { margin-left: auto; font-variant-numeric: tabular-nums; }
-.fish-fame-detail { flex-basis: 100%; padding-left: calc(2.5em + 8px); font-size: 0.85rem; }
+.fish-fame-detail { flex-basis: 100%; font-size: 0.85rem; }
 .fish-fame-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fish-elevator { display: flex; flex-direction: column; gap: 6px; }
 .fish-elevator .btn { justify-content: space-between; }

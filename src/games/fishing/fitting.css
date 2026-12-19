@@ -1,0 +1,72 @@
+.fish-wear-thumbnail {
+  background: url('../../../valley-blockout/audit/outfit-tiles.jpg') no-repeat;
+  background-size: 900% 900%;
+  display: block; flex: none; width: 46px; aspect-ratio: 1;
+}
+.fish-fit-canvas {
+  display: block; width: 100%; height: 100%; min-width: 0; border-radius: 12px;
+  cursor: grab; touch-action: pan-y; image-rendering: auto;
+}
+.fish-fit-canvas:active { cursor: grabbing; }
+.fish-wear-top .fish-fit-canvas {
+  width: min(48%, 220px); height: clamp(145px, 27vh, 238px); flex: none;
+}
+.fish-face-editor {
+  display: grid; gap: 14px; grid-template-columns: minmax(170px, .86fr) minmax(260px, 1fr);
+  align-items: start; font-size: 14px; line-height: 1.55;
+}
+.fish-face-preview { position: sticky; top: 60px; min-width: 0; }
+.fish-face-preview .fish-fit-canvas { height: clamp(180px, 37vh, 380px); }
+.fish-face-controls {
+  border: 0; padding: 0; margin: 0; min-width: 0;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.fish-fit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.fish-fit-row .btn { min-height: 36px; }
+.fish-fit-row button[aria-pressed="true"] {
+  color: var(--accent-strong); outline: 2px solid var(--accent-strong); outline-offset: -2px;
+}
+.fish-fit-row .input { min-width: 100px; flex: 1; font-size: 16px; }
+.fish-fit-row input[type="color"] { width: 38px; height: 36px; cursor: pointer; }
+.fish-fit-swatch {
+  border: 2px solid var(--edge); border-radius: 100%; width: 33px; height: 33px; cursor: pointer;
+}
+.fish-fit-swatch[aria-pressed="true"]::after { content: '✓'; color: var(--ink); background: var(--panel, var(--paper)); border-radius: 50%; padding: 0 3px; }
+.fish-face-editor summary { cursor: pointer; padding: 7px 0; }
+.fish-face-editor small { color: var(--muted); }
+.fish-face-range { display: grid; grid-template-columns: 5em 1fr 2em; align-items: center; gap: 6px; }
+.fish-face-range input { width: 100%; min-width: 0; min-height: 30px; accent-color: var(--accent-strong); }
+.fish-face-range output { text-align: right; }
+.fish-face-editor :focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
+.fish-panel .fish-fit-row .btn:not(.btn-primary) {
+  color: var(--px-ink); background: var(--px-wood-mid);
+  border: 2px solid var(--px-wood);
+  box-shadow: inset 0 2px 0 var(--px-btn-hi), inset 0 -2px 0 var(--px-btn-lo);
+}
+.fish-panel .fish-fit-row .btn[aria-pressed="true"] {
+  color: var(--px-wood); background: var(--px-gold); outline: none;
+  box-shadow: inset 0 0 0 2px var(--px-wood);
+}
+.fish-panel .fish-face-editor [role="alert"] { color: var(--px-red); }
+.fish-panel:has(.fish-fit-canvas) { container: fitting / size; }
+@container fitting (min-height: 520px) {
+  .fish-wear-top:has(.fish-fit-canvas) {
+    position: sticky; top: 58px; z-index: 1;
+    background: var(--px-paper); padding-block: 4px;
+  }
+  .fish-wear-top .fish-fit-canvas { height: clamp(145px, 30cqh, 238px); }
+}
+.fish-panel-body:has(.fish-face-editor) { container-type: inline-size; }
+@container (max-width: 480px) {
+  .fish-face-editor { display: flex; flex-direction: column; gap: 8px; }
+  .fish-face-preview, .fish-face-controls { width: 100%; }
+  .fish-face-preview { position: static; }
+  .fish-face-preview .fish-fit-canvas { height: clamp(145px, 24vh, 210px); }
+}
+@container fitting (min-height: 570px) and (max-width: 480px) {
+  .fish-face-preview {
+    position: sticky; top: 58px; padding-block: 4px; z-index: 1;
+    background: var(--px-paper);
+  }
+  .fish-face-preview .fish-fit-canvas { height: min(26cqh, 200px); }
+}

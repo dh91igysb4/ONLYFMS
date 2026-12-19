@@ -56,6 +56,24 @@ describe('minimapUrl / spotHighlightUrl', () => {
     releaseMinimapCache()
   })
 
+  it('3D 지도의 칸과 원작이 같고, 마커 없이 그린 지형은 원작과 별도로 재사용한다', () => {
+    const { ctx, fills } = fakeCtx()
+    const arc = vi.fn()
+    Object.assign(ctx, { beginPath: vi.fn(), arc, fill: vi.fn() })
+    getContext.mockImplementation(() => ctx)
+    const map = MAPS.village!
+    expect(minimapUrl(map, true)).toMatch(/^data:/)
+    expect(arc).toHaveBeenCalled()
+    const cell = fills[0].w
+    expect(cell).toBeGreaterThan(MINIMAP_PX)
+    expect(fills.slice(0, map.w * map.h).every(({ x, y, w, h }, i) =>
+      x === i % map.w * cell && y === Math.floor(i / map.w) * cell && w === cell && h === cell)).toBe(true)
+    minimapUrl(map, true)
+    expect(getContext).toHaveBeenCalledTimes(1)
+    minimapUrl(map)
+    expect(getContext).toHaveBeenCalledTimes(2)
+  })
+
   it('지역마다 한 번만 그리고, 해제하면 다시 그린다', () => {
     const v = MAPS.village!
     expect(minimapUrl(v)).toMatch(/^data:/)

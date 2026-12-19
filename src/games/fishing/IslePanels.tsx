@@ -1,11 +1,11 @@
 // 내 섬 창(내 섬 설계 docs/superpowers/specs/2026-11-25-my-island-design.md §5.3).
 // 배 창: 마을 선착장에서 섬(낚시 섬)·내 섬·친구 섬 중 고른다. 섬 고르기 창: 처음 내 섬에 갈 때 모양을 하나 고른다.
 // 작업대 창(B단계): 도구 올리기·다음 구역 개간. 섬 그림 캔버스 내부 색은 낚시 캔버스 예외.
+import { ItemIcon } from './ItemIcon.tsx'
 import { HOUSE_NAMES } from './valley.ts'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { WorldPlayer } from '../../lib/api.ts'
-import { ISLE_LAYOUTS, type IsleLayoutId } from './data.ts'
-import { isleMap } from './isle.ts'
+import { ClearancePreview, type IslePreviewSource } from './IslePreview.tsx'
 import { HOUSE_MAX, ISLE_ZONES, TOOL_IDS, TOOL_MAX, TOOL_MAX_NO_MINE, clearCost, houseCost, houseNeedsCleared, toolCost, zoneNeeds, MAT_KEYS, MAT_LABEL, hasMats, type Cost, type Mats, type ToolId } from './isleEcon.ts'
 import { BOMB_CAP, BOMB_COST } from './mine/data.ts'
 import { mineOn } from './research.ts'
@@ -15,6 +15,7 @@ import { LAMP_NEED } from './patron.ts'
 import { seasonDecoOk, seasonOfDeco, SEASON_TITLES, type SeasonDex } from './seasonDex.ts'
 import { SEASON_NAMES } from './clock.ts'
 import type { IsleState } from './logic.ts'
+export { IsleChoosePanel } from './IslePreview.tsx'
 
 type BoatProps = {
   busy: boolean
@@ -51,54 +52,21 @@ export function BoatPanel({ busy, friends, note, onIsland, onMine, onFriends, on
   )
 }
 
-/** 섬 모양 그림의 칸 색(캔버스 내부) */
-const ISLE_COLORS: Readonly<Record<string, string>> = {
-  '~': '#3a7bd5', '.': '#e8d49a', ',': '#6fbf4a', '=': '#c9a36a', f: '#6fbf4a', T: '#2f7a32', o: '#8a8a8a', K: '#8b5a2b', B: '#b8935a', D: '#b8935a',
-}
-
-function IsleThumb({ layout }: { layout: IsleLayoutId }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  const map = isleMap(layout)
-  useEffect(() => {
-    const ctx = ref.current?.getContext('2d')
-    if (!ctx || typeof ctx.fillRect !== 'function') return
-    map.rows.forEach((row, y) => {
-      for (let x = 0; x < row.length; x++) {
-        ctx.fillStyle = ISLE_COLORS[row[x]] ?? '#3a7bd5'
-        ctx.fillRect(x * 2, y * 2, 2, 2)
-      }
-    })
-  }, [map])
-  return <canvas ref={ref} className="fish-isle-thumb" width={map.w * 2} height={map.h * 2} aria-hidden="true" />
-}
-
-export function IsleChoosePanel({ busy, onChoose }: { busy: boolean; onChoose: (layout: IsleLayoutId) => void }) {
-  return (
-    <section className="fish-panel-body fish-isle-choose" aria-label="섬 고르기">
-      <p className="muted">고르면 바꿀 수 없습니다</p>
-      <div className="fish-isle-options">
-        {ISLE_LAYOUTS.map((l) => (
-          <button key={l.id} type="button" className="btn btn-ghost fish-isle-option" disabled={busy} onClick={() => onChoose(l.id)}>
-            <IsleThumb layout={l.id} />
-            <span>{l.name}</span>
-          </button>
-        ))}
-      </div>
-    </section>
-  )
-}
-
 const TOOL_NAMES: Readonly<Record<ToolId, string>> = { axe: '도끼', pick: '곡괭이', shovel: '삽' }
 // 수정·금광석은 광산이 열렸거나 이미 가졌을 때만 보인다
-const matLine = (m: Mats) => MAT_KEYS.filter((k) => k === 'wood' || k === 'stone' || k === 'iron' || mineOn() || m[k] > 0).map((k) => `${MAT_LABEL[k]} ${m[k]}`).join(' · ')
-const costLine = (c: Cost) => {
+const materialParts = (m: Mats) => MAT_KEYS.filter((k) => k === 'wood' || k === 'stone' || k === 'iron' || mineOn() || m[k] > 0).map((k) => `${MAT_LABEL[k]} ${m[k]}`)
+const costParts = (c: Cost) => {
   const parts = MAT_KEYS.filter((k) => (c[k] ?? 0) > 0).map((k) => `${MAT_LABEL[k]} ${c[k]}`)
   if (c.gold) parts.push(`${c.gold.toLocaleString('ko-KR')} JWD`)
-  return parts.join(' · ')
+  return parts
 }
+const costLine = (c: Cost) => costParts(c).join(' · ')
+const grouped = (parts: string[]) => parts.map((v, i) =>
+  <span key={v} style={{ whiteSpace: 'nowrap' }}>{i ? ' · ' : ''}{v}</span>)
 const enough = (have: Mats, gold: number, c: Cost) => hasMats(have, c) && gold >= c.gold
 
 type WorkbenchProps = {
+  preview?: IslePreviewSource
   isle: IsleState
   gold: number
   busy: boolean
@@ -121,12 +89,13 @@ type BenchTab = 'tools' | 'clear' | 'house' | 'furn' | 'deco'
 const BENCH_TABS: readonly [BenchTab, string][] = [['tools', '도구'], ['clear', '개간'], ['house', '집'], ['furn', '가구'], ['deco', '꾸미기']]
 
 /** 작업대(내 섬 B 설계 §5.5): 도구 올리기·다음 구역 개간. 가진 재료를 맨 위에 */
-export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, onMake, onMakeDeco, donated, seasonDex, bombs, onBomb }: WorkbenchProps) {
+export function WorkbenchPanel({ preview, isle, gold, busy, onCraft, onClear, onBuild, onMake, onMakeDeco, donated, seasonDex, bombs, onBomb }: WorkbenchProps) {
   const [tab, setTab] = useState<BenchTab>('tools')
   const next = isle.cleared + 1
+  const materials = materialParts(isle.mats)
   return (
     <section className="fish-panel-body fish-workbench" aria-label="작업대">
-      <p className="muted">{matLine(isle.mats)}</p>
+      <p className="muted">{preview && tab === 'clear' ? grouped(materials) : materials.join(' · ')}</p>
       <div className="fish-dex-tabs" role="tablist" aria-label="작업대">
         {BENCH_TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={`fish-dex-tab${tab === id ? ' fish-dex-tab-on' : ''}`} onClick={() => setTab(id)}>{label}</button>
@@ -139,6 +108,7 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
             const cost = tier < (mineOn() ? TOOL_MAX : TOOL_MAX_NO_MINE) ? toolCost(tier + 1) : null
             return (
               <li key={t} className="fish-rod">
+                <ItemIcon id={`tool-${t}`} />
                 <div className="fish-rod-info">
                   <strong>{`${TOOL_NAMES[t]} ${tier}단계`}</strong>
                   {cost ? <span className="muted">{`${tier + 1}단계: ${costLine(cost)}`}</span> : <span className="muted">최고 단계</span>}
@@ -151,6 +121,7 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
           })}
           {bombs !== undefined && (
             <li className="fish-rod" aria-label="폭탄">
+              <ItemIcon id="bomb" />
               <div className="fish-rod-info">
                 <strong>{`폭탄 · 가진 것 ${bombs}/${BOMB_CAP}`}</strong>
                 <span className="muted">{`돌 ${BOMB_COST.stone} · 철 ${BOMB_COST.iron}`}</span>
@@ -162,23 +133,25 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
           )}
         </ul>
       )}
-      {tab === 'clear' && (next > ISLE_ZONES ? (
-        <p className="muted">섬을 모두 개간했습니다</p>
-      ) : (() => {
-        const cost = clearCost(next)
-        const need = zoneNeeds(next)
-        const short = TOOL_IDS.filter((t) => isle.tools[t] < need[t])
-        return (
-          <div className="fish-rod">
-            <div className="fish-rod-info">
-              <strong>{`구역 ${next}/${ISLE_ZONES}`}</strong>
-              <span className="muted">{costLine(cost)}</span>
-              {short.length > 0 && <span className="fish-shop-note">{`${short.map((t) => `${TOOL_NAMES[t]} ${need[t]}단계`).join(' · ')}가 있어야 합니다`}</span>}
+      {tab === 'clear' && <ClearancePreview key={isle.layout + next} preview={preview} island={isle}>
+        {next > ISLE_ZONES ? (
+          <p className="muted">섬을 모두 개간했습니다</p>
+        ) : (() => {
+          const cost = clearCost(next)
+          const need = zoneNeeds(next)
+          const short = TOOL_IDS.filter((t) => isle.tools[t] < need[t])
+          return (
+            <div className="fish-rod">
+              <div className="fish-rod-info">
+                <strong>{`구역 ${next}/${ISLE_ZONES}`}</strong>
+                <span className="muted">{preview ? grouped(costParts(cost)) : costLine(cost)}</span>
+                {short.length > 0 && <span className="fish-shop-note">{`${short.map((t) => `${TOOL_NAMES[t]} ${need[t]}단계`).join(' · ')}가 있어야 합니다`}</span>}
+              </div>
+              <button type="button" className="btn btn-primary btn-sm" disabled={busy || short.length > 0 || !enough(isle.mats, gold, cost)} onClick={() => onClear(next, cost.gold)}>개간하기</button>
             </div>
-            <button type="button" className="btn btn-primary btn-sm" disabled={busy || short.length > 0 || !enough(isle.mats, gold, cost)} onClick={() => onClear(next, cost.gold)}>개간하기</button>
-          </div>
-        )
-      })())}
+          )
+        })()}
+      </ClearancePreview>}
       {tab === 'house' && (isle.house >= HOUSE_MAX ? (
         <p className="muted">{`${HOUSE_NAMES[isle.house]} — 최고 단계입니다`}</p>
       ) : (() => {
@@ -201,6 +174,7 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
         <ul className="fish-workbench-list">
           {FURNITURE.map((f) => (
             <li key={f.id} className="fish-rod">
+              <ItemIcon id={`furn-${f.id}`} />
               <div className="fish-rod-info">
                 <strong>{`${f.name} · 가진 것 ${isle.furniture[f.id] ?? 0}`}</strong>
                 <span className="muted">{costLine(f.cost)}</span>
@@ -218,6 +192,7 @@ export function WorkbenchPanel({ isle, gold, busy, onCraft, onClear, onBuild, on
             const locked = (lamp && donated !== undefined && donated < LAMP_NEED) || (!!season && !seasonDecoOk(seasonDex, d.id))
             return (
               <li key={d.id} className="fish-rod">
+                <ItemIcon id={`deco-${d.id}`} />
                 <div className="fish-rod-info">
                   <strong>{`${d.name} · 가진 것 ${isle.decoBox?.[d.id] ?? 0}`}</strong>
                   <span className="muted">{costLine(d.cost)}</span>

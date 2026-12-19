@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>펨타듀 밸리 · 캐릭터 기본형 5종</title>
+<style>
+:root{--pine:#164942;--dark:#183d38;--line:#dfdfd4;--dim:#50675f;--cream:#f9f8f2;--gold:#f6bd48}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--dark);font:15px/1.5 "Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;letter-spacing:-.025em;word-break:keep-all}
+main,header{width:min(1220px,94%);margin:auto}header,.tools,article,nav,.actions,footer,.modes{display:flex;align-items:center}
+header{gap:12px;padding:16px 0;border-bottom:1px solid var(--line)}header strong{font-size:20px;letter-spacing:-.06em}header .sub{color:var(--dim);border-left:1px solid #bec8bc;padding-left:14px;margin-left:3px}
+button,a{font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer;touch-action:manipulation;border:0;background:none;padding:0;text-decoration:none}
+button,a,.actions{font-weight:650}a:hover{text-decoration:underline;text-underline-offset:4px}button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid #df8b25;outline-offset:-3px}
+header a{margin-left:auto;font-size:14px;display:flex;gap:7px;align-items:center}
+.tools{justify-content:space-between;gap:9px;flex-wrap:wrap;margin:16px 0 11px}
+nav,.modes{gap:4px}nav button,.modes button,.actions a{border-radius:8px;padding:8px 14px;color:var(--dim);font-size:14px}
+nav button:hover,.modes button:hover{background:#eeede4}button[aria-pressed=true],nav button[aria-pressed=true]:hover{color:#fff;background:var(--pine)}
+#screen{position:relative;border:1px solid #d8d5c9;background:#ece8de;border-radius:15px 15px 0 0;overflow:hidden;isolation:isolate}
+#screen canvas,#still{display:block;width:100%;aspect-ratio:2.69;object-fit:cover}
+#screen.single canvas{aspect-ratio:auto;height:clamp(320px,52svh,630px)}
+#screen[data-faces=true]:not(.single) canvas{aspect-ratio:4.1}
+#screen canvas{cursor:grab;touch-action:pan-y}
+#screen canvas:active{cursor:grabbing}
+#screen .turn{position:absolute;top:50%;transform:translateY(-50%);z-index:1;border-radius:50%;width:40px;height:40px;background:#fff9;display:grid;place-items:center}
+#screen .turn:hover{background:white}#left{left:3%}#right{right:3%}#still{aspect-ratio:2200/950}
+[hidden],#screen:not(.single) .turn{display:none!important}
+#choices{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid #d8d5c9;border-top:none;border-radius:0 0 15px 15px;overflow:hidden;background:#fffef9}
+#choices button{display:flex;gap:9px;align-items:center;justify-content:center;min-height:56px;padding:6px 0;position:relative}
+#choices button+button{border-left:1px solid #e6e4da}#choices b{display:grid;place-items:center;line-height:1;background:#e9eee8;color:var(--pine);font-size:15px;border-radius:50%;width:27px;height:27px}
+#choices button:hover,#choices button[aria-pressed=true]{background:#f6efdc;color:var(--dark)}#choices button[aria-pressed=true]:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:#e6a228}#choices button[aria-pressed=true] b{background:var(--gold);color:#433828}
+.controls{margin:12px 0 18px}.controls small{font-size:13px;color:var(--dim)}
+.modes{background:#eaece4;padding:4px;border-radius:10px}
+.modes button{padding:6px 13px}.modes button[aria-pressed=true]{background:#fff;color:var(--dark);box-shadow:0 1px 4px #253f2818}
+article{padding:20px 1px;border-top:1px solid var(--line);justify-content:space-between;gap:15px}
+h1{font-size:25px;letter-spacing:-.056em;line-height:1.32;margin:0}p{margin:5px 0 0;color:var(--dim)}
+.actions{gap:7px;flex-shrink:0;flex-wrap:wrap}.actions a{border:1px solid #d7dbd1;color:var(--dark);background:#fffef8}.actions .walk{background:var(--pine);color:#fff;border-color:var(--pine)}
+footer{gap:16px;color:var(--dim);font-size:13px;flex-wrap:wrap;padding-bottom:20px}
+#raw{margin-left:auto}
+@media(max-width:940px){article{align-items:flex-start;flex-direction:column}.tools button{padding:7px 10px}#choices button{font-size:13px;gap:6px}#choices b{width:22px;height:22px;font-size:13px}}
+@media(max-width:720px){#choices button{flex-direction:column;font-size:12px;gap:3px;padding:9px 2px}header{padding:11px 0;gap:6px}header strong{font-size:17px}header .sub{font-size:13px;padding-left:9px}header a{font-size:12px}nav button,.modes button{font-size:13px}#screen:not(.single) canvas{aspect-ratio:2.48}.tools{margin:10px 0}.tools button{padding:7px 8px}article{padding:15px 0}h1{font-size:22px}p{font-size:14px}.actions a{font-size:13px;padding:8px 11px}#screen.single canvas{height:clamp(290px,46svh,455px)}}
+@media(max-width:540px){header .sub{display:none}.tools{gap:5px}.tools button{padding:8px 6px}nav,.modes{gap:0}.modes button{padding:6px 8px}.controls{justify-content:center}#choices button{font-size:11px}#screen:not(.single) canvas{aspect-ratio:2.1}#screen[data-faces=true]:not(.single) canvas{aspect-ratio:3.2}#screen .turn{width:31px;height:31px}footer{gap:12px}#raw{margin-left:0}}
+#wardrobe{border:1px solid #d9dbd0;background:#f1f1e8;border-radius:9px;padding:2px;gap:0}
+#wardrobe button{padding:5px 16px}
+#wardrobe button[aria-pressed=true]{background:#ffce69;color:#453817}
+#choices button{border-radius:0}
+#still{cursor:zoom-in}
+@media(max-width:750px){#wardrobe button{padding:5px 9px}#wardrobe{font-size:12px}}
+@media(max-width:615px){#pose{flex-basis:100%;justify-content:center;border-top:1px solid var(--line)}.tools:first-child{margin:5px 0 4px;gap:2px}#pose button{flex:1}}
+#makeFace{background:var(--pine);color:white;padding:9px 15px;border-radius:10px;margin-left:0;white-space:nowrap}
+@media(max-width:560px){#makeFace{padding:8px}header svg{width:27px}#archive svg{display:none}}
+</style>
+</head>
+<body>
+<header>
+<svg width="42" height="36" viewBox="0 0 44 38" aria-hidden="true"><path d="M3 4Q13 8 23 4T41 4V28Q30 24 21 28T3 28Z" fill="#19625c"/><path d="M10 11L16 15Q24 6 34 15Q24 24 16 17L10 21Z" fill="#ffcb63"/><circle cx="29" cy="14" r="1.25" fill="#19423c"/><path d="M4 34Q10 36 21 33T40 33" fill="none" stroke="#55938b" stroke-width="3" stroke-linecap="round"/></svg>
+<strong>펨타듀 밸리</strong><span class="sub">캐릭터 기본형 5종</span>
+<a href="anglers.zip" id="archive" download><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2V12M5 8L9 12L13 8M2 12V16H16V12"/></svg><span>기본형 GLB 5종</span></a>
+<a id="makeFace" href="face.html">얼굴 만들기</a>
+</header>
+<main>
+<div class="tools">
+<nav aria-label="장면"><button id="all" aria-pressed="true">다섯 명</button><button id="single" aria-pressed="false">한 명씩</button><button id="town" aria-pressed="false">마을에서</button></nav>
+<nav aria-label="의상" id="wardrobe"><button id="base" aria-pressed="true">기본복</button><button id="outfit" aria-pressed="false">우비</button></nav>
+<nav id="pose" aria-label="렌더링"><button id="face" aria-pressed="false">얼굴 확대</button><button id="back" aria-pressed="false">뒷모습</button><button id="clay" aria-pressed="false">무채색</button></nav>
+</div>
+<div id="screen">
+<canvas tabindex="0" aria-label="캐릭터 3D 모형. 드래그하거나 좌우 방향키로 회전"></canvas>
+<img id="still" alt="바닷가 마을 광장에 선 캐릭터 다섯 명" src="after/village.jpg" hidden>
+<button class="turn" id="left" aria-label="왼쪽으로 돌리기"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M13 3L6 10L13 17" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<button class="turn" id="right" aria-label="오른쪽으로 돌리기"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 3L14 10L7 17" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+</div>
+<nav id="choices" aria-label="모델 선택"></nav>
+<div class="tools controls">
+<div class="modes" role="group" aria-label="동작"><button data-mode="idle" aria-pressed="true">서기</button><button data-mode="walk">걷기</button><button data-mode="run">달리기</button><button data-mode="cast">낚싯대 던지기</button></div>
+<small id="hint">드래그로 회전 · 캐릭터를 누르면 확대</small>
+</div>
+<article>
+<div aria-live="polite"><h1></h1><p></p></div>
+<div class="actions"><a id="model" download>선택한 GLB</a><a id="walk" class="walk" target="_blank" rel="noopener">마을 걷기 ↗</a></div>
+</article>
+<footer><a id="sheet" target="_blank">여섯 각도 ↗</a><a id="plain" target="_blank">무채색 조형 ↗</a><a id="motions" href="after/stride.jpg" target="_blank">동작 비교 ↗</a><a id="raw" href="after/lineup.jpg" target="_blank">전신 원본 ↗</a><a id="faceFile" href="after/faces.jpg" target="_blank">얼굴 원본 ↗</a></footer>
+</main>
+<script>/* bundle */</script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>펨타듀 밸리 · 낚시와 어류 도감</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#133f38;--accent:#15654f;--sub:#59736a;--edge:#d8e0d5;--paper:#fffef9;--mint:#e7efe6}
+body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:#f6f4ec;letter-spacing:-.025em;word-break:keep-all}
+button,a,select,input{font:inherit;letter-spacing:inherit;color:inherit;min-width:0}
+button,a,select{cursor:pointer;touch-action:manipulation;font-weight:650}
+button,a,select,input[type=search]{background:var(--paper);border:1px solid var(--edge);padding:9px 14px;border-radius:11px;text-decoration:none}
+button:hover,a:hover{border-color:var(--accent)}
+button[aria-pressed=true],#play{background:var(--accent);color:white;border-color:var(--accent)}
+:focus-visible{outline:3px solid #b97b2e;outline-offset:1px}
+[hidden]{display:none!important}
+main{max-width:1330px;padding:clamp(16px,2.8vw,36px);margin:auto}
+header,nav,.row,.tools,.filters,.switch,.timeline,.steps,.identity{display:flex;align-items:center;gap:8px}
+header,.row,.tools{justify-content:space-between}
+header{margin-bottom:20px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(27px,3vw,34px);line-height:1.23;letter-spacing:-.06em}
+small,.small{font-size:13px;color:var(--sub);font-weight:650}
+.switch{background:#e7ebdf;border-radius:15px;padding:5px;gap:2px}
+.switch button:not([aria-pressed=true]){background:transparent;border-color:transparent}
+.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(368px,1fr);gap:18px;align-items:start}
+.card{background:var(--paper);border:1px solid var(--edge);border-radius:22px;min-width:0;overflow:hidden}
+.stage{position:relative;height:clamp(330px,52vh,590px);background:linear-gradient(#e1f0e9,#a5cecf)}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#hud{pointer-events:none;position:absolute;inset:0;image-rendering:pixelated}
+.cont,.list{padding:18px}
+.row{margin-block:0 12px}
+h2{font-size:22px;letter-spacing:-.045em}
+.identity{gap:12px}
+#sprite{width:60px;height:60px;object-fit:contain;image-rendering:pixelated;background:#f2f3e9;padding:5px;border-radius:12px}
+.tools{margin-top:9px;gap:4px}
+.tools button,.steps button{font-size:14px;padding:8px 10px}
+.steps,.timeline{gap:5px}
+.steps button{flex:1;white-space:nowrap}
+.timeline{flex-wrap:wrap}
+#inspectTools{display:flex;gap:5px;margin-left:auto}
+#inspectTools button{font-size:14px;padding:8px 10px}
+.timeline{margin:8px 0 10px;gap:12px}
+#scrub{flex:1;accent-color:var(--accent);min-height:26px;cursor:pointer}
+#phase{font-size:14px;min-width:4em;text-align:center}
+#play{min-width:82px;font-size:14px}
+#count{color:var(--accent);font-size:14px;font-weight:700}
+.filters{margin-bottom:12px;gap:6px;flex-wrap:wrap}
+.filters>*{font-size:14px;flex:auto;padding:9px}
+#search{flex-basis:100%;font-size:16px}
+#choices{max-height:clamp(350px,56vh,644px);overflow-y:auto;display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));padding:3px;scroll-padding:5px}
+#choices button{padding:0 0 5px;overflow:hidden;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;border-radius:12px}
+#choices span{display:block;aspect-ratio:156/118;width:100%;background-image:url(/* sheet */);background-size:1300% 1400%}
+#choices button[aria-pressed=true]{outline:3px solid var(--accent);outline-offset:-2px}
+#empty{padding:24px 0;color:var(--sub)}
+footer{color:var(--sub);font-size:14px;margin-top:14px}
+#error{position:absolute;left:5%;right:5%;top:36%;padding:15px;background:var(--paper);border-radius:10px}
+@media(min-width:1150px){#choices{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:880px){
+.layout{grid-template-columns:minmax(0,1fr);gap:12px}
+main{padding:12px}
+.stage{height:clamp(230px,40dvh,420px)}
+header{margin-bottom:12px}
+h1{font-size:21px}
+h2{font-size:19px}
+nav a{display:none}
+.card{border-radius:16px}
+.cont,.list{padding:12px}
+#choices{grid-template-columns:repeat(auto-fill,minmax(95px,1fr));max-height:40vh;gap:8px}
+.switch button{font-size:13px;padding:8px 10px}
+#sprite{width:47px;height:47px}
+.identity{gap:7px}
+.steps{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+.steps button{padding:8px 1px;font-size:12px}
+.tools button{font-size:13px;padding:8px}
+.row{margin-bottom:7px}
+#desc{font-size:12px}
+#search{flex:2 1 104px;width:0}
+.filters select{max-width:38%;font-size:13px;padding:10px 5px}
+}
+@media(max-width:400px){.row button{padding:6px 9px}header small{font-size:11px}h1{font-size:18px}.switch button{padding:7px}.steps{grid-template-columns:repeat(3,1fr)}}
+</style></head>
+<body><main>
+<header><div><small>펨타듀 밸리</small><h1>낚시와 어류 도감</h1></div>
+<nav><a id="dress" href="wardrobe.html">3D 옷장</a><div class="switch"><button id="replay">낚시 재생</button><button id="inspect">모델 보기</button></div></nav></header>
+<div class="layout">
+<section class="card">
+<div class="stage"><canvas id="sea" aria-label="부두 낚시 재생"></canvas><canvas id="hud" aria-hidden="true"></canvas>
+<canvas id="turn" tabindex="0" aria-label="3D 어종 회전" hidden></canvas>
+<p id="error" hidden>3D 화면을 열지 못했어요. WebGL 2를 지원하는 브라우저에서 다시 열어 주세요.</p></div>
+<div class="cont">
+<div class="row"><div class="identity"><img id="sprite" alt="원작 모습"><div><h2 id="name"></h2><p id="desc" class="small"></p></div></div>
+<div><button id="prev" aria-label="이전 어종">←</button> <button id="next" aria-label="다음 어종">→</button></div></div>
+<div class="steps" id="steps"></div>
+<div class="timeline"><button id="play">일시정지</button><input id="scrub" aria-label="장면 시간" type="range" min="0" step="10" value="0"><b id="phase"></b><div id="inspectTools" hidden><button id="clay" aria-pressed="false">무채색</button><button id="zoom" aria-pressed="false">2배 확대</button></div></div>
+<div class="tools" id="tools"><button id="first">1인칭</button><button id="reset">시점 초기화</button><button id="loss">놓치기</button></div>
+<p id="hint" class="small"></p>
+</div>
+</section>
+<section class="card list"><div class="row"><h2>어종 선택</h2><span id="count"></span></div>
+<div class="filters"><input id="search" type="search" aria-label="어종 검색" placeholder="이름 검색">
+<select id="area" aria-label="지역"><option value="">전 지역</option></select>
+<select id="rarity" aria-label="희귀도"><option value="">모든 등급</option><option value="prized">신화·전설</option></select></div>
+<div id="choices"></div><p id="empty" hidden>맞는 어종이 없어요. 검색어나 조건을 바꿔 보세요.</p></section>
+</div>
+<footer><a href="gallery.html">마을회관 2층 전시관 둘러보기</a>　모든 어종을 같은 부두에서 비교하는 시연이에요. 실제 서식지는 이름 아래에 표시돼요. 본편의 어획 기록과 저장 데이터는 바뀌지 않아요.</footer>
+</main><script>/* bundle */</script></body></html>

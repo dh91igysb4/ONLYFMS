@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { VAULT_MIN_GIFT, VAULT_STAGES } from '../economy.ts'
 import type { VaultView } from '../../platform/vault/api.ts'
 import { LAMP_NEED, PATRON_TITLES, VEST_NEED } from './patron.ts'
+import { RankPortrait } from './Avatar.tsx'
 
 const num = (n: number) => n.toLocaleString('ko-KR')
 const jwd = (n: number) => `${num(n)} JWD`
@@ -129,7 +130,7 @@ export function VaultPanel({ view, balance, busy, onDonate, onRetry }: Props) {
         <ul className="fish-workbench-list" aria-label="기여 순위">
           {view.ranks.map((r, i) => (
             <li key={`${i}-${r.handle}`} className="fish-farm-row">
-              <span>{`${i + 1}. ${r.handle}`}</span>
+              <span className="fish-vault-name"><RankPortrait data={r.avatar} scale={3} /><span>{`${i + 1}. ${r.handle}`}</span></span>
               <span className="muted">{`기부 ${num(r.gift)} · 적립 ${num(r.auto)}`}</span>
             </li>
           ))}

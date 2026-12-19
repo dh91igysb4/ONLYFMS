@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>내 농장 · 펨타듀 밸리</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#223e34;--green:#215841;--line:#dcd8c7;--paper:#faf7ed}
+body{margin:0;font:15px/1.48 system-ui,sans-serif;color:var(--ink);background:var(--paper);word-break:keep-all}
+main{max-width:1232px;margin:auto;padding:22px clamp(14px,4vw,52px) 30px}
+header,nav,footer,.controls,.set,.tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+header,nav,footer,.controls{justify-content:space-between}
+header{margin-bottom:17px}
+h1{font-size:clamp(23px,3vw,31px);letter-spacing:-.05em;margin:0;line-height:1.24}
+small{letter-spacing:.04em;color:#796039;font-weight:700}
+a{color:var(--green);font-size:14px;font-weight:620;text-underline-offset:4px}
+select,button{font:inherit;font-weight:630;border:1px solid var(--line);min-height:42px;background:#fffef9;padding:8px 13px;cursor:pointer;border-radius:10px;color:var(--green)}
+button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+button:hover,select:hover{border-color:#8c9564}
+:focus-visible{outline:3px solid #d48230;outline-offset:2px}
+figure{position:relative;overflow:hidden;background:#9bad82;border-radius:16px;margin:12px 0 17px;box-shadow:0 4px 12px #57370b12}
+canvas{width:100%;height:clamp(360px,42vw,600px);display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+output,.tools button{color:white;background:#122d24d9;border:1px solid #fff3;backdrop-filter:blur(8px);padding:8px 13px;font-size:14px}
+output{position:absolute;top:14px;left:14px;pointer-events:none;border-radius:10px;font-weight:620}
+.tools{position:absolute;bottom:13px;right:13px;gap:5px}
+#note{font-size:14px;margin:12px 0 18px;min-height:21px}
+footer{border-top:1px solid var(--line);color:#5e675a;padding-top:14px;font-size:13px}
+#places{min-width:144px}
+.controls{gap:11px;align-items:flex-end}
+label{display:block;color:#6c664e;font-size:13px;margin-bottom:5px;font-weight:630}
+@media(max-width:740px){
+main{padding:14px 11px}header{margin-bottom:13px}small{font-size:12px}
+nav .set,nav select,.controls select{flex:1}
+button,select{font-size:14px;padding:7px 10px}
+nav .set:first-child{flex-basis:100%}nav .set:first-child button{flex:1}
+#places{min-width:0}
+canvas{height:clamp(290px,79vw,406px)}
+figure{margin:9px 0 12px}
+.tools{bottom:8px;right:8px;gap:4px}
+.tools button,output{padding:6px 10px;font-size:13px;min-height:36px}
+output{left:8px;top:8px}
+.controls>div:nth-child(2){flex:1}
+#note{margin-top:10px}
+}
+</style>
+</head>
+<body><main>
+<header><div><small>펨타듀 밸리　/　3D 미리보기</small><h1>내 농장</h1></div><a href="live.html">전체 지역 보기 ↗</a></header>
+<nav aria-label="농장 둘러보기">
+<div class="set"><button data-go="all">전경</button><button data-go="fields">텃밭</button><button data-go="coop">축사</button><button data-go="oven">가공</button><button data-go="store">창고</button></div>
+<div class="set"><button id="back" aria-label="이전 장소">←</button><select id="places" aria-label="가까이 보기"></select><button id="next" aria-label="다음 장소">→</button></div>
+</nav>
+<figure>
+<canvas id="room" tabindex="0" aria-label="농장 3D 화면. 드래그 또는 방향키로 회전하고 두 손가락이나 휠로 확대"></canvas>
+<output id="status"></output>
+<div class="tools"><button id="pause">일시정지</button><button id="eye">1인칭</button><button id="minus" aria-label="축소">−</button><button id="plus" aria-label="확대">＋</button><button id="reset">원위치</button></div>
+</figure>
+<div class="controls">
+<div><label for="stage">농장 상태</label><div class="set"><select id="stage"><option value="start">첫 방문 · 12칸</option><option value="middle">첫 확장 · 24칸</option><option value="empty">빈 농장 · 36칸</option><option value="idle">가공 전 · 36칸</option><option value="mixed" selected>가공과 수령 · 36칸</option><option value="working">가공 중 · 36칸</option><option value="done">가공 완료 · 36칸</option><option value="ripe">수확기 · 36칸</option></select></div></div>
+<div><label for="crop">작물과 가공품</label><div class="set"><select id="crop"></select><button id="batch">다음 품목</button></div></div>
+<div><label for="actions">농사 동작</label><div class="set" id="actions"><button data-go="sow">파종</button><button data-go="harvest">수확</button><button data-go="feed">급여</button><button data-go="load">투입</button><button data-go="collect">수령</button></div></div>
+</div>
+<p id="note"></p>
+<footer><span>드래그로 회전하고 휠이나 두 손가락으로 확대해 보세요. 예시 농장은 저장에 영향을 주지 않아요.</span><a href="gallery.html">전시관 둘러보기 ↗</a></footer>
+</main><script>/* bundle */</script></body></html>

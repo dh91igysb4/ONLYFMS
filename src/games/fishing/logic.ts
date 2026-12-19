@@ -7,6 +7,7 @@ import {
   TIDE_GRACE_MIN, UNLOCKS, WEATHER_FX,
   type AreaId, type BagTier, type BuffId, type Challenge, type Rod, type RodTier, type Species, type TackleId, SHOES, type ShoeTier } from './data.ts'
 import { teleportFee, teleporterWorld } from './teleport.ts'
+import { isFaceCode } from './portrait.ts'
 import { DEFAULT_OUTFIT, isShopItem, isWearSlot, newlyEarned, ownsWear, WEAR, WEAR_SLOTS, wearItem, wearKey, type Outfit } from './wardrobe.ts'
 import { HOUSE_MOVE_COST, canDecorate, canMoveTo, type TilePos } from './isle.ts'
 import { CHOP_TREES, chopTree } from './chop.ts'
@@ -306,6 +307,8 @@ export type State = {
   wardrobe: string[]
   /** 입은 옷. 부위마다 가진 품목 */
   outfit: Outfit
+  /** 3D 얼굴 편집기 코드. 없는 세이브는 기본 얼굴을 쓴다. */
+  faceCode?: string
   /** 신화 버프(영구, 늘 켜짐). BUFFS 순서, 중복 없음. 신화를 잡는 resolve에서 더한다 */
   buffs: BuffId[]
   /** 오늘(KST) 판 마릿수(판매 마릿수 감쇠, v15). day가 오늘이 아니면 0으로 본다 */
@@ -381,6 +384,7 @@ export type Action =
   | { type: 'teleport'; from: string; to: string }
   | { type: 'buyWear'; slot: string; id: string }
   | { type: 'wear'; slot: string; id: string }
+  | { type: 'setFace'; code: string }
   // 내 섬(v22): 섬 모양 고르기(한 번만, 무료)
   | { type: 'isleChoose'; layout: string }
   // 내 섬 B(v23): 도구 올리기, 다음 구역 개간. 숲 벌목(v41, 하루 한 번 나무마다; v40까지의 섬 자원 칸 gather는 없앴다)
@@ -1033,6 +1037,7 @@ function migrate(raw: unknown, fromVersion: number): State {
     challenges,
     wardrobe,
     outfit,
+    ...(isFaceCode(raw.faceCode) ? { faceCode: raw.faceCode } : {}),
     buffs,
     sold: parseSold(raw.sold),
     fridge: numbered.fridge,
@@ -1128,7 +1133,7 @@ const rotOf = (v: unknown, rotates: boolean): Rot => (rotates && v === 1 ? 1 : 0
  * migrate와 개간(clear) 뒤에 쓴다: 개간으로 새로 생긴 땅·자원 칸을 막는 꾸미기가 남지 않게.
  * legacy(v44 이하 세이브): 1칸이던 분수·벤치가 여러 칸이 되므로 옛 칸을 덮는 자리 중 놓을 수 있는 첫 자리로 옮긴다
  */
-function replayDeco(shape: { layout: IsleLayoutId; cleared: number; house: number; housePos?: TilePos; benchPos?: TilePos }, list: readonly DecoPlaced[], box: Partial<Record<DecoId, number>>, legacy = false) {
+export function replayDeco(shape: { layout: IsleLayoutId; cleared: number; house: number; housePos?: TilePos; benchPos?: TilePos }, list: readonly DecoPlaced[], box: Partial<Record<DecoId, number>>, legacy = false) {
   const decoBox = { ...box }
   const deco: DecoPlaced[] = []
   for (const d of list) {
@@ -1519,13 +1524,20 @@ export const logic: WorldLogic<State, Action, View> = {
   // 54: 계절 도감(seasonDex.ts, 세이브 seasonDex) — 계절 주마다 그 계절 제철 어종을 다 낚으면 계절 칭호(season-*)·계절 꾸미기
   //     (벚나무·파라솔·단풍나무·눈사람). 데일리 「제철 낚기」(d-season), 업적 「여러 날씨에서 낚기」(a-weathers)·숨은 업적 「번개를 낚은 자」
   //     (h-thunder-legend, 통계 weathers). 데일리 뽑기 후보가 늘어 같은 난수의 과제가 달라진다
-  version: 54,
+  // 55: v54 계절 기록을 보존하며 3D 얼굴을 공개 캐릭터 기록에 반영한다.
+  version: 55,
   wallet: true,
   init,
   migrate,
   legacyGold,
   // action은 네트워크에서 온 JSON이라 unknown으로 다루고 필드마다 검증한다.
   apply(state0, action: unknown, ctx) {
+    // Optional appearance preference on v51 saves. Editing a face never
+    // advances a daily goal, settles energy or grants a wearable.
+    if (isObj(action) && action.type === 'setFace') {
+      if (!isFaceCode(action.code)) return { error: 'bad_action' }
+      return { state: { ...state0, faceCode: action.code } }
+    }
     // migrate가 남긴 폐광 체력 표시(시계 없음)는 행동 하나에 그 시각 하루치로 바꾼다(mine/actions.ts ENERGY_UNSET_AT)
     const state = state0.mine && state0.mine.energy.at < 0 ? { ...state0, mine: settleEnergy(state0.mine, ctx.now) } : state0
     const r = applyAction(state, action, ctx)
@@ -1541,9 +1553,12 @@ export const logic: WorldLogic<State, Action, View> = {
     return { ...rest, gold: ctx.gold, pending: state.pending && pendingView(state.pending), mine: state.mine && mineView(state.mine, ctx.now) }
   },
   records,
-  // 프로필 캐릭터(설계 옷장 §7): 입은 옷 JSON. 화면 Avatar가 읽는다
-  // 칭호(v31)가 있으면 함께 넣는다. decodeOutfit은 부위만 읽는다
-  avatar: (state) => JSON.stringify(state.achv?.title ? { ...state.outfit, title: titleText(state.achv.title) } : state.outfit),
+  // 공개 캐릭터 기록. 기존 옷차림 키는 그대로 두고 선택한 외형만 덧붙인다.
+  avatar: (state) => JSON.stringify({
+    ...state.outfit,
+    ...(state.achv?.title ? { title: titleText(state.achv.title) } : {}),
+    ...(isFaceCode(state.faceCode) ? { faceCode: state.faceCode } : {}),
+  }),
   previewData: (state) => ({
     [PREVIEW_AREAS_KEY]: state.areas.join(','),
     // 섬 모양:치운 구역 수(v23). 옛 값은 모양만이고 화면은 0으로 읽는다

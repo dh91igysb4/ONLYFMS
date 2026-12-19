@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
 import { Avatar } from './Avatar.tsx'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
+import { FamePanel } from './HallPanels.tsx'
+import { encodeFace, preset } from '../../../valley-blockout/portrait-settings.mjs'
 
 test('옷차림 JSON을 앞모습으로 그리고, 깨진 값은 기본 옷차림', () => {
   const fill = vi.fn()
@@ -32,4 +34,36 @@ describe('칭호(v31)', () => {
     expect(avatarTitle('x')).toBeNull()
     expect(avatarTitle(JSON.stringify({ title: 'x'.repeat(25) }))).toBeNull()
   })
+})
+
+test('게시판을 넘길 때 이전 얼굴 촬영을 취소하고, 기록이 없는 사람에게 다른 얼굴을 그리지 않는다', async () => {
+  const drawImage = vi.fn()
+  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() =>
+    ({ fillRect: vi.fn(), drawImage }) as unknown as CanvasRenderingContext2D)
+  vi.stubGlobal('WebGL2RenderingContext', class {})
+  const cancel = vi.fn()
+  const requestPortrait = vi.fn((_look: unknown, _head: boolean, _show: (img: HTMLCanvasElement) => void) => cancel)
+  vi.doMock('../../../valley-blockout/profile-view.mjs', () => ({ requestPortrait }))
+  const faceCode = encodeFace({ ...preset('E'), glasses: true })
+  const boards = ['첫 기록', '다음 기록'].map((label, i) => ({
+    label, title: '밸리', gameId: 'fishing', group: 'record' as const, key: String(i),
+    rows: [{ handle: '솔', text: '3종', detail: null, avatar: i ? null : JSON.stringify({ faceCode, hat: 'straw' }) }],
+  }))
+  try {
+    const { container } = render(<FamePanel boards={boards} error={false} start={0} />)
+    await vi.dynamicImportSettled()
+    expect(requestPortrait).toHaveBeenCalledWith(expect.objectContaining({
+      outfit: { ...DEFAULT_OUTFIT, hat: 'straw' }, faceCode,
+    }), true, expect.any(Function))
+    fireEvent.click(screen.getByRole('button', { name: '다음' }))
+    expect(cancel).toHaveBeenCalledOnce()
+    requestPortrait.mock.calls[0][2](document.createElement('canvas'))
+    expect(drawImage).not.toHaveBeenCalled()
+    expect(container.querySelector('canvas')).toBeNull()
+    expect(screen.getByText('솔')).toBeInTheDocument()
+  } finally {
+    context.mockRestore()
+    vi.unstubAllGlobals()
+    vi.doUnmock('../../../valley-blockout/profile-view.mjs')
+  }
 })

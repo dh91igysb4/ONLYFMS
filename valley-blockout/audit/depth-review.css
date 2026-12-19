@@ -1,0 +1,12 @@
+body{font:600 16px system-ui;color:#fff1cf}
+#hud-demo{max-width:1620px;margin:auto;padding:16px}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{margin:0;font-size:21px}
+button{padding:11px 16px;background:#264c4f;color:#f7f5df;border-radius:10px;border:0;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#f6d393;color:#203c3e}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+figure{margin:0;position:relative}
+canvas{display:block;width:100%;border-radius:10px}
+figcaption{position:absolute;top:10px;left:10px;border-radius:8px;background:#173437dc;padding:6px 11px}
+@media(max-width:850px){section{grid-template-columns:1fr 1fr}body{font-size:13px}}
+@media(max-width:530px){section{grid-template-columns:1fr}}

@@ -2,7 +2,8 @@
 // 갈린 흙(16×16), 작물 8종 × 4단계(씨앗·새싹·자람·다 자람, 16×16, 흙 위에 얹는다), 공사 예정지 표지판(16×16),
 // 창고(72×84, 3×3칸), 설비 5곳(72×72, 3×2칸), 우리 3곳(96×96, 6×4칸), 닭(10×11)·돼지(24×15)·소(32×22). 건물 그림은 farmBuildings.ts.
 // farmScene이 농장 상태로 그릴 자리를 정하고 장면(scene.ts)이 덧그린다. 설비·우리 그림은 아래 작은 붓(paint)으로 짠다.
-import { ANIMALS, MACHINES, type AnimalId, type CropId, type FacilityId } from './farm/data.ts'
+import { animalReady } from './farm/animals.ts'
+import { ANIMALS, MACHINES, type RecipeId, type AnimalId, type CropId, type FacilityId } from './farm/data.ts'
 import { FARM_BEDS, FARM_SITE_IDS, FARM_SITES, FARM_STORAGE, farmBeds, farmCropCells, type FarmCropCell } from './maps/farm.ts'
 import type { FarmState } from './farm/state.ts'
 import { FARM_BUILDING_ART, PEN_YARD } from './farmBuildings.ts'
@@ -433,7 +434,7 @@ type TileRect = { tx: number; ty: number; w: number; h: number }
 /** 월드 픽셀 사각형: 가축 그림 왼쪽 위가 움직이는 범위(x0..x1, y0..y1, 끝 포함) */
 export type PixelBox = { x0: number; y0: number; x1: number; y1: number }
 /** 우리 안 한 마리: 움직이는 범위와 깊이 기준선(우리 아래 끝, 월드 픽셀) */
-export type FarmAnimal = { id: number; kind: AnimalId; box: PixelBox; base: number }
+export type FarmAnimal = { id: number; kind: AnimalId; care?: 'fed' | 'hungry' | 'ready'; box: PixelBox; base: number }
 /** 지은 설비의 상태: done = 꺼낼 작업이 있음(말풍선), busy = 도는 작업만 있음(김). 빈 설비는 넣지 않는다 */
 export type FarmMachine = { id: FacilityId; tx: number; ty: number; w: number; h: number; state: 'busy' | 'done' }
 /**
@@ -449,6 +450,7 @@ export type FarmScene = {
   props: readonly FarmProp[]
   animals: readonly FarmAnimal[]
   machines: readonly FarmMachine[]
+  jobs?: readonly { id: FacilityId; recipe: RecipeId; state: 'waiting' | 'working' | 'done' }[]
 }
 
 const TILE_PX = 16
@@ -488,6 +490,7 @@ export function farmScene(farm: Pick<FarmState, 'plots' | 'built' | 'animals'> &
     mine.forEach((a, i) => animals.push({
       id: a.id,
       kind: a.kind,
+      care: animalReady(a, now) > 0 ? 'ready' : a.fedAt != null && a.fedAt + ANIMALS[a.kind].minutes * 60000 > now ? 'fed' : 'hungry',
       box: {
         x0: Math.max(x0, Math.floor(x0 + i * slice - (split ? 0 : YARD.overlap))),
         y0: split && i % 2 === 1 ? Math.floor(mid - YARD.overlap / 2) : ya,
@@ -516,6 +519,10 @@ export function farmScene(farm: Pick<FarmState, 'plots' | 'built' | 'animals'> &
     ],
     animals,
     machines,
+    // Keep the render key stable between changes in the actual queue.
+    jobs: built.flatMap((id) => (MACHINES.includes(id) ? farm.queues?.[id] ?? [] : []).map((job) => ({
+      id, recipe: job.recipe, state: job.doneAt <= now ? 'done' as const : job.startAt > now ? 'waiting' as const : 'working' as const,
+    }))),
   }
 }
 
