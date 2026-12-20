@@ -4,7 +4,7 @@ import {workshop} from './hall.mjs'
 import {level,HALL_FORECAST_X} from './layout.mjs'
 import {countertop,shipModel} from './interior-craft.mjs'
 import {THEME_LOOK} from '../src/games/fishing/gallery.ts'
-import {HALL2_THEME_FLOOR} from '../src/games/fishing/maps/hall2.ts'
+import {HALL2_THEME_FLOOR,HALL2_PEDESTALS} from '../src/games/fishing/maps/hall2.ts'
 
 const oak=0xca823d,wood=0xad6032,honey=0xe8af65,ink=0x593226,cream=0xffe4be,
   white=0xfff4d7,iron=0x35435b,brass=0xffbc38,glass=0x427c8b,light=0xffdc70,
@@ -63,9 +63,9 @@ function marquetry(k,x,z,y,size,angle,colors){
   k.round(ink,ex,y+.003,ez,.031*size,.011,.031*size,7)
 }
 
-function rug(k,x,z,width,depth,c){
+function rug(k,x,z,width,depth,c,lift=0){
   const {box}=k,vertical=width<depth,len=Math.max(width,depth),span=Math.min(width,depth)
-  const stitch=(u,v,h,w,d,tint,a=0)=>box(tint,x+(vertical?v:u),h,z+(vertical?u:v),
+  const stitch=(u,v,h,w,d,tint,a=0)=>box(tint,x+(vertical?v:u),h+lift,z+(vertical?u:v),
     vertical?d:w,.013,vertical?w:d,turn(a),8)
   stitch(0,0,.021,len,span,ink)
   stitch(0,0,.033,len-.083,span-.083,honey)
@@ -85,7 +85,7 @@ function rug(k,x,z,width,depth,c){
     for(let i=0;i<n;i++){
       // The gallery desk and the three tall plinths sit on these runners.
       // Weave only between them, keeping the motifs clear of the furniture.
-      if(c===blue&&vertical&&i===n-1)continue
+      if(c===blue&&vertical&&(i===n-1||i===0&&x===17.5))continue
       const t=c===blue&&!vertical?2*i-1:(i+.5-n/2)*len/n
       const colors=c===blue?[0xb1d8d3,0x69a59d]:[0xe9bd81,0xd78954]
       marquetry(k,x+(vertical?0:t),z+(vertical?t:0),.056,Math.min(c===blue&&!vertical?.81:1.127,span*.459),
@@ -643,7 +643,7 @@ export function room(world,{windowFrame,flowers,lamp}){
         rear.round(honey,x,1.197,.963,.186,.053,.186,12)
         for(const side of sides)rear.leaf(jade,x+side*.052,1.334,.966,.099,.236,.121,spin(side*-.439))
       }
-      for(const x of [4.09,29.96]){
+      for(const x of [4.09,30.5]){
         compass(k,x,7.996,2.45,0x285267)
         tideInlay(k,x,7.996)
       }
@@ -652,7 +652,10 @@ export function room(world,{windowFrame,flowers,lamp}){
       carpet(26,13.5,14,1)
       carpet(34,15,2,4)
       for(let i=0;i<5;i++)carpet(8+4*i,15,3.87,1.93,0x47747b)
-      for(const z of [7.5,10.5])for(const x of [8.5,11.5,14.5,21.5,24.5])carpet(x,z,1.53,1.53,0x7d4b43)
+      // One mat per legend. The central mat rests on the blue aisle runner.
+      for(const {tx,ty} of Object.values(HALL2_PEDESTALS)){
+        if(ty!==3)rug(k,tx+.5,ty+.5,1.53,1.53,0x7d4b43,tx===17?.036:0)
+      }
     }else{
       for(const x of [1.5,8.5])flowerpot(k,x,.862,15.5)
       compass(k,5.214,4.324,2.302,0xa9422d)

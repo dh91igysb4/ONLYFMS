@@ -48,7 +48,7 @@ describe('econInvest', () => {
 })
 
 describe('상수 근거', () => {
-  it('CHALLENGE_VALUE_PER_PCT = round10(I* / Σpct), I*는 econRate가 5 × econRate(0) 이상이 되는 최소 투자', () => {
+  it('CHALLENGE_VALUE_PER_PCT = round10(I* / 기존 10과제 Σpct), I*는 econRate가 5 × econRate(0) 이상이 되는 최소 투자', () => {
     const target = 5 * econRate(0)
     const last = ECON_CURVE[ECON_CURVE.length - 1][0]
     let lo = 0
@@ -58,7 +58,8 @@ describe('상수 근거', () => {
       if (econRate(mid) >= target) hi = mid
       else lo = mid + 1
     }
-    const total = sum(CHALLENGES.map((c) => c.freeBonusPct))
+    const total = sum(CHALLENGES.slice(0, 10).map((c) => c.freeBonusPct))
+    expect(sum(CHALLENGES.map((c) => c.freeBonusPct))).toBe(580)
     expect(total).toBe(400)
     expect(CHALLENGE_VALUE_PER_PCT).toBe(Math.round(lo / total / 10) * 10)
     expect(CHALLENGE_VALUE_PER_PCT).toBe(100)

@@ -1,6 +1,6 @@
 from PIL import Image
 import interior
-from hallkit import T, Kit, C, dk, lt, mix
+from hallkit import T, Kit, C, dk, lt, mix, gallery_medallion
 
 
 def render():
@@ -73,6 +73,7 @@ def render():
     for dd in range(4):
       box(mx - dd, y - 3 + dd, mx + dd, y - 3 + dd, CARPETD); box(mx - dd, y + 3 - dd, mx + dd, y + 3 - dd, CARPETD)
     dot(mx, y, GOLD)
+  gallery_medallion(k)
   box(19 * T, 13 * T, 33 * T - 1, 13 * T + 1, GOLD); box(19 * T, 14 * T - 2, 33 * T - 1, 14 * T - 1, GOLD)
   box(19 * T, 13 * T + 4, 33 * T - 1, 13 * T + 4, GOLDD); box(19 * T, 14 * T - 5, 33 * T - 1, 14 * T - 5, GOLDD)
   for x in range(19 * T + 8, 33 * T - 4, 12):
@@ -117,8 +118,9 @@ def render():
   for tx in (15, 17, 19):
     pedestal(tx, 3, True)
   for ty in (7, 10):
-    for tx in (8, 11, 14, 21, 24):
-      pedestal(tx, ty)
+    for tx in range(8, 27, 3):
+      if (tx, ty) != (17, 10):
+        pedestal(tx, ty)
   # 안내 데스크(17,12): 윗면(나무) + 앞판(널) + 방명록·펜·종·스탠드
   x, y = 17 * T, 12 * T
   shadow(x + 1, y + T - 1, x + T + 4, y + T + 2)

@@ -45,8 +45,12 @@ test('힘과 물고기 높이·진행률은 같은 프레임 값을 쓰고 낚�
   expect(r.container).toBeEmptyDOMElement()
 })
 
-test('등록된 175종은 각각 다른 렌더링 칸을 사용한다', () => {
+test('등록된 215종은 각각 다른 렌더링 칸을 사용한다', () => {
   const r = render(<>{SPECIES.map(s => <FishIcon key={s.id} id={s.id} models />)}</>)
   const tiles = [...r.container.querySelectorAll<HTMLElement>('.fv-catch')]
-  expect(new Set(tiles.map(t => t.style.backgroundPosition)).size).toBe(175)
+  const original = tiles.filter(t => !t.dataset.frontier)
+  const frontier = tiles.filter(t => t.dataset.frontier)
+  expect(tiles).toHaveLength(215)
+  expect(new Set(original.map(t => t.style.backgroundPosition)).size).toBe(175)
+  expect(new Set(frontier.map(t => t.style.backgroundPosition)).size).toBe(40)
 })

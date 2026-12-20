@@ -5,8 +5,9 @@ import { REGION_SPECIES_IDS, SPECIES, type AreaId, type Species } from './data.t
 /** 영구 전시료(r4: r3의 절반). 같은 어종 새 재포획 2마리를 먼저 기증해야 한다 */
 export const EXHIBIT_FEE = { legend: 100_000, mythic: 250_000 } as const
 export const DONATE_NEED = 2
-/** 13종: 전설 10 + 신화 3. 신규 지역 전설은 받침대가 생길 때까지 뺀다(data.ts REGION_SPECIES_IDS) */
-export const SPECIAL_IDS: readonly string[] = SPECIES.filter((s) => s.legend && !REGION_SPECIES_IDS.has(s.id)).map((s) => s.id)
+/** 영구 전시는 활성 지역의 전설·신화 전체. 추가 전시대가 생겨도 기존 포션과 테마 해금 조건을 유지한다. */
+export const SPECIAL_IDS: readonly string[] = SPECIES.filter((s) => s.legend).map((s) => s.id)
+export const CORE_EXHIBIT_IDS = SPECIAL_IDS.filter((id) => !REGION_SPECIES_IDS.has(id))
 
 /** 재료가 나오는 지역(낚시 지역 10곳) */
 export type MatArea = 'village' | 'river' | 'forest' | 'lake' | 'cave' | 'island' | 'tideflat' | 'swamp' | 'summit' | 'wreck'
@@ -56,7 +57,7 @@ export const CALM_BAR = 1.1
 export type Gallery = {
   /** 어종별 기증한 재포획 마릿수(0..2, 전시하면 지운다) */
   donated: Record<string, number>
-  /** 영구 전시한 어종(13종 중) */
+  /** 영구 전시한 전설·신화 어종 */
   exhibits: string[]
   /** 지역 재료 */
   mats: Partial<Record<MatArea, number>>
@@ -78,8 +79,8 @@ export const newGallery = (): Gallery => ({ donated: {}, exhibits: [], mats: {},
 const speciesOf = (id: string): Species | undefined => SPECIES.find((s) => s.id === id)
 /** 첫 신화 영구 전시(B단계 해금) */
 export const stageB = (g: Pick<Gallery, 'exhibits'>): boolean => g.exhibits.some((id) => speciesOf(id)?.rarity === 'mythic')
-/** 13종 모두 영구 전시(C단계 해금) */
-export const stageC = (g: Pick<Gallery, 'exhibits'>): boolean => SPECIAL_IDS.every((id) => g.exhibits.includes(id))
+/** 기본 13종 모두 영구 전시(C단계 해금) */
+export const stageC = (g: Pick<Gallery, 'exhibits'>): boolean => CORE_EXHIBIT_IDS.every((id) => g.exhibits.includes(id))
 export const exhibitFee = (id: string): number | null => {
   const s = speciesOf(id)
   return !s?.legend || !SPECIAL_IDS.includes(id) ? null : s.rarity === 'mythic' ? EXHIBIT_FEE.mythic : EXHIBIT_FEE.legend

@@ -19,7 +19,7 @@ export function trailRise(id,x,z){
   // Northeast approach rises to meet the snowline at the same height as
   // the summit's southern switchback. The main lake itself stays level.
   if(id==='gorge')return shelf('river',z)*(1-ease(.1,8,x))
-  if(id==='cape')return -.17*(1-ease(.1,3,x))*ease(16,19,z)*(1-ease(22,25,z))
+  if(id==='cape')return -.17*(1-ease(.8,3,x))*ease(16,19,z)*(1-ease(22,25,z))
   if(id==='river')return shelf(id,z)*(ease(0,9,x)-1)
   return id==='lake'?2.10*ease(40,44.5,x)*(1-ease(.75,11.5,z)):0
 }
@@ -119,7 +119,7 @@ export function sharedBank(id,x,z){
 }
 export const footbridges=[
   // Centre, span across the stream, width along it and optional construction.
-  ...(regionOn('gorge')?[['river',27.5,7.5,4,1]]:[]),
+  ...(regionOn('gorge')?[['river',27,7.5,4,1]]:[]),
   ['river',29,9.5,4,1],['lake',21.5,45.5,5,1],
   ['lake',20.5,39.5,5,1,'stone'],
   ['summit',30,42.5,4,1],['summit',29,48.5,4,1]

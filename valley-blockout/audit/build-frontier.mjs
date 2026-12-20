@@ -4,8 +4,6 @@ import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('..',import.meta.url)))
 const {outputFiles}=await build({entryPoints:['audit/frontier-review.mjs'],bundle:true,minify:true,write:false,
   loader:{'.png':'dataurl','.jpg':'dataurl','.webp':'dataurl'},plugins:[{name:'review',setup(b){
-    b.onLoad({filter:/fishing\/regions\.ts$/},a=>({loader:'ts',contents:readFileSync(a.path,'utf8')
-      .replace(/(gorge|cape|floe): false/g,'$1: true')}))
     if(process.env.BASELINE)b.onLoad({filter:/shipwright\.mjs$/},()=>({contents:readFileSync(process.env.BASELINE,'utf8')}))
   }}]})
 mkdirSync('proof/remaster',{recursive:true})

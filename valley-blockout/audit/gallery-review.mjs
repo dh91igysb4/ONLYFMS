@@ -13,7 +13,7 @@ const ids=Object.keys(HALL2_PEDESTALS)
 const themes=[{id:'base',name:'기본'},...THEMES]
 const shots={
   myth:[17.5,3.5,3.48,.266,1.96,6.49],
-  legends:[16.5,9,7.73,.63,1.55,19.6],
+  legends:[17.5,9,7.73,.71,1.55,22.35],
   room:[17.5,9,17.82,1.17,.74,35.7]
 }
 for(const id of ids){
@@ -21,7 +21,7 @@ for(const id of ids){
   const species=SPECIES.find(s=>s.id===id)
   const royal=species.rarity==='mythic'
   $('fish').add(new Option(species.name,id))
-  shots[id]=[tx+.5,ty+.5,royal?2.95:2.35,royal?.22:.32,royal?2.02:1.77,2.2]
+  shots[id]=[tx+.5,ty+.5,royal?2.95:2.35,royal?.22:.32,royal?2.02:1.77,2.2,ty===10?18:0]
 }
 for(const {id,name} of themes){
   const button=document.createElement('button'),dot=document.createElement('span')
@@ -32,7 +32,7 @@ for(const {id,name} of themes){
   $('themes').append(button)
 }
 const [spot,look,progress]=location.hash.slice(1).split('/')
-let focus=Object.hasOwn(shots,spot)?spot:'myth',theme=themes.some(t=>t.id===look)?look:'abyss'
+let focus=Object.hasOwn(shots,spot)?spot:'legends',theme=themes.some(t=>t.id===look)?look:'abyss'
 let stage=['empty','mid'].includes(progress)?progress:'full'
 let yaw=0,tilt=0,zoom=1,frame,queued=false
 let paused=matchMedia('(prefers-reduced-motion: reduce)').matches,ms=1640,last
@@ -47,8 +47,8 @@ function draw(now){
   last=now
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
-  const [x,z,height,pitch,y,width]=shots[focus]
-  frame.tMs=ms;frame.rot.deg=yaw
+  const [x,z,height,pitch,y,width,angle=0]=shots[focus]
+  frame.tMs=ms;frame.rot.deg=yaw+angle
   view.render(frame,{w:w/2,h:h/2},{focus:[x,z],y,hidePlayer:true,
     pitch:Math.max(.085,Math.min(1.565,pitch+tilt)),span:zoom*Math.max(height,width*h/w)})
   if(!paused)request()
@@ -67,7 +67,7 @@ function select(){
   for(const key in selected)for(const el of document.querySelectorAll('[data-'+key+']'))
     el.setAttribute('aria-pressed',el.dataset[key]===selected[key])
   $('fish').value=ids.includes(focus)?focus:''
-  $('status').textContent='전시 '+exhibits.length+' / 13　·　확장 '+expansions+'단계'
+  $('status').textContent='전시 '+exhibits.length+' / '+ids.length+'　·　확장 '+expansions+'단계'
   $('note').textContent=ids.includes(focus)&&!exhibits.includes(focus)?
     '아직 전시하지 않은 자리야. 전시 완료를 누르면 이 어종을 볼 수 있어.':
     complete?'전시를 마친 예시야. 테마를 고르면 배경과 바닥, 조명이 함께 바뀌어.':

@@ -4,6 +4,7 @@ import { ALL_AREAS_OPEN, exitAt, interactionAt, isWalkable } from '../map.ts'
 import { HALL, HALL_ELEVATOR_ENTRY, HALL_STAIRS } from './hall.ts'
 import { HALL2, HALL2_DESK, HALL2_PEDESTALS, HALL2_THEME_FLOOR, HALL2_WINGS } from './hall2.ts'
 import { SPECIAL_IDS, THEMES, THEME_LOOK, themeLook } from '../gallery.ts'
+import { HALL_PLACE } from '../rotArt.ts'
 import { SPECIES } from '../data.ts'
 import { galleryScene, themeParticles } from '../scene.ts'
 import { HALL_GALLERY } from '../hallArt.ts'
@@ -18,7 +19,7 @@ describe('마을회관 2층(hall2)', () => {
     expect([HALL2.w, HALL2.h]).toEqual([HALL.w, HALL.h])
     expect([HALL_GALLERY.w, HALL_GALLERY.h]).toEqual([HALL2.w * 16, HALL2.h * 16])
   })
-  it('13종 받침대: 신화 3은 위 단상, 모두 못 걷는 칸이고 앞(아래) 칸에서 위를 보면 전시관 창', () => {
+  it('16종 받침대: 신화 3은 위 단상, 모두 못 걷는 칸이고 앞(아래) 칸에서 위를 보면 전시관 창', () => {
     expect(Object.keys(HALL2_PEDESTALS).sort()).toEqual([...SPECIAL_IDS].sort())
     for (const [id, p] of Object.entries(HALL2_PEDESTALS)) {
       expect(walk(HALL2, p.tx, p.ty), id).toBe(false)
@@ -27,6 +28,26 @@ describe('마을회관 2층(hall2)', () => {
     }
     const top = Object.entries(HALL2_PEDESTALS).filter(([, p]) => p.ty === 3).map(([id]) => id)
     expect(top.sort()).toEqual(SPECIES.filter((s) => s.rarity === 'mythic').map((s) => s.id).sort())
+  })
+  it('전설 7개와 6개를 두 줄로 배치하고 회전 화면의 가구·상호작용 위치를 맞춘다', () => {
+    const ids = ['moon-eoreumchi', 'storm-kingfish', 'glacier-king']
+    const state = galleryScene({ exhibits: ids, expansions: 0, theme: null, projects: [] })
+    expect(state.exhibits).toEqual([
+      { species: 'moon-eoreumchi', tx: 11, ty: 7 },
+      { species: 'storm-kingfish', tx: 23, ty: 7 },
+      { species: 'glacier-king', tx: 14, ty: 10 },
+    ])
+    const row = (y: number) => Object.values(HALL2_PEDESTALS).filter((p) => p.ty === y).map((p) => p.tx)
+    expect(row(7)).toEqual([8, 11, 14, 17, 20, 23, 26])
+    expect(row(10)).toEqual([8, 11, 14, 20, 23, 26])
+    for (const x of [16, 18]) for (let y = 4; y <= 12; y++) expect(walk(HALL2, x, y)).toBe(true)
+    for (let y = 8; y <= 11; y++) expect(walk(HALL2, 17, y)).toBe(true)
+    const stands = HALL_PLACE.filter(([name, floor]) => floor === 'hall2' && name.startsWith('hall-pedestal'))
+    expect(stands).toHaveLength(16)
+    for (const { tx, ty } of Object.values(HALL2_PEDESTALS)) {
+      expect(stands.some(([, , x, y, w, h]) => x + w / 2 === tx * 16 + 8 && y + h / 2 === ty * 16 + 8)).toBe(true)
+      expect(interactionAt(HALL2, tileCenter(tx, ty + 1), 'up', ALL_AREAS_OPEN)).toEqual({ kind: 'gallery' })
+    }
   })
   it('신화 전시물은 기증 순서와 무관하게 왼쪽 이무기, 중앙 용왕, 오른쪽 천지 백룡 순으로 놓인다', () => {
     const state = galleryScene({ exhibits: ['white-dragon', 'imugi', 'dragon-king'], expansions: 0, theme: null, projects: [] })

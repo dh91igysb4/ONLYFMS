@@ -60,10 +60,13 @@ afterEach(() => {
 })
 
 describe('MapPanel', () => {
-  it('처음 탭은 지금 지역, 탭 10개(갯벌·늪지·산정 호수·난파선 포함), 잠긴 지역은 "· 잠김"', () => {
+  it('처음 탭은 지금 지역, 탭 13개, 잠긴 지역은 "· 잠김"', () => {
     mount()
     const tabs = within(panel()).getAllByRole('tab')
-    expect(tabs).toHaveLength(10)
+    expect(tabs).toHaveLength(13)
+    for (const area of ['안개 계곡', '등대 갯바위', '유빙 바다']) {
+      expect(tab(new RegExp(area))).toHaveTextContent(area + ' · 잠김')
+    }
     expect(tab(/산정 호수/)).toHaveTextContent('산정 호수 · 잠김')
     expect(tab(/난파선/)).toHaveTextContent('난파선 앞바다 · 잠김')
     expect(tab(/갯벌/)).toHaveTextContent('갯벌 · 잠김')
@@ -167,7 +170,8 @@ describe('MapPanel', () => {
     unmount()
     mount(makeView({ areas: ['village', 'river', 'forest', 'lake'] }), { area: 'river', tx: 30, ty: 25, facing: 'up' })
     const map = within(screen.getByTestId('fish-map'))
-    expect(map.queryByRole('button', { name: /잠긴 문/ })).not.toBeInTheDocument()
+    expect(map.queryByRole('button', { name: '잠긴 문 · 무너진 다리 수리' })).not.toBeInTheDocument()
+    expect(map.getByRole('button', { name: '잠긴 문 · 계곡 길 정비' })).toBeInTheDocument()
     fireEvent.click(map.getByRole('button', { name: '산 호수로 가는 길' }))
     expect(within(panel()).getByText('산 호수로 가는 길 · 북쪽')).toBeInTheDocument()
   })

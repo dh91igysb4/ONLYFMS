@@ -109,7 +109,7 @@ describe('과제 창', () => {
   test('지역 과제 탭은 기존 도전과제 목록', () => {
     render(<GoalsPanel view={makeView({ daily })} busy={false} now={NOW} onReroll={() => {}} onTitle={() => {}} />)
     fireEvent.click(screen.getByRole('tab', { name: '지역 과제' }))
-    expect(screen.getByText('깬 과제 0/10')).toBeInTheDocument()
+    expect(screen.getByText('깬 과제 0/13')).toBeInTheDocument()
   })
 })
 

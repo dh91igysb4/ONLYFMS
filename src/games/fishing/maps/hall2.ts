@@ -3,20 +3,25 @@
 // 전시관은 그 왼쪽(x1~34)이며 유리벽 x35의 유리문(y14~16)으로 이어진다.
 // 행은 걷기만 정한다(F 바닥, Y 벽·받침대·데스크). 그림은 backdrop 'hall-gallery'(scripts/hall-art/gallery.py)가 그리고,
 // 전시한 물고기·확장 안 한 구역의 공사 테이프는 게임이 HALL2_PEDESTALS·HALL2_WINGS 좌표로 덧그린다(scene.ts).
-// 위 단상 받침대 3개 = 신화, 양쪽 두 줄 10개 = 전설(SPECIAL_IDS 순서), 가운데 데스크 = 전시관 창, 아래 띠 = 확장 1~5.
-import { REGION_SPECIES_IDS, SPECIES } from '../data.ts'
+// 위 단상 받침대 3개 = 신화, 두 줄 = 전설 7개·6개, 가운데 데스크 = 전시관 창, 아래 띠 = 확장 1~5.
+import { SPECIES } from '../data.ts'
 import { defineMap, type Fixture } from '../map.ts'
 import { HALL_STAIRS } from './hall.ts'
 
 // 위 단상은 도감 순서와 별개로 용왕이 중앙에 선다.
 const MYTHIC_ROW = ['imugi', 'dragon-king', 'white-dragon'] as const
-const LEGEND_AT: readonly (readonly [number, number])[] = [7, 10].flatMap((y) => [8, 11, 14, 21, 24].map((x) => [x, y] as const))
-// 신규 지역 전설은 받침대가 없어 뺀다(data.ts REGION_SPECIES_IDS)
-const legends = SPECIES.filter((s) => s.rarity === 'legend' && !REGION_SPECIES_IDS.has(s.id)).map((s) => s.id)
+// 전설은 두 줄에 섞어 전시한다. 아래 줄 중앙은 안내 데스크와 단상 사이 통로다.
+const LEGEND_ROWS = [
+  ['grouper', 'moon-eoreumchi', 'golden-mandarin', 'century-snakehead', 'silver-king-trout', 'storm-kingfish', 'fire-dragonfish'],
+  ['rainbow-marlin', 'king-croaker', 'glacier-king', null, 'thousand-turtle', 'snowwhite-taimen', 'oarfish'],
+] as const
+const legends = new Set(SPECIES.filter((s) => s.rarity === 'legend').map((s) => s.id))
 /** 어종 → 받침대 칸(못 걷는 칸). 앞 칸(아래)에서 위를 보면 전시관 창 */
 export const HALL2_PEDESTALS: Readonly<Record<string, { tx: number; ty: number }>> = Object.fromEntries([
   ...MYTHIC_ROW.map((id, i) => [id, { tx: 15 + 2 * i, ty: 3 }]),
-  ...legends.map((id, i) => [id, { tx: LEGEND_AT[i][0], ty: LEGEND_AT[i][1] }]),
+  ...LEGEND_ROWS.flatMap((row, y) => row.flatMap((id, x) =>
+    id && legends.has(id) ? [[id, { tx: 8 + 3 * x, ty: 7 + 3 * y }]] : [],
+  )),
 ])
 /** 안내 데스크(전시관 창) 칸 */
 export const HALL2_DESK = { tx: 17, ty: 12 } as const
@@ -33,10 +38,10 @@ const ROWS = [
   'YFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFYYYY',
   'YFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFYYYY',
   'YFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFYYYY',
-  'YFFFFFFFYFFYFFYFFFFFFYFFYFFFFFFFFFFFFFFFFY',
+  'YFFFFFFFYFFYFFYFFYFFYFFYFFYFFFFFFFFFFFFFFY',
   'YFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFY',
   'YFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFY',
-  'YFFFFFFFYFFYFFYFFFFFFYFFYFFFFFFFFFFFFFFFFY',
+  'YFFFFFFFYFFYFFYFFFFFYFFYFFYFFFFFFFFFFFFFFY',
   'YFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFYYY',
   'YFFFFFFFFFFFFFFFFYFFFFFFFFFFFFFFFFFFFFFYYY',
   'YFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFYYY',

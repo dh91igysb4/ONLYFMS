@@ -29,7 +29,7 @@ const scene = [
   ['records','회관의 기록 액자',['fame'],'Game.tsx#frame','exact','fame-display.mjs#mountFame',
     '회관 1층 최대어는 기록 어종의 3D 박제와 길이, 나머지 액자는 1위의 얼굴과 옷을 입힌 흉상과 이름을 표시. 빈 게시판과 북벽 자리도 원작을 따른다.'],
   ['exhibition','전시관과 테마 효과',['gallery'],'scene.ts#galleryScene','exact','gallery-collection.mjs#mountCollection',
-    '영구 전시된 13종의 원작 지정석에 도감 모델을 배치. 확장 단계와 선택한 테마의 구매 부품만 표시.'],
+    '영구 전시된 16종의 원작 지정석에 도감 모델을 배치. 확장 단계와 선택한 테마의 구매 부품만 표시.'],
   ['vault','등대와 후원자',['vault'],'Game.tsx#sceneVaultOf','partial','shore-world.mjs#buildShore',
     '금고 단계와 기여 1위의 프로필, 이름표를 표시. 산책은 고정된 등대와 동상을 사용.'],
   ['facilities','개인 섬과 방문한 섬',['facilities'],'Game.tsx#facilitiesHere','exact','live-homes.mjs#liveCoast',

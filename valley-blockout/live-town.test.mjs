@@ -66,8 +66,8 @@ test('record mount and frame use supplied records, no trophy on empty boards',()
   assert.deepEqual(data[0].flatMap((n,i)=>data[1][i]>n?[i+16]:[]),[16,19])
 })
 
-test('all 175 mounted catches fit between the plaque, shelf posts and cornice',()=>{
-  assert.equal(SPECIES.length,175)
+test('all 215 mounted catches fit between the plaque, shelf posts and cornice',()=>{
+  assert.equal(SPECIES.length,215)
   assert.equal(mountedFish('missing'),null)
   const clearance=new T.Box3(new T.Vector3(-.82,1.2,-.1),new T.Vector3(.82,1.87,.41))
   for(const species of SPECIES){
@@ -144,7 +144,7 @@ test('the last game frame is mounted on the north wall without occupying the app
   assert.ok(wall[1]>wall[0])
 })
 
-test('empty exhibits, all 13 species, expansion tape, and independently purchased theme parts',()=>{
+test('empty exhibits, all 16 species, expansion tape, and independently purchased theme parts',()=>{
   const shapes=[],tileCounts=[]
   for(const step of [0,1,5]){
     const gallery=galleryScene({projects:[],theme:null,exhibits:step?SPECIAL_IDS:[],expansions:step})
@@ -153,7 +153,7 @@ test('empty exhibits, all 13 species, expansion tape, and independently purchase
       tileCounts.push(scene.getObjectByName('전시관').geometry.index.count)
     })
   }
-  assert.equal(shapes[0].length,13)
+  assert.equal(shapes[0].length,16)
   assert.ok(shapes[0].every((n,i)=>n<shapes[1][i]))
   assert.ok(tileCounts[0]>tileCounts[1]&&tileCounts[1]>tileCounts[2])
   const effects=new Set()
@@ -167,9 +167,9 @@ test('empty exhibits, all 13 species, expansion tape, and independently purchase
   assert.equal(effects.size,6)
 })
 
-test('all 11 pad states come from the original frame and leave paths untouched',()=>{
+test('all 14 pad states come from the original frame and leave paths untouched',()=>{
   const maps=Object.values(MAPS).filter(m=>m.teleporter)
-  assert.equal(maps.length,11)
+  assert.equal(maps.length,14)
   for(const map of maps)for(const teleporterOn of [false,true]){
     const frame={map,opened:ALL_AREAS_OPEN,teleporterOn}
     const world=area(map.id,false,frame)

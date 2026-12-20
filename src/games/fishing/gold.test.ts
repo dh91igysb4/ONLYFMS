@@ -44,9 +44,9 @@ describe('장비 가격', () => {
     // 바는 미니게임 균형을 깨지 않게 거의 늘리지 않는다(4단계 0.45에서 +0.05까지)
     expect(RODS[5].barBonus).toBeLessThanOrEqual(0.5)
   })
-  it('고급 낚싯대가 필요한 곳: 난파선 어종·신화를 뺀 모든 어종은 4단계 이하, 난파선 어종은 5 이상, 용왕 6', () => {
-    for (const s of SPECIES) if (s.rarity !== 'mythic' && s.area !== 'wreck') expect(s.minRod, s.id).toBeLessThanOrEqual(4)
-    for (const s of SPECIES) if (s.area === 'wreck') expect(s.minRod, s.id).toBeGreaterThanOrEqual(5)
+  it('고급 낚싯대가 필요한 곳: 난파선·유빙 어종·신화를 뺀 모든 어종은 4단계 이하, 난파선·유빙 어종은 5 이상, 용왕 6', () => {
+    for (const s of SPECIES) if (s.rarity !== 'mythic' && s.area !== 'wreck' && s.area !== 'floe') expect(s.minRod, s.id).toBeLessThanOrEqual(4)
+    for (const s of SPECIES) if (s.area === 'wreck' || s.area === 'floe') expect(s.minRod, s.id).toBeGreaterThanOrEqual(5)
     expect(SPECIES.filter((s) => s.rarity === 'mythic').map((s) => [s.id, s.minRod])).toEqual([['imugi', 5], ['white-dragon', 5], ['dragon-king', 6]])
   })
   it('후반 가격(v15): 장비 ×1.6, 지역 해금 ×2.2, 갯벌은 그대로', () => {
@@ -55,14 +55,17 @@ describe('장비 가격', () => {
     expect(['tideflat', 'swamp', 'summit', 'wreck'].map((a) => UNLOCKS[a as AreaId]!.price)).toEqual([30_000, 132_000, 264_000, 330_000])
   })
   it('총액(낚싯대·가방·찌·해금, 순간이동 제외)', () => {
-    expect(totalSinks()).toBe(2_572_300)
+    expect(totalSinks()).toBe(3_272_300)
   })
 })
 
 describe('진행 시뮬레이션 (감쇠 없음)', () => {
-  it('BUY_ORDER는 모든 품목을 한 번씩 산다', () => {
-    expect(plain).toHaveLength(RODS.length - 1 + BAGS.length - 1 + TACKLES.length + Object.keys(UNLOCKS).length)
-    expect(plain.reduce((a, m) => a + m.price, 0)).toBe(totalSinks())
+  it('BUY_ORDER는 엔드게임 지역 3개를 뺀 모든 품목을 한 번씩 산다', () => {
+    const optional = ['gorge', 'cape', 'floe'] as const
+    const additional = optional.reduce((n, id) => n + UNLOCKS[id]!.price, 0)
+    expect(additional).toBe(700_000)
+    expect(plain).toHaveLength(RODS.length - 1 + BAGS.length - 1 + TACKLES.length + Object.keys(UNLOCKS).length - optional.length)
+    expect(plain.reduce((a, m) => a + m.price, 0)).toBe(totalSinks() - additional)
   })
   it('첫 업그레이드는 1시간 안', () => {
     expect(plain[0].atHours).toBeLessThan(1)

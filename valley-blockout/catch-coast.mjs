@@ -208,17 +208,18 @@ function pincer(k,s,x,y,z,size,color,tip){
   oval(tip,x+s*.225*size,y+.17*size,z+.378*size,.083*size)
 }
 
-function crab(k,id,p){
+function crab(k,id,p,detail){
   const {loft,oval,line,eye}=k
   const blue=id==='blue-crab',mitt=id==='mitten-crab',lava=id==='lava-crab'
   const royal=id==='glacier-king',thorn=royal||id==='king-crab',furry=id==='horsehair-crab'
+  const fine=royal&&detail
   const ghost=id==='ghost-crab',spider=id==='spider-crab'||id.endsWith('snow-crab')
   const c=p.b??p.g,hi=p.B??p.G??p.o,trim=p.o??p.h??p.w??p.y??p.s??p.d,leg=blue?p.o:hi
   const b=royal?.294:thorn?.276:furry?.249:spider?.2:blue?.338:.26
   const h=spider?.2:ghost?.121:.164
   loft((i,t)=>i===1?trim:mix(c,hi,lava?.095:.2+.23*sin(t)),[[0,-h,0,b*.41,.119],
     [0,-h*.78,0,b*.78,.169],[0,-h*.39,.002,b*.96,.2],[0,h*.1,0,b,.22],
-    [0,h*.56,-.019,b*.94,.195],[0,h*.88,-.026,b*.73,.161],[0,h,-.023,b*.31,.085]],18)
+    [0,h*.56,-.019,b*.94,.195],[0,h*.88,-.026,b*.73,.161],[0,h,-.023,b*.31,.085]],fine?36:18)
   for(const s of sides){
     for(let i=0;i<(thorn?3:4);i++){
       const reach=id==='snow-crab'?.693:id==='red-snow-crab'?.56:thorn?.58:spider?.604:ghost?.476:.495
@@ -227,8 +228,21 @@ function crab(k,id,p){
       loft((j,t)=>j===3||j===6?trim:leg,[[s*b*.49,-.042,z,.033],[x*.68,high-.091,z,.035],
         [x*.797,high-.011,z,.03],[x*.821,high,z,.029],[x*.873,high-.022,z,.026],
         [x*.956,-.027-i*.044,z-.029,.024],[x,-.14-i*.038,z-.041,.019],
-        [x*.95,-(spider?.301:.166)-i*.046,z-.041,.003]],8)
-      oval(leg,x*.824,high-.013,z,.033,.033,.033,0,0,8)
+        [x*.95,-(spider?.301:.166)-i*.046,z-.041,.003]],fine?16:8)
+      oval(leg,x*.824,high-.013,z,.033,.033,.033,0,0,fine?14:8)
+      if(fine){
+        // A ridged guard over each knee and a faceted, gilded joint.
+        k.tag(1)
+        oval(trim,x*.824,high-.013,z+.022,.022,.022,.011,0,0,10)
+        k.tag(4)
+        oval(p.d,x*.824,high-.013,z+.029,.013,.013,.009,0,0,10)
+        k.tag(2)
+        for(let n=0;n<3;n++){
+          const v=x*(.752+.041*n)
+          loft(p.B,[[v,high-.025,z,.017],[v+s*.016,high+.046-.012*Math.abs(n-1),z,.002]],6)
+        }
+        k.tag(0)
+      }
     }
     if(blue)for(let j=0;j<4;j++){
       loft(c,[[s*b*.78,.016,.135-j*.073,.058,.07],[s*(b+.047),.03,.114-j*.073,.002]],8)
@@ -245,6 +259,19 @@ function crab(k,id,p){
       [s*.317,.014,.247,.044],[x,y-.032,.235,.036]],9)
     const size=thorn?.172:ghost?(s===1?.13:.089):spider?.134:.145
     pincer(k,s,x,y,.233,size,mitt?p.h:lava?p.o:hi,lava?p.O:mitt?p.G:mix(hi,glint,.47))
+    if(fine){
+      // Ice-blue enamel on the palm follows the slope of the pincers.
+      k.tag(1)
+      oval(trim,x+s*.037,y+.012,.288,.063,.051,.016,s*.73,0,16)
+      k.tag(4)
+      oval(p.d,x+s*.037,y+.012,.298,.045,.036,.017,s*.73,0,16)
+      k.tag(2)
+      for(let n=0;n<5;n++){
+        const a=n*.66-.24
+        oval(p.s,x+s*(.037+.037*cos(a)),y+.012+.023*sin(a),.312,.005,.006,.005,0,0,6)
+      }
+      k.tag(0)
+    }
     if(thorn||furry){
       k.tag(royal?2:0)
       const count=furry?23:8
@@ -264,6 +291,23 @@ function crab(k,id,p){
       oval(lava?p.o:mix(hi,trim,.33),s*f*b,h*.202,.213*Math.sqrt(1-f*f),.013,.009,.012,0,0,7)
     }
     if(lava)line(p.O,.008,[[s*.198,.017,.128],[s*.14,-.026,.178],[s*.095,.002,.203],[s*.07,-.038,.21],[0,-.063,.201]])
+  }
+  if(fine){
+    // The carapace is visible from both sides of a gallery stand.
+    for(const side of sides){
+      k.tag(1)
+      oval(trim,0,-.023,side*.205,.081,.083,.023,0,0,16)
+      k.tag(4)
+      oval(p.d,0,-.023,side*.218,.065,.067,.021,0,0,16)
+      k.tag(2)
+      for(let i=0;i<6;i++){
+        const a=i*tau/6
+        line(p.s,.005,[[0,-.023,side*.241],[.049*cos(a),-.023+.049*sin(a),side*.234]],.003)
+      }
+      k.tag(5)
+      oval(p.B,0,-.023,side*.243,.012)
+      k.tag(0)
+    }
   }
   return k.finish(id,.211,0,0)
 }
@@ -723,7 +767,7 @@ export function coast(id,detail=false){
   if(id==='thousand-turtle')return ancient(k,id,p,detail)
   if(/squid|octopus|cuttlefish/.test(id))return cephalopod(k,id,p)
   if(id==='horseshoe-crab')return horseshoe(k,id,p)
-  if(id.endsWith('-crab')||id==='glacier-king')return crab(k,id,p)
+  if(id.endsWith('-crab')||id==='glacier-king')return crab(k,id,p,detail)
   if(/crayfish|crawfish|shrimp|prawn|krill|isopod/.test(id))return shrimp(k,id,p)
   if(/frog|olm|tadpole/.test(id))return amphibian(k,id,p)
   if(id.endsWith('-turtle'))return turtle(k,id,p)

@@ -54,5 +54,17 @@ exports[`지역 가격 보정(r4) > 섬·갯벌·산정 호수만 오르고 전�
     "dragon-king",
     30000,
   ],
+  [
+    "moon-eoreumchi",
+    4500,
+  ],
+  [
+    "storm-kingfish",
+    7000,
+  ],
+  [
+    "glacier-king",
+    9500,
+  ],
 ]
 `;

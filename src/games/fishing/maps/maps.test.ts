@@ -122,7 +122,7 @@ function baseStarts(map: MapDef): Tile[] {
 
 describe('맵 등록부', () => {
   it('모든 지역에 맵이 있고 mapFor가 같은 값을 준다', () => {
-    expect(Object.keys(MAPS).sort()).toEqual(['cave', 'farm', 'forest', 'hall', 'hall2', 'island', 'lake', 'river', 'summit', 'swamp', 'tideflat', 'village', 'wreck'])
+    expect(Object.keys(MAPS).sort()).toEqual(['cape', 'cave', 'farm', 'floe', 'forest', 'gorge', 'hall', 'hall2', 'island', 'lake', 'river', 'summit', 'swamp', 'tideflat', 'village', 'wreck'])
     // 내 섬(isle)은 섬 모양마다, 광산(mine)은 층마다 맵이 달라 등록부에 없다(isle.test.ts, mine/floors.test.ts)
     for (const { id } of AREAS) {
       if (id === 'isle' || id === 'home' || id === 'mine') continue
@@ -273,8 +273,8 @@ describe('마을', () => {
     expect(bfs(village, doorSpot(village)!).get(key(end))).toBe(34)
   })
 
-  it('북쪽 출구는 강, 서쪽 끝 출구는 갯벌로 간다', () => {
-    expect(village.exits.map((e) => [exitSide(e), e.target])).toEqual([['n', 'river'], ['w', 'tideflat'], ['at', 'hall'], ['at', 'hall']])
+  it('북쪽 출구는 강, 서쪽 출구는 갯벌, 동쪽 출구는 등대 갯바위로 간다', () => {
+    expect(village.exits.map((e) => [exitSide(e), e.target])).toEqual([['n', 'river'], ['w', 'tideflat'], ['at', 'hall'], ['at', 'hall'], ['e', 'cape']])
   })
 
   it('선착장 하나(→ 섬): 잠긴 상태에서 걸어서 front에 닿고 그 자리·방향이 dock, front는 부두 끝이 아니다', () => {
@@ -296,9 +296,9 @@ describe('마을', () => {
 })
 
 describe('강·숲 출구', () => {
-  it('강: 남쪽 → 마을, 서쪽 → 숲, 북쪽 → 산 호수', () => {
+  it('강: 남쪽 → 마을, 서쪽 → 숲, 북쪽 → 산 호수, 동쪽 → 안개 계곡', () => {
     const river = MAPS.river!
-    expect(river.exits.map((e) => [exitSide(e), e.target]).sort()).toEqual([['n', 'lake'], ['s', 'village'], ['w', 'forest']])
+    expect(river.exits.map((e) => [exitSide(e), e.target]).sort()).toEqual([['e', 'gorge'], ['n', 'lake'], ['s', 'village'], ['w', 'forest']])
   })
 
   it('강: 다리가 있고 다리 위에서 강을 보면 river', () => {
@@ -323,6 +323,8 @@ describe('잠긴 문', () => {
   // [맵, 문 지역, 모양, 문 너머 출구 target]
   const CASES = [
     ['river', 'lake', 'broken-bridge'],
+    ['river', 'gorge', 'rubble'],
+    ['village', 'cape', 'rubble'],
     ['forest', 'cave', 'rubble'],
     ['village', 'tideflat', 'driftwood'],
     ['forest', 'swamp', 'vines'],
@@ -334,9 +336,9 @@ describe('잠긴 문', () => {
     expect(map.gates.filter((g) => g.area === area).map((g) => g.look)).toEqual([look])
   })
 
-  it('문이 있는 맵은 강(산 호수)·숲(동굴·늪지)·마을(갯벌)·산 호수(산정)뿐', () => {
+  it('문이 있는 맵은 강(산 호수·계곡)·숲(동굴·늪지)·마을(갯벌·갯바위)·산 호수(산정)뿐', () => {
     const gated = ALL.filter((m) => m.gates.length > 0).map((m) => [m.id, m.gates.map((g) => g.area)])
-    expect(gated).toEqual([['village', ['tideflat']], ['river', ['lake']], ['forest', ['cave', 'swamp']], ['lake', ['summit']]])
+    expect(gated).toEqual([['village', ['tideflat', 'cape']], ['river', ['lake', 'gorge']], ['forest', ['cave', 'swamp']], ['lake', ['summit']]])
   })
 
   it('강의 무너진 다리 칸은 rows에서 다리(H)다(열리면 그대로 건넌다)', () => {

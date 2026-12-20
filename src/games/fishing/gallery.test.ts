@@ -8,7 +8,7 @@ import { MIN_FIGHT_MS, SPECIES } from './data.ts'
 import { fishSellPrice, logic, rollCatch, type Fish, type State } from './logic.ts'
 import { conditionsAt } from './clock.ts'
 import { DONE_ACHV } from './achievements.ts'
-import { ACTIVE_CAP_MS, ADV_DOSE_MS, EXPANSIONS, GOLD_BUDGET, POTION_MS, PROJECTS, SPECIAL_IDS, newGallery, stageB, stageC, type Gallery } from './gallery.ts'
+import { ACTIVE_CAP_MS, ADV_DOSE_MS, EXPANSIONS, GOLD_BUDGET, POTION_MS, PROJECTS, CORE_EXHIBIT_IDS, SPECIAL_IDS, newGallery, stageB, stageC, type Gallery } from './gallery.ts'
 
 const T0 = Date.UTC(2026, 10, 28, 3)
 type R = { state: State; result?: unknown; gold?: number } | { error: string }
@@ -69,9 +69,22 @@ describe('기증·영구 전시', () => {
     expect([m.gold, stageB(m.state.gallery)]).toEqual([-250_000, true])
     expect(err(act(s, { type: 'exhibit', species: 'grouper', price: 100_000 }, { gold: 99_999 }))).toBe('not_enough_gold')
   })
-  it('13종 전시 합계 175만 G, 모두 전시하면 C단계', () => {
+  it.each(['moon-eoreumchi', 'storm-kingfish', 'glacier-king'])('%s 전설을 재포획 기증 2회와 10만 JWD로 전시하고 저장한다', (id) => {
+    const s = st({ legends: [id], bag: [fish(1, id, { origin: 'recatch' }), fish(2, id, { origin: 'recatch' })], nextFishId: 3 })
+    const one = ok(act(s, { type: 'donate', index: 0, id: 1 })).state
+    const two = ok(act(one, { type: 'donate', index: 0, id: 2 })).state
+    const posted = ok(act(two, { type: 'exhibit', species: id, price: 100_000 }))
+    expect(posted.gold).toBe(-100_000)
+    expect(posted.state.gallery.exhibits).toEqual([id])
+    expect(posted.state.gallery.donated).toEqual({})
+    expect(logic.migrate!(posted.state, logic.version).gallery.exhibits).toEqual([id])
+    expect(err(act(posted.state, { type: 'exhibit', species: id, price: 100_000 }))).toBe('exhibited')
+  })
+  it('16종 전시 합계 205만 JWD, C단계는 기존 13종으로 유지한다', () => {
     const fees = SPECIAL_IDS.map((id) => (SPECIES.find((s) => s.id === id)!.rarity === 'mythic' ? 250_000 : 100_000))
-    expect([SPECIAL_IDS.length, fees.reduce((a, b) => a + b, 0)]).toEqual([13, 1_750_000])
+    expect([SPECIAL_IDS.length, fees.reduce((a, b) => a + b, 0)]).toEqual([16, 2_050_000])
+    expect(CORE_EXHIBIT_IDS).toHaveLength(13)
+    expect(stageC({ exhibits: [...CORE_EXHIBIT_IDS] })).toBe(true)
     expect(stageC({ exhibits: [...SPECIAL_IDS] })).toBe(true)
     expect(stageC({ exhibits: SPECIAL_IDS.slice(1) })).toBe(false)
   })
@@ -160,7 +173,7 @@ describe('migrate v27 gallery', () => {
   })
 })
 
-const C = { exhibits: [...SPECIAL_IDS] } // 13종 전시 = C단계
+const C = { exhibits: [...CORE_EXHIBIT_IDS] } // 13종 전시 = C단계
 const allMats = (n: number) => ({ village: n, river: n, forest: n, lake: n, cave: n, island: n, tideflat: n, swamp: n, summit: n, wreck: n })
 
 describe('C단계 제작법(P3)', () => {

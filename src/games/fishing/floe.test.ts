@@ -1,13 +1,7 @@
-// 유빙 바다(신규 지역, 기능 플래그 REGION_FLAGS.floe) 시험. 신규 지역 세 곳을 모두 켠 세계로 본다.
-// 플래그를 켠 세계는 vi.mock으로 regions.ts를 바꿔 본다(data.ts·maps가 모듈을 읽을 때 플래그를 본다).
-// 플래그가 꺼진 지금 게임이 그대로인지는 regionsOff.test.ts가 본다.
-import { describe, expect, it, vi } from 'vitest'
-
-vi.mock('./regions.ts', () => ({
-  REGION_FLAGS: { gorge: true, cape: true, floe: true },
-  regionOn: () => true,
-}))
-
+// 출시 구성의 세 지역을 함께 검증한다. 일부 지역만 켜는 구성은 gorge.test.ts와 cape.test.ts가 다룬다.
+import { describe, expect, it } from 'vitest'
+import { REGION_FLAGS } from './regions.ts'
+import { HALL2_PEDESTALS } from './maps/hall2.ts'
 import { WEATHERS, conditionsAt, type Conditions, type Season, type Weather } from './clock.ts'
 import { AREAS, CAPE_SPECIES, CHALLENGES, DEFAULT_AREAS, FLOE_SPECIES, GORGE_SPECIES, SPECIES, UNLOCKS, areaMinRod, speciesAvailable } from './data.ts'
 import { SPECIAL_IDS } from './gallery.ts'
@@ -105,9 +99,13 @@ describe('유빙 바다 데이터(플래그 켬)', () => {
     for (const s of FLOE_SPECIES) expect(SPRITES[`fish-${s.id}`], s.id).toBeDefined()
   })
 
-  it('전시관: 신규 지역 전설 3종은 전시 대상이 아니다(기존 13종 그대로)', () => {
-    expect(SPECIAL_IDS).toHaveLength(13)
-    for (const id of ['moon-eoreumchi', 'storm-kingfish', 'glacier-king']) expect(SPECIAL_IDS).not.toContain(id)
+  it('출시 구성에는 신규 지역 전설 3종의 전시 자리가 있다', () => {
+    expect(REGION_FLAGS).toEqual({ gorge: true, cape: true, floe: true })
+    expect(SPECIAL_IDS).toHaveLength(16)
+    for (const id of ['moon-eoreumchi', 'storm-kingfish', 'glacier-king']) {
+      expect(SPECIAL_IDS).toContain(id)
+      expect(HALL2_PEDESTALS[id]).toBeDefined()
+    }
   })
 })
 

@@ -235,10 +235,6 @@ export const GORGE_SPECIES: readonly Species[] = [
 ]
 
 /**
- * 신규 지역 어종 id(플래그와 상관없이 전부). 전시관(마을회관 2층) 받침대는 기존 전설 10·신화 3 자리뿐이라
- * 신규 지역 전설은 받침대·그림을 더할 때까지 전시 대상(gallery.ts SPECIAL_IDS)에서 뺀다
- */
-/**
  * 등대 갯바위 어종 14종(흔함 5·드묾 5·희귀 3·전설 1, 기획 문서 「등대 갯바위」 표). 여름이 제철(벵에돔·부시리, 비·눈 오면 혹돔)이고
  * 능성어는 늘 나오는 희귀. 전설 폭풍왕 부시리는 여름 뇌우. 무늬오징어는 가을, 갑오징어는 봄.
  * 기획 표와 다른 점: 자리마다 흔함 4·드묾 2가 늘 있어야 해서(data.test) 쥐치·용치놀래기를 두 자리 모두로 넓혔고,
@@ -285,6 +281,7 @@ export const FLOE_SPECIES: readonly Species[] = [
   { id: 'glacier-king', name: '빙해 대왕게', rarity: 'legend', basePrice: 9500, minCm: 150, maxCm: 250, difficulty: 0.97, minRod: 5, behavior: 'sinker', area: 'floe', spots: ['pack'], seasons: ['winter'], weather: 'blizzard', legend: { power: 0.95 } },
 ]
 
+/** 해역을 열기 전에도 유효한 도감 그림 순서와 기존 전시 보상 판정에 쓴다. */
 export const REGION_SPECIES_IDS: ReadonlySet<string> = new Set([...GORGE_SPECIES, ...CAPE_SPECIES, ...FLOE_SPECIES].map((s) => s.id))
 
 export const SPECIES: Species[] = [

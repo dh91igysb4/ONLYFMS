@@ -1062,7 +1062,7 @@ function migrate(raw: unknown, fromVersion: number): State {
   }
 }
 
-/** v27 gallery: 알려진 칸만. 전시·기증은 발견한 13종만, 재료·시간·예산은 범위 안 정수 */
+/** v27 gallery: 알려진 칸만. 전시·기증은 발견한 전설·신화만, 재료·시간·예산은 범위 안 정수 */
 function migrateGallery(raw: unknown, legends: readonly string[]): Gallery {
   const base = newGallery()
   if (!isObj(raw)) return base
@@ -1525,7 +1525,8 @@ export const logic: WorldLogic<State, Action, View> = {
   //     (벚나무·파라솔·단풍나무·눈사람). 데일리 「제철 낚기」(d-season), 업적 「여러 날씨에서 낚기」(a-weathers)·숨은 업적 「번개를 낚은 자」
   //     (h-thunder-legend, 통계 weathers). 데일리 뽑기 후보가 늘어 같은 난수의 과제가 달라진다
   // 55: v54 계절 기록을 보존하며 3D 얼굴을 공개 캐릭터 기록에 반영한다.
-  version: 55,
+  // 56: 안개 계곡·등대 갯바위·유빙 바다 및 전설 전시 3종. 기존 세이브의 해금과 전시는 그대로 둔다.
+  version: 56,
   wallet: true,
   init,
   migrate,
@@ -1909,7 +1910,7 @@ function brew(state: State, a: Record<string, unknown>, gold: number): Out {
   if (a.alt !== undefined && (a.alt !== true || id !== 'calm')) return { error: 'bad_action' }
   if (a.adv !== undefined && a.adv !== true) return { error: 'bad_action' }
   const g = state.gallery
-  // C단계 제작법(13종 전시 뒤): 3병을 보관함에 넣는다(마시기는 drink)
+  // C단계 제작법(기본 13종 전시 뒤): 3병을 보관함에 넣는다(마시기는 drink)
   if (a.adv === true) {
     if (!stageC(g)) return { error: 'need_all_exhibits' }
     const r = a.alt === true ? ADV_CALM_ALT : ADV_POTIONS[id]
@@ -1951,7 +1952,7 @@ function drink(state: State, a: Record<string, unknown>): Out {
   }
 }
 
-/** 완료 후 목표 사기(P4, 13종 전시 뒤): 테마 부품·시설, r4 가격·재료. 영구 소유 */
+/** 완료 후 목표 사기(P4, 기본 13종 전시 뒤): 테마 부품·시설, r4 가격·재료. 영구 소유 */
 function buyProject(state: State, a: Record<string, unknown>, gold: number): Out {
   if (!featureOn('exhibit')) return { error: 'feature_off' }
   if (!stageC(state.gallery)) return { error: 'need_all_exhibits' }

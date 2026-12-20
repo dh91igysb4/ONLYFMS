@@ -38,9 +38,9 @@ test('일반 어종은 색을 제외한 조형도 서로 다르며 한 번에 �
   assert.throws(()=>finfish('unknown'),RangeError)
 })
 
-test('전설 여섯 종의 확대 조형과 게임 조형이 같은 체형과 마감 구분을 유지한다',()=>{
+test('전설 여덟 종의 확대 조형과 게임 조형이 같은 체형과 마감 구분을 유지한다',()=>{
   const legends=SPECIES.filter(s=>s.rarity==='legend'&&finfishIds.includes(s.id))
-  assert.equal(legends.length,6)
+  assert.equal(legends.length,8)
   for(const {id} of legends){
     const meshes=[false,true].map(quality=>finfish(id,quality).children[0])
     try{

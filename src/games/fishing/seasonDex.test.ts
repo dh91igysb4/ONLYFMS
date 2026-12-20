@@ -19,7 +19,7 @@ const fish = (species: string, season: Season): GoalEvent => ({
 
 describe('제철 어종 목록', () => {
   it('계절마다 전설·신화가 아닌 한두 계절·세 계절 어종이고, 네 계절 모두 나오는 어종은 없다', () => {
-    expect(SEASON_LIST.map((s) => SEASON_DEX[s].length)).toEqual([15, 19, 20, 12])
+    expect(SEASON_LIST.map((s) => SEASON_DEX[s].length)).toEqual([18, 22, 23, 16])
     for (const s of SEASON_LIST) {
       for (const id of SEASON_DEX[s]) {
         const sp = SPECIES.find((x) => x.id === id)!

@@ -13,8 +13,8 @@ import {TILE} from '../src/games/fishing/map.ts'
 import {sceneAvatar} from './audit/scene-avatar.mjs'
 import {fishingMotion} from './fishing-motion.mjs'
 
-test('원작 175종의 ID와 입체 모델이 일대일로 대응한다',()=>{
-  assert.equal(SPECIES.length,175)
+test('원작 215종의 ID와 입체 모델이 일대일로 대응한다',()=>{
+  assert.equal(SPECIES.length,215)
   assert.deepEqual([...catchIds].sort(),SPECIES.map(s=>s.id).sort())
   assert.equal(catchModel('constructor'),null)
   for(const s of SPECIES){

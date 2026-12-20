@@ -23,6 +23,7 @@ function fromVillage(world,layout){
   return [
     link(north,'river',tile(m.exits.find(e=>e.target==='river').entry),'path'),
     link(west,'tideflat',tile(m.exits.find(e=>e.target==='tideflat').entry),'path'),
+    ...m.exits.filter(e=>e.target==='cape').map(e=>link(gate(m,e),e.target,tile(e.entry),'path')),
     link(westHall,'hall',tile(westDoor.entry),'door','마을회관 서문'),
     link(eastHall,'hall',tile(eastDoor.entry),'door','마을회관 동문'),
     link([pier[0]+1,pier[1]-1],'island',tile(m.docks[0].entry),'boat'),

@@ -23,8 +23,8 @@ import { econRate } from '../economy.ts'
 
 /** 신화를 뺀 어종이 요구하는 가장 높은 낚싯대. 이보다 높은 단계는 "고급 장비"(신화만 그 단계를 요구할 수 있다) */
 const PREMIUM_ROD = Math.max(...SPECIES.filter((s) => s.rarity !== 'mythic').map((s) => s.minRod))
-/** 그 낚싯대가 있어야 들어가는 지역 이름들(난파선 앞바다는 백골 이상) */
-const areasNeeding = (tier: number) => AREAS.filter((a) => a.minRod === tier)
+/** 같은 단계의 낚싯대가 필요한 지역 해금을 모두 안내한다. */
+const areasNeeding = (tier: number) => AREAS.filter((a) => UNLOCKS[a.id]?.minRod === tier)
 const gold = (n: number) => `${n.toLocaleString('ko-KR')} JWD`
 const speciesName = (id: string) => SPECIES.find((s) => s.id === id)?.name ?? id
 /** 이 판에 있는 어종인가. 더 새 서버가 준 모르는 id는 그림·가격 없이 이름(id)만 보인다 */
@@ -488,14 +488,15 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
           const owned = rod.tier <= view.rodTier
           const next = rod.tier === view.rodTier + 1
           const short = view.gold < rod.price
+          const unlocks = areasNeeding(rod.tier)
           return (
             <li key={rod.tier} className={`fish-rod${owned ? ' fish-rod-owned' : ''}`}>
               <ItemIcon id={`rod-${rod.tier}`} sprite={`rod-${rod.tier}`} />
               <div className="fish-rod-info">
                 <strong>{rod.name}</strong>
                 <span className="muted">{rod.price === 0 ? '기본' : gold(rod.price)}</span>
-                {!owned && areasNeeding(rod.tier).length > 0 && <span className="muted">{areasNeeding(rod.tier).map((a) => `${a.name}(${UNLOCKS[a.id]?.name ?? '해금'})`).join('·') + '를 열 수 있습니다'}</span>}
-                {rod.tier > PREMIUM_ROD && !owned && areasNeeding(rod.tier).length === 0 && <span className="muted">고급 장비 · 신화 말고는 없어도 모든 물고기를 낚습니다</span>}
+                {!owned && unlocks.length > 0 && <span className="muted">{unlocks.map((a) => `${a.name}(${UNLOCKS[a.id]?.name ?? '해금'})`).join('·') + '를 열 수 있습니다'}</span>}
+                {rod.tier > PREMIUM_ROD && !owned && unlocks.length === 0 && <span className="muted">고급 장비 · 신화 말고는 없어도 모든 물고기를 낚습니다</span>}
                 {owned && <span className="fish-rod-state">{rod.tier === view.rodTier ? '사용 중' : '보유'}</span>}
                 {next && short && <span className="fish-shop-note">JWD가 부족합니다</span>}
                 {!owned && !next && <span className="muted">이전 단계를 먼저 사야 합니다</span>}

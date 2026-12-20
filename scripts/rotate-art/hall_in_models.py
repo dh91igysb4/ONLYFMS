@@ -265,7 +265,7 @@ PLACE = [
     ('hall-fitting', 'hall', *tile(29, 15, 2, 2), 6),
     ('hall-stairs', 'both', 608, 176, 48, 96, 0),
     *[('hall-pedestal-gold', 'hall2', tx * T + 1, 3 * T + 1, 14, 14, 0) for tx in (15, 17, 19)],
-    *[('hall-pedestal', 'hall2', tx * T + 1, ty * T + 1, 14, 14, 0) for ty in (7, 10) for tx in (8, 11, 14, 21, 24)],
+    *[('hall-pedestal', 'hall2', tx * T + 1, ty * T + 1, 14, 14, 0) for ty in (7, 10) for tx in range(8, 27, 3) if (tx, ty) != (17, 10)],
     ('hall-infodesk', 'hall2', 17 * T - 3, 12 * T + 2, 22, 13, 0),
 ]
 

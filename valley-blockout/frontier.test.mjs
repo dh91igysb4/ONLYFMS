@@ -1,18 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {REGION_FLAGS} from '../src/games/fishing/regions.ts'
-
-// Node runs each test file in its own process. Enable the staged catalogue
-// here before importing any map constructors, not in the application.
-Object.assign(REGION_FLAGS,{gorge:true,cape:true,floe:true})
-const {SPECIES,REGION_SPECIES_IDS}=await import('../src/games/fishing/data.ts')
-const {catchModel,catchIds}=await import('./catch-model.mjs')
-const {MAPS}=await import('../src/games/fishing/maps/index.ts')
-const {isWalkable,TILE,castTarget}=await import('../src/games/fishing/map.ts')
-const {buildLiveScene}=await import('./live-render.mjs')
-const {fishingSample}=await import('./audit/fishing-sample.mjs')
-const {mainland}=await import('./seam-view.mjs')
+import {SPECIES,REGION_SPECIES_IDS} from '../src/games/fishing/data.ts'
+import {catchModel,catchIds} from './catch-model.mjs'
+import {MAPS} from '../src/games/fishing/maps/index.ts'
+import {isWalkable,TILE,castTarget} from '../src/games/fishing/map.ts'
+import {buildLiveScene} from './live-render.mjs'
+import {fishingSample} from './audit/fishing-sample.mjs'
+import {mainland} from './seam-view.mjs'
 
 test('신규 40종과 도감 모델이 일치하고 전설 3종은 광택 레이어가 있다',()=>{
   assert.equal(REGION_SPECIES_IDS.size,40)

@@ -117,7 +117,7 @@ describe('map grid', () => {
     }
   })
 
-  it('border tiles are not walkable except the north edge (river, seamless) and the west edge beside the tideflat (ty 4+)', () => {
+  it('border tiles are not walkable except the north river edge, west tideflat and east cape exits', () => {
     for (let tx = 0; tx < MAP_W; tx++) {
       if (exitAt(VILLAGE, center(tx, 0)) !== null) expect(isWalkable(VILLAGE, tx, 0, ALL_AREAS_OPEN), `(${tx},0)`).toBe(true)
       expect(isWalkable(VILLAGE, tx, MAP_H - 1, ALL_AREAS_OPEN), `(${tx},${MAP_H - 1})`).toBe(false)
@@ -125,7 +125,7 @@ describe('map grid', () => {
     for (let ty = 0; ty < MAP_H; ty++) {
       if (ty < 4) expect(isWalkable(VILLAGE, 0, ty, ALL_AREAS_OPEN), `(0,${ty})`).toBe(false)
       if (exitAt(VILLAGE, center(0, ty))?.target === 'tideflat') expect(isWalkable(VILLAGE, 0, ty, ALL_AREAS_OPEN), `(0,${ty})`).toBe(true)
-      expect(isWalkable(VILLAGE, MAP_W - 1, ty, ALL_AREAS_OPEN), `(${MAP_W - 1},${ty})`).toBe(false)
+      expect(isWalkable(VILLAGE, MAP_W - 1, ty, ALL_AREAS_OPEN), `(${MAP_W - 1},${ty})`).toBe(ty >= 19 && ty <= 21)
     }
   })
 

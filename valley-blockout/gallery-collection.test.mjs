@@ -19,13 +19,15 @@ function visit(s,check){
   const room=buildRegion(world,{value:0},links)
   try{
     const plinths=room.models.filter(o=>o.name==='전시대')
-    assert.equal(plinths.length,13)
+    assert.equal(plinths.length,16)
     check(room,plinths)
   }finally{disposeRegion(room.scene,room.player)}
 }
 
 test('전시료 납부 전과 빈 전시관에는 전시물과 입자가 없고, 지정석에만 해당 어종을 올린다',()=>{
-  for(const ids of [[],['dragon-king','oarfish','thousand-turtle'],SPECIAL_IDS]){
+  const newcomers=['moon-eoreumchi','storm-kingfish','glacier-king']
+  assert.deepEqual(newcomers.map(id=>HALL2_PEDESTALS[id]),[{tx:11,ty:7},{tx:23,ty:7},{tx:14,ty:10}])
+  for(const ids of [[],newcomers,SPECIAL_IDS.filter(id=>!newcomers.includes(id)),['dragon-king','oarfish','thousand-turtle'],SPECIAL_IDS]){
     const s=frame(ids)
     visit(s,({animate},plinths)=>{
       const seen=[]

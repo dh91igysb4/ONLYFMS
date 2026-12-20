@@ -6,7 +6,7 @@ import {kingGirdles} from './catch-king.mjs'
 import {myth,mythIds} from './catch-myth.mjs'
 
 test('신화·특수 어종은 각자 다른 입체 형태와 원작 색을 사용한다',()=>{
-  assert.equal(mythIds.length,31)
+  assert.equal(mythIds.length,32)
   assert.deepEqual(mythIds.filter(id=>SPECIES.find(s=>s.id===id)?.rarity==='mythic'),
     SPECIES.filter(s=>s.rarity==='mythic').map(s=>s.id))
   const shapes=new Map()

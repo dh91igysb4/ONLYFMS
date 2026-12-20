@@ -7,11 +7,11 @@ import {regalia} from './catch-lustre.mjs'
 import {catchAura} from './catch-aura.mjs'
 import {catchDisplay} from './live-fishing.mjs'
 
-test('본편 등급표의 신화 3종과 전설 10종에만 고유한 빛과 확대 모델을 쓴다',()=>{
+test('본편 등급표의 신화 3종과 전설 13종에만 고유한 빛과 확대 모델을 쓴다',()=>{
   const records=SPECIES.filter(s=>regalia(s))
   assert.deepEqual(records,SPECIES.filter(s=>s.rarity==='mythic'||s.rarity==='legend'))
   assert.equal(records.filter(s=>s.rarity==='mythic').length,3)
-  assert.equal(records.length,13)
+  assert.equal(records.length,16)
   const colours=new Set()
   for(const {id} of records){
     const fish=catchModel(id,true),base=catchModel(id)
@@ -38,7 +38,7 @@ test('본편 등급표의 신화 3종과 전설 10종에만 고유한 빛과 확
       assert.equal(aura.group.children.length,0)
     }finally{fish.dispose();base.dispose()}
   }
-  assert.equal(colours.size,13)
+  assert.equal(colours.size,16)
   const fish=catchModel('clownfish',true)
   assert.equal(catchAura(fish),null)
   fish.dispose()

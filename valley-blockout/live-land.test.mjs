@@ -21,7 +21,7 @@ function sample(id,options={}){
   return {w,scene,tick}
 }
 
-test('five progress gates follow only the original opened set, including a missing bridge deck',()=>{
+test('seven progress gates follow only the original opened set, including a missing bridge deck',()=>{
   const looks=[]
   for(const id of ['village','river','forest','lake']){
     const map=source(id)
@@ -33,12 +33,13 @@ test('five progress gates follow only the original opened set, including a missi
       assert.equal(locked.scene.children[0].userData.gate,g.look)
       looks.push(g.look)
       assert.equal(open.w.liveGates.length,0)
-      if(id==='river')for(let x=24;x<=25;x++)for(let z=2;z<=3;z++){
+      if(g.look==='broken-bridge')for(let x=24;x<=25;x++)for(let z=2;z<=3;z++){
         assert.equal(locked.w.tiles[z][x],'river')
         assert.equal(open.w.tiles[z][x],'plank')
       }
     }
   }
+  assert.equal(looks.length,7)
   assert.equal(new Set(looks).size,5)
 })
 

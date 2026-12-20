@@ -1,6 +1,12 @@
-// 신규 지역 기능 플래그가 꺼진 지금(regions.ts): 안개 계곡·등대 갯바위·유빙 바다가 데이터·맵 어디에도 없고 게임이 그대로다.
-// 켠 세계는 gorge.test.ts·cape.test.ts·floe.test.ts가 본다. 켤 때는 그 지역 시험을 이 파일에서 빼고 개수 시험(175종·지역 10곳·해금 7곳 등)을 함께 고친다.
-import { describe, expect, it } from 'vitest'
+// 출시 후에도 세 지역을 비활성화한 구성에서 이전 데이터와 지도 경계를 유지한다.
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('./regions.ts', async (importOriginal) => {
+  const { regionOn } = await importOriginal<typeof import('./regions.ts')>()
+  const disabled = { gorge: false, cape: false, floe: false }
+  return { REGION_FLAGS: disabled, regionOn: (id: keyof typeof disabled, flags = disabled) => regionOn(id, flags) }
+})
+
 import { REGION_FLAGS, regionOn } from './regions.ts'
 import { AREAS, CAPE_SPECIES, CHALLENGES, FLOE_SPECIES, GORGE_SPECIES, SPECIES, UNLOCKS } from './data.ts'
 import { MAPS } from './maps/index.ts'
@@ -10,7 +16,7 @@ import { capeMap } from './maps/cape.ts'
 import { TILE_CHARS } from './map.ts'
 
 describe('신규 지역 플래그 꺼짐', () => {
-  it('REGION_FLAGS는 모두 false(3D 지형·어획 모델이 준비되면 켠다)', () => {
+  it('모두 끄면 세 지역이 비활성화되고 별도 설정값도 적용된다', () => {
     expect(REGION_FLAGS).toEqual({ gorge: false, cape: false, floe: false })
     expect(regionOn('gorge')).toBe(false)
     expect(regionOn('cape')).toBe(false)
@@ -27,12 +33,12 @@ describe('신규 지역 플래그 꺼짐', () => {
     expect(SPECIES).toHaveLength(175)
     for (const s of [...GORGE_SPECIES, ...CAPE_SPECIES, ...FLOE_SPECIES]) expect(SPECIES.some((x) => x.id === s.id)).toBe(false)
   })
-  it('강 맵은 지금 칸 그대로(동쪽 출구·낙석 문 없음)', () => {
+  it('강 맵은 기존 칸 그대로(동쪽 출구·낙석 문 없음)', () => {
     expect(RIVER).toEqual(riverMap(false))
     expect(RIVER.exits.map((e) => e.target)).toEqual(['village', 'forest', 'lake'])
     expect(RIVER.gates.map((g) => g.area)).toEqual(['lake'])
   })
-  it('마을 맵은 지금 칸 그대로(동쪽 출구·바위 문 없음)', () => {
+  it('마을 맵은 기존 칸 그대로(동쪽 출구·바위 문 없음)', () => {
     expect(VILLAGE).toEqual(villageMap(false))
     expect(VILLAGE.exits.map((e) => e.target)).toEqual(['river', 'tideflat', 'hall', 'hall'])
     expect(VILLAGE.gates.map((g) => g.area)).toEqual(['tideflat'])
@@ -42,7 +48,7 @@ describe('신규 지역 플래그 꺼짐', () => {
     expect(capeMap(false).docks).toEqual([])
     expect(capeMap(true).docks.map((d) => d.target)).toEqual(['floe'])
   })
-  it('갯바위 바닥 칸(G)은 있지만 지금 맵 어디에도 쓰이지 않는다', () => {
+  it('갯바위 바닥 칸(G)은 있지만 비활성 맵 어디에도 쓰이지 않는다', () => {
     expect(TILE_CHARS.G).toBe('crag')
     for (const m of Object.values(MAPS)) expect(m!.rows.join('').includes('G'), m!.id).toBe(false)
   })

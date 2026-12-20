@@ -19,6 +19,7 @@ const cond = (season: Season, hour: number, weather: Weather = 'sun', minute = 0
 const byId = (id: string) => SPECIES.find((s) => s.id === id)!
 /** 어종 확장(2026-11-25) 전부터 있던 앞 94종 */
 const OLD94 = () => SPECIES.slice(0, 94)
+const FISHING_IDS = ['village', 'river', 'forest', 'lake', 'cave', 'island', 'tideflat', 'swamp', 'summit', 'wreck', 'gorge', 'cape', 'floe'] as const
 const OLD_IDS = [
   'anchovy', 'goby', 'horse-mackerel', 'mackerel', 'mullet', 'rockfish',
   'flounder', 'squid', 'red-seabream', 'seabass', 'yellowtail', 'grouper',
@@ -38,17 +39,17 @@ const SEASON_V53: Record<string, Partial<Species>> = {
 }
 /** 제철 개편에서 조건을 푼 희귀(밤 조건 뺌, 값 내림) */
 const FREED_V53: Record<string, number> = { lamprey: 1050, 'giant-squid': 1250 }
-/** 제철 개편에서 더한 늘 나오는 희귀 6종(SPECIES 맨 뒤): [id, 지역, 자리, 값] */
+/** 제철 개편에서 더한 늘 나오는 희귀 6종(170~175번째): [id, 지역, 자리, 값] */
 const NEW_V53: [string, string, string | undefined, number][] = [
   ['discus', 'summit', 'hotspring', 900], ['coho', 'summit', 'ice', 1000], ['bowfin', 'swamp', 'marsh', 1000],
   ['croaker', 'tideflat', undefined, 900], ['sailfish', 'island', 'sea', 850], ['striped-flounder', 'wreck', 'wreck', 1000],
 ]
 
 describe('fishing data', () => {
-  it('175 species, ids·names unique, old 12 ids kept, sizes and prices sane', () => {
-    expect(SPECIES).toHaveLength(175)
-    expect(new Set(SPECIES.map((s) => s.id)).size).toBe(175)
-    expect(new Set(SPECIES.map((s) => s.name)).size).toBe(175)
+  it('215 species, ids·names unique, old 12 ids kept, sizes and prices sane', () => {
+    expect(SPECIES).toHaveLength(215)
+    expect(new Set(SPECIES.map((s) => s.id)).size).toBe(215)
+    expect(new Set(SPECIES.map((s) => s.name)).size).toBe(215)
     for (const id of OLD_IDS) expect(SPECIES.some((s) => s.id === id)).toBe(true)
     for (const s of SPECIES) {
       expect(s.minCm).toBeLessThan(s.maxCm)
@@ -95,14 +96,18 @@ describe('fishing data', () => {
     }
     expect(added).toMatchSnapshot()
   })
-  it('제철 개편(v53): 제철 희귀 9종의 계절·날씨·배율·값, 조건을 푼 2종, boost는 이 9종만', () => {
+  it('제철 개편(v53): 제철 희귀 9종의 계절·날씨·배율·값, 조건을 푼 2종, 기존 175종의 boost는 이 9종만', () => {
     for (const [id, want] of Object.entries(SEASON_V53)) expect(byId(id), id).toMatchObject({ rarity: 'rare', ...want })
     for (const [id, p] of Object.entries(FREED_V53)) expect([byId(id).basePrice, byId(id).hours], id).toEqual([p, undefined])
-    expect(SPECIES.filter((s) => s.boost !== undefined).map((s) => s.id).sort()).toEqual(Object.keys(SEASON_V53).sort())
+    expect(SPECIES.slice(0, 175).filter((s) => s.boost !== undefined).map((s) => s.id).sort()).toEqual(Object.keys(SEASON_V53).sort())
+    expect(SPECIES.slice(175).filter((s) => s.boost !== undefined).map((s) => s.id)).toEqual([
+      'kkuguri', 'dark-bitterling', 'eoreumchi', 'mottled-eel', 'opaleye', 'bigfin-squid', 'cuttlefish',
+      'bulgyhead', 'kingfish', 'pacific-cod', 'pollock', 'king-crab', 'snow-crab',
+    ])
     expect(byId('arowana').hours).toBeUndefined()
   })
   it('제철 개편(v53): 늘 나오는 희귀 6종이 SPECIES 맨 뒤에, 조건 없이 그 자리에', () => {
-    const added = SPECIES.slice(169)
+    const added = SPECIES.slice(169, 175)
     expect(added.map((s) => [s.id, s.area, s.spots?.[0], s.basePrice])).toEqual(NEW_V53)
     for (const s of added) {
       expect(s.rarity, s.id).toBe('rare')
@@ -157,15 +162,18 @@ describe('fishing data', () => {
     expect(byId('anchovy').behavior).toBe('dart')
   })
   it('areas and defaults', () => {
-    expect(AREAS.map((a) => a.id)).toEqual(['village', 'river', 'forest', 'lake', 'cave', 'island', 'tideflat', 'swamp', 'summit', 'wreck', 'hall', 'hall2', 'isle', 'home', 'farm', 'mine'])
-    expect(FISHING_AREAS.map((a) => a.id)).toEqual(['village', 'river', 'forest', 'lake', 'cave', 'island', 'tideflat', 'swamp', 'summit', 'wreck'])
+    expect(AREAS.map((a) => a.id)).toEqual([...FISHING_IDS, 'hall', 'hall2', 'isle', 'home', 'farm', 'mine'])
+    expect(FISHING_AREAS.map((a) => a.id)).toEqual(FISHING_IDS)
     expect(DEFAULT_AREAS).toEqual(['village', 'river', 'forest', 'hall', 'isle', 'home'])
     expect(AREAS.find((a) => a.id === 'isle')).toEqual({ id: 'isle', name: '내 섬', spots: [] })
     expect(AREAS.find((a) => a.id === 'hall')).toEqual({ id: 'hall', name: '마을회관', spots: [] })
     expect(AREAS.find((a) => a.id === 'mine')).toEqual({ id: 'mine', name: '폐광', spots: [] })
   })
   it('UNLOCKS: lake·cave·island 5000/15000/50000, 갯벌·늪지 30000/132000, 산정·난파선 264000/330000(v15)(난파선은 백골 이상)', () => {
-    expect(Object.keys(UNLOCKS)).toEqual(['lake', 'cave', 'island', 'tideflat', 'swamp', 'summit', 'wreck'])
+    expect(Object.keys(UNLOCKS)).toEqual(['lake', 'cave', 'island', 'tideflat', 'swamp', 'summit', 'wreck', 'gorge', 'cape', 'floe'])
+    expect(UNLOCKS.gorge).toEqual({ price: 100000, name: '계곡 길 정비', minRod: 3 })
+    expect(UNLOCKS.cape).toEqual({ price: 200000, name: '갯바위 장화', minRod: 4 })
+    expect(UNLOCKS.floe).toEqual({ price: 400000, name: '쇄빙선', minRod: 5 })
     expect(UNLOCKS.summit).toEqual({ price: 264000, name: '등산 장비' })
     expect(UNLOCKS.wreck).toEqual({ price: 330000, name: '원양 어선', minRod: 5 })
     expect(AREAS.find((a) => a.id === 'summit')).toEqual({ id: 'summit', name: '산정 호수', spots: ['ice', 'hotspring'] })
@@ -208,7 +216,7 @@ const nightOnly = (s: (typeof SPECIES)[number]) =>
 
 describe('area guarantee', () => {
   it('어종이 있는 모든 지역 x 자리(열린 시각만) x 계절 x 정각 x 날씨에서 지역 최소 낚싯대로 common이 하나 이상', () => {
-    expect(SPECIES_AREAS.map((a) => a.id)).toEqual(['village', 'river', 'forest', 'lake', 'cave', 'island', 'tideflat', 'swamp', 'summit', 'wreck'])
+    expect(SPECIES_AREAS.map((a) => a.id)).toEqual(FISHING_IDS)
     for (const area of SPECIES_AREAS) {
       for (const spot of area.spots) {
         for (const season of SEASONS) {
@@ -227,21 +235,24 @@ describe('area guarantee', () => {
 })
 
 describe('area rules', () => {
-  it.each(['village', 'river', 'forest', 'lake', 'cave', 'island', 'tideflat', 'swamp', 'summit', 'wreck'] as const)('%s: 상시 common 2종 이상, 밤 전용·비·눈 전용 1종 이상(동굴 제외), 행동 유형 3가지 이상, 전설 정확히 1종', (id) => {
+  it.each(FISHING_IDS)('%s: 상시 common 2종 이상, 지역별 밤·비·눈 전용 어종, 행동 유형 3가지 이상, 전설 정확히 1종', (id) => {
     const list = SPECIES.filter((s) => s.area === id)
     const free = list.filter((s) => s.rarity === 'common' && !s.seasons && !s.hours && !s.weather)
     expect(free.length).toBeGreaterThanOrEqual(2)
+    // 신규 지역에는 밤 전용종이 없고 계곡은 비·눈 대신 안개 조건을 쓴다.
+    if (['gorge', 'cape', 'floe'].includes(id)) expect(list.filter(nightOnly)).toHaveLength(0)
+    if (id === 'gorge') expect(list.filter((s) => s.weather === 'fog').map((s) => s.id)).toEqual(['moon-eoreumchi'])
     // 난파선은 제철 개편(v53)에서 대왕오징어의 밤 조건을 뺐다(기획 승인): 밤 전용 어종이 없다
-    if (id !== 'cave' && id !== 'wreck') {
+    if (!['cave', 'wreck', 'gorge', 'cape', 'floe'].includes(id)) {
       expect(list.filter(nightOnly).length).toBeGreaterThanOrEqual(1)
     }
-    if (id !== 'cave') expect(list.filter((s) => s.weather === 'wet').length).toBeGreaterThanOrEqual(1)
+    if (id !== 'cave' && id !== 'gorge') expect(list.filter((s) => s.weather === 'wet').length).toBeGreaterThanOrEqual(1)
     expect(new Set(list.map((s) => s.behavior)).size).toBeGreaterThanOrEqual(3)
     expect(list.filter((s) => s.rarity === 'legend')).toHaveLength(1)
   })
-  it('지역별 어종 수: 마을 19, 강 12, 숲 19, 호수 13, 동굴 16, 섬 19, 갯벌 19, 늪지 17, 산정 20, 난파선 21', () => {
+  it('지역별 어종 수: 마을 19, 강 12, 숲 19, 호수 13, 동굴 16, 섬 19, 갯벌 19, 늪지 17, 산정 20, 난파선 21, 계곡 13, 갯바위 14, 유빙 13', () => {
     const n = (id: string) => SPECIES.filter((s) => s.area === id).length
-    expect([n('village'), n('river'), n('forest'), n('lake'), n('cave'), n('island'), n('tideflat'), n('swamp'), n('summit'), n('wreck')]).toEqual([19, 12, 19, 13, 16, 19, 19, 17, 20, 21])
+    expect(FISHING_IDS.map(n)).toEqual([19, 12, 19, 13, 16, 19, 19, 17, 20, 21, 13, 14, 13])
   })
   it('산정 호수·난파선 어종은 계절 조건이 없고(천지 백룡 겨울 비·눈 v52, 제철 희귀 v53 빼고), 난파선 어종은 모두 낚싯대 5단계 이상(용왕은 6)', () => {
     for (const s of SPECIES.filter((x) => (x.area === 'summit' || x.area === 'wreck') && x.id !== 'white-dragon' && !SEASON_V53[x.id])) expect(s.seasons, s.id).toBeUndefined()
@@ -388,14 +399,14 @@ describe('찌', () => {
 })
 
 describe('도전과제', () => {
-  it('10개, 지역마다 하나(AREAS 순서), id 유일, 제목·설명 있음, count ≥ 1, spot은 그 지역 자리', () => {
+  it('13개, 지역마다 하나(AREAS 순서), id 유일, 제목·설명 있음, count ≥ 1, spot은 그 지역 자리', () => {
     expect(CHALLENGES.map((c) => c.area)).toEqual(FISHING_AREAS.map((a) => a.id))
     expect(new Set(CHALLENGES.map((c) => c.id)).size).toBe(CHALLENGES.length)
-    expect(CHALLENGES.map((c) => c.id)).toEqual(['pier-perfect', 'river-rain', 'forest-variety', 'lake-night', 'cave-deep', 'island-big', 'tideflat-creek', 'swamp-rain-night', 'summit-perfect', 'wreck-abyss-night'])
-    expect(CHALLENGES.at(-2)).toEqual({ id: 'summit-perfect', area: 'summit', title: '얼음 위의 인내', desc: '얼음 구멍에서 완벽하게 3마리 낚기', count: 3, filter: { spot: 'ice', perfect: true }, freeBonusPct: 60 })
-    expect(CHALLENGES.at(-1)).toEqual({ id: 'wreck-abyss-night', area: 'wreck', title: '심해의 밤', desc: '밤(20~5시) 심해에서 5마리 낚기', count: 5, filter: { spot: 'abyss', night: true }, freeBonusPct: 80 })
-    expect(CHALLENGES.at(-4)).toEqual({ id: 'tideflat-creek', area: 'tideflat', title: '물때를 아는 사람', desc: '갯골에서 5마리 낚기', count: 5, filter: { spot: 'creek' }, freeBonusPct: 40 })
-    expect(CHALLENGES.at(-3)).toEqual({ id: 'swamp-rain-night', area: 'swamp', title: '안개 속의 밤낚시', desc: '비·눈 오는 밤 늪지에서 3마리 낚기', count: 3, filter: { weather: 'wet', night: true }, freeBonusPct: 40 })
+    expect(CHALLENGES.map((c) => c.id)).toEqual(['pier-perfect', 'river-rain', 'forest-variety', 'lake-night', 'cave-deep', 'island-big', 'tideflat-creek', 'swamp-rain-night', 'summit-perfect', 'wreck-abyss-night', 'gorge-fog', 'cape-reef', 'floe-pack'])
+    expect(CHALLENGES[8]).toEqual({ id: 'summit-perfect', area: 'summit', title: '얼음 위의 인내', desc: '얼음 구멍에서 완벽하게 3마리 낚기', count: 3, filter: { spot: 'ice', perfect: true }, freeBonusPct: 60 })
+    expect(CHALLENGES[9]).toEqual({ id: 'wreck-abyss-night', area: 'wreck', title: '심해의 밤', desc: '밤(20~5시) 심해에서 5마리 낚기', count: 5, filter: { spot: 'abyss', night: true }, freeBonusPct: 80 })
+    expect(CHALLENGES[6]).toEqual({ id: 'tideflat-creek', area: 'tideflat', title: '물때를 아는 사람', desc: '갯골에서 5마리 낚기', count: 5, filter: { spot: 'creek' }, freeBonusPct: 40 })
+    expect(CHALLENGES[7]).toEqual({ id: 'swamp-rain-night', area: 'swamp', title: '안개 속의 밤낚시', desc: '비·눈 오는 밤 늪지에서 3마리 낚기', count: 3, filter: { weather: 'wet', night: true }, freeBonusPct: 40 })
     for (const c of CHALLENGES) {
       expect(c.title.length, c.id).toBeGreaterThan(0)
       expect(c.desc.length, c.id).toBeGreaterThan(0)
@@ -453,8 +464,8 @@ describe('물때 자리·지역 최소 낚싯대', () => {
       areas.pop()
     }
   })
-  it('areaMinRod: 난파선만 5, 나머지 지역·모르는 지역은 1', () => {
-    for (const a of AREAS) expect(areaMinRod(a.id), a.id).toBe(a.id === 'wreck' ? 5 : 1)
+  it('areaMinRod: 난파선·유빙 바다 5, 나머지 지역·모르는 지역은 1', () => {
+    for (const a of AREAS) expect(areaMinRod(a.id), a.id).toBe(a.id === 'wreck' || a.id === 'floe' ? 5 : 1)
     expect(areaMinRod('atlantis' as never)).toBe(1)
   })
   it('rodAtLeast: 낚싯대 이름 + 이상, 모르는 단계는 n단계', () => {

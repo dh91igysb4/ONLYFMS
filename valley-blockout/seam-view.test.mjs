@@ -7,7 +7,7 @@ import {neighboursOf} from '../src/games/fishing/neighbours.ts'
 import {mainland,createBorders} from './seam-view.mjs'
 import {buildLiveScene} from './live-render.mjs'
 
-test('the rendered feet on the 57 two-way paths meet, including the four-tile offset at the beach',()=>{
+test('the rendered feet on the 66 two-way paths meet, including the four-tile offset at the beach',()=>{
   const places=mainland(),parts=new Map()
   const cond={gameDay:1,gameMinute:720,season:'spring',weather:'sun'}
   try{
@@ -34,7 +34,7 @@ test('the rendered feet on the 57 two-way paths meet, including the four-tile of
         checked++
       }
     }
-    assert.equal(checked,57)
+    assert.equal(checked,66)
   }finally{for(const b of parts.values())b.dispose()}
 })
 
