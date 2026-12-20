@@ -23,7 +23,7 @@ if (location.hash === '#shop') {
   state = {...state, tackles:['cork','barbed','curious'], equipped:['cork'], buffs:['imugi-scale','dragon-pearl'],
     isle:{...state.isle!,mats:{wood:25,stone:12,iron:6,crystal:3,goldOre:1}}}
 }
-if (location.hash === '#ice' || location.hash === '#fog') {
+if (location.hash === '#ice' || location.hash === '#fog' || location.hash.startsWith('#at-')) {
   state.areas = [...new Set<State['areas'][number]>([...state.areas,'forest','swamp','river','lake','summit'])]
   state = grantAchievements(state).state
 }
@@ -60,6 +60,8 @@ export async function world(body:{action:string; payload?:unknown}) {
 }
 export const useAuth = () => ({profile:{id:'hud-offline', handle:''}})
 export function loadPosition() {
+  const at = /^#at-([a-z]+)-([\d.]+)-([\d.]+)$/.exec(location.hash)
+  if (at) return {area:at[1], pos:{x:Number(at[2])*TILE, y:Number(at[3])*TILE}, facing:'up'}
   if (location.hash === '#ice') return {area:'summit', pos:{x:21.5*TILE, y:17.5*TILE}, facing:'right'}
   if (location.hash === '#fog') return {area:'swamp', pos:{x:24.5*TILE, y:11.5*TILE}, facing:'up'}
   if (location.hash === '#isles') {
@@ -77,7 +79,10 @@ export function loadPosition() {
   const {tx,ty} = pierEnd(VILLAGE)!
   return {area:'village', pos:{x:(tx+.5)*TILE, y:(ty+.5)*TILE}, facing:'down'}
 }
-export function savePosition() {}
+// 시험용: 멈춘 자리를 창에 남긴다(이동 방향 측정, `#at-<맵>-<칸 x>-<칸 y>`로 시작 자리를 고른다)
+export function savePosition(_id: string, p: {area: string; pos: {x: number; y: number}}) {
+  (window as unknown as {__pos?: unknown}).__pos = {area: p.area, x: p.pos.x, y: p.pos.y}
+}
 export const worldPlayers = async () => []
 export const getWorld = () => null
 export const loadVault = async () => location.hash === '#patron' ? {
