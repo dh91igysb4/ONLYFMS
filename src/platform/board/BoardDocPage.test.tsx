@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { expect, test } from 'vitest'
+import { SEASON_NAMES } from '../../games/fishing/clock.ts'
+import { FISHING_AREAS, RARITY_NAMES, SPECIES } from '../../games/fishing/data.ts'
+import { SEASON_DEX, SEASON_LIST } from '../../games/fishing/seasonDex.ts'
 import { BoardBody, BoardDocPage } from './BoardDocPage.tsx'
 import { getBoardDoc } from './docs/index.ts'
 import { parseBoardBody } from './sections.ts'
@@ -29,29 +32,45 @@ function withScroll(run: (scrolled: string[]) => void) {
 test('가이드북: 제목·최근 수정·분류·목차가 뜨고 고치기·추천 같은 버튼은 없다', () => {
   renderDoc('fishing-guide')
   expect(screen.getByRole('heading', { level: 2, name: '펨타듀 밸리 가이드북' })).toBeTruthy()
-  expect(screen.getByText('최근 수정 시각: 2026. 12. 19.')).toBeTruthy()
+  expect(screen.getByText('최근 수정 시각: 2026. 12. 21.')).toBeTruthy()
   expect(document.querySelector('.board-cat-name')?.textContent).toBe('펨타듀 밸리')
   const toc = screen.getByRole('navigation', { name: '목차' })
   const items = Array.from(toc.querySelectorAll('li')).map((li) => li.textContent)
   expect(items[0]).toBe('1. 개요')
   expect(items).toContain('16. 전체 어종')
+  expect(items).toContainEqual(expect.stringMatching(/친구 전시관 방문$/))
+  expect(items).toContainEqual(expect.stringMatching(/색이 다른 물고기$/))
+  expect(document.querySelector('.board-doc')?.textContent).not.toMatch(/'''|\[\[#/)
   expect(screen.queryAllByRole('button')).toEqual([])
   expect(screen.getByRole('link', { name: '← 목록' }).getAttribute('href')).toBe('/board')
 })
 
-test('가이드북 문서 안 링크([[#제목]])는 모두 있는 문단을 가리킨다', () => {
-  const body = getBoardDoc('fishing-guide')!.body
+test.each(['fishing-guide', 'farm-guide'])('%s 문서 안 링크는 모두 있는 문단을 가리킨다', (id) => {
+  const body = getBoardDoc(id)!.body
   const titles = new Set(parseBoardBody(body).headings.map((h) => h.title))
   const targets = [...body.matchAll(/\[\[#([^\]|]+)/g)].map((m) => m[1].trim())
   expect(targets.length).toBeGreaterThan(0)
   for (const t of targets) expect(titles).toContain(t)
 })
 
-test('가이드북 부록은 어종 175종이고 화폐는 JWD로 적는다', () => {
+test('가이드북의 계절별 목표와 지역별 어종 표가 게임 데이터와 일치한다', () => {
   const body = getBoardDoc('fishing-guide')!.body
-  const appendix = body.slice(body.indexOf('== 전체 어종 =='))
-  const fish = appendix.split('\n').filter((l) => /^\|\| .+ \|\| (흔함|드묾|희귀|전설|신화) \|\|/.test(l))
-  expect(fish).toHaveLength(175)
+  for (const season of SEASON_LIST) {
+    expect(body).toContain(`|| ${SEASON_NAMES[season]} || ${SEASON_DEX[season].length}종 ||`)
+  }
+  const appendix = parseBoardBody(body.slice(body.indexOf('== 전체 어종 ==')))
+  const tables = appendix.blocks.filter((block) => block.kind === 'table')
+  expect(tables).toHaveLength(FISHING_AREAS.length)
+  FISHING_AREAS.forEach((area, i) => {
+    const fish = SPECIES.filter((s) => s.area === area.id)
+    expect(appendix.headings[i + 1].title).toBe(`${area.name} (${fish.length}종)`)
+    const rows = tables[i].table.rows.slice(1).map((row) => row.slice(0, 5).map((c) => c.text.replaceAll("'''", '')))
+    const expected = fish.map((s) => [
+      s.name, RARITY_NAMES[s.rarity], s.basePrice.toLocaleString('ko-KR'), `${s.minCm}~${s.maxCm}`, String(s.minRod),
+    ])
+    expect(rows, area.name).toHaveLength(fish.length)
+    expect(rows, area.name).toEqual(expect.arrayContaining(expected))
+  })
   expect(body).not.toMatch(/\d G\b/)
 })
 
