@@ -43,6 +43,8 @@ export const MINIMAP_LOOK: Readonly<Record<TileKind, Look>> = {
   deco: look('#78b85c', '#c9a06a', ['bbb', 'bmb', 'bbb']),
   monument: look('#f0dca8', '#8a8f96', ['bmb', 'bmb', 'mmm']),
   cliff: look('#8f8993', '#5a5560', ['bbb', 'bbb', 'mmm']),
+  // 등대 갯바위 바닥: 회색 바위에 짙은 틈
+  crag: look('#8e8c86', '#64625d', ['bmb', 'bbb', 'mbb']),
   'cave-floor': look('#4a4553', '#4a4553'),
   'cave-wall': look('#25212c', '#25212c'),
   'cave-mouth': look('#8f8993', '#2a2433', ['bbb', 'bmb', 'bmb']),

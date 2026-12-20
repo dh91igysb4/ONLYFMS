@@ -818,6 +818,7 @@ function nearestOfClass(g: MapGfx, tx: number, ty: number, want: 'water' | 'land
 function landSprite(g: MapGfx, tx: number, ty: number, ground: Ground): string {
   const kind = tileAt(g.map, tx, ty)
   if (kind === 'path') return 'tile-path'
+  if (kind === 'crag') return 'tile-crag'
   if (kind === 'flower') return 'tile-flower'
   if (ground === 'snow') return hash(tx, ty) % 6 === 0 ? 'tile-snow-drift' : 'tile-snow'
   if (ground === 'cave') return g.map.id === 'mine' ? mineFloorSprite(tx, ty) : 'tile-cave-floor'
@@ -929,6 +930,7 @@ function drawTile(ctx: CanvasRenderingContext2D, g: MapGfx, tx: number, ty: numb
     if (prop && !standsUp(prop)) drawSprite(ctx, prop.sprite, x, y, 1)
   }
   else if (kind === 'flower') drawSprite(ctx, 'tile-flower', x, y, 1)
+  else if (kind === 'crag') drawSprite(ctx, 'tile-crag', x, y, 1)
   else if (kind === 'cliff') drawRockWall(ctx, g, tx, ty, g.map.snowy ? 'snow' : 'cliff')
   else if (kind === 'cave-wall') {
     if (g.map.id === 'mine') {
