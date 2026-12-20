@@ -70,7 +70,7 @@ describe('catalog', () => {
     for (const w of WEAR) expect(w.price % 1000).toBe(0)
   })
 
-  test('six football kits named by colour only, no club names anywhere', () => {
+  test('the six 26/27 home kits preserve the original ownership keys and prices', () => {
     const kits = WEAR.filter((w) => w.id.startsWith('kit-'))
     expect(kits.map((k) => k.id).sort()).toEqual(['kit-claret', 'kit-red', 'kit-redwhite', 'kit-royal', 'kit-stripes', 'kit-white'])
     for (const k of kits) {
@@ -78,8 +78,14 @@ describe('catalog', () => {
       expect(k.price).toBeGreaterThanOrEqual(20_000)
       expect(k.price).toBeLessThanOrEqual(40_000)
     }
-    const banned = /빌라|리버풀|맨유|맨체스터|유나이티드|토트넘|스퍼스|레스터|뉴캐슬|villa|liverpool|manchester|united|tottenham|spurs|leicester|newcastle|aston/i
-    for (const w of WEAR) expect(`${w.id} ${w.name}`).not.toMatch(banned)
+    expect(kits.map(k => [k.id, k.name, k.price])).toEqual([
+      ['kit-claret', '아스톤 빌라 26/27 홈', 30000],
+      ['kit-red', '맨체스터 유나이티드 26/27 홈', 28000],
+      ['kit-redwhite', '리버풀 26/27 홈', 28000],
+      ['kit-white', '토트넘 홋스퍼 26/27 홈', 28000],
+      ['kit-royal', '레스터 시티 26/27 홈', 28000],
+      ['kit-stripes', '뉴캐슬 유나이티드 26/27 홈', 33000],
+    ])
   })
 })
 

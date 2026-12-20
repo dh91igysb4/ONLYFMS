@@ -203,7 +203,7 @@ export function makeAngler(mask=false,quality='game',style=null){
   const pivot=style?.pivot??new T.Group()
   pivot.name=style?.name??'청록 비니 낚시꾼'
   pivot.scale.setScalar(1/tile)
-  const material=finishAngler(mask,quality==='master')
+  const material=finishAngler(mask,quality==='master',style?.topName?.slice(4))
   const attach=(parent,name,x,y,z,draw)=>part(parent,material,name,x,y,z,draw,style?.paint)
   const shoulder=style?.shoulder??6.03
   const body=attach(pivot,style?.topName??(base?'면 셔츠':'방수 재킷'),0,waist,0,style?.coat??coat)

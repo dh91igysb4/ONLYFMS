@@ -63,11 +63,11 @@ describe('WardrobePanel', () => {
   test('산 옷은 보유, 입고 있는 옷은 입는 중', () => {
     setup({ wardrobe: ['top:kit-stripes', 'top:kit-red'], outfit: { ...DEFAULT_OUTFIT, top: 'kit-red' } })
     fireEvent.click(screen.getByRole('tab', { name: '상의' }))
-    expect(within(row('흑백 줄무늬 유니폼')).getByText('보유')).toBeTruthy()
-    expect(within(row('새빨간 유니폼')).getByText('입는 중')).toBeTruthy()
-    expect(screen.getByRole('button', { name: '흑백 줄무늬 유니폼 입기' })).toBeTruthy()
-    // 유니폼 여섯 벌이 색 이름으로 보인다
-    for (const n of ['클라렛·하늘 유니폼', '새빨간 유니폼', '빨강·흰 깃 유니폼', '흰·남색 유니폼', '로열 블루 유니폼', '흑백 줄무늬 유니폼']) expect(row(n)).toBeTruthy()
+    expect(within(row('뉴캐슬 유나이티드 26/27 홈')).getByText('보유')).toBeTruthy()
+    expect(within(row('맨체스터 유나이티드 26/27 홈')).getByText('입는 중')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '뉴캐슬 유나이티드 26/27 홈 입기' })).toBeTruthy()
+    // 홈 상의 여섯 벌이 구단명과 시즌으로 보인다
+    for (const n of ['아스톤 빌라 26/27 홈', '맨체스터 유나이티드 26/27 홈', '리버풀 26/27 홈', '토트넘 홋스퍼 26/27 홈', '레스터 시티 26/27 홈', '뉴캐슬 유나이티드 26/27 홈']) expect(row(n)).toBeTruthy()
   })
 
   test('품목을 누르면 미리보기에 입혀 보고, 돌려 보기로 방향이 바뀐다', () => {
