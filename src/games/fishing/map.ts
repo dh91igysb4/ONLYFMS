@@ -22,6 +22,8 @@ export type TileKind = 'water' | 'sand' | 'grass' | 'path' | 'pier' | 'tree' | '
   | 'bench'
   // 내 섬 D: 막는 바깥 꾸미기(못 걷는 칸, 풀밭 위에 물건 그림)
   | 'deco'
+  // 등대 갯바위(신규 지역, 기능 플래그 REGION_FLAGS.cape): 갯바위 바닥(걷는 칸, 땅은 모래로 친다)
+  | 'crag'
   // 마을 금고: 등대 터·동상 받침대(못 걷는 칸, 모래 위. 등대·동상 그림은 장면의 월드 레이어가 덧그린다)
   | 'monument'
 export type Facing = 'up' | 'down' | 'left' | 'right'
@@ -58,6 +60,7 @@ export const TILE_CHARS: Readonly<Record<string, TileKind>> = {
   m: 'mud', // 진흙(물때)
   i: 'ice', // 얼음
   g: 'creek', // 갯골
+  G: 'crag', // 갯바위 바닥
   R: 'reed', // 갈대
   z: 'marsh', // 늪
   Q: 'bog', // 수렁
@@ -77,7 +80,7 @@ export const TILE_CHARS: Readonly<Record<string, TileKind>> = {
   V: 'monument', // 마을 등대 터·동상 받침대(막는 것)
 }
 
-const WALKABLE: ReadonlySet<TileKind> = new Set<TileKind>(['sand', 'grass', 'path', 'pier', 'flower', 'bridge', 'cave-floor', 'cave-mouth', 'dock', 'boardwalk', 'snow', 'deck', 'floor', 'door'])
+const WALKABLE: ReadonlySet<TileKind> = new Set<TileKind>(['sand', 'grass', 'path', 'pier', 'flower', 'bridge', 'cave-floor', 'cave-mouth', 'dock', 'boardwalk', 'snow', 'deck', 'floor', 'door', 'crag'])
 
 /** 낚시를 던질 수 있는 물 종류. 용암도 낚시하는 물로 친다(동굴 가장 깊은 곳). 폭포는 포함하지 않는다. */
 type WaterKind = 'water' | 'river' | 'pond' | 'basin' | 'lake' | 'cave-pool' | 'crystal' | 'lava' | 'lagoon' | 'creek' | 'marsh' | 'bog' | 'hotspring' | 'deep'

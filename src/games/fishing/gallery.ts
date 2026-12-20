@@ -1,12 +1,12 @@
 // 낚시 경제 P2(경제 설계 r4 §2.2·2.4·2.5): 기증·영구 전시, 지역 재료 추출, B단계 포션, 전시관 확장.
 // 순수 함수와 상수만. logic.ts가 행동(donate·exhibit·extract·brew·expand)을 이 규칙으로 판정한다. 기능 플래그는 research.ts.
-import { SPECIES, type AreaId, type Species } from './data.ts'
+import { REGION_SPECIES_IDS, SPECIES, type AreaId, type Species } from './data.ts'
 
 /** 영구 전시료(r4: r3의 절반). 같은 어종 새 재포획 2마리를 먼저 기증해야 한다 */
 export const EXHIBIT_FEE = { legend: 100_000, mythic: 250_000 } as const
 export const DONATE_NEED = 2
-/** 13종: 전설 10 + 신화 3 */
-export const SPECIAL_IDS: readonly string[] = SPECIES.filter((s) => s.legend).map((s) => s.id)
+/** 13종: 전설 10 + 신화 3. 신규 지역 전설은 받침대가 생길 때까지 뺀다(data.ts REGION_SPECIES_IDS) */
+export const SPECIAL_IDS: readonly string[] = SPECIES.filter((s) => s.legend && !REGION_SPECIES_IDS.has(s.id)).map((s) => s.id)
 
 /** 재료가 나오는 지역(낚시 지역 10곳) */
 export type MatArea = 'village' | 'river' | 'forest' | 'lake' | 'cave' | 'island' | 'tideflat' | 'swamp' | 'summit' | 'wreck'
@@ -82,7 +82,7 @@ export const stageB = (g: Pick<Gallery, 'exhibits'>): boolean => g.exhibits.some
 export const stageC = (g: Pick<Gallery, 'exhibits'>): boolean => SPECIAL_IDS.every((id) => g.exhibits.includes(id))
 export const exhibitFee = (id: string): number | null => {
   const s = speciesOf(id)
-  return !s?.legend ? null : s.rarity === 'mythic' ? EXHIBIT_FEE.mythic : EXHIBIT_FEE.legend
+  return !s?.legend || !SPECIAL_IDS.includes(id) ? null : s.rarity === 'mythic' ? EXHIBIT_FEE.mythic : EXHIBIT_FEE.legend
 }
 /** 재료 추출 결과: 그 어종 지역과 개수. 전설·신화·재료 없는 지역이면 null */
 export function extractYield(id: string): { area: MatArea; n: number } | null {

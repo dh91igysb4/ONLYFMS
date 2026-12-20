@@ -6,6 +6,9 @@
 
 import { FISH_ART } from './fishArt.ts'
 import { SEASON_FISH_ART } from './fishArtSeason.ts'
+import { GORGE_FISH_ART } from './fishArtGorge.ts'
+import { CAPE_FISH_ART } from './fishArtCape.ts'
+import { FLOE_FISH_ART } from './fishArtFloe.ts'
 import { GALLERY_FLOOR, HALL_EXTERIOR, HALL_FLOOR, HALL_GALLERY, HALL_INTERIOR } from './hallArt.ts'
 import { FARM_ART } from './farmArt.ts'
 import { LIGHTHOUSE_ART } from './lighthouseArt.ts'
@@ -2549,6 +2552,34 @@ const TILE_PATH = sprite(PATH, [
   'ppdppppppppppppp',
   'pppppppplppppppp',
   'pppppppppppppppp',
+])
+
+// 갯바위 바닥(등대 갯바위, 신규 지역): 바닷물에 닳은 회색 바위 판. 대비를 낮춘 얇은 틈과 밝은 윗면, 따개비 몇 점
+const CRAG: Record<string, string> = {
+  g: '#8e8c86', // 바위
+  l: '#9f9d96', // 닳은 윗면
+  d: '#7a7872', // 틈 둘레
+  k: '#6c6a65', // 틈
+  b: '#bcb7a9', // 따개비
+}
+
+const TILE_CRAG = sprite(CRAG, [
+  'gggggglllggggggg',
+  'gglllllllgggbggg',
+  'gllllllggdgggggg',
+  'gggllgggdkdggggg',
+  'ggggggggkdgggllg',
+  'dddggggdkgglllll',
+  'kkkddddkdggllllg',
+  'gggkkkkdgggggggg',
+  'ggggggdkdggggbgg',
+  'glllgggdkdgggggg',
+  'llllllggdkddgggg',
+  'gllllllgggdkkddd',
+  'ggglllggggggdkkk',
+  'gggggggbggggggdg',
+  'ggbggggggggllggg',
+  'gggggggggllllggg',
 ])
 
 const TILE_SAND = sprite(SAND, [
@@ -6251,6 +6282,7 @@ export const SPRITES: Record<string, Sprite> = {
   'tile-grass': TILE_GRASS,
   'tile-grass-alt': TILE_GRASS_ALT,
   'tile-path': TILE_PATH,
+  'tile-crag': TILE_CRAG,
   'tile-sand': TILE_SAND,
   'tile-flower': TILE_FLOWER,
   'tile-rock': TILE_ROCK,
@@ -6304,6 +6336,9 @@ export const SPRITES: Record<string, Sprite> = {
   // 어종 확장(2026-11-25) 75종
   ...FISH_ART,
   ...SEASON_FISH_ART,
+  ...GORGE_FISH_ART,
+  ...CAPE_FISH_ART,
+  ...FLOE_FISH_ART,
   // 내 농장: 흙·작물 8종×4단계·표지판·창고(farmArt.ts)
   ...FARM_ART,
   // 마을 금고: 등대 0~5단계·동상 받침대(lighthouseArt.ts)
