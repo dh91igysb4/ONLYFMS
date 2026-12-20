@@ -73,29 +73,29 @@ export function villageRows(cape: boolean): string[] {
 
 export function villageMap(cape: boolean) {
   return defineMap('village', villageRows(cape), {
-  spots: { water: 'shore' }, // 부두 위에서는 spotFor가 'pier'로 바꾼다
-  // 북쪽 출구 → 강 남쪽 출구 두 칸 안쪽
-  exits: [
-    { edge: 'n', from: 24, to: 25, target: 'river', entry: { tx: 24, ty: 31, facing: 'up' } },
-    // 서쪽 끝 출구 → 갯벌 동쪽 출구 두 칸 안쪽. 잠긴 동안 통나무 더미(tx 1, ty 19~21)가 막는다
-    { edge: 'w', from: 19, to: 21, target: 'tideflat', entry: { tx: 45, ty: 16, facing: 'left' } },
-    // 마을회관 왼쪽 문(유리 상자 아래) → 회관 1층 왼쪽 출입구 안쪽, 오른쪽 문 → 오른쪽 출입구 안쪽
-    { at: { tx: 4, ty: 7, w: 1, h: 1 }, target: 'hall', entry: { tx: 4, ty: 16, facing: 'up' } },
-    { at: { tx: 13, ty: 7, w: 1, h: 1 }, target: 'hall', entry: { tx: 32, ty: 16, facing: 'up' } },
-    // 동쪽 끝 출구(등대 갯바위가 켜졌을 때만) → 갯바위 서쪽 출구 두 칸 안쪽
-    ...(cape ? [{ edge: 'e' as const, from: 19, to: 21, target: 'cape' as const, entry: { tx: 2, ty: 20, facing: 'right' as const } }] : []),
-  ],
-  gates: [
-    { area: 'tideflat', tiles: { tx: 1, ty: 19, w: 1, h: 3 }, look: 'driftwood', front: { tx: 2, ty: 20, facing: 'left' } },
-    // 갯바위를 열기 전에는 동쪽 끝이 무너진 바위에 막혀 있다(갯바위 장화). 앞 칸에서 오른쪽을 보면 구매 창
-    ...(cape ? [{ area: 'cape' as const, tiles: { tx: 46, ty: 19, w: 1, h: 3 }, look: 'rubble' as const, front: { tx: 45, ty: 20, facing: 'right' as const } }] : []),
-  ],
-  // 섬 선착장 한 칸 안쪽(뭍 쪽)에 내린다
-  docks: [{ front: { tx: 42, ty: 29, facing: 'right' }, target: 'island', entry: { tx: 24, ty: 5, facing: 'down' }, boat: { tx: 43, ty: 29 } }],
-  // 등대 신호기(순간이동기): 동쪽 모래사장, 바다를 내려다본다. 도착하면 바로 아래 모래에 선다
-  teleporter: { tiles: { tx: 35, ty: 20, w: 2, h: 2 }, front: { tx: 35, ty: 22, facing: 'down' } },
-  fixtures: [{ front: VAULT_FRONT, act: { kind: 'vault' } }],
-  world: { tx: 0, ty: 0 },
+    spots: { water: 'shore' }, // 부두 위에서는 spotFor가 'pier'로 바꾼다
+    // 북쪽 출구 → 강 남쪽 출구 두 칸 안쪽
+    exits: [
+      { edge: 'n', from: 24, to: 25, target: 'river', entry: { tx: 24, ty: 31, facing: 'up' } },
+      // 서쪽 끝 출구 → 갯벌 동쪽 출구 두 칸 안쪽. 잠긴 동안 통나무 더미(tx 1, ty 19~21)가 막는다
+      { edge: 'w', from: 19, to: 21, target: 'tideflat', entry: { tx: 45, ty: 16, facing: 'left' } },
+      // 마을회관 왼쪽 문(유리 상자 아래) → 회관 1층 왼쪽 출입구 안쪽, 오른쪽 문 → 오른쪽 출입구 안쪽
+      { at: { tx: 4, ty: 7, w: 1, h: 1 }, target: 'hall', entry: { tx: 4, ty: 16, facing: 'up' } },
+      { at: { tx: 13, ty: 7, w: 1, h: 1 }, target: 'hall', entry: { tx: 32, ty: 16, facing: 'up' } },
+      // 동쪽 끝 출구(등대 갯바위가 켜졌을 때만) → 갯바위 서쪽 출구 두 칸 안쪽
+      ...(cape ? [{ edge: 'e' as const, from: 19, to: 21, target: 'cape' as const, entry: { tx: 2, ty: 20, facing: 'right' as const } }] : []),
+    ],
+    gates: [
+      { area: 'tideflat', tiles: { tx: 1, ty: 19, w: 1, h: 3 }, look: 'driftwood', front: { tx: 2, ty: 20, facing: 'left' } },
+      // 갯바위를 열기 전에는 동쪽 끝이 무너진 바위에 막혀 있다(갯바위 장화). 앞 칸에서 오른쪽을 보면 구매 창
+      ...(cape ? [{ area: 'cape' as const, tiles: { tx: 46, ty: 19, w: 1, h: 3 }, look: 'rubble' as const, front: { tx: 45, ty: 20, facing: 'right' as const } }] : []),
+    ],
+    // 섬 선착장 한 칸 안쪽(뭍 쪽)에 내린다
+    docks: [{ front: { tx: 42, ty: 29, facing: 'right' }, target: 'island', entry: { tx: 24, ty: 5, facing: 'down' }, boat: { tx: 43, ty: 29 } }],
+    // 등대 신호기(순간이동기): 동쪽 모래사장, 바다를 내려다본다. 도착하면 바로 아래 모래에 선다
+    teleporter: { tiles: { tx: 35, ty: 20, w: 2, h: 2 }, front: { tx: 35, ty: 22, facing: 'down' } },
+    fixtures: [{ front: VAULT_FRONT, act: { kind: 'vault' } }],
+    world: { tx: 0, ty: 0 },
   })
 }
 

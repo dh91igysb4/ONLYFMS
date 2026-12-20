@@ -9,6 +9,7 @@ import { regionOn } from '../regions.ts'
 import { CAPE } from './cape.ts'
 import { CAVE } from './cave.ts'
 import { FARM_MAP } from './farm.ts'
+import { FLOE } from './floe.ts'
 import { FOREST } from './forest.ts'
 import { GORGE } from './gorge.ts'
 import { HALL } from './hall.ts'
@@ -28,6 +29,8 @@ export const MAPS: Readonly<Partial<Record<AreaId, MapDef>>> = {
   ...(regionOn('gorge') ? { gorge: GORGE } : {}),
   // 등대 갯바위(기능 플래그 REGION_FLAGS.cape)
   ...(regionOn('cape') ? { cape: CAPE } : {}),
+  // 유빙 바다(기능 플래그 REGION_FLAGS.floe)
+  ...(regionOn('floe') ? { floe: FLOE } : {}),
 }
 
 /** 지역의 맵. 광산(mine)은 서버가 만든 층(mineFloor, view의 here)이 있을 때만 그 맵. 내 섬·집 안은 섬 상태(shape)가 있을 때만 그 맵(집 0단계면 집 안 없음), 다른 지역은 shape를 무시한다. 맵이 없으면 null. */

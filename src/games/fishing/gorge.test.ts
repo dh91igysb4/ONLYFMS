@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./regions.ts', () => ({
-  REGION_FLAGS: { gorge: true, cape: false },
+  REGION_FLAGS: { gorge: true, cape: false, floe: false },
   regionOn: (id: string) => id === 'gorge',
 }))
 

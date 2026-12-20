@@ -1,11 +1,11 @@
-// 등대 갯바위(신규 지역, 기능 플래그 REGION_FLAGS.cape) 시험. 신규 지역을 모두 켠 세계(계곡 + 갯바위)로 본다.
+// 등대 갯바위(신규 지역, 기능 플래그 REGION_FLAGS.cape) 시험. 계곡과 갯바위를 켠 세계로 본다(유빙 바다·쇄빙선은 floe.test.ts).
 // 플래그를 켠 세계는 vi.mock으로 regions.ts를 바꿔 본다(data.ts·maps가 모듈을 읽을 때 플래그를 본다).
 // 플래그가 꺼진 지금 게임이 그대로인지는 regionsOff.test.ts가 본다.
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./regions.ts', () => ({
-  REGION_FLAGS: { gorge: true, cape: true },
-  regionOn: () => true,
+  REGION_FLAGS: { gorge: true, cape: true, floe: false },
+  regionOn: (id: string) => id !== 'floe',
 }))
 
 import { WEATHERS, conditionsAt, tideAt, type Conditions, type Season, type Weather } from './clock.ts'
