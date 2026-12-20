@@ -12,7 +12,7 @@ const plans={
   river:{mill:'강변 물레방아'},lake:{camp:'호숫가 야영지',falls:'산 호수 · 두 갈래 물보라'},
   summit:{lodge:'눈길 대피소',spring:'온천 물받이'},swamp:{watch:'늪지 관찰대'},
   island:{shelter:'야자 그늘막',arch:'석호 너머 · 파도가 뚫은 바위문'},
-  tideflat:{rack:'해안 덕장'},wreck:{cabin:'난파선 · 선장실'},hall:{tailor:'옷 가게'},
+  tideflat:{rack:'해안 덕장'},wreck:{stern:'난파선 · 열린 선미'},hall:{tailor:'옷 가게'},
   hall2:{exhibit:'전시대'},home4:{bed:'침대'},crescent:{house:'내 집'},
   farm:{coop:'닭장',pump:'돌우물'}
 }
@@ -37,7 +37,7 @@ for(const [id,plan] of Object.entries(plans)){
       })
       // Island rockwork and the cataract are continuous map geometry.
       // Give isolated exports a local pivot, with the arch facing the viewer.
-      if(['falls','arch','cabin'].includes(key)){
+      if(['falls','arch','stern'].includes(key)){
         const bounds=new T.Box3().setFromObject(root),pivot=bounds.getCenter(new T.Vector3())
         pivot.y=bounds.min.y
         root.geometry.translate(-pivot.x,-pivot.y,-pivot.z)
