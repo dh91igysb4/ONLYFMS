@@ -6,7 +6,7 @@ import {regionShape} from './region-shape.mjs'
 // has zero shear so even merged bridge boards stay rigid here.
 export function projectRegion(scene,world,coast){
   const shape=regionShape(world.id)
-  if(['river','lake','summit','swamp','island','tideflat','farm','crescent','twin'].includes(world.id))
+  if(['gorge','cape','floe','river','lake','summit','swamp','island','tideflat','farm','crescent','twin'].includes(world.id))
     rememberTerrain(world,coast.geometry,shape)
   if(!shape)return
   const matrix=new T.Matrix4()

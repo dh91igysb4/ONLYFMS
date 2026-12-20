@@ -245,9 +245,21 @@ function pier(k,d){
     for(const s of sides)leaf(iron,x+.089*s,1.317,z+.223,.019,.019,.019)
   }
 }
-function ferry(k){
+function ferry(k,polar=false){
   const {box,rod,round,ball,piece}=k
-  const blue=0x166097,navy=0x153458
+  const blue=polar?0xf4932d:0x166097,navy=0x153458
+  if(polar){
+    // Reinforced stem and high-visibility winter wheelhouse, same berth.
+    for(const s of [-1,1]){
+      rod(navy,[3.262,.34,1+s*.64],[3.79,.478,1+s*.058],.092)
+      rod(white,[3.34,.91,1+s*.687],[3.923,1.082,1+s*.055],.061)
+      box(blue,2.228,1.013,1+s*.637,1.268,.177,.073)
+      round(navy,1.402,1.65,1+s*.466,.099,.586,.089,10)
+      round(blue,1.402,1.922,1+s*.466,.108,.128,.106,10)
+    }
+    rod(navy,[3.79,.411,1],[3.954,1.04,1],.081)
+    box(blue,2.23,1.738,1,1.48,.084,1.46)
+  }
   // Transverse hull stations, tapering to the bow and narrowing below the waterline.
   const stations=[[.123,.59,.058],[.471,.838,.02],[1.63,.926,0],[2.77,.902,.017],[3.34,.707,.076],[3.729,.376,.16],[3.959,.033,.29]]
   const pt=(i,s,t)=>{
@@ -340,10 +352,11 @@ export const scenery=[
   ['lantern','가로등',1,1,lamp],['bench','벤치',2,1,bench],['statue','낚시꾼 동상',1,1,monument],
   ['portal','순간이동기',2,2,portal],['shells','불가사리와 조개',1,1,beach],['shoal','물고기 떼',3,2,shoal]
 ]
-export function makeProp(id,seed=15019,landscape=false,banner=0){
+export function makeProp(id,seed=15019,landscape=false,banner=0,polar=false){
   const [,name,,,create]=scenery.find(e=>e[0]===id)
   const k=kit(seed,landscape)
-  create(k)
+  if(id==='ferry')ferry(k,polar)
+  else create(k)
   if(id==='lantern'&&banner)fishBurgee(k,banner===1?1:-1)
   const mesh=k.finish(name)
   if(['pine','oak','broadleaf','blossom','flowers'].includes(id))return landscapePaint(mesh,true)

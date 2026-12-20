@@ -38,7 +38,7 @@ function terrainPaint(time,id){
   if(id==='forest')mat.defines.DEEP_FOREST=1
   if(['river','lake','swamp'].includes(id))mat.defines.BANKS=1
   if(['river','lake','summit'].includes(id))mat.defines.RANGE=1
-  if(mat.defines.RANGE||id==='forest'||id==='tideflat')mat.defines.WATERCOURSE=1
+  if(mat.defines.RANGE||id==='gorge'||id==='forest'||id==='tideflat')mat.defines.WATERCOURSE=1
   if(id==='summit'){
     mat.defines.ALPINE=1
     mat.defines.BORE_COUNT=MAX_HOLES
@@ -247,7 +247,7 @@ function field(world,time,links){
   const mask=new T.BufferAttribute(new Float32Array(pos.count*4),4)
   const lanes=mine?pitTrail(world,links,sx+1,sz+1,pad,n):trailField(id,sx+1,sz+1,pad,n)
   const ranges=['river','lake','summit'].includes(id)
-  const streams=(ranges||id==='forest'||id==='tideflat')?new T.Float16BufferAttribute(pos.count*3,3):null
+  const streams=(ranges||id==='gorge'||id==='forest'||id==='tideflat')?new T.Float16BufferAttribute(pos.count*3,3):null
   if(streams)g.setAttribute('streams',streams)
   const seat=landings(world,surface)
   const cover=contactField(world,sx+1,sz+1,pad,n)
@@ -300,6 +300,10 @@ function field(world,time,links){
         const d=stream(id,X,Z)?.dist??2
         wet=Math.max(wet,1-ease(-.22,.14,d))
         y*=ease(-.15,.33,d)
+      }
+      if(id==='gorge'){
+        if(X<.86&&Z<11.5)y=T.MathUtils.lerp(y,.74+terrace('river',Z-.5),1-ease(.12,.86,X))
+        if(wet>.01)streams.setXYZ(i,48-X,Z-17,.82*(1-ease(29,35,X)))
       }
       const bank=sharedBank(id,X,Z)
       if(bank){
@@ -409,6 +413,15 @@ function details(world,scene,links){
     if(id==='forest'&&(t==='pond'||t==='falls'))continue
     if(id==='wreck'&&t==='deck')continue
     if(['lake','summit','river'].includes(id)&&(crags.has(t)||t==='falls'||(t==='flowers'&&stream(id,x,z)?.dist<.52)))continue
+    if(id==='gorge'&&t==='plank'){
+      round(0x514e50,x,.25,z,.58,.8,.505,8)
+      round(0x9a9483,x,.661,z,.512,.082,.451,8)
+      continue
+    }
+    if(t==='quay'||t==='breakwater'){
+      box(0x726c62,x,.18,z,1,.77,1)
+      box(0xbcb5a4,x,.597,z,.985,.085,.988)
+    }
     if(wood.has(t)){
       const along=t==='deck'||(id==='swamp'&&j===11?false:tiles[j-1]?.[i]===t||tiles[j+1]?.[i]===t)
       box(0x653826,x,y-.159,z,1.01,.159,1.01)

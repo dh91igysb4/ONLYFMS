@@ -3,6 +3,9 @@ import * as T from 'three'
 // Reflected sky, point highlights and the colour of the deeper water.
 // In the shallows we keep the same pigments as the field guide.
 const hues={
+  'moon-eoreumchi':[0xa4c2ff,0xffefa3,0x352664],
+  'storm-kingfish':[0x59ceff,0xffd34a,0x111947],
+  'glacier-king':[0x7ffaff,0xffea79,0x142969],
   'white-dragon': [0x7adeff,0xf6edff,0x163461],
   imugi:          [0x31efbf,0xffdd72,0x083841],
   'dragon-king':  [0xff9638,0xffdf88,0x231639],
