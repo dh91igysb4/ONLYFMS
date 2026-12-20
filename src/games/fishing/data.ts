@@ -1,10 +1,11 @@
 // 낚시 어종·낚싯대 데이터. 순수 데이터, 외부 의존 없음(브라우저·Deno 공용).
 import { inHours, tideAt, weatherIs, type Conditions, type Season, type WeatherCond } from './clock.ts'
+import { regionOn } from './regions.ts'
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'legend' | 'mythic'
 /** 신화 버프(신화를 잡으면 얻는 영구 강화). 신화마다 서로 다른 하나 */
 export type BuffId = 'imugi-scale' | 'dragon-breath' | 'dragon-pearl'
-export type AreaId = 'village' | 'river' | 'forest' | 'lake' | 'cave' | 'island' | 'tideflat' | 'swamp' | 'summit' | 'wreck' | 'hall' | 'hall2' | 'isle' | 'home' | 'farm' | 'mine'
+export type AreaId = 'village' | 'river' | 'forest' | 'lake' | 'cave' | 'island' | 'tideflat' | 'swamp' | 'summit' | 'wreck' | 'gorge' | 'hall' | 'hall2' | 'isle' | 'home' | 'farm' | 'mine'
 /** surge(용솟음): 신화만 쓴다. 고요(가운데에서 천천히)와 용솟음(멀리 빠르게)을 시간으로 되풀이 */
 export type Behavior = 'mixed' | 'smooth' | 'dart' | 'floater' | 'sinker' | 'surge'
 export type Species = {
@@ -51,6 +52,11 @@ export type Rod = {
 
 /** tideSpots: 썰물에만 열리는 자리(spotOpen). minRod: 들어가고 던지는 데 필요한 낚싯대 단계(areaMinRod, 없으면 1) */
 export type AreaDef = { id: AreaId; name: string; spots: readonly string[]; tideSpots?: readonly string[]; minRod?: RodTier }
+/**
+ * 안개 계곡(신규 지역, 기능 플래그 REGION_FLAGS.gorge): 마을 강 동쪽 상류. 소(폭포 웅덩이)·여울(바위 사이 빠른 물).
+ * 플래그가 꺼져 있으면 AREAS·SPECIES·UNLOCKS·CHALLENGES에 넣지 않는다(regions.ts)
+ */
+export const GORGE_AREA: AreaDef = { id: 'gorge', name: '안개 계곡', spots: ['pool', 'rapids'] }
 export const AREAS: readonly AreaDef[] = [
   { id: 'village', name: '바닷가 마을', spots: ['pier', 'shore'] },
   { id: 'river', name: '마을 강', spots: ['river'] },
@@ -64,6 +70,7 @@ export const AREAS: readonly AreaDef[] = [
   // 낚시 5부 M3: 산정 호수(얼음 구멍·온천), 난파선 앞바다(백골 낚싯대 이상)
   { id: 'summit', name: '산정 호수', spots: ['ice', 'hotspring'] },
   { id: 'wreck', name: '난파선 앞바다', spots: ['wreck', 'abyss'], minRod: 5 },
+  ...(regionOn('gorge') ? [GORGE_AREA] : []),
   // 마을회관(실내, 낚시 자리 없음). 낚시 자리가 빈 지역은 낚시 지역이 아니다(물고기 목록·경제 계산에서 뺀다)
   { id: 'hall', name: '마을회관', spots: [] },
   // 마을회관 2층 전시관(경제 P2, 기능 플래그 exhibit가 켜져야 화면이 연다). 서버 areas에는 넣지 않는다
@@ -103,6 +110,7 @@ export const ISLE_LAYOUTS: readonly { id: IsleLayoutId; name: string }[] = [
 ]
 // 돈으로 여는 지역. 기본 지역(DEFAULT_AREAS)은 여기 없다.
 // minRod: 이 단계 이상 낚싯대가 있어야 살 수 있다(서버 unlockArea가 확인)
+export const GORGE_UNLOCK = { price: 100000, name: '계곡 길 정비', minRod: 3 as RodTier }
 export const UNLOCKS: Readonly<Partial<Record<AreaId, { price: number; name: string; minRod?: RodTier }>>> = {
   lake: { price: 5000, name: '무너진 다리 수리' },
   cave: { price: 15000, name: '동굴 장비' },
@@ -111,6 +119,8 @@ export const UNLOCKS: Readonly<Partial<Record<AreaId, { price: number; name: str
   swamp: { price: 132000, name: '늪 나무 데크' },
   summit: { price: 264000, name: '등산 장비' },
   wreck: { price: 330000, name: '원양 어선', minRod: 5 },
+  // 안개 계곡: 카본 낚싯대(3단계) 이상. 다 깬 뒤 콘텐츠라 경제 시뮬레이션 구매 순서(econSim BUY_ORDER)에 넣지 않는다
+  ...(regionOn('gorge') ? { gorge: GORGE_UNLOCK } : {}),
 }
 export const LEGEND_CHANCE = 0.08
 /**
@@ -158,6 +168,8 @@ export type ChallengeFilter = { spot?: string; perfect?: true; weather?: Weather
 export type Challenge = { id: string; area: AreaId; title: string; desc: string; count: number; filter: ChallengeFilter; freeBonusPct: number }
 // 지역마다 하나(AREAS 순서). 어떤 계절에도 깰 수 있어야 한다(계절 한정 어종을 요구하지 않는다, data.test가 확인).
 // 숲은 설계 초안 "폭포에서 3종"이 폭포 어종 2종뿐이라 깰 수 없어 "숲에서 3종"으로 바꿨다.
+/** 안개 계곡 도전과제: 안개는 네 계절 모두 오고 연준모치·돌고기가 늘 나와 어느 계절에도 깰 수 있다 */
+export const GORGE_CHALLENGE: Challenge = { id: 'gorge-fog', area: 'gorge', title: '안개 속 여울', desc: '안개 낀 날 안개 계곡에서 5마리 낚기', count: 5, filter: { weather: 'fog' }, freeBonusPct: 40 }
 export const CHALLENGES: readonly Challenge[] = [
   { id: 'pier-perfect', area: 'village', title: '부두의 명수', desc: '부두에서 완벽하게 3마리 낚기', count: 3, filter: { spot: 'pier', perfect: true }, freeBonusPct: 20 },
   { id: 'river-rain', area: 'river', title: '빗속의 강태공', desc: '비·눈 오는 날 강에서 5마리 낚기', count: 5, filter: { weather: 'wet' }, freeBonusPct: 20 },
@@ -171,10 +183,38 @@ export const CHALLENGES: readonly Challenge[] = [
   // 낚시 5부 M3: 산정 호수·난파선은 계절 조건이 없는 지역. 얼음 구멍은 곤들매기·금강모치가, 밤 심해는 가다랑어가 늘 나온다
   { id: 'summit-perfect', area: 'summit', title: '얼음 위의 인내', desc: '얼음 구멍에서 완벽하게 3마리 낚기', count: 3, filter: { spot: 'ice', perfect: true }, freeBonusPct: 60 },
   { id: 'wreck-abyss-night', area: 'wreck', title: '심해의 밤', desc: '밤(20~5시) 심해에서 5마리 낚기', count: 5, filter: { spot: 'abyss', night: true }, freeBonusPct: 80 },
+  ...(regionOn('gorge') ? [GORGE_CHALLENGE] : []),
 ]
 /** 순간이동 요금 = TP_BASE + ceil(두 이동기 세계 거리(칸) / 10) * TP_PER_10 */
 export const TP_BASE = 30
 export const TP_PER_10 = 1
+
+/**
+ * 안개 계곡 어종 13종(흔함 5·드묾 4·희귀 3·전설 1, 기획 문서 「안개 계곡」 표). 봄 여울(어름치)·가을 소(무태장어)가 제철이고
+ * 세줄종개는 늘 나오는 희귀. 전설 달빛 어름치는 봄 안개(시간 조건 없음, 2026-12-19 사용자 결정: 시간대 어종은 늘리지 않는다).
+ * 기획 표와 다른 점: 자리마다 흔함 4·드묾 2가 늘 있어야 해서(data.test) 연준모치·자가사리·돌상어·꺽저기를 두 자리 모두로 넓혔다
+ */
+export const GORGE_SPECIES: readonly Species[] = [
+  { id: 'lake-minnow', name: '연준모치', rarity: 'common', basePrice: 110, minCm: 5, maxCm: 10, difficulty: 0.35, minRod: 1, behavior: 'dart', area: 'gorge' },
+  { id: 'ladislavia', name: '새미', rarity: 'common', basePrice: 115, minCm: 8, maxCm: 15, difficulty: 0.35, minRod: 1, behavior: 'mixed', area: 'gorge', spots: ['pool'] },
+  { id: 'pungtungia', name: '돌고기', rarity: 'common', basePrice: 110, minCm: 8, maxCm: 14, difficulty: 0.3, minRod: 1, behavior: 'sinker', area: 'gorge' },
+  { id: 'black-pungtungia', name: '감돌고기', rarity: 'common', basePrice: 125, minCm: 7, maxCm: 12, difficulty: 0.4, minRod: 1, behavior: 'dart', area: 'gorge', spots: ['rapids'] },
+  { id: 'liobagrus', name: '자가사리', rarity: 'common', basePrice: 120, minCm: 8, maxCm: 13, difficulty: 0.4, minRod: 1, behavior: 'smooth', area: 'gorge' },
+  { id: 'kkuguri', name: '꾸구리', rarity: 'uncommon', basePrice: 320, minCm: 7, maxCm: 12, difficulty: 0.55, minRod: 1, behavior: 'sinker', area: 'gorge', spots: ['rapids'], seasons: ['spring'], boost: 2 },
+  { id: 'dark-bitterling', name: '묵납자루', rarity: 'uncommon', basePrice: 310, minCm: 6, maxCm: 10, difficulty: 0.5, minRod: 1, behavior: 'floater', area: 'gorge', spots: ['pool'], seasons: ['autumn'], boost: 2 },
+  { id: 'rock-gudgeon', name: '돌상어', rarity: 'uncommon', basePrice: 280, minCm: 10, maxCm: 15, difficulty: 0.5, minRod: 1, behavior: 'sinker', area: 'gorge' },
+  { id: 'kawamebari', name: '꺽저기', rarity: 'uncommon', basePrice: 270, minCm: 10, maxCm: 18, difficulty: 0.5, minRod: 1, behavior: 'mixed', area: 'gorge' },
+  { id: 'eoreumchi', name: '어름치', rarity: 'rare', basePrice: 1700, minCm: 30, maxCm: 50, difficulty: 0.86, minRod: 3, behavior: 'dart', area: 'gorge', spots: ['rapids'], seasons: ['spring'], boost: 3 },
+  { id: 'mottled-eel', name: '무태장어', rarity: 'rare', basePrice: 1650, minCm: 80, maxCm: 160, difficulty: 0.88, minRod: 3, behavior: 'mixed', area: 'gorge', spots: ['pool'], seasons: ['autumn'], boost: 3 },
+  { id: 'striped-loach', name: '세줄종개', rarity: 'rare', basePrice: 900, minCm: 8, maxCm: 14, difficulty: 0.78, minRod: 3, behavior: 'sinker', area: 'gorge' },
+  { id: 'moon-eoreumchi', name: '달빛 어름치', rarity: 'legend', basePrice: 4500, minCm: 60, maxCm: 90, difficulty: 0.95, minRod: 3, behavior: 'dart', area: 'gorge', spots: ['rapids'], seasons: ['spring'], weather: 'fog', legend: { power: 0.95 } },
+]
+
+/**
+ * 신규 지역 어종 id(플래그와 상관없이 전부). 전시관(마을회관 2층) 받침대는 기존 전설 10·신화 3 자리뿐이라
+ * 신규 지역 전설은 받침대·그림을 더할 때까지 전시 대상(gallery.ts SPECIAL_IDS)에서 뺀다
+ */
+export const REGION_SPECIES_IDS: ReadonlySet<string> = new Set(GORGE_SPECIES.map((s) => s.id))
 
 export const SPECIES: Species[] = [
   { id: 'anchovy', name: '멸치', rarity: 'common', basePrice: 20, minCm: 8, maxCm: 15, difficulty: 0.15, minRod: 1, behavior: 'dart', area: 'village', seasons: ['spring', 'autumn'] },
@@ -374,6 +414,8 @@ export const SPECIES: Species[] = [
   { id: 'croaker', name: '민어', rarity: 'rare', basePrice: 900, minCm: 50, maxCm: 90, difficulty: 0.8, minRod: 2, behavior: 'sinker', area: 'tideflat' },
   { id: 'sailfish', name: '돛새치', rarity: 'rare', basePrice: 850, minCm: 120, maxCm: 250, difficulty: 0.8, minRod: 2, behavior: 'mixed', area: 'island', spots: ['sea'] },
   { id: 'striped-flounder', name: '줄가자미', rarity: 'rare', basePrice: 1000, minCm: 30, maxCm: 60, difficulty: 0.84, minRod: 5, behavior: 'sinker', area: 'wreck', spots: ['wreck'] },
+  // 안개 계곡(기능 플래그 REGION_FLAGS.gorge). 꺼져 있으면 없다
+  ...(regionOn('gorge') ? GORGE_SPECIES : []),
 ]
 
 export const RODS: Rod[] = [

@@ -6,6 +6,7 @@
 
 import { FISH_ART } from './fishArt.ts'
 import { SEASON_FISH_ART } from './fishArtSeason.ts'
+import { GORGE_FISH_ART } from './fishArtGorge.ts'
 import { GALLERY_FLOOR, HALL_EXTERIOR, HALL_FLOOR, HALL_GALLERY, HALL_INTERIOR } from './hallArt.ts'
 import { FARM_ART } from './farmArt.ts'
 import { LIGHTHOUSE_ART } from './lighthouseArt.ts'
@@ -6304,6 +6305,7 @@ export const SPRITES: Record<string, Sprite> = {
   // 어종 확장(2026-11-25) 75종
   ...FISH_ART,
   ...SEASON_FISH_ART,
+  ...GORGE_FISH_ART,
   // 내 농장: 흙·작물 8종×4단계·표지판·창고(farmArt.ts)
   ...FARM_ART,
   // 마을 금고: 등대 0~5단계·동상 받침대(lighthouseArt.ts)
