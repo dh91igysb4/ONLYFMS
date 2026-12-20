@@ -1,6 +1,8 @@
 // 낚시 경제 P1 화면(경제 설계 r4 §2.2): 어분·미끼 만들기, 연구 해금, 다음 투척에 쓸 미끼·대상 고르기.
 // 값과 규칙은 서버 view(econ)와 research.ts를 그대로 보여 주고, 행동은 콜백으로만 올린다. 기능 플래그가 꺼져 있으면 Game이 그리지 않는다.
 import { ItemIcon } from './ItemIcon.tsx'
+import { ShinyBadge } from './FishColors.tsx'
+import { SHINY_CHANCE } from './gallery.ts'
 import { SPECIES } from './data.ts'
 import { useState } from 'react'
 import { AUTO_MEAL_MAX, BAIT_RECIPES, LICENSE_PRICE, maxBait, newEcon, type BaitKind, type Econ } from './research.ts'
@@ -126,6 +128,7 @@ export function EconSection({ view, busy, research, selected, onSelect, onMake, 
           집어 미끼
         </button>
       </div>
+      {research && e.license && <p className="muted">연구 대상으로 고른 전설·신화를 낚으면 {SHINY_CHANCE * 100}% 확률로 색이 다른 물고기가 나옵니다.</p>}
       {research && e.license && (['legend', 'mythic'] as const).map((k) =>
         found(k).length > 0 ? (
           <ul key={k} className="fish-rods" aria-label={`${BAIT_NAMES[k]} 대상`}>
@@ -136,6 +139,7 @@ export function EconSection({ view, busy, research, selected, onSelect, onMake, 
                 <li key={s.id} className={`fish-rod${on ? ' fish-rod-owned' : ''}`}>
                   <div className="fish-rod-info">
                     <strong>{s.name}</strong>
+                    <ShinyBadge count={view.dex[s.id]?.shinyCount} />
                     <span className="muted">{`보장까지 ${Math.max(0, g - pity(s.id))}번 · 지역·자리·힘은 그대로, 계절·시간·날씨는 상관없습니다`}</span>
                   </div>
                   <button type="button" className="btn btn-primary btn-sm" aria-pressed={on} aria-label={`${s.name} 연구`} disabled={!on && e.baits[k] < 1} onClick={() => onSelect(on ? null : { bait: k, target: s.id })}>

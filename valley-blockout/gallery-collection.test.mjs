@@ -61,6 +61,30 @@ test('전시료 납부 전과 빈 전시관에는 전시물과 입자가 없고,
   }
 })
 
+test('한 받침대의 전시 색만 바꾸면 근접 모델도 그 색을 유지한다',()=>{
+  const ids=['dragon-king','imugi']
+  const mixed=frame(ids)
+  mixed.gallery=galleryScene({exhibits:ids,shinyExhibits:['dragon-king','grouper'],expansions:0,theme:null,projects:[]})
+  assert.notEqual(sceneKey(mixed),sceneKey(frame(ids)))
+  assert.equal(mixed.gallery.exhibits.length,2)
+  visit(mixed,({scene},plinths)=>{
+    const king=plinths.find(p=>p.userData.item.exhibit==='dragon-king')
+    const {x,z}=king.userData.item
+    const mesh=king.getObjectByName('색이 다른 용왕').children[0]
+    assert.ok(scene.getObjectByName('어획 · 이무기'))
+    assert.equal(plinths.filter(p=>p.userData.item.shiny).length,1)
+    const camera=new PerspectiveCamera(29,1,.05,120)
+    camera.position.set(x+.5,2.2,z+3.5)
+    camera.updateMatrixWorld()
+    for(const detail of [false,true]){
+      if(detail)scene.userData.galleryDetail(camera,720)
+      const expected=catchModel('dragon-king',detail,true)
+      assert.deepEqual(mesh.geometry.attributes.color.array,expected.model.children[0].geometry.attributes.color.array)
+      expected.dispose()
+    }
+  })
+})
+
 test('확장 5단계와 테마 6종은 보유한 부품만 반영하며 시간만으로 장면을 교체하지 않는다',()=>{
   const keys=new Set()
   for(let n=0;n<=5;n++){

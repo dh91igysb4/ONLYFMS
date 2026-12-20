@@ -23,6 +23,14 @@ const setup = (over: Partial<View> = {}, busy = false) => {
 }
 
 describe('FridgePanel', () => {
+  test('보관 중인 색이 다른 물고기도 일반색과 구분하고 잠금 표시는 유지한다', () => {
+    const { onTakeOut } = setup({ fridge: [{ ...mk(122), species: 'grouper', locked: true, shiny: true }] })
+    const target = screen.getByRole('button', { name: /^색이 다른 다금바리 122cm 꺼내기/ })
+    expect(target.querySelector('.fish-cell-lock')).not.toBeNull()
+    expect(target.querySelector('.fish-cell-shiny')).not.toBeNull()
+    fireEvent.click(target)
+    expect(onTakeOut).toHaveBeenCalledWith(0)
+  })
   test('넣기·꺼내기는 그 칸 index로', () => {
     const { onStore, onTakeOut } = setup({ bag: [mk(30), mk(31)], fridge: [mk(50)] })
     expect(screen.getByText('냉장고 1/15')).toBeInTheDocument()

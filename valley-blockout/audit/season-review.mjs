@@ -1,6 +1,6 @@
 import {catchView} from '../catch-view.mjs'
 import {seasonIds} from '../catch-season.mjs'
-import {SPECIES,AREAS} from '../../src/games/fishing/data.ts'
+import {SPECIES,AREAS,REGION_SPECIES_IDS} from '../../src/games/fishing/data.ts'
 import {spriteDataUrl} from '../../src/games/fishing/sprites.ts'
 import './season-review.css'
 
@@ -17,13 +17,12 @@ function render(ctx,x,y,w,h,id,angle=-.23,tilt=.13,clay=false){
 }
 function tiles(){
   const atlas=document.createElement('canvas')
-  atlas.width=156*13;atlas.height=118*Math.ceil(SPECIES.length/13)
+  const base=SPECIES.filter(s=>!REGION_SPECIES_IDS.has(s.id))
+  atlas.width=156*13;atlas.height=118*Math.ceil(base.length/13)
   const ctx=atlas.getContext('2d')
-  for(const [i,s] of SPECIES.entries()){
+  ctx.fillStyle='#152d3e';ctx.fillRect(0,0,atlas.width,atlas.height)
+  for(const [i,s] of base.entries()){
     const x=(i%13)*156,y=Math.floor(i/13)*118
-    const bg=ctx.createRadialGradient(x+68,y+39,8,x+72,y+42,113)
-    bg.addColorStop(0,'#37838c');bg.addColorStop(1,'#143a4a')
-    ctx.fillStyle=bg;ctx.fillRect(x,y,156,118)
     render(ctx,x,y,156,118,s.id)
   }
   document.body.replaceChildren(atlas)

@@ -1,6 +1,8 @@
 import * as T from 'three'
+import {dyeShiny} from './catch-shiny.mjs'
 import {regalia,enamel} from './catch-lustre.mjs'
 import {SPECIES} from '../src/games/fishing/data.ts'
+import {fishDisplayName} from '../src/games/fishing/fishName.ts'
 import {seasonalFish,seasonIds} from './catch-season.mjs'
 import {finfish,finfishIds} from './catch-finfish.mjs'
 import {myth,mythIds} from './catch-myth.mjs'
@@ -84,10 +86,11 @@ export function exhibitDepth(fish){
   }
 }
 
-export function catchModel(id,detail=false){
+export function catchModel(id,detail=false,shiny=false){
   const make=factories.get(id)
   if(!make)return null
   const info=records.get(id),profile=regalia(info),seconds={value:0}
+  shiny=!!profile&&shiny===true
   const group=make(id,detail&&(!!profile||make===seasonalFish))
   // Bake to a common centred scale so scale, turntable, camera fit and
   // swimming all agree even for very wide fins and long whiskers.
@@ -99,7 +102,7 @@ export function catchModel(id,detail=false){
   const motion=id==='dragon-king'?'king':id==='giant-squid'?'squid':longBody.has(id)?'ribbon':mantle.has(id)?'arms':make===coast?'rigid':'fish'
   const clock={value:new T.Vector2()}
   const model=new T.Group()
-  model.name='어획 · '+info.name
+  model.name=shiny?fishDisplayName(info.name,true):'어획 · '+info.name
   const parts=[]
   group.traverse(o=>{if(o.isMesh)parts.push(o)})
   for(const part of parts){
@@ -108,6 +111,7 @@ export function catchModel(id,detail=false){
     part.position.setScalar(0);part.scale.setScalar(1);part.quaternion.identity()
     if(motion!=='rigid')swim(part.material,clock,motion)
     if(profile){
+      if(shiny)dyeShiny(id,g,profile)
       enamel(part.material,profile,seconds)
     }
     part.receiveShadow=true
@@ -125,5 +129,5 @@ export function catchModel(id,detail=false){
     for(const p of parts){p.geometry.dispose();p.material.dispose();p.customDepthMaterial?.dispose()}
     model.clear()
   }
-  return {id,model,info,size,profile,clock,motion,animate,dispose}
+  return {id,shiny,model,info,size,profile,clock,motion,animate,dispose}
 }

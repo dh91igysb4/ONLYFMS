@@ -8,5 +8,7 @@ const result=await build({absWorkingDir:cwd,entryPoints:['fishing-review.mjs'],b
 const page=readFileSync(resolve(cwd,'fishing.html'),'utf8')
 const license=readFileSync(resolve(cwd,'../../node_modules/three/LICENSE'),'utf8')
 const sheet=readFileSync(resolve(cwd,'catch-tiles.jpg')).toString('base64')
+const frontier=readFileSync(resolve(cwd,'frontier-tiles.jpg')).toString('base64')
 writeFileSync(resolve(dir,'fishing.html'),page.replace('/* sheet */','data:image/jpeg;base64,'+sheet)
+  .replace('/* frontier */','data:image/jpeg;base64,'+frontier)
   .replace('/* bundle */',()=> '/*'+license+'*/\n'+result.outputFiles[0].text.replaceAll('</script','<\\/script')))

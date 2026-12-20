@@ -33,10 +33,6 @@ if(id==='fish'||id==='tiles'||id==='legend'){
   const view=catchView(c)
   for(const [i,s] of list.entries()){
     const x=i%cols*w,y=Math.floor(i/cols)*(h+(tiles?0:28))+top
-    const grad=ctx.createLinearGradient(x,y,x,y+h)
-    grad.addColorStop(0,({gorge:'#307779',cape:'#326588',floe:'#507e99'})[s.area])
-    grad.addColorStop(1,'#112439')
-    ctx.fillStyle=grad;ctx.fillRect(x,y,w,h)
     view.draw(s.id,.6,-.22,.16,mode==='clay')
     ctx.drawImage(c,x,y,w,h)
     if(!tiles){

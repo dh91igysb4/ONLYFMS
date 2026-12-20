@@ -136,7 +136,9 @@ export function applyTown(world,frame){
       a.liveBuild=monument
       a.h=a.top?.avatar?2.01:.565
     }else if(a.name==='전시대'){
-      a.exhibit=frame.gallery?.exhibits.find(p=>p.tx===a.x&&p.ty===a.z)?.species??null
+      const exhibit=frame.gallery?.exhibits.find(p=>p.tx===a.x&&p.ty===a.z)
+      a.exhibit=exhibit?.species??null
+      a.shiny=!!exhibit?.shiny
     }else if(a.name==='명예의 전당'){
       a.record=frame.fame?.find(f=>f.tx===a.x)??null
       a.drawLiveFame=award

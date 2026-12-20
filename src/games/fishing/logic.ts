@@ -40,7 +40,7 @@ import {
   type BaitKind, type Econ,
 } from './research.ts'
 import {
-  ACTIVE_CAP_MS, CALM_ALT, DONATE_NEED, EXPANSIONS, GOLD_BUDGET, GOLD_PCT, MAT_AREAS, MAT_MAX, POTION_IDS, POTION_MAX_MS, POTION_MS, POTIONS, SPECIAL_IDS,
+  ACTIVE_CAP_MS, CALM_ALT, DONATE_NEED, EXPANSIONS, GOLD_BUDGET, GOLD_PCT, MAT_AREAS, MAT_MAX, POTION_IDS, POTION_MAX_MS, POTION_MS, POTIONS, SHINY_CHANCE, SPECIAL_IDS,
   ADV_CALM_ALT, ADV_DOSE_MS, ADV_DOSES, ADV_GOLD_BUDGET, ADV_POTIONS, STOCK_MAX, THEMES, luckRare, potionCap, projectById, stageC, type ThemeId,
   drainPotions, exhibitFee, expansionMats, extractYield, hasMats as hasAreaMats, minusMats as minusAreaMats, newGallery, potionOn, stageB, type Gallery, type MatArea, type PotionId,
 } from './gallery.ts'
@@ -257,6 +257,8 @@ export type Fish = {
   sizeCm: number
   perfect: boolean
   locked?: true
+  /** 색이 다른 전설·신화 개체. 판매가·기증 자격에는 영향이 없다. */
+  shiny?: true
   /** 금전 포션이 잡을 때 붙인 판매 보너스(G, v27). 감쇠 전에 더한다 */
   bonus?: number
 }
@@ -294,7 +296,8 @@ export type State = {
   shoesTier: ShoeTier
   areas: AreaId[]
   bag: Fish[]
-  dex: Record<string, { count: number; maxCm: number }>
+  /** count는 전체 포획 수, shinyCount는 그중 색이 다른 개체 수 */
+  dex: Record<string, { count: number; maxCm: number; shinyCount?: number }>
   /** 이미 잡은 전설·신화 어종 id (세이브당 한 마리) */
   legends: string[]
   /** 산 찌(영구). 장착은 equipped */
@@ -351,6 +354,7 @@ export type Action =
   // 경제 P2(v27, 플래그 exhibit·alchemy): 재포획 기증, 영구 전시, 지역 재료 추출, 포션 만들어 마시기, 전시관 확장
   | { type: 'donate'; index: number; id?: number }
   | { type: 'exhibit'; species: string; price: number }
+  | { type: 'setExhibitShiny'; species: string; shiny: boolean }
   | { type: 'extract'; items: { index: number; id?: number }[] }
   | { type: 'brew'; potion: PotionId; price: number; alt?: boolean; adv?: boolean }
   // 경제 P3(C단계 제작법으로 만든 병 마시기)·P4(완료 후 목표 사기, 테마 적용)
@@ -607,7 +611,7 @@ function hook(state: State, now: number): Out {
   return { state: { ...state, pending: { ...p, hookedAt: now } }, result: { species: p.species, sizeCm: p.sizeCm } }
 }
 
-function resolve(state: State, a: Record<string, unknown>, now: number): Out {
+function resolve(state: State, a: Record<string, unknown>, { now, rng }: Ctx): Out {
   const p = state.pending
   if (!p) return { error: 'no_pending' }
   if (typeof a.success !== 'boolean' || typeof a.perfect !== 'boolean') return { error: 'bad_action' }
@@ -620,6 +624,8 @@ function resolve(state: State, a: Record<string, unknown>, now: number): Out {
   if (now > p.hookedAt + MAX_FIGHT_MS) return { state: { ...state, pending: null, gallery: gallery0 }, result: { caught: null, rejected: 'fight_time' } }
   const perfect = a.perfect && now <= p.hookedAt + PERFECT_MAX_MS
   const isLegend = !!speciesById(p.species).legend
+  // 입질·크기 추첨과 독립적이다. 시간 검사를 통과한 전설·신화의 포획 성공 때만 서버에서 한 번 뽑는다.
+  const shiny = isLegend && rng() < SHINY_CHANCE
   // 연구 낚시로 대상을 잡았으면 recatch(판매가 50%), 대상 보장 카운터는 0. 놓치면(위 success false) 카운터 유지
   const recatch = isLegend && p.target === p.species
   // 전설·신화는 실수로 팔리지 않게 잠근 채 넣는다 (가방에서 풀 수 있다)
@@ -630,6 +636,7 @@ function resolve(state: State, a: Record<string, unknown>, now: number): Out {
     sizeCm: p.sizeCm,
     perfect,
     ...(isLegend ? { locked: true as const } : {}),
+    ...(shiny ? { shiny: true as const } : {}),
   }
   const prev = state.dex[p.species]
   // 자동 어분(v30): 기준 판매가 이하 일반 물고기는 가방 대신 어분 1개. 처음 잡은 어종과 최대 크기 기록 갱신은 남긴다
@@ -644,10 +651,17 @@ function resolve(state: State, a: Record<string, unknown>, now: number): Out {
       gallery = { ...gallery, goldBudget: state.gallery.goldBudget - bonus }
     }
   }
+  const shinyCount = (prev?.shinyCount ?? 0) + (shiny ? 1 : 0)
   const dex = {
     ...state.dex,
-    [p.species]: { count: (prev?.count ?? 0) + 1, maxCm: Math.max(prev?.maxCm ?? 0, p.sizeCm) },
+    [p.species]: {
+      count: (prev?.count ?? 0) + 1,
+      maxCm: Math.max(prev?.maxCm ?? 0, p.sizeCm),
+      ...(shinyCount ? { shinyCount } : {}),
+    },
   }
+  // 이미 전시 중이면 다른 색을 처음 발견했을 때만 바꾼다. 이후에는 플레이어가 고른 색을 유지한다.
+  if (shiny && shinyCount === 1 && gallery.exhibits.includes(p.species)) gallery = exhibitColor(gallery, p.species, true)
   const legends = isLegend && !state.legends.includes(p.species) ? [...state.legends, p.species] : state.legends
   // 과제는 던질 때 저장한 지역·자리·조건으로 센다. 그 값이 없는(비정상) pending이면 과제만 건너뛴다
   const facts = catchFacts(p, perfect)
@@ -945,6 +959,7 @@ function legacyGold(raw: unknown, fromVersion: number): number {
 // 옛 세이브의 gold는 읽지 않는다(legacyGold가 지갑으로 옮긴다).
 /** 계절 도감(seasonDex)이 생긴 버전 */
 const SEASON_DEX_VERSION = 54
+const SHINY_VERSION = 57
 
 function migrate(raw: unknown, fromVersion: number): State {
   const base = init()
@@ -969,7 +984,11 @@ function migrate(raw: unknown, fromVersion: number): State {
         const origin: FishOrigin = fromVersion >= FISH_ID_VERSION && FISH_ORIGINS.includes(f.origin as FishOrigin) ? (f.origin as FishOrigin) : 'legacy'
         const id = fromVersion >= FISH_ID_VERSION && isNum(f.id) ? f.id : 0
         const bonus = fromVersion >= 27 && isNum(f.bonus) && Number.isInteger(f.bonus) && f.bonus > 0 ? f.bonus : 0
-        out.push({ id, origin, species: f.species, sizeCm: f.sizeCm, perfect: f.perfect, ...(locked ? { locked: true as const } : {}), ...(bonus ? { bonus } : {}) })
+        const shiny = fromVersion >= SHINY_VERSION && f.shiny === true && SPECIAL_IDS.includes(f.species)
+        out.push({
+          id, origin, species: f.species, sizeCm: f.sizeCm, perfect: f.perfect,
+          ...(locked ? { locked: true as const } : {}), ...(bonus ? { bonus } : {}), ...(shiny ? { shiny: true as const } : {}),
+        })
       }
     }
     return out
@@ -981,7 +1000,12 @@ function migrate(raw: unknown, fromVersion: number): State {
   const dex: State['dex'] = {}
   if (isObj(raw.dex)) {
     for (const [id, e] of Object.entries(raw.dex)) {
-      if (knownSpecies(id) && isObj(e) && isNum(e.count) && isNum(e.maxCm)) dex[id] = { count: e.count, maxCm: e.maxCm }
+      if (!knownSpecies(id) || !isObj(e) || !isNum(e.count) || !isNum(e.maxCm)) continue
+      dex[id] = { count: e.count, maxCm: e.maxCm }
+      if (fromVersion >= SHINY_VERSION && SPECIAL_IDS.includes(id) && isNum(e.shinyCount) && Number.isSafeInteger(e.shinyCount)) {
+        const n = Math.min(e.shinyCount, Math.floor(e.count))
+        if (n > 0) dex[id].shinyCount = n
+      }
     }
   }
   // 전설은 저장된 목록 + 도감에 있는 전설 어종 (v2 세이브에는 목록이 없다)
@@ -1022,7 +1046,7 @@ function migrate(raw: unknown, fromVersion: number): State {
   }
   const buffs = migrateBuffs(raw.buffs, legends)
   const numbered = numberFish(bag.slice(0, bagSize(bagTier)), fridge, fromVersion >= FISH_ID_VERSION ? raw.nextFishId : undefined)
-  const gallery = fromVersion >= ECON_VERSION ? migrateGallery(raw.gallery, legends) : newGallery()
+  const gallery = fromVersion >= ECON_VERSION ? migrateGallery(raw.gallery, legends, dex) : newGallery()
   return {
     totalEarned: nonNeg(raw.totalEarned, base.totalEarned),
     rodTier,
@@ -1063,11 +1087,13 @@ function migrate(raw: unknown, fromVersion: number): State {
 }
 
 /** v27 gallery: 알려진 칸만. 전시·기증은 발견한 전설·신화만, 재료·시간·예산은 범위 안 정수 */
-function migrateGallery(raw: unknown, legends: readonly string[]): Gallery {
+function migrateGallery(raw: unknown, legends: readonly string[], dex: State['dex']): Gallery {
   const base = newGallery()
   if (!isObj(raw)) return base
   const int = (v: unknown, max: number) => (isNum(v) && Number.isInteger(v) && v > 0 ? Math.min(v, max) : 0)
   const exhibits = Array.isArray(raw.exhibits) ? [...new Set(raw.exhibits.filter((id): id is string => typeof id === 'string' && SPECIAL_IDS.includes(id) && legends.includes(id)))] : []
+  const selected = Array.isArray(raw.shinyExhibits) ? raw.shinyExhibits : []
+  const shinyExhibits = exhibits.filter((id) => dex[id]?.shinyCount && selected.includes(id))
   const donated: Gallery['donated'] = {}
   if (isObj(raw.donated)) for (const [id, n] of Object.entries(raw.donated)) if (SPECIAL_IDS.includes(id) && legends.includes(id) && !exhibits.includes(id) && int(n, DONATE_NEED) > 0) donated[id] = int(n, DONATE_NEED)
   const mats: Gallery['mats'] = {}
@@ -1078,7 +1104,7 @@ function migrateGallery(raw: unknown, legends: readonly string[]): Gallery {
   if (isObj(raw.stock)) for (const id of POTION_IDS) if (int(raw.stock[id], STOCK_MAX) > 0) stock[id] = int(raw.stock[id], STOCK_MAX)
   const projects = Array.isArray(raw.projects) ? [...new Set(raw.projects.filter((id): id is string => typeof id === 'string' && !!projectById(id)))] : []
   const theme = typeof raw.theme === 'string' && projects.includes(`${raw.theme}-bg`) ? (raw.theme as ThemeId) : null
-  return { donated, exhibits, mats, potions, goldBudget: int(raw.goldBudget, 2 * ADV_GOLD_BUDGET), expansions: int(raw.expansions, EXPANSIONS.length), stock, projects, theme }
+  return { donated, exhibits, ...(shinyExhibits.length ? { shinyExhibits } : {}), mats, potions, goldBudget: int(raw.goldBudget, 2 * ADV_GOLD_BUDGET), expansions: int(raw.expansions, EXPANSIONS.length), stock, projects, theme }
 }
 
 /** 경제 P1이 생긴 버전 */
@@ -1526,7 +1552,8 @@ export const logic: WorldLogic<State, Action, View> = {
   //     (h-thunder-legend, 통계 weathers). 데일리 뽑기 후보가 늘어 같은 난수의 과제가 달라진다
   // 55: v54 계절 기록을 보존하며 3D 얼굴을 공개 캐릭터 기록에 반영한다.
   // 56: 안개 계곡·등대 갯바위·유빙 바다 및 전설 전시 3종. 기존 세이브의 해금과 전시는 그대로 둔다.
-  version: 56,
+  // 57: 전설·신화 색상 변형(가방·냉장고 개체, 도감 누적 기록, 전시관 색 선택). 이전 기록은 일반색으로 유지한다.
+  version: 57,
   wallet: true,
   init,
   migrate,
@@ -1538,6 +1565,14 @@ export const logic: WorldLogic<State, Action, View> = {
     if (isObj(action) && action.type === 'setFace') {
       if (!isFaceCode(action.code)) return { error: 'bad_action' }
       return { state: { ...state0, faceCode: action.code } }
+    }
+    // 전시 색상 변경은 무료이며 게임 진행이나 과제 보상을 건드리지 않는다.
+    if (isObj(action) && action.type === 'setExhibitShiny') {
+      if (!featureOn('exhibit')) return { error: 'feature_off' }
+      const { species, shiny } = action
+      if (typeof species !== 'string' || !SPECIAL_IDS.includes(species) || typeof shiny !== 'boolean') return { error: 'bad_action' }
+      if (!state0.gallery.exhibits.includes(species) || !state0.dex[species]?.shinyCount) return { error: 'not_discovered' }
+      return { state: { ...state0, gallery: exhibitColor(state0.gallery, species, shiny) } }
     }
     // migrate가 남긴 폐광 체력 표시(시계 없음)는 행동 하나에 그 시각 하루치로 바꾼다(mine/actions.ts ENERGY_UNSET_AT)
     const state = state0.mine && state0.mine.energy.at < 0 ? { ...state0, mine: settleEnergy(state0.mine, ctx.now) } : state0
@@ -1877,7 +1912,15 @@ function exhibit(state: State, a: Record<string, unknown>, gold: number): Out {
   if (a.price !== fee) return { error: 'price_changed' }
   if (gold < fee) return { error: 'not_enough_gold' }
   const { [id]: _d, ...donated } = g.donated
-  return { state: { ...state, gallery: { ...g, donated, exhibits: [...g.exhibits, id] } }, gold: -fee }
+  const gallery = { ...g, donated, exhibits: [...g.exhibits, id] }
+  return { state: { ...state, gallery: state.dex[id]?.shinyCount ? exhibitColor(gallery, id, true) : gallery }, gold: -fee }
+}
+
+/** 받침대 순서로 중복 없이 저장한다. 일반색만 전시하면 추가 필드를 남기지 않는다. */
+function exhibitColor(g: Gallery, id: string, shiny: boolean): Gallery {
+  const { shinyExhibits: selected = [], ...rest } = g
+  const shinyExhibits = g.exhibits.filter((s) => s === id ? shiny : selected.includes(s))
+  return shinyExhibits.length ? { ...rest, shinyExhibits } : rest
 }
 
 /** 지역 재료 추출(P2, 플래그 alchemy, 첫 신화 전시 뒤): 일반 물고기 → 그 지역 재료 1·2·3 */
@@ -1997,7 +2040,7 @@ function applyAction(state: State, action: unknown, ctx: Ctx): Out {
     case 'hook':
       return hook(state, ctx.now)
     case 'resolve':
-      return resolve(state, action, ctx.now)
+      return resolve(state, action, ctx)
     case 'sell':
       return sell(state, ctx.now)
     case 'lock':

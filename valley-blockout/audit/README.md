@@ -138,9 +138,17 @@ WebGL 2 환경에서 3D로 시작하며 3D 버튼으로 전환한다. 3D 꾸미�
 
 [낚시 재생과 175종 도감](../proof/remaster/fishing.html)은 비교용으로 모든 어종을 같은 부두에서 보여 준다. 어종을 검색하고 낚시 단계, 놓침, 1인칭을 선택하거나 도감에서 모델을 회전해 볼 수 있다. 본편은 원작의 낚시터, 확률, 입력, 소유와 발견 조건을 따른다. [동작 비교](../proof/remaster/fishing-comparison.jpg) · [1인칭](../proof/remaster/fishing-first.jpg) · [원작 그림과 어종 비교](../proof/remaster/species.jpg)
 
+### 색이 다른 전설과 신화
+
+저장소 루트에서 `node valley-blockout/audit/build-live.mjs`를 실행하고 [색이 다른 물고기 도감](../proof/remaster/shiny.html)을 연다. 두 모델을 함께 회전할 수 있고 [전체 비교표](../proof/remaster/shiny.html#sheet)에서 한 어종을 클릭해 살펴볼 수 있다. [전시관 예시](../proof/remaster/gallery.html#myth/abyss/full/shiny)의 색 선택은 미리보기 안에서만 적용된다.
+
+본편은 낚시 저장 버전 57부터 전설·신화의 첫 포획과 연구 재포획에 성공한 후 서버에서 2.5% 확률로 색이 다른 개체가 나온다. 이름은 ‘색이 다른 황금 쏘가리’처럼 어종 이름 앞에 ‘색이 다른’을 붙인다. `Fish.shiny`는 개체에 속하고 `dex[id].shinyCount`는 판매나 기증 뒤에도 남는다. 이미 전시한 어종에서 색이 다른 개체를 처음 발견하면 그 색으로 전시한다. 이후 직접 고른 색은 `gallery.shinyExhibits`에 보관한다. 색 선택은 전시 수와 판매가, 기존 보상 조건에 영향을 주지 않는다.
+
+모델과 픽셀 그림은 `shinyPalette.ts`의 어종별 팔레트를 공유한다. 색이나 순서를 바꾸면 위 빌드 후 `shiny.html#tiles`를 브라우저 확대율 100%, 기기 배율 1에서 열고 첫 624×472 영역을 JPEG로 저장해 `audit/shiny-tiles.jpg`를 갱신한다. 순서는 `Object.keys(SHINY_PALETTES)`이고 한 칸은 156×118이다.
+
 ### 마을회관 2층 전시관
 
-[전시관 둘러보기](../proof/remaster/gallery.html)에서 신화 3종, 전설 10종, 전시관 전체와 개별 전시물을 회전하고 확대할 수 있다. [수정 전후](../proof/remaster/gallery-comparison.jpg) · [전시 진행도](../proof/remaster/gallery-stages.jpg) · [여섯 테마](../proof/remaster/gallery-themes.jpg) · [용왕 전시대 무채색 6방향](../proof/remaster/gallery-clay.jpg)
+[전시관 둘러보기](../proof/remaster/gallery.html)에서 신화 3종, 전설 13종, 전시관 전체와 개별 전시물을 회전하고 확대할 수 있다. [수정 전후](../proof/remaster/gallery-comparison.jpg) · [전시 진행도](../proof/remaster/gallery-stages.jpg) · [여섯 테마](../proof/remaster/gallery-themes.jpg) · [용왕 전시대 무채색 6방향](../proof/remaster/gallery-clay.jpg)
 
 [신화 단상 변경 전후](../proof/remaster/gallery-lineup.jpg)에서 이무기, 용왕, 천지 백룡 순서와 후면 고리 제거를 확인할 수 있다. 단상과 개별 전시물 선택기는 같은 순서를 따른다.
 

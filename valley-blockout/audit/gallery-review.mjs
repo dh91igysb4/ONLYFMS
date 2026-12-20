@@ -6,10 +6,12 @@ import {galleryScene} from '../../src/games/fishing/scene.ts'
 import {THEMES,THEME_LOOK,THEME_PARTS,SPECIAL_IDS} from '../../src/games/fishing/gallery.ts'
 import {HALL2_PEDESTALS} from '../../src/games/fishing/maps/hall2.ts'
 import {SPECIES} from '../../src/games/fishing/data.ts'
+import {fishDisplayName} from '../../src/games/fishing/fishName.ts'
 
 const $=id=>document.getElementById(id)
 const canvas=$('room'),view=createLiveRenderer(canvas)
 const ids=Object.keys(HALL2_PEDESTALS)
+const fishOptions=new Map()
 const themes=[{id:'base',name:'기본'},...THEMES]
 const shots={
   myth:[17.5,3.5,3.48,.266,1.96,6.49],
@@ -20,7 +22,9 @@ for(const id of ids){
   const {tx,ty}=HALL2_PEDESTALS[id]
   const species=SPECIES.find(s=>s.id===id)
   const royal=species.rarity==='mythic'
-  $('fish').add(new Option(species.name,id))
+  const option=new Option(species.name,id)
+  fishOptions.set(species,option)
+  $('fish').add(option)
   shots[id]=[tx+.5,ty+.5,royal?2.95:2.35,royal?.22:.32,royal?2.02:1.77,2.2,ty===10?18:0]
 }
 for(const {id,name} of themes){
@@ -31,7 +35,8 @@ for(const {id,name} of themes){
   button.append(dot,name)
   $('themes').append(button)
 }
-const [spot,look,progress]=location.hash.slice(1).split('/')
+const [spot,look,progress,variant]=location.hash.slice(1).split('/')
+const shiny=new Set(variant==='shiny'?ids:ids.filter(id=>variant?.split(',').includes(id)))
 let focus=Object.hasOwn(shots,spot)?spot:'legends',theme=themes.some(t=>t.id===look)?look:'abyss'
 let stage=['empty','mid'].includes(progress)?progress:'full'
 let yaw=0,tilt=0,zoom=1,frame,queued=false
@@ -58,7 +63,7 @@ function select(){
   const complete=stage==='full',themeId=complete&&theme!=='base'?theme:null
   const exhibits=complete?SPECIAL_IDS:stage==='empty'?[]:['imugi','grouper','fire-dragonfish','thousand-turtle','oarfish']
   const expansions=complete?5:stage==='empty'?0:2
-  const gallery=galleryScene({exhibits,expansions,theme:themeId,projects:themeId?THEME_PARTS.map(p=>themeId+'-'+p.part):[]})
+  const gallery=galleryScene({exhibits,shinyExhibits:[...shiny],expansions,theme:themeId,projects:themeId?THEME_PARTS.map(p=>themeId+'-'+p.part):[]})
   const [x,z]=shots[focus]
   frame={map:MAPS.hall2,opened:ALL_AREAS_OPEN,phase:'idle',rot:{deg:yaw},
     player:{pos:{x:x*TILE,y:z*TILE},facing:'up',moving:false,walkMs:0},
@@ -66,14 +71,29 @@ function select(){
   const selected={theme:themeId??'base',view:focus,stage}
   for(const key in selected)for(const el of document.querySelectorAll('[data-'+key+']'))
     el.setAttribute('aria-pressed',el.dataset[key]===selected[key])
+  for(const [species,option] of fishOptions){
+    option.text=fishDisplayName(species.name,exhibits.includes(species.id)&&shiny.has(species.id))
+  }
   $('fish').value=ids.includes(focus)?focus:''
   $('status').textContent='전시 '+exhibits.length+' / '+ids.length+'　·　확장 '+expansions+'단계'
   $('note').textContent=ids.includes(focus)&&!exhibits.includes(focus)?
     '아직 전시하지 않은 자리야. 전시 완료를 누르면 이 어종을 볼 수 있어.':
     complete?'전시를 마친 예시야. 테마를 고르면 배경과 바닥, 조명이 함께 바뀌어.':
     '기증과 전시료 납부를 마친 자리에만 물고기가 나타나. 테마를 누르면 전시 완료 상태로 넘어가.'
-  history.replaceState(null,'','#'+[focus,theme,stage].join('/'))
+  const single=ids.includes(focus)
+  const all=(single?[focus]:exhibits).every(id=>shiny.has(id))
+  $('shiny').disabled=single?!exhibits.includes(focus):!exhibits.length
+  $('shiny').textContent=(single?'':'전체 ')+(all?'일반색으로':'✦ 다른 색으로')
+  const hash=[focus,theme,stage]
+  if(shiny.size)hash.push(shiny.size===ids.length?'shiny':[...shiny].join(','))
+  history.replaceState(null,'','#'+hash.join('/'))
   request()
+}
+$('shiny').onclick=()=>{
+  const targets=ids.includes(focus)?[focus]:frame.gallery.exhibits.map(e=>e.species)
+  const all=targets.every(id=>shiny.has(id))
+  for(const id of targets)all?shiny.delete(id):shiny.add(id)
+  select()
 }
 function visit(id){focus=id||'myth';reset();select()}
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>visit(b.dataset.view)

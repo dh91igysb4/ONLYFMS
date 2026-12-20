@@ -14,7 +14,9 @@ import type { Facing } from './map.ts'
 import { mapFor } from './maps/index.ts'
 import { placeName } from './isle.ts'
 import type { PlaceNames } from './preview.ts'
+import { fishDisplayName } from './fishName.ts'
 import { FishIcon } from './FishIcon.tsx'
+import { ShinyBadge } from './FishColors.tsx'
 import { MINIMAP_PX, minimapScale, minimapUrl, spotHighlightUrl } from './minimap.ts'
 import { buffLine, conditionLabel, dexItemClass, RarityBadge, SPOT_NAMES } from './Menus.tsx'
 import { spriteDataUrl } from './sprites.ts'
@@ -425,13 +427,14 @@ export function FishList({ rows, view, illustrated }: { illustrated?: boolean; r
       {rows.map((r) => {
         const s = r.species
         const entry = r.found ? view.dex[s.id] : undefined
+        const name = fishDisplayName(s.name, !!entry?.shinyCount)
         return (
           <li key={s.id} className={dexItemClass(s)}>
-            <FishIcon id={s.id} models={illustrated} silhouette={!r.found} alt={r.found ? s.name : '미발견 물고기'} />
+            <FishIcon id={s.id} models={illustrated} shiny={!!entry?.shinyCount} silhouette={!r.found} alt={r.found ? name : '미발견 물고기'} />
             <span className="fish-dex-info">
               {r.found ? (
                 <strong>
-                  {s.name}
+                  {name}
                   <RarityBadge s={s} />
                 </strong>
               ) : (
@@ -442,11 +445,12 @@ export function FishList({ rows, view, illustrated }: { illustrated?: boolean; r
                 {entry ? ` · 최대 ${entry.maxCm}cm` : ''}
               </span>
               {r.found && <span className="muted">{conditionLabel(s)}</span>}
+              <ShinyBadge count={entry?.shinyCount} />
               {r.found && buffLine(s) && <span className="fish-dex-buff">{buffLine(s)}</span>}
               {r.now ? (
                 <span className="fish-map-now-chip">지금</span>
               ) : r.found && r.legendDone ? (
-                <span className="muted">세이브당 한 마리, 이미 잡았습니다</span>
+                <span className="muted">연구 낚시로 다시 잡을 수 있어요</span>
               ) : r.found && r.reason && r.reason !== 'legend-done' ? (
                 <span className="fish-shop-note">{`지금은 안 나옵니다 · ${REASONS[r.reason]}`}</span>
               ) : null}

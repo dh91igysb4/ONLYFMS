@@ -4,6 +4,7 @@
 // 마을 타일은 16×16(나무 16×32). 땅 타일은 칸을 꽉 채우고, 돌·울타리·나무는 배경이 투명해 땅 위에 얹는다.
 // 마을회관 외관·실내 배경은 생성 파일 hallArt.ts(scripts/build-hall-art.py)에서 온다.
 
+import { shinySpritePalette } from './shinyPalette.ts'
 import { FISH_ART } from './fishArt.ts'
 import { SEASON_FISH_ART } from './fishArtSeason.ts'
 import { GORGE_FISH_ART } from './fishArtGorge.ts'
@@ -6352,17 +6353,28 @@ export const SPRITES: Record<string, Sprite> = {
 /** 안 잡은 물고기 실루엣 색(모양만). 중간 밝기라 모든 팔레트의 어두운·밝은 패널에서 대비 3:1 이상(sprites.test) */
 export const SILHOUETTE = '#767e90'
 
+// Cache just the alternative palette. Both versions use the same rows and bounds.
+const shinySprites = new Map<string, Sprite>()
+function shinySprite(name: string, base: Sprite): Sprite {
+  const hit = shinySprites.get(name)
+  if (hit) return hit
+  const sprite = { ...base, palette: shinySpritePalette(name.slice('fish-'.length), base.palette) }
+  shinySprites.set(name, sprite)
+  return sprite
+}
+
 export function drawSprite(
   ctx: CanvasRenderingContext2D,
   name: string,
   x: number,
   y: number,
   scale: number,
-  opts?: { silhouette?: boolean; flipX?: boolean },
+  opts?: { silhouette?: boolean; flipX?: boolean; shiny?: boolean },
 ): void {
   const sp = SPRITES[name]
   if (!sp) throw new Error(`unknown sprite: ${name}`)
-  drawSpriteData(ctx, sp, x, y, scale, opts)
+  const useShiny = opts?.shiny && !opts.silhouette && name.startsWith('fish-')
+  drawSpriteData(ctx, useShiny ? shinySprite(name, sp) : sp, x, y, scale, opts)
 }
 
 /** 이름 대신 Sprite 자체를 그린다(옷 입힌 캐릭터처럼 SPRITES에 없는 합성 그림) */
@@ -6400,9 +6412,10 @@ export function drawSpriteData(
 const dataUrlCache = new Map<string, string>()
 
 /** 메뉴(DOM)용 PNG 주소. 브라우저 전용, (이름, 배율, 실루엣)마다 한 번만 만든다. */
-export function spriteDataUrl(name: string, scale: number, opts?: { silhouette?: boolean }): string {
+export function spriteDataUrl(name: string, scale: number, opts?: { silhouette?: boolean; shiny?: boolean }): string {
   const silhouette = opts?.silhouette === true
-  const key = `${name}|${scale}|${silhouette ? 1 : 0}`
+  const shiny = !silhouette && opts?.shiny === true
+  const key = `${name}|${scale}|${silhouette ? 'hidden' : shiny ? 'shiny' : 'base'}`
   const hit = dataUrlCache.get(key)
   if (hit !== undefined) return hit
   const sp = SPRITES[name]
@@ -6412,7 +6425,7 @@ export function spriteDataUrl(name: string, scale: number, opts?: { silhouette?:
   canvas.height = sp.h * scale
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('2d canvas unavailable')
-  drawSprite(ctx, name, 0, 0, scale, { silhouette })
+  drawSprite(ctx, name, 0, 0, scale, { silhouette, shiny })
   const url = canvas.toDataURL('image/png')
   dataUrlCache.set(key, url)
   return url

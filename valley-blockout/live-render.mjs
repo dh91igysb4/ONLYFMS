@@ -120,7 +120,10 @@ export function buildLiveScene(frame,time={value:0}){
     const m=rig.motion
     if(m&&!m.trophy&&!tackle)tackle=fishingFX(scene)
     tackle?.update(s,rig,camera,player.position,target,first)
-    display.update(m?.trophy,camera,player.position,s.tMs/1000,first,target,m?.lift,s.phase==='caught'?s.phaseMs:undefined)
+    display.update(m?.trophy,camera,player.position,s.tMs/1000,first,{
+      landing:target,lift:m?.lift,age:s.phase==='caught'?s.phaseMs:undefined,
+      shiny:s.holding?s.holdingShiny:s.caughtShiny
+    })
     peers.fishing(camera)
   }
   function dispose(){

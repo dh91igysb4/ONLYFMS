@@ -48,6 +48,7 @@ export type WorldScene = {
   bar: Bar | null
   barParams: BarParams | null
   caughtSpecies: string | null
+  caughtShiny?: boolean
   /** 게임 시계·날씨(HUD 시계, 밤 색조, 비·눈) */
   cond: Conditions
   /** HUD 시계를 이 y(논리 px) 아래에 둔다. 터치에서 캔버스 위에 겹치는 안내 줄을 피한다. 데스크톱은 0 */
@@ -71,6 +72,7 @@ export type WorldScene = {
   mythicFlashMs?: number | null
   /** 자랑: 내 캐릭터가 머리 위로 든 어종 id. 없으면 null·생략 */
   holding?: string | null
+  holdingShiny?: boolean
   /** 들고 있는 도구. 없으면 낚싯대 */
   held?: HeldTool
   /** 휘두르기를 시작한 뒤 지난 ms(도끼·곡괭이로 캘 때). 없으면 null */
@@ -216,7 +218,7 @@ function isMineExitTile(map: MapDef, tx: number, ty: number): boolean {
 
 /** 같은 지역 친구 한 명. pos는 발 중앙(월드 픽셀) */
 /** holding: 자랑으로 머리 위에 든 어종 id(설계 2026-11-25-fishing-brag-discard). 없으면 null·생략 */
-export type ScenePeer = { id?: string; heading?: number; cast?: import('./peerArt.ts').PeerCast; bobber?: Vec; pos: Vec; facing: Facing; moving: boolean; walkMs: number; act: 'walk' | 'fish'; outfit: Outfit; faceCode?: string; holding?: string | null; held?: HeldTool; swingMs?: number | null }
+export type ScenePeer = { id?: string; heading?: number; cast?: import('./peerArt.ts').PeerCast; bobber?: Vec; pos: Vec; facing: Facing; moving: boolean; walkMs: number; act: 'walk' | 'fish'; outfit: Outfit; faceCode?: string; holding?: string | null; holdingShiny?: boolean; held?: HeldTool; swingMs?: number | null }
 
 /** 화면 좌표 사각형 */
 export type Box = { x: number; y: number; w: number; h: number }
@@ -1554,7 +1556,7 @@ function drawOutcome(ctx: CanvasRenderingContext2D, s: WorldScene, cx: number, t
     const fish = SPRITES[`fish-${s.caughtSpecies}`]
     const fx = inX(cx - fish.w, fish.w * 2)
     const fy = Math.max(0, top - fish.h * 2 - 2 - (Math.floor(t / 400) % 2))
-    drawSprite(ctx, `fish-${s.caughtSpecies}`, fx, fy, 2)
+    drawSprite(ctx, `fish-${s.caughtSpecies}`, fx, fy, 2, { shiny: s.caughtShiny })
     const blink = Math.floor(t / 250) % 2
     drawSprite(ctx, 'sparkle', fx - 6, fy + (blink ? 2 : 8), 1)
     drawSprite(ctx, 'sparkle', fx + fish.w * 2 + 1, fy + (blink ? 10 : 4), 1)
@@ -1910,10 +1912,10 @@ export function drawLiveOverlay(ctx: CanvasRenderingContext2D, s: WorldScene, si
     const lineTip: [number, number] | null = tip ? [Math.round(tip.x), Math.round(tip.y)] : null
     drawBobber(ctx, s, { x: Math.round(b.x), y: Math.round(b.y) }, lineTip)
   }
-  if (s.holding) drawHeld(ctx, s.holding, Math.round(foot.x), Math.round(foot.y) - PLAYER_H, s.tMs)
+  if (s.holding) drawHeld(ctx, s.holding, Math.round(foot.x), Math.round(foot.y) - PLAYER_H, s.tMs, s.holdingShiny)
   for (const peer of s.others ?? []) if (peer.holding) {
     const p = at(peer.pos.x, peer.pos.y)
-    drawHeld(ctx, peer.holding, Math.round(p.x), Math.round(p.y) - PLAYER_H, s.tMs)
+    drawHeld(ctx, peer.holding, Math.round(p.x), Math.round(p.y) - PLAYER_H, s.tMs, peer.holdingShiny)
   }
   drawOverlay(ctx, s, Math.round(foot.x), Math.round(foot.y), size.w, size.h, view)
 }
@@ -2844,7 +2846,7 @@ function hallGlass(map: MapDef, p: Proj): Upright[] {
 /** 회관 가구: 8방향 모델을 놓인 자리 가운데에, 앞이 face 쪽을 보게(그림 방향 (8 - face) % 8 옮김). 2층 받침대 위에는 전시 유리 상자 + 물고기 */
 function hallFurniture(s: WorldScene, p: Proj, view: number): Upright[] {
   const out: Upright[] = []
-  const exhibits = new Map((s.gallery?.exhibits ?? []).map((e) => [`${e.tx},${e.ty}`, e.species]))
+  const exhibits = new Map((s.gallery?.exhibits ?? []).map((e) => [`${e.tx},${e.ty}`, e]))
   for (const [name, , x, y, w, h, face] of hallPlaced(s.map)) {
     const r: GroundRect = { x, y, w, h }
     const u = uprightOf(p, view, r, name, null, (8 - face) % 8)
@@ -2852,7 +2854,8 @@ function hallFurniture(s: WorldScene, p: Proj, view: number): Upright[] {
     if (name.startsWith('hall-pedestal')) {
       const tx = Math.floor((x + w / 2) / TILE)
       const ty = Math.floor((y + h / 2) / TILE)
-      const sp = exhibits.get(`${tx},${ty}`)
+      const exhibit = exhibits.get(`${tx},${ty}`)
+      const sp = exhibit?.species
       const fish = sp ? SPRITES[`fish-${sp}`] : undefined
       if (fish && sp) {
         const c0 = project(p, x + w / 2, y + h / 2)
@@ -2866,7 +2869,7 @@ function hallFurniture(s: WorldScene, p: Proj, view: number): Upright[] {
           d(c)
           rect(c, bx - 1, by - 1, iw + 2, ih + 3, GALLERY_C.glassEdge)
           rect(c, bx, by, iw, ih + 1, GALLERY_C.glass)
-          drawSprite(c, `fish-${sp}`, bx + Math.floor((iw - fish.w) / 2), by + Math.floor((ih - fish.h) / 2), 1)
+          drawSprite(c, `fish-${sp}`, bx + Math.floor((iw - fish.w) / 2), by + Math.floor((ih - fish.h) / 2), 1, { shiny: exhibit?.shiny })
           rect(c, bx + 1, by + 1, 1, ih - 2, '#ffffff')
         }
       }
@@ -3494,11 +3497,11 @@ function drawWorldRot(ctx: CanvasRenderingContext2D, s: WorldScene, deg: number,
     }
     drawNodeReadyAt(ctx, Math.round(c.x), Math.round(c.y - up), t)
   }
-  if (s.holding) drawHeld(ctx, s.holding, Math.round(me.x), py, t)
+  if (s.holding) drawHeld(ctx, s.holding, Math.round(me.x), py, t, s.holdingShiny)
   for (const o of s.others ?? []) {
     if (!o.holding) continue
     const sp = project(p, Math.round(o.pos.x), Math.round(o.pos.y))
-    drawHeld(ctx, o.holding, Math.round(sp.x), Math.round(sp.y) - PLAYER_H, t)
+    drawHeld(ctx, o.holding, Math.round(sp.x), Math.round(sp.y) - PLAYER_H, t, o.holdingShiny)
   }
   if (b && s.phase === 'bite') drawSprite(ctx, 'bang', b.x + 3, b.y - 28 - (Math.floor(t / 120) % 2), 2)
 
@@ -3614,15 +3617,15 @@ function faceOf(avatar: string): Sprite {
 }
 
 export type GalleryScene = {
-  exhibits: readonly { tx: number; ty: number; species: string }[]
+  exhibits: readonly { tx: number; ty: number; species: string; shiny?: true }[]
   tape: readonly { tx: number; ty: number; w: number; h: number }[]
   /** 적용한 테마(배경을 산 경우만)와 그 테마에서 산 바닥·조명 */
   theme: { id: ThemeId; floor: boolean; light: boolean } | null
 }
 /** 전시관 그림 입력: 전시한 어종의 받침대 칸, 확장 단계보다 뒤 구역, 테마 외형 */
-export function galleryScene(g: Pick<Gallery, 'exhibits' | 'expansions' | 'theme' | 'projects'>): GalleryScene {
+export function galleryScene(g: Pick<Gallery, 'exhibits' | 'shinyExhibits' | 'expansions' | 'theme' | 'projects'>): GalleryScene {
   return {
-    exhibits: g.exhibits.flatMap((id) => (HALL2_PEDESTALS[id] ? [{ ...HALL2_PEDESTALS[id], species: id }] : [])),
+    exhibits: g.exhibits.flatMap((id) => (HALL2_PEDESTALS[id] ? [{ ...HALL2_PEDESTALS[id], species: id, ...(g.shinyExhibits?.includes(id) ? { shiny: true as const } : {}) }] : [])),
     tape: HALL2_WINGS.slice(g.expansions),
     theme: themeLook(g),
   }
@@ -3725,7 +3728,7 @@ function drawGallery(ctx: CanvasRenderingContext2D, g: GalleryScene): void {
     const b = exhibitBox(e.tx, e.ty, sp?.w ?? 0, sp?.h ?? 0)
     rect(ctx, b.edge.x, b.edge.y, b.edge.w, b.edge.h, GALLERY_C.glassEdge)
     rect(ctx, b.inner.x, b.inner.y, b.inner.w, b.inner.h, GALLERY_C.glass)
-    if (sp) drawSprite(ctx, `fish-${e.species}`, b.fish.x, b.fish.y, 1)
+    if (sp) drawSprite(ctx, `fish-${e.species}`, b.fish.x, b.fish.y, 1, { shiny: e.shiny })
   }
   for (const t of g.tape) {
     const x0 = t.tx * TILE
@@ -3970,8 +3973,8 @@ function drawWorldLayer(ctx: CanvasRenderingContext2D, s: WorldScene, pose: Pose
   for (const m of s.farm?.machines ?? []) if (rectInView({ tx: m.tx, ty: m.ty - 2, w: m.w, h: m.h + 2 }, tx0, ty0, tx1, ty1)) drawMachineState(ctx, m, t)
 
   // 자랑으로 든 물고기는 나무보다도 위(누가 무엇을 들었는지 가려지지 않게). 모르는 어종은 그리지 않는다
-  if (s.holding) drawHeld(ctx, s.holding, Math.round(s.player.pos.x), py, t)
-  for (const o of s.others ?? []) if (o.holding) drawHeld(ctx, o.holding, Math.round(o.pos.x), Math.round(o.pos.y) - PLAYER_H, t)
+  if (s.holding) drawHeld(ctx, s.holding, Math.round(s.player.pos.x), py, t, s.holdingShiny)
+  for (const o of s.others ?? []) if (o.holding) drawHeld(ctx, o.holding, Math.round(o.pos.x), Math.round(o.pos.y) - PLAYER_H, t, o.holdingShiny)
 
   // 입질 느낌표는 찌 위, 나무보다도 위
   if (b && s.phase === 'bite') {
@@ -4056,13 +4059,13 @@ function drawFarmGround(ctx: CanvasRenderingContext2D, f: FarmScene, tx0: number
 }
 
 /** 머리 위로 든 물고기(월드 좌표, 잡았을 때 그림과 같은 2배·반짝임). cx = 캐릭터 가운데 x, top = 캐릭터 그림 위 끝 y */
-function drawHeld(ctx: CanvasRenderingContext2D, species: string, cx: number, top: number, t: number): void {
+function drawHeld(ctx: CanvasRenderingContext2D, species: string, cx: number, top: number, t: number, shiny = false): void {
   const name = `fish-${species}`
   const fish = SPRITES[name]
   if (!fish) return
   const fx = cx - fish.w
   const fy = top - fish.h * 2 - 2 - (Math.floor(t / 400) % 2)
-  drawSprite(ctx, name, fx, fy, 2)
+  drawSprite(ctx, name, fx, fy, 2, { shiny })
   const blink = Math.floor(t / 250) % 2
   drawSprite(ctx, 'sparkle', fx - 6, fy + (blink ? 2 : 8), 1)
   drawSprite(ctx, 'sparkle', fx + fish.w * 2 + 1, fy + (blink ? 10 : 4), 1)
