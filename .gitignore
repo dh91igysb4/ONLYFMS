@@ -8,3 +8,6 @@ node_modules/
 
 # Python 캐시(scripts/build-hall-art.py 등)
 __pycache__/
+
+# valley-blockout/audit/build-hud.mjs 결과(생성 파일)
+valley-blockout/proof/remaster/
