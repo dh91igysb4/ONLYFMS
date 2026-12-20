@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {createBorders} from './seam-view.mjs'
+import {buildHorizon} from './horizon.mjs'
 import {MAPS} from '../src/games/fishing/maps/index.ts'
 import {isWalkable,TILE} from '../src/games/fishing/map.ts'
 import {nightLevel,isWet} from '../src/games/fishing/clock.ts'
@@ -177,10 +178,10 @@ export function createLiveRenderer(canvas){
     part.key=sceneKey(state)
     part.animate=t=>part.backdrop(t,frame)
     return part
-  },renderer)
+  },renderer,id=>buildHorizon(forArea(id),time))
   function matches(part){
     const state=forArea(part.id)
-    return state.map===part.world.live.map&&sceneKey(state)===part.key
+    return state.map===(part.distant?part.map:part.world.live.map)&&sceneKey(state)===part.key
   }
   function drop(){
     borders.clear()
@@ -226,6 +227,7 @@ export function createLiveRenderer(canvas){
     }
     const x=s.player.pos.x/TILE,z=s.player.pos.y/TILE
     borders.update(!s.edit&&(view.connect??!view.focus)?[x,z]:null,s.tMs/1000,matches)
+    for(const part of scene.userData.adjacent)if(part.distant)part.light(s.cond)
     const p=player.position
     // A stationary angler's arms and rod still cast a moving shadow.
     const castingPose=rig.motion||s.farmAction?Math.floor(s.tMs/(w<720?220:110)):0
@@ -293,7 +295,7 @@ export function createLiveRenderer(canvas){
     }
     active.fishing(s,camera,target,eye)
     paint(scene,camera,pitch,yaw,pivot,player,eye)
-    meter?.(performance.now(),scene)
+    meter?.(performance.now(),scene,borders.residents)
     const project=v=>{
       const a=v.project(camera)
       return {x:(1+a.x)*size.w/2,y:(1-a.y)*size.h/2}

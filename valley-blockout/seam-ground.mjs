@@ -114,7 +114,9 @@ export function sharedEdgeMaterial(bundle,limits,origin){
         #include <clipping_planes_fragment>
         vec4 borders=vec4(walkPoint-walkLimits.xy,walkLimits.zw-walkPoint);
         float bankDist=min(min(borders.x,borders.z),min(borders.y,borders.w));
-        if(bankDist<-.001)discard;
+        // Subpixel overlap closes the gap between differently sampled
+        // swells, particularly in the shallow-angle view across the bay.
+        if(bankDist<-.044)discard;
       `)
       // A tree shadow ends with its local shadow map. Blend toward the same
       // warm sky contribution under both canopies in the last half-tile.

@@ -324,6 +324,15 @@ describe('MapPanel', () => {
     })
   })
 
+  it('등대 갯바위는 조수 웅덩이에만 썰물 낚시 시간을 표시한다', () => {
+    mount(makeView({ areas: ['village', 'river', 'forest', 'cape'] }))
+    fireEvent.click(tab(/등대 갯바위/))
+    fireEvent.click(spotMarker('조수 웅덩이'))
+    expect(screen.getByText('썰물(2~6시·14~18시)에만 낚시할 수 있습니다')).toBeInTheDocument()
+    fireEvent.click(spotMarker('갯바위'))
+    expect(screen.queryByText(/썰물\(/)).not.toBeInTheDocument()
+  })
+
   it('갯벌 탭: 갯골 상세에 썰물 안내, 하구에는 없다', () => {
     mount(makeView({ areas: ['village', 'river', 'forest', 'tideflat'] }))
     fireEvent.click(tab(/갯벌/))

@@ -27,12 +27,14 @@ import { computeGround, ON_NEIGHBOUR_GROUND, WATER_GROUND, type Ground } from '.
 import { FOAM_BAND, SAND_BAND, SHORE_LINE, WET_BAND, shoreBands, shoreClassAt, shoreField, type ShoreField } from './shore.ts'
 import { footprintAlpha, NO_FOOTPRINTS, stepFootprints, type Footprints } from './footprints.ts'
 import { drillStage } from './iceDrill.ts'
-import { fogDensity, formatClock, isSnow, type Weather, nightLevel, type Conditions, type Tide } from './clock.ts'
+import { fogDensity, formatClock, isSnow, shownWeather, type Weather, nightLevel, type Conditions, type Tide } from './clock.ts'
 import { FACILITY_SIZE } from './facility.ts'
 import { forestShown, treeSpots } from './forestGaps.ts'
 import { ROT_FOOT_MAPS, ROT_K, groundMatrix, headingView, inFront, project, rotFootRect, rotProj, screenDir8, turned, viewOf, type GroundRect, type Proj } from './rotView.ts'
 import { HALL_PLACE, ROT_ART, ROT_SHEETS, type RotSheet } from './rotArt.ts'
 import { PEN_YARD } from './farmBuildings.ts'
+
+export { shownWeather }
 
 export type Phase = 'idle' | 'charging' | 'waiting' | 'bite' | 'fighting' | 'caught' | 'lost'
 /** tMs: 애니메이션 시계(ms). 계속 늘어나기만 하면 된다. gauge는 0~1. camera는 화면 왼쪽 위의 월드 좌표. */
@@ -1571,12 +1573,6 @@ function drawOutcome(ctx: CanvasRenderingContext2D, s: WorldScene, cx: number, t
   }
 }
 
-/** 그 맵에서 보이는 날씨: 늘 눈 맵(산정 호수)에서는 가랑비·비가 눈, 폭우가 눈보라로 보인다 */
-export function shownWeather(w: Weather, snowy: boolean): Weather {
-  if (!snowy) return w
-  return w === 'drizzle' || w === 'rain' ? 'snow' : w === 'downpour' ? 'blizzard' : w
-}
-
 /** 내리는 것 한 종류: 개수 배율, 속도(px/ms), 줄 길이, 옆으로 흐르는 비율(세로 1px당) */
 type Fall = { snow: boolean; count: number; speed: number; len: number; slant: number }
 const FALLS: Partial<Record<Weather, Fall>> = {
@@ -1689,9 +1685,10 @@ function drawRainbow(ctx: CanvasRenderingContext2D, w: number, h: number): void 
 function drawWeather(ctx: CanvasRenderingContext2D, cond: Conditions, tMs: number, w: number, h: number, snowy: boolean, spatial = false): void {
   const shown = shownWeather(cond.weather, snowy)
   if (shown === 'cloudy') drawCloudShade(ctx, w, h)
-  if (shown === 'rainbow') drawRainbow(ctx, w, h)
   if (shown === 'downpour' || shown === 'thunder') drawStormDim(ctx, w, h)
-  if (!spatial) drawPrecipitation(ctx, cond, tMs, w, h, snowy)
+  if (spatial) return
+  if (shown === 'rainbow') drawRainbow(ctx, w, h)
+  drawPrecipitation(ctx, cond, tMs, w, h, snowy)
   if (shown === 'fog' || shown === 'blizzard') drawMist(ctx, shown, tMs, w, h)
 }
 
@@ -1894,6 +1891,7 @@ export type SceneProjection = {
   nameAt?: (id: string | null) => Vec | null
   editAt?: (x: number, y: number) => { tx: number; ty: number }
   fishing3D?: boolean
+  /** 강수·안개·무지개는 3D에서 처리한다. 흐림·폭우·뇌우의 색조와 번개는 그대로 남긴다. */
   weather3D?: boolean
   headY?: number
 }

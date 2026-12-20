@@ -101,3 +101,19 @@ test('swamp orbit keeps every instance that intersects the frustum while reducin
   assert.ok(after<before*.58)
   disposeRegion(scene,player)
 })
+
+test('distant trees retain their colour when the camera turns and a batch is compacted',()=>{
+  const {scene,camera,batch,contents}=setup()
+  const colors=[0xc68164,0x7d965a,0xa8912f,0x456172]
+  colors.forEach((hex,i)=>batch.setColorAt(i,new T.Color(hex)))
+  prepareStands(scene,true)
+  const tint=new T.Color()
+  for(const [x,i] of [[0,2],[100,3],[-100,0],[0,2]]){
+    camera.position.x=x
+    camera.updateMatrixWorld()
+    scene.userData.shadowBudget(camera,false,false)
+    assert.deepEqual(contents(),[x])
+    batch.getColorAt(0,tint)
+    assert.equal(tint.getHex(),colors[i])
+  }
+})

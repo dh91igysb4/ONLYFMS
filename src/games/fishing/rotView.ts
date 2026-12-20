@@ -1,13 +1,14 @@
-// 섬·농장 8방향 회전 시점(화면 전용, 서버·세이브와 무관). 순수 함수만.
+// 지역별 8방향 회전 시점(화면 전용, 서버·세이브와 무관). 순수 함수만.
 // 투영은 scripts/rotate-art/voxlib.py와 같다: 땅 좌표를 카메라 각도만큼 돌린 (x', y')에서
 // 화면 x = x', 화면 y = y' × ROT_K − 높이 × √(1 − ROT_K²)(8방향 그림에 이미 들어 있다). 각도가 커지면 땅이 화면에서 시계 방향으로 돈다.
+import { AREAS } from './data.ts'
 import type { Facing } from './map.ts'
 import { ROT_FOOT } from './rotArt.ts'
 
 /** 땅 세로 눌림(사용자 결정 2026-12-14, 그림 묶음과 같은 값) */
 export const ROT_K = 0.62
-/** 돌려 볼 수 있는 맵 */
-export const ROT_MAPS: ReadonlySet<string> = new Set(['isle', 'farm', 'village', 'island', 'wreck', 'river', 'forest', 'lake', 'summit', 'tideflat', 'swamp', 'cave', 'mine', 'home', 'hall', 'hall2'])
+/** 활성 지역은 모두 같은 카메라와 화면 기준 이동을 쓴다. */
+export const ROT_MAPS: ReadonlySet<string> = new Set(AREAS.map((a) => a.id))
 /**
  * 걷기 막음을 칸 대신 8방향 그림의 모델 발밑으로 하는 맵(shore.ts). 나머지 돌려 보는 맵(강·숲·호수·정상·갯벌·늪·동굴·폐광)은
  * 그림만 세우고 막음은 칸 그대로다: 나무 벽·폐광 바위 사이에 틈이 생기면 맵 끝·막힌 길을 빠져나간다

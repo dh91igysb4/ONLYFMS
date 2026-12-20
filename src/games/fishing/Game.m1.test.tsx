@@ -116,6 +116,43 @@ afterEach(() => {
 })
 
 describe('물때', () => {
+  test('등대 조수 웅덩이는 밀물에 물때 안내만, 썰물에는 제자리에서 낚시 가능하며 서버 거절도 해당 자리로 안내한다', async () => {
+    vi.setSystemTime(atMinute(119))
+    const view = makeView({ areas: ['village', 'cape'], rodTier: 5 })
+    await mount({ area: 'cape', pos: tileCenter(23, 22), facing: 'down' }, view)
+    expect(lastScene().map.tidal).toBe(true)
+    expect(screen.getByText('스페이스로 물때')).toBeInTheDocument()
+    const notice = '조수 웅덩이에서는 썰물(2~6시·14~18시)에만 낚시할 수 있습니다'
+    press()
+    release()
+    await flush()
+    expect(calls('cast')).toHaveLength(0)
+    expect(screen.getByText(notice)).toBeInTheDocument()
+    await advance(3200)
+    expect(screen.getByText('스페이스로 낚시')).toBeInTheDocument()
+    route({ load: () => ok(view), cast: () => Promise.reject(new ApiError('spot_closed', 400)) })
+    press()
+    await advance(100)
+    release()
+    await flush()
+    expect(calls('cast')[0].payload).toMatchObject({ area: 'cape', spot: 'reef' })
+    expect(screen.getByRole('alert')).toHaveTextContent(notice)
+  })
+
+  test('갯벌 갯골에서 충전한 뒤 서버가 밀물로 거절하면 갯골 안내를 유지한다', async () => {
+    vi.setSystemTime(atMinute(3 * 60))
+    const view = makeView({ areas: ['village', 'tideflat'] })
+    await mount({ area: 'tideflat', pos: tileCenter(15, 11), facing: 'down' }, view)
+    await walk('ArrowDown', 700)
+    route({ load: () => ok(view), cast: () => Promise.reject(new ApiError('spot_closed', 400)) })
+    press()
+    await advance(100)
+    release()
+    await flush()
+    expect(calls('cast')[0].payload).toMatchObject({ area: 'tideflat', spot: 'creek' })
+    expect(screen.getByRole('alert')).toHaveTextContent('물이 들어와 갯골에 갈 수 없습니다')
+  })
+
   test('썰물에 진흙으로 걸어 들어가고, 썰물 끝 30분 전 "곧 밀물입니다", 밀물이 들면 가장 가까운 땅으로 옮겨지고 알림', async () => {
     vi.setSystemTime(atMinute(5 * 60 + 25))
     await mount({ area: 'river', pos: tileCenter(3, 5), facing: 'right' })
@@ -257,7 +294,7 @@ describe('새 오류 문구', () => {
   const PIER_END = pierEnd(VILLAGE)!
   test.each([
     ['need_rod', '백골 낚싯대 이상이 있어야 합니다'],
-    ['spot_closed', '물이 들어와 갯골에 갈 수 없습니다'],
+    ['spot_closed', '물때가 바뀌어 지금은 이 자리에서 낚시할 수 없습니다'],
   ])('cast %s → %s', async (code, text) => {
     vi.setSystemTime(atMinute(12 * 60))
     await mount({ area: 'village', pos: tileCenter(PIER_END.tx, PIER_END.ty), facing: 'down' })

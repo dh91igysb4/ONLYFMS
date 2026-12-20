@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {liveWeather,weatherState} from './weather.mjs'
+import {makePainter} from './shore-look.mjs'
 import {regionShape} from './region-shape.mjs'
 import {sceneKey} from './live-world.mjs'
 import {buildLiveScene} from './live-render.mjs'
@@ -24,6 +25,51 @@ test('지역·계절·밤마다 원작과 동일한 강수 및 늪 안개를 선
   assert.deepEqual(channels('swamp',rain),[1,0,.5,0])
   assert.deepEqual(channels('swamp',{...snow,gameMinute:0}),[0,1,.75,1])
   for(const id of ['hall','hall2','cave'])assert.deepEqual(channels(id,snow),[0,0,0,0])
+})
+
+test('무지개·안개·눈보라 전환은 한 장면의 셰이더 상태만 바꾸며 산정 폭우도 눈보라로 보인다',()=>{
+  const scene=new T.Scene(),p=new T.Vector3()
+  const fx=liveWeather(scene,MAPS.summit,{value:0})
+  const effect=weather=>{
+    fx.update({...sun,weather},p)
+    return scene.userData.airFx.toArray()
+  }
+  assert.deepEqual(effect('rainbow'),[1,0,0])
+  assert.deepEqual(effect('fog'),[0,1,0])
+  assert.equal(scene.children.length,0)
+  assert.deepEqual(effect('downpour'),[0,0,1])
+  const flakes=scene.getObjectByName('강수')
+  assert.equal(flakes.material.uniforms.airFx.value,scene.userData.airFx)
+  assert.equal(scene.userData.weather.y,1)
+  assert.deepEqual(effect('blizzard'),[0,0,1])
+  assert.deepEqual(effect('rain'),[0,0,0])
+  assert.equal(flakes.visible,true)
+  assert.deepEqual(effect('sun'),[0,0,0])
+  assert.equal(flakes.visible,false)
+  assert.equal(scene.children.length,1)
+})
+
+test('서로 다른 지역을 그릴 때 원점과 하늘 효과는 현재 맵만 따르며 실내에 남지 않는다',()=>{
+  const time={value:0},player=new T.Group(),camera=new T.PerspectiveCamera(64,1,.1,90)
+  const town=new T.Scene(),hall=new T.Scene(),effects=[]
+  town.userData.mapOrigin=new T.Vector2(15,-38)
+  town.userData.updateCover=hall.userData.updateCover=()=>false
+  const weather=liveWeather(town,MAPS.village,time)
+  const paint=makePainter({extensions:{has:()=>false},capabilities:{maxSamples:1},shadowMap:{},
+    domElement:{width:320,height:180},setRenderTarget(){},
+    render(world){
+      if(world===town||world===hall)return
+      const {airFx,mapOrigin}=world.children[0].material.uniforms
+      effects.push([...airFx.value.toArray(),...mapOrigin.value.toArray()])
+    }},time)
+  try{
+    weather.update({...sun,weather:'fog'},player.position)
+    paint(town,camera,.5,0,player.position,player,false)
+    weather.update({...sun,weather:'rainbow'},player.position)
+    paint(town,camera,-.2,0,player.position,player,true)
+    paint(hall,camera,-.2,0,player.position,player,true)
+    assert.deepEqual(effects,[[0,1,0,15,-38],[1,0,0,15,-38],[0,0,0,0,0]])
+  }finally{paint.dispose()}
 })
 
 test('강수는 한 번만 만들고 시점과 지역 변경 시 중복해서 그리지 않는다',()=>{

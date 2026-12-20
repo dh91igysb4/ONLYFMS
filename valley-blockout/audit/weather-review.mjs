@@ -1,6 +1,7 @@
 import {createLiveRenderer} from '../live-render.mjs'
 import {fishingSample} from './fishing-sample.mjs'
 import {drawLiveOverlay} from '../../src/games/fishing/scene.ts'
+import {WEATHERS,WEATHER_NAMES,shownWeather} from '../../src/games/fishing/clock.ts'
 import {DRILL_MS,drillStage} from '../../src/games/fishing/iceDrill.ts'
 import {TILE} from '../../src/games/fishing/map.ts'
 import {MAPS} from '../../src/games/fishing/maps/index.ts'
@@ -25,6 +26,9 @@ const renderer=createLiveRenderer(canvas),ctx=overlay.getContext('2d')
 let selected,first,night,wet,paused,yaw,pitch,span,drag,last,ms,raf
 const times=[160,560,960,1590,3100]
 const options=new URLSearchParams(location.search)
+// Repeat the same sky view e.g. ?weather=rainbow&first&still&pitch=-20&yaw=-53#rain
+const weather=WEATHERS.find(w=>w===options.get('weather'))
+const heading=parseFloat(options.get('yaw')),tilt=parseFloat(options.get('pitch'))
 const [tx,ty]=options.has('bank')?[34,22]:[21,16]
 function active(id,value){el(id).setAttribute('aria-pressed',String(value))}
 function redraw(){if(!raf)raf=requestAnimationFrame(draw)}
@@ -41,7 +45,7 @@ function draw(now){
   s.map=MAPS[places[selected][1]]
   s.externalHud=true
   s.holding=null
-  s.cond={...s.cond,gameMinute:night?1350:700,weather:wet?'rain':'sun',season:selected==='snow'?'winter':'spring'}
+  s.cond={...s.cond,gameMinute:night?1350:700,weather:wet?(weather??'rain'):'sun',season:selected==='snow'&&!weather?'winter':'spring'}
   if(ice||fog)s.player={...s.player,pos:{x:(ice?tx+.5:24.5)*TILE,y:(ice?ty+1.5:11.5)*TILE},facing:'up'}
   if(ice){
     if(step<3)s.drill={tx,ty,ms:time}
@@ -63,13 +67,16 @@ function draw(now){
 function reset(){
   yaw=first&&selected==='ice'?-14:places[selected][2]
   pitch=first?(selected==='ice'?.92:.08):places[selected][3]
+  if(Number.isFinite(heading))yaw=heading
+  if(Number.isFinite(tilt))pitch=Math.max(first?-1:.11,Math.min(1.55,tilt*Math.PI/180))
   span=places[selected][4]
   redraw()
 }
 function controls(){
   for(const id in places)active(id,id===selected)
   active('night',night);active('wet',wet);active('eye',first)
-  el('wet').textContent=selected==='snow'||selected==='ice'?'눈':'비'
+  el('wet').textContent=weather?WEATHER_NAMES[shownWeather(weather,selected==='ice')]:
+    selected==='snow'||selected==='ice'?'눈':'비'
   el('steps').hidden=selected!=='ice'
   el('pause').textContent=paused?'재생':'정지'
   root.querySelector('a').href='hud.html#'+selected
@@ -77,8 +84,9 @@ function controls(){
 }
 function select(id){
   selected=id
-  first=night=false
-  wet=id==='rain'||id==='snow'
+  first=options.has('first')
+  night=false
+  wet=!!weather||id==='rain'||id==='snow'
   ms=960;last=null
   paused=options.has('still')
   controls();reset()

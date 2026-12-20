@@ -232,14 +232,14 @@ function contactField(world,width,height,pad,n){
   return data
 }
 
-function field(world,time,links){
+export function terrainField(world,time,links,distant=false){
   const {tiles,id}=world,H=tiles.length,W=tiles[0].length
   // A short apron keeps the camera on terrain along boundary paths.
   const mine=/^(cave|mine)/.test(id)
   // Dry mine galleries have level floors. Keep the denser sampling at
   // lake banks where height, lamp reflections and the wet edge converge.
   const dry=mine&&!tiles.some(row=>row.some(t=>materials[t][1]===0))
-  const pad=6,extent=12,n=dry?2:4,sx=(W+2*pad)*n,sz=(H+2*pad)*n
+  const pad=6,extent=12,n=distant?1:dry?2:4,sx=(W+2*pad)*n,sz=(H+2*pad)*n
   const g=new T.PlaneGeometry(W+pad*2,H+pad*2,sx,sz)
   g.deleteAttribute('uv')
   g.rotateX(-Math.PI/2);g.translate(W/2,0,H/2)
@@ -370,6 +370,7 @@ function field(world,time,links){
     mask.setXYZW(i,wet,mine&&wet>0?depth/wet:depth,path,special);ink.setXYZW(i,r,green,b,-sand)
   }
   g.setAttribute('mask',mask);g.setAttribute('ink',ink);g.setAttribute('cover',cover);g.computeVertexNormals()
+  g.userData.sampleGrid={stride:sx+1,rows:sz+1,margin:pad,res:n}
   g.setAttribute('flow',currents(world,sx+1,sz+1,pad,n))
   const ground=new T.Mesh(g,terrainPaint(time,id))
   ground.name='지형';ground.receiveShadow=true
@@ -510,7 +511,7 @@ function details(world,scene,links){
 
 export function ground(world,scene,time,links){
   const inside=/^(hall|home)/.test(world.id)
-  const coast=inside?room(world):field(world,time,links)
+  const coast=inside?room(world):terrainField(world,time,links)
   scene.add(coast)
   if(!inside){
     coast.userData.detail=details(world,scene,links)

@@ -12,6 +12,7 @@ export function meshBytes(scene){
     if(m.instanceColor)buffers.add(m.instanceColor.array.buffer)
     const stand=m.userData.stand
     if(stand)for(const a of [stand.original,stand.order,stand.hidden])buffers.add(a.buffer)
+    if(stand?.colors)buffers.add(stand.colors.buffer)
   })
   scene.userData.detailResources?.forEach(({far},near)=>{
     count(near)
@@ -30,7 +31,7 @@ export function frameMeter(renderer){
   const intervals=[]
   let start=null,last=0,triangles=0,calls=0,subject
   document.addEventListener('visibilitychange',()=>{start=null})
-  return (now,scene)=>{
+  return (now,scene,residents)=>{
     if(start===null||subject!==scene||now-last>1500){
       subject=scene;start=last=now;intervals.length=0;triangles=calls=0
       label.textContent='측정 중…'
@@ -43,7 +44,10 @@ export function frameMeter(renderer){
     const frames=intervals.length
     const p95=intervals.sort((a,b)=>a-b)[Math.ceil(frames*.95)-1]
     const fps=(frames*1000/(now-start)).toFixed(1)
-    const size=(meshBytes(scene)/1048576).toFixed(1)
+    // Include offscreen and temporarily retained neighbours as well as
+    // the current area. Only traverse these resources when the HUD refreshes.
+    const meshes=(residents?.()??[scene]).reduce((sum,part)=>sum+meshBytes(part),0)
+    const size=(meshes/1048576).toFixed(1)
     label.textContent=fps+' FPS · p95 '+p95.toFixed(1)+' ms\n'+
       Math.round(triangles/frames/1000)+'k △ · '+Math.round(calls/frames)+' draws\n'+
       (mobileProfile?'모바일':'기본')+' · 메시 '+size+' MiB'

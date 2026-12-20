@@ -1,9 +1,11 @@
 // 데일리 과제(데일리 과제·업적 설계 2026-11-28 §5, 목록 §0·§1). 순수 모듈.
 // 한국 시간 하루 첫 행동 때 그 사람이 할 수 있는 과제만 쉬움·보통·어려움 하나씩 뽑아 세이브에 둔다. 보상은 골드 없이 어분·미끼·재료.
 import { conditionsAt, isWet, weatherDay, type Season } from './clock.ts'
+import { choppedToday } from './chop.ts'
 import { AREAS, SPECIES, type AreaId } from './data.ts'
 import { SEASON_DEX } from './seasonDex.ts'
-import { MAT_MAX, stageB, type MatArea } from './gallery.ts'
+import { SPOT_NAMES } from './spotNames.ts'
+import { MAT_AREAS, MAT_MAX, isMatArea, stageB, type MatArea } from './gallery.ts'
 import { MAT_CAP, MAT_LABEL, type Mats } from './isleEcon.ts'
 import { featureOn, type BaitKind } from './research.ts'
 import { kstDayOf, sizePct, type GoalEvent } from './stats.ts'
@@ -51,7 +53,11 @@ const FISHING = AREAS.filter((a) => a.spots.length > 0).map((a) => a.id)
 const DEEP: readonly [AreaId, string][] = [['cave', 'cave3'], ['summit', 'ice'], ['wreck', 'abyss']]
 const AREA_NAME = Object.fromEntries(AREAS.map((a) => [a.id, a.name])) as Record<AreaId, string>
 
-type Ctx = { rod: number; areas: AreaId[]; season: Season; rainToday: boolean; stage: Stage }
+// 자체 재료가 없는 지역의 과제는 기존 제작법에 쓰이는 재료를 준다. 낚시할 자리·어종은 그대로다.
+const REGION_MATS: Readonly<Partial<Record<AreaId, MatArea>>> = { gorge: 'river', cape: 'village', floe: 'summit' }
+const rewardArea = (area: AreaId = 'village'): MatArea => isMatArea(area) ? area : REGION_MATS[area] ?? 'village'
+
+type Ctx = { rod: number; areas: AreaId[]; season: Season; rainToday: boolean; chopped: boolean; stage: Stage }
 type Picked = { area?: AreaId; spot?: string; species?: string }
 type Cand = {
   id: string
@@ -79,8 +85,9 @@ function seasonCatchable(c: Ctx): string[] {
 const spotsOf = (area: AreaId) => AREAS.find((a) => a.id === area)?.spots ?? []
 const lowestIsle = (s: State): keyof Mats => (s.isle && s.isle.mats.stone < s.isle.mats.wood ? 'stone' : 'wood')
 
+const ANY_FISH: Cand = { id: 'd-any', tier: 'easy', n: [15, 25], ok: always }
 export const CANDIDATES: readonly Cand[] = [
-  { id: 'd-any', tier: 'easy', n: [15, 25], ok: always },
+  ANY_FISH,
   { id: 'd-area', tier: 'easy', n: [8, 12], ok: always, pick: (_s, c, rng) => ({ area: any(c.areas, rng)! }) },
   {
     id: 'd-species', tier: 'easy', n: [1, 1], ok: always,
@@ -93,7 +100,7 @@ export const CANDIDATES: readonly Cand[] = [
   { id: 'd-perfect', tier: 'easy', n: [3, 5], ok: always },
   { id: 'd-sell', tier: 'easy', n: [20, 40], ok: always },
   // 숲 벌목 미니게임에서 N번 베기(v51, 그 전은 나무 3~6그루): 나무는 섬 재료라 섬을 고른 사람만
-  { id: 'd-gather', tier: 'easy', n: [40, 70], ok: (s) => !!s.isle && s.areas.includes('forest'), extra: (s) => ({ isle: { [lowestIsle(s)]: 2 } }) },
+  { id: 'd-gather', tier: 'easy', n: [40, 70], ok: (s, c) => !!s.isle && s.areas.includes('forest') && !c.chopped, extra: (s) => ({ isle: { [lowestIsle(s)]: 2 } }) },
   { id: 'd-potion', tier: 'easy', n: [10, 10], ok: (_s, c) => c.stage === 2 && featureOn('alchemy') },
   { id: 'd-uncommon', tier: 'normal', n: [4, 8], ok: always, extra: () => ({ meal: 3 }) },
   { id: 'd-big', tier: 'normal', n: [3, 5], ok: always },
@@ -123,7 +130,7 @@ export const CANDIDATES: readonly Cand[] = [
       const d = any(DEEP.filter(([a]) => c.areas.includes(a)), rng)
       return d ? { area: d[0], spot: d[1] } : null
     },
-    extra: (_s, p) => ({ mats: { [p.area as MatArea]: 3 } }),
+    extra: (_s, p) => ({ mats: { [rewardArea(p.area)]: 3 } }),
   },
   { id: 'd-income', tier: 'hard', n: [0, 0], ok: always },
   { id: 'd-two-areas', tier: 'hard', n: [3, 3], ok: (_s, c) => c.areas.length >= 4 },
@@ -185,6 +192,7 @@ function ctxOf(s: State, now: number): Ctx {
     areas: FISHING.filter((a) => s.areas.includes(a)),
     season: conditionsAt(now).season,
     rainToday: rainOnDay(kstDayOf(now)),
+    chopped: choppedToday(s.isle, now).length > 0,
     stage: stageOf(s),
   }
 }
@@ -194,7 +202,7 @@ function makeTask(s: State, c: Ctx, cand: Cand, rng: () => number): DailyTask | 
   const p = cand.pick ? cand.pick(s, c, rng) : {}
   if (!p) return null
   const goal = cand.id === 'd-income' ? Math.max(100, Math.round((INCOME_REF[c.rod] * 0.5) / 100) * 100) : target(cand.n, c.rod)
-  const area = (p.area ?? 'village') as MatArea
+  const area = rewardArea(p.area)
   const reward = mergeReward(baseReward(cand.tier, c.stage, area), cand.extra ? cand.extra(s, p) : {})
   return { id: cand.id, tier: cand.tier, target: goal, progress: 0, done: false, ...p, reward }
 }
@@ -398,8 +406,9 @@ export function progressDaily(s0: State, events: readonly GoalEvent[], now: numb
 
 /** 과제 문구(화면·알림) */
 export function taskText(t: Pick<DailyTask, 'id' | 'target' | 'area' | 'spot' | 'species'>): string {
-  const area = t.area ? AREA_NAME[t.area] : ''
-  const spotName: Record<string, string> = { cave3: '용암', ice: '얼음 구멍', abyss: '심해' }
+  const area = t.area ? AREA_NAME[t.area] ?? t.area : ''
+  const spot = t.spot ? SPOT_NAMES[t.spot] ?? t.spot : ''
+  const place = !spot || area.endsWith(spot) ? area : `${area} ${spot}`
   const sp = t.species ? SPECIES.find((x) => x.id === t.species)?.name ?? t.species : ''
   switch (t.id) {
     case 'd-any': return `아무 물고기 ${t.target}마리`
@@ -411,7 +420,7 @@ export function taskText(t: Pick<DailyTask, 'id' | 'target' | 'area' | 'spot' | 
     case 'd-potion': return `포션을 마신 채 ${t.target}마리`
     case 'd-uncommon': return `드묾 이상 ${t.target}마리`
     case 'd-big': return `크기 상위 30% 물고기 ${t.target}마리`
-    case 'd-variety': return `${area} 한 자리에서 서로 다른 ${t.target}종`
+    case 'd-variety': return `${place}에서 서로 다른 ${t.target}종`
     case 'd-night': return `밤(20~5시)에 ${t.target}마리`
     case 'd-rain': return `비·눈 올 때 ${t.target}마리`
     case 'd-season': return `제철 어종 ${t.target}마리(계절 도감 어종)`
@@ -422,7 +431,7 @@ export function taskText(t: Pick<DailyTask, 'id' | 'target' | 'area' | 'spot' | 
     case 'd-rare': return `희귀 이상 ${t.target}마리`
     case 'd-perfect-run': return `퍼펙트 ${t.target}번 연속`
     case 'd-perfect-rare': return `드묾 이상을 퍼펙트로 ${t.target}번`
-    case 'd-deep': return `${area} ${t.spot ? spotName[t.spot] ?? '' : ''}에서 ${t.target}마리`
+    case 'd-deep': return `${place}에서 ${t.target}마리`
     case 'd-income': return `오늘 판매 수입 ${t.target.toLocaleString('ko-KR')} JWD`
     case 'd-two-areas': return `서로 다른 지역 ${t.target}곳에서 각 5마리`
     case 'd-research': return `연구 낚시 ${t.target}번 던지기`
@@ -464,24 +473,43 @@ function cleanCounts<K extends string>(v: unknown, keys: readonly K[]): Partial<
   for (const k of keys) if (nat(v[k]) > 0) out[k] = nat(v[k])
   return Object.keys(out).length ? out : undefined
 }
-function cleanReward(v: unknown): Reward {
+/** v56~57에 발급된 신규 지역 재료는 남은 과제 보상·이미 받은 재고 양쪽에서 같은 방식으로 옮긴다. */
+export function migrateAreaMats(raw: unknown, legacy: boolean): Partial<Record<MatArea, number>> {
+  const mats: Partial<Record<MatArea, number>> = {}
+  if (!isObj(raw)) return mats
+  for (const area of MAT_AREAS) if (nat(raw[area])) mats[area] = Math.min(MAT_MAX, nat(raw[area]))
+  if (legacy) {
+    for (const [region, area] of Object.entries(REGION_MATS)) {
+      const n = nat(raw[region])
+      if (n > 0) mats[area] = Math.min(MAT_MAX, (mats[area] ?? 0) + n)
+    }
+  }
+  return mats
+}
+function cleanReward(v: unknown, legacy: boolean): Reward {
   if (!isObj(v)) return {}
   const r: Reward = {}
   if (nat(v.meal) > 0) r.meal = nat(v.meal)
   const baits = cleanCounts(v.baits, ['attractor', 'legend', 'mythic'] as const); if (baits) r.baits = baits
-  const mats = cleanCounts(v.mats, AREAS.filter((a) => a.spots.length > 0).map((a) => a.id as MatArea)); if (mats) r.mats = mats
+  const mats = migrateAreaMats(v.mats, legacy)
+  if (Object.keys(mats).length) r.mats = mats
   const isle = cleanCounts(v.isle, ['wood', 'stone', 'iron'] as const); if (isle) r.isle = isle
   return r
 }
 /** 세이브에서 읽기(v31): 알려진 후보·범위 안 값만. 모양이 틀리면 빈 데일리(다음 행동에 다시 뽑힌다) */
-export function migrateDaily(raw: unknown): Daily {
+export function migrateDaily(raw: unknown, legacy?: Pick<State, 'isle' | 'rodTier'>): Daily {
   if (!isObj(raw) || typeof raw.day !== 'string' || !DAY_RE.test(raw.day) || !Array.isArray(raw.tasks)) return newDaily()
   const tasks: DailyTask[] = []
   for (const t of raw.tasks) {
     if (!isObj(t)) continue
     const cand = CANDIDATES.find((c) => c.id === t.id)
     if (!cand || t.tier !== cand.tier || nat(t.target) < 1) continue
-    const task: DailyTask = { id: cand.id, tier: cand.tier, target: nat(t.target), progress: Math.min(nat(t.progress), nat(t.target)), done: t.done === true, reward: cleanReward(t.reward) }
+    const task: DailyTask = { id: cand.id, tier: cand.tier, target: nat(t.target), progress: Math.min(nat(t.progress), nat(t.target)), done: t.done === true, reward: cleanReward(t.reward, !!legacy) }
+    // v57까지 벌목 뒤 발급된 0회 과제만 같은 난이도의 일반 낚시로 대체한다. 보상·교체권·실제 벌목 진행은 유지한다.
+    if (task.id === 'd-gather' && !task.done && !task.progress && legacy?.isle?.gathered.day === raw.day && legacy.isle.gathered.ids.length > 0) {
+      tasks.push({ ...task, id: ANY_FISH.id, target: target(ANY_FISH.n, legacy.rodTier) })
+      continue
+    }
     if (AREAS.some((a) => a.id === t.area)) task.area = t.area as AreaId
     if (typeof t.spot === 'string') task.spot = t.spot
     if (SPECIES.some((x) => x.id === t.species)) task.species = t.species as string
