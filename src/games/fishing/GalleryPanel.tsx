@@ -5,6 +5,7 @@ import { SPECIES } from './data.ts'
 import { HALL2_PEDESTALS } from './maps/hall2.ts'
 import { ItemArt, ItemIcon } from './ItemIcon.tsx'
 import { FishIcon } from './FishIcon.tsx'
+import { FishColors } from './FishColors.tsx'
 import {
   ADV_CALM_ALT, ADV_POTIONS, CALM_ALT, CORE_EXHIBIT_IDS, DONATE_NEED, EXPANSIONS, MAT_AREAS, POTION_IDS, POTIONS, PROJECTS, SPECIAL_IDS, THEMES,
   expansionMats, exhibitFee, hasMats, newGallery, stageB, stageC, type Gallery, type MatArea, type PotionId, type Recipe,
@@ -40,20 +41,27 @@ export function GalleryPanel({ view, busy, onAct }: Props) {
       <p className="muted">{`전시 ${g.exhibits.length}/${SPECIAL_IDS.length} · ${progress}`}</p>
 
       <h3 className="fish-panel-sub">영구 전시</h3>
-      <ul className="fish-rods" aria-label="전시">
+      <ul className="fish-rods fish-gallery-list" aria-label="전시">
         {Object.keys(HALL2_PEDESTALS).map((id) => {
           const s = SPECIES.find((x) => x.id === id)!
           const found = view.legends.includes(id)
           const shown = g.exhibits.includes(id)
+          const unlocked = found && !!view.dex[id]?.shinyCount
+          const shiny = unlocked && (!shown || !!g.shinyExhibits?.includes(id))
           const n = g.donated[id] ?? 0
           const fee = exhibitFee(id)!
           return (
-            <li key={id} className={`fish-rod${shown ? ' fish-rod-owned' : ''}`}>
-              {models && found && <FishIcon id={id} models />}
+            <li key={id} className={`fish-rod${shown ? ' fish-rod-owned' : ''}${unlocked ? ' fish-color-row' : ''}`}>
+              {found && (models || unlocked) && <FishIcon id={id} models={models} shiny={shiny} />}
               <div className="fish-rod-info">
                 <strong>{found ? s.name : '???'}</strong>
                 <span className="muted">{shown ? '전시 중' : !found ? '아직 발견하지 않았습니다' : `기증 ${n}/${DONATE_NEED} · 전시료 ${gold(fee)}`}</span>
+                {unlocked && !shown && <span className="fish-shiny-badge">✦ 이로치 발견</span>}
               </div>
+              {shown && unlocked && (
+                <FishColors name={s.name} shiny={shiny} exhibit disabled={busy}
+                  onPick={(color) => onAct({ type: 'setExhibitShiny', species: id, shiny: color }, `${s.name} · ${color ? '이로치' : '일반색'} 전시 중`)} />
+              )}
               {found && !shown && (
                 <button type="button" className="btn btn-primary btn-sm" aria-label={`${s.name} 전시`} disabled={busy || n < DONATE_NEED || view.gold < fee} onClick={() => onAct({ type: 'exhibit', species: id, price: fee }, `${s.name}을(를) 전시했습니다`)}>
                   전시

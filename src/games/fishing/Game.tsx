@@ -296,7 +296,7 @@ type Runtime = {
   bar: Bar | null
   params: BarParams | null
   settling: boolean
-  caughtSpecies: string | null
+  caughtFish: Fish | null
   lastFrame: number
   /** 지금 걷는 지역의 맵 (출구를 지나면 바뀐다) */
   map: MapDef
@@ -762,7 +762,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     return {
       phase: 'idle', phaseAt: 0, busy: false, held: new Set(), chargeKey: null, openPress: null, chargeStart: 0, gauge: 0, castPower: 0,
       player, stick: STOP, keys: { ...NO_KEYS }, hereKey: interactionKey(interactionFor(map, player, openedOf(null))), hereFacing: player.facing, castSpot: 'shore', bobber: null,
-      offset: 0, hookServerNow: 0, bar: null, params: null, settling: false, caughtSpecies: null, lastFrame: 0, map, trans: null, fade: 0,
+      offset: 0, hookServerNow: 0, bar: null, params: null, settling: false, caughtFish: null, lastFrame: 0, map, trans: null, fade: 0,
       holes: [], holeSet: new Set(), drill: null, tideWarnKey: null, mythicAt: null, owner: null, isleView: null, floor: 1,
       minePending: false, mineQ: null, mineDownAfter: 0, bomb: null,
       tool: 'rod', swingAt: null,
@@ -1008,13 +1008,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
 
   function showOutcome(o: Outcome) {
     resetFight()
-    rt.caughtSpecies = o.kind === 'caught' ? o.fish.species : null
+    rt.caughtFish = o.kind === 'caught' ? o.fish : null
     const mythic = o.kind === 'caught' && isMythic(o.fish.species)
     if (mythic) rt.mythicAt = performance.now()
     setOutcome(o)
     setPhase(o.kind)
     later(() => {
-      rt.caughtSpecies = null
+      rt.caughtFish = null
       setOutcome(null)
       setPhase('idle')
     }, mythic ? MYTHIC_OUTCOME_MS : o.kind === 'caught' && isLegend(o.fish.species) ? LEGEND_OUTCOME_MS : OUTCOME_MS)
@@ -2433,7 +2433,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       bobber: fishing ? rt.bobber : null,
       bar: rt.bar,
       barParams: rt.params,
-      caughtSpecies: rt.caughtSpecies,
+      caughtSpecies: rt.caughtFish?.species ?? null,
+      caughtShiny: rt.caughtFish?.shiny,
       cond,
       hudTop: hudTopFor(touch, fit.scale),
       externalHud: !!live && sea,
@@ -2449,6 +2450,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       mythicFlashMs: rt.mythicAt === null ? null : now - rt.mythicAt,
       others,
       holding: showRef.current?.show.kind === 'brag' ? showRef.current.show.species : null,
+      holdingShiny: showRef.current?.show.kind === 'brag' && showRef.current.show.shiny,
       fame: rt.map.id === 'hall' ? fameFramesRef.current : undefined,
       gallery: rt.map.id === 'hall2' && viewRef.current ? galleryScene(galleryOf(viewRef.current)) : undefined,
       facilities: rt.map.id === 'isle' ? facilitiesHere() : undefined,
@@ -2594,7 +2596,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         const { heading, cast, bobber } = appearance
         const inRange = bobber && bobber.x >= 0 && bobber.x < rt.map.w * TILE && bobber.y >= 0 && bobber.y < rt.map.h * TILE && Math.hypot(bobber.x - o.x, bobber.y - o.y) <= 7 * TILE
         out.push({ id: o.id, heading, cast: o.act === 'fish' ? cast : undefined, bobber: o.act === 'fish' && inRange ? bobber : undefined,
-          pos: { x: o.x, y: o.y }, facing: o.facing, moving: o.moving, walkMs: o.moving ? t : 0, act: o.act, outfit, faceCode, holding, held, swingMs })
+          pos: { x: o.x, y: o.y }, facing: o.facing, moving: o.moving, walkMs: o.moving ? t : 0, act: o.act, outfit, faceCode, holding, holdingShiny: show?.kind === 'brag' && show.shiny, held, swingMs })
         tags.push(tagFor(o.id, o.handle, o.x, o.y, show, o.tag))
       }
       for (const id of swingsSeen.keys()) if (!seen.has(id)) swingsSeen.delete(id)
@@ -3741,10 +3743,18 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
             />
           )}
           {outcome && (
-            <div className={`fish-toast${outcome.kind === 'caught' && isLegend(outcome.fish.species) ? ' fish-toast-wrap' : ''}`} aria-live="polite">
+            <div
+              className={`fish-toast${outcome.kind === 'caught' && isLegend(outcome.fish.species) ? ' fish-toast-wrap' : ''}`}
+              data-shiny={outcome.kind === 'caught' ? outcome.fish.shiny : undefined}
+              aria-live="polite"
+            >
               {outcome.kind === 'caught' ? (
                 <>
-                  {isMythic(outcome.fish.species) ? (
+                  {outcome.fish.shiny ? (
+                    <strong className="fish-new fish-shiny-title">
+                      <span aria-hidden="true">✦</span> {isMythic(outcome.fish.species) ? '신화' : '전설'} 이로치{view.dex[outcome.fish.species]?.shinyCount === 1 ? ' 첫 발견!' : '!'}
+                    </strong>
+                  ) : isMythic(outcome.fish.species) ? (
                     <strong className="fish-new fish-toast-mythic">
                       <ItemIcon id="mythic-badge" sprite="mythic-badge" />
                       신화의 물고기!
@@ -3758,7 +3768,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                     {speciesName(outcome.fish.species)} {outcome.fish.sizeCm}cm
                     {outcome.fish.perfect ? ' · 완벽!' : ''}
                   </span>
-                  {isLegend(outcome.fish.species) && <span className="muted">세이브당 한 마리 · 가방에 잠가 뒀습니다</span>}
+                  {outcome.fish.locked && <span className="muted">가방에 잠가 뒀습니다</span>}
                   {outcome.buff && (() => {
                     const b = BUFFS.find((x) => x.id === outcome.buff)!
                     return <span className="fish-toast-buff">{`새 힘: ${b.name} — ${b.desc}`}</span>

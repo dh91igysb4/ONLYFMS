@@ -5,6 +5,8 @@ import { REGION_SPECIES_IDS, SPECIES, type AreaId, type Species } from './data.t
 /** 영구 전시료(r4: r3의 절반). 같은 어종 새 재포획 2마리를 먼저 기증해야 한다 */
 export const EXHIBIT_FEE = { legend: 100_000, mythic: 250_000 } as const
 export const DONATE_NEED = 2
+/** 전설·신화 한 마리를 낚는 데 성공했을 때 이로치일 확률(2.5%). 최초 포획·연구 재포획에 동일하게 적용한다. */
+export const SHINY_CHANCE = 0.025
 /** 영구 전시는 활성 지역의 전설·신화 전체. 추가 전시대가 생겨도 기존 포션과 테마 해금 조건을 유지한다. */
 export const SPECIAL_IDS: readonly string[] = SPECIES.filter((s) => s.legend).map((s) => s.id)
 export const CORE_EXHIBIT_IDS = SPECIAL_IDS.filter((id) => !REGION_SPECIES_IDS.has(id))
@@ -59,6 +61,8 @@ export type Gallery = {
   donated: Record<string, number>
   /** 영구 전시한 전설·신화 어종 */
   exhibits: string[]
+  /** 기존 받침대에서 이로치로 전시 중인 어종. 발견 기록은 도감에 따로 보존한다. */
+  shinyExhibits?: string[]
   /** 지역 재료 */
   mats: Partial<Record<MatArea, number>>
   /** 남은 포션 활동 시간(ms). 0이면 키를 두지 않는다 */

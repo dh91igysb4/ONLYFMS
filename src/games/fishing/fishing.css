@@ -601,6 +601,16 @@
 .fish-toast { padding: 10px 16px; gap: 6px; }
 .fish-toast .fish-new, .fish-toast .fish-toast-buff { color: var(--px-green); }
 .fish-toast .fish-toast-price, .fish-toast .fish-info { color: var(--px-gold); font-weight: 400; }
+.fish .fish-toast[data-shiny] {
+  border-color: var(--px-gold);
+  box-shadow: inset 0 0 0 1px var(--px-paper-hi), 0 4px 24px #09273436;
+}
+.fish .fish-toast .fish-shiny-title { color: var(--px-gold); font-size: 16px; }
+.fish[data-sea] .fish-toast[data-shiny] {
+  background: linear-gradient(120deg, #123f4df7, #262340f7);
+  border: 1px solid #f2d397;
+}
+.fish[data-sea] .fish-toast .fish-shiny-title { color: #ffe6a6; }
 /* 이름표·칭호·자랑 카드·말풍선: 작은 상자(테두리 2px) */
 .fish-peer-tag { font-family: var(--px-font); font-size: 15px; line-height: 16px; gap: 3px; text-shadow: var(--px-text); letter-spacing: 1px; }
 .fish-peer-name, .fish-peer-card, .fish-peer-say, .fish-peer-title {

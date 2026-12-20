@@ -469,7 +469,7 @@ describe('fishing Game', () => {
     expect(screen.queryByText('새로운 물고기!')).not.toBeInTheDocument()
   })
 
-  test('전설을 잡으면 알림에 "전설의 물고기!"와 "세이브당 한 마리 · 가방에 잠가 뒀습니다"', async () => {
+  test('전설을 잡으면 알림에 "전설의 물고기!"와 "가방에 잠가 뒀습니다"', async () => {
     const view = makeView({ rodTier: 3 })
     await castAndWait(view, 3000)
     const fish = { id: 903, origin: 'normal' as const, species: 'grouper', sizeCm: 100, perfect: false, locked: true as const }
@@ -485,13 +485,31 @@ describe('fishing Game', () => {
     await advance(200 + MIN_FIGHT_MS)
     expect(screen.getByText('전설의 물고기!')).toBeInTheDocument()
     expect(screen.queryByText('새로운 물고기!')).not.toBeInTheDocument()
-    expect(screen.getByText('세이브당 한 마리 · 가방에 잠가 뒀습니다')).toBeInTheDocument()
+    expect(screen.getByText('가방에 잠가 뒀습니다')).toBeInTheDocument()
     // 보통 물고기(1.2초)보다 오래, 2.5초 보이고 좁은 화면에서 줄을 바꾼다
     expect(document.querySelector('.fish-toast')).toHaveClass('fish-toast-wrap')
     await advance(2000)
     expect(screen.getByText('전설의 물고기!')).toBeInTheDocument()
     await advance(600)
     expect(screen.queryByText('전설의 물고기!')).not.toBeInTheDocument()
+  })
+
+  test('이미 찾은 전설이라도 첫 이로치를 재포획하면 최초 발견을 알린다', async () => {
+    const view = makeView({ rodTier: 3, dex: { grouper: { count: 1, maxCm: 90 } }, legends: ['grouper'] })
+    await castAndWait(view, 3000)
+    const fish = { id: 903, origin: 'recatch' as const, species: 'grouper', sizeCm: 100, perfect: false, locked: true as const, shiny: true as const }
+    route({
+      hook: () => ok(view, { species: 'grouper', sizeCm: 100 }),
+      resolve: () => ok({ ...view, bag: [fish], dex: { grouper: { count: 2, maxCm: 100, shinyCount: 1 } } }, { caught: fish }),
+    })
+    await advance(3100)
+    press()
+    release()
+    await flush()
+    vi.mocked(barResult).mockImplementation(() => 'caught')
+    await advance(200 + MIN_FIGHT_MS)
+    expect(screen.getByText(/전설 이로치 첫 발견!/)).toBeInTheDocument()
+    expect(document.querySelector('.fish-toast')).toHaveAttribute('data-shiny', 'true')
   })
 
   test('모르는 어종(더 새 서버)을 잡아도 알림이 죽지 않고 가격 줄만 빠진다', async () => {
@@ -692,11 +710,11 @@ describe('fishing Game', () => {
     expect(dex.querySelectorAll('.fish-dex-item-legend')[0]).toHaveTextContent('???')
   })
 
-  test('도감 전설: 잡았든 아니든 테두리, 안 잡으면 "세이브당 한 마리", 잡으면 "세이브당 한 마리 · 잡았습니다"', async () => {
+  test('도감 전설 테두리는 항상 보이고 발견한 뒤 연구 낚시로 다시 잡는 방법을 안내한다', async () => {
     const { unmount } = await mount(makeView())
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     let dex = screen.getByRole('region', { name: '도감' })
-    expect(dex.querySelectorAll('.fish-dex-item-legend')[0]).toHaveTextContent('세이브당 한 마리')
+    expect(dex.querySelectorAll('.fish-dex-item-legend')[0]).toHaveTextContent('미발견')
     unmount()
 
     await mount(makeView({ dex: { grouper: { count: 1, maxCm: 90 } }, legends: ['grouper'] }))
@@ -705,7 +723,7 @@ describe('fishing Game', () => {
     const items = dex.querySelectorAll('.fish-dex-item-legend')
     expect(items).toHaveLength(1)
     expect(items[0]).toHaveTextContent('다금바리')
-    expect(items[0]).toHaveTextContent('세이브당 한 마리 · 잡았습니다')
+    expect(items[0]).toHaveTextContent('이로치 미발견 · 연구 낚시로 다시 도전')
   })
 
   test('가방 전설 칸은 테두리 표시와 이름에 "전설"', async () => {

@@ -145,15 +145,15 @@ function plaques(){
   const mat=new T.MeshBasicMaterial({map})
   mat.addEventListener('dispose',()=>map.dispose())
   let i=0
-  return (m,{species,h,profile})=>{
+  return (m,{species,h,profile},shiny)=>{
     const x=i%2,y=Math.floor(i/2)
     ctx.fillStyle=profile.mythic?'#ffe5a0':'#fff2d7'
-    ctx.fillText(species.name,512*x+256,128*y+65,480)
+    ctx.fillText((shiny?'✦ ':'')+species.name,512*x+256,128*y+65,480)
     const g=new T.PlaneGeometry(.555,.139)
     const uv=g.attributes.uv
     for(let j=0;j<4;j++)uv.setXY(j,(x+uv.getX(j))/2,1-(y+1-uv.getY(j))/rows)
     const label=new T.Mesh(g,mat)
-    label.name='명판 · '+species.name
+    label.name='명판 · '+(shiny?'이로치 ':'')+species.name
     label.quaternion.copy(lean)
     label.position.set(.5,h-.24,.892)
     m.add(label)
@@ -182,16 +182,17 @@ export function mountCollection(scene,models,time){
     const stand=stands.get(a.x+','+a.z)
     if(!stand||!occupied(a,stand))continue
     const {id,profile,h}=stand
-    const fish=catchModel(id),[span,tempo,energy,pitch]=pose[id]
+    const fish=catchModel(id,false,a.shiny),[span,tempo,energy,pitch]=pose[id]
+    const display=fish.shiny?{...stand,profile:fish.profile}:stand
     const phase=a.x*1.73+a.z*.57
     const group=fish.model
     group.scale.setScalar(span)
     const lift=profile.mythic?.81:.29+fish.size.y*span*.5
     const center=new T.Vector3(.5,h+lift,.49)
     const part=group.children[0]
-    base.add(group,pool(stand,time,phase),flecks(stand,time,phase,span))
+    base.add(group,pool(display,time,phase),flecks(display,time,phase,span))
     plaque??=plaques()
-    plaque?.(base,stand)
+    plaque?.(base,display,fish.shiny)
     const stroke=fish.motion==='rigid'?.21:profile.mythic?.106:.155
     const animate=t=>{
       const u=t*tempo+phase,w=sin(u*1.72)
@@ -202,7 +203,7 @@ export function mountCollection(scene,models,time){
         pitch+.045*cos(1.73*u),'YXZ')
     }
     animate(0)
-    entries.push({id,animate,part,span,center:center.clone().add(base.position),low:part.geometry})
+    entries.push({id,shiny:fish.shiny,animate,part,span,center:center.clone().add(base.position),low:part.geometry})
   }
   if(!entries.length)return
   // Promote only a close, visible subject. Both meshes use identical
@@ -235,7 +236,7 @@ export function mountCollection(scene,models,time){
           cache.get(victim.low).far.dispose()
           cache.delete(victim.low)
         }
-        const fine=catchModel(e.id,true).model.children[0]
+        const fine=catchModel(e.id,true,e.shiny).model.children[0]
         fine.material.dispose()
         cache.set(e.low,{far:fine.geometry})
         promoted=true

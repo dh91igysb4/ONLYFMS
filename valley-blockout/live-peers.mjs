@@ -45,8 +45,8 @@ export function roomAvatars(scene,ground,water){
       const state=a.rig.setFrame(motion)
       a.rig.pivot.position.copy(ground(state.x,state.z))
       a.rig.pose()
-      if(a.rig.revision!==previous||a.yaw!==state.yaw||a.action!==phase||a.holding!==o.holding)revision++
-      a.yaw=state.yaw;a.action=phase;a.holding=o.holding
+      if(a.rig.revision!==previous||a.yaw!==state.yaw||a.action!==phase||a.holding!==o.holding||a.holdingShiny!==o.holdingShiny)revision++
+      a.yaw=state.yaw;a.action=phase;a.holding=o.holding;a.holdingShiny=o.holdingShiny
     }
     for(const [id,a] of actors)if(a.frame!==frame)remove(id,a)
   }
@@ -58,7 +58,7 @@ export function roomAvatars(scene,ground,water){
         const target=castPosition(s,ground,water,rig.pivot.rotation.y)
         a.tackle.update(s,rig,camera,feet,target,false)
       }else a.tackle?.hide()
-      a.display.update(s.holding,camera,feet,s.tMs/1000,false)
+      a.display.update(s.holding,camera,feet,s.tMs/1000,false,{shiny:s.holdingShiny})
     }
   }
   return {update,clear,fishing,get:id=>actors.get(id),get revision(){return revision}}

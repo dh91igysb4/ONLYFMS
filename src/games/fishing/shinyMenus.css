@@ -1,0 +1,44 @@
+/* 가방·냉장고는 왼쪽 위의 별과 오른쪽 위의 잠금을 함께 표시한다. */
+.fish-cell-shiny {
+  position: absolute; z-index: 1; top: 5px; left: 5px;
+  display: grid; place-items: center; width: 19px; height: 19px;
+  color: #fff5bc; background: #563367; border-radius: 50%;
+  font: bold 15px/1 system-ui; box-shadow: inset 0 0 0 1px #ecb8ff;
+}
+.fish-shiny-badge {
+  align-self: flex-start; padding: 1px 6px; margin-block: 2px; border-radius: 5px;
+  font-size: 12px; font-weight: 700; color: #3d2357; background: #efceff;
+}
+.fish .fv-dex-switch { flex-wrap: wrap; }
+.fish .fv-dex-switch .btn { white-space: nowrap; }
+.fish:not([data-sea]) .fv-dex-switch .btn[aria-pressed=true] {
+  background: var(--px-gold); color: var(--px-wood);
+}
+.fish .fish-color-row { flex-wrap: wrap; opacity: 1; }
+.fish .fish-color-row > .fish-rod-info { flex-basis: 70px; word-break: keep-all; overflow-wrap: anywhere; }
+.fish[data-sea] .fish-panel .fish-dex-collection .fish-dex-info { flex: 1 1 125px; }
+.fish-dex-collection .fish-dex-info { word-break: keep-all; overflow-wrap: anywhere; }
+.fish-colors {
+  display: inline-flex; align-self: flex-start; flex-wrap: wrap; max-width: 100%;
+  padding: 2px; border-radius: 9px; background: var(--px-paper-lo); border: 1px solid #eddaff60;
+}
+.fish-color-row > .fish-colors { align-self: center; }
+.fish-colors button {
+  padding: 4px 9px; border: 0; border-radius: 6px; min-height: 34px;
+  font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap;
+  color: inherit; background: transparent; cursor: pointer;
+}
+.fish-colors button[aria-pressed=true] { background: #efceff; color: #3d2357; }
+.fish-colors button:focus-visible { outline: 2px solid var(--px-gold); outline-offset: 1px; }
+.fish-colors button:disabled { cursor: wait; opacity: .7; }
+.fish[data-compact] .fish-colors button { min-height: 40px; }
+@container fish-dialog (max-width: 390px) {
+  .fish[data-sea] .fish-panel .fv-dex-switch .btn { flex: auto; padding-inline: 5px; font-size: 13px; }
+  .fish .fish-color-row > .fish-colors { margin-inline-start: auto; }
+}
+@container fish-dialog (max-width: 345px) {
+  .fish[data-sea] .fish-panel .fish-gallery-list .fv-catch { width: 44px; }
+  .fish[data-sea] .fish-panel .fish-dex-collection .fish-dex-item { gap: 6px; }
+  .fish[data-sea] .fish-panel .fish-dex-collection .fish-dex-info { font-size: 13px; }
+  .fish .fish-color-row .fish-colors button { padding-inline: 6px; }
+}

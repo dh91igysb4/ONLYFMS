@@ -18,12 +18,12 @@ export const EMOTES = [
 ] as const
 export type EmoteId = (typeof EMOTES)[number]['id']
 
-export type Brag = { kind: 'brag'; species: string; sizeCm: number; perfect: boolean }
+export type Brag = { kind: 'brag'; species: string; sizeCm: number; perfect: boolean; shiny?: true }
 export type Emote = { kind: 'emote'; id: EmoteId; char: string }
 export type Chat = { kind: 'chat'; text: string }
 export type Show = Brag | Emote | Chat
 
-export const encodeBrag = (f: { species: string; sizeCm: number; perfect: boolean }) => `b:${f.species}:${f.sizeCm}:${f.perfect ? 1 : 0}`
+export const encodeBrag = (f: { species: string; sizeCm: number; perfect: boolean; shiny?: true }) => `b:${f.species}:${f.sizeCm}:${f.perfect ? 1 : 0}${f.shiny ? ':s' : ''}`
 export const encodeEmote = (id: EmoteId) => `e:${id}`
 
 /** 말풍선(설계 2026-11-25-fishing-chat): 5초, 40자(코드포인트), 3초에 한 번 */
@@ -55,12 +55,13 @@ export function parseShow(s: string | undefined): Show | null {
     const e = EMOTES.find((x) => x.id === parts[1])
     return e ? { kind: 'emote', id: e.id, char: e.char } : null
   }
-  if (parts[0] === 'b' && parts.length === 4) {
+  const shiny = parts.length === 5 && parts[4] === 's'
+  if (parts[0] === 'b' && (parts.length === 4 || shiny)) {
     const sp = SPECIES.find((x) => x.id === parts[1])
-    if (!sp || !INT_RE.test(parts[2]) || (parts[3] !== '0' && parts[3] !== '1')) return null
+    if (!sp || (shiny && !sp.legend) || !INT_RE.test(parts[2]) || (parts[3] !== '0' && parts[3] !== '1')) return null
     const sizeCm = Number(parts[2])
     if (sizeCm < sp.minCm || sizeCm > sp.maxCm) return null
-    return { kind: 'brag', species: sp.id, sizeCm, perfect: parts[3] === '1' }
+    return { kind: 'brag', species: sp.id, sizeCm, perfect: parts[3] === '1', ...(shiny ? { shiny: true } : {}) }
   }
   return null
 }
@@ -69,5 +70,5 @@ export function parseShow(s: string | undefined): Show | null {
 export function bragCard(b: Brag): { text: string; tone: Rarity } {
   const sp = SPECIES.find((x) => x.id === b.species)!
   const g = price(b.species, b.sizeCm, b.perfect).toLocaleString('ko-KR')
-  return { text: `${sp.name}${b.perfect ? ' ★퍼펙트' : ''} ${b.sizeCm}cm · ${g} JWD · ${RARITY_NAMES[sp.rarity]}`, tone: sp.rarity }
+  return { text: `${b.shiny ? '✦ 이로치 ' : ''}${sp.name}${b.perfect ? ' ★퍼펙트' : ''} ${b.sizeCm}cm · ${g} JWD · ${RARITY_NAMES[sp.rarity]}`, tone: sp.rarity }
 }

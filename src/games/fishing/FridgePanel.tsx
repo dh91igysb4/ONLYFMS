@@ -19,12 +19,13 @@ function FishRow({ f, models, buffs, verb, disabled, onClick }: { f: Fish; model
       <button
         type="button"
         className={`fish-cell${f.locked ? ' fish-cell-locked' : ''}`}
-        aria-label={`${speciesName(f.species)} ${f.sizeCm}cm ${verb}${priceText === null ? '' : `, 예상 ${priceText}`}`}
+        aria-label={`${f.shiny ? '이로치 ' : ''}${speciesName(f.species)} ${f.sizeCm}cm ${verb}${priceText === null ? '' : `, 예상 ${priceText}`}`}
         disabled={disabled}
         onClick={onClick}
       >
         {f.locked && <span className="fish-cell-lock" aria-hidden="true" />}
-        {known(f.species) && <FishIcon id={f.species} models={models} />}
+        {f.shiny && <span className="fish-cell-shiny" aria-hidden="true" title="이로치">✦</span>}
+        {known(f.species) && <FishIcon id={f.species} models={models} shiny={f.shiny} />}
         <span className="fish-cell-size">{f.sizeCm}cm</span>
         {priceText !== null && <span className="fish-cell-price">{priceText}</span>}
       </button>

@@ -47,7 +47,7 @@ test('본편 등급표의 신화 3종과 전설 13종에만 고유한 빛과 확
 test('자랑 모형은 경량으로 유지하고 어종과 지역이 바뀌면 잔광까지 해제한다',()=>{
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(),feet=new T.Vector3()
   const me=catchDisplay(scene,true),peer=catchDisplay(scene)
-  const show=display=>display.update('white-dragon',cam,feet,1,false,null,1,780)
+  const show=display=>display.update('white-dragon',cam,feet,1,false,{age:780})
   show(me);show(peer)
   const [mine,halo,theirs]=scene.children
   assert.equal(scene.children.length,4)

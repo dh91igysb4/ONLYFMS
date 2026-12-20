@@ -375,6 +375,10 @@
 
 .fv-panel-money { display: flex; align-items: center; gap: 5px; color: var(--fv-amber); font-weight: 750; font-size: 14px; white-space: nowrap; }
 .fv-panel-money .fv-icon { width: 19px; height: 19px; }
+.fv-catch[data-shiny] {
+  background-image: url('../../../valley-blockout/audit/shiny-tiles.jpg');
+  background-size: 400% 400%;
+}
 .fv-catch[data-frontier] {
   background-image: url('../../../valley-blockout/audit/frontier-tiles.jpg');
   background-size: 800% 500%;

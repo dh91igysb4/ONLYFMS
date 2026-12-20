@@ -31,7 +31,8 @@ for(const {id,name} of themes){
   button.append(dot,name)
   $('themes').append(button)
 }
-const [spot,look,progress]=location.hash.slice(1).split('/')
+const [spot,look,progress,variant]=location.hash.slice(1).split('/')
+const shiny=new Set(variant==='shiny'?ids:ids.filter(id=>variant?.split(',').includes(id)))
 let focus=Object.hasOwn(shots,spot)?spot:'legends',theme=themes.some(t=>t.id===look)?look:'abyss'
 let stage=['empty','mid'].includes(progress)?progress:'full'
 let yaw=0,tilt=0,zoom=1,frame,queued=false
@@ -58,7 +59,7 @@ function select(){
   const complete=stage==='full',themeId=complete&&theme!=='base'?theme:null
   const exhibits=complete?SPECIAL_IDS:stage==='empty'?[]:['imugi','grouper','fire-dragonfish','thousand-turtle','oarfish']
   const expansions=complete?5:stage==='empty'?0:2
-  const gallery=galleryScene({exhibits,expansions,theme:themeId,projects:themeId?THEME_PARTS.map(p=>themeId+'-'+p.part):[]})
+  const gallery=galleryScene({exhibits,shinyExhibits:[...shiny],expansions,theme:themeId,projects:themeId?THEME_PARTS.map(p=>themeId+'-'+p.part):[]})
   const [x,z]=shots[focus]
   frame={map:MAPS.hall2,opened:ALL_AREAS_OPEN,phase:'idle',rot:{deg:yaw},
     player:{pos:{x:x*TILE,y:z*TILE},facing:'up',moving:false,walkMs:0},
@@ -72,8 +73,20 @@ function select(){
     '아직 전시하지 않은 자리야. 전시 완료를 누르면 이 어종을 볼 수 있어.':
     complete?'전시를 마친 예시야. 테마를 고르면 배경과 바닥, 조명이 함께 바뀌어.':
     '기증과 전시료 납부를 마친 자리에만 물고기가 나타나. 테마를 누르면 전시 완료 상태로 넘어가.'
-  history.replaceState(null,'','#'+[focus,theme,stage].join('/'))
+  const single=ids.includes(focus)
+  const all=(single?[focus]:exhibits).every(id=>shiny.has(id))
+  $('shiny').disabled=single?!exhibits.includes(focus):!exhibits.length
+  $('shiny').textContent=(single?'':'전체 ')+(all?'일반색으로':'✦ 이로치로')
+  const hash=[focus,theme,stage]
+  if(shiny.size)hash.push(shiny.size===ids.length?'shiny':[...shiny].join(','))
+  history.replaceState(null,'','#'+hash.join('/'))
   request()
+}
+$('shiny').onclick=()=>{
+  const targets=ids.includes(focus)?[focus]:frame.gallery.exhibits.map(e=>e.species)
+  const all=targets.every(id=>shiny.has(id))
+  for(const id of targets)all?shiny.delete(id):shiny.add(id)
+  select()
 }
 function visit(id){focus=id||'myth';reset();select()}
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>visit(b.dataset.view)

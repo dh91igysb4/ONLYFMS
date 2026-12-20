@@ -19,19 +19,20 @@ export function catchView(canvas){
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.mapSize.set(1024,1024)
   Object.assign(key.shadow,{intensity:.64,bias:-.00014,normalBias:.0018,radius:1.65})
-  let fish,aura
+  let fish,aura,shownShiny=false
   const clay=new T.MeshStandardMaterial({color:0xc8bbab,roughness:.66})
   const clayGround=new T.Color(0xa5b4be)
-  function draw(id,seconds=0,angle=-.23,tilt=.13,study=false,zoom=1,fx=.5,fy=.5){
+  function draw(id,seconds=0,angle=-.23,tilt=.13,study=false,zoom=1,fx=.5,fy=.5,shiny=false){
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
     const scale=Math.min(2,Math.max(1.28,devicePixelRatio),1440/Math.max(w,h))
     const x=Math.round(w*scale),y=Math.round(h*scale)
     if(canvas.width!==x||canvas.height!==y)renderer.setSize(x,y,false)
-    if(id!==fish?.id){
+    if(id!==fish?.id||shownShiny!==shiny){
+      shownShiny=shiny
       aura?.dispose();aura=null
       fish?.dispose()
-      fish=catchModel(id,true)
+      fish=catchModel(id,true,shiny)
       if(fish){
         scene.add(fish.model)
         key.castShadow=renderer.shadowMap.enabled=!!fish.profile||seasonIds.includes(id)
@@ -64,7 +65,7 @@ export function catchView(canvas){
   return {draw,dispose(){aura?.dispose();clay.dispose();key.shadow.dispose();fish?.dispose();renderer.dispose()}}
 }
 
-export function mountCatchView(canvas,id){
+export function mountCatchView(canvas,id,shiny=false){
   const view=catchView(canvas)
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches
   let drag,angle=-.24,tilt=.17,frame,at=0,dirty=true,paused=still,clock=0
@@ -73,7 +74,7 @@ export function mountCatchView(canvas,id){
   function draw(ms){
     if(!document.hidden&&(dirty||(!paused&&ms-at>=33))){
       if(!paused)clock+=Math.min(.06,(ms-at)*.001)
-      view.draw(id,clock,angle+.085*Math.sin(clock*.96),tilt,study,zoom,fx,fy)
+      view.draw(id,clock,angle+.085*Math.sin(clock*.96),tilt,study,zoom,fx,fy,shiny)
       at=ms;dirty=false
     }
     frame=requestAnimationFrame(draw)
@@ -110,7 +111,8 @@ export function mountCatchView(canvas,id){
   obs.observe(canvas)
   draw(0)
   return {
-    select(value){
+    select(value,variant=false){
+      if(variant!==shiny){shiny=variant;dirty=true}
       if(value!==id){id=value;angle=-.24;tilt=.17;fx=fy=.5;dirty=true}
     },
     inspect(clay,magnify){

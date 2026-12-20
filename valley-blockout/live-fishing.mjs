@@ -173,12 +173,12 @@ export function catchDisplay(scene,local=false){
     if(stars)release(stars)
     stars=fish=null
   }
-  function update(id,camera,origin,seconds,first,landing,lift=1,age){
+  function update(id,camera,origin,seconds,first,{landing,lift=1,age,shiny=false}={}){
     if(!id&&!fish)return
-    if(id!==fish?.id){
+    if(id!==fish?.id||shiny!==fish?.shiny){
       clear()
       if(!id)return
-      fish=catchModel(id,local)
+      fish=catchModel(id,local,shiny)
       if(!fish)return
       scene.add(fish.model)
       aura=catchAura(fish)
