@@ -181,3 +181,13 @@ export function themeLook(g: Pick<Gallery, 'theme' | 'projects'>): { id: ThemeId
   if (!g.theme || !g.projects.includes(`${g.theme}-bg`)) return null
   return { id: g.theme, floor: g.projects.includes(`${g.theme}-floor`), light: g.projects.includes(`${g.theme}-light`) }
 }
+
+/** 방문객에게는 받침대와 확장 구역, 현재 적용한 테마의 외형만 공개한다. */
+export type PublicGallery = Pick<Gallery, 'exhibits' | 'shinyExhibits' | 'expansions' | 'theme' | 'projects'>
+export function publicGallery(g: Gallery): PublicGallery {
+  const exhibits = g.exhibits.filter((id) => SPECIAL_IDS.includes(id))
+  const shinyExhibits = exhibits.filter((id) => g.shinyExhibits?.includes(id))
+  const theme = themeLook(g)?.id ?? null
+  const projects = theme ? THEME_PARTS.map(({ part }) => `${theme}-${part}`).filter((id) => g.projects.includes(id)) : []
+  return { exhibits, ...(shinyExhibits.length ? { shinyExhibits } : {}), expansions: g.expansions, theme, projects }
+}

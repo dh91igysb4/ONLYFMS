@@ -364,13 +364,13 @@ export function isleArrival(_layout: IsleLayoutId): TileFacing {
   return { tx: 24, ty: 30, facing: 'up' }
 }
 
-const OWNER_RE = /^(?:isle|home|farm)-([0-9a-f]{32})$/
+const OWNER_RE = /^(?:isle|home|farm|hall2)-([0-9a-f]{32})$/
 /** 주인 있는 장소(지역 id) */
-const OWNED: readonly AreaId[] = ['isle', 'home', 'farm']
-const PLACE_WORD: Readonly<Record<string, string>> = { isle: '섬', home: '집', farm: '농장' }
+const OWNED: readonly AreaId[] = ['isle', 'home', 'farm', 'hall2']
+const PLACE_WORD: Readonly<Record<string, string>> = { isle: '섬', home: '집', farm: '농장', hall2: '전시관' }
 const compactId = (id: string): string => id.toLowerCase().replace(/-/g, '')
 
-/** 접속 방·위치의 장소 키: 주인 있는 장소(섬·집·농장)는 `isle-<주인 id 32자>`·`home-<…>`·`farm-<…>`, 그 외엔 지역 id */
+/** 접속 방·위치의 장소 키. 섬·집·농장·전시관은 지역 id 뒤에 주인 id 32자를 붙인다. */
 export function placeKey(area: AreaId, owner: string | null, floor?: number): string {
   if (area === 'mine') return `mine-${floor ?? 1}`
   return owner && OWNED.includes(area) ? `${area}-${compactId(owner)}` : area

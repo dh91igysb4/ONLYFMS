@@ -13,6 +13,7 @@ import { newGallery } from './gallery.ts'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { ALL_AREAS_OPEN, TILE, exitAt, interactionAt, interactionNear, pierEnd, tileOf, type Facing, type MapDef, type Vec } from './map.ts'
 import { VILLAGE } from './maps/village.ts'
+import { HALL2_DESK, HALL2_PEDESTALS, HALL2_WINGS } from './maps/hall2.ts'
 import { ISLE_FARM_DOCK, canDecorate, isleArrival, isleMap, isleZoneTiles } from './isle.ts'
 import { CHOP_TREES, chopSeed, forestMap, treeOfDay } from './chop.ts'
 import { branchAt } from './chopGame.ts'
@@ -110,7 +111,11 @@ vi.mock('../index.ts', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../index.ts')>()
   return { ...orig, getWorld: (id: string) => { const w = orig.getWorld(id); return w && { ...w, manifest: { ...w.manifest, hidden: roomGate.hidden } } } }
 })
-vi.mock('./scene.ts', () => ({ drawLiveOverlay: vi.fn(), drawWorld: vi.fn(), releaseSceneCache: vi.fn(), galleryScene: vi.fn(() => ({ exhibits: [], tape: [], theme: null })), SCENE_W: 160, SCENE_H: 240, statuePlateAt: () => ({ x: 9 * 16 + 8, y: 25 * 16 }), lastClockBox: vi.fn(() => null) }))
+vi.mock('./scene.ts', async (importOriginal) => ({
+  drawLiveOverlay: vi.fn(), drawWorld: vi.fn(), releaseSceneCache: vi.fn(),
+  galleryScene: (await importOriginal<typeof import('./scene.ts')>()).galleryScene,
+  SCENE_W: 160, SCENE_H: 240, statuePlateAt: () => ({ x: 9 * 16 + 8, y: 25 * 16 }), lastClockBox: vi.fn(() => null),
+}))
 vi.mock('./chopArt.ts', async (orig) => ({ ...(await orig<typeof import('./chopArt.ts')>()), drawChop: vi.fn() }))
 /** 명예의 전당 불러오기(플랫폼). 테스트마다 결과를 정한다 */
 const fameGate = vi.hoisted(() => ({ load: null as null | ((game: string, admin: boolean) => Promise<unknown>) }))
@@ -4085,6 +4090,137 @@ describe('마을회관', () => {
     await advance(1500)
     expect(lastScene().map.id).toBe('village')
     expect(tileOf(lastScene().player.pos)).toEqual({ tx: 13, ty: 8 })
+  })
+})
+
+describe('친구 전시관 구경', () => {
+  const host = { id: '00000000-0000-0000-0000-0000000000bb', handle: 'mj' }
+  const hostRoom = 'hall2-000000000000000000000000000000bb'
+  const visit = { owner: host, view: { gallery: {
+    exhibits: ['golden-mandarin', 'dragon-king'], shinyExhibits: ['golden-mandarin'],
+    expansions: 3, theme: 'sea', projects: ['sea-bg', 'sea-floor'],
+  } } }
+  const desk: At = { area: 'hall2', pos: tileCenter(HALL2_DESK.tx, HALL2_DESK.ty + 1), facing: 'up' }
+  const own = () => makeView({
+    legends: ['grouper'], dex: { grouper: { count: 3, maxCm: 110, shinyCount: 1 } },
+    gallery: { ...newGallery(), exhibits: ['grouper'] },
+  })
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  async function interact() {
+    press()
+    release()
+    await advance(300)
+  }
+  async function requestVisit() {
+    await interact()
+    click('친구 전시관 구경')
+    await flush()
+    expect(worldPlayers).toHaveBeenCalledWith('fishing', 'dex')
+    click('mj의 전시관')
+    await flush()
+    expect(worldVisit).toHaveBeenCalledWith('fishing', host.id)
+  }
+  beforeEach(() => {
+    fameGate.load = null
+    roomGate.joins = []
+    roomGate.peers = []
+    roomGate.hidden = false
+    vi.mocked(worldPlayers).mockReset().mockImplementation(async (_, key) => key === 'dex' ? [{ ...host, avatar: null }] : [])
+    vi.mocked(worldVisit).mockReset().mockResolvedValue(visit)
+  })
+
+  test.each(['2D', '3D'])('%s에서 전시 색상·테마·확장과 방을 바꾸고 내 위치·전시를 보존한다', async (mode) => {
+    const live = mode === '3D' ? stubLiveRenderer() : null
+    const frame = () => live ? live.draw.mock.calls.at(-1)![0] : lastScene()
+    try {
+      await mount(own(), desk)
+      if (live) await vi.dynamicImportSettled()
+      await advance(50)
+      const before = localStorage.getItem(POS_KEY)
+      const mine = frame().gallery
+      expect(mine?.exhibits).toEqual([{ species: 'grouper', ...HALL2_PEDESTALS.grouper }])
+      worldMock.mockClear() // 최초 접속 시의 dailyOpen은 관람과 무관하다.
+      await requestVisit()
+      await advance(500)
+      expect(frame().map.id).toBe('hall2')
+      expect(frame().player).toMatchObject({ pos: desk.pos, facing: 'up' })
+      expect(frame().gallery).toEqual({
+        exhibits: [
+          { ...HALL2_PEDESTALS['golden-mandarin'], species: 'golden-mandarin', shiny: true },
+          { ...HALL2_PEDESTALS['dragon-king'], species: 'dragon-king' },
+        ],
+        tape: HALL2_WINGS.slice(3), theme: { id: 'sea', floor: true, light: false },
+      })
+      expect(roomGate.joins.at(-1)?.area).toBe(hostRoom)
+      expect(presGate.joins.at(-1)?.p.update.mock.calls.at(-1)?.[0].area).toBe(hostRoom)
+      await interact()
+      expect(screen.getByText('색이 다른 황금 쏘가리')).toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: /전시 색상/ })).not.toBeInTheDocument()
+      expect(screen.queryByText('영구 전시')).not.toBeInTheDocument()
+      click('닫기')
+      key('ArrowLeft', true)
+      await advance(300)
+      key('ArrowLeft', false)
+      await advance(100)
+      expect(frame().player.pos).not.toEqual(desk.pos)
+      expect(localStorage.getItem(POS_KEY)).toBe(before)
+      click('내 전시관으로')
+      await advance(500)
+      expect(frame().gallery).toEqual(mine)
+      expect(roomGate.joins.at(-1)?.area).toBe('hall2-u1')
+      expect(screen.queryByRole('button', { name: '내 전시관으로' })).not.toBeInTheDocument()
+      expect(worldMock).not.toHaveBeenCalled()
+    } finally {
+      if (live) vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
+  })
+
+  test('1층 명예의 전당에서 친구를 방문하고 계단으로 내려갔다가 올라오면 내 전시관이다', async () => {
+    fameGate.load = async () => ({
+      records: [{ gameId: 'fishing', group: 'record', key: 'dex', title: '펨타듀 밸리', label: '도감', rows: [] }],
+      site: [],
+    })
+    await mount(own(), { area: 'hall', pos: tileCenter(19, 2), facing: 'up' })
+    await advance(50)
+    const before = localStorage.getItem(POS_KEY)
+    await requestVisit()
+    await advance(500)
+    expect(lastScene().map.id).toBe('hall2')
+    expect(roomGate.joins.at(-1)?.area).toBe(hostRoom)
+    expect(localStorage.getItem(POS_KEY)).toBe(before)
+    // 데스크에서 오른쪽 유리문(35,14)을 지나 계단 입구(38,12)로 간다.
+    const walk = async (code: string, tiles: number) => {
+      key(code, true)
+      await advance(Math.round(tiles * TILE * 1000 / WALK_SPEED))
+      key(code, false)
+      await advance(50)
+    }
+    await walk('ArrowDown', 1)
+    await walk('ArrowRight', 20)
+    await walk('ArrowUp', 2)
+    await walk('ArrowRight', 1)
+    await advance(500)
+    expect(lastScene().map.id).toBe('hall')
+    expect(roomGate.joins.at(-1)?.area).toBe('hall')
+    expect(screen.queryByRole('button', { name: '내 전시관으로' })).not.toBeInTheDocument()
+    await walk('ArrowRight', 1)
+    await advance(500)
+    expect(lastScene().gallery?.exhibits.map((e) => e.species)).toEqual(['grouper'])
+    expect(roomGate.joins.at(-1)?.area).toBe('hall2-u1')
+  })
+
+  test('방문을 요청한 뒤 창을 닫으면 늦은 응답이 내 전시관을 바꾸지 않는다', async () => {
+    let resolveVisit!: (v: typeof visit) => void
+    vi.mocked(worldVisit).mockReturnValueOnce(new Promise((resolve) => { resolveVisit = resolve }))
+    await mount(own(), desk)
+    await requestVisit()
+    click('닫기')
+    resolveVisit(visit)
+    await flush()
+    await advance(500)
+    expect(lastScene().gallery?.exhibits.map((e) => e.species)).toEqual(['grouper'])
+    expect(roomGate.joins.map((j) => j.area)).toEqual(['hall2-u1'])
+    expect(screen.queryByRole('button', { name: '내 전시관으로' })).not.toBeInTheDocument()
   })
 })
 

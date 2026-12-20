@@ -1,0 +1,44 @@
+.fish-gallery-visits .input { flex: 1 1 120px; min-width: 0; font-size: 16px; }
+.fish-gallery-visits .input::placeholder { color: var(--px-muted); opacity: 1; }
+.fish[data-sea] .fish-dialog .fish-panel:has(.fish-gallery-visits) { flex-grow: 0; }
+.fish-gallery-visits .fish-boat-friends,
+.fish-gallery-visits .fish-gallery-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+}
+.fish .fish-panel .fish-gallery-visits .fish-boat-friends .btn {
+  width: 100%;
+  min-height: 48px;
+  gap: 10px;
+  justify-content: flex-start;
+  text-align: start;
+}
+.fish-gallery-visits .fish-boat-friends span,
+.fish-gallery-visits .fish-rod-info { overflow-wrap: anywhere; word-break: keep-all; }
+.fish-gallery-visits p { margin: 0; }
+
+/* 작은 화면에서도 관람 중인 전시관과 복귀 버튼을 함께 보여 준다. */
+.fish-top[data-visiting] .fish-gallery-return {
+  flex: none; pointer-events: auto; white-space: nowrap; min-height: 44px;
+  background: var(--px-wood-mid); border: 2px solid var(--px-wood); color: var(--px-ink);
+  box-shadow: inset 0 2px 0 var(--px-btn-hi), inset 0 -2px 0 var(--px-btn-lo);
+}
+.fish[data-sea] .fish-top .fish-gallery-return {
+  align-self: center; background: var(--fv-glass); color: var(--fv-paper);
+  font: 750 14px/1.3 var(--fv-type); border: var(--fv-edge); border-radius: 14px;
+  box-shadow: var(--fv-depth); text-shadow: none; clip-path: none; padding-inline: 14px;
+}
+.fish[data-sea] .fish-top .fish-gallery-return:hover { color: var(--fv-amber); }
+.fish[data-compact] .fish-top[data-visiting] .fv-wallet { display: none; }
+.fish:not([data-compact]) .fish-top[data-visiting] .fv-wallet { margin-left: auto; }
+@media (max-width: 600px) {
+  .fish:not([data-sea]) .fish-top[data-visiting] .fish-gold { display: none; }
+  .fish:not([data-sea],.fish-full):has(> .fish-top[data-visiting]) { position: relative; }
+  .fish:not([data-sea],.fish-full) > .fish-top[data-visiting] {
+    display: flex; position: absolute; inset: 2px 4px auto; z-index: 2;
+  }
+  .fish:not([data-sea]) .fish-top[data-visiting] .fish-place {
+    display: block; font: 400 14px/22px var(--px-font-small); padding-inline: 6px;
+  }
+}

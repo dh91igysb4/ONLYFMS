@@ -1069,6 +1069,34 @@ t('visit: 주인의 publicView만, 세이브는 migrate해도 쓰지 않는다',
   assert.equal((await save(me, 'test-world-public')).length, 0)
 })
 
+t('real fishing: 섬 없는 주인도 도감 기록으로 찾아 전시 모습만 읽고 두 세이브는 건드리지 않는다', async () => {
+  const me = await user()
+  const owner = await user()
+  const initial = fishingLogic.init()
+  const state = {
+    ...initial, legends: ['imugi'], dex: { imugi: { count: 4, maxCm: 350, shinyCount: 1 } },
+    gallery: { ...initial.gallery, exhibits: ['imugi'], theme: 'sea', projects: ['sea-bg', 'forest-bg'], mats: { river: 42 } },
+  }
+  await sql`insert into public.world_saves (user_id, game_id, state, logic_version)
+            values (${owner}, 'fishing', ${sql.json(state)}, ${FISHING_V})`
+  const payload = { type: 'setExhibitShiny', species: 'imugi', shiny: true }
+  assert.equal((await realCall(owner, { game: 'fishing', action: 'act', payload })).status, 200)
+  await sql.begin(async tx => {
+    await tx`select set_config('request.jwt.claim.sub', ${me}, true)`
+    const rows = await tx`select id from public.world_players('fishing', 'dex') where id = ${owner}`
+    assert.equal(rows.length, 1)
+  })
+  const [before] = await save(owner, 'fishing')
+  const r = await realCall(me, { game: 'fishing', action: 'visit', owner })
+  assert.equal(r.status, 200)
+  assert.deepEqual(r.body.view, {
+    isle: null, outfit: initial.outfit, facilities: [],
+    gallery: { exhibits: ['imugi'], shinyExhibits: ['imugi'], expansions: 0, theme: 'sea', projects: ['sea-bg'] },
+  })
+  assert.deepEqual((await save(owner, 'fishing'))[0], before)
+  assert.equal((await save(me, 'fishing')).length, 0)
+})
+
 t('visit 오류: bad_owner·self·no_owner(없음·대기)·no_save·no_public_view·version_newer·숨김 비관리자 404', async () => {
   const me = await user()
   const pending = await user('pending')

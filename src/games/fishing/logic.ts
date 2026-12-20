@@ -42,7 +42,7 @@ import {
 import {
   ACTIVE_CAP_MS, CALM_ALT, DONATE_NEED, EXPANSIONS, GOLD_BUDGET, GOLD_PCT, MAT_AREAS, MAT_MAX, POTION_IDS, POTION_MAX_MS, POTION_MS, POTIONS, SHINY_CHANCE, SPECIAL_IDS,
   ADV_CALM_ALT, ADV_DOSE_MS, ADV_DOSES, ADV_GOLD_BUDGET, ADV_POTIONS, STOCK_MAX, THEMES, luckRare, potionCap, projectById, stageC, type ThemeId,
-  drainPotions, exhibitFee, expansionMats, extractYield, hasMats as hasAreaMats, minusMats as minusAreaMats, newGallery, potionOn, stageB, type Gallery, type MatArea, type PotionId,
+  drainPotions, exhibitFee, expansionMats, extractYield, hasMats as hasAreaMats, minusMats as minusAreaMats, newGallery, potionOn, publicGallery, stageB, type Gallery, type MatArea, type PotionId,
 } from './gallery.ts'
 
 export type Catch = { species: string; sizeCm: number; biteDelayMs: number }
@@ -1600,13 +1600,13 @@ export const logic: WorldLogic<State, Action, View> = {
     // 섬 모양:치운 구역 수(v23). 옛 값은 모양만이고 화면은 0으로 읽는다
     ...(state.isle ? { [PREVIEW_ISLE_KEY]: `${state.isle.layout}:${state.isle.cleared}:${state.isle.house}` } : {}),
   }),
-  // 남의 섬 구경(world visit): 섬 모양과 옷차림만
-  // 재료·도구·오늘 캔 칸은 남에게 보이지 않는다
+  // 섬·전시관 구경(world visit): 장면에 보이는 외형만 공개한다.
   publicView: (state) => ({
     isle: state.isle && { layout: state.isle.layout, cleared: state.isle.cleared, house: state.isle.house, placed: state.isle.placed, deco: state.isle.deco, ...(state.isle.housePos ? { housePos: state.isle.housePos } : {}), ...(state.isle.benchPos ? { benchPos: state.isle.benchPos } : {}) },
     outfit: state.outfit,
     // 섬 시설 외형(facility.ts). 남의 섬에서도 보이게
     facilities: ownedFacilities(state.gallery.projects),
+    gallery: publicGallery(state.gallery),
   }),
   econInvest,
 }

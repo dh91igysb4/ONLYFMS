@@ -49,11 +49,13 @@ import { refreshWallet } from '../../platform/wallet/useWallet.ts'
 import { EconSection, econOf, type CastBait } from './EconPanel.tsx'
 import { fishDisplayName } from './fishName.ts'
 import { GalleryPanel, galleryOf } from './GalleryPanel.tsx'
+import { GalleryVisitors, VisitedGallery } from './GalleryVisit.tsx'
 import { PotionTags, potionTagsTop } from './PotionTags.tsx'
-import { CALM_BAR, potionOn, stageB } from './gallery.ts'
+import { CALM_BAR, potionOn, stageB, type PublicGallery } from './gallery.ts'
 import { galleryScene } from './scene.ts'
 import { facilityScene } from './facility.ts'
 import { HALL_ELEVATOR_ENTRY } from './maps/hall.ts'
+import { HALL2_DESK } from './maps/hall2.ts'
 import { PREVIEW_ISLE_KEY, fishSellPrice, teleporterOpen, type Action, type DiscardAt, type Fish, type PendingView, type View } from './logic.ts'
 import { barParams, barResult, gaugeAt, initBar, stepBar, type Bar, type BarParams } from './minigame.ts'
 import { DRILL_MS } from './iceDrill.ts'
@@ -175,7 +177,7 @@ export function availableHeight(innerH: number, stageTop: number, belowH: number
 }
 
 /** unlock: 잠긴 문·선착장 앞에서 연 지역 해금 창, teleport: 순간이동기 앞에서 연 창, challenges: 도전과제 목록, map: 큰 지도 */
-type Menu = 'gallery' | 'bag' | 'valley' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault' | 'chop' | 'forecast'
+type Menu = 'gallery' | 'visitGallery' | 'bag' | 'valley' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault' | 'chop' | 'forecast'
 /** 열린 뒤 잠깐 누르기·클릭을 막는 창(서 있는 자리에서 행동으로 여는 창) */
 const outfitMemo = new WeakMap<object, Outfit>()
 /** 서버 view의 옷차림(모르는 id는 기본값). view 객체마다 한 번만 정리해 매 프레임 새 객체를 만들지 않는다 */
@@ -256,6 +258,9 @@ type Source = 'action' | 'canvas'
 /** 렌더와 무관하게 프레임·타이머가 읽고 쓰는 진행 상태 */
 /** 섬으로 가는 전환: 모양·치운 구역 수·주인(내 섬이면 null) */
 type IsleGo = IsleShape & { owner: string | null }
+type GalleryVisit = { owner: Pick<WorldPlayer, 'id' | 'handle'>; gallery: PublicGallery }
+type Arrival = { say?: string; isle?: IsleGo; floor?: number; galleryVisit?: GalleryVisit }
+const GALLERY_ENTRY: TileFacing = { tx: HALL2_DESK.tx, ty: HALL2_DESK.ty + 1, facing: 'up' }
 type IsleLike = { layout: IsleLayoutId; cleared?: number; house?: number; placed?: readonly Placed[]; deco?: readonly DecoPlaced[]; housePos?: TilePos | null; benchPos?: TilePos | null } | null | undefined
 /** 서버 섬 값(내 view.isle 또는 남의 publicView.isle) → 맵을 정하는 값. 옛 응답의 빠진 값은 0·없음 */
 const shapeOf = (i: IsleLike): IsleShape | null => (i ? { layout: i.layout, cleared: i.cleared ?? 0, house: i.house ?? 0, placed: i.placed ?? [], deco: i.deco ?? [], housePos: i.housePos ?? null, benchPos: i.benchPos ?? null } : null)
@@ -307,7 +312,9 @@ type Runtime = {
    * isle: 내 섬·남의 섬으로 갈 때 섬 모양과 주인(내 섬이면 owner null)
    * floor: 광산으로 갈 때 층(같은 광산 안 층 바꿈도 전환이다)
    */
-  trans: { target: AreaId; entry: TileFacing; ms: number; swapped: boolean; say?: string; isle?: IsleGo; floor?: number } | null
+  trans: (Arrival & { target: AreaId; entry: TileFacing; ms: number; swapped: boolean }) | null
+  /** 같은 2층 맵에서도 전시·접속 방은 전시관 주인을 따른다. 계단과 승강기는 공용 1층으로 이어진다. */
+  galleryVisit: GalleryVisit | null
   /** 광산 맵(id 'mine')에 있을 때 지금 층. 다른 맵에서는 마지막 층(쓰지 않는다) */
   floor: number
   /** 폐광 곡괭이질·폭탄·내려가기 요청이 진행 중인가(그동안 들어온 입력은 mineQ 하나만 줄 세운다) */
@@ -764,12 +771,13 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       phase: 'idle', phaseAt: 0, busy: false, held: new Set(), chargeKey: null, openPress: null, chargeStart: 0, gauge: 0, castPower: 0,
       player, stick: STOP, keys: { ...NO_KEYS }, hereKey: interactionKey(interactionFor(map, player, openedOf(null))), hereFacing: player.facing, castSpot: 'shore', bobber: null,
       offset: 0, hookServerNow: 0, bar: null, params: null, settling: false, caughtFish: null, lastFrame: 0, map, trans: null, fade: 0,
-      holes: [], holeSet: new Set(), drill: null, tideWarnKey: null, mythicAt: null, owner: null, isleView: null, floor: 1,
+      holes: [], holeSet: new Set(), drill: null, tideWarnKey: null, mythicAt: null, owner: null, isleView: null, galleryVisit: null, floor: 1,
       minePending: false, mineQ: null, mineDownAfter: 0, bomb: null,
       tool: 'rod', swingAt: null,
     }
   })
   const [here, setHere] = useState<Interaction>(() => interactionFor(rt.map, rt.player, openedOf(null)))
+  const currentPlace = () => placeKey(rt.map.id, rt.galleryVisit?.owner.id ?? rt.owner ?? userId, rt.floor)
   /** 서버 보정 시각. 큰 지도에도 넘기므로 같은 함수를 유지한다(지도 타이머를 다시 걸지 않게) */
   const serverNow = useCallback(() => Date.now() + rt.offset, [rt])
   const [touch, setTouch] = useState(() => coarseQuery()?.matches ?? false)
@@ -873,10 +881,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     }
     return at
   }
-  /** 위치 저장. 남의 섬 위치는 저장하지 않는다(다음 접속은 그 전 저장 위치에서) */
+  /** 친구 섬·전시관을 구경하는 동안에는 방문 전 위치를 유지한다. */
   const savePlayer = () => {
     const id = userIdRef.current
-    if (id === null || !placed.current || rt.owner !== null) return
+    if (id === null || !placed.current || rt.owner !== null || rt.galleryVisit) return
     // 광산 층은 저장하지 않는다(층 맵을 모르는 시작 위치 계산): 다음 접속은 동굴 갱도 입구 앞
     if (rt.map.id === 'mine') {
       const d = MINE_DOOR_FRONT
@@ -1309,7 +1317,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (!feetBlocked(rt.map, pos.x, pos.y, opened, dyn)) return
     // 진흙으로 이어진 땅이 없으면(맵 데이터 실수) 그 맵 시작 위치로: 물 위에 갇히지 않게
     const dry = nearestDryTile(rt.map, standTile(rt.map, pos, dyn), opened) ?? tileOf(rt.map.spawn.pos)
-    startTransition(rt.map.id, { tx: dry.tx, ty: dry.ty, facing: rt.player.facing }, TIDE_IN_TEXT)
+    startTransition(rt.map.id, { tx: dry.tx, ty: dry.ty, facing: rt.player.facing }, { say: TIDE_IN_TEXT })
   }
 
   /** 해금 창을 연다(잠긴 문 앞, 또는 안 연 지역으로 가는 선착장 앞) */
@@ -1326,12 +1334,30 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
 
   /** 출구에 닿았거나 배를 탔다: 입력을 잠그고 페이드 아웃을 시작한다. entry는 도착 맵(target)에서 설 칸과 방향 */
-  function startTransition(target: AreaId, entry: TileFacing, say?: string, isle?: IsleGo, floor?: number) {
+  function startTransition(target: AreaId, entry: TileFacing, arrival: Arrival = {}) {
     // 조이스틱·방향키는 놓지 않는다: 누른 채 도착하면 페이드 뒤에 이어서 걷는다(걷기는 전환 중 막혀 있다)
     rt.held.clear()
     rt.openPress = null
     rt.player = { ...rt.player, moving: false, walkMs: 0 }
-    rt.trans = { target, entry, ms: 0, swapped: false, ...(say ? { say } : {}), ...(isle ? { isle } : {}), ...(floor !== undefined ? { floor } : {}) }
+    rt.trans = { target, entry, ms: 0, swapped: false, ...arrival }
+  }
+
+  // 전시관 관람은 회관 안에서만 시작한다. 바깥에서 가방을 통해 연 전시관은 관리용이다.
+  const galleryFrom = useRef<'fame' | 'gallery'>('gallery')
+  const inHall = rt.map.id === 'hall' || rt.map.id === 'hall2'
+  function browseGalleries() {
+    if (rt.trans || !inHall || !opened.has('hall2')) return
+    galleryFrom.current = menuRef.current === 'fame' ? 'fame' : 'gallery'
+    setMenu('visitGallery')
+  }
+  function enterGallery(visit?: GalleryVisit) {
+    if (rt.trans || !inHall || !opened.has('hall2')) return
+    if (visit ? menuRef.current !== 'visitGallery' : !rt.galleryVisit) return
+    closeMenu()
+    setNotice(null)
+    startTransition('hall2', GALLERY_ENTRY, visit
+      ? { galleryVisit: visit, say: `${visit.owner.handle}의 전시관` }
+      : { say: '내 전시관' })
   }
 
   // ------------------------------------------------------------ 내 섬(내 섬 설계 §5.3)
@@ -1348,7 +1374,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   /** 섬으로 출발: 창을 닫고 페이드 뒤 배에서 내리는 칸에 선다. 남의 섬이면 도착 알림이 "{아이디}의 섬" */
   function goIsle(shape: IsleShape, owner: string | null, handle?: string) {
     if (menuRef.current) closeMenu()
-    startTransition('isle', isleArrival(shape.layout), owner && handle ? `${handle}의 섬` : undefined, { ...shape, owner })
+    startTransition('isle', isleArrival(shape.layout), { say: owner && handle ? `${handle}의 섬` : undefined, isle: { ...shape, owner } })
   }
   /** 숲 맵: 오늘 벤 나무(그 뷰의 섬 기록, 섬이 없으면 없음)를 뺀 벌목 나무 nodes. 날짜는 서버와 같은 한국 시간 하루 */
   const forestDay = useRef<number | null>(null)
@@ -1448,7 +1474,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   /** 농장 선착장의 섬행 배: 내 섬 선착장(농장행 배 옆)에 내린다 */
   function backToIsle() {
     const sh = ownShapeOf(viewRef.current?.isle)
-    if (sh) startTransition('isle', ISLE_FROM_FARM, undefined, { ...sh, owner: null })
+    if (sh) startTransition('isle', ISLE_FROM_FARM, { isle: { ...sh, owner: null } })
   }
   /** 농장 고정물: 갈린 이랑이면 이랑 창, 안 간 이랑·안 지은 자리는 공사 예정지 창, 지은 우리는 우리 창, 지은 설비는 설비 창, 창고 창 */
   function openFarmFixture(id: string) {
@@ -1654,7 +1680,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   // ------------------------------------------------------------ 폐광(탐험 개편 설계 2026-12-08-mine-explore-design.md §4.1~4.4)
   /** 폐광 층(서버 view의 here)으로 간다: 페이드 뒤 도착 칸(here.up), 실시간 방이 mine-<층>으로 바뀐다 */
   const goFloor = (h: FloorView, note?: string) =>
-    startTransition('mine', h.up, note ? `${floorLabel(h.floor)} · ${note}` : floorLabel(h.floor), undefined, h.floor)
+    startTransition('mine', h.up, { say: note ? `${floorLabel(h.floor)} · ${note}` : floorLabel(h.floor), floor: h.floor })
   /** 지금 서 있는 칸(폐광 요청의 자리 at) */
   const standHere = () => standTile(rt.map, rt.player.pos, dynNow())
   /**
@@ -1926,7 +1952,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const { tx, ty } = standTile(rt.map, rt.player.pos)
       const expanded = mapFor('isle', ownShapeOf(isle))
       if (expanded) clearance.current = { map: expanded, cells: newlyCleared(rt.map, expanded) }
-      startTransition('isle', { tx, ty, facing: rt.player.facing }, `개간했습니다 (${isle.cleared}/${ISLE_ZONES})`, { ...ownShapeOf(isle)!, owner: null })
+      startTransition('isle', { tx, ty, facing: rt.player.facing }, { say: `개간했습니다 (${isle.cleared}/${ISLE_ZONES})`, isle: { ...ownShapeOf(isle)!, owner: null } })
     } catch (e) {
       if (alive.current) setNotice({ kind: 'error', text: fishingMessage(codeOf(e)) })
     }
@@ -2266,7 +2292,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     tr.swapped = true
     const { tx, ty, facing } = tr.entry
     const owner = go?.owner ?? null
-    const changed = next !== rt.map || owner !== rt.owner
+    const visit = tr.galleryVisit ?? null
+    const changed = next !== rt.map || owner !== rt.owner || visit !== rt.galleryVisit
+    rt.galleryVisit = visit
     rt.owner = owner
     if (owner === null) rt.isleView = null
     if (changed) {
@@ -2453,7 +2481,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       holding: showRef.current?.show.kind === 'brag' ? showRef.current.show.species : null,
       holdingShiny: showRef.current?.show.kind === 'brag' && showRef.current.show.shiny,
       fame: rt.map.id === 'hall' ? fameFramesRef.current : undefined,
-      gallery: rt.map.id === 'hall2' && viewRef.current ? galleryScene(galleryOf(viewRef.current)) : undefined,
+      gallery: rt.map.id === 'hall2' && viewRef.current ? galleryScene(rt.galleryVisit?.gallery ?? galleryOf(viewRef.current)) : undefined,
       facilities: rt.map.id === 'isle' ? facilitiesHere() : undefined,
       // 폐광 층 맵의 물체는 모두 캘 수 있다
       // 숲 벌목 나무는 섬을 고른 사람에게만 반짝이(섬이 없으면 벨 수 없다), 벤 나무는 그루터기
@@ -2526,9 +2554,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
    * 실시간 값은 그리기에만 쓴다. 시계는 Date.now()(방이 받은 시각과 같은 시계).
    */
   function stepOnline(toScreen: (x: number, y: number) => { x: number; y: number }, swing: string | null) {
-    // 장소 키: 지역 id, 섬이면 isle-<주인 id>(내 섬이면 내 id: 손님과 같은 방). 농장은 늘 내 것이라 farm-<내 id>(남과 방을 같이 쓰지 않는다)
-    // 광산은 층마다 방이 다르다(mine-<층>)
-    const place = placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'home' || rt.map.id === 'farm' ? rt.owner ?? profile?.id ?? null : null, rt.floor)
+    // 섬·전시관은 주인과 그 손님끼리, 광산은 층별로 같은 방을 쓴다.
+    const place = currentPlace()
     const want = canOnline && viewRef.current && !rt.trans ? place : null
     const cur = roomRef.current
     if (cur && cur.area !== want) {
@@ -3442,17 +3469,19 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const hint = menu || (sea && (tray || chatOpen || emoteOpen)) || ((fullscreen || sea) && notices) ? null : phase === 'idle' ? idleHint : HINTS[phase]
   const unlockName = unlockTarget ? AREAS.find((a) => a.id === unlockTarget)?.name ?? unlockTarget : ''
   const PANEL_TITLES: Record<Menu, string> = {
+    visitGallery: '친구 전시관 구경',
     gallery: '전시관', bag: '가방', valley: '내 밸리', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
     mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구', vault: '마을 금고', chop: '오늘의 나무', forecast: '일기예보',
   }
-  const panelTitle = menu ? PANEL_TITLES[menu] : ''
+  const visit = rt.galleryVisit
+  const panelTitle = menu === 'gallery' && visit ? `${visit.owner.handle}의 전시관` : menu ? PANEL_TITLES[menu] : ''
   // 벌목 창 캐릭터: 내 옷을 입고 도끼를 든 옆모습(서기·들기·내려치기). 창이 열렸을 때만 만든다
   const chopHero = (): Record<'idle' | 'raise' | 'strike', Sprite> => {
     const set = playerSprites(outfitOf(view), 'axe')
     return { idle: set['player-idle-side'], raise: set['player-cast-side'], strike: set['player-reel-side'] }
   }
-  const placeNow = placeKey(rt.map.id, rt.map.id === 'isle' || rt.map.id === 'farm' ? rt.owner ?? userId : null, rt.floor)
-  const placeLabel = placeName(placeNow, { selfId: userId, players: islePlayers }) ?? areaNameOf(rt.map.id as AreaId)
+  const placeNow = currentPlace()
+  const placeLabel = visit ? `${visit.owner.handle}의 전시관` : placeName(placeNow, { selfId: userId, players: islePlayers }) ?? areaNameOf(rt.map.id as AreaId)
 
   // 3D 창에서는 같은 도구·소통 줄을 대화상자 안에 둔다. 스크롤과 Tab 순서가 게임 뒤로 새지 않는다.
   const docked = sea && !!menu
@@ -3656,12 +3685,15 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       data-low={stageHeight < 480 && stageWidth >= 600 || undefined}
       data-narrow={stageWidth < 360 || undefined} data-plan={use3D && editUi ? true : undefined}>
       <ItemArt.Provider value={use3D}>
-      <div className="fish-top">
+      <div className="fish-top" data-visiting={(visit && !menu) || undefined}>
         {sea ? <SeaStatus onForecast={() => { if (!menu && rt.phase === 'idle') toggleMenu('forecast') }} place={placeLabel} gold={gold(view.gold)} count={view.bag.length} capacity={bagSize(view.bagTier)}
           display={skyRef} initial={{ cond: conditionsAt(serverNow()), tidal: !!rt.map.tidal, snowy: !!rt.map.snowy }} /> : <>
         <strong className="fish-place" aria-label={`지금 있는 곳 ${placeLabel}`}>{placeLabel}</strong>
         <strong className="fish-gold">{gold(view.gold)}</strong>
         </>}
+        {visit && !menu && (
+          <button type="button" className="btn btn-ghost btn-sm fish-gallery-return" onClick={() => enterGallery()}>내 전시관으로</button>
+        )}
       </div>
 
       <div className="fish-stage" ref={stageRef}>
@@ -3805,7 +3837,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   <h3 className="fish-panel-title" id="fish-panel-title">
                     {sea && <HudIcon name={MAIN_MENUS.find(m => m === menu) ?? 'valley'} />}{panelTitle}
                   </h3>
-                  {sea && <span className="fv-panel-money"><HudIcon name="coin" />{gold(view.gold)}</span>}
+                  {sea && menu !== 'visitGallery' && !(menu === 'gallery' && visit) && <span className="fv-panel-money"><HudIcon name="coin" />{gold(view.gold)}</span>}
                   <button type="button" className="btn btn-ghost btn-sm" title={touch ? undefined : '단축키 Esc'} aria-keyshortcuts="Escape" onClick={closeMenu}>
                     닫기
                   </button>
@@ -3852,7 +3884,18 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                       : {})}
                   />
                 )}
-                {menu === 'gallery' && featureOn('exhibit') && <GalleryPanel view={view} busy={busy} onAct={(a, done) => void econAct(a, done)} />}
+                {(menu === 'fame' || menu === 'gallery') && !visit && opened.has('hall2') && (
+                  inHall
+                    ? <button type="button" className="btn btn-ghost btn-sm" disabled={busy} onClick={browseGalleries}>친구 전시관 구경</button>
+                    : <p className="muted">마을회관의 명예의 전당이나 2층 전시관에서 친구 전시관을 구경할 수 있어요.</p>
+                )}
+                {menu === 'visitGallery' && (
+                  <GalleryVisitors gameId={gameId} onBack={() => setMenu(galleryFrom.current)}
+                    onVisit={(owner, gallery) => enterGallery({ owner, gallery })} />
+                )}
+                {menu === 'gallery' && featureOn('exhibit') && (visit
+                  ? <VisitedGallery handle={visit.owner.handle} gallery={visit.gallery} onBrowse={browseGalleries} onReturn={() => enterGallery()} />
+                  : <GalleryPanel view={view} busy={busy} onAct={(a, done) => void econAct(a, done)} />)}
                 {menu === 'trash' && (
                   <BagPanel models={sea} view={view} atShop={false} busy={busy} discardAt="trash" onEquip={(ids) => void equip(ids)} onLock={(i, l) => void lockFish(i, l)} onDiscard={(is, fee, at) => void discard(is, fee, at)} />
                 )}
