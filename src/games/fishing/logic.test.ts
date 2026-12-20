@@ -2494,11 +2494,26 @@ describe('내 섬 A단계(v22, 내 섬 설계 §5)', () => {
     expect(logic.previewData?.(logic.init())).not.toHaveProperty('isle')
     expect(logic.previewData?.(fresh({ isle: { ...ISLE0, layout: 'crescent', cleared: 3, house: 2 } as State['isle'] }))?.isle).toBe('crescent:3:2')
   })
-  it('publicView: 섬과 옷차림만, 가방·골드·도감은 없다', () => {
+  it('publicView: 섬과 옷차림, 빈 전시관만 보이고 가방·골드·도감은 없다', () => {
     const s = fresh({ isle: { ...ISLE0, layout: 'twin', cleared: 2, mats: { wood: 5, stone: 1, iron: 0, crystal: 0, goldOre: 0 } }, bag: [{ id: 954, origin: 'normal' as const, species: 'anchovy', sizeCm: 12, perfect: false }], dex: { anchovy: { count: 1, maxCm: 12 } } })
     const v = logic.publicView!(s) as Record<string, unknown>
-    expect(v).toEqual({ isle: { layout: 'twin', cleared: 2, house: 0, placed: [], deco: [] }, outfit: s.outfit, facilities: [] })
+    expect(v).toEqual({ isle: { layout: 'twin', cleared: 2, house: 0, placed: [], deco: [] }, outfit: s.outfit, facilities: [], gallery: { exhibits: [], expansions: 0, theme: null, projects: [] } })
     for (const k of ['bag', 'gold', 'dex', 'fridge', 'totalEarned']) expect(v).not.toHaveProperty(k)
+  })
+  it('publicView: 섬이 없어도 전시한 물고기와 현재 선택한 색·테마만 공개한다', () => {
+    const s = fresh({
+      isle: null,
+      dex: { grouper: { count: 5, maxCm: 140, shinyCount: 1 }, imugi: { count: 3, maxCm: 350, shinyCount: 1 } },
+      gallery: {
+        exhibits: ['grouper', 'imugi'], shinyExhibits: ['imugi', 'white-dragon'], expansions: 2,
+        theme: 'sea', projects: ['forest-bg', 'sea-light', 'sea-bg', 'forest-floor'],
+        donated: { 'white-dragon': 1 }, mats: { river: 92 }, potions: { gold: 900 }, goldBudget: 90, stock: { calm: 3 },
+      },
+    })
+    expect(logic.publicView!(s)).toEqual({
+      isle: null, outfit: s.outfit, facilities: [],
+      gallery: { exhibits: ['grouper', 'imugi'], shinyExhibits: ['imugi'], expansions: 2, theme: 'sea', projects: ['sea-bg', 'sea-light'] },
+    })
   })
   it('migrate: 옛 세이브·모르는 값은 null, 저장된 모양은 유지', () => {
     expect(logic.migrate({ ...logic.init(), isle: undefined }, 21).isle).toBeNull()
@@ -2660,7 +2675,7 @@ describe('내 섬 C단계 집 (v24, 설계 2026-11-26-my-isle-c §4.4)', () => {
   })
   it('publicView·기록·미리보기에 집', () => {
     const s = fresh({ isle: isle({ house: 2, placed: [{ id: 'bed', tx: 1, ty: 2 }], furniture: { lamp: 3 } }) })
-    expect(logic.publicView!(s)).toEqual({ isle: { layout: 'crescent', cleared: 0, house: 2, placed: [{ id: 'bed', tx: 1, ty: 2 }], deco: [] }, outfit: s.outfit, facilities: [] })
+    expect(logic.publicView!(s)).toEqual({ isle: { layout: 'crescent', cleared: 0, house: 2, placed: [{ id: 'bed', tx: 1, ty: 2 }], deco: [] }, outfit: s.outfit, facilities: [], gallery: { exhibits: [], expansions: 0, theme: null, projects: [] } })
     expect(logic.records!(s).find((r) => r.key === 'house')).toEqual({ key: 'house', value: 2, detail: '2/4' })
     expect(logic.records!(fresh({ isle: isle() })).map((r) => r.key)).not.toContain('house')
   })

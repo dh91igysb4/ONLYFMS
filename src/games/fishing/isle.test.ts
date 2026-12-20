@@ -87,6 +87,16 @@ describe('장소 키(내 섬 설계 §5.6)', () => {
     expect(placeKey('village', null)).toBe('village')
     expect(placeKey('isle', null)).toBe('isle')
   })
+  it('1층 순위표는 공용, 2층은 전시관 주인별로 같은 방에 모인다', () => {
+    const friend = { id: '11111111-2222-3333-4444-555555555555', handle: 'mj' }
+    const opts = { selfId: ID, players: [friend] }
+    const hall = placeKey('hall2', ID)
+    expect(placeKey('hall', ID)).toBe('hall')
+    expect(hall).toBe('hall2-abcdef0123456789abcdef0123456789')
+    expect(placeName(hall, opts)).toBe('내 전시관')
+    expect(placeName(placeKey('hall2', friend.id), opts)).toBe('mj의 전시관')
+    expect(placeName(hall, { selfId: friend.id, players: [] })).toBe('누군가의 전시관')
+  })
   it('ownerOfPlaceKey 왕복, 지역 키·이상한 값은 null', () => {
     expect(ownerOfPlaceKey(placeKey('isle', ID))).toBe('abcdef0123456789abcdef0123456789')
     expect(ownerOfPlaceKey('village')).toBeNull()
