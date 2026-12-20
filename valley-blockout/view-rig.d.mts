@@ -9,7 +9,7 @@ export function orbitRig(): {
   toggleTop(): void
   reset(params?:URLSearchParams, eye?:boolean): void
   save(params:URLSearchParams): void
-  mouse(dx:number, dy:number): void
+  mouse(dx:number, dy:number, sensitivity?:number): void
   drag(dx:number, dy:number, width:number, height:number, base:number): void
   turn(step:number, reduced:boolean): void
   advance(dt:number): boolean

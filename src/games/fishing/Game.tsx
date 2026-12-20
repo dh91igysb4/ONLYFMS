@@ -20,7 +20,7 @@ import type { Placed } from './home.ts'
 import { BoatPanel, IsleChoosePanel, WorkbenchPanel } from './IslePanels.tsx'
 import { EditBar, type EditUi } from './EditBar.tsx'
 import { ROT_KEYS, ROT_MAPS, project, rotProj, rotateInput } from './rotView.ts'
-import { useGameLook, LOOK_SENS_MIN, LOOK_SENS_MAX } from './useGameLook.ts'
+import { useGameLook } from './useGameLook.ts'
 import { brushList, buildGhost, moveGhost, moveTo, nudge, select, targetAt, targetSpan, turn, type Brush, type EditPlace, type Ghost } from './placing.ts'
 import { DECOS, type DecoPlaced } from './deco.ts'
 import { SEASON_DECOS, SEASON_TITLES } from './seasonDex.ts'
@@ -3713,14 +3713,6 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                 {look.locked ? 'Esc 마우스 해제' : look.fallback ? '드래그로 둘러보기' : '클릭해 마우스 고정'} · F 시점 전환
               </span>}
             </div>
-          )}
-          {look.fps && !touch && !look.locked && !menu && !tray && !chatOpen && !emoteOpen && !menuLocked && (
-            <label className="fv-sens">
-              마우스 감도
-              <input type="range" min={LOOK_SENS_MIN} max={LOOK_SENS_MAX} step={0.1} value={look.sens}
-                onChange={e => look.setSens(Number(e.currentTarget.value))} onPointerUp={() => focusGame()} />
-              <output>{look.sens.toFixed(1)}</output>
-            </label>
           )}
           {sea && <FishingMeter display={meterRef} phase={phase} />}
           <div className="fish-peer-tags" ref={tagsRef} aria-hidden="true" />

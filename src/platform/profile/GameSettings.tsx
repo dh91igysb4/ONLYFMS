@@ -44,7 +44,7 @@ function Aim({ notify }: { notify: Notice }) {
     else notify(null)
   }
   return <>
-    <p className="muted">감도와 시야각은 에임 훈련장, 학교 캠퍼스, goalkeeper에서 함께 사용합니다. 조준점과 반동은 에임 훈련장에만 적용됩니다.</p>
+    <p className="muted">감도와 시야각은 에임 훈련장, 학교 캠퍼스, goalkeeper에서 함께 사용합니다. 감도는 펨타듀 밸리 1인칭에도 적용됩니다. 조준점과 반동은 에임 훈련장에만 적용됩니다.</p>
     <AimFields s={s} set={(k,v) => apply({ ...s, [k]: v })} spray custom />
     {invalid && <p className="form-error" role="alert">입력 범위를 확인해 주세요. 모든 값이 유효할 때 저장됩니다.</p>}
     <button type="button" className="btn btn-ghost btn-sm" onClick={() => apply(DEFAULTS)}>에임 설정 초기화</button>
@@ -86,6 +86,7 @@ export default function GameSettings() {
         <Preference label="지도 회전 각도" choices={Array.from({length:8},(_,i)=>[i,i===0?'0° (기본)':i*45+'°'] as const)} load={loadRotView} save={saveRotView} notify={notify} />
       </div>
       <p className="muted">회전이 가능한 지역에서 적용됩니다. 게임에서 Z와 X로 바꾼 각도도 여기에 반영됩니다.</p>
+      <p className="muted">1인칭 마우스 감도는 「공통 감도 · 에임 훈련장」의 감도를 사용합니다.</p>
     </>}
   </section>
 }

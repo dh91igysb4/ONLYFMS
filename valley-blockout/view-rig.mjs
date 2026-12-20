@@ -44,9 +44,9 @@ export function orbitRig(){
         if(look!==defaultLook)params.set('look',Math.round(look/radians))
       }
     },
-    mouse(dx,dy){
+    mouse(dx,dy,sensitivity=.0026){
       // Relative mouse travel is independent of frame time, CSS size and device pixel ratio.
-      const sensitivity=.0026
+      // sensitivity: radians per count (the game passes the shared aim setting).
       yaw=target=wrap(yaw-dx*sensitivity)
       look=constrainLook(look+dy*sensitivity)
     },

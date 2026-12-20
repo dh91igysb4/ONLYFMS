@@ -4,6 +4,7 @@ import { mouseLook } from '../../../valley-blockout/mouse-look.mjs'
 import type { Player } from './walk.ts'
 import type { Phase } from './scene.ts'
 import { viewOf } from './rotView.ts'
+import { hipDegPerCount, loadSettings } from '../aim-range/sens.ts'
 
 const quarter = Math.PI / 2
 const directions = ['up', 'left', 'down', 'right'] as const
@@ -12,18 +13,9 @@ const fromPlayer = (p: Player) => p.heading == null
 const degrees = (angle: number) => (angle * 180 / Math.PI + 360) % 360
 const basePitch = .81
 
-// 1인칭 마우스 감도 배율(이 브라우저에만 저장). 1이 원래 감도다.
-export const LOOK_SENS_KEY = 'fishing-look-sens'
-export const LOOK_SENS_MIN = .2
-export const LOOK_SENS_MAX = 3
-export function clampSens(v: number): number {
-  return Number.isFinite(v) ? Math.min(LOOK_SENS_MAX, Math.max(LOOK_SENS_MIN, Math.round(v * 10) / 10)) : 1
-}
-function savedSens(): number {
-  try {
-    const raw = localStorage.getItem(LOOK_SENS_KEY)
-    return raw == null ? 1 : clampSens(Number(raw))
-  } catch { return 1 }
+// 1인칭 마우스 감도는 에임 훈련장·골키퍼·캠퍼스와 같은 공통 감도(프로필 > 게임 설정)를 쓴다. 카운트당 라디안
+function lookRadians(): number {
+  return hipDegPerCount(loadSettings()) * Math.PI / 180
 }
 
 type Drag = { id: number; x: number; y: number; moved: boolean; mouse: boolean; main: boolean; waiting: boolean }
@@ -54,9 +46,8 @@ export function useGameLook(input: LookInput) {
   const [first, setFirst] = useState(false)
   const [locked, setLocked] = useState(false)
   const [fallback, setFallback] = useState(false)
-  const [sens, setSensState] = useState(savedSens)
-  const sensRef = useRef(sens)
-  sensRef.current = sens
+  // 1인칭에 들어갈 때마다 다시 읽어 설정에서 바꾼 값이 바로 쓰인다
+  const radRef = useRef(0)
   const capture = useRef<ReturnType<typeof mouseLook> | null>(null)
   const drag = useRef<Drag | null>(null)
   const latest = useRef(input)
@@ -69,7 +60,7 @@ export function useGameLook(input: LookInput) {
     if (!enabled || !el) return
     const mouse = mouseLook(el, {
       move(dx, dy) {
-        if (!latest.current.blocked && Number.isFinite(dx) && Number.isFinite(dy)) eye.mouse(dx * sensRef.current, dy * sensRef.current)
+        if (!latest.current.blocked && Number.isFinite(dx) && Number.isFinite(dy)) eye.mouse(dx, dy, radRef.current || lookRadians())
       },
       button(down) {
         if (!latest.current.blocked) latest.current.trigger(down)
@@ -97,6 +88,7 @@ export function useGameLook(input: LookInput) {
     drag.current = null
     if (first) capture.current?.release()
     else {
+      radRef.current = lookRadians()
       eye.arrive(fromPlayer(input.state.player))
       if (mouse) capture.current?.request()
     }
@@ -137,7 +129,7 @@ export function useGameLook(input: LookInput) {
     p.x = e.clientX
     p.y = e.clientY
     p.moved = true
-    if (fps && p.mouse) eye.mouse(dx * sensRef.current, dy * sensRef.current)
+    if (fps && p.mouse) eye.mouse(dx, dy, radRef.current || lookRadians())
     else rig.drag(dx, dy, e.currentTarget.clientWidth, e.currentTarget.clientHeight, basePitch)
   }
   function finish(e: PointerEvent<HTMLCanvasElement>, cancelled = false) {
@@ -152,14 +144,8 @@ export function useGameLook(input: LookInput) {
     else if (p.main && p.waiting && input.state.phase === 'waiting') input.tap(`canvas:${p.id}`)
     return true
   }
-  function setSens(v: number) {
-    const next = clampSens(v)
-    sensRef.current = next
-    setSensState(next)
-    try { localStorage.setItem(LOOK_SENS_KEY, String(next)) } catch { /* 저장이 막혀도 이번 판에는 쓴다 */ }
-  }
   return {
-    fps, locked, fallback, toggle, sens, setSens, face, turn, start, move, finish,
+    fps, locked, fallback, toggle, face, turn, start, move, finish,
     cancelDrag: () => { drag.current = null },
     unlock: () => capture.current?.release(),
     arrive: (p: Player) => { if (fps) eye.arrive(fromPlayer(p)) },

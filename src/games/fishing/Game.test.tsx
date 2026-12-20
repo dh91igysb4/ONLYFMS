@@ -35,6 +35,7 @@ import type { AreaId } from './data.ts'
 import fishingCss from './fishing.css?raw'
 import { WALK_SPEED, type Player } from './walk.ts'
 import { resetWallet, setBalance } from '../../lib/walletStore.ts'
+import { DEFAULTS, hipDegPerCount, saveSettings } from '../aim-range/sens.ts'
 
 const SPAWN = VILLAGE.spawn
 const PIER_END = pierEnd(VILLAGE)!
@@ -1146,7 +1147,9 @@ describe('fishing Game', () => {
       expect(frame()[2]?.first).toBe(true)
       expect(frame()[0].rot?.deg).toBeCloseTo(180)
       const motion = new MouseEvent('mousemove', { bubbles: true })
-      Object.defineProperties(motion, { movementX: { value: Math.PI / 2 / .0026 }, movementY: { value: 100 } })
+      // 기본 공통 감도(에임 훈련장 설정)에서 90°를 돌리는 카운트. 세로는 옛 기준(0.0026 rad × 100)과 같은 각
+      const rad = hipDegPerCount(DEFAULTS) * Math.PI / 180
+      Object.defineProperties(motion, { movementX: { value: Math.PI / 2 / rad }, movementY: { value: .26 / rad } })
       fireEvent(el, motion)
       await advance(50)
       expect(frame()[0].rot?.deg).toBeCloseTo(90)
@@ -1190,10 +1193,12 @@ describe('fishing Game', () => {
     }
   })
 
-  test('1인칭 마우스 감도는 마우스를 놓았을 때 막대로 바꾸고, 같은 방향으로 그 배율만큼 돈다', async () => {
+  test('1인칭 마우스 감도는 에임 훈련장·골키퍼와 같은 공통 감도 설정을 쓰고, 오른쪽은 오른쪽 그대로 돈다', async () => {
     const { draw } = stubLiveRenderer()
     try {
-      localStorage.removeItem('fishing-look-sens')
+      // 오버워치 감도 5: 카운트당 0.033°. 설정 화면이 저장하는 형식 그대로 넣는다
+      const settings = { ...DEFAULTS, game: 'ow' as const, sens: 5 }
+      saveSettings(settings)
       const r = await mount(makeView(), SAND)
       await vi.dynamicImportSettled()
       await advance(50)
@@ -1203,36 +1208,17 @@ describe('fishing Game', () => {
       fireEvent.keyDown(window, { code: 'KeyF' })
       await advance(50)
       expect(document.pointerLockElement).toBe(el)
-      expect(screen.queryByLabelText('마우스 감도')).toBeNull()
-      fireEvent.keyDown(window, { key: 'Escape' })
-      await advance(50)
-      const slider = screen.getByLabelText('마우스 감도') as HTMLInputElement
-      expect(slider.value).toBe('1')
-      fireEvent.change(slider, { target: { value: '2' } })
-      expect(localStorage.getItem('fishing-look-sens')).toBe('2')
-      fireEvent.pointerDown(el, { pointerId: 1, pointerType: 'mouse' })
-      fireEvent.pointerUp(el, { pointerId: 1, pointerType: 'mouse' })
-      expect(document.pointerLockElement).toBe(el)
       expect(frame()[0].rot?.deg).toBeCloseTo(180)
-      // 감도 1에서 90°를 돌리던 움직임의 절반이 감도 2에서 같은 쪽으로 90°를 돌린다.
+      expect(screen.queryByLabelText('마우스 감도')).toBeNull()
       const motion = new MouseEvent('mousemove', { bubbles: true })
-      Object.defineProperties(motion, { movementX: { value: Math.PI / 4 / .0026 }, movementY: { value: 0 } })
+      // 90° = 90 / 0.033 카운트. 기본 설정 시험과 같은 쪽(180° → 90°)으로 돈다
+      Object.defineProperties(motion, { movementX: { value: 90 / hipDegPerCount(settings) }, movementY: { value: 0 } })
       fireEvent(el, motion)
       await advance(50)
       expect(frame()[0].rot?.deg).toBeCloseTo(90)
       r.unmount()
-      // 다시 열어도 저장한 감도를 쓴다.
-      const again = await mount(makeView(), SAND)
-      await vi.dynamicImportSettled()
-      await advance(50)
-      fireEvent.keyDown(window, { code: 'KeyF' })
-      await advance(50)
-      fireEvent.keyDown(window, { key: 'Escape' })
-      await advance(50)
-      expect((screen.getByLabelText('마우스 감도') as HTMLInputElement).value).toBe('2')
-      again.unmount()
     } finally {
-      localStorage.removeItem('fishing-look-sens')
+      localStorage.removeItem('onlyfms:aim-range')
       Reflect.deleteProperty(document, 'pointerLockElement')
       Reflect.deleteProperty(document, 'exitPointerLock')
       vi.doUnmock('../../../valley-blockout/live-render.mjs')
