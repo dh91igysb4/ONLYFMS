@@ -47,6 +47,7 @@ import { VaultPanel, vaultDonateError, vaultDonateUnclear } from './VaultPanel.t
 import type { SceneVault } from './scene.ts'
 import { refreshWallet } from '../../platform/wallet/useWallet.ts'
 import { EconSection, econOf, type CastBait } from './EconPanel.tsx'
+import { fishDisplayName } from './fishName.ts'
 import { GalleryPanel, galleryOf } from './GalleryPanel.tsx'
 import { PotionTags, potionTagsTop } from './PotionTags.tsx'
 import { CALM_BAR, potionOn, stageB } from './gallery.ts'
@@ -3131,7 +3132,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     setNotice(null)
     try {
       const res = await act<{ donated: number }>({ type: 'donate', index, id: f.id })
-      if (alive.current && res.result) setNotice({ kind: 'info', text: `${speciesName(f.species)} 기증 ${res.result.donated}/2` })
+      if (alive.current && res.result) setNotice({ kind: 'info', text: `${fishDisplayName(speciesName(f.species), f.shiny)} 기증 ${res.result.donated}/2` })
     } catch (e) {
       await failMove(codeOf(e))
     }
@@ -3752,7 +3753,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                 <>
                   {outcome.fish.shiny ? (
                     <strong className="fish-new fish-shiny-title">
-                      <span aria-hidden="true">✦</span> {isMythic(outcome.fish.species) ? '신화' : '전설'} 이로치{view.dex[outcome.fish.species]?.shinyCount === 1 ? ' 첫 발견!' : '!'}
+                      {isMythic(outcome.fish.species) ? '신화' : '전설'}{view.dex[outcome.fish.species]?.shinyCount === 1 ? ' · 새 색상 발견!' : '의 물고기!'}
                     </strong>
                   ) : isMythic(outcome.fish.species) ? (
                     <strong className="fish-new fish-toast-mythic">
@@ -3765,7 +3766,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                     outcome.isNew && <strong className="fish-new">새로운 물고기!</strong>
                   )}
                   <span>
-                    {speciesName(outcome.fish.species)} {outcome.fish.sizeCm}cm
+                    {fishDisplayName(speciesName(outcome.fish.species), outcome.fish.shiny)} {outcome.fish.sizeCm}cm
                     {outcome.fish.perfect ? ' · 완벽!' : ''}
                   </span>
                   {outcome.fish.locked && <span className="muted">가방에 잠가 뒀습니다</span>}

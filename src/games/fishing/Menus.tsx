@@ -6,6 +6,7 @@ import { SEASON_NAMES, WEATHER_COND_NAMES } from './clock.ts'
 import { discardFee, fishSellPrice, sellRatePct, soldToday, teleporterOpen, type DiscardAt, type Fish, type View } from './logic.ts'
 import { teleportFee } from './teleport.ts'
 import { SeasonTab } from './SeasonTab.tsx'
+import { fishDisplayName } from './fishName.ts'
 import { FishIcon } from './FishIcon.tsx'
 import { FishColors, ShinyBadge } from './FishColors.tsx'
 import { SHINY_CHANCE, SPECIAL_IDS } from './gallery.ts'
@@ -319,8 +320,8 @@ export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardro
         const fee = sum(discardAt)
         const shiny = fs.filter((f) => f.shiny).length
         const what = fs.length === 1
-          ? `${shiny ? '이로치 ' : ''}${speciesName(fs[0].species)} ${fs[0].sizeCm}cm`
-          : `${fs.length}마리${shiny ? ` (이로치 ${shiny}마리 포함)` : ''}`
+          ? `${fishDisplayName(speciesName(fs[0].species), fs[0].shiny)} ${fs[0].sizeCm}cm`
+          : `${fs.length}마리${shiny ? ` (색이 다른 물고기 ${shiny}마리 포함)` : ''}`
         const cheaper = discardAt === 'bag' ? ` · 쓰레기통에 버리면 ${gold(sum('trash'))}` : ''
         return (
           <div className="fish-discard-confirm">
@@ -363,8 +364,9 @@ export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardro
               <button
                 type="button"
                 className={`fish-cell${f.locked ? ' fish-cell-locked' : ''}${isLegend(f.species) ? ' fish-cell-legend' : ''}${isMythic(f.species) ? ' fish-cell-mythic' : ''}`}
+                title={f.shiny ? fishDisplayName(speciesName(f.species), true) : undefined}
                 aria-pressed={mode === 'lock' ? !!f.locked : MULTI.includes(mode) ? picked.includes(i) : undefined}
-                aria-label={`${isLegend(f.species) ? '전설 ' : isMythic(f.species) ? '신화 ' : ''}${f.shiny ? '이로치 ' : ''}${speciesName(f.species)} ${f.sizeCm}cm ${f.origin === 'recatch' ? ' 재포획' : ''} ${mode === 'brag' ? '자랑하기' : mode === 'discard' ? '버리기' : mode === 'grind' ? '어분' : mode === 'extract' ? '재료 추출' : mode === 'donate' ? '기증' : f.locked ? '잠금 해제' : '잠금'}`}
+                aria-label={`${isLegend(f.species) ? '전설 ' : isMythic(f.species) ? '신화 ' : ''}${fishDisplayName(speciesName(f.species), f.shiny)} ${f.sizeCm}cm ${f.origin === 'recatch' ? ' 재포획' : ''} ${mode === 'brag' ? '자랑하기' : mode === 'discard' ? '버리기' : mode === 'grind' ? '어분' : mode === 'extract' ? '재료 추출' : mode === 'donate' ? '기증' : f.locked ? '잠금 해제' : '잠금'}`}
                 disabled={busy || (mode !== 'lock' && !knownSpecies(f.species)) || (mode === 'discard' && !!f.locked) || ((mode === 'grind' || mode === 'extract') && (!!f.locked || !isOrdinaryFish(f.species))) || (mode === 'donate' && f.origin !== 'recatch')}
                 onClick={() => {
                   if (mode === 'brag') onBrag?.(i)
@@ -374,9 +376,8 @@ export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardro
                 }}
               >
                 {f.locked && <span className="fish-cell-lock" aria-hidden="true" />}
-                {f.shiny && <span className="fish-cell-shiny" aria-hidden="true" title="이로치">✦</span>}
                 {knownSpecies(f.species) && <FishIcon id={f.species} models={models} shiny={f.shiny} />}
-                <span className="fish-cell-size">{f.sizeCm}cm</span>
+                <span className="fish-cell-size">{f.shiny && <span className="fish-cell-shiny">다른 색</span>}{f.sizeCm}cm</span>
                 <span className="fish-cell-price">{priceLabel(f, buffsOf(view))}</span>
               </button>
             </li>
@@ -478,7 +479,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
       <div className="fish-shop-sell">
         <p className="muted">
           {`팔 물고기 ${selling.length}마리${lockedCount > 0 ? ` · 잠금 ${lockedCount}마리` : ''} · 예상 ${gold(bagValue)}`}
-          {shinySales > 0 && <strong className="fish-shop-note">{` · 이로치 ${shinySales}마리 포함`}</strong>}
+          {shinySales > 0 && <strong className="fish-shop-note">{` · 색이 다른 물고기 ${shinySales}마리 포함`}</strong>}
         </p>
         <p className="muted">{`오늘 판 물고기 ${soldNow.toLocaleString('ko-KR')}마리 · 지금 판매가 ${sellRatePct(soldNow + 1)}%`}</p>
         <button type="button" className="btn btn-primary" disabled={busy || selling.length === 0} onClick={onSell}>
@@ -797,11 +798,11 @@ export function DexPanel({ view, currentArea, models = false, now = Date.now() }
         <button type="button" className="btn btn-sm" aria-pressed={!seasonal && !shinyPage} onClick={() => setPage('all')}>전체 도감</button>
         {models && <button type="button" className="btn btn-sm" aria-pressed={seasonal} onClick={() => setPage('season')}>계절 도감</button>}
         <button type="button" className="btn btn-sm" aria-pressed={shinyPage} onClick={() => setPage('shiny')}>
-          <span aria-hidden="true">✦ </span>이로치 {shinyFound}/{SPECIAL_IDS.length}종
+          색이 다른 물고기 {shinyFound}/{SPECIAL_IDS.length}종
         </button>
       </div>
       {seasonal ? <SeasonTab models view={view} now={now} /> : <>
-      {shinyPage ? <p className="muted">전설·신화를 낚으면 {SHINY_CHANCE * 100}% 확률로 이로치가 나와요. 연구 낚시도 확률은 같아요.</p> : <>
+      {shinyPage ? <p className="muted">전설·신화를 낚으면 {SHINY_CHANCE * 100}% 확률로 색이 다른 물고기가 나와요. 연구 낚시도 확률은 같아요.</p> : <>
       <p className="muted">{found}/{SPECIES.length}종</p>
       <div className="fish-dex-tabs" role="tablist" aria-label="지역">
         {tabs.map((a) => {
@@ -827,16 +828,17 @@ export function DexPanel({ view, currentArea, models = false, now = Date.now() }
           const entry = view.dex[s.id]
           const discovered = !!s.legend && !!entry?.shinyCount
           const shiny = discovered && (colors[s.id] ?? true)
+          const name = fishDisplayName(s.name, shiny)
           const needs = s.rarity === 'mythic' ? s.legend?.needs ?? [] : []
           const line = buffLine(s)
           return (
             <li key={s.id} className={dexItemClass(s) + (models && entry && inspected === s.id ? ' fish-view-open' : '')}>
-              <FishIcon id={s.id} models={models} shiny={shiny} silhouette={!entry} alt={entry ? (shiny ? '이로치 ' : '') + s.name : '미발견 물고기'} />
+              <FishIcon id={s.id} models={models} shiny={shiny} silhouette={!entry} alt={entry ? name : '미발견 물고기'} />
               {entry ? (
                 <>
                   <span className="fish-dex-info">
                     <strong>
-                      {s.name}
+                      {name}
                       <RarityBadge s={s} />
                     </strong>
                     <span className="muted">
@@ -846,10 +848,10 @@ export function DexPanel({ view, currentArea, models = false, now = Date.now() }
                     {s.legend && (discovered ? <>
                       <ShinyBadge count={entry.shinyCount} />
                       <FishColors name={s.name} shiny={shiny} onPick={(color) => setColors((old) => ({ ...old, [s.id]: color }))} />
-                    </> : <span className="muted">{shinyPage ? '이로치 미발견' : '이로치 미발견 · 연구 낚시로 다시 도전'}</span>)}
+                    </> : <span className="muted">{shinyPage ? '다른 색 미발견' : '다른 색 미발견 · 연구 낚시로 다시 도전'}</span>)}
                     {line && <span className="fish-dex-buff">{line}</span>}
                   </span>
-                  {models && <button type="button" className="btn btn-sm btn-ghost" aria-label={s.name + ' 3D 보기'}
+                  {models && <button type="button" className="btn btn-sm btn-ghost" aria-label={name + ' 3D 보기'}
                     aria-expanded={inspected === s.id} onClick={() => inspect(inspected === s.id ? null : s.id)}>
                     {inspected === s.id ? '접기' : '3D'}
                   </button>}

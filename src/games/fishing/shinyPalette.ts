@@ -1,4 +1,4 @@
-// 이로치 고유색. 픽셀 그림과 3D 모형이 같은 sRGB 안료를 쓴다.
+// 색이 다른 물고기의 고유색. 픽셀 그림과 3D 모형이 같은 sRGB 안료를 쓴다.
 // 바탕 그늘, 옆구리, 밝은 비늘, 지느러미, 금속 장식, 보석·잔광 순서.
 function pigments(deep: string, body: string, light: string, fin: string, gold: string, gem: string) {
   return { deep, body, light, fin, gold, gem }

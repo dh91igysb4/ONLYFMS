@@ -1,6 +1,5 @@
 import * as T from 'three'
 import {seasonIds} from './catch-season.mjs'
-import {catchAura} from './catch-aura.mjs'
 import {catchModel,exhibitDepth} from './catch-model.mjs'
 
 // Same meshes as catches. One context per open viewer, one fish at a time.
@@ -19,7 +18,9 @@ export function catchView(canvas){
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.mapSize.set(1024,1024)
   Object.assign(key.shadow,{intensity:.64,bias:-.00014,normalBias:.0018,radius:1.65})
-  let fish,aura,shownShiny=false
+  // Keep catalogue photos neutral. Only the live catch uses particles and halos.
+  const backdrop=new T.Color(0x152d3e)
+  let fish,shownShiny=false
   const clay=new T.MeshStandardMaterial({color:0xc8bbab,roughness:.66})
   const clayGround=new T.Color(0xa5b4be)
   function draw(id,seconds=0,angle=-.23,tilt=.13,study=false,zoom=1,fx=.5,fy=.5,shiny=false){
@@ -30,25 +31,18 @@ export function catchView(canvas){
     if(canvas.width!==x||canvas.height!==y)renderer.setSize(x,y,false)
     if(id!==fish?.id||shownShiny!==shiny){
       shownShiny=shiny
-      aura?.dispose();aura=null
       fish?.dispose()
       fish=catchModel(id,true,shiny)
       if(fish){
         scene.add(fish.model)
         key.castShadow=renderer.shadowMap.enabled=!!fish.profile||seasonIds.includes(id)
         if(key.castShadow)exhibitDepth(fish)
-        aura=catchAura(fish,true)
-        if(aura)scene.add(aura.group)
       }
     }
     if(!fish){renderer.clear();return}
     const {model,size}=fish
-    scene.background=study?clayGround:null
+    scene.background=study?clayGround:backdrop
     scene.overrideMaterial=study?clay:null
-    if(aura){
-      aura.group.visible=!study
-      aura.update(seconds,model,cam)
-    }
     // A broadside fish may be taller on a turn. Use its current projected
     // extent rather than clipping the extended dorsal, crest or tail.
     const vertical=Math.abs(Math.sin(tilt))*Math.hypot(size.x*Math.sin(angle),size.z*Math.cos(angle))
@@ -62,7 +56,7 @@ export function catchView(canvas){
     fish.animate(seconds)
     renderer.render(scene,cam)
   }
-  return {draw,dispose(){aura?.dispose();clay.dispose();key.shadow.dispose();fish?.dispose();renderer.dispose()}}
+  return {draw,dispose(){clay.dispose();key.shadow.dispose();fish?.dispose();renderer.dispose()}}
 }
 
 export function mountCatchView(canvas,id,shiny=false){

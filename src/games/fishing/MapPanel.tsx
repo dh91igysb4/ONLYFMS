@@ -14,6 +14,7 @@ import type { Facing } from './map.ts'
 import { mapFor } from './maps/index.ts'
 import { placeName } from './isle.ts'
 import type { PlaceNames } from './preview.ts'
+import { fishDisplayName } from './fishName.ts'
 import { FishIcon } from './FishIcon.tsx'
 import { ShinyBadge } from './FishColors.tsx'
 import { MINIMAP_PX, minimapScale, minimapUrl, spotHighlightUrl } from './minimap.ts'
@@ -426,13 +427,14 @@ export function FishList({ rows, view, illustrated }: { illustrated?: boolean; r
       {rows.map((r) => {
         const s = r.species
         const entry = r.found ? view.dex[s.id] : undefined
+        const name = fishDisplayName(s.name, !!entry?.shinyCount)
         return (
           <li key={s.id} className={dexItemClass(s)}>
-            <FishIcon id={s.id} models={illustrated} shiny={!!entry?.shinyCount} silhouette={!r.found} alt={r.found ? s.name : '미발견 물고기'} />
+            <FishIcon id={s.id} models={illustrated} shiny={!!entry?.shinyCount} silhouette={!r.found} alt={r.found ? name : '미발견 물고기'} />
             <span className="fish-dex-info">
               {r.found ? (
                 <strong>
-                  {s.name}
+                  {name}
                   <RarityBadge s={s} />
                 </strong>
               ) : (

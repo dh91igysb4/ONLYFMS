@@ -1,6 +1,7 @@
 // 펨타듀 밸리 자랑·이모트의 show 문자열(설계 docs/superpowers/specs/2026-11-25-fishing-brag-discard-design.md).
 // 플랫폼 위치 메시지의 show 칸에 실어 보낸다. 보낸 쪽을 믿되 받는 쪽은 모양·어종·크기 범위를 확인한다. 순수 함수만.
 import { RARITY_NAMES, SPECIES, type Rarity } from './data.ts'
+import { fishDisplayName } from './fishName.ts'
 import { price } from './logic.ts'
 
 /** 자랑(물고기 들기) 시간(ms) */
@@ -70,5 +71,5 @@ export function parseShow(s: string | undefined): Show | null {
 export function bragCard(b: Brag): { text: string; tone: Rarity } {
   const sp = SPECIES.find((x) => x.id === b.species)!
   const g = price(b.species, b.sizeCm, b.perfect).toLocaleString('ko-KR')
-  return { text: `${b.shiny ? '✦ 이로치 ' : ''}${sp.name}${b.perfect ? ' ★퍼펙트' : ''} ${b.sizeCm}cm · ${g} JWD · ${RARITY_NAMES[sp.rarity]}`, tone: sp.rarity }
+  return { text: `${fishDisplayName(sp.name, b.shiny)}${b.perfect ? ' ★퍼펙트' : ''} ${b.sizeCm}cm · ${g} JWD · ${RARITY_NAMES[sp.rarity]}`, tone: sp.rarity }
 }

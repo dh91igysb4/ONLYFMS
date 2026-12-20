@@ -128,7 +128,7 @@ export function EconSection({ view, busy, research, selected, onSelect, onMake, 
           집어 미끼
         </button>
       </div>
-      {research && e.license && <p className="muted">연구 대상으로 고른 전설·신화를 낚으면 {SHINY_CHANCE * 100}% 확률로 이로치가 나옵니다.</p>}
+      {research && e.license && <p className="muted">연구 대상으로 고른 전설·신화를 낚으면 {SHINY_CHANCE * 100}% 확률로 색이 다른 물고기가 나옵니다.</p>}
       {research && e.license && (['legend', 'mythic'] as const).map((k) =>
         found(k).length > 0 ? (
           <ul key={k} className="fish-rods" aria-label={`${BAIT_NAMES[k]} 대상`}>

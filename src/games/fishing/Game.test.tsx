@@ -494,7 +494,7 @@ describe('fishing Game', () => {
     expect(screen.queryByText('전설의 물고기!')).not.toBeInTheDocument()
   })
 
-  test('이미 찾은 전설이라도 첫 이로치를 재포획하면 최초 발견을 알린다', async () => {
+  test('이미 발견한 전설도 다른 색을 처음 잡으면 알림에 색과 이름을 표시한다', async () => {
     const view = makeView({ rodTier: 3, dex: { grouper: { count: 1, maxCm: 90 } }, legends: ['grouper'] })
     await castAndWait(view, 3000)
     const fish = { id: 903, origin: 'recatch' as const, species: 'grouper', sizeCm: 100, perfect: false, locked: true as const, shiny: true as const }
@@ -508,7 +508,8 @@ describe('fishing Game', () => {
     await flush()
     vi.mocked(barResult).mockImplementation(() => 'caught')
     await advance(200 + MIN_FIGHT_MS)
-    expect(screen.getByText(/전설 이로치 첫 발견!/)).toBeInTheDocument()
+    expect(screen.getByText(/전설 · 새 색상 발견!/)).toBeInTheDocument()
+    expect(screen.getByText('색이 다른 다금바리 100cm')).toBeInTheDocument()
     expect(document.querySelector('.fish-toast')).toHaveAttribute('data-shiny', 'true')
   })
 
@@ -723,7 +724,7 @@ describe('fishing Game', () => {
     const items = dex.querySelectorAll('.fish-dex-item-legend')
     expect(items).toHaveLength(1)
     expect(items[0]).toHaveTextContent('다금바리')
-    expect(items[0]).toHaveTextContent('이로치 미발견 · 연구 낚시로 다시 도전')
+    expect(items[0]).toHaveTextContent('다른 색 미발견 · 연구 낚시로 다시 도전')
   })
 
   test('가방 전설 칸은 테두리 표시와 이름에 "전설"', async () => {

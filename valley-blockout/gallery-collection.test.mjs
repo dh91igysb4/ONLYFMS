@@ -70,7 +70,7 @@ test('한 받침대의 전시 색만 바꾸면 근접 모델도 그 색을 유�
   visit(mixed,({scene},plinths)=>{
     const king=plinths.find(p=>p.userData.item.exhibit==='dragon-king')
     const {x,z}=king.userData.item
-    const mesh=king.getObjectByName('이로치 · 용왕').children[0]
+    const mesh=king.getObjectByName('색이 다른 용왕').children[0]
     assert.ok(scene.getObjectByName('어획 · 이무기'))
     assert.equal(plinths.filter(p=>p.userData.item.shiny).length,1)
     const camera=new PerspectiveCamera(29,1,.05,120)

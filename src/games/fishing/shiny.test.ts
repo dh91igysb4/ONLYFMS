@@ -24,7 +24,7 @@ function hooked(species: string, state = base): State {
 }
 const shiny = { ...ctx, rng: () => 0 }
 
-describe('전설·신화 이로치', () => {
+describe('색이 다른 전설·신화', () => {
   it('전설·신화 16종을 최초 또는 연구 낚시로 잡을 때마다 2.5%로 판정한다', () => {
     expect(SPECIAL_IDS).toHaveLength(16)
     expect(SHINY_CHANCE).toBe(0.025)
@@ -95,7 +95,7 @@ describe('전설·신화 이로치', () => {
     expect(displayed.state.gallery.shinyExhibits).toEqual(['grouper'])
   })
 
-  it('이미 전시 중이면 첫 발견 때만 이로치를 올리고 이후에는 저장한 색을 유지한다', () => {
+  it('이미 전시 중이면 다른 색을 처음 발견했을 때만 바꾸고 이후에는 저장한 색을 유지한다', () => {
     const found = play(hooked('imugi'), land).state
     const s = { ...found, gallery: { ...found.gallery, exhibits: ['imugi'] } }
     const action = { type: 'setExhibitShiny', species: 'imugi', shiny: true } as const

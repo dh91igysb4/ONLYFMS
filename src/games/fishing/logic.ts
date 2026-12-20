@@ -257,7 +257,7 @@ export type Fish = {
   sizeCm: number
   perfect: boolean
   locked?: true
-  /** 전설·신화의 이로치 개체. 판매가·기증 자격에는 영향이 없다. */
+  /** 색이 다른 전설·신화 개체. 판매가·기증 자격에는 영향이 없다. */
   shiny?: true
   /** 금전 포션이 잡을 때 붙인 판매 보너스(G, v27). 감쇠 전에 더한다 */
   bonus?: number
@@ -296,7 +296,7 @@ export type State = {
   shoesTier: ShoeTier
   areas: AreaId[]
   bag: Fish[]
-  /** count는 이로치를 포함한 전체 포획 수, shinyCount는 그중 이로치 수 */
+  /** count는 전체 포획 수, shinyCount는 그중 색이 다른 개체 수 */
   dex: Record<string, { count: number; maxCm: number; shinyCount?: number }>
   /** 이미 잡은 전설·신화 어종 id (세이브당 한 마리) */
   legends: string[]
@@ -660,7 +660,7 @@ function resolve(state: State, a: Record<string, unknown>, { now, rng }: Ctx): O
       ...(shinyCount ? { shinyCount } : {}),
     },
   }
-  // 이미 전시 중이면 첫 이로치 발견 때만 바꾼다. 이후에는 플레이어가 고른 색을 유지한다.
+  // 이미 전시 중이면 다른 색을 처음 발견했을 때만 바꾼다. 이후에는 플레이어가 고른 색을 유지한다.
   if (shiny && shinyCount === 1 && gallery.exhibits.includes(p.species)) gallery = exhibitColor(gallery, p.species, true)
   const legends = isLegend && !state.legends.includes(p.species) ? [...state.legends, p.species] : state.legends
   // 과제는 던질 때 저장한 지역·자리·조건으로 센다. 그 값이 없는(비정상) pending이면 과제만 건너뛴다
@@ -1552,7 +1552,7 @@ export const logic: WorldLogic<State, Action, View> = {
   //     (h-thunder-legend, 통계 weathers). 데일리 뽑기 후보가 늘어 같은 난수의 과제가 달라진다
   // 55: v54 계절 기록을 보존하며 3D 얼굴을 공개 캐릭터 기록에 반영한다.
   // 56: 안개 계곡·등대 갯바위·유빙 바다 및 전설 전시 3종. 기존 세이브의 해금과 전시는 그대로 둔다.
-  // 57: 전설·신화 이로치(가방·냉장고 개체, 도감 누적 기록, 전시관 색 선택). 이전 기록은 일반색으로 유지한다.
+  // 57: 전설·신화 색상 변형(가방·냉장고 개체, 도감 누적 기록, 전시관 색 선택). 이전 기록은 일반색으로 유지한다.
   version: 57,
   wallet: true,
   init,

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {dyeShiny} from './catch-shiny.mjs'
 import {regalia,enamel} from './catch-lustre.mjs'
 import {SPECIES} from '../src/games/fishing/data.ts'
+import {fishDisplayName} from '../src/games/fishing/fishName.ts'
 import {seasonalFish,seasonIds} from './catch-season.mjs'
 import {finfish,finfishIds} from './catch-finfish.mjs'
 import {myth,mythIds} from './catch-myth.mjs'
@@ -101,7 +102,7 @@ export function catchModel(id,detail=false,shiny=false){
   const motion=id==='dragon-king'?'king':id==='giant-squid'?'squid':longBody.has(id)?'ribbon':mantle.has(id)?'arms':make===coast?'rigid':'fish'
   const clock={value:new T.Vector2()}
   const model=new T.Group()
-  model.name=(shiny?'이로치 · ':'어획 · ')+info.name
+  model.name=shiny?fishDisplayName(info.name,true):'어획 · '+info.name
   const parts=[]
   group.traverse(o=>{if(o.isMesh)parts.push(o)})
   for(const part of parts){

@@ -23,7 +23,7 @@ const scene = [
   ['hud','낚시 게이지와 시계',['gauge','bar','barParams','hudTop','externalHud'],'Game.tsx#frame','ui','SeaHud.tsx#FishingMeter',
     '3D에서는 원본 시각·날씨·물때, 투척 강도와 힘겨루기 상태를 화면에 맞춰 표시한다. 신화 용솟음도 같은 판정 폭을 사용한다.'],
   ['catch','어획 결과와 자랑',['caughtSpecies','caughtShiny','holding','holdingShiny','mythicFlashMs'],'scene.ts#drawWorld','exact','live-fishing.mjs#catchDisplay',
-    '포획과 자랑에서 어종과 이로치 여부를 함께 표시한다. 신화 포획 후 경과 시간에 맞춰 빛을 재생한다.'],
+    '포획과 자랑에서 색이 다른 개체는 어종 이름 앞에 ‘색이 다른’을 붙인다. 신화 포획 후 경과 시간에 맞춰 빛을 재생한다.'],
   ['online','접속자와 이름표',['others'],'Game.tsx#stepOnline','exact','live-peers.mjs#roomAvatars',
     '접속자별 외형, 도구, 8방향과 낚시 단계, 실제 찌 위치를 사용. 이름표는 현재 카메라로 투영. 개인별 폐광에서는 친구를 숨김.'],
   ['records','회관의 기록 액자',['fame'],'Game.tsx#frame','exact','fame-display.mjs#mountFame',

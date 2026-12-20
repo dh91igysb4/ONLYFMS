@@ -176,7 +176,7 @@
 .fish-specimen { flex-basis: 100%; text-align: center; color: var(--muted); }
 .fish-specimen canvas {
   display: block; width: 100%; height: clamp(160px, 35vh, 320px);
-  background: radial-gradient(ellipse at top, var(--px-blue), var(--px-paper-lo));
+  background: #152d3e;
   cursor: grab; touch-action: none;
 }
 .fish-specimen canvas:focus-visible { outline: 2px solid var(--accent-strong); }

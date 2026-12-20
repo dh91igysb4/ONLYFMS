@@ -7,7 +7,7 @@ import {catchModel} from './catch-model.mjs'
 
 const specials=SPECIES.filter(s=>s.legend).map(s=>s.id)
 
-test('이로치는 전설·신화의 색만 바꾸며 도감 그림의 원본과 투명 픽셀을 보존한다',()=>{
+test('색이 다른 전설·신화는 도감 그림의 원본과 투명 픽셀을 보존한다',()=>{
   assert.deepEqual(new Set(Object.keys(SHINY_PALETTES)),new Set(specials))
   for(const {id,legend} of SPECIES){
     const {rows,palette}=SPRITES['fish-'+id]
@@ -25,7 +25,7 @@ test('이로치는 전설·신화의 색만 바꾸며 도감 그림의 원본과
   }
 })
 
-test('이로치와 일반색은 두 정밀도에서 같은 형태와 동작을 유지하며 색·잔광을 공유하지 않는다',()=>{
+test('색이 다른 개체와 일반색 개체는 두 정밀도에서 같은 형태와 동작을 유지하며 색·잔광을 공유하지 않는다',()=>{
   const colors=new Set()
   for(const id of specials)for(const detail of [false,true]){
     const base=catchModel(id,detail)
@@ -35,6 +35,8 @@ test('이로치와 일반색은 두 정밀도에서 같은 형태와 동작을 �
     try{
       assert.equal(variant.shiny,true)
       assert.equal(base.shiny,false)
+      assert.equal(variant.model.name,'색이 다른 '+base.info.name)
+      assert.equal(base.model.name,'어획 · '+base.info.name)
       assert.equal(variant.info,base.info)
       assert.equal(variant.motion,base.motion)
       assert.equal(variant.model.children.length,1)

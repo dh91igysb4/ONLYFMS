@@ -2,6 +2,7 @@
 import { ItemIcon } from './ItemIcon.tsx'
 import { bagSize, FRIDGES, fridgeSize, SPECIES, type BuffId } from './data.ts'
 import { sellPrice, type Fish, type View } from './logic.ts'
+import { fishDisplayName } from './fishName.ts'
 import { FishIcon } from './FishIcon.tsx'
 
 const speciesName = (id: string) => SPECIES.find((s) => s.id === id)?.name ?? id
@@ -19,14 +20,14 @@ function FishRow({ f, models, buffs, verb, disabled, onClick }: { f: Fish; model
       <button
         type="button"
         className={`fish-cell${f.locked ? ' fish-cell-locked' : ''}`}
-        aria-label={`${f.shiny ? '이로치 ' : ''}${speciesName(f.species)} ${f.sizeCm}cm ${verb}${priceText === null ? '' : `, 예상 ${priceText}`}`}
+        title={f.shiny ? fishDisplayName(speciesName(f.species), true) : undefined}
+        aria-label={`${fishDisplayName(speciesName(f.species), f.shiny)} ${f.sizeCm}cm ${verb}${priceText === null ? '' : `, 예상 ${priceText}`}`}
         disabled={disabled}
         onClick={onClick}
       >
         {f.locked && <span className="fish-cell-lock" aria-hidden="true" />}
-        {f.shiny && <span className="fish-cell-shiny" aria-hidden="true" title="이로치">✦</span>}
         {known(f.species) && <FishIcon id={f.species} models={models} shiny={f.shiny} />}
-        <span className="fish-cell-size">{f.sizeCm}cm</span>
+        <span className="fish-cell-size">{f.shiny && <span className="fish-cell-shiny">다른 색</span>}{f.sizeCm}cm</span>
         {priceText !== null && <span className="fish-cell-price">{priceText}</span>}
       </button>
     </li>

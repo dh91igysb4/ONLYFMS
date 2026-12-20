@@ -1,5 +1,5 @@
 import {SPECIES} from '../../src/games/fishing/data.ts'
-import {spriteDataUrl} from '../../src/games/fishing/sprites.ts'
+import {fishDisplayName} from '../../src/games/fishing/fishName.ts'
 import {SHINY_PALETTES} from '../../src/games/fishing/shinyPalette.ts'
 import {catchView} from '../catch-view.mjs'
 
@@ -18,7 +18,7 @@ function copy(output,id,shiny,w,h,time=1.9,angle=-.15,tilt=.13){
   view.draw(id,time,angle,tilt,false,1,.5,.5,shiny)
   if(output.width!==gl.width||output.height!==gl.height){output.width=gl.width;output.height=gl.height}
   const ctx=output.getContext('2d')
-  ctx.fillStyle='#0a1b2b'
+  ctx.fillStyle='#152d3e'
   ctx.fillRect(0,0,output.width,output.height)
   ctx.drawImage(gl,0,0)
 }
@@ -40,7 +40,7 @@ function grid(tiles){
     document.body.className='sheet'
     const grid=document.createElement('div')
     grid.className='grid'
-    $('header nav').replaceWith('일반색　→　✦ 이로치')
+    $('header nav').replaceWith('일반색　→　색이 다른 물고기')
     main.replaceChildren($('header'),grid)
     records.forEach(({id,name})=>{
       const tile=document.createElement('button')
@@ -50,7 +50,7 @@ function grid(tiles){
         copy(out,id,shiny,375,219)
         tile.append(out)
       }
-      for(const text of [name,'✦']){
+      for(const text of [name,fishDisplayName(name,true)]){
         const label=document.createElement('span')
         label.textContent=text;tile.append(label)
       }
@@ -78,7 +78,11 @@ function compare(){
     const {name,id,rarity}=records[index]
     $('#species').textContent=(rarity==='mythic'?'신화':'전설')+'  ·  '+name
     Array.from(nav.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===index)))
-    document.querySelectorAll('article img').forEach((img,j)=>img.src=spriteDataUrl('fish-'+id,4,{shiny:j===1}))
+    document.querySelectorAll('article').forEach((card,j)=>{
+      const fullName=fishDisplayName(name,j===1)
+      card.querySelector('span').textContent=fullName
+      card.querySelector('canvas').setAttribute('aria-label',fullName+' 3D 모델')
+    })
     dirty=true
   }
   $('#prev').onclick=()=>select(index-1)
@@ -87,12 +91,12 @@ function compare(){
   const button=$('#pause')
   function label(){button.textContent=paused?'재생':'일시정지'}
   button.onclick=()=>{paused=!paused;label()}
-  label();select(index)
+  label()
   for(const [i,target] of targets.entries()){
     target.replaceWith(i?other:gl)
     const host=i?other:gl
     host.removeAttribute('style')
-    host.tabIndex=0;host.ariaLabel=target.ariaLabel
+    host.tabIndex=0
     host.onpointerdown=e=>{host.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,angle,tilt]}
     host.onlostpointercapture=()=>{drag=null}
     host.onpointermove=e=>{
@@ -115,7 +119,7 @@ function compare(){
     }
     requestAnimationFrame(tick)
   }
-  tick(0)
+  select(index);tick(0)
 }
 addEventListener('hashchange',()=>location.reload())
 if(mode==='tiles'||mode==='sheet')grid(mode==='tiles')

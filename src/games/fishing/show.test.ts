@@ -14,12 +14,12 @@ describe('show 형식 (설계 2026-11-25-fishing-brag-discard)', () => {
     expect(parseShow('b:mackerel:40:1')).toEqual({ kind: 'brag', species: 'mackerel', sizeCm: 40, perfect: true })
     expect(parseShow(encodeEmote('lol'))).toEqual({ kind: 'emote', id: 'lol', char: '😂' })
   })
-  it('전설과 신화만 이로치 자랑으로 전달하고 기존 자랑 형식을 보존한다', () => {
+  it('전설과 신화만 다른 색을 자랑할 수 있고 기존 자랑 형식을 보존한다', () => {
     for (const sp of SPECIES.filter((s) => s.legend)) {
       const f = { species: sp.id, sizeCm: sp.minCm, perfect: true, shiny: true as const }
       const brag = parseShow(encodeBrag(f))
       expect(brag).toEqual({ kind: 'brag', ...f })
-      if (brag?.kind === 'brag') expect(bragCard(brag).text).toContain(`이로치 ${sp.name}`)
+      if (brag?.kind === 'brag') expect(bragCard(brag).text).toContain(`색이 다른 ${sp.name}`)
       expect(parseShow(encodeBrag(f) + ':s')).toBeNull()
     }
     expect(parseShow('b:mackerel:40:0:s')).toBeNull()

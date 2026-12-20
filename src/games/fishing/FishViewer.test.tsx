@@ -35,7 +35,7 @@ test('도감은 발견한 종만 3D로 열고 지역 변경과 2D 전환 시 뷰
   }
 })
 
-test('이로치 도감은 어종별로 세고 발견한 색만 같은 3D 뷰어에서 비교한다', async () => {
+test('색이 다른 물고기 도감은 어종별로 세고 발견한 색만 같은 3D 뷰어에서 비교한다', async () => {
   const select = vi.fn(), dispose = vi.fn()
   vi.mocked(mountCatchView).mockClear().mockReturnValue({ select, pause: vi.fn(), inspect: vi.fn(), dispose })
   const view = {
@@ -49,24 +49,37 @@ test('이로치 도감은 어종별로 세고 발견한 색만 같은 3D 뷰어�
   } as unknown as View
   render(<DexPanel view={view} currentArea="village" models />)
   expect(screen.getByText('4/215종')).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: '이로치 1/16종' }))
+  fireEvent.click(screen.getByRole('button', { name: '색이 다른 물고기 1/16종' }))
   expect(screen.getByText(/2\.5%/)).toBeInTheDocument()
-  expect(screen.getByText('이로치 2마리')).toBeInTheDocument()
+  expect(screen.getByText('다른 색 2마리')).toBeInTheDocument()
   expect(screen.queryByText('멸치')).toBeNull()
   expect(screen.queryByText('빙해 대왕게')).toBeNull()
   expect(screen.getAllByText('???')).toHaveLength(13)
   expect(screen.getByText(/안개 계곡 · 여울/)).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: '용왕 이로치 보기' })).toBeNull()
-  expect(screen.getByRole('img', { name: '이로치 다금바리' })).toHaveAttribute('data-shiny', 'true')
-  fireEvent.click(screen.getByRole('button', { name: '다금바리 3D 보기' }))
-  const canvas = screen.getByLabelText('이로치 다금바리 3D 모형')
+  expect(screen.queryByRole('button', { name: '색이 다른 용왕 보기' })).toBeNull()
+  expect(screen.getByRole('img', { name: '색이 다른 다금바리' })).toHaveAttribute('data-shiny', 'true')
+  fireEvent.click(screen.getByRole('button', { name: '색이 다른 다금바리 3D 보기' }))
+  const canvas = screen.getByLabelText('색이 다른 다금바리 3D 모형')
   await waitFor(() => expect(mountCatchView).toHaveBeenCalledWith(canvas, 'grouper', true))
   fireEvent.click(screen.getByRole('button', { name: '다금바리 일반색 보기' }))
   expect(screen.getByLabelText('다금바리 3D 모형')).toBe(canvas)
   expect(screen.getByRole('img', { name: '다금바리' })).not.toHaveAttribute('data-shiny')
   expect(select).toHaveBeenLastCalledWith('grouper', false)
-  fireEvent.click(screen.getByRole('button', { name: '다금바리 이로치 보기' }))
+  fireEvent.click(screen.getByRole('button', { name: '색이 다른 다금바리 보기' }))
   expect(select).toHaveBeenLastCalledWith('grouper', true)
   expect(mountCatchView).toHaveBeenCalledOnce()
   expect(dispose).not.toHaveBeenCalled()
+})
+
+test('황금 쏘가리의 도감 이름은 현재 표시한 색을 따른다', () => {
+  const view = {
+    legends: ['golden-mandarin'],
+    dex: { 'golden-mandarin': { count: 2, maxCm: 78, shinyCount: 1 } },
+  } as unknown as View
+  render(<DexPanel view={view} />)
+  fireEvent.click(screen.getByRole('button', { name: '색이 다른 물고기 1/16종' }))
+  expect(screen.getByText('색이 다른 황금 쏘가리')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '황금 쏘가리 일반색 보기' }))
+  expect(screen.getByText('황금 쏘가리')).toBeInTheDocument()
+  expect(screen.queryByText('색이 다른 황금 쏘가리')).toBeNull()
 })

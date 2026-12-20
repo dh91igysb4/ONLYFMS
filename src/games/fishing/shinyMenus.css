@@ -1,9 +1,12 @@
-/* 가방·냉장고는 왼쪽 위의 별과 오른쪽 위의 잠금을 함께 표시한다. */
+/* 색 표시는 사진을 덮지 않도록 크기 옆에 둔다. */
+.fish-cell-size:has(.fish-cell-shiny) {
+  display: inline-flex; align-items: center; white-space: nowrap;
+  font: bold 11px/1.3 system-ui; letter-spacing: -.025em;
+}
 .fish-cell-shiny {
-  position: absolute; z-index: 1; top: 5px; left: 5px;
-  display: grid; place-items: center; width: 19px; height: 19px;
-  color: #fff5bc; background: #563367; border-radius: 50%;
-  font: bold 15px/1 system-ui; box-shadow: inset 0 0 0 1px #ecb8ff;
+  margin-inline-end: 3px; padding: 1px 2px; border-radius: 4px;
+  font: bold 10px/1.2 system-ui; white-space: nowrap;
+  color: #3d2357; background: #efceff;
 }
 .fish-shiny-badge {
   align-self: flex-start; padding: 1px 6px; margin-block: 2px; border-radius: 5px;

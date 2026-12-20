@@ -1,4 +1,4 @@
-import {SPECIES,AREAS,RARITY_NAMES} from '../../src/games/fishing/data.ts'
+import {SPECIES,AREAS,RARITY_NAMES,REGION_SPECIES_IDS} from '../../src/games/fishing/data.ts'
 import {decodeOutfit} from '../../src/games/fishing/outfit.ts'
 import {spriteDataUrl} from '../../src/games/fishing/sprites.ts'
 import {drawLiveOverlay} from '../../src/games/fishing/scene.ts'
@@ -18,6 +18,8 @@ const sea=$('sea'),hud=$('hud'),ctx=hud.getContext('2d'),turn=$('turn')
 let selected=SPECIES.find(s=>s.id===id)??SPECIES.find(s=>s.id===(spotlight?'dragon-king':'clownfish'))
 let clay=false,magnify=false
 let replay=!spotlight&&mode!=='model',first=false,yaw=57,pitch=.51,drag,preview,renderer
+const base=SPECIES.filter(s=>!REGION_SPECIES_IDS.has(s.id)).map(s=>s.id)
+const frontier=[...REGION_SPECIES_IDS]
 let list=SPECIES,changed=true,paused=matchMedia('(prefers-reduced-motion: reduce)').matches
 let moment=0,current=-1,last=0,loss=false
 const offsets=[]
@@ -60,9 +62,11 @@ function filter(){
   $('empty').hidden=!!list.length
   $('choices').replaceChildren()
   for(const s of list){
-    const i=SPECIES.indexOf(s)
+    const regional=REGION_SPECIES_IDS.has(s.id)
+    const i=(regional?frontier:base).indexOf(s.id),cols=regional?8:13,rows=regional?5:14
     const b=document.createElement('button'),photo=document.createElement('span')
-    photo.style.backgroundPosition=(i%13)*100/12+'% '+Math.floor(i/13)*100/13+'%'
+    if(regional)photo.className='frontier'
+    photo.style.backgroundPosition=(i%cols)*100/(cols-1)+'% '+Math.floor(i/cols)*100/(rows-1)+'%'
     b.append(photo,document.createTextNode(s.name))
     b.dataset.id=s.id
     b.onclick=()=>{select(s);if(replay){loss=false;seek(offsets[4]+370)}}

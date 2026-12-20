@@ -138,11 +138,11 @@ WebGL 2 환경에서 3D로 시작하며 3D 버튼으로 전환한다. 3D 꾸미�
 
 [낚시 재생과 175종 도감](../proof/remaster/fishing.html)은 비교용으로 모든 어종을 같은 부두에서 보여 준다. 어종을 검색하고 낚시 단계, 놓침, 1인칭을 선택하거나 도감에서 모델을 회전해 볼 수 있다. 본편은 원작의 낚시터, 확률, 입력, 소유와 발견 조건을 따른다. [동작 비교](../proof/remaster/fishing-comparison.jpg) · [1인칭](../proof/remaster/fishing-first.jpg) · [원작 그림과 어종 비교](../proof/remaster/species.jpg)
 
-### 전설·신화 이로치
+### 색이 다른 전설과 신화
 
-저장소 루트에서 `node valley-blockout/audit/build-live.mjs`를 실행하고 [이로치 도감](../proof/remaster/shiny.html)을 연다. 두 모델을 함께 회전할 수 있고 [전체 비교표](../proof/remaster/shiny.html#sheet)에서 한 어종을 클릭해 살펴볼 수 있다. [전시관 예시](../proof/remaster/gallery.html#myth/abyss/full/shiny)의 색 선택은 미리보기 안에서만 적용된다.
+저장소 루트에서 `node valley-blockout/audit/build-live.mjs`를 실행하고 [색이 다른 물고기 도감](../proof/remaster/shiny.html)을 연다. 두 모델을 함께 회전할 수 있고 [전체 비교표](../proof/remaster/shiny.html#sheet)에서 한 어종을 클릭해 살펴볼 수 있다. [전시관 예시](../proof/remaster/gallery.html#myth/abyss/full/shiny)의 색 선택은 미리보기 안에서만 적용된다.
 
-본편은 낚시 저장 버전 57부터 전설·신화의 첫 포획과 연구 재포획에 성공한 후 서버가 각각 2.5%로 색을 결정한다. `Fish.shiny`는 개체에 속하고 `dex[id].shinyCount`는 판매나 기증 뒤에도 남는다. 전시가 완료된 어종은 첫 이로치 발견 시 이로치로 전환되며 이후 직접 고른 색은 `gallery.shinyExhibits`에 보관한다. 색 선택은 전시 수와 판매가, 기존 보상 조건에 영향을 주지 않는다.
+본편은 낚시 저장 버전 57부터 전설·신화의 첫 포획과 연구 재포획에 성공한 후 서버에서 2.5% 확률로 색이 다른 개체가 나온다. 이름은 ‘색이 다른 황금 쏘가리’처럼 어종 이름 앞에 ‘색이 다른’을 붙인다. `Fish.shiny`는 개체에 속하고 `dex[id].shinyCount`는 판매나 기증 뒤에도 남는다. 이미 전시한 어종에서 색이 다른 개체를 처음 발견하면 그 색으로 전시한다. 이후 직접 고른 색은 `gallery.shinyExhibits`에 보관한다. 색 선택은 전시 수와 판매가, 기존 보상 조건에 영향을 주지 않는다.
 
 모델과 픽셀 그림은 `shinyPalette.ts`의 어종별 팔레트를 공유한다. 색이나 순서를 바꾸면 위 빌드 후 `shiny.html#tiles`를 브라우저 확대율 100%, 기기 배율 1에서 열고 첫 624×472 영역을 JPEG로 저장해 `audit/shiny-tiles.jpg`를 갱신한다. 순서는 `Object.keys(SHINY_PALETTES)`이고 한 칸은 156×118이다.
 

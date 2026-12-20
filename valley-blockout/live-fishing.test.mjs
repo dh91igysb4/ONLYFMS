@@ -32,13 +32,13 @@ test('원작 215종의 ID와 입체 모델이 일대일로 대응한다',()=>{
   }
 })
 
-test('같은 어종을 연속으로 들어도 일반색과 이로치가 서로 바뀐다',()=>{
+test('같은 어종을 연속으로 들어도 색이 다른 개체를 구분한다',()=>{
   for(const local of [true,false]){
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(),feet=new T.Vector3()
     const display=catchDisplay(scene,local)
     for(const shiny of [false,true,false]){
       display.update('grouper',camera,feet,1,false,{shiny})
-      assert.equal(display.trophy.name,(shiny?'이로치':'어획')+' · 다금바리')
+      assert.equal(display.trophy.name,shiny?'색이 다른 다금바리':'어획 · 다금바리')
       assert.deepEqual(scene.children.map(o=>o.name),[display.trophy.name,'물빛 · 다금바리'])
     }
     display.clear()

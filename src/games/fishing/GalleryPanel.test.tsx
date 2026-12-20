@@ -24,7 +24,7 @@ const panel = (view: View) => {
 }
 
 describe('GalleryPanel', () => {
-  test('이미 전시하고 이로치를 발견한 어종만 같은 받침대에서 색을 바꾼다', () => {
+  test('이미 전시하고 다른 색을 발견한 어종만 같은 받침대에서 색을 바꾼다', () => {
     const view = makeView({
       legends: ['grouper', 'imugi', 'glacier-king'],
       dex: {
@@ -35,16 +35,20 @@ describe('GalleryPanel', () => {
     }, { exhibits: ['grouper', 'imugi'], shinyExhibits: ['grouper'] })
     const onAct = vi.fn()
     const { rerender } = render(<GalleryPanel view={view} busy={false} onAct={onAct} />)
-    const shiny = screen.getByRole('button', { name: '다금바리 이로치 전시' })
+    const shiny = screen.getByRole('button', { name: '색이 다른 다금바리 전시' })
+    expect(screen.getByText('색이 다른 다금바리')).toBeInTheDocument()
     expect(shiny).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByRole('button', { name: '이무기 이로치 전시' })).toBeNull()
-    expect(screen.queryByRole('button', { name: '빙해 대왕게 이로치 전시' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '색이 다른 이무기 전시' })).toBeNull()
+    expect(screen.getByRole('button', { name: '색이 다른 빙해 대왕게 전시' })).toBeDisabled()
+    expect(screen.queryByRole('group', { name: '빙해 대왕게 전시 색상' })).toBeNull()
     fireEvent.click(shiny)
     expect(onAct).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: '다금바리 일반색 전시' }))
     expect(onAct).toHaveBeenLastCalledWith({ type: 'setExhibitShiny', species: 'grouper', shiny: false }, expect.any(String))
     const normal = { ...view, gallery: { ...view.gallery!, shinyExhibits: [] } }
     rerender(<GalleryPanel view={normal} busy onAct={onAct} />)
+    expect(screen.getByText('다금바리')).toBeInTheDocument()
+    expect(screen.queryByText('색이 다른 다금바리')).toBeNull()
     expect(shiny).toBeDisabled()
     rerender(<GalleryPanel view={normal} busy={false} onAct={onAct} />)
     fireEvent.click(shiny)
@@ -97,12 +101,12 @@ describe('GalleryPanel', () => {
 })
 
 describe('BagPanel 기증·재료 모드', () => {
-  test('일반색과 이로치가 같은 크기여도 별과 이름으로 구분해 기증한다', () => {
+  test('크기가 같은 개체도 색 표시와 이름으로 구분해 기증한다', () => {
     const onDonate = vi.fn()
     const view = makeView({ bag: [fish(1, 'grouper', { origin: 'recatch' }), fish(2, 'grouper', { origin: 'recatch', shiny: true })] })
     render(<BagPanel models view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} onDonate={onDonate} />)
     fireEvent.click(screen.getByRole('button', { name: '기증' }))
-    const target = screen.getByRole('button', { name: /전설 이로치 다금바리 .*기증/ })
+    const target = screen.getByRole('button', { name: /전설 색이 다른 다금바리 .*기증/ })
     expect(target.querySelector('[data-shiny]')).not.toBeNull()
     fireEvent.click(target)
     expect(onDonate).toHaveBeenCalledWith(1)

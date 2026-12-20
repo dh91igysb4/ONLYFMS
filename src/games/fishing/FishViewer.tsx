@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { fishDisplayName } from './fishName.ts'
 import type { Species } from './data.ts'
 
 export function FishViewer({ species, shiny = false }: { species: Species; shiny?: boolean }) {
@@ -38,7 +39,7 @@ export function FishViewer({ species, shiny = false }: { species: Species; shiny
   }, [failed])
   if (failed) return <span role="alert">3D 미리보기를 불러오지 못했어요.</span>
   return <div className="fish-specimen">
-    <canvas ref={canvas} tabIndex={0} role="img" aria-label={(shiny ? '이로치 ' : '') + species.name + ' 3D 모형'} />
+    <canvas ref={canvas} tabIndex={0} role="img" aria-label={fishDisplayName(species.name, shiny) + ' 3D 모형'} />
     <button type="button" className="btn btn-sm btn-ghost" aria-pressed={zoomed} onClick={toggleZoom}>
       {zoomed ? '전체 보기' : '2배 확대'}
     </button>{' '}

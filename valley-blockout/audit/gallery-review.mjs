@@ -6,10 +6,12 @@ import {galleryScene} from '../../src/games/fishing/scene.ts'
 import {THEMES,THEME_LOOK,THEME_PARTS,SPECIAL_IDS} from '../../src/games/fishing/gallery.ts'
 import {HALL2_PEDESTALS} from '../../src/games/fishing/maps/hall2.ts'
 import {SPECIES} from '../../src/games/fishing/data.ts'
+import {fishDisplayName} from '../../src/games/fishing/fishName.ts'
 
 const $=id=>document.getElementById(id)
 const canvas=$('room'),view=createLiveRenderer(canvas)
 const ids=Object.keys(HALL2_PEDESTALS)
+const fishOptions=new Map()
 const themes=[{id:'base',name:'기본'},...THEMES]
 const shots={
   myth:[17.5,3.5,3.48,.266,1.96,6.49],
@@ -20,7 +22,9 @@ for(const id of ids){
   const {tx,ty}=HALL2_PEDESTALS[id]
   const species=SPECIES.find(s=>s.id===id)
   const royal=species.rarity==='mythic'
-  $('fish').add(new Option(species.name,id))
+  const option=new Option(species.name,id)
+  fishOptions.set(species,option)
+  $('fish').add(option)
   shots[id]=[tx+.5,ty+.5,royal?2.95:2.35,royal?.22:.32,royal?2.02:1.77,2.2,ty===10?18:0]
 }
 for(const {id,name} of themes){
@@ -67,6 +71,9 @@ function select(){
   const selected={theme:themeId??'base',view:focus,stage}
   for(const key in selected)for(const el of document.querySelectorAll('[data-'+key+']'))
     el.setAttribute('aria-pressed',el.dataset[key]===selected[key])
+  for(const [species,option] of fishOptions){
+    option.text=fishDisplayName(species.name,exhibits.includes(species.id)&&shiny.has(species.id))
+  }
   $('fish').value=ids.includes(focus)?focus:''
   $('status').textContent='전시 '+exhibits.length+' / '+ids.length+'　·　확장 '+expansions+'단계'
   $('note').textContent=ids.includes(focus)&&!exhibits.includes(focus)?
@@ -76,7 +83,7 @@ function select(){
   const single=ids.includes(focus)
   const all=(single?[focus]:exhibits).every(id=>shiny.has(id))
   $('shiny').disabled=single?!exhibits.includes(focus):!exhibits.length
-  $('shiny').textContent=(single?'':'전체 ')+(all?'일반색으로':'✦ 이로치로')
+  $('shiny').textContent=(single?'':'전체 ')+(all?'일반색으로':'✦ 다른 색으로')
   const hash=[focus,theme,stage]
   if(shiny.size)hash.push(shiny.size===ids.length?'shiny':[...shiny].join(','))
   history.replaceState(null,'','#'+hash.join('/'))

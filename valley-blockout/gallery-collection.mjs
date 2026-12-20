@@ -3,6 +3,7 @@
 import * as T from 'three'
 import {HALL2_PEDESTALS} from '../src/games/fishing/maps/hall2.ts'
 import {SPECIES} from '../src/games/fishing/data.ts'
+import {fishDisplayName} from '../src/games/fishing/fishName.ts'
 import {joinery} from './architecture.mjs'
 import {catchModel} from './catch-model.mjs'
 import {regalia} from './catch-lustre.mjs'
@@ -139,7 +140,6 @@ function plaques(){
   if(!ctx)return
   ctx.fillStyle='#14212e';ctx.fillRect(0,0,atlas.width,atlas.height)
   ctx.textAlign='center';ctx.textBaseline='middle'
-  ctx.font='bold 72px system-ui,sans-serif'
   const map=new T.CanvasTexture(atlas)
   map.colorSpace=T.SRGBColorSpace
   const mat=new T.MeshBasicMaterial({map})
@@ -148,12 +148,20 @@ function plaques(){
   return (m,{species,h,profile},shiny)=>{
     const x=i%2,y=Math.floor(i/2)
     ctx.fillStyle=profile.mythic?'#ffe5a0':'#fff2d7'
-    ctx.fillText((shiny?'✦ ':'')+species.name,512*x+256,128*y+65,480)
+    const name=fishDisplayName(species.name,shiny)
+    const cx=512*x+256,top=128*y
+    if(shiny){
+      // Keep the species legible even on the longest two-line plaques.
+      ctx.font='bold 46px system-ui,sans-serif'
+      ctx.fillText('✦ '+name.slice(0,-species.name.length).trim(),cx,top+29,480)
+    }
+    ctx.font=shiny?'bold 64px system-ui,sans-serif':'bold 72px system-ui,sans-serif'
+    ctx.fillText(species.name,cx,top+(shiny?87:65),480)
     const g=new T.PlaneGeometry(.555,.139)
     const uv=g.attributes.uv
     for(let j=0;j<4;j++)uv.setXY(j,(x+uv.getX(j))/2,1-(y+1-uv.getY(j))/rows)
     const label=new T.Mesh(g,mat)
-    label.name='명판 · '+(shiny?'이로치 ':'')+species.name
+    label.name='명판 · '+name
     label.quaternion.copy(lean)
     label.position.set(.5,h-.24,.892)
     m.add(label)
