@@ -4364,14 +4364,17 @@ describe('내 섬 B단계: 캐기·작업대·개간 (설계 2026-11-26-my-isle-
       const near = nearChop()
       await mount(makeView({ areas: ['village', 'forest'], isle: newIsle('crescent') }), near)
       await vi.dynamicImportSettled()
-      key('KeyD', true)
-      key('KeyW', true)
+      // 대상 반대쪽 대각선으로 걷는다. 3D는 휜 땅에 맞춰 입력을 돌리므로(ground-turn) 걸은 쪽은 정확한 45°가 아닐 수 있다
+      const vertical = near.facing === 'up' ? 'KeyS' : 'KeyW'
+      const horizontal = near.facing === 'right' ? 'KeyA' : 'KeyD'
+      key(horizontal, true)
+      key(vertical, true)
       await advance(50)
-      key('KeyW', false)
-      key('KeyD', false)
+      key(vertical, false)
+      key(horizontal, false)
       await advance(50)
       const before = frame().player
-      expect(before.heading).toBe(7)
+      expect(before.heading! % 2).toBe(1)
       expect(before.facing).not.toBe(near.facing)
       press()
       release()

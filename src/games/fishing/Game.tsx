@@ -59,6 +59,7 @@ import { DRILL_MS } from './iceDrill.ts'
 import { SEASON_NAMES, conditionsAt, KST_OFFSET_MS, nextTideChange, tideAt, type Conditions, type Season } from './clock.ts'
 import { drawWorld, lastClockBox, drawLiveOverlay, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type SceneGhost, type ScenePeer, type SceneProjection } from './scene.ts'
 import type { LiveFrame, LiveRenderer } from '../../../valley-blockout/live-render.mjs'
+import { groundTurn } from '../../../valley-blockout/ground-turn.mjs'
 import { ItemIcon, ItemArt } from './ItemIcon.tsx'
 import {
   addHole, castTarget, interactionAt, interactionNear, MAX_HOLES, nearestDryTile, openExitAt, STATIC_DYNAMIC, standTile, TILE, tileAt, tileOf,
@@ -2208,6 +2209,16 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     return [{ at: c, span: [1, 1], tone: 'aim', sprite: null }]
   }
   /** 편집 중 방향키로 화면을 민다 */
+  // 3D 렌더러가 이 맵을 그리는 휨(`valley-blockout/region-shape.mjs`, 맵 id는 `live-world.mjs` liveId와 같다)
+  const bendCache = useRef<{ id: string; fn: ReturnType<typeof groundTurn> } | null>(null)
+  function groundBend() {
+    const m = rt.map.id
+    const id = m === 'isle' ? shapeNow()?.layout : m === 'mine' ? (rt.floor ? `mine${rt.floor}` : null) : m
+    if (!id) return null
+    if (bendCache.current?.id !== id) bendCache.current = { id, fn: groundTurn(id) }
+    return bendCache.current.fn
+  }
+
   function stepEditCam(dt: number) {
     const e = editRef.current
     if (!e || menuRef.current) return
@@ -2336,7 +2347,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     } else if (rt.phase === 'idle' && !menuRef.current && !rt.drill) {
       const raw = rt.stick.x !== 0 || rt.stick.y !== 0 ? rt.stick : keysVector(rt.keys)
       // 돌려 보는 시점에서는 화면 기준 방향(위 = 화면 위)을 땅 방향으로 바꾼다
-      const input = rotOn ? rotateInput(raw, yaw) : raw
+      const turned = rotOn ? rotateInput(raw, yaw) : raw
+      // 3D는 칸 격자를 휘어 그린다(region-shape). 카메라 기준 방향을 서 있는 자리의 휨을 거꾸로 풀어 격자 방향으로 바꾼다
+      const bend = use3D && liveRef.current && rotOn ? groundBend() : null
+      const input = bend ? bend(rt.player.pos.x / TILE, rt.player.pos.y / TILE, turned) : turned
       // 걸으면 휘두르기가 끊긴다(자랑 동작과 같다)
       if (input.x !== 0 || input.y !== 0) rt.swingAt = null
       rt.player = stepWalk(rt.map, rt.player, input, dt, opened, dyn, shoeSpeed(viewRef.current?.shoesTier ?? 1))

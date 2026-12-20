@@ -125,7 +125,8 @@ export function stepWalk(map: MapDef, p: Player, input: MoveInput, dtMs: number,
 
   const dist = (WALK_SPEED * speed * dt) / 1000
   // 한 번에 MAX_SUBSTEP_PX보다 멀리 가면 쪼갠다: 얇은 유리벽(칸 사이 모서리)을 발 높이(6px)보다 큰 걸음으로 건너뛰지 않게(빠른 신발)
-  const n = Math.max(1, Math.ceil(dist / MAX_SUBSTEP_PX))
+  // 3D에서 휜 땅에 맞춘 입력은 길이가 1보다 길 수 있다(`ground-turn.mjs`). 실제 걸음 길이로 쪼갠다
+  const n = Math.max(1, Math.ceil((dist * Math.max(1, Math.hypot(input.x, input.y))) / MAX_SUBSTEP_PX))
   const d = dist / n
   let x = p.pos.x
   let y = p.pos.y
