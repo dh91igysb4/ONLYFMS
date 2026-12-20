@@ -1,8 +1,9 @@
 // 마을회관 창: 명예의 전당(FamePanel), 엘리베이터(ElevatorPanel). 설계 docs/superpowers/specs/2026-11-25-village-hall-design.md §3·§4
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FameBoard } from '../../platform/world/hallOfFame.ts'
 import type { AreaId } from './data.ts'
 import { RankPortrait } from './Avatar.tsx'
+import { GalleryVisitors, type GalleryDestinations } from './GalleryVisit.tsx'
 
 type FameProps = { boards: readonly FameBoard[] | null; start: number; error: boolean }
 
@@ -46,12 +47,35 @@ export function FamePanel({ boards, start, error }: FameProps) {
 /** 층(회관 계단과 같은 층). area가 없는 층은 공사 중 */
 const FLOORS: readonly { n: number; area?: AreaId }[] = [{ n: 1, area: 'hall' }, { n: 2, area: 'hall2' }, { n: 3 }, { n: 4 }]
 
-/** 층 선택: 지금 층은 표시만, 열린 층은 누르면 그 층 엘리베이터 앞으로, 안 연 층(2층 전시관이 꺼져 있을 때 등)·3·4층은 공사 중 */
-export function ElevatorPanel({ here, canGo, onGo }: { here: AreaId; canGo: (a: AreaId) => boolean; onGo: (a: AreaId) => void }) {
+type ElevatorProps = GalleryDestinations & {
+  here: AreaId
+  canGo(a: AreaId): boolean
+  onGo(a: AreaId): void
+}
+
+/** 2층에서는 같은 층이어도 전시관 주인을 바꿔 이동할 수 있다. */
+export function ElevatorPanel({ here, canGo, onGo, ...galleries }: ElevatorProps) {
+  const [showFriends, setShowFriends] = useState(false)
+  const friendButton = useRef<HTMLButtonElement>(null)
+  const mine = here === 'hall2' && !galleries.currentOwner
   return (
     <section className="fish-panel-body fish-elevator" aria-label="엘리베이터">
       {FLOORS.map((f) => {
         const area = f.area
+        if (area === 'hall2' && canGo(area)) return (
+          <div key={f.n} className="fish-lift-gallery" role="group" aria-label="2층 전시관">
+            <div className="fish-lift-floor">
+              <strong>2층 전시관</strong>
+              {here === area && <span className="muted">{mine ? '내 전시관 관람 중' : `${galleries.currentOwner?.handle}의 전시관 관람 중`}</span>}
+            </div>
+            <div className="fish-boat-dests">
+              <button type="button" className="btn btn-ghost btn-sm" disabled={mine} onClick={() => onGo(area)}>내 전시관</button>
+              <button type="button" ref={friendButton} className={`btn btn-sm ${showFriends ? 'btn-primary' : 'btn-ghost'}`}
+                aria-expanded={showFriends} onClick={() => setShowFriends(!showFriends)}>친구 전시관</button>
+            </div>
+            {showFriends && <GalleryVisitors {...galleries} onBack={() => { setShowFriends(false); friendButton.current?.focus() }} />}
+          </div>
+        )
         if (area === here) return <button key={f.n} type="button" className="btn btn-ghost btn-sm" disabled>{`${f.n}층 `}<span className="muted">지금 층</span></button>
         if (!area || !canGo(area)) return <button key={f.n} type="button" className="btn btn-ghost btn-sm" disabled>{`${f.n}층 `}<span className="muted">공사 중</span></button>
         return <button key={f.n} type="button" className="btn btn-ghost btn-sm" onClick={() => onGo(area)}>{`${f.n}층`}</button>

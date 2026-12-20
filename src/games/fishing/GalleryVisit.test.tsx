@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { worldPlayers, worldVisit } from '../../lib/api.ts'
 import { GalleryVisitors, VisitedGallery } from './GalleryVisit.tsx'
+import { ElevatorPanel } from './HallPanels.tsx'
 import { ItemArt } from './ItemIcon.tsx'
 import { type PublicGallery, SPECIAL_IDS } from './gallery.ts'
 
@@ -21,6 +22,24 @@ describe('전시관 찾기', () => {
   beforeEach(() => {
     vi.mocked(worldPlayers).mockReset().mockResolvedValue([player])
     vi.mocked(worldVisit).mockReset()
+  })
+  test('닫힌 2층은 공사 중으로 표시하고 친구 목록을 요청하지 않는다', () => {
+    render(<ElevatorPanel gameId="fishing" here="hall" canGo={(a) => a === 'hall'} onGo={vi.fn()} onVisit={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /2층.*공사 중/ })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: '친구 전시관' })).toBeNull()
+    expect(worldPlayers).not.toHaveBeenCalled()
+  })
+  test('친구 전시관을 눌러야 목록이 열리고 뒤로 가면 선택 버튼으로 초점이 돌아온다', async () => {
+    render(<ElevatorPanel gameId="fishing" here="hall2" canGo={() => true} onGo={vi.fn()} onVisit={vi.fn()} />)
+    const toggle = screen.getByRole('button', { name: '친구 전시관' })
+    expect(worldPlayers).not.toHaveBeenCalled()
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(await screen.findByRole('button', { name: 'Sora의 전시관' })).toBeEnabled()
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('button', { name: '뒤로' }))
+    expect(toggle).toHaveFocus()
+    expect(screen.queryByRole('searchbox')).toBeNull()
   })
   test('섬이 없어도 전체 목록에서 아이디로 찾아 선택한 사람의 전시관만 가져온다', async () => {
     const people = Array.from({ length: 25 }, (_, i) => ({ ...player, id: String(i), handle: `sea${i}` }))
@@ -85,24 +104,21 @@ describe('전시관 찾기', () => {
 
 describe('방문 중인 전시관', () => {
   test.each([false, true])('주인이 전시한 모습만 읽기 전용으로 표시한다 (3D %s)', (models) => {
-    const browse = vi.fn()
     const leave = vi.fn()
     const { container } = render(<ItemArt.Provider value={models}>
-      <VisitedGallery handle="Sora" gallery={gallery} onBrowse={browse} onReturn={leave} />
+      <VisitedGallery handle="Sora" gallery={gallery} onReturn={leave} />
     </ItemArt.Provider>)
     expect(screen.getByRole('region', { name: 'Sora의 전시관' })).toHaveTextContent(`전시 2/${SPECIAL_IDS.length} · 확장 2/5 · 산호 테마`)
     expect(screen.getByText('색이 다른 다금바리')).toBeInTheDocument()
     expect(screen.getByText('이무기')).toBeInTheDocument()
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(container.querySelectorAll(models ? '.fv-catch[data-shiny]' : 'img[src="data:fish-grouper-shiny"]')).toHaveLength(1)
-    expect(screen.getAllByRole('button')).toHaveLength(2)
-    fireEvent.click(screen.getByRole('button', { name: '다른 전시관 구경' }))
+    expect(screen.getAllByRole('button')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: '내 전시관으로' }))
-    expect(browse).toHaveBeenCalledOnce()
     expect(leave).toHaveBeenCalledOnce()
   })
   test('빈 전시관에서도 돌아갈 수 있다', () => {
-    render(<VisitedGallery handle="Sora" gallery={empty} onBrowse={vi.fn()} onReturn={vi.fn()} />)
+    render(<VisitedGallery handle="Sora" gallery={empty} onReturn={vi.fn()} />)
     expect(screen.getByText('아직 전시한 물고기가 없습니다.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '내 전시관으로' })).toBeEnabled()
   })

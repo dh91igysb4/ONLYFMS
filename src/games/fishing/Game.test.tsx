@@ -13,6 +13,7 @@ import { newGallery } from './gallery.ts'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { ALL_AREAS_OPEN, TILE, exitAt, interactionAt, interactionNear, pierEnd, tileOf, type Facing, type MapDef, type Vec } from './map.ts'
 import { VILLAGE } from './maps/village.ts'
+import { HALL_ELEVATOR_ENTRY } from './maps/hall.ts'
 import { HALL2_DESK, HALL2_PEDESTALS, HALL2_WINGS } from './maps/hall2.ts'
 import { ISLE_FARM_DOCK, canDecorate, isleArrival, isleMap, isleZoneTiles } from './isle.ts'
 import { CHOP_TREES, chopSeed, forestMap, treeOfDay } from './chop.ts'
@@ -3984,7 +3985,7 @@ describe('마을회관', () => {
     expect(screen.getByText('곤의 라면가게 · 준비 중입니다')).toBeInTheDocument()
   })
 
-  test('엘리베이터: 1층에서 2층을 누르면 2층 엘리베이터 앞(37,4), 3·4층은 공사 중; 2층에서는 1층으로', async () => {
+  test('엘리베이터에서 내 전시관과 1층을 오가고 3·4층은 공사 중으로 남는다', async () => {
     stubTouch()
     await mount(makeView(), at(37, 4, 'right'))
     expect(actionButton()).toHaveTextContent('엘리베이터')
@@ -3993,7 +3994,7 @@ describe('마을회관', () => {
     expect(screen.getByRole('button', { name: /1층/ })).toBeDisabled()
     for (const f of ['3층', '4층']) expect(screen.getByRole('button', { name: new RegExp(f) })).toBeDisabled()
     expect(screen.getAllByText('공사 중')).toHaveLength(2)
-    fireEvent.click(screen.getByRole('button', { name: '2층' }))
+    fireEvent.click(screen.getByRole('button', { name: '내 전시관' }))
     await advance(1500)
     expect(lastScene().map.id).toBe('hall2')
     expect(tileOf(lastScene().player.pos)).toEqual({ tx: 37, ty: 4 })
@@ -4003,7 +4004,8 @@ describe('마을회관', () => {
     await advance(50)
     expect(actionButton()).toHaveTextContent('엘리베이터')
     await act1()
-    expect(screen.getByRole('button', { name: /2층/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '내 전시관' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '친구 전시관' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: '1층' }))
     await advance(1500)
     expect(lastScene().map.id).toBe('hall')
@@ -4020,6 +4022,8 @@ describe('마을회관', () => {
     await act1()
     await flush()
     const panel = screen.getByRole('region', { name: '명예의 전당' })
+    expect(screen.queryByText(/친구 전시관/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
     expect(within(panel).getByText('볼 런 · 최고 점수')).toBeInTheDocument()
     expect(within(panel).getByText('son')).toBeInTheDocument()
     fireEvent.click(within(panel).getByRole('button', { name: '다음' }))
@@ -4093,19 +4097,26 @@ describe('마을회관', () => {
   })
 })
 
-describe('친구 전시관 구경', () => {
+describe('엘리베이터에서 친구 전시관 구경', () => {
   const host = { id: '00000000-0000-0000-0000-0000000000bb', handle: 'mj' }
   const hostRoom = 'hall2-000000000000000000000000000000bb'
   const visit = { owner: host, view: { gallery: {
     exhibits: ['golden-mandarin', 'dragon-king'], shinyExhibits: ['golden-mandarin'],
     expansions: 3, theme: 'sea', projects: ['sea-bg', 'sea-floor'],
   } } }
-  const desk: At = { area: 'hall2', pos: tileCenter(HALL2_DESK.tx, HALL2_DESK.ty + 1), facing: 'up' }
+  const { tx, ty, facing } = HALL_ELEVATOR_ENTRY
+  const lift = (area: 'hall' | 'hall2'): At => ({ area, pos: tileCenter(tx, ty), facing: 'right' })
   const own = () => makeView({
     legends: ['grouper'], dex: { grouper: { count: 3, maxCm: 110, shinyCount: 1 } },
     gallery: { ...newGallery(), exhibits: ['grouper'] },
   })
   const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  async function walk(code: string, tiles: number) {
+    key(code, true)
+    await advance(Math.round(tiles * TILE * 1000 / WALK_SPEED))
+    key(code, false)
+    await advance(50)
+  }
   async function interact() {
     press()
     release()
@@ -4113,9 +4124,11 @@ describe('친구 전시관 구경', () => {
   }
   async function requestVisit() {
     await interact()
-    click('친구 전시관 구경')
+    expect(worldPlayers).not.toHaveBeenCalledWith('fishing', 'dex')
+    click('친구 전시관')
     await flush()
     expect(worldPlayers).toHaveBeenCalledWith('fishing', 'dex')
+    expect(within(screen.getByRole('region', { name: '엘리베이터' })).getByRole('searchbox')).toBeInTheDocument()
     click('mj의 전시관')
     await flush()
     expect(worldVisit).toHaveBeenCalledWith('fishing', host.id)
@@ -4133,7 +4146,7 @@ describe('친구 전시관 구경', () => {
     const live = mode === '3D' ? stubLiveRenderer() : null
     const frame = () => live ? live.draw.mock.calls.at(-1)![0] : lastScene()
     try {
-      await mount(own(), desk)
+      await mount(own(), lift('hall2'))
       if (live) await vi.dynamicImportSettled()
       await advance(50)
       const before = localStorage.getItem(POS_KEY)
@@ -4143,7 +4156,7 @@ describe('친구 전시관 구경', () => {
       await requestVisit()
       await advance(500)
       expect(frame().map.id).toBe('hall2')
-      expect(frame().player).toMatchObject({ pos: desk.pos, facing: 'up' })
+      expect(frame().player).toMatchObject({ pos: tileCenter(tx, ty), facing })
       expect(frame().gallery).toEqual({
         exhibits: [
           { ...HALL2_PEDESTALS['golden-mandarin'], species: 'golden-mandarin', shiny: true },
@@ -4153,34 +4166,35 @@ describe('친구 전시관 구경', () => {
       })
       expect(roomGate.joins.at(-1)?.area).toBe(hostRoom)
       expect(presGate.joins.at(-1)?.p.update.mock.calls.at(-1)?.[0].area).toBe(hostRoom)
+      // 승강기에서 유리문(35,14)을 지나 데스크로 간다.
+      await walk('ArrowDown', 14 - ty)
+      await walk('ArrowLeft', tx - HALL2_DESK.tx)
+      await walk('ArrowUp', 14 - HALL2_DESK.ty - 1)
       await interact()
       expect(screen.getByText('색이 다른 황금 쏘가리')).toBeInTheDocument()
       expect(screen.queryByRole('group', { name: /전시 색상/ })).not.toBeInTheDocument()
       expect(screen.queryByText('영구 전시')).not.toBeInTheDocument()
+      expect(screen.queryByText(/다른 전시관 구경|친구 전시관/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
       click('닫기')
-      key('ArrowLeft', true)
-      await advance(300)
-      key('ArrowLeft', false)
-      await advance(100)
-      expect(frame().player.pos).not.toEqual(desk.pos)
       expect(localStorage.getItem(POS_KEY)).toBe(before)
       click('내 전시관으로')
       await advance(500)
       expect(frame().gallery).toEqual(mine)
       expect(roomGate.joins.at(-1)?.area).toBe('hall2-u1')
       expect(screen.queryByRole('button', { name: '내 전시관으로' })).not.toBeInTheDocument()
+      await interact()
+      expect(screen.getByText('영구 전시')).toBeInTheDocument()
+      expect(screen.queryByText(/친구 전시관/)).not.toBeInTheDocument()
+      expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
       expect(worldMock).not.toHaveBeenCalled()
     } finally {
       if (live) vi.doUnmock('../../../valley-blockout/live-render.mjs')
     }
   })
 
-  test('1층 명예의 전당에서 친구를 방문하고 계단으로 내려갔다가 올라오면 내 전시관이다', async () => {
-    fameGate.load = async () => ({
-      records: [{ gameId: 'fishing', group: 'record', key: 'dex', title: '펨타듀 밸리', label: '도감', rows: [] }],
-      site: [],
-    })
-    await mount(own(), { area: 'hall', pos: tileCenter(19, 2), facing: 'up' })
+  test('1층에서 친구 전시관에 도착한 뒤 계단으로 내려갔다가 올라오면 내 전시관이다', async () => {
+    await mount(own(), lift('hall'))
     await advance(50)
     const before = localStorage.getItem(POS_KEY)
     await requestVisit()
@@ -4188,16 +4202,7 @@ describe('친구 전시관 구경', () => {
     expect(lastScene().map.id).toBe('hall2')
     expect(roomGate.joins.at(-1)?.area).toBe(hostRoom)
     expect(localStorage.getItem(POS_KEY)).toBe(before)
-    // 데스크에서 오른쪽 유리문(35,14)을 지나 계단 입구(38,12)로 간다.
-    const walk = async (code: string, tiles: number) => {
-      key(code, true)
-      await advance(Math.round(tiles * TILE * 1000 / WALK_SPEED))
-      key(code, false)
-      await advance(50)
-    }
-    await walk('ArrowDown', 1)
-    await walk('ArrowRight', 20)
-    await walk('ArrowUp', 2)
+    await walk('ArrowDown', 12 - ty)
     await walk('ArrowRight', 1)
     await advance(500)
     expect(lastScene().map.id).toBe('hall')
@@ -4209,12 +4214,30 @@ describe('친구 전시관 구경', () => {
     expect(roomGate.joins.at(-1)?.area).toBe('hall2-u1')
   })
 
-  test('방문을 요청한 뒤 창을 닫으면 늦은 응답이 내 전시관을 바꾸지 않는다', async () => {
+  test('방문 중인 전시관을 중복 선택할 수 없고 같은 층의 내 전시관으로 갈 수 있다', async () => {
+    await mount(own(), lift('hall2'))
+    await requestVisit()
+    await advance(500)
+    await walk('ArrowRight', 1)
+    await interact()
+    click('친구 전시관')
+    await flush()
+    expect(screen.getByRole('button', { name: /mj의 전시관/ })).toBeDisabled()
+    click('뒤로')
+    click('내 전시관')
+    await advance(500)
+    expect(lastScene().player).toMatchObject({ pos: tileCenter(tx, ty), facing })
+    expect(lastScene().gallery?.exhibits.map((e) => e.species)).toEqual(['grouper'])
+    expect(roomGate.joins.at(-1)?.area).toBe('hall2-u1')
+    expect(worldVisit).toHaveBeenCalledTimes(1)
+  })
+
+  test.each(['뒤로', '닫기', '친구 전시관'])('방문 요청을 %s 버튼으로 취소하면 늦은 응답을 무시한다', async (cancel) => {
     let resolveVisit!: (v: typeof visit) => void
     vi.mocked(worldVisit).mockReturnValueOnce(new Promise((resolve) => { resolveVisit = resolve }))
-    await mount(own(), desk)
+    await mount(own(), lift('hall2'))
     await requestVisit()
-    click('닫기')
+    click(cancel)
     resolveVisit(visit)
     await flush()
     await advance(500)

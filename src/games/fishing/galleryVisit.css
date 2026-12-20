@@ -1,3 +1,16 @@
+.fish[data-sea][data-menu=elevator] .fish-panel { flex-grow: 0; }
+.fish-lift-gallery {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  border: 1px solid var(--px-wood-mid); background: var(--px-paper-lo);
+}
+.fish[data-sea] .fish-lift-gallery { border-radius: 14px; }
+.fish-lift-floor { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
+.fish-lift-floor strong { color: var(--px-gold); }
+.fish-lift-floor .muted { overflow-wrap: anywhere; font-size: 0.9em; }
+.fish .fish-panel .fish-lift-gallery > .fish-boat-dests .btn {
+  flex: 1 1 100px; justify-content: center; min-height: 44px;
+}
+.fish-lift-gallery .fish-boat-friends small { margin-left: auto; flex: none; color: var(--px-gold); }
 .fish-gallery-visits .input { flex: 1 1 120px; min-width: 0; font-size: 16px; }
 .fish-gallery-visits .input::placeholder { color: var(--px-muted); opacity: 1; }
 .fish[data-sea] .fish-dialog .fish-panel:has(.fish-gallery-visits) { flex-grow: 0; }

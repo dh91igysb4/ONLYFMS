@@ -9,16 +9,16 @@ import { EXPANSIONS, SPECIAL_IDS, THEMES, type PublicGallery } from './gallery.t
 import { HALL2_PEDESTALS } from './maps/hall2.ts'
 import './galleryVisit.css'
 
-type VisitorProps = {
+export type GalleryDestinations = {
   gameId: string
+  currentOwner?: Pick<WorldPlayer, 'id' | 'handle'>
   onVisit(owner: Pick<WorldPlayer, 'id' | 'handle'>, gallery: PublicGallery): void
-  onBack(): void
 }
 
 // 얼굴을 한꺼번에 모두 그리지 않고, 검색은 전체 목록에서 한다.
 const PAGE_SIZE = 12
 
-export function GalleryVisitors({ gameId, onVisit, onBack }: VisitorProps) {
+export function GalleryVisitors({ gameId, currentOwner, onVisit, onBack }: GalleryDestinations & { onBack(): void }) {
   const [players, setPlayers] = useState<WorldPlayer[] | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -87,9 +87,11 @@ export function GalleryVisitors({ gameId, onVisit, onBack }: VisitorProps) {
           <ul className="fish-boat-friends" aria-label="방문할 전시관">
             {matches.slice(0, limit).map((p) => (
               <li key={p.id}>
-                <button type="button" className="btn btn-ghost btn-sm" disabled={pending !== null} onClick={() => void visit(p)}>
+                <button type="button" className="btn btn-ghost btn-sm" disabled={pending !== null || currentOwner?.id === p.id}
+                  aria-current={currentOwner?.id === p.id ? 'location' : undefined} onClick={() => void visit(p)}>
                   <RankPortrait data={p.avatar} scale={3} />
                   <span>{p.handle}의 전시관</span>
+                  {currentOwner?.id === p.id && <small aria-hidden="true">관람 중</small>}
                 </button>
                 {pending === p.id && <p className="muted" role="status">전시관을 불러오고 있습니다.</p>}
                 {failed === p.id && <p className="fish-shop-note" role="status">전시관에 갈 수 없습니다. 다시 시도해 주세요.</p>}
@@ -107,19 +109,17 @@ export function GalleryVisitors({ gameId, onVisit, onBack }: VisitorProps) {
 type VisitedProps = {
   handle: string
   gallery: PublicGallery
-  onBrowse(): void
   onReturn(): void
 }
 
 /** 주인이 전시 중인 모습만 보여 준다. 방문자의 도감이나 전시 설정과는 독립적이다. */
-export function VisitedGallery({ handle, gallery, onBrowse, onReturn }: VisitedProps) {
+export function VisitedGallery({ handle, gallery, onReturn }: VisitedProps) {
   const models = useContext(ItemArt)
   const theme = THEMES.find((t) => t.id === gallery.theme)
   const displayed = Object.keys(HALL2_PEDESTALS).filter((id) => gallery.exhibits.includes(id))
   return (
     <section className="fish-panel-body fish-gallery-visits" aria-label={`${handle}의 전시관`}>
       <div className="fish-boat-dests">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onBrowse}>다른 전시관 구경</button>
         <button type="button" className="btn btn-primary btn-sm" onClick={onReturn}>내 전시관으로</button>
       </div>
       <p className="muted">전시 {displayed.length}/{SPECIAL_IDS.length} · 확장 {gallery.expansions}/{EXPANSIONS.length}{theme && ` · ${theme.name} 테마`}</p>
