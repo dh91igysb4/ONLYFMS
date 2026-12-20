@@ -235,6 +235,39 @@ function formal(t,id,art){
   }
 }
 
+// Fold-over collars, contrast binding and inset necks on the home shirts.
+function footballNeck(t,id,art){
+  const {panel,thread}=t
+  const polo=id==='kit-red'||id==='kit-claret'
+  const white='#fffdf6',ink='#181921'
+  if(polo){
+    panel(art.shade,0,.08,8.16,10.08,.155)
+    for(const s of sides){
+      panel(id==='kit-red'?art.body:art.collar,v=>s*(.435-.138*v),v=>.012+.307*v,8.21,10.52,.28)
+      if(id==='kit-red'){
+        for(const [offset,color] of [[0,art.collar],[.079,ink],[.158,art.collar]]){
+          thread(color,.079,Array.from({length:9},(_,i)=>{
+            const v=i/8
+            return [s*(.444+.155*v-offset),8.29+2.06*v+offset*4*(1-v),.338]
+          }))
+        }
+      }
+    }
+  }else if(id==='kit-royal'){
+    for(const s of sides)panel(white,v=>s*.65*v,.047,8.5,10.14,.155)
+  }else if(id==='kit-redwhite'){
+    thread(white,.074,Array.from({length:17},(_,i)=>[(i-8)*.071,9.53+.37*((i-8)/8)**2,.17]))
+  }
+  if(id!=='kit-white')for(const s of sides)for(let j=-1;j<=1;j++){
+    const tone=id==='kit-stripes'?art.collar:white
+    const path=Array.from({length:12},(_,i)=>{
+      const v=i/11
+      return [s*(Math.PI/2+.19*j),10.5-2.35*v,.096]
+    })
+    thread(tone,.119,path)
+  }
+}
+
 function makeShirt(k,id,art){
   const match=id.startsWith('kit-'),utility=id.endsWith('vest'),lava=id==='lava-suit'
   const rain=id==='windbreaker',robe=id==='gold-robe',loose=id==='sweat'
@@ -253,10 +286,10 @@ function makeShirt(k,id,art){
     [1.34,5.93+width,4.74+width],[2.48,5.68+width,4.52+width],[4.87,5.71+width,4.63+width],
     [6.31,5.92+width,4.78+width],[7.85,6.22+width,4.84+width],[8.88,6.03,4.55],
     [9.69,5.42,4.16],[10.19,4.49,3.64],[10.68,2.52,2.64]
-  ],finish,(a,h)=>{
+  ],match?fabric.jersey:finish,(a,h)=>{
     if(h<bottom)return art.shade
     if(h<band)return trim
-    if(art.collarFull&&h>=9.44)return art.collar
+    if(!match&&art.collarFull&&h>=9.44)return art.collar
     return dye(a,h)
   },(a,h)=>{
     const pleat=.075*sin(6*a+.46*h)+.055*sin(10*a-.67*h)
@@ -265,8 +298,9 @@ function makeShirt(k,id,art){
     return [pleat+.183*tuck*cos(3.14*h+3*a)+.28*ease,.153*tuck*sin(3*a)+.082*ease]
   },48)
   const t=tailor(k,body)
-  neckline(k,art,rain||utility||lava||robe)
-  if(rain)stormCoat(k,t,art)
+  neckline(k,id==='kit-red'?{...art,collar:art.body}:art,rain||utility||lava||robe)
+  if(match)footballNeck(t,id,art)
+  else if(rain)stormCoat(k,t,art)
   else if(utility)vest(k,t,id,art)
   else if(id==='suit'||id==='flannel'||robe)formal(t,id,art)
   else if(lava){
@@ -325,8 +359,8 @@ function makeSleeve(k,s,id,art,cuff){
     [-2.74,2.04,2.23],[-1.16,2.12,2.28],[0,2.11,2.22],[.72,1.926,2.06],
     [1.32,1.57,1.69],[1.79,1.081,1.212],[2,.454,.48],[2.05,.022,.021]
   ]
-  const upper=fabricSheet(k,rows,finish,(a,y)=>{
-    if(art.collarFull&&!cuff&&y>.67)return collar
+  const upper=fabricSheet(k,rows,sport?fabric.sportSleeve:finish,(a,y)=>{
+    if(!sport&&art.collarFull&&!cuff&&y>.67)return collar
     return dye(a,y+(cuff?-4.96:0))
   },(a,y)=>{
     const crease=max(0,1-abs(y+(cuff?2.8:3.47))/1.53)
@@ -335,7 +369,26 @@ function makeSleeve(k,s,id,art,cuff){
     return [ripple*min(1,(y-rows[0][0])*2,(rows.at(-1)[0]-y)*2)+flare,.109*crease*sin(s*a+.42*y)]
   },24)
   k.type(finish)
-  if(short){
+  if(sport){
+    const white='#fffdf6'
+    const stripes=id==='kit-red'?[art.body,white,'#181921',white,art.body]:
+      id==='kit-claret'?[art.collar,art.body,art.collar]:
+      id==='kit-stripes'?[art.collar,art.alt[0],art.collar]:
+      id==='kit-white'?['#121d41',art.body]:[white,art.body,white,art.body]
+    const step=.73/stripes.length
+    stripes.forEach((c,i)=>{
+      const y=start-.146+i*step
+      k.form(c,[[y,2.218,2.33],[y+step,2.218,2.33]])
+    })
+    if(id!=='kit-white')for(const j of [-1,0,1]){
+      const tone=id==='kit-stripes'?art.collar:white
+      const line=Array.from({length:14},(_,i)=>{
+        const v=i/13
+        return upper(s*(Math.PI/2+.292*j),1.945-v*3.16,.063)
+      })
+      k.seam(tone,.153,line)
+    }
+  }else if(short){
     k.form(edge,[[start-.157,1.89,1.97],[start-.074,2.13,2.29],
       [start+.38,2.19,2.31],[start+.504,2.085,2.24]])
   }else if(cuff){

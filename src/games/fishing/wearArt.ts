@@ -1,6 +1,6 @@
 // 옷장 그림 자료(설계 2026-11-24-fishing-wardrobe §4). 화면 전용 순수 데이터 — world 함수 번들에 넣지 않는다(logic.ts가 import하지 않는다).
 // 전부 자체 디자인 16px 픽셀 아트. 캔버스 내부 색은 theme 토큰 규칙의 승인된 예외(낚시 캔버스 내부 색)다.
-// 유니폼은 색 배합·무늬만 쓴다. 엠블럼·로고·글자는 없다(16px 몸판에 그릴 칸도 없다).
+// 16px 캐릭터에는 3D 홈 유니폼의 바탕색과 깃·소매 색을 사용한다.
 //
 // 덧그림(Layer)은 그 방향 대기 그림(player-idle-down / -up / -side / -dr / -ur) 좌표로 그린다. y는 첫 줄의 행 번호, 각 줄은 16칸.
 // 글자: '.' 그대로 둠, 'k' 외곽선, 'a'·'A' 머리색(밝은·그늘), 's' 피부, 그 밖의 글자는 그 품목 palette의 색.
@@ -48,14 +48,13 @@ export const TOP_ART: Readonly<Record<string, TopArt | null>> = {
   marine: { body: WHITE, shade: WHITE_SH, pattern: 'stripeH', alt: ['#2c3e74', '#1f2d57'] },
   flannel: { body: '#c83a32', shade: '#952a24', pattern: 'check', alt: ['#5e1c1c', '#431313'] },
   vest: { body: '#8f8a52', shade: '#6b673c', zip: '#55512c', sleeve: [WHITE, WHITE_SH] },
-  // 유니폼(색·무늬만)
-  'kit-claret': { body: '#7c1f3f', shade: '#5a1530', sleeve: ['#93c9ea', '#6aa6cc'], collar: '#93c9ea' },
-  'kit-red': { body: '#d3262c', shade: '#a11b20' },
-  // 빨강 몸판 + 굵은 흰 깃(맨 윗줄 전체)·흰 가운데 선·흰 밑단. 온통 빨간 kit-red와 한눈에 갈리게
-  'kit-redwhite': { body: '#da2a2a', shade: '#a81e1e', zip: WHITE, collar: WHITE, collarFull: true, hem: WHITE },
-  'kit-white': { body: '#f6f6f3', shade: '#d2d5da', collar: '#1f2a52', hem: '#1f2a52' },
-  'kit-royal': { body: '#1f4fbf', shade: '#163a8f', collar: WHITE },
-  'kit-stripes': { body: '#f6f6f3', shade: '#c9ccd0', pattern: 'stripeV', alt: ['#1e1e24', '#121216'], collar: '#1e1e24' },
+  // 2026/27 홈. 문양과 엠블럼은 3D 옷감에만 인쇄한다.
+  'kit-claret': { body: '#771d3e', shade: '#53132d', sleeve: ['#771d3e', '#651431'], collar: '#a8ddf8' },
+  'kit-red': { body: '#d3262c', shade: '#9e1022', collar: WHITE, collarFull: true },
+  'kit-redwhite': { body: '#b91432', shade: '#8d0922', collar: '#a10a24' },
+  'kit-white': { body: '#fffefa', shade: '#d6dbe1', collar: WHITE },
+  'kit-royal': { body: '#1749bc', shade: '#11378d', collar: WHITE },
+  'kit-stripes': { body: '#fafafa', shade: '#c9ccd0', pattern: 'stripeV', alt: ['#15151c', '#101017'], collar: '#009ddf' },
   suit: { body: '#26262e', shade: '#18181e', zip: WHITE },
   'gold-robe': { body: '#e7b93e', shade: '#b98a22', pattern: 'check', alt: ['#f6dd7a', '#d1a73a'], zip: '#8a5a12' },
   'lava-suit': { body: '#e8622a', shade: '#b2441a', zip: '#ffd23f', sleeve: ['#2e2428', '#1c1518'] },

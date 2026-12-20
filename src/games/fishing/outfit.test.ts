@@ -131,7 +131,7 @@ describe('outfit compose', () => {
 })
 
 describe('리뷰 반영 그림', () => {
-  test('빨강·흰 깃 유니폼은 새빨간 유니폼과 맨 윗줄·가운데 선이 다르다', () => {
+  test('맨유의 흰 깃과 리버풀의 짙은 빨강이 구분된다', () => {
     const a = composePose('player-idle-down', { ...DEFAULT_OUTFIT, top: 'kit-red' })
     const b = composePose('player-idle-down', { ...DEFAULT_OUTFIT, top: 'kit-redwhite' })
     const diff = a.rows.flatMap((r, y) => [...r].flatMap((_, x) => (color(a, x, y) !== color(b, x, y) ? [1] : []))).length
@@ -139,15 +139,15 @@ describe('리뷰 반영 그림', () => {
   })
 
   test('옆모습 소매는 앞뒤 가장자리가 아니라 팔 칸', () => {
-    const sky = TOP_ART['kit-claret']!.sleeve!
+    const sleeve = TOP_ART['vest']!.sleeve!
     // 도구를 든 idle-side 팔: 13~17행 x5~8, 앞 가장자리(x11 지퍼 칸)는 소매색이 아니다
-    const sp = composePose('player-idle-side', { ...DEFAULT_OUTFIT, top: 'kit-claret' }, 'axe')
-    expect(sky).toContain(color(sp, 5, 14))
-    expect(sky).not.toContain(color(sp, 11, 14))
+    const sp = composePose('player-idle-side', { ...DEFAULT_OUTFIT, top: 'vest' }, 'axe')
+    expect(sleeve).toContain(color(sp, 5, 14))
+    expect(sleeve).not.toContain(color(sp, 11, 14))
     // 낚싯대를 쥐면 팔을 앞으로 뻗는다(걷기 0의 팔: 15행 x7). 지퍼 칸은 그대로 소매색이 아니다
-    const rod = composePose('player-idle-side', { ...DEFAULT_OUTFIT, top: 'kit-claret' })
-    expect(sky).toContain(color(rod, 7, 15))
-    expect(sky).not.toContain(color(rod, 11, 14))
+    const rod = composePose('player-idle-side', { ...DEFAULT_OUTFIT, top: 'vest' })
+    expect(sleeve).toContain(color(rod, 7, 15))
+    expect(sleeve).not.toContain(color(rod, 11, 14))
   })
 
   test('모자를 쓰면 뽀글·양갈래는 얼굴 옆 덧그림(hatted)을 쓰고 모자 높이(4~6행)로 부풀지 않는다', () => {
