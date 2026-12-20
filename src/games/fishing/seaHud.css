@@ -384,6 +384,10 @@
 
 .fv-panel-money { display: flex; align-items: center; gap: 5px; color: var(--fv-amber); font-weight: 750; font-size: 14px; white-space: nowrap; }
 .fv-panel-money .fv-icon { width: 19px; height: 19px; }
+.fv-catch[data-frontier] {
+  background-image: url('../../../valley-blockout/audit/frontier-tiles.jpg');
+  background-size: 800% 500%;
+}
 .fv-catch {
   display: block; flex: none; width: 62px; max-width: 90%; aspect-ratio: 156/118;
   border-radius: 10px; background: url('../../../valley-blockout/audit/catch-tiles.jpg') no-repeat;

@@ -70,7 +70,7 @@ pair(growth,'집 안 · 증축과 가구','바닥이 6×4, 8×5, 10×6, 12×7로
   '집 크기 4종은 있으나 내부 가구는 같은 예시 4개다.',null,
   shot('오두막 · 빈 방',homeMap('crescent',1)),shot('큰 집 · 가구 배치',homeMap('crescent',4,placed)))
 const coast=isleMap('crescent',8,4,[],true)
-pair(growth,'내 섬 · 해상 시설','전시관에서 13종 전시를 마친 뒤 개인 목표로 사는 등대·온천 정원·해저 관측실이다. 섬마다 지정된 바다에 생기고 방문자에게도 보인다. 길이나 수입은 늘지 않는다.',
+pair(growth,'내 섬 · 해상 시설','전시관에서 기존 13종 전시를 마친 뒤 개인 목표로 사는 등대·온천 정원·해저 관측실이다. 섬마다 지정된 바다에 생기고 방문자에게도 보인다. 길이나 수입은 늘지 않는다.',
   '마을 금고 등대와 별개로 소유한 시설 목록을 반영해야 한다.',[0,0,48,36],
   shot('시설 없음',coast),shot('시설 3종 보유',coast,{facilities:facilityScene('crescent',['lighthouse','spring','observatory'])}))
 const looks={'broken-bridge':'무너진 다리',rubble:'돌무더기',vines:'덩굴',driftwood:'통나무 더미',snowdrift:'눈더미'}
@@ -135,8 +135,8 @@ const records=['biggest','total_earned','dex','challenges'].map(key=>({gameId:'f
 pair(shared,'회관 1층 · 명예의 전당','최대어 박제, 낚시 기록 3종, 사이트 게임 기록 액자가 순위에 맞춰 갱신된다. 2층 전시관은 기능이 켜져 있으면 계단과 승강기로 이어진다. 준비 중인 방과 3·4층은 현재 해금 대상에 포함되지 않는다.',
   '액자는 장식으로 고정돼 있고 실제 게시판과 미연동이다.',[13,0,13,6],
   shot('기록 수신 전',MAPS.hall,{fame:fameFrames(null,'fishing')}),shot('낚시 기록 예시',MAPS.hall,{fame:fameFrames({records,site:[]},'fishing')}))
-pair(shared,'회관 2층 · 전시와 확장','전설 10종과 신화 3종은 각각 재포획 2마리 기증과 전시료 납부 후 받침대에 나타난다. 첫 신화 전시 후 5단계에 걸쳐 공사 테이프가 걷힌다. 전시를 모두 마치면 테마 6종의 배경·바닥·조명을 살 수 있다.',
+pair(shared,'회관 2층 · 전시와 확장','전설 13종과 신화 3종은 각각 재포획 2마리 기증과 전시료 납부 후 받침대에 나타난다. 첫 신화 전시 후 5단계에 걸쳐 공사 테이프가 걷힌다. 기존 13종을 모두 전시하면 테마 6종의 배경·바닥·조명을 살 수 있다.',
   '받침대 위치는 있지만 개인 전시 기록과 확장 단계, 테마는 반영되지 않는다.',[0,0,35,18],
   shot('빈 받침대 · 확장 전',MAPS.hall2,{gallery:galleryScene({exhibits:[],expansions:0,projects:[],theme:null})}),
-  shot('전시 13종 · 5단계 · 심해 테마',MAPS.hall2,{gallery:galleryScene({exhibits:SPECIAL_IDS,expansions:5,projects:['abyss-bg','abyss-floor','abyss-light'],theme:'abyss'})}))
+  shot('전시 16종 · 5단계 · 심해 테마',MAPS.hall2,{gallery:galleryScene({exhibits:SPECIAL_IDS,expansions:5,projects:['abyss-bg','abyss-floor','abyss-light'],theme:'abyss'})}))
 export {cases}

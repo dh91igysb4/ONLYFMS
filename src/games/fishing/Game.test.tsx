@@ -588,8 +588,8 @@ describe('fishing Game', () => {
     expect(within(rods).getByRole('button', { name: '구매' })).toBeDisabled()
     expect(within(rods).getByText('JWD가 부족합니다')).toBeInTheDocument()
     expect(within(rods).getAllByText('이전 단계를 먼저 사야 합니다')).toHaveLength(4)
-    // 5단계(백골)는 난파선 앞바다를 연다, 6단계(용왕)는 고급 장비: 신화 말고는 없어도 모든 물고기를 낚는다
-    expect(within(rods).getAllByText('난파선 앞바다(원양 어선)를 열 수 있습니다')).toHaveLength(1)
+    // 5단계(백골)는 난파선 앞바다와 유빙 바다를 연다, 6단계(용왕)는 고급 장비: 신화 말고는 없어도 모든 물고기를 낚는다
+    expect(within(rods).getAllByText('난파선 앞바다(원양 어선)·유빙 바다(쇄빙선)를 열 수 있습니다')).toHaveLength(1)
     expect(within(rods).getAllByText('고급 장비 · 신화 말고는 없어도 모든 물고기를 낚습니다')).toHaveLength(1)
     unmount()
 
@@ -645,7 +645,7 @@ describe('fishing Game', () => {
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     const dex = screen.getByRole('region', { name: '도감' })
     const tabs = within(dex).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['바닷가 마을 0/19', '마을 강 0/12', '숲 0/19', '산 호수 0/13', '동굴 0/16', '섬 0/19', '갯벌 0/19', '늪지 0/17', '산정 호수 0/20', '난파선 앞바다 0/21'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['바닷가 마을 0/19', '마을 강 0/12', '숲 0/19', '산 호수 0/13', '동굴 0/16', '섬 0/19', '갯벌 0/19', '늪지 0/17', '산정 호수 0/20', '난파선 앞바다 0/21', '안개 계곡 0/13', '등대 갯바위 0/14', '유빙 바다 0/13'])
     expect(within(dex).getByRole('tab', { name: /마을 강/ })).toHaveAttribute('aria-selected', 'true')
     expect(within(dex).getAllByText('???')).toHaveLength(12)
     fireEvent.click(within(dex).getByRole('tab', { name: /숲/ }))
@@ -654,11 +654,11 @@ describe('fishing Game', () => {
     expect(within(dex).getAllByText('???')).toHaveLength(19)
   })
 
-  test('dex shows per-area counts and the overall n/175 on top; caught names only on their tab', async () => {
+  test('dex shows per-area counts and the overall n/215 on top; caught names only on their tab', async () => {
     await mount(makeView({ dex: { anchovy: { count: 1, maxCm: 10 }, 'pale-chub': { count: 2, maxCm: 12 } } }))
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     const dex = screen.getByRole('region', { name: '도감' })
-    expect(within(dex).getByText('2/175종')).toBeInTheDocument()
+    expect(within(dex).getByText('2/215종')).toBeInTheDocument()
     expect(within(dex).getByRole('tab', { name: /바닷가 마을/ })).toHaveTextContent('1/19')
     expect(within(dex).getByRole('tab', { name: /마을 강/ })).toHaveTextContent('1/12')
     expect(within(dex).getByText('멸치')).toBeInTheDocument()
@@ -668,11 +668,11 @@ describe('fishing Game', () => {
     expect(within(dex).queryByText('멸치')).not.toBeInTheDocument()
   })
 
-  test('dex: 10 tabs in AREAS order, new spot names shown for caught species', async () => {
+  test('dex: 13 tabs in AREAS order, new spot names shown for caught species', async () => {
     await mount(makeView({ dex: { 'bat-catfish': { count: 1, maxCm: 50 }, lionfish: { count: 1, maxCm: 30 }, 'rainbow-trout': { count: 1, maxCm: 40 } } }))
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     const dex = screen.getByRole('region', { name: '도감' })
-    expect(within(dex).getAllByRole('tab')).toHaveLength(10)
+    expect(within(dex).getAllByRole('tab')).toHaveLength(13)
     fireEvent.click(within(dex).getByRole('tab', { name: /동굴/ }))
     expect(within(dex).getByText('수정 웅덩이 · 사계절')).toBeInTheDocument()
     fireEvent.click(within(dex).getByRole('tab', { name: /섬/ }))
@@ -1311,11 +1311,11 @@ describe('fishing Game', () => {
     await flush()
     expect(calls('hook')).toHaveLength(1)
   })
-  test('dex shows spawn conditions only for caught species, legend mark, and n/175', async () => {
+  test('dex shows spawn conditions only for caught species, legend mark, and n/215', async () => {
     await mount(makeView({ dex: { pufferfish: { count: 1, maxCm: 20 }, grouper: { count: 1, maxCm: 90 } }, legends: ['grouper'] }))
     fireEvent.click(screen.getByRole('button', { name: '도감' }))
     const dex = screen.getByRole('region', { name: '도감' })
-    expect(within(dex).getByText('2/175종')).toBeInTheDocument()
+    expect(within(dex).getByText('2/215종')).toBeInTheDocument()
     expect(within(dex).getByText('여름 · 맑음')).toBeInTheDocument()
     expect(within(dex).getByText('부두 · 겨울')).toBeInTheDocument()
     expect(within(dex).getByText('전설')).toBeInTheDocument()
@@ -2971,23 +2971,26 @@ describe('도전과제·순간이동기', () => {
     await advance(300)
   }
 
-  test('과제 버튼 → 도전과제 10개(지역 순서), 진행 n/count, 완료 과제는 완료 표시, 깬 과제 n/10', async () => {
+  test('과제 버튼 → 도전과제 13개(지역 순서), 진행 n/count, 완료 과제는 완료 표시, 깬 과제 n/13', async () => {
     await mount(makeView({ challenges: { 'pier-perfect': { progress: 1, done: false }, 'river-rain': { progress: 5, done: true } } }), SAND)
     fireEvent.click(screen.getByRole('button', { name: '과제' }))
     fireEvent.click(screen.getByRole('tab', { name: '지역 과제' }))
     const panel = screen.getByRole('region', { name: '지역 과제' })
     const items = within(panel).getAllByRole('listitem')
-    expect(items).toHaveLength(10)
+    expect(items).toHaveLength(13)
     expect(items[6]).toHaveTextContent('갯벌 · 물때를 아는 사람')
     expect(items[7]).toHaveTextContent('늪지 · 안개 속의 밤낚시')
     expect(items[8]).toHaveTextContent('산정 호수 · 얼음 위의 인내')
     expect(items[9]).toHaveTextContent('난파선 앞바다 · 심해의 밤')
+    expect(items[10]).toHaveTextContent('안개 계곡 · 안개 속 여울')
+    expect(items[11]).toHaveTextContent('등대 갯바위 · 갯바위의 물때')
+    expect(items[12]).toHaveTextContent('유빙 바다 · 얼음 끝의 낚시꾼')
     expect(items[0]).toHaveTextContent('바닷가 마을 · 부두의 명수')
     expect(items[0]).toHaveTextContent('부두에서 완벽하게 3마리 낚기')
     expect(items[0]).toHaveTextContent('1/3')
     expect(items[1]).toHaveTextContent('완료 · 순간이동기 켜짐')
     expect(items[2]).toHaveTextContent('0/3')
-    expect(within(panel).getByText('깬 과제 1/10')).toBeInTheDocument()
+    expect(within(panel).getByText('깬 과제 1/13')).toBeInTheDocument()
     // 도전과제는 투자액에 들어가 밸리 진행(활동 한도·진행 배율)에 반영된다
     expect(items[0]).toHaveTextContent('밸리 진행에 반영됩니다')
     expect(items[9]).toHaveTextContent('밸리 진행에 반영됩니다')
@@ -3115,7 +3118,7 @@ describe('도전과제·순간이동기', () => {
     expect(actionButton()).toHaveTextContent('살펴보기')
   })
 
-  test('challenges가 없는 옛 서버 응답: 그려지고 이동기는 꺼짐, 과제 목록은 0/10', async () => {
+  test('challenges가 없는 옛 서버 응답: 그려지고 이동기는 꺼짐, 과제 목록은 0/13', async () => {
     const old = makeView() as Partial<View>
     delete old.challenges
     await mount(old as View, AT_VILLAGE_TP)
@@ -3123,7 +3126,7 @@ describe('도전과제·순간이동기', () => {
     expect(lastScene().teleporterOn).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: '과제' }))
     fireEvent.click(screen.getByRole('tab', { name: '지역 과제' }))
-    expect(screen.getByText('깬 과제 0/10')).toBeInTheDocument()
+    expect(screen.getByText('깬 과제 0/13')).toBeInTheDocument()
   })
 })
 
@@ -5569,5 +5572,29 @@ describe('fishing Game: 이어 걷기', () => {
     expect(s.map.id).toBe('river')
     expect(s.fade).toBe(0)
     expect(Math.floor(s.player.pos.y / TILE)).toBeGreaterThan(RIVER.h - 4)
+  })
+})
+
+describe('신규 지역 낚싯대 조건', () => {
+  test('상점은 카본과 명장 낚싯대로 열 수 있는 지역을 구분한다', async () => {
+    await mountAtShop(makeView())
+    const rods = within(screen.getByRole('list', { name: '낚싯대 목록' }))
+    expect(rods.getByText('안개 계곡(계곡 길 정비)를 열 수 있습니다')).toBeInTheDocument()
+    expect(rods.getByText('등대 갯바위(갯바위 장화)를 열 수 있습니다')).toBeInTheDocument()
+  })
+
+  test.each([
+    ['gorge', RIVER, '카본 낚싯대'],
+    ['cape', VILLAGE, '명장의 낚싯대'],
+  ] as const)('%s 해금이 거절되면 해당 지역의 낚싯대 단계를 표시한다', async (target, map, name) => {
+    const { front } = map.gates.find(g => g.area === target)!
+    await mount(makeView({ gold: 500_000, rodTier: 5 }), { area: map.id, pos: tileCenter(front.tx, front.ty), facing: front.facing })
+    press()
+    release()
+    await advance(300)
+    route({ unlockArea: () => Promise.reject(new ApiError('need_rod', 400)) })
+    fireEvent.click(within(screen.getByRole('region', { name: '지역 열기' })).getByRole('button', { name: '열기' }))
+    await flush()
+    expect(screen.getByText(name + ' 이상이 있어야 합니다')).toBeInTheDocument()
   })
 })

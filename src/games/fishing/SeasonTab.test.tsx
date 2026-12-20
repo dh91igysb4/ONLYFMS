@@ -26,7 +26,7 @@ test('일반 도감의 새 모델과 이번 주에 잡은 기록은 구분한다
   expect(screen.getByText('은연어 모형')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: '계절 도감' }))
   expect(screen.getByRole('progressbar')).toHaveAttribute('value','1')
-  expect(screen.getByRole('progressbar')).toHaveAttribute('max','15')
+  expect(screen.getByRole('progressbar')).toHaveAttribute('max','18')
   expect(panel.container.querySelectorAll('[data-caught]')).toHaveLength(1)
   expect(screen.getByText('✓ ' + name(caught))).toBeVisible()
   expect(screen.queryByText('은연어 모형')).toBeNull()
@@ -43,7 +43,7 @@ test('과제 창도 같은 주를 반영하고 주가 바뀌면 이전 주 체�
   expect(screen.getByRole('progressbar')).toHaveAttribute('value','1')
   panel.rerender(<GoalsPanel {...props} now={now+604800000}/>)
   expect(screen.getByRole('progressbar')).toHaveAttribute('value','0')
-  expect(screen.getByRole('progressbar')).toHaveAttribute('max','19')
+  expect(screen.getByRole('progressbar')).toHaveAttribute('max','22')
   expect(panel.container.querySelector('[data-item="deco-parasol"]')).toBeTruthy()
 })
 

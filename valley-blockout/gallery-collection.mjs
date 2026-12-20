@@ -133,10 +133,11 @@ function flecks(stand,time,phase,span){
 function plaques(){
   if(typeof document==='undefined')return
   const atlas=document.createElement('canvas')
-  atlas.width=1024;atlas.height=1024
+  const rows=Math.ceil(stands.size/2)
+  atlas.width=1024;atlas.height=128*rows
   const ctx=atlas.getContext('2d')
   if(!ctx)return
-  ctx.fillStyle='#14212e';ctx.fillRect(0,0,1024,1024)
+  ctx.fillStyle='#14212e';ctx.fillRect(0,0,atlas.width,atlas.height)
   ctx.textAlign='center';ctx.textBaseline='middle'
   ctx.font='bold 72px system-ui,sans-serif'
   const map=new T.CanvasTexture(atlas)
@@ -150,7 +151,7 @@ function plaques(){
     ctx.fillText(species.name,512*x+256,128*y+65,480)
     const g=new T.PlaneGeometry(.555,.139)
     const uv=g.attributes.uv
-    for(let j=0;j<4;j++)uv.setXY(j,(x+uv.getX(j))/2,1-(y+1-uv.getY(j))/8)
+    for(let j=0;j<4;j++)uv.setXY(j,(x+uv.getX(j))/2,1-(y+1-uv.getY(j))/rows)
     const label=new T.Mesh(g,mat)
     label.name='명판 · '+species.name
     label.quaternion.copy(lean)
@@ -163,6 +164,8 @@ function plaques(){
 // Span, swim tempo, excursion, and the resting pitch of each specimen.
 const pose={
   imugi:[1.17,.43,.78,.02], 'white-dragon':[1.23,.37,.71,-.04], 'dragon-king':[1.19,.96,.91,0],
+  'moon-eoreumchi':[1.21,.63,.75,.03], 'storm-kingfish':[1.33,.78,.83,-.052],
+  'glacier-king':[1.26,.36,0,.012],
   grouper:[1.13,.54,.56,.025], 'golden-mandarin':[1.12,.68,.67,-.04],
   'century-snakehead':[1.27,.48,.85,.06], 'silver-king-trout':[1.20,.57,.88,-.03],
   'fire-dragonfish':[1.23,.65,.68,-.06], 'rainbow-marlin':[1.36,.62,.8,-.09],

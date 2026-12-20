@@ -80,12 +80,15 @@ describe('spotAnchors', () => {
 })
 
 describe('placeMarkers', () => {
-  it('강: 산 호수 잠김 → 남·서 출구 + 잠긴 문, 북쪽 출구 없음; 열림 → 문 없음, 북쪽 출구', () => {
+  it('강: 산 호수 잠김 → 남·서 출구 + 잠긴 문, 북쪽 출구 없음; 산 호수 열림 → 계곡 문만 남고 북쪽 출구', () => {
     const locked = placeMarkers(map('river'), opened())
     expect(locked.filter((m) => m.kind === 'exit').map((m) => m.kind === 'exit' && m.dir)).toEqual(['s', 'w'])
     expect(locked.find((m) => m.kind === 'gate')).toMatchObject({ area: 'lake', tx: 24.5, ty: 2.5 })
     const open = placeMarkers(map('river'), opened('lake'))
-    expect(open.some((m) => m.kind === 'gate')).toBe(false)
+    expect(open.filter((m) => m.kind === 'gate')).toMatchObject([{ area: 'gorge', tx: 46, ty: 6.5 }])
+    const both = placeMarkers(map('river'), opened('lake', 'gorge'))
+    expect(both.some((m) => m.kind === 'gate')).toBe(false)
+    expect(both.find((m) => m.kind === 'exit' && m.target === 'gorge')).toMatchObject({ dir: 'e', tx: 47, ty: 6.5 })
     expect(open.find((m) => m.kind === 'exit' && m.target === 'lake')).toMatchObject({ dir: 'n', tx: 24.5, ty: 0 })
   })
 
@@ -100,11 +103,12 @@ describe('placeMarkers', () => {
     const v = placeMarkers(map('village'), opened())
     expect(v.find((m) => m.kind === 'shop')).toMatchObject({ tx: 13, ty: 8 })
     expect(v.some((m) => m.kind === 'exit' && m.target === 'hall')).toBe(false)
-    expect(v.map((m) => m.kind)).toEqual(['exit', 'gate', 'dock', 'shop', 'teleporter'])
+    expect(v.map((m) => m.kind)).toEqual(['exit', 'gate', 'gate', 'dock', 'shop', 'teleporter'])
     expect(v[1]).toMatchObject({ area: 'tideflat', tx: 1, ty: 20 })
-    expect(v[2]).toMatchObject({ target: 'island', tx: 42, ty: 29 })
-    expect(v[4]).toMatchObject({ tx: 35.5, ty: 20.5 })
-    expect(placeMarkers(map('village'), opened('tideflat')).map((m) => m.kind)).toEqual(['exit', 'exit', 'dock', 'shop', 'teleporter'])
+    expect(v[2]).toMatchObject({ area: 'cape', tx: 46, ty: 20 })
+    expect(v[3]).toMatchObject({ target: 'island', tx: 42, ty: 29 })
+    expect(v[5]).toMatchObject({ tx: 35.5, ty: 20.5 })
+    expect(placeMarkers(map('village'), opened('tideflat')).map((m) => m.kind)).toEqual(['exit', 'exit', 'gate', 'dock', 'shop', 'teleporter'])
     const i = placeMarkers(map('island'), opened('island'))
     expect(i.some((m) => m.kind === 'exit')).toBe(false)
     expect(i.find((m) => m.kind === 'dock')).toMatchObject({ target: 'village' })

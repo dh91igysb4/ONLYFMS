@@ -28,10 +28,14 @@ describe('teleportFee', () => {
     expect(teleportFee('village', 'village')).toBe(TP_BASE)
   })
 
-  it('이웃 지역은 싸고(마을↔강 ≤ 40), 섬(과 그 너머 난파선)과의 요금은 뭍 쌍의 최대 요금의 세 배 이상', () => {
+  it('이웃 지역은 싸고(마을↔강 ≤ 40), 섬(과 그 너머 난파선)과의 요금은 기존 뭍 쌍의 최대 요금의 세 배 이상', () => {
     expect(teleportFee('village', 'river')).toBeLessThanOrEqual(40)
-    const land = IDS.filter((id) => id !== 'island' && id !== 'wreck')
-    const maxLand = Math.max(...pairs(land).map(([a, b]) => teleportFee(a, b)))
+    const land = IDS.filter((id) => !['island', 'wreck', 'floe'].includes(id))
+    const original = land.filter((id) => id !== 'gorge' && id !== 'cape')
+    const maxLand = Math.max(...pairs(original).map(([a, b]) => teleportFee(a, b)))
     for (const id of land) expect(teleportFee(id, 'island'), id).toBeGreaterThanOrEqual(3 * maxLand)
+    expect(teleportFee('village', 'cape')).toBeLessThanOrEqual(40)
+    expect(teleportFee('river', 'gorge')).toBeLessThanOrEqual(40)
+    expect(teleportFee('cape', 'floe')).toBe(50)
   })
 })

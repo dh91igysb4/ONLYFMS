@@ -16,7 +16,7 @@ const stations=[
   [5,.53,.38],[5.55,.94,.281],[6.5,1.39,.208],[7.5,1.89,.153],[8.5,2.36,.094],[9.5,2.83,.057],
   [10.5,3.22,.033],[11,3.477,.017],[12,3.567,.002],[13,3.609,0],[17,3.622,-.038],
   [19,3.623,-.028],[25,3.614,0],[28,3.553,.079],[29,3.227,.194],
-  [30,2.818,.32],[31,2.463,.461],[32.65,2.196,.58]
+  [30,2.818,.32],[31,2.463,.461]
 ]
 function profile(z,i=1){
   const n=stations.findIndex(s=>s[0]>=z)
@@ -70,7 +70,7 @@ function hull(k,bed,ring,line){
         plank(k,c,s,b,stations.length-1,y,y+h,d)
       }
     }
-    for(const [lo,hi] of [[5.14,stations[a][0]-.077],[stations[b][0]+.077,32.42]]){
+    for(const [lo,hi] of [[5.14,stations[a][0]-.077],[stations[b][0]+.077,30.86]]){
       const frames=Math.ceil((hi-lo)/1.02)
       for(let j=0;j<=frames;j++){
         const z=lo+j*(hi-lo)/frames,h=1.351+profile(z,2)
@@ -101,7 +101,7 @@ function hull(k,bed,ring,line){
       }
     }
     line(k,rib(s,27.12,1.437),rib(s,30.77,1.772),.201,cord,.045)
-    for(let z=5.38;z<32.5;z+=.613){
+    for(let z=5.38;z<31;z+=.613){
       if(z>stations[a][0]&&z<stations[b][0])continue
       const [x]=rib(s,z,.094)
       bed.wash(x,z,.229,.448)
@@ -117,7 +117,7 @@ function run(x){
   const last=stations.findLastIndex(a=>a[1]>=w)
   function tip(a,b){return a[0]+(b[0]-a[0])*(w-a[1])/(b[1]-a[1])}
   return [first===0?5:tip(stations[first-1],stations[first]),
-    last===stations.length-1?32.65:tip(stations[last],stations[last+1])]
+    last===stations.length-1?31:tip(stations[last],stations[last+1])]
 }
 function decking(k,world){
   const rnd=randomStream(9742)
@@ -198,76 +198,18 @@ export function weatherShip(material,deck){
   }
 }
 
-// The broken stern still has a watertight transom. Planked front, inset
-// deadlights and a curved raised roof read from the walkable deck too.
-function stern(k,{ring,gull}){
-  k.box(0x643722,mid,1.64,31.906,4.287,1.97,1.59)
-  k.box(0x713e2d,mid,.321,32.457,4.288,.912,.48)
+// Row 31 is fishable abyss. Keep the open transom flush with deck level
+// between the two quarter posts so all three casts clear the stern.
+function stern(k){
+  for(let j=0;j<5;j++)k.box([tar,oak,teal,oak,pine][j],mid,-.098+.174*j,30.893,4.88,.172,.187)
+  k.box(beech,mid,.68,30.884,4.93,.064,.218)
   for(const side of sides){
-    k.facade(mid,side===1?32.668:31.121,side===1?0:PI)
-    for(let j=0;j<8;j++)k.box(j%2?0x8f502d:oak,0,.808+j*.228,.029,4.38,.219,.082)
-    for(const y of [.897,2.371])k.box(y<1?teal:tar,0,y,.096,4.587,.186,.112)
-    if(side===1)for(const y of [.195,.456,.661])k.box(y<.4?teal:tar,0,y,.069,4.454,.225,.091)
-    for(let j=-2;j<=2;j++){
-      const x=j*.801
-      if(side===-1&&abs(j)<2)continue
-      k.box(0x412b26,x,1.681,.106,.779,1.161,.097)
-      k.box(0x336c78,x,1.684,.179,.631,.983,.074)
-      for(const s of sides){
-        k.box(beech,x+s*.347,1.681,.192,.077,1.131,.151)
-        k.box(pine,x,1.682+s*.54,.184,.684,.086,.134)
-      }
-      k.box(pine,x,1.681,.256,.051,1.016,.058)
-      k.box(beech,x,1.683,.224,.628,.058,.089)
-    }
-    if(side===-1){
-      k.box(tar,0,1.599,.142,1.549,1.872,.151)
-      for(let i=-3;i<=3;i++)k.box(i%2?0x367086:teal,i*.186,1.567,.221,.179,1.675,.139)
-      for(const s of sides){
-        k.box(0x573227,s*.741,1.597,.224,.165,1.789,.173)
-        k.box(pine,0,1.586+s*.748,.282,1.376,.126,.103)
-        k.box(iron,s*.461,1.584+s*.46,.299,.419,.119,.076)
-      }
-      k.box(beech,0,2.509,.222,1.848,.167,.193)
-      ring(k,bronze,0,1.954,.314,.202,.043,spin(0,0,0))
-      k.round(0x365766,0,1.954,.316,.189,.046,.183,14,spin(PI/2,0,0))
-      ring(k,bronze,-.411,1.384,.372,.094,.026,spin(0,0,0))
-      k.round(bronze,-.411,1.483,.344,.053,.121,.049,9,spin(PI/2,0,0))
-    }
-    for(const s of sides){
-      const x=s*2.087
-      k.box(tar,x,1.563,.173,.161,1.977,.214)
-      k.box(pine,x,1.582,.294,.116,1.983,.075)
-      k.box(iron,x,2.197,.471,.096,.071,.437)
-      k.round(iron,x,1.906,.636,.173,.457,.177,6)
-      k.round(0xffdc70,x,1.896,.636,.184,.339,.18,6)
-      for(let j=0;j<6;j++){
-        const a=j*PI/3
-        k.box(iron,x+.166*sin(a),1.901,.636+.166*cos(a),.029,.375,.029)
-      }
-      k.round(bronze,x,2.116,.636,.216,.17,.043,6)
-    }
+    const x=mid+side*2.11
+    k.box(tar,x,.511,30.75,.23,1.184,.253)
+    k.box(bronze,x,1.07,30.75,.26,.102,.281)
+    for(let i=0;i<3;i++)k.round(cord,x,.803+.047*i,30.75,.183,.043,.186,10)
+    for(let i=1;i<5;i++)k.round(iron,mid+side*.415*i,.713,30.885,.022,.013,.022,7)
   }
-  k.facade(0,0,0)
-  for(const s of sides){
-    const x=mid+s*2.165
-    for(let j=0;j<7;j++)k.box(j%2?pine:0x8f502d,x,1.027+j*.236,31.914,.11,.228,1.635)
-    for(const z of [31.478,32.297]){
-      k.round(0x365766,x+s*.077,1.992,z,.238,.121,.239,14,spin(0,0,PI/2))
-      ring(k,bronze,x+s*.143,1.992,z,.251,.047,spin(0,PI/2,0))
-    }
-  }
-  // Circular roof section with metal standing seams. The ridge narrows
-  // outwards and follows the roll of the cabinet, closing both gables.
-  for(let i=-7;i<=7;i++){
-    const x=.321*i,y=3.045-.078*x*x
-    const q=spin(0,0,-Math.atan(.156*x))
-    k.box(0x7a4627,mid+x,(2.448+y)*.5,31.896,.327,y-2.448,1.797)
-    k.box(i%2?0x32657a:0x2d5e71,mid+x,y,31.896,.343,.177,2.33,q)
-    k.box(0x468293,mid+x,y+.108,31.896,.033,.067,2.298,q)
-    for(const s of sides)k.box(bronze,mid+x,y-.026,31.896+1.156*s,.344,.184,.127,q)
-  }
-  gull(k,mid,3.187,31.63)
 }
 
 export function shipwright(world,make,bed,tools){
@@ -276,7 +218,7 @@ export function shipwright(world,make,bed,tools){
   hull(outer,bed,tools.ring,tools.line)
   const deck=make('난파선 · 갑판')
   decking(deck,world)
-  stern(make('난파선 · 선장실','house'),tools)
+  stern(make('난파선 · 열린 선미'))
   return deck
 }
 

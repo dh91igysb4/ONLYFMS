@@ -1,3 +1,4 @@
+import {frontier} from './frontier.mjs'
 import {rockFerry} from './ferry.mjs'
 import {valleyAir} from './valley-air.mjs'
 import {gradeShore} from './seam-ground.mjs'
@@ -24,7 +25,7 @@ import {randomStream} from './scenery.mjs'
 // Vapour in the hot spring and spray along the two waterfall lips. Keep
 // particles in world space so the snow bank can occlude the rising plumes.
 function mist(scene,id,time){
-  const source={summit:[41.5,2.19,12.2,3.23,2.42],forest:[23.5,.18,6.62,3.1,.58],
+  const source={gorge:[37.5,.13,6.39,3.14,.84],summit:[41.5,2.19,12.2,3.23,2.42],forest:[23.5,.18,6.62,3.1,.58],
     lake:[29,2.21,4.57,2.23,.72]}[id]
   if(!source)return
   const [x,y,z,w,d]=source,rand=randomStream(753),steam=id==='summit'
@@ -68,6 +69,7 @@ export function buildRegion(world,time,links,inspectSource,rig){
     ...sea(world,scene,time),...depths(world,scene,time),...mountainScenery(world,scene,time)]
   const marshLife=wetland(world,scene,time)
   const household=homestead(world,scene,time)
+  frontier(scene,world,models)
   mist(scene,id,time)
   if(id==='forest')pathLitter(scene,world)
   projectRegion(scene,world,coast)

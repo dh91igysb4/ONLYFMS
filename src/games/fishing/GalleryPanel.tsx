@@ -2,10 +2,11 @@
 // 값과 규칙은 서버 view(gallery)와 gallery.ts를 그대로 보여 주고, 행동은 onAct로만 올린다. 기능 플래그가 꺼져 있으면 Game이 그리지 않는다.
 import { useContext } from 'react'
 import { SPECIES } from './data.ts'
+import { HALL2_PEDESTALS } from './maps/hall2.ts'
 import { ItemArt, ItemIcon } from './ItemIcon.tsx'
 import { FishIcon } from './FishIcon.tsx'
 import {
-  ADV_CALM_ALT, ADV_POTIONS, CALM_ALT, DONATE_NEED, EXPANSIONS, MAT_AREAS, POTION_IDS, POTIONS, PROJECTS, SPECIAL_IDS, THEMES,
+  ADV_CALM_ALT, ADV_POTIONS, CALM_ALT, CORE_EXHIBIT_IDS, DONATE_NEED, EXPANSIONS, MAT_AREAS, POTION_IDS, POTIONS, PROJECTS, SPECIAL_IDS, THEMES,
   expansionMats, exhibitFee, hasMats, newGallery, stageB, stageC, type Gallery, type MatArea, type PotionId, type Recipe,
 } from './gallery.ts'
 import type { Action, View } from './logic.ts'
@@ -29,14 +30,18 @@ export function GalleryPanel({ view, busy, onAct }: Props) {
   const g = galleryOf(view)
   const B = stageB(g)
   const C = stageC(g)
+  const progress = g.exhibits.length === SPECIAL_IDS.length ? '모든 전시 완료'
+    : C ? '기본 전시 완료 · 포션 3병 만들기와 테마가 열렸습니다'
+    : B ? '첫 신화를 전시해 재료·포션·확장이 열렸습니다'
+    : '첫 신화를 전시하면 재료·포션·확장이 열립니다'
   const can = (r: Recipe) => hasMats(g.mats, r.mats) && view.gold >= r.gold
   return (
     <section className="fish-panel-body" aria-label="전시관">
-      <p className="muted">{`전시 ${g.exhibits.length}/${SPECIAL_IDS.length} · ${C ? '13종 전시 완료' : B ? '첫 신화 전시 완료: 재료·포션·확장이 열렸습니다' : '첫 신화를 전시하면 재료·포션·확장이 열립니다'}`}</p>
+      <p className="muted">{`전시 ${g.exhibits.length}/${SPECIAL_IDS.length} · ${progress}`}</p>
 
       <h3 className="fish-panel-sub">영구 전시</h3>
       <ul className="fish-rods" aria-label="전시">
-        {SPECIAL_IDS.map((id) => {
+        {Object.keys(HALL2_PEDESTALS).map((id) => {
           const s = SPECIES.find((x) => x.id === id)!
           const found = view.legends.includes(id)
           const shown = g.exhibits.includes(id)
@@ -58,6 +63,7 @@ export function GalleryPanel({ view, busy, onAct }: Props) {
           )
         })}
       </ul>
+      {B && !C && <p className="muted">기본 {CORE_EXHIBIT_IDS.length}종을 모두 전시하면 포션 3병 만들기와 테마가 열립니다.</p>}
       <p className="muted">연구로 다시 잡은 물고기를 가방 "기증" 모드에서 2마리 기증하면 전시할 수 있습니다</p>
 
       {B && (

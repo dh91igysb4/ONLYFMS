@@ -16,8 +16,8 @@ for(const [make,ids] of [[finfish,finfishIds],[myth,mythIds],[coast,coastIds],[s
   }
 }
 export const catchIds=[...factories.keys()]
-const longBody=new Set('imugi white-dragon fire-dragonfish hairtail conger eel lamprey moray oarfish swamp-eel lava-eel ribbon-eel white-cave-eel loach'.split(' '))
-const mantle=new Set('squid octopus giant-squid small-octopus vampire-squid firefly-squid'.split(' '))
+const longBody=new Set('mottled-eel striped-loach eel-catfish imugi white-dragon fire-dragonfish hairtail conger eel lamprey moray oarfish swamp-eel lava-eel ribbon-eel white-cave-eel loach'.split(' '))
+const mantle=new Set('bigfin-squid cuttlefish squid octopus giant-squid small-octopus vampire-squid firefly-squid'.split(' '))
 
 // Sample a travelling wave by distance along the coils. Claws, horns,
 // armour and the pearl follow their own parent instead of bending by X.

@@ -8,8 +8,11 @@ const ids = (id: keyof typeof MAPS) => neighboursOf(MAPS[id]!).map((n) => n.map.
 
 describe('한 장처럼 이어 걷기', () => {
   it('이웃: 마을·강·숲·늪지·갯벌은 잇대어 그리고, 산 호수·산정 호수는 먼 곳(암전)이라 잇지 않는다', () => {
-    expect(ids('village')).toEqual(['river', 'tideflat'])
-    expect(ids('river')).toEqual(['forest', 'village'])
+    expect(ids('village')).toEqual(['cape', 'river', 'tideflat'])
+    expect(ids('river')).toEqual(['forest', 'gorge', 'village'])
+    expect(ids('cape')).toEqual(['village'])
+    expect(ids('gorge')).toEqual(['river'])
+    expect(ids('floe')).toEqual([])
     expect(ids('forest')).toEqual(['river', 'swamp', 'tideflat'])
     expect(ids('lake')).toEqual([])
     expect(ids('summit')).toEqual([])
@@ -44,7 +47,7 @@ describe('한 장처럼 이어 걷기', () => {
   })
 
   it('이어진 변의 출구 칸에서 바깥으로 걸으면(실제 걸음 간격으로) 이웃 맵으로 넘어간다', () => {
-    for (const id of ['village', 'river', 'forest', 'swamp', 'tideflat'] as const) {
+    for (const id of ['village', 'river', 'forest', 'swamp', 'tideflat', 'cape', 'gorge'] as const) {
       const m = MAPS[id]!
       for (const e of m.exits) {
         if (!('edge' in e) || !isSeam(m, e)) continue

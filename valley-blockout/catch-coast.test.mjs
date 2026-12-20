@@ -60,9 +60,9 @@ function contactGroups(geo){
   })
 }
 
-test('갑각류·연체동물·양서류 등 31종은 색을 지워도 구분되며 각 부속물이 몸에 이어진다',()=>{
+test('갑각류·연체동물·양서류 등 38종은 색을 지워도 구분되며 각 부속물이 몸에 이어진다',()=>{
   const ids=new Set(SPECIES.map(s=>s.id)),shapes=[]
-  assert.equal(coastIds.length,31)
+  assert.equal(coastIds.length,38)
   for(const id of coastIds){
     assert.ok(ids.delete(id),id)
     const group=coast(id)

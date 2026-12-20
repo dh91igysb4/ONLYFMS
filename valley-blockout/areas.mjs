@@ -1,3 +1,4 @@
+import {CAPE_LIGHTHOUSE} from '../src/games/fishing/maps/cape.ts'
 import {shorelines} from './relief.mjs'
 import {scenicLots} from './region-lots.mjs'
 // Import pure map constructors only. No account, save file, or game server is involved.
@@ -15,7 +16,7 @@ import { village, materials, cells } from './layout.mjs'
 
 export const names=Object.fromEntries(AREAS.map(a=>[a.id,a.name]))
 export const groups={
-  '낚시 지역':['village','river','forest','lake','cave','island','tideflat','swamp','summit','wreck'],
+  '낚시 지역':['village','river','forest','lake','cave','island','tideflat','swamp','summit','wreck','gorge','cape','floe'].filter(id=>MAPS[id]),
   '회관과 생활 공간':['hall','hall2','crescent','twin','farm','home1','home2','home3','home4'],
   '폐광 · 예시 배치':Array.from({length:40},(_,i)=>'mine'+(i+1))
 }
@@ -43,6 +44,7 @@ export function source(id,preview=false){
 // Non-village routes use the original passability mask. Waterways and cliffs
 // are painted terrain; movable obstacles have a separate underlying tile.
 Object.assign(materials,{
+  breakwater:['방파제 구조물',.64,0x948e80,true],basalt:['갯바위',.61,0x827f79],quay:['방파제',.64,0xbbafa0],
   reef:['해안 바위',.24,0xbbac8c,true],
   packed:['눈길',.8,0xd1e2ed],slope:['깊은 바다',0,0x296687],
   lawn:['풀밭',.74,0x98c872],trail:['흙길',.74,0xeac387],beach:['모래',.52,0xffd79a],
@@ -59,7 +61,7 @@ Object.assign(materials,{
   flowers:['꽃밭',.74,0xb1cf69],shore:['물가',0,0x5ebec4]
 })
 const tilesByChar={
-  '~':'deep','.':'beach',',':'lawn','=':'trail',f:'flowers',r:'river',p:'pond',b:'pool',w:'falls',
+  G:'basalt','#':'quay','~':'deep','.':'beach',',':'lawn','=':'trail',f:'flowers',r:'river',p:'pond',b:'pool',w:'falls',
   H:'plank',c:'ridge',k:'lake',_:'stone',W:'cavern',u:'cavepool',q:'crystal',L:'lava',E:'trail',
   l:'lagoon',K:'jetty',m:'mud',i:'ice',g:'creek',z:'marsh',Q:'bog',d:'plank',s:'snow',
   h:'spring',e:'deck',v:'abyss',F:'floor',Y:'wall'
@@ -81,8 +83,14 @@ export function area(id,preview=false,frame=null){
   if(id==='village')return frame?{...village(),live:frame}:village()
   const m=frame?.map??source(id,preview), items=[], markers=[]
   const indoor=['home','hall','hall2'].includes(m.id),cave=['mine','cave'].includes(m.id)
-  const base=indoor?'floor':cave?'stone':id==='summit'?'snow':id==='swamp'?'moss':'lawn'
+  const base=indoor?'floor':cave?'stone':['summit','floe'].includes(id)?'snow':id==='swamp'?'moss':'lawn'
   const tiles=m.rows.map((row,z)=>[...row].map((ch,x)=>{
+    if(id==='cape'&&ch==='o'&&z>=30&&x>=43)return 'breakwater'
+    if(id==='cape'&&ch==='o'){
+      if(row[x-1]==='~'&&row[x+1]==='~')return 'deep'
+      return x<14?'beach':'basalt'
+    }
+    if(id==='gorge'&&ch==='o'&&row[x-1]==='r'&&row[x+1]==='r')return 'river'
     if(ch==='c'&&id==='summit')return 'frost'
     if(ch===','&&id==='swamp')return 'moss'
     if(ch==='F'&&m.id==='home')return 'wood'
@@ -164,6 +172,7 @@ export function area(id,preview=false,frame=null){
     else if(ch==='|')block('rail','울타리',.62,0xa26a42)
     else if(ch==='j')put('machine','작업대',x,z,1,1,1,0x975334,{front:[0,1]})
     else if(ch==='o'&&!used.has(z*m.w+x)){
+      if(id==='cape'&&x>=43&&z>=30)return
       if(['island','wreck','crescent','twin','tideflat'].includes(id)){
         tiles[z][x]=[-1,1].some(n=>row[x+n]==='~'||m.rows[z+n]?.[x]==='~')?'deep':'beach'
       }
@@ -178,7 +187,8 @@ export function area(id,preview=false,frame=null){
   if(id==='swamp')mark('수렁',...first('Q'))
   if(id==='wreck')mark('심해',24,32)
   function first(ch){const z=m.rows.findIndex(r=>r.includes(ch));return [m.rows[z].indexOf(ch),z]}
-  const start=({forest:[45,7],lake:[24,45],river:[24,31],cave:[24,31],swamp:[45,11],
+  if(id==='cape')mark('등대',CAPE_LIGHTHOUSE.tx,CAPE_LIGHTHOUSE.ty)
+  const start=({gorge:[2,7],cape:[2,20],floe:[38,29],forest:[45,7],lake:[24,45],river:[24,31],cave:[24,31],swamp:[45,11],
     tideflat:[45,16],summit:[45,48],island:[24,5],wreck:[23,4],farm:[20,25],hall:[4,16],hall2:[37,12],
     isle:[24,32],home:[Math.floor(m.w/2),m.h-2]})[m.id]||[m.fixtures[0].front.tx,m.fixtures[0].front.ty]
   const world=shorelines({id,tiles,items,markers,start,walls:[...m.walls],lowTide:!frame||frame.dyn?.tide==='low',revision:2})

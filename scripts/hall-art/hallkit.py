@@ -9,6 +9,16 @@ def C(h):
   return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 
 
+def gallery_medallion(k):
+  # 가운데 받침대를 감싸는 금실 팔각 테두리. 좌우 카펫 통로는 한 칸씩 비운다.
+  x, y = 17 * T + 8, 7 * T + 8
+  for r, color in [(12, '#7a2327'), (11, '#c9a54a'), (10, '#7a2327')]:
+    a = r // 2
+    k.d.polygon([(x + dx, y + dy) for dx, dy in (
+      (-a, -r), (a, -r), (r, -a), (r, a), (a, r), (-a, r), (-r, a), (-r, -a),
+    )], fill=C(color))
+
+
 def hexs(rgb):
   return '#%02x%02x%02x' % tuple(max(0, min(255, int(v))) for v in rgb)
 

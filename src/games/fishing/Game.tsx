@@ -389,9 +389,9 @@ const RETRY = '다시 시도해 주세요'
 /** 보석 판매 금액이 서버와 어긋났다(보석 개수가 바뀜) */
 const GEMS_CHANGED = '보석이 바뀌었습니다. 다시 확인해 주세요'
 // 낚시 로직의 오류 코드 문구. 플랫폼 공통 문구(MESSAGES)에 넣지 않고 여기서만 쓴다.
-/** need_rod: 낚싯대 요구가 있는 해금(난파선 앞바다)의 가장 낮은 단계 이름으로 만든다("백골 낚싯대 이상이 있어야 합니다") */
-const NEED_ROD_TIER = Math.min(...Object.values(UNLOCKS).flatMap((u) => (u?.minRod ? [u.minRod] : [])), ...AREAS.flatMap((a) => (a.minRod ? [a.minRod] : [])))
-const NEED_ROD = `${rodAtLeast(NEED_ROD_TIER)}이 있어야 합니다`
+// 해금 비용의 낚싯대 조건과 투척 제한은 별도다. 서버와 지역 정보가 다르면
+// 투척에 쓰이는 요구 단계가 한 가지일 때만 그 단계로 안내한다.
+const CAST_ROD_TIERS = [...new Set(AREAS.flatMap((a) => a.minRod ? [a.minRod] : []))]
 const FISHING_MESSAGES: Record<string, string> = {
   bag_empty: '팔 물고기가 없습니다',
   not_enough_gold: 'JWD가 부족합니다',
@@ -463,7 +463,7 @@ const FISHING_MESSAGES: Record<string, string> = {
   bad_floor: RETRY,
   bad_rock: RETRY,
   not_for_sale: '업적으로만 얻을 수 있습니다',
-  need_rod: NEED_ROD,
+  need_rod: '낚싯대 단계가 모자랍니다',
   spot_closed: '물이 들어와 갯골에 갈 수 없습니다',
   // 경제 P1(v27)
   feature_off: '아직 열리지 않은 기능입니다',
@@ -483,12 +483,13 @@ const FISHING_MESSAGES: Record<string, string> = {
   donated_full: '이미 2마리를 기증했습니다',
   need_donation: '같은 물고기를 2마리 기증해야 전시할 수 있습니다',
   need_mythic_exhibit: '첫 신화를 전시하면 열립니다',
-  need_all_exhibits: '13종을 모두 전시하면 열립니다',
+  need_all_exhibits: '기본 13종을 모두 전시하면 열립니다',
   potion_full: '포션 시간이 가득 찼습니다',
   no_potion: '보관한 포션이 없습니다',
   stock_full: '보관함이 가득 찼습니다',
 }
-const fishingMessage = (code: string) => FISHING_MESSAGES[code] ?? errorMessage(code)
+const fishingMessage = (code: string, requiredRod?: number) =>
+  code === 'need_rod' && requiredRod ? `${rodAtLeast(requiredRod)}이 있어야 합니다` : FISHING_MESSAGES[code] ?? errorMessage(code)
 /** 서버에 낚시(pending)가 남아 있어 지역을 못 열 때. 다시 던졌다 거두면 풀린다 */
 const UNLOCK_BUSY = '낚시를 마친 뒤에 열 수 있습니다'
 /** 서버에 낚시(pending)가 남아 있어 순간이동을 못 할 때 */
@@ -511,6 +512,9 @@ const UNLOCK_NOTICES: Partial<Record<AreaId, string>> = {
   swamp: '덩굴을 걷어 냈습니다 — 서쪽 늪지로 갈 수 있습니다',
   summit: '눈더미를 치웠습니다 — 북쪽 산정 호수로 갈 수 있습니다',
   wreck: '원양 어선을 샀습니다 — 섬 남쪽 선착장에서 난파선 앞바다로 갈 수 있습니다',
+  gorge: '길을 정비했습니다. 마을 강 동쪽에서 안개 계곡으로 갈 수 있습니다',
+  cape: '갯바위 장화를 샀습니다. 마을 동쪽 해변에서 등대 갯바위로 갈 수 있습니다',
+  floe: '쇄빙선을 샀습니다. 등대 갯바위 선착장에서 유빙 바다로 갈 수 있습니다',
 }
 const HINTS: Partial<Record<Phase, string>> = {
   charging: '떼면 던집니다',
@@ -1018,6 +1022,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
 
   // ------------------------------------------------------------ 단계
   async function cast(power: number) {
+    const area = castArea(rt.map.id)
     rt.castPower = power
     rt.bobber = castTarget(rt.map, rt.player.pos, rt.player.facing, power, dynNow())
     let res: WorldView<View, PendingView>
@@ -1026,13 +1031,14 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const sel = castBaitRef.current
       const have = sel ? econOf(viewRef.current ?? {}).baits[sel.bait] : 0
       const bait = sel && have > 0 ? { bait: sel.bait, ...(sel.target ? { target: sel.target } : {}) } : {}
-      res = await act<PendingView>({ type: 'cast', area: castArea(rt.map.id), power, spot: rt.castSpot, ...bait })
+      res = await act<PendingView>({ type: 'cast', area, power, spot: rt.castSpot, ...bait })
       if (sel && econOf(res.view).baits[sel.bait] < 1) setCastBait(null)
     } catch (e) {
       if (!alive.current) return
       const code = codeOf(e)
       setPhase('idle')
-      setNotice(code === 'bag_full' ? { kind: 'bag_full' } : { kind: 'error', text: fishingMessage(code) })
+      const tier = AREAS.find((a) => a.id === area)?.minRod ?? (CAST_ROD_TIERS.length === 1 ? CAST_ROD_TIERS[0] : undefined)
+      setNotice(code === 'bag_full' ? { kind: 'bag_full' } : { kind: 'error', text: fishingMessage(code, tier) })
       return
     }
     if (!alive.current) return
@@ -3267,7 +3273,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         return
       }
       // 창은 열어 둔 채 오류만 알린다(상점 구매와 같은 표시). busy는 장비 문구 대신 해금 문구
-      setNotice({ kind: 'error', text: code === 'busy' ? UNLOCK_BUSY : fishingMessage(code) })
+      setNotice({ kind: 'error', text: code === 'busy' ? UNLOCK_BUSY : fishingMessage(code, UNLOCKS[area]?.minRod) })
     }
   }
 

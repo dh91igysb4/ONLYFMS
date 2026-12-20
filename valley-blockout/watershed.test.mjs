@@ -107,7 +107,7 @@ test('every dry cell in the three upland maps is reachable without wading',()=>{
 })
 test('no vertical snaps on traversable edges or steps through the bridge rails',t=>{
   let maxChange=0,total=0
-  for(const id of ['river','lake','summit','swamp','tideflat']){
+  for(const id of ['river','lake','summit','swamp','tideflat','gorge','cape','floe']){
     const {w,grid}=basin(id),nav=navigation(grid)
     for(const [name,x,z,width] of footbridges)if(id===name){
       assert.ok(nav.clear([x-width*.5-.25,z],[x+width*.5+.25,z]))

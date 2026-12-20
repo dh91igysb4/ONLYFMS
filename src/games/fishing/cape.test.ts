@@ -1,6 +1,6 @@
 // 등대 갯바위(신규 지역, 기능 플래그 REGION_FLAGS.cape) 시험. 계곡과 갯바위를 켠 세계로 본다(유빙 바다·쇄빙선은 floe.test.ts).
 // 플래그를 켠 세계는 vi.mock으로 regions.ts를 바꿔 본다(data.ts·maps가 모듈을 읽을 때 플래그를 본다).
-// 플래그가 꺼진 지금 게임이 그대로인지는 regionsOff.test.ts가 본다.
+// 세 지역을 모두 끄는 구성은 regionsOff.test.ts에서 확인한다.
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./regions.ts', () => ({
@@ -115,10 +115,10 @@ describe('등대 갯바위 데이터(플래그 켬)', () => {
     for (const s of CAPE_SPECIES) expect(SPRITES[`fish-${s.id}`], s.id).toBeDefined()
   })
 
-  it('전시관: 받침대가 없는 신규 지역 전설은 전시 대상이 아니다(기존 13종 그대로)', () => {
-    expect(SPECIAL_IDS).toHaveLength(13)
-    expect(SPECIAL_IDS).not.toContain('storm-kingfish')
-    expect(HALL2_PEDESTALS['storm-kingfish']).toBeUndefined()
+  it('활성화된 지역의 전설에 전시 받침대가 있다', () => {
+    expect(SPECIAL_IDS).toHaveLength(15)
+    expect(SPECIAL_IDS).toContain('storm-kingfish')
+    expect(HALL2_PEDESTALS['storm-kingfish']).toBeDefined()
   })
 })
 

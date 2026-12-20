@@ -19,7 +19,7 @@ const seams=Object.values(MAPS).flatMap(map=>neighboursOf(map).map(n=>{
 }))
 
 test('all original paired walking edges work both ways without a fixed spawn or a stride reset',()=>{
-  assert.equal(seams.length,10)
+  assert.equal(seams.length,14)
   for(const {id,to,dx,dz,key,gate,ox,oz} of seams){
     assert.deepEqual(tourShift(id,to.id),[ox,oz])
     for(const thumb of [false,true]){
@@ -64,7 +64,7 @@ test('unmarked paths match the original walkable banks, with no shortcuts across
       else blocked++
     }
   }
-  assert.equal(openings,114)
+  assert.equal(openings,132)
   assert.ok(blocked>0)
 })
 

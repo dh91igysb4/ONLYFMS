@@ -19,8 +19,8 @@ const spans={
 }
 for(const [id,x,z,w,d] of footbridges)(spans[id]??=[]).push([x-w/2,z-d/2,x+w/2,z+d/2])
 const near=(x,y,label)=>assert.ok(Math.abs(x-y)<1e-6,label+' '+x+' != '+y)
-test('17 rigid decks, including forks and gangways, line up with their collision spans',()=>{
-  assert.equal(Object.values(spans).flat().length,17)
+test('18 rigid decks, including forks and gangways, line up with their collision spans',()=>{
+  assert.equal(Object.values(spans).flat().length,18)
   for(const [id,decks] of Object.entries(spans)){
     const world=area(id,true),s=regionShape(id),nav=navigation(walkGrid(world))
     const {coast,scene,player}=buildRegion(world,{value:0},exits(id,world))

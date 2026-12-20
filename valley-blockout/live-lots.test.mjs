@@ -95,7 +95,7 @@ test('live footbridge sides remain level with the deck wherever players can cros
   }
 })
 
-test('all ten directed seams and their two-tile approaches retain the original gaps',()=>{
+test('all fourteen directed seams and their two-tile approaches retain the original gaps',()=>{
   for(const tide of ['low','high']){
     const dyn={...low,tide}
     let directions=0
@@ -123,6 +123,6 @@ test('all ten directed seams and their two-tile approaches retain the original g
       assert.ok(open>0,map.id+' → '+n.map.id)
       directions++
     }
-    assert.equal(directions,10)
+    assert.equal(directions,14)
   }
 })

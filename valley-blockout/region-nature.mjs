@@ -43,7 +43,7 @@ function rushes(k,snow,weed){
 function stone(k,a,id,variant){
   if(id==='forest'&&a.kind==='rock')return mossRock(k,variant)
   const {leaf,round,facade}=k
-  const ore=a.kind==='ore',snow=id==='summit',rand=randomStream(27831+variant*71)
+  const ore=a.kind==='ore',snow=id==='summit'||id==='floe',rand=randomStream(27831+variant*71)
   const colors=snow?[0x43586b,0x688397,0x99b6c9,0xdff4ff]:
     a.name==='단단한 돌'?[0x2f2e42,0x45465a,0x61647c,0x9195a9]:
     ore||id==='cave'?[0x41394c,0x685d76,0x84758c,0xab9eab]:[0x39424c,0x727f89,0x9eabb3,0xc8d1d6]
@@ -176,7 +176,7 @@ export function nature(world,scene,time){
         mesh=makeProp('portal')
         mesh.position.set(x,y,z)
       }else{
-        mesh=makeProp('ferry')
+        mesh=makeProp('ferry',undefined,false,0,['cape','floe'].includes(world.id))
         seaBreeze(mesh.material,time)
         moor(scene,mesh,world.tiles,a,y)
       }

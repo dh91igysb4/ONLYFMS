@@ -6,7 +6,7 @@ import type { Fish, View } from './logic.ts'
 import { GalleryPanel } from './GalleryPanel.tsx'
 import { BagPanel } from './Menus.tsx'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
-import { SPECIAL_IDS, newGallery, type Gallery } from './gallery.ts'
+import { CORE_EXHIBIT_IDS, SPECIAL_IDS, newGallery, type Gallery } from './gallery.ts'
 
 vi.mock('./sprites.ts', () => ({ spriteDataUrl: vi.fn((name: string) => `data:${name}`) }))
 
@@ -24,10 +24,22 @@ const panel = (view: View) => {
 }
 
 describe('GalleryPanel', () => {
-  test('옛 서버(gallery 없음)도 그린다: 13종 모두 ??? , 재료·포션은 숨김', () => {
+  test('옛 서버(gallery 없음)도 그린다: 16종 모두 ??? , 재료·포션은 숨김', () => {
     render(<GalleryPanel view={{ ...makeView(), gallery: undefined }} busy={false} onAct={() => {}} />)
-    expect(screen.getAllByText('???')).toHaveLength(13)
+    expect(screen.getAllByText('???')).toHaveLength(16)
     expect(screen.queryByRole('list', { name: '포션' })).toBeNull()
+  })
+  test('한 목록에서 신규 전설을 전시할 수 있고 기존 13종 보상은 유지된다', () => {
+    const onAct = panel(makeView({ legends: [...SPECIAL_IDS] }, { exhibits: [...CORE_EXHIBIT_IDS], donated: { 'glacier-king': 2 } }))
+    const entries = within(screen.getByRole('list', { name: '전시' })).getAllByRole('listitem')
+    expect(entries).toHaveLength(16)
+    expect(entries[4]).toHaveTextContent('달빛 어름치')
+    expect(entries[8]).toHaveTextContent('폭풍왕 부시리')
+    expect(entries[12]).toHaveTextContent('빙해 대왕게')
+    expect(screen.getByText(/전시 13\/16 · 기본 전시 완료/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: '금전 포션 3병 만들기' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '빙해 대왕게 전시' }))
+    expect(onAct).toHaveBeenCalledWith({ type: 'exhibit', species: 'glacier-king', price: 100_000 }, expect.any(String))
   })
   test('기증 2마리가 찬 전설만 전시 버튼이 눌리고, 전시료를 보낸다', () => {
     const onAct = panel(makeView({ legends: ['grouper', 'golden-mandarin'] }, { donated: { grouper: 2, 'golden-mandarin': 1 } }))
@@ -45,7 +57,7 @@ describe('GalleryPanel', () => {
     expect(onAct).toHaveBeenLastCalledWith({ type: 'expand', stage: 1, price: 90_000 }, expect.any(String))
     expect(screen.queryByRole('list', { name: '완료 후 목표' })).toBeNull()
   })
-  test('13종 전시 뒤: 3병 만들기·마시기, 완료 후 목표 사기, 산 배경 테마만 고를 수 있다', () => {
+  test('16종 전시 뒤: 3병 만들기·마시기, 완료 후 목표 사기, 산 배경 테마만 고를 수 있다', () => {
     const onAct = panel(makeView({ legends: [...SPECIAL_IDS] }, { exhibits: [...SPECIAL_IDS], mats: { village: 99, tideflat: 99, cave: 99 }, stock: { gold: 2 }, projects: ['sea-bg'] }))
     fireEvent.click(screen.getByRole('button', { name: '금전 포션 3병 만들기' }))
     expect(onAct).toHaveBeenLastCalledWith({ type: 'brew', potion: 'gold', price: 4500, adv: true }, expect.any(String))

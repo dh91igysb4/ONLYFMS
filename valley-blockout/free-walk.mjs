@@ -22,7 +22,7 @@ export function walkingHeight(world,grid,[x,z]){
   if(world.id){
     const deck=deckAt(world.id,x,z)
     if(deck!==null)return deck
-    if(!['plank','deck','jetty'].includes(world.tiles[j][i])){
+    if(!['plank','deck','jetty','quay','breakwater','basalt'].includes(world.tiles[j][i])){
       const ground=terrainHeight(world,x,z)
       if(ground!==null)return ground
     }

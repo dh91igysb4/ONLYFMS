@@ -2,9 +2,10 @@
 // carving units. Positive Y is dorsal and the left flank faces +Z.
 import * as T from 'three'
 import {dragonKing} from './catch-king.mjs'
+import {enabledCatch} from './catch-active.mjs'
 import {SPRITES} from '../src/games/fishing/sprites.ts'
 
-export const mythIds='imugi white-dragon dragon-king fire-dragonfish rainbow-marlin oarfish stingray hammerhead sawshark anglerfish footballfish cave-lantern lanternfish lionfish pufferfish river-puffer porcupinefish sunfish flounder olive-flounder sturgeon flyingfish hairtail eel conger lava-eel swamp-eel moray ribbon-eel white-cave-eel lamprey'.split(' ')
+export const mythIds='imugi white-dragon dragon-king fire-dragonfish rainbow-marlin oarfish stingray hammerhead sawshark anglerfish footballfish cave-lantern lanternfish lionfish pufferfish river-puffer porcupinefish sunfish flounder olive-flounder sturgeon flyingfish hairtail eel conger lava-eel swamp-eel moray ribbon-eel white-cave-eel lamprey mottled-eel'.split(' ').filter(enabledCatch)
 const {PI,sin,cos,abs,max,min,pow,sqrt}=Math, tau=2*PI,sides=[-1,1]
 const V=xyz=>new T.Vector3(...xyz)
 const white='#fff9e8',ink='#161323',gold='#ffc24a',pearl='#fff2c2'
@@ -308,6 +309,7 @@ function sail(k,id,p){
 const waves={
   hairtail:[.075,.036,.055,6.2,-.21],
   oarfish:[.084,.038,.121,7.4,.54],
+  'mottled-eel':[.064,.058,.138,7.7,1.55],
   eel:[.071,.067,.118,6.5,.68],
   conger:[.085,.063,.105,5.6,1.22],
   'lava-eel':[.085,.072,.092,7.8,1.37],
@@ -372,6 +374,7 @@ function serpents(k,id,p){
   const f=gradient(p.B||p.S||p.Y||p.b,p.b||p.s||p.y,p.m||p.w||p.t||p.d||p.b,-.35)
   const frill=p.r||p.f||p.d||p.B||p.b
   const hue=(t,y,z,u)=>{
+    if(id==='mottled-eel'&&sin(t*64+u*3.1)*cos(7*u-t*21)>.34)return p.d
     if(lava&&abs(sin(31*t+1.9*y))<.37&&t>.18)return p.G
     if(moray&&cos(82*t+u*3)*sin(10*u+18*t)>.397)return p.d
     if(ribbon&&y>.75)return p.y

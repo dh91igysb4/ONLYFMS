@@ -1,5 +1,5 @@
 from PIL import Image
-from hallkit import T, Kit, C, dk, lt, mix
+from hallkit import T, Kit, C, dk, lt, mix, gallery_medallion
 
 
 # 돌려 보는 시점의 마을회관 바닥(위에서 내려다본 평면, 16px 칸, 42×18칸 = 672×288). build-hall-art.py가 부른다.
@@ -156,6 +156,7 @@ def gallery_floor(keep):
     for dd in range(4):
       box(mx - dd, y - 3 + dd, mx + dd, y - 3 + dd, CARPETD); box(mx - dd, y + 3 - dd, mx + dd, y + 3 - dd, CARPETD)
     dot(mx, y, GOLD)
+  gallery_medallion(k)
   box(19 * T, 13 * T, 33 * T - 1, 13 * T + 1, GOLD); box(19 * T, 14 * T - 2, 33 * T - 1, 14 * T - 1, GOLD)
   box(19 * T, 13 * T + 4, 33 * T - 1, 13 * T + 4, GOLDD); box(19 * T, 14 * T - 5, 33 * T - 1, 14 * T - 5, GOLDD)
   box(33 * T, 14 * T, 33 * T + 1, 17 * T - 1, GOLD); box(33 * T + 4, 14 * T + 4, 33 * T + 4, 17 * T - 1, GOLDD)

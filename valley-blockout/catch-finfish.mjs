@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {enabledCatch} from './catch-active.mjs'
 import {SPRITES} from '../src/games/fishing/sprites.ts'
 
 // In order, body plan, depth in thousandths of length, six swatches from
@@ -110,9 +111,41 @@ doctor-fish shoal 198 bBBwfn shoulder
 arowana long 247 dbBwfr coins
 scorpionfish reef 382 dbBwfd cloud
 black-porgy bream 361 dbBwfd bars
-rock-bream bream 401 bbbwfn bands`.split('\n').map(line=>line.split(' '))
+rock-bream bream 401 bbbwfn bands
+lake-minnow shoal 180 dbbwfd line
+ladislavia shoal 164 dbbwfk dots
+pungtungia carp 222 dbbwfk line
+black-pungtungia carp 245 kdbwfk bars
+liobagrus cat 204 kBbwfm cloud
+kkuguri goby 162 dBbwfd sand
+dark-bitterling tetra 344 kBbwvp dash
+rock-gudgeon goby 205 dBbwfd bars
+kawamebari bass 317 dBbwfd rosette
+eoreumchi carp 266 dBbwfd spots
+striped-loach cat 122 dbbwfk line
+moon-eoreumchi carp 282 dBbwfy stars
+filefish sail 435 dBbwfd sand
+surfperch bream 373 dBbwfd bars
+wrasse trout 264 ggbwfr line
+rabbitfish bream 387 dBbwfd dots
+damselfish sail 403 kBbwfk bands
+opaleye bream 359 dBbwfw shoulder
+eel-catfish cat 139 kBbwfy line
+scribbled-filefish sail 412 kBbwfc waves
+bulgyhead reef 366 hBbwfh cloud
+kingfish jack 235 kBbwfy line
+sevenband reef 358 dBbwfk bars
+storm-kingfish jack 246 kBbwfy chevron
+herring shoal 201 kBbwfb flutes
+atka-mackerel bass 253 dBbwfd bars
+sand-lance long 095 kBbwfw line
+sandfish goby 211 dBbwfd sand
+smelt-ice shoal 143 gbbwfw simple
+pacific-cod bass 266 dBbwfm cloud
+pollock bass 219 dBbwfd dash
+sablefish bass 228 kBBwfk flutes`.split('\n').map(line=>line.split(' '))
 const designs=new Map(plates.map(([id,plan,size,keys,pattern])=>[id,{plan,h:+size/2000,keys,pattern}]))
-export const finfishIds=[...designs.keys()]
+export const finfishIds=[...designs.keys()].filter(enabledCatch)
 
 // Nose to tail wrist at tenth-length stations. Forehead slope, depth,
 // flattening and the size of the caudal fork vary independently.
@@ -209,13 +242,14 @@ export function finfish(id,detail=false){
   const span=1-tailLength-jaw,X=t=>-.5+jaw+span*t
   const bump=(t,x,r)=>Math.exp(-(((t-x)/r)**2))
   const hook=['arowana','skygazer','chum-salmon','largemouth-bass'].includes(id)
-  const hump=id==='napoleonfish'||id==='mahi'
-  const beak=id==='parrotfish'||id==='butterflyfish'
+  const filefish=id.endsWith('filefish'),cod=id==='pacific-cod'||id==='pollock'
+  const hump=id==='bulgyhead'||id==='napoleonfish'||id==='mahi'
+  const beak=filefish||id==='parrotfish'||id==='butterflyfish'
   const nose=h*(hook?.32:beak?-.35:cat||goby?-.04:plan==='carp'?-.31:hump?-.38:-.14)
   function depth(t){
     const snub=(goby||cat||hump||id==='clownfish'||id==='parrotfish')
     const blunt=snub?.35:reef||hook?.49:.62
-    const crown=(hump?.166*bump(t,.215,.128):0)+(id==='butterflyfish'?-.234*bump(t,.101,.114):0)
+    const crown=(hump?.166*bump(t,.215,.128):0)+(filefish?-.37*bump(t,.138,.138):id==='butterflyfish'?-.234*bump(t,.101,.114):0)
     return h*(t<.099?stations[1]*pow(max(0,t*10),blunt):curve(stations,t))*(1+crown)
   }
   function mid(t){
@@ -355,7 +389,13 @@ export function finfish(id,detail=false){
     },color,min(.016,h*.118),bright)
   }
   const height=clamp(h*.63,.048,.104)
-  if(id==='bichir'||id==='stickleback'||id==='stalactite-fish'){
+  if(filefish){
+    crest(.284,.344,.176,.054,1)
+    crest(.512,.877,.075,.053)
+  }else if(cod){
+    for(const t of [.264,.483,.701])crest(t,t+.175,height*(1.14-t*.55),.042)
+    vein(belly,[outer(.074,-.91,1),[-.46,nose-.104,0],[-.473,nose-(id==='pollock'?.118:.157),0]],.004)
+  }else if(id==='bichir'||id==='stickleback'||id==='stalactite-fish'){
     const n=id==='stickleback'?3:8
     for(let i=0;i<n;i++)crest(.26+i*.58/n,.26+(i+1)*.58/n,height*(1.24-.38*i/n),.027,1)
   }else if(tuna||jack){
@@ -472,6 +512,8 @@ export function finfish(id,detail=false){
 // Legend shapes use a measured back and throat profile instead of scaling
 // a common spindle. Each swatch set starts from the original sprite.
 const heraldry=new Map([
+  ['moon-eoreumchi',.65,-.14,.807,[0,.51,.8,.956,1,.941,.812,.653,.47,.34,.25],'dBbwfy',0xfff5a4,0x353468],
+  ['storm-kingfish',.67,.036,.754,[0,.56,.798,.924,1,.978,.84,.676,.458,.306,.18],'kBbwly',0xffec7d,0x142757],
   // id, half-width/depth, lip height, caudal root, cross sections, pigment keys, trim, shadows
   ['grouper',.62,-.04,.791,[0,.665,.91,1,1,.962,.831,.648,.472,.319,.278],'dbBwfm',0xffca82,0x412431],
   ['golden-mandarin',.51,.092,.803,[0,.525,.826,.945,1,.971,.827,.688,.509,.337,.232],'dbBwfY',0xfff090,0xa33f0c],
@@ -488,7 +530,7 @@ function legendary(id,h,fine){
   const [back,flank,low,belly,fin,accent]=[...keys].map(key=>color(palette[key]))
   const gilt=color(shine),dark=color(shadow),ink=color(0x0b1122),white=color(0xfffdf0)
   const rock=id==='grouper',sun=id==='golden-mandarin',moss=id==='century-snakehead'
-  const rose=id==='silver-king-trout',fire=id==='king-croaker',ice=id==='snowwhite-taimen'
+  const rose=id==='silver-king-trout'||id==='moon-eoreumchi',fire=id==='king-croaker',ice=id==='snowwhite-taimen'||id==='storm-kingfish'
   const silver=rose||ice,reef=rock||sun
   const gold=sun||fire?1:2
   const X=t=>-.5+t*span

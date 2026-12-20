@@ -1,3 +1,4 @@
+import {regionOn} from '../src/games/fishing/regions.ts'
 import {roads,gardens,foundations,roundJunctions} from './road-plan.mjs'
 // Map logical positions to continuous world coordinates. Alternating shears
 // taper to the shared boundary at river mouths and mountain passes.
@@ -7,6 +8,9 @@ function outside(v,r,w){
   return t*t*(3-2*t)
 }
 const bends={
+  gorge:[z=>.84*sin(.32*z)+.24*cos(.67*z),x=>.76*cos(.29*x)],
+  cape:[z=>.88*sin(.39*z+.54),x=>.69*cos(.35*x)+.21*sin(.64*x)],
+  floe:[z=>.69*sin(.43*z+.71),x=>.88*cos(.32*x)],
   forest:[z=>1.36*sin(.29*z-.5)+.45*cos(z*.568),x=>1.08*cos(.246*x-.7)+.44*sin(x*.48)],
   river:[z=>1.36*sin(.244*z+.9)+.57*sin(z*.43-1),x=>1.45*cos(.27*x-.62)+.49*sin(.42*x)],
   swamp:[z=>2.2*sin(.24*z+.18)+.47*cos(.49*z),x=>2.56*sin(.195*x-.74)+.58*sin(.38*x-1.32)],
@@ -31,8 +35,8 @@ function grading(id){
   const north=['river','lake','summit','tideflat'].includes(id)
   // Reciprocal walking edges must share a straight coordinate axis,
   // including the unmarked footpaths through gaps in the trees.
-  const west=id==='river'||id==='forest'
-  const east=id==='forest'||id==='swamp'||id==='tideflat'
+  const west=id==='gorge'||id==='cape'||id==='river'||id==='forest'
+  const east=(id==='river'&&regionOn('gorge'))||id==='forest'||id==='swamp'||id==='tideflat'
   const ramp=id==='swamp'?7.5:5.25
   for(let j=0;j<n;j++){
     const z=j/scale-pad
