@@ -76,7 +76,7 @@ import { cameraFor, feetBlocked, keysVector, stepWalk, type MoveInput, type Play
 import { loadPosition, savePosition, startPosition } from './position.ts'
 import { Controls, type ActionLabel, type ActionState } from './Controls.tsx'
 import { ForecastPanel } from './ForecastPanel.tsx'
-import { BagPanel, type BagTab, DexPanel, ShopPanel, TeleportPanel, UnlockPanel } from './Menus.tsx'
+import { BagPanel, type BagTab, DexPanel, LOW_TIDE_FISHING, SPOT_NAMES, ShopPanel, TeleportPanel, UnlockPanel } from './Menus.tsx'
 import { GoalsPanel } from './GoalsPanel.tsx'
 import { rewardText, type Reward } from './daily.ts'
 import { ACHIEVEMENTS, titleText } from './achievements.ts'
@@ -472,7 +472,7 @@ const FISHING_MESSAGES: Record<string, string> = {
   bad_rock: RETRY,
   not_for_sale: '업적으로만 얻을 수 있습니다',
   need_rod: '낚싯대 단계가 모자랍니다',
-  spot_closed: '물이 들어와 갯골에 갈 수 없습니다',
+  spot_closed: '물때가 바뀌어 지금은 이 자리에서 낚시할 수 없습니다',
   // 경제 P1(v27)
   feature_off: '아직 열리지 않은 기능입니다',
   no_bait: '미끼가 없습니다',
@@ -495,6 +495,11 @@ const FISHING_MESSAGES: Record<string, string> = {
   potion_full: '포션 시간이 가득 찼습니다',
   no_potion: '보관한 포션이 없습니다',
   stock_full: '보관함이 가득 찼습니다',
+}
+function closedSpotMessage(spot: string) {
+  if (spot === 'creek') return '물이 들어와 갯골에 갈 수 없습니다'
+  if (spot === 'reef') return `${SPOT_NAMES[spot]}에서는 ${LOW_TIDE_FISHING}`
+  return FISHING_MESSAGES.spot_closed
 }
 const fishingMessage = (code: string, requiredRod?: number) =>
   code === 'need_rod' && requiredRod ? `${rodAtLeast(requiredRod)}이 있어야 합니다` : FISHING_MESSAGES[code] ?? errorMessage(code)
@@ -554,10 +559,10 @@ function interactionFor(map: MapDef, p: Pick<Player, 'pos' | 'facing'>, opened: 
 }
 /** 고정물 행동(가게·안내판 등). 남의 섬에서는 고정물 행동을 하지 않는다 */
 const isFixtureAct = (i: Interaction): boolean =>
-  !!i && i.kind !== 'fish' && i.kind !== 'gate' && i.kind !== 'dock' && i.kind !== 'teleporter' && i.kind !== 'drill'
+  !!i && i.kind !== 'fish' && i.kind !== 'tideClosed' && i.kind !== 'gate' && i.kind !== 'dock' && i.kind !== 'teleporter' && i.kind !== 'drill'
 function interactionKey(i: Interaction): string {
   if (!i) return ''
-  if (i.kind === 'fish') return `fish-${i.spot}`
+  if (i.kind === 'fish' || i.kind === 'tideClosed') return `${i.kind}-${i.spot}`
   if (i.kind === 'gate') return `gate-${i.area}`
   if (i.kind === 'dock') return `dock-${i.target}`
   if (i.kind === 'teleporter') return 'teleporter'
@@ -573,9 +578,9 @@ function interactionKey(i: Interaction): string {
   if (i.kind === 'fame') return i.slot.group === 'record' ? `fame-record-${i.slot.key}` : `fame-site-${i.slot.index}`
   return i.kind
 }
-/** 마을회관 고정물 앞 행동 버튼 이름 */
+/** 고정물·물때 안내 등의 행동 버튼 이름 */
 const FIXTURE_ACTION: Readonly<Partial<Record<NonNullable<Interaction>['kind'], ActionLabel>>> = {
-  wardrobe: '옷 가게', laptop: '노트북', elevator: '엘리베이터', fame: '보기', notice: '살펴보기', fridge: '냉장고', trash: '쓰레기통', workbench: '작업대', gallery: '전시관', mineDoor: '들어가기', mineLift: '엘리베이터', vault: '살펴보기', forecast: '일기예보',
+  tideClosed: '물때', wardrobe: '옷 가게', laptop: '노트북', elevator: '엘리베이터', fame: '보기', notice: '살펴보기', fridge: '냉장고', trash: '쓰레기통', workbench: '작업대', gallery: '전시관', mineDoor: '들어가기', mineLift: '엘리베이터', vault: '살펴보기', forecast: '일기예보',
 }
 /** 개간 구역 나무·바위 앞 안내 */
 const FOREST_TREE_NOTICE = '오늘 벨 수 있는 나무는 숲에서 반짝이는 한 그루뿐입니다'
@@ -1047,7 +1052,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       const code = codeOf(e)
       setPhase('idle')
       const tier = AREAS.find((a) => a.id === area)?.minRod ?? (CAST_ROD_TIERS.length === 1 ? CAST_ROD_TIERS[0] : undefined)
-      setNotice(code === 'bag_full' ? { kind: 'bag_full' } : { kind: 'error', text: fishingMessage(code, tier) })
+      const text = code === 'spot_closed' ? closedSpotMessage(rt.castSpot) : fishingMessage(code, tier)
+      setNotice(code === 'bag_full' ? { kind: 'bag_full' } : { kind: 'error', text })
       return
     }
     if (!alive.current) return
@@ -1226,6 +1232,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
         setMenu('fame')
       } else if (at.kind === 'laptop') {
         onOpenGamesRef.current?.()
+      } else if (at.kind === 'tideClosed') {
+        flashInfo(closedSpotMessage(at.spot), TIDE_NOTICE_MS)
       } else if (at.kind === 'notice') {
         flashInfo(at.text, TIDE_NOTICE_MS)
       } else if (at.kind === 'node') {
@@ -1311,6 +1319,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       }
       return
     }
+    // 등대 갯바위는 낚시 가능 여부만 바뀌므로 밀물에 플레이어를 옮기지 않는다.
+    if (rt.map.spots.mud === undefined) return
     // 창이 열려 있으면 닫은 뒤에 옮긴다
     if (rt.phase !== 'idle' || rt.busy || rt.drill || menuRef.current) return
     const { pos } = rt.player
@@ -3171,7 +3181,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
       await act({ type: 'extract', items })
       if (alive.current) setNotice({ kind: 'info', text: `${items.length}마리를 재료로 바꿨습니다` })
     } catch (e) {
-      await failMove(codeOf(e))
+      const code = codeOf(e)
+      await failMove(code, code === 'not_ordinary' ? '선택한 물고기에서 지역 재료를 추출할 수 없습니다' : undefined)
     }
   }
   // 1개는 count를 보내지 않는다(옛 서버와 같은 행동)
@@ -3199,9 +3210,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   }
 
   /** 가방·냉장고 칸 행동 실패: 화면이 본 목록이 서버와 다르면(다른 탭 등) 다시 불러온 뒤 알린다 */
-  async function failMove(code: string) {
+  async function failMove(code: string, text = fishingMessage(code)) {
     if (STALE_CODES.has(code)) await reload()
-    if (alive.current) setNotice({ kind: 'error', text: fishingMessage(code) })
+    if (alive.current) setNotice({ kind: 'error', text })
   }
 
   async function lockFish(index: number, locked: boolean) {

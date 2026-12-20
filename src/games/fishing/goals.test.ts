@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { conditionsAt } from './clock.ts'
 import { DEFAULT_AREAS, FISHING_AREAS, MIN_FIGHT_MS, RODS, SPECIES, type AreaId } from './data.ts'
-import { logic, newIsle, type State } from './logic.ts'
+import { logic, newIsle, type Action, type State } from './logic.ts'
 import { newMine, type MineFloor, type MineObj } from './mine/state.ts'
 import { applyStats, kstDayOf, migrateStats, newStats, type GoalEvent } from './stats.ts'
 import { chopSeed, treeOfDay } from './chop.ts'
@@ -18,6 +18,7 @@ import { ACHIEVEMENTS, DONE_ACHV, achvScore, achvValue, grantAchievements, hasTi
 import { bestSpot, hourlyIncome } from './econSim.ts'
 import { newEcon } from './research.ts'
 import { newGallery } from './gallery.ts'
+import { SPOT_NAMES } from './spotNames.ts'
 
 const T = Date.UTC(2026, 10, 28, 3) // KST 2026-11-28 12:00
 const DAY = 86_400_000
@@ -137,6 +138,51 @@ describe('숲 벌목·폐광 캐기 사건(자원 역할 나누기 2026-12-07 §
 
 describe('데일리(daily.ts)', () => {
   const draw = (s: State, seed = 'a') => ensureDaily(s, T, dailyRng(seed))
+  it('첫 행동이 벌목이거나 벌목 뒤 교체하면 오늘의 벌목은 제외하고, 다음 KST 날짜에는 다시 뽑힌다', () => {
+    const s = base({ isle: newIsle('crescent') })
+    const day = kstDayOf(T)
+    const chop: Action = { type: 'chop', id: treeOfDay(day).id, log: steadyChopLog(chopSeed(day), 285, 40) }
+    const act = (state: State, action: Action, seed: string) => ok(logic.apply(state, action, { now: T, gold: 0, rng: dailyRng(seed) })).state
+    const before = draw(s, 'g7')
+    expect(before.daily.tasks[0].id).toBe('d-gather')
+    expect(act(before, chop, 'g7').daily.tasks[0]).toMatchObject({ id: 'd-gather', progress: 40, done: true })
+    const after = act(s, chop, 'g7')
+    expect(after.daily.tasks[0].id).not.toBe('d-gather')
+    expect(ensureDaily(after, T + DAY, dailyRng('g7')).daily.tasks[0].id).toBe('d-gather')
+    const other = draw(s, 'g8')
+    const reroll: Action = { type: 'dailyReroll', index: 0 }
+    expect(act(other, reroll, 'r0').daily.tasks[0].id).toBe('d-gather')
+    const changed = act(act(other, chop, 'g7'), reroll, 'r0')
+    expect(changed.daily.tasks[0].id).not.toBe('d-gather')
+    expect(changed.daily.rerolled).toBe(true)
+  })
+  it('d-variety는 지정 자리에서만 세고, 신화 전시 뒤 새 지역에서도 제작용 재료를 실제로 받는다', () => {
+    const state = base({ areas: [...DEFAULT_AREAS, 'gorge', 'cape', 'floe'], rodTier: 6, gallery: { ...newGallery(), exhibits: ['imugi'] } })
+    const wanted = { gorge: 'river', cape: 'village', floe: 'summit', forest: 'forest' }
+    const tested = new Set<string>()
+    for (let i = 0; i < 500 && tested.size < Object.keys(wanted).length; i++) {
+      const s = draw(state, `v${i}`)
+      const t = s.daily.tasks[1]
+      if (t.id !== 'd-variety' || !t.area || !t.spot || !(t.area in wanted) || tested.has(t.area)) continue
+      tested.add(t.area)
+      const mats = { [wanted[t.area as keyof typeof wanted]]: 5 }
+      expect(t.reward).toEqual({ meal: 5, mats })
+      const area = FISHING_AREAS.find((a) => a.id === t.area)!
+      expect(taskText(t)).toContain(`${area.name} ${SPOT_NAMES[t.spot]}`)
+      const other = area.spots.find((x) => x !== t.spot)!
+      const elsewhere = progressDaily(s, [catchEv({ area: t.area, spot: other })], T)
+      expect(elsewhere.state.daily.tasks[1].progress).toBe(0)
+      const fish = SPECIES.filter((x) => x.area === t.area && !x.legend && (!x.spots || x.spots.includes(t.spot!))).slice(0, t.target)
+      const catches = fish.map(({ id }) => catchEv({ area: t.area, spot: t.spot, species: id }))
+      const won = progressDaily(s, catches, T)
+      expect(won.done).toContain(t.id)
+      expect(won.state.gallery.mats).toEqual(mats)
+      expect(progressDaily(won.state, catches, T).state.gallery.mats).toEqual(mats)
+    }
+    expect(tested).toEqual(new Set(Object.keys(wanted)))
+    for (const { spots } of FISHING_AREAS) for (const spot of spots) expect(SPOT_NAMES[spot], spot).toBeTruthy()
+    expect(taskText({ id: 'd-variety', area: 'river', spot: 'river', target: 3 })).toBe('마을 강에서 서로 다른 3종')
+  })
   it('쉬움·보통·어려움 하나씩, 같은 id 없음, 하루 안에는 그대로, 다음 날 새로', () => {
     for (let i = 0; i < 30; i++) {
       const d = draw(base(), `s${i}`).daily
@@ -358,7 +404,7 @@ describe('계절 도감·제철 낚기·날씨 업적(v54)', () => {
     const cand = CANDIDATES.find((c) => c.id === 'd-season')!
     expect(cand.tier).toBe('normal')
     const all = FISHING_AREAS.map((a) => a.id)
-    const c = (rod: number, areas: AreaId[]) => ({ rod, areas, season, rainToday: false, stage: stageOf(base()) })
+    const c = (rod: number, areas: AreaId[]) => ({ rod, areas, season, rainToday: false, chopped: false, stage: stageOf(base()) })
     expect(cand.ok(base(), c(6, all))).toBe(true)
     expect(cand.ok(base(), c(6, []))).toBe(false)
     const mk = base({ daily: { ...newDaily(), day: '2026-11-28', tasks: [{ id: 'd-season', tier: 'normal', target: 2, progress: 0, done: false, reward: { meal: 5 } }] } })

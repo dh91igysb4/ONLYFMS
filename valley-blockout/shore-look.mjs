@@ -90,7 +90,8 @@ export function makePainter(renderer,time){
     foreground:{value:cover.texture},frontDepth:{value:cover.depthTexture},
     pixel:{value:new T.Vector2()},inverseWorld:{value:new T.Matrix4()},
     clip:{value:new T.Vector2()},perspective:{value:false},unit:{value:1},
-    weather:{value:new T.Vector4()},groundFocus:{value:new T.Vector3()},
+    weather:{value:new T.Vector4()},airFx:{value:new T.Vector3()},
+    mapOrigin:{value:new T.Vector2()},groundFocus:{value:new T.Vector3()},
     first:{value:false},origin:{value:new T.Vector3()},
     covered:{value:false},pitch:{value:1},poolHeight:{value:0},
     elevation:{value:0},focus:{value:0},outdoors:{value:false},forest:{value:false},time
@@ -183,12 +184,14 @@ export function makePainter(renderer,time){
           if(forest)rgb=forestSun(rgb,world,haze,time);
           rgb=mix(rgb,vec3(.59,.788,.929),haze*(perspective?.174:.071));
         }
-        if(first&&outdoors){
+        if(perspective&&outdoors){
           vec3 ray=world-origin;
           if(d>=1.)rgb=daylight(normalize(ray));
-          else rgb=mix(rgb,vec3(.26,.463,.53),smoothstep(33.,89.,length(ray)));
+          else if(first)rgb=mix(rgb,vec3(.26,.463,.53),smoothstep(33.,89.,length(ray)));
+          else if(eye-focus>32.)rgb=mix(rgb,daylight(normalize(ray)),smoothstep(32.,86.,eye-focus));
         }
         if(weather.x+weather.y+weather.z>0.)rgb=weatherAt(rgb,world,d>=1.,scale);
+        if(airFx.y+airFx.z>0.)rgb=mistAt(rgb,world,d>=1.);
         // The procedural sky sits behind transparent flakes and streaks.
         if(first&&d>=1.&&weather.x+weather.y>0.)rgb=base.rgb+rgb*(1.-base.a);
         // Roll off sunlit highlights gradually, keeping dark details coloured.
@@ -217,7 +220,11 @@ export function makePainter(renderer,time){
     uniforms.pitch.value=angle
     uniforms.perspective.value=perspective
     uniforms.first.value=first
-    const weather=scene.userData.weather
+    const {weather,airFx,mapOrigin}=scene.userData
+    if(airFx)uniforms.airFx.value.copy(airFx)
+    else uniforms.airFx.value.set(0,0,0)
+    if(mapOrigin)uniforms.mapOrigin.value.copy(mapOrigin)
+    else uniforms.mapOrigin.value.set(0,0)
     if(weather){
       uniforms.weather.value.copy(weather)
       uniforms.groundFocus.value.copy(player.position)
@@ -246,6 +253,10 @@ export function makePainter(renderer,time){
       field.setFromProjectionMatrix(projection.multiplyMatrices(other.projectionMatrix,other.matrixWorldInverse))
       b.inFrame=field.intersectsBox(b.extent)
       if(!b.inFrame)continue
+      if(b.distant){
+        data.shadowBudget?.(other,false,false)
+        continue
+      }
       const near=b.focus??=new T.Vector3()
       near.copy(pivot).sub(b.offset)
       const proxy=b.subject??=new T.Object3D()
@@ -266,7 +277,7 @@ export function makePainter(renderer,time){
       renderer.autoClear=false
       try{
         for(const b of neighbours){
-          if(!b.inFrame)continue
+          if(!b.inFrame||(b.distant&&!camera.layers.isEnabled(0)))continue
           b.camera.layers.mask=camera.layers.mask
           if(b.shadowDirty)renderer.shadowMap.needsUpdate=true
           // A solid scene background forces a colour AND depth clear in

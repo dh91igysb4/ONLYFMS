@@ -57,8 +57,8 @@ beforeEach(() => {
 })
 
 describe('폐광 탐험 행동(v42)', () => {
-  it('logic.version 57', () => {
-    expect(logic.version).toBe(57)
+  it('logic.version 58', () => {
+    expect(logic.version).toBe(58)
   })
   it('보수: 나무 20을 쓰고 체력 하루치로 연다. 두 번은 안 된다', () => {
     const s = save({ areas: [...DEFAULT_AREAS, 'cave'], mats: { wood: 20 } })

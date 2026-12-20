@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, test, vi } from 'vitest'
-import { DEFAULT_AREAS } from './data.ts'
+import { DEFAULT_AREAS, SPECIES } from './data.ts'
 import { newFarm } from './farm/state.ts'
 
 import { newIsle, type View } from './logic.ts'
@@ -22,6 +22,38 @@ const base = { atShop: false, busy: false, onEquip: noop, onLock: noop }
 const TIERS: ToolTiers = { rod: '대나무', axe: 1, pick: 1, shovel: 1 }
 
 describe('BagPanel 탭', () => {
+  test('새 세 지역 일반어 37종은 전체 선택과 개별 추출에서 빠지고 어분으로는 만들 수 있다', () => {
+    const recent = SPECIES.filter((s) => ['gorge', 'cape', 'floe'].includes(s.area) && !s.legend)
+    expect(recent).toHaveLength(37)
+    const common = SPECIES.find((s) => s.area === 'village' && !s.legend)!
+    const special = SPECIES.find((s) => s.legend)!
+    const bag: View['bag'] = [...recent, common, common, special].map((s, i) => ({
+      id: i + 1, species: s.id, sizeCm: 10, origin: 'normal', perfect: false,
+    }))
+    bag[38].locked = true
+    const onExtract = vi.fn()
+    const onGrind = vi.fn()
+    render(<BagPanel view={makeView({ bag, bagTier: 3 })} {...base} onExtract={onExtract} onGrind={onGrind} />)
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+    click('추출')
+    expect(screen.getByText(/안개 계곡·등대 갯바위·유빙 바다.*어분/)).toBeInTheDocument()
+    const cells = screen.getAllByRole('button', { name: /재료 추출$/ })
+    expect(cells).toHaveLength(40)
+    for (const [i, cell] of cells.entries()) {
+      if (i === 37) expect(cell).toBeEnabled()
+      else expect(cell).toBeDisabled()
+    }
+    fireEvent.click(cells[0])
+    expect(screen.queryByRole('button', { name: '재료 만들기 확인' })).toBeNull()
+    click('잠기지 않은 것 모두 선택')
+    click('재료 만들기 확인')
+    expect(onExtract).toHaveBeenCalledWith([37])
+    click('어분')
+    click('잠기지 않은 것 모두 선택')
+    click('어분 만들기 확인')
+    expect(onGrind).toHaveBeenCalledWith(Array.from({ length: 38 }, (_, i) => i))
+  })
+
   test('탭 다섯이 보이고 처음은 물고기 탭이다', () => {
     render(<BagPanel view={makeView()} {...base} />)
     const tabs = within(screen.getByRole('tablist')).getAllByRole('tab')

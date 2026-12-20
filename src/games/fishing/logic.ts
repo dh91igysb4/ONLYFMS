@@ -25,7 +25,7 @@ import { buyAnimal, tend } from './farm/animals.ts'
 import { runMachine } from './farm/machines.ts'
 import { FACILITIES, type AnimalId, type CropId, type FacilityId, type ItemId, type RecipeId } from './farm/data.ts'
 import { goalEvents } from './goalEvents.ts'
-import { ensureDaily, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
+import { ensureDaily, migrateAreaMats, migrateDaily, newDaily, progressDaily, rerollDaily, type Daily, type Reward } from './daily.ts'
 import { achvScore, grantAchievements, hasTitle, migrateAchv, newAchv, titleText, type Achv } from './achievements.ts'
 import { LAMP_NEED, patronTitleOk, isPatronTitle } from './patron.ts'
 import { DECOS, DECO_MAX, DECO_ROTATES, decoAt, decoSpan, isDecoId, type DecoId, type DecoPlaced } from './deco.ts'
@@ -40,9 +40,9 @@ import {
   type BaitKind, type Econ,
 } from './research.ts'
 import {
-  ACTIVE_CAP_MS, CALM_ALT, DONATE_NEED, EXPANSIONS, GOLD_BUDGET, GOLD_PCT, MAT_AREAS, MAT_MAX, POTION_IDS, POTION_MAX_MS, POTION_MS, POTIONS, SHINY_CHANCE, SPECIAL_IDS,
+  ACTIVE_CAP_MS, CALM_ALT, DONATE_NEED, EXPANSIONS, GOLD_BUDGET, GOLD_PCT, MAT_MAX, POTION_IDS, POTION_MAX_MS, POTION_MS, POTIONS, SHINY_CHANCE, SPECIAL_IDS,
   ADV_CALM_ALT, ADV_DOSE_MS, ADV_DOSES, ADV_GOLD_BUDGET, ADV_POTIONS, STOCK_MAX, THEMES, luckRare, potionCap, projectById, stageC, type ThemeId,
-  drainPotions, exhibitFee, expansionMats, extractYield, hasMats as hasAreaMats, minusMats as minusAreaMats, newGallery, potionOn, publicGallery, stageB, type Gallery, type MatArea, type PotionId,
+  drainPotions, exhibitFee, expansionMats, extractYield, hasMats as hasAreaMats, minusMats as minusAreaMats, newGallery, potionOn, publicGallery, stageB, type Gallery, type PotionId,
 } from './gallery.ts'
 
 export type Catch = { species: string; sizeCm: number; biteDelayMs: number }
@@ -1046,7 +1046,10 @@ function migrate(raw: unknown, fromVersion: number): State {
   }
   const buffs = migrateBuffs(raw.buffs, legends)
   const numbered = numberFish(bag.slice(0, bagSize(bagTier)), fridge, fromVersion >= FISH_ID_VERSION ? raw.nextFishId : undefined)
-  const gallery = fromVersion >= ECON_VERSION ? migrateGallery(raw.gallery, legends, dex) : newGallery()
+  // v21 이하에는 섬이 없다. 모르는 모양도 null(다시 고른다)
+  const isle = migrateIsle(raw.isle, fromVersion)
+  const legacyDaily = fromVersion < 58
+  const gallery = fromVersion >= ECON_VERSION ? migrateGallery(raw.gallery, legends, dex, legacyDaily && fromVersion >= 56) : newGallery()
   return {
     totalEarned: nonNeg(raw.totalEarned, base.totalEarned),
     rodTier,
@@ -1066,15 +1069,14 @@ function migrate(raw: unknown, fromVersion: number): State {
     sold: parseSold(raw.sold),
     fridge: numbered.fridge,
     ...(fridgeTier ? { fridgeTier } : {}),
-    // v21 이하에는 섬이 없다. 모르는 모양도 null(다시 고른다)
-    isle: migrateIsle(raw.isle, fromVersion),
+    isle,
     pending: migratePending(raw.pending, fromVersion),
     nextFishId: numbered.nextFishId,
     econ: fromVersion >= ECON_VERSION ? migrateEcon(raw.econ, legends) : newEcon(),
     gallery,
     // v30 이하는 도감·기증·전시로 소급(stats.ts migrateStats), 데일리는 다음 행동에 뽑힌다, 업적은 다음 행동에 소급 지급
     stats: migrateStats(fromVersion >= GOALS_VERSION ? raw.stats : undefined, dex, gallery),
-    daily: fromVersion >= GOALS_VERSION ? migrateDaily(raw.daily) : newDaily(),
+    daily: fromVersion >= GOALS_VERSION ? migrateDaily(raw.daily, legacyDaily ? { isle, rodTier } : undefined) : newDaily(),
     achv: fromVersion >= GOALS_VERSION ? migrateAchv(raw.achv) : newAchv(),
     // v32 이하에는 농장이 없다(null). 객체가 아니면 null
     farm: migrateFarm(raw.farm),
@@ -1087,7 +1089,7 @@ function migrate(raw: unknown, fromVersion: number): State {
 }
 
 /** v27 gallery: 알려진 칸만. 전시·기증은 발견한 전설·신화만, 재료·시간·예산은 범위 안 정수 */
-function migrateGallery(raw: unknown, legends: readonly string[], dex: State['dex']): Gallery {
+function migrateGallery(raw: unknown, legends: readonly string[], dex: State['dex'], legacyMats: boolean): Gallery {
   const base = newGallery()
   if (!isObj(raw)) return base
   const int = (v: unknown, max: number) => (isNum(v) && Number.isInteger(v) && v > 0 ? Math.min(v, max) : 0)
@@ -1096,8 +1098,7 @@ function migrateGallery(raw: unknown, legends: readonly string[], dex: State['de
   const shinyExhibits = exhibits.filter((id) => dex[id]?.shinyCount && selected.includes(id))
   const donated: Gallery['donated'] = {}
   if (isObj(raw.donated)) for (const [id, n] of Object.entries(raw.donated)) if (SPECIAL_IDS.includes(id) && legends.includes(id) && !exhibits.includes(id) && int(n, DONATE_NEED) > 0) donated[id] = int(n, DONATE_NEED)
-  const mats: Gallery['mats'] = {}
-  if (isObj(raw.mats)) for (const a of MAT_AREAS) if (int(raw.mats[a], MAT_MAX) > 0) mats[a as MatArea] = int(raw.mats[a], MAT_MAX)
+  const mats = migrateAreaMats(raw.mats, legacyMats)
   const potions: Gallery['potions'] = {}
   if (isObj(raw.potions)) for (const id of POTION_IDS) if (int(raw.potions[id], 2 * POTION_MAX_MS) > 0) potions[id] = int(raw.potions[id], 2 * POTION_MAX_MS)
   const stock: Gallery['stock'] = {}
@@ -1553,7 +1554,8 @@ export const logic: WorldLogic<State, Action, View> = {
   // 55: v54 계절 기록을 보존하며 3D 얼굴을 공개 캐릭터 기록에 반영한다.
   // 56: 안개 계곡·등대 갯바위·유빙 바다 및 전설 전시 3종. 기존 세이브의 해금과 전시는 그대로 둔다.
   // 57: 전설·신화 색상 변형(가방·냉장고 개체, 도감 누적 기록, 전시관 색 선택). 이전 기록은 일반색으로 유지한다.
-  version: 57,
+  // 58: 벌목 후 데일리 발급·교체 제외, 신규 지역 보상은 제작에 쓰이는 재료로 전환. 이전 저장분도 같은 방식으로 복원.
+  version: 58,
   wallet: true,
   init,
   migrate,

@@ -1,18 +1,22 @@
 import * as T from 'three'
 
 // Each stand is a static, world-space batch. Wind and head clearance are
-// applied in the vertex shader. Animated particles and individually coloured
-// instances must keep the original order and are deliberately left alone.
-export function prepareStands(scene){
+// applied in the vertex shader. Only the distant tree batches explicitly
+// opt in to reordering colours. Never reorder particles or interactive props.
+export function prepareStands(scene,distant=false){
   const stands=[]
   for(const mesh of scene.children){
-    if(!mesh.isInstancedMesh||!mesh.geometry.attributes.paint||mesh.count<3||
-       mesh.instanceColor||mesh.material.transparent||!mesh.matrix.equals(identity))continue
+    if(!mesh.isInstancedMesh||mesh.count<3||mesh.material.transparent||!mesh.matrix.equals(identity))continue
+    if(!distant&&(!mesh.geometry.attributes.paint||mesh.instanceColor))continue
     const n=mesh.count
     if(!mesh.boundingSphere)mesh.computeBoundingSphere()
     const stand={original:mesh.instanceMatrix.array.slice(0,n*16),
       hidden:new Uint8Array(n),order:Uint32Array.from({length:n},(_,i)=>i)}
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    if(mesh.instanceColor){
+      stand.colors=mesh.instanceColor.array.slice()
+      mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+    }
     mesh.userData.stand=stand
     stands.push(mesh)
   }
@@ -44,7 +48,7 @@ export function prepareStands(scene){
     view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const clearance=scene.userData.treeClearance?.value||0
     for(const mesh of stands){
-      const {original,hidden,order}=mesh.userData.stand
+      const {original,hidden,order,colors}=mesh.userData.stand
       const shadow=redraw&&mesh.castShadow,full=shadow&&!partial
       const bound=mesh.geometry
       if(!bound.boundingSphere)bound.computeBoundingSphere()
@@ -66,12 +70,14 @@ export function prepareStands(scene){
         if(order[count]!==i){
           order[count]=i
           for(let j=0;j<16;j++)out[16*count+j]=original[16*i+j]
+          if(colors)mesh.instanceColor.setXYZ(count,colors[3*i],colors[3*i+1],colors[3*i+2])
           changed=true
         }
         count++
       }
       mesh.count=count
       if(changed)mesh.instanceMatrix.needsUpdate=true
+      if(changed&&colors)mesh.instanceColor.needsUpdate=true
     }
     return restore
   }

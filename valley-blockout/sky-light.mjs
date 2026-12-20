@@ -2,6 +2,7 @@
 // cloud projection and the moving pool of shade use the same wind vector.
 export const weatherLight=`
   uniform float elevation;
+  uniform vec3 airFx;
   vec2 wind(float seconds){return vec2(.104,.037)*seconds;}
   float skyField(vec2 a){
     mat2 spin=mat2(1.732,1.,-1.,1.732);
@@ -15,7 +16,9 @@ export const weatherLight=`
   vec3 daylight(vec3 ray){
     float h=ray.y;
     vec2 dir=ray.xz/max(.0001,length(ray.xz));
-    float light=max(0.,dot(ray,normalize(vec3(-.81,.91,.61))));
+    // A low sun (12 degrees) leaves room for the bow above the mountains.
+    vec3 sun=normalize(vec3(-.81,mix(.91,.216,airFx.x),.61));
+    float light=max(0.,dot(ray,sun));
     float low=1.-smoothstep(.0,.51,h);
     vec3 sky=mix(vec3(.078,.342,.726),vec3(.759,.906,.982),low);
     sky+=vec3(1.,.66,.34)*(.34*pow(light,9.)+1.4*pow(light,226.));
@@ -27,6 +30,17 @@ export const weatherLight=`
     vec3 cloud=mix(vec3(.693,.798,.896),vec3(1.15,1.045,.904),
       smoothstep(.26,.71,1.-curl+.26*light+.2*h));
     sky=mix(sky,cloud,.87*body);
+    if(airFx.x>.5){
+      // A 42-degree bow around the antisolar point, fixed in world space.
+      float cone=dot(ray,-sun);
+      float band=(cone-.7193)/.0467; // cos(44) to cos(40), red to violet
+      vec3 pigment=mix(vec3(1.2,.125,.086),vec3(1.19,.891,.081),smoothstep(.1,.35,band));
+      pigment=mix(pigment,vec3(.076,.93,.318),smoothstep(.35,.52,band));
+      pigment=mix(pigment,vec3(.081,.395,1.12),smoothstep(.52,.72,band));
+      pigment=mix(pigment,vec3(.55,.141,.86),smoothstep(.72,.92,band));
+      float glow=smoothstep(-.11,.16,band)*(1.-smoothstep(.82,1.14,band));
+      sky=mix(sky,pigment,glow*(.45-.12*body));
+    }
     // World-direction noise stays continuous when yaw wraps past north.
     float ridge=skyField(dir*8.2);
     float hill=.02+(.128+elevation*.095)*ridge+.014*sin(dot(dir,vec2(8.,12.)));

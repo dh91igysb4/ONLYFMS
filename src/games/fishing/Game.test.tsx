@@ -6,7 +6,8 @@ import { drawWorld, lastClockBox, releaseSceneCache } from './scene.ts'
 import { releaseMinimapCache } from './minimap.ts'
 import { barResult } from './minigame.ts'
 import { HOOK_WINDOW_MS, MIN_FIGHT_MS, SPECIES } from './data.ts'
-import { conditionsAt } from './clock.ts'
+import { conditionsAt, SEASON_ANCHOR_MS } from './clock.ts'
+import { groundShape } from '../../../valley-blockout/ground-turn.mjs'
 import { BagPanel, conditionLabel, DexPanel, dexOrder } from './Menus.tsx'
 import { discardFee, kstDay, newIsle, price, type Fish, type PendingView, type View } from './logic.ts'
 import { newGallery } from './gallery.ts'
@@ -1151,6 +1152,54 @@ describe('fishing Game', () => {
       expect(calls('resolve')).toHaveLength(0)
       expect(calls('hook')).toHaveLength(0)
     } finally {
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
+    }
+  })
+
+  test.each([
+    ['gorge', 16, 9], ['cape', 23, 22], ['floe', 24, 19],
+  ] as const)('%s에서 터치 시점 전환·1인칭 회전과 행동 방향·굴곡 보정 이동을 함께 쓴다', async (area, tx, ty) => {
+    vi.setSystemTime(SEASON_ANCHOR_MS + 9 * 60_000)
+    stubTouch()
+    const { draw } = stubLiveRenderer()
+    const restore = stubStage({ width: 390, innerH: 844 })
+    try {
+      await mount(makeView({ areas: [...DEFAULT_AREAS, 'gorge', 'cape', 'floe'], rodTier: 5 }), { area, pos: tileCenter(tx, ty), facing: 'down' })
+      await vi.dynamicImportSettled()
+      await advance(50)
+      const frame = () => draw.mock.calls.at(-1)!
+      const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+      expect(frame()[0].map.id).toBe(area)
+      click('소통·화면')
+      click('1인칭')
+      await advance(50)
+      expect(frame()[2]?.first).toBe(true)
+      expect(frame()[0].rot?.deg).toBeCloseTo(180)
+      if (area === 'cape') {
+        expect(screen.getByText('밀물')).toBeInTheDocument()
+        expect(actionButton()).toHaveTextContent('물때')
+      }
+      click('소통·화면')
+      click('시점 오른쪽으로 돌리기')
+      await advance(50)
+      expect(frame()[0].rot?.deg).toBeCloseTo(135)
+      key('KeyX', true)
+      key('KeyX', false)
+      await advance(50)
+      expect(frame()[0].rot?.deg).toBeCloseTo(90)
+      expect(frame()[0].player.facing).toBe('left')
+      if (area === 'cape') expect(actionButton()).not.toHaveTextContent('물때')
+      const shape = groundShape(area)!
+      const world = ({ x, y }: Vec) => shape.point(x / TILE, y / TILE)
+      const [x, z] = world(frame()[0].player.pos)
+      key('KeyW', true)
+      await advance(80)
+      key('KeyW', false)
+      const [nextX, nextZ] = world(frame()[0].player.pos)
+      expect(nextX).toBeLessThan(x - .1)
+      expect(Math.abs(nextZ - z)).toBeLessThan(.02)
+    } finally {
+      restore()
       vi.doUnmock('../../../valley-blockout/live-render.mjs')
     }
   })

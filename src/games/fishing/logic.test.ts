@@ -8,11 +8,12 @@ import { HOUSE_MOVE_COST, canDecorate, canMoveTo, isleArrival, isleDoorFront, is
 import { ALL_AREAS_OPEN, isWalkable, reachableTiles, tileAt } from './map.ts'
 import { migrateStats, newStats } from './stats.ts'
 import { newDaily } from './daily.ts'
+import { treeOfDay } from './chop.ts'
 import { DONE_ACHV, newAchv } from './achievements.ts'
 import { econInvest } from './invest.ts'
 import { challengeMatches, decayedSale, pickBoosted, discardFee, kstDay, sellRatePct, soldToday, LAST_GOLD_IN_SAVE, logic, pickPool, price, progressChallenges, rollCatch, PREVIEW_AREAS_KEY, PREVIEW_ISLE_KEY, sellPrice, sizePercentile, teleporterOpen, type Action, type CastCtx, type Fish, type IsleState, type Pending, type State, type View } from './logic.ts'
 import { newEcon } from './research.ts'
-import { CORE_EXHIBIT_IDS, newGallery, stageC } from './gallery.ts'
+import { CORE_EXHIBIT_IDS, MAT_MAX, newGallery, stageC } from './gallery.ts'
 import { M1_FIXTURE, SPECIES_BEFORE_EXPANSION, TMP_DEEP, TMP_FLAT, TMP_MYTH, steadyChopLog, withSpeciesPrefix, withTempData } from './testFixtures.ts'
 
 const seedBytes = (n: number): Uint8Array => new Uint8Array(32).map((_, i) => (i * 7 + n) & 255)
@@ -436,7 +437,7 @@ const withHooked = (over: Partial<WS> = {}): WS =>
 
 describe('fishing WorldLogic', () => {
   it('init and version', () => {
-    expect(logic.version).toBe(57)
+    expect(logic.version).toBe(58)
     expect(logic.init()).toEqual({
       totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, buffs: [], pending: null, ...W0, nextFishId: 1, econ: newEcon(), gallery: newGallery(),
       stats: newStats(), daily: newDaily(), achv: newAchv(),
@@ -2295,7 +2296,7 @@ describe('버리기', () => {
     expect(ok(play(s, { type: 'discard', index: 1, fee, species: 'mackerel', sizeCm: 40 }, ctx())).state.bag).toEqual([mack(30)])
   })
   it('version 27', () => {
-    expect(logic.version).toBe(57)
+    expect(logic.version).toBe(58)
   })
 })
 
@@ -2911,7 +2912,7 @@ describe('광산 철광석 1개 (v38)', () => {
   it('v37 세이브는 그대로 옮겨진다', () => {
     const raw = { ...logic.init(), isle: { ...ISLE0, mats: { wood: 7, stone: 3, iron: 2, crystal: 1, goldOre: 1 } } }
     expect(logic.migrate(structuredClone(raw), 37)).toEqual(raw)
-    expect(logic.version).toBe(57)
+    expect(logic.version).toBe(58)
   })
 })
 
@@ -2919,7 +2920,7 @@ describe('판매 감쇠 첫 구간 200마리 (v43)', () => {
   it('v42 세이브는 그대로 옮겨진다(세이브 형식 변화 없음)', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 42)).toEqual(raw)
-    expect(logic.version).toBe(57)
+    expect(logic.version).toBe(58)
   })
 })
 
@@ -2927,7 +2928,7 @@ describe('마을 금고 후원 (v39)', () => {
   it('v38 세이브는 그대로 옮겨진다', () => {
     const raw = logic.init()
     expect(logic.migrate(structuredClone(raw), 38)).toEqual(raw)
-    expect(logic.version).toBe(57)
+    expect(logic.version).toBe(58)
   })
 })
 
@@ -3226,7 +3227,7 @@ it('v55 세이브의 지역, 전시 보상, 도감, 계절 칭호를 보존하�
     seasonDex: { week: 3, caught: [], clears: { spring: 1 } },
   }
   const saved = logic.migrate(JSON.parse(JSON.stringify(old)), 55)
-  expect(logic.version).toBe(57)
+  expect(logic.version).toBe(58)
   expect(CORE_EXHIBIT_IDS).toHaveLength(13)
   expect(saved.areas).toEqual(old.areas)
   expect(saved.gallery).toEqual(old.gallery)
@@ -3234,4 +3235,30 @@ it('v55 세이브의 지역, 전시 보상, 도감, 계절 칭호를 보존하�
   expect(saved.dex).toEqual(old.dex)
   expect(saved.seasonDex).toEqual(old.seasonDex)
   expect(logic.migrate(structuredClone(saved), 56)).toEqual(saved)
+})
+
+it('v57 벌목 뒤 발급된 과제만 대체하고 교체권·주간 집계·미완료 과제 보상과 기존 재료를 보존한다', () => {
+  const day = '2026-11-28'
+  const task = { id: 'd-gather', tier: 'easy', target: 70, progress: 0, done: false, reward: { meal: 3, isle: { stone: 2 } } }
+  const variety = { id: 'd-variety', tier: 'normal', area: 'cape', spot: 'reef', target: 5, progress: 1, seen: ['anchovy'], done: false, reward: { meal: 5, mats: { cape: 5 } } }
+  const completed = { id: 'd-rare', tier: 'hard', target: 4, progress: 4, done: true, reward: { mats: { village: 5 } } }
+  const old = {
+    ...logic.init(), rodTier: 6, areas: [...DEFAULT_AREAS, 'cape'], legends: ['imugi'],
+    isle: { layout: 'crescent', gathered: { day, ids: [treeOfDay(day).id] } },
+    gallery: { ...newGallery(), exhibits: ['imugi'], mats: { river: MAT_MAX - 2, gorge: 5, cape: 5, village: 7, floe: 5, unknown: 12 } },
+    daily: { ...newDaily(), day, tasks: [task, variety, completed], rerolled: true, week: { start: '2026-11-23', days: 3, claimed: false } },
+  }
+  const saved = logic.migrate(old, 57)
+  expect(saved.daily).toEqual({ ...old.daily, tasks: [
+    { ...task, id: 'd-any', target: 25 }, { ...variety, reward: { meal: 5, mats: { village: 5 } } }, completed,
+  ] })
+  expect(saved.gallery.mats).toEqual({ river: MAT_MAX, village: 12, summit: 5 })
+  expect(logic.migrate(saved, logic.version)).toEqual(saved)
+  expect(logic.migrate(old, 58).gallery.mats).toEqual({ river: MAT_MAX - 2, village: 7 })
+  for (const progress of [20, 70]) {
+    const attempted = { ...task, progress, done: progress === task.target }
+    expect(logic.migrate({ ...old, daily: { ...old.daily, tasks: [attempted] } }, 57).daily.tasks).toEqual([attempted])
+  }
+  const tomorrow = { ...old.daily, day: '2026-11-29', tasks: [task], rerolled: false }
+  expect(logic.migrate({ ...old, daily: tomorrow }, 57).daily).toEqual(tomorrow)
 })

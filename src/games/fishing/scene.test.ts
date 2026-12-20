@@ -2126,6 +2126,26 @@ describe('날씨 덧그림 (v52)', () => {
     }
   })
 
+  test('입체 날씨에서는 무지개·안개·눈보라를 덧칠하지 않고 흐림·폭우·뇌우의 색조는 유지한다', () => {
+    const overlay = (weather: Conditions['weather'], weather3D: boolean, map = VILLAGE) => {
+      const ctx = new WeatherCtx()
+      const s = scene('idle', player(map.spawn.pos), size, { map, externalHud: true, cond: { ...NOON_SUN, weather } })
+      drawLiveOverlay(asCtx(ctx), s, size, { at: () => PIER_SPOT, foot: PIER_SPOT, tip: null, first: true, fishing3D: true, weather3D })
+      return ctx
+    }
+    expect(overlay('rainbow', false).paths).toBe(6)
+    expect(overlay('fog', false).gradients).toBeGreaterThan(0)
+    expect(overlay('blizzard', false).rects.length).toBeGreaterThan(0)
+    for (const w of ['rainbow', 'fog', 'blizzard'] as const) {
+      const ctx = overlay(w, true)
+      expect(ctx.paths + ctx.gradients + ctx.rects.length).toBe(0)
+    }
+    expect(overlay('downpour', true, SUMMIT).rects).toHaveLength(0)
+    for (const w of ['cloudy', 'downpour', 'thunder'] as const) {
+      expect(overlay(w, true).rects.length).toBeGreaterThan(0)
+    }
+  })
+
   test('폭우·뇌우만 화면을 어둡게, 안개·눈보라만 흰 막, 안개는 흐린 덩이(그라데이션)로 흐른다', () => {
     for (const w of WEATHERS) {
       const c = draw(w)

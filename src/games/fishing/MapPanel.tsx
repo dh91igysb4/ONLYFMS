@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import type { OnlinePeer } from '../../platform/world/presence.ts'
 import { AREAS, RARITY_NAMES, RODS, rodAtLeast, UNLOCKS, type AreaId } from './data.ts'
-import { LOW_TIDE_HOURS, SEASON_NAMES, WEATHER_NAMES, conditionsAt, formatClock, type Conditions } from './clock.ts'
+import { SEASON_NAMES, WEATHER_NAMES, conditionsAt, formatClock, type Conditions } from './clock.ts'
 import { forecastLine } from './forecast.ts'
 import {
   areaFish, areaRoute, filterFish, firstHop, fishBadge, placeMarkers, spotAnchors, spotAtTile, spotFish, teleporterInfo, unlockPlace,
@@ -18,7 +18,7 @@ import { fishDisplayName } from './fishName.ts'
 import { FishIcon } from './FishIcon.tsx'
 import { ShinyBadge } from './FishColors.tsx'
 import { MINIMAP_PX, minimapScale, minimapUrl, spotHighlightUrl } from './minimap.ts'
-import { buffLine, conditionLabel, dexItemClass, RarityBadge, SPOT_NAMES } from './Menus.tsx'
+import { buffLine, conditionLabel, dexItemClass, LOW_TIDE_FISHING, LOW_TIDE_TEXT, RarityBadge, SPOT_NAMES } from './Menus.tsx'
 import { spriteDataUrl } from './sprites.ts'
 import type { View } from './logic.ts'
 
@@ -34,11 +34,9 @@ const CHECK_MS = 1000
 const gold = (n: number) => `${n.toLocaleString('ko-KR')} JWD`
 const areaName = (id: AreaId) => AREAS.find((a) => a.id === id)?.name ?? id
 const spotName = (s: string) => SPOT_NAMES[s] ?? s
-/** 썰물 구간 글("2~6시·14~18시") */
-const LOW_TIDE_TEXT = LOW_TIDE_HOURS.map(([a, b]) => `${a}~${b}시`).join('·')
-/** 자리 상세의 한 줄 안내: 물때 자리(갯골)는 썰물에만 들어가고, 얼음 구멍 자리는 구멍을 뚫는다 */
+/** 갯골은 썰물에만 들어가고 조수 웅덩이는 썰물에만 낚시할 수 있다. */
 function spotNote(area: AreaId, spot: string): string | null {
-  if (AREAS.find((a) => a.id === area)?.tideSpots?.includes(spot)) return `썰물(${LOW_TIDE_TEXT})에만 걸어 들어갑니다`
+  if (AREAS.find((a) => a.id === area)?.tideSpots?.includes(spot)) return spot === 'creek' ? `썰물(${LOW_TIDE_TEXT})에만 걸어 들어갑니다` : LOW_TIDE_FISHING
   if (mapFor(area)?.spots.hole === spot) return '얼음에 구멍을 뚫고 낚습니다'
   return null
 }

@@ -1,15 +1,17 @@
 // 낚시 메뉴(가방·상점·도감·지역 해금·도전과제·순간이동기). 값과 규칙은 서버 view를 그대로 보여 주고, 행동은 콜백으로만 올린다.
 import { ItemIcon } from './ItemIcon.tsx'
 import { useEffect, useState, type ReactNode } from 'react'
-import { AREAS, areaHasSpecies, BAGS, bagSize, BUFFS, CHALLENGES, RODS, rodAtLeast, RARITY_NAMES, SHOES, SPECIES, TACKLES, tackleSlots, UNLOCKS, type AreaId, type BuffId, type Species, type TackleId } from './data.ts'
-import { SEASON_NAMES, WEATHER_COND_NAMES } from './clock.ts'
+import { AREAS, FISHING_AREAS, areaHasSpecies, BAGS, bagSize, BUFFS, CHALLENGES, RODS, rodAtLeast, RARITY_NAMES, SHOES, SPECIES, TACKLES, tackleSlots, UNLOCKS, type AreaId, type BuffId, type Species, type TackleId } from './data.ts'
+import { SPOT_NAMES } from './spotNames.ts'
+import { isOrdinary } from './research.ts'
+import { LOW_TIDE_HOURS, SEASON_NAMES, WEATHER_COND_NAMES } from './clock.ts'
 import { discardFee, fishSellPrice, sellRatePct, soldToday, teleporterOpen, type DiscardAt, type Fish, type View } from './logic.ts'
 import { teleportFee } from './teleport.ts'
 import { SeasonTab } from './SeasonTab.tsx'
 import { fishDisplayName } from './fishName.ts'
 import { FishIcon } from './FishIcon.tsx'
 import { FishColors, ShinyBadge } from './FishColors.tsx'
-import { SHINY_CHANCE, SPECIAL_IDS } from './gallery.ts'
+import { extractYield, isMatArea, SHINY_CHANCE, SPECIAL_IDS } from './gallery.ts'
 import { FishViewer } from './FishViewer.tsx'
 import { GemSellSection } from './MinePanels.tsx'
 import type { GemId } from './mine/data.ts'
@@ -149,8 +151,7 @@ const BAG_MODES: readonly { mode: BagMode; label: string }[] = [
 ]
 /** 여러 마리 골라 한 번에 하는 모드 */
 const MULTI: readonly BagMode[] = ['discard', 'grind', 'extract']
-/** 어분 재료: 전설·신화가 아닌 아는 어종 */
-const isOrdinaryFish = (id: string) => knownSpecies(id) && !isLegend(id) && !isMythic(id)
+const noMaterialAreas = FISHING_AREAS.filter((a) => !isMatArea(a.id)).map((a) => a.name).join('·')
 
 /** atShop: 상점(마을회관 자판기) 앞에 서 있는가. 아니면 어디서 팔 수 있는지 알려 준다. 칸을 누르면 모드에 따라 잠금·자랑·버리기. */
 export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardrobe, onBrag, onDiscard, discardAt = 'bag', onGrind, onDonate, onExtract, econ, tab: tabProp, onTab, held, tiers, onPickTool, toolsLocked }: BagProps) {
@@ -165,7 +166,15 @@ export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardro
     setPicked([])
   }, [view.bag])
   const togglePick = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i].sort((a, b) => a - b)))
-  const pickable = view.bag.flatMap((f, i) => (!f.locked && (mode === 'grind' || mode === 'extract' ? isOrdinaryFish(f.species) : knownSpecies(f.species)) ? [i] : []))
+  // 서버와 같은 추출 규칙을 개별 칸·전체 선택·확인에 공통으로 쓴다.
+  const canPick = (f: Fish) => {
+    if (f.locked) return false
+    if (mode === 'extract') return !!extractYield(f.species)
+    if (mode === 'grind') return isOrdinary(f.species)
+    return knownSpecies(f.species)
+  }
+  const pickable = view.bag.flatMap((f, i) => canPick(f) ? [i] : [])
+  const pickedReady = picked.length > 0 && picked.every((i) => view.bag[i] && canPick(view.bag[i]))
   /** 어분 개수로 고르기 입력칸(1마리 = 어분 1개) */
   const [grindCount, setGrindCount] = useState('')
   /** 고를 수 있는 물고기 가운데 판매가가 낮은 순(같으면 앞 칸)으로 n마리(모자라면 있는 만큼), 칸 오름차순 */
@@ -269,6 +278,9 @@ export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardro
           {mode === 'lock' ? '물고기를 누르면 잠가서 팔리지 않게 합니다' : mode === 'brag' ? '들어 올릴 물고기를 고릅니다' : mode === 'grind' ? '어분으로 만들 물고기를 고릅니다 · 잠긴 물고기·전설·신화는 안 됩니다' : mode === 'extract' ? '재료로 바꿀 물고기를 고릅니다 · 그 지역 재료가 흔함 1·드묾 2·희귀 3개 나옵니다' : mode === 'donate' ? '연구로 다시 잡은 물고기를 눌러 전시에 기증합니다(되팔 수 없습니다)' : '버릴 물고기를 고릅니다 · 잠긴 물고기는 못 버립니다'}
         </p>
       )}
+      {mode === 'extract' && noMaterialAreas && view.bag.some((f) => isOrdinary(f.species) && !extractYield(f.species)) && (
+        <p className="muted">{noMaterialAreas}의 일반 물고기는 지역 재료로 바꿀 수 없습니다. 어분으로는 만들 수 있습니다.</p>
+      )}
       {MULTI.includes(mode) && pickable.length > 0 && (
         <div className="fish-bag-modes" role="group" aria-label={mode === 'grind' ? '어분으로 만들 물고기 고르기' : mode === 'extract' ? '재료로 바꿀 물고기 고르기' : '버릴 물고기 고르기'}>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicked(pickable)}>
@@ -314,7 +326,7 @@ export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardro
         </div>
       )}
       {mode === 'grind' && pickable.length > 0 && <p className="muted">개수로 고르면 판매가가 낮은 물고기부터 고릅니다</p>}
-      {mode === 'discard' && picked.length > 0 && picked.every((i) => view.bag[i] && knownSpecies(view.bag[i].species)) && (() => {
+      {mode === 'discard' && pickedReady && (() => {
         const fs = picked.map((i) => view.bag[i])
         const sum = (at: DiscardAt) => fs.reduce((a, f) => a + discardFee(f, buffsOf(view), at), 0)
         const fee = sum(discardAt)
@@ -335,7 +347,7 @@ export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardro
           </div>
         )
       })()}
-      {mode === 'grind' && picked.length > 0 && picked.every((i) => view.bag[i] && isOrdinaryFish(view.bag[i].species)) && (
+      {mode === 'grind' && pickedReady && (
         <div className="fish-discard-confirm">
           <span>{`${picked.length}마리 → 어분 ${picked.length}개`}</span>
           <button type="button" className="btn btn-primary btn-sm" aria-label="어분 만들기 확인" disabled={busy} onClick={() => { setPicked([]); onGrind?.(picked) }}>
@@ -346,7 +358,7 @@ export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardro
           </button>
         </div>
       )}
-      {mode === 'extract' && picked.length > 0 && picked.every((i) => view.bag[i] && isOrdinaryFish(view.bag[i].species)) && (
+      {mode === 'extract' && pickedReady && (
         <div className="fish-discard-confirm">
           <span>{`${picked.length}마리를 재료로`}</span>
           <button type="button" className="btn btn-primary btn-sm" aria-label="재료 만들기 확인" disabled={busy} onClick={() => { setPicked([]); onExtract?.(picked) }}>
@@ -367,7 +379,7 @@ export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardro
                 title={f.shiny ? fishDisplayName(speciesName(f.species), true) : undefined}
                 aria-pressed={mode === 'lock' ? !!f.locked : MULTI.includes(mode) ? picked.includes(i) : undefined}
                 aria-label={`${isLegend(f.species) ? '전설 ' : isMythic(f.species) ? '신화 ' : ''}${fishDisplayName(speciesName(f.species), f.shiny)} ${f.sizeCm}cm ${f.origin === 'recatch' ? ' 재포획' : ''} ${mode === 'brag' ? '자랑하기' : mode === 'discard' ? '버리기' : mode === 'grind' ? '어분' : mode === 'extract' ? '재료 추출' : mode === 'donate' ? '기증' : f.locked ? '잠금 해제' : '잠금'}`}
-                disabled={busy || (mode !== 'lock' && !knownSpecies(f.species)) || (mode === 'discard' && !!f.locked) || ((mode === 'grind' || mode === 'extract') && (!!f.locked || !isOrdinaryFish(f.species))) || (mode === 'donate' && f.origin !== 'recatch')}
+                disabled={busy || (mode !== 'lock' && !knownSpecies(f.species)) || (MULTI.includes(mode) && !canPick(f)) || (mode === 'donate' && f.origin !== 'recatch')}
                 onClick={() => {
                   if (mode === 'brag') onBrag?.(i)
                   else if (MULTI.includes(mode)) togglePick(i)
@@ -755,12 +767,10 @@ export function TeleportPanel({ view, area, busy, onTeleport }: TeleportProps) {
 }
 
 /** 낚시 자리 이름. 모르는 자리는 id 그대로 보인다. */
-export const SPOT_NAMES: Record<string, string> = {
-  pier: '부두', shore: '해안', river: '강', pond: '연못', waterfall: '폭포', lake: '호수',
-  cave1: '얕은 웅덩이', cave2: '수정 웅덩이', cave3: '용암', sea: '바다', lagoon: '석호',
-  estuary: '하구', creek: '갯골', marsh: '늪', bog: '수렁', ice: '얼음 구멍', hotspring: '온천', wreck: '난파선', abyss: '심해',
-  pool: '폭포 웅덩이', rapids: '여울', rock: '갯바위', reef: '조수 웅덩이', coast: '앞바다', pack: '얼음 물골',
-}
+export { SPOT_NAMES }
+
+export const LOW_TIDE_TEXT = LOW_TIDE_HOURS.map(([a, b]) => `${a}~${b}시`).join('·')
+export const LOW_TIDE_FISHING = `썰물(${LOW_TIDE_TEXT})에만 낚시할 수 있습니다`
 
 /** 도감에 보일 출현 조건: 자리(spots가 있는 어종) · 계절 · 시간 · 날씨 */
 export function conditionLabel(s: Species): string {

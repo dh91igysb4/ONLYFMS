@@ -15,7 +15,7 @@ import { HALL2_PEDESTALS } from './maps/hall2.ts'
 import { MAPS } from './maps/index.ts'
 import { CAPE_LIGHTHOUSE } from './maps/cape.ts'
 import { villageMap } from './maps/village.ts'
-import { ALL_AREAS_OPEN, TILE, doorSpot, interactionAt, isWalkable, tileAt, type Facing, type MapDef } from './map.ts'
+import { ALL_AREAS_OPEN, TILE, doorSpot, interactionAt, interactionNear, isWalkable, tileAt, type Facing, type MapDef } from './map.ts'
 import { neighboursOf, seamAt } from './neighbours.ts'
 import { SPRITES } from './sprites.ts'
 import { logic, rollCatch, type Action, type State } from './logic.ts'
@@ -152,15 +152,27 @@ describe('등대 갯바위 맵(플래그 켬)', () => {
     expect(reach.has(`${CAPE_LIGHTHOUSE.tx - 1},${CAPE_LIGHTHOUSE.ty}`)).toBe(true)
     expect(tileAt(CAPE, CAPE_LIGHTHOUSE.tx - 1, CAPE_LIGHTHOUSE.ty)).toBe('pier')
     expect(isWalkable(CAPE, CAPE_LIGHTHOUSE.tx, CAPE_LIGHTHOUSE.ty, ALL_AREAS_OPEN)).toBe(false)
+    expect(CAPE.tidal).toBe(true)
+    const low = { tide: 'low' as const, holes: new Set<string>() }
     const spots = new Set<string>()
     for (const k of reach) {
       const [tx, ty] = k.split(',').map(Number)
       for (const f of FACINGS) {
-        const i = interactionAt(CAPE, { x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }, f, ALL_AREAS_OPEN)
-        if (i?.kind === 'fish') spots.add(i.spot)
+        const pos = { x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 }
+        const i = interactionAt(CAPE, pos, f, ALL_AREAS_OPEN, low)
+        if (i?.kind !== 'fish') continue
+        spots.add(i.spot)
+        const high = interactionAt(CAPE, pos, f, ALL_AREAS_OPEN)
+        expect(high).toEqual(i.spot === 'reef' ? { kind: 'tideClosed', spot: 'reef' } : i)
       }
     }
     expect([...spots].sort()).toEqual(['reef', 'rock'])
+  })
+
+  it('물때 안내는 낚시와 같이 앞 칸만 보고 옆이나 뒤로 자동 회전하지 않는다', () => {
+    const pos = { x: 23.5 * TILE, y: 22.5 * TILE }
+    expect(interactionNear(CAPE, pos, 'down', ALL_AREAS_OPEN).at).toEqual({ kind: 'tideClosed', spot: 'reef' })
+    expect(interactionNear(CAPE, pos, 'left', ALL_AREAS_OPEN).at).toBeNull()
   })
 
   it('갯바위 바닥(crag)은 걷는 칸이고 곶의 대부분을 덮는다', () => {

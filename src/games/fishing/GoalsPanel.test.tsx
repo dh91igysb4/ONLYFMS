@@ -29,6 +29,12 @@ const daily = {
 }
 
 describe('과제 창', () => {
+  test('서로 다른 어종 과제에 지역과 판정 대상 자리 이름을 함께 표시한다', () => {
+    const task = { ...daily.tasks[1], id: 'd-variety', area: 'cape' as const, spot: 'reef', done: false, progress: 2 }
+    render(<GoalsPanel view={makeView({ daily: { ...daily, tasks: [task] } })} busy={false} now={NOW} onReroll={() => {}} onTitle={() => {}} />)
+    expect(screen.getByText('보통 · 등대 갯바위 조수 웅덩이에서 서로 다른 5종')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: /등대 갯바위 조수 웅덩이/ })).toHaveValue(2)
+  })
   test('오늘: 과제 3개·진행·보상, 끝나지 않은 과제만 바꾸기, 바꾸면 onReroll', () => {
     const onReroll = vi.fn()
     render(<GoalsPanel view={makeView({ daily })} busy={false} now={NOW} onReroll={onReroll} onTitle={() => {}} />)

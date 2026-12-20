@@ -54,6 +54,7 @@ const CAPE_ROWS: readonly string[] = [
 /** 쇄빙선 선착장(유빙 바다가 켜졌을 때만 배를 단다): 방파제 북쪽 선착장 끝에서 위(배)를 보면 유빙 바다로 */
 export function capeMap(floe: boolean) {
   return defineMap('cape', [...CAPE_ROWS], {
+    tidal: true,
     spots: { water: 'rock', lagoon: 'reef' },
     // 서쪽 출구 → 마을 동쪽 출구(모래사장 끝) 두 칸 안쪽
     exits: [{ edge: 'w', from: 19, to: 21, target: 'village', entry: { tx: 45, ty: 20, facing: 'left' } }],

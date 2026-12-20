@@ -3,7 +3,7 @@ import {CAPE_LIGHTHOUSE} from '../src/games/fishing/maps/cape.ts'
 import {randomStream} from './scenery.mjs'
 import {weatheredStone} from './strata.mjs'
 
-function lighthouse(k){
+export function capeLight(k){
   const {tx,ty}=CAPE_LIGHTHOUSE,x=tx+.5,z=ty+.5,red=0xc54430,iron=0x35435b,cream=0xffe6c5
   const ring=(c,y,r,h,top=r)=>k.round(c,x,y,z,r,h,top,24)
   ring(iron,.69,.86,.34,.79)
@@ -36,7 +36,7 @@ export function frontier(scene,world,models){
   const k=workshop(),rand=randomStream(380)
   if(id==='cape'){
     const tower=workshop()
-    lighthouse(tower)
+    capeLight(tower)
     const beacon=tower.finish('방파제 등대')
     beacon.material.defines.SHORE_VIEW=1
     beacon.userData.item={kind:'beacon',name:beacon.name,x:CAPE_LIGHTHOUSE.tx,z:CAPE_LIGHTHOUSE.ty,w:1,d:1,h:5}

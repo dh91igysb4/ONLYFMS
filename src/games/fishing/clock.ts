@@ -233,6 +233,12 @@ export function conditionsAt(nowMs: number): Conditions {
   return { gameMinute, gameDay, season: seasonAt(nowMs), weather: weatherAt(nowMs) }
 }
 
+/** 그 맵에서 보이는 날씨: 늘 눈 맵(산정 호수)에서는 가랑비·비가 눈, 폭우가 눈보라로 보인다 */
+export function shownWeather(w: Weather, snowy: boolean): Weather {
+  if (!snowy) return w
+  return w === 'drizzle' || w === 'rain' ? 'snow' : w === 'downpour' ? 'blizzard' : w
+}
+
 // 눈이 내리는가(HUD 아이콘·내리는 입자). 눈·눈보라, 그리고 v51 세이브에 남은 겨울 'rain'(그때는 겨울 비가 눈으로 보였다)
 export function isSnow(cond: Conditions): boolean {
   return cond.weather === 'snow' || cond.weather === 'blizzard' || (cond.season === 'winter' && isWet(cond.weather))

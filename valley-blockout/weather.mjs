@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {fogDensity,isSnow,isWet,nightLevel} from '../src/games/fishing/clock.ts'
+import {fogDensity,isSnow,isWet,nightLevel,shownWeather} from '../src/games/fishing/clock.ts'
 import {randomStream} from './scenery.mjs'
 import {regionShape} from './region-shape.mjs'
 import {mobileProfile} from './render-budget.mjs'
@@ -14,7 +14,7 @@ export function weatherState(map,cond,out=new T.Vector4()){
 
 // Recycle particles outside the visible cylinder. The origin for motion
 // is fixed in the world so walking/turning never drags the streaks along.
-function precipitation(time,weather,center){
+function precipitation(time,weather,airFx,center){
   const geometry=new T.InstancedBufferGeometry()
   const face=new T.PlaneGeometry()
   geometry.index=face.index
@@ -25,19 +25,21 @@ function precipitation(time,weather,center){
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
     defines:{RADIUS:mobileProfile?'13.5':'17.0'},
-    uniforms:{time,pixelHeight:{value:1},weather:{value:weather},center:{value:center}},
+    uniforms:{time,pixelHeight:{value:1},weather:{value:weather},airFx:{value:airFx},center:{value:center}},
     vertexShader:`
       attribute vec4 seed;
       uniform float time,pixelHeight;
       uniform vec4 weather;
-      uniform vec3 center;
+      uniform vec3 center,airFx;
       varying vec2 uv0;
       varying float opacity;
       void main(){
         bool snow=weather.y>.5;
         float phase=seed.w*6.283185;
-        float speed=(snow?1.17:12.6)*(.74+seed.x*.49);
+        float speed=(snow?1.17+airFx.z*.56:12.6)*(.74+seed.x*.49);
         vec3 velocity=vec3(snow?.61:2.16,-speed,snow?.22:.77);
+        // Snow squalls blow along the same bearing as the drifting banks.
+        velocity.xz+=airFx.z*vec2(2.49,.89);
         vec3 span=vec3(2.*RADIUS,12.,2.*RADIUS);
         vec3 lower=vec3(RADIUS,3.,RADIUS);
         vec3 p=seed.xyz*span+velocity*time;
@@ -128,6 +130,9 @@ function lampGlow(points,weather){
 export function liveWeather(scene,map,time){
   if(map.indoor)return null
   const weather=scene.userData.weather=new T.Vector4()
+  // Rainbow, fog and blowing snow are visual states, independent of
+  // wetness (including the marsh's own visibility rules).
+  const airFx=scene.userData.airFx=new T.Vector3()
   const center=new T.Vector3()
   const lamps=scene.userData.marshLights
   const glow=lamps?lampGlow(lamps,weather):null
@@ -136,11 +141,13 @@ export function liveWeather(scene,map,time){
   return {
     update(cond,position){
       weatherState(map,cond,weather)
+      const shown=shownWeather(cond.weather,map.snowy)
+      airFx.set(shown==='rainbow'?1:0,shown==='fog'?1:0,shown==='blizzard'?1:0)
       center.copy(position)
       if(glow)glow.visible=weather.w>0
       if(weather.x||weather.y){
         if(!drops){
-          drops=precipitation(time,weather,center)
+          drops=precipitation(time,weather,airFx,center)
           scene.add(drops)
         }
         const storm=['downpour','blizzard','thunder'].includes(cond.weather)
@@ -161,6 +168,27 @@ export function liveWeather(scene,map,time){
 export const atmosphere=`
   uniform vec4 weather;
   uniform vec3 groundFocus;
+  uniform vec2 mapOrigin;
+  // A single depth-aware pass across the active map and its neighbours.
+  // Sample drifting banks in continuous world space; use the real viewing
+  // distance at eye level, or ground distance from the player in orbit.
+  vec3 mistAt(vec3 color,vec3 p,bool sky){
+    float snow=airFx.z;
+    vec3 mist=mix(vec3(.61,.739,.77),vec3(.722,.811,.937),snow)*(1.-.52*weather.w);
+    if(sky){
+      float up=smoothstep(.03,.66,normalize(p-origin).y);
+      return mix(color,mist,.94-.51*up);
+    }
+    float reach=first?length(p-origin):length(p.xz-groundFocus.xz);
+    vec2 q=p.xz+mapOrigin-wind(time)*mix(.93,12.,snow);
+    float drift=.68*sunGap(q*.19)+.32*sunGap(q*vec2(.34,.59)-wind(time));
+    float low=1.-smoothstep(.23,3.4+2.*snow,p.y-poolHeight+1.8-3.6*drift);
+    float density=.039+low*(.027+.058*drift)+.041*snow;
+    float opticalDepth=max(0.,reach-1.35)*density;
+    // Avoid double obscuration in the marsh and in the snowy distance.
+    float veil=(1.-exp2(-opticalDepth))*(1.-.57*weather.z)*(1.-.18*snow);
+    return mix(color,mist*(.92+.14*drift),veil);
+  }
   float rainRing(vec2 p,float footprint){
     vec2 cell=floor(p);
     float seed=frond(cell);
