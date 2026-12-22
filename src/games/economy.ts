@@ -125,20 +125,29 @@ export const FREE_MIN_PLAY_SEC = 3
 /**
  * manifest `gold` = game_modes.gold_per_point·gold_play_cap·min_play_sec (registry.test.ts가 비교). minPlaySec보다 빨리 이어 낸 판은 주지 않는다.
  * optionScale(선택): 옵션 `option`을 manifest 기본값이 아닌 값으로 고르고 한 판은 판당 금액(playCap 뒤)에 pct%를 곱한다(내림).
- * DB game_modes.gold_scale_option·gold_scale_default(= 그 옵션의 manifest default)·gold_scale_pct와 같다
+ * DB game_modes.gold_scale_option·gold_scale_default(= 그 옵션의 manifest default)·gold_scale_pct와 같다.
+ * scoreMidpoint(선택, gold_score_midpoint)는 보상 곡선이 최대치의 절반에 닿는 기준 점수다.
  */
-export type FreeGold = { perPoint: number; playCap: number; minPlaySec: number; optionScale?: { option: string; pct: number } }
+export type FreeGold = { perPoint: number; playCap: number; minPlaySec: number; scoreMidpoint?: number; optionScale?: { option: string; pct: number } }
 
 /**
  * floor(score × perPoint)를 SQL numeric과 똑같이. free_plays.score는 numeric(9,2), gold_per_point는 numeric(10,4)이라
  * 정수(점수 ×100, perPoint ×10,000)로 곱해 부동소수 오차(0.29 × 100 = 28.999…)를 피한다.
  */
-function scoreGold(score: number, perPoint: number): number {
+function scoreGold(score: number, perPoint: number, midpoint?: number): number {
+  if (midpoint) {
+    // 짧은 저득점 판과 드문 초고득점의 영향을 줄인다. x = 점수 / 기준점, 배율 = 2x³ / (1 + x³).
+    // 세제곱 뒤에도 SQL numeric의 div와 같이 마지막에 한 번만 내린다.
+    const s = BigInt(Math.round(score * 100)) ** 3n
+    const m = BigInt(midpoint)
+    const rate = BigInt(Math.round(perPoint * 10000))
+    return Number((2n * m * rate * s) / (10000n * (s + (100n * m) ** 3n)))
+  }
   return Math.floor((Math.round(score * 100) * Math.round(perPoint * 10000)) / 1_000_000)
 }
 
 /**
- * 서버와 같은 순서로 이번 판 골드를 미리 계산한다: min(floor(score × perPoint), playCap) × econRate(invest) / econRate(0)
+ * 서버와 같은 순서로 이번 판 골드를 미리 계산한다: min(scoreGold, playCap) × econRate(invest) / econRate(0)
  * (진행 배율) → 직전 판과 간격이 minPlaySec 미만이면 0 → 남은 한도(allowance)까지만(넘은 몫 0).
  * scaled = 이 판이 optionScale 옵션을 기본값이 아닌 값으로 골랐는지(goldScaled로 구한다). 그러면 진행 배율 전에 pct%.
  * sinceLastPlaySec = 같은 사람의 직전 자유 플레이(게임 무관)와의 간격(초, 서버 시각 기준), 첫 판이면 null(지급).
@@ -156,7 +165,7 @@ export function freeGold(
 ): { asked: number; got: number } {
   if (!g || !Number.isFinite(score) || score <= 0) return { asked: 0, got: 0 }
   if (sinceLastPlaySec !== null && sinceLastPlaySec < g.minPlaySec) return { asked: 0, got: 0 }
-  let base = Math.min(scoreGold(score, g.perPoint), g.playCap)
+  let base = Math.min(scoreGold(score, g.perPoint, g.scoreMidpoint), g.playCap)
   if (scaled && g.optionScale) base = Math.floor((base * g.optionScale.pct) / 100)
   const r0 = econRate(0)
   const asked = r0 > 0 ? Math.floor((base * rateWithFloor(econRate(invest), floor)) / r0) : base

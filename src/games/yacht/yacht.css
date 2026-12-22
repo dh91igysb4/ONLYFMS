@@ -67,12 +67,11 @@
   .yacht-cell { min-height: 28px; }
 }
 
-.yacht-tools, .yacht-mode, .yacht-nav, .yacht-nav button, .yacht-nav h2 {
+.yacht-tools, .yacht-mode {
   display: flex;
   align-items: center;
 }
-.yacht-tools, .yacht-nav { justify-content: space-between; }
-.yacht-tools { font-size: 13px; color: var(--muted); }
+.yacht-tools { justify-content: space-between; font-size: 13px; color: var(--muted); }
 .yacht-status { font-weight: 600; font-variant-numeric: tabular-nums; }
 .yacht-mode { gap: 3px; }
 .yacht-mode > span { margin-right: 6px; }
@@ -91,7 +90,7 @@
 .yacht-mode input:focus-visible + span, .yacht-die:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .yacht-mode input:hover + span { color: var(--ink); }
 .yacht-roll.btn { min-height: 48px; border-radius: 10px; gap: 9px; }
-.yacht-roll svg, .yacht-nav svg, .yacht-anchor {
+.yacht-roll svg, .yacht-anchor {
   width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 .yacht-roll svg { transform: rotate(-13deg); }
@@ -161,24 +160,7 @@
 .yacht-felt .yacht-dice[aria-busy='true'] button { pointer-events: none; }
 
 /* 솔로 */
-.yacht-solo { margin: 0 auto; max-width: 986px; font-variant-numeric: tabular-nums; }
-.yacht-nav { margin-bottom: 14px; }
-.yacht-nav h2 { margin: 0; font-size: 20px; gap: 8px; }
-.yacht-nav h2 span { font-size: 12px; padding: 3px 7px; color: var(--accent-strong); background: var(--fm-me); border-radius: 5px; }
-.yacht-nav button {
-  padding: 0;
-  font: inherit;
-  font-size: 14px;
-  color: var(--muted);
-  border: 0;
-  background: transparent;
-  height: 42px;
-  width: 54px;
-  cursor: pointer;
-}
-.yacht-nav button:last-child { justify-content: end; padding-right: 6px; }
-.yacht-nav button:enabled:hover { color: var(--ink); }
-.yacht-nav button:disabled { opacity: .35; cursor: default; }
+.yacht-solo { width: 100%; margin: 0 auto; max-width: 986px; font-variant-numeric: tabular-nums; }
 .yacht-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -221,29 +203,136 @@
   .yacht-solo .yacht { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
   .yacht-solo .yacht-side { gap: 10px; }
 }
+.yacht-keys, .yacht-seat { display: none; }
 @media (max-width: 899px) {
-  .yacht-nav { margin-bottom: 6px; }
-  .yacht-solo .yacht-side { gap: 9px; }
-  .yacht-stats { padding: 10px 0; }
-  .yacht-solo .yacht-sheet { display: block; }
-  .yacht-solo .yacht-sheet thead { position: absolute; clip: rect(0 0 0 0); width: 1px; height: 1px; overflow: hidden; }
-  .yacht-solo .yacht-sheet tbody {
+  /* 앱 막대와 아래 안전 영역은 유지한다. */
+  html.game-screen .layout > .page:has(.yacht) {
+    padding: 4px max(10px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+  .stack:has(> .yacht-solo), .stack:has(> .free-head):has(.yacht-solo), .yacht, .yacht-side { gap: 6px; }
+  .yacht-head, .yacht-foot { margin: 0; }
+  .yacht-stats { padding: 5px 0; }
+  .yacht-stats > div { gap: 1px; }
+  .yacht-stats span { font-size: 12px; }
+  .yacht-stats strong { font-size: 18px; }
+  .yacht-stats small { font-size: 12px; }
+  .yacht-hint { font-size: 12px; word-break: keep-all; }
+
+  /* 위 칸과 아래 칸을 두 열로 놓고 두 쪽의 행 높이를 맞춘다. */
+  .yacht-sheet { display: block; background: var(--panel); border-radius: 10px; }
+  .yacht-sheet tbody {
     display: grid;
-    grid-template-rows: repeat(6, minmax(44px, auto)) minmax(44px, auto) 34px 38px;
+    grid-template-rows: repeat(7, minmax(38px, auto)) auto auto;
+    grid-template-rows: repeat(7, minmax(clamp(38px, 5.6dvh, 44px), auto)) auto auto;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: column;
   }
-  .yacht-solo .yacht-sheet tr { display: flex; align-items: center; justify-content: space-between; }
-  .yacht-solo .yacht-sheet tr.yacht-upper { grid-column: 1; }
-  .yacht-solo .yacht-sheet tr.yacht-lower { grid-column: 2; border-left: 1px solid var(--fm-line); }
-  .yacht-solo .yacht-sheet tr.yacht-total { grid-column: 1/-1; }
-  .yacht-solo .yacht-sheet :is(th,td) { display: flex; align-items: center; padding: 2px 5px; }
-  .yacht-solo .yacht-sheet th[scope='row'] { width: auto; font-size: 12px; word-break: keep-all; }
-  .yacht-solo .yacht-sheet td { flex: 0 0 54px; padding: 0 5px; justify-content: center; }
-  .yacht-solo .yacht-sheet .yacht-sub td { flex-basis: auto; }
-  .yacht-solo .yacht-sheet tr.yacht-sub { grid-column: 1; }
-  .yacht-solo .yacht-sheet tr.yacht-sub:nth-last-child(2) { grid-column: 2; }
-  .yacht-solo .yacht-sheet .yacht-total > * { height: 38px; font-size: 16px; padding: 0 12px; }
-  .yacht-solo .yacht-sheet .yacht-total td { flex-basis: auto; }
-  .yacht-solo .yacht-hint { font-size: 12px; word-break: keep-all; }
+  .yacht-sheet tbody tr {
+    display: flex; align-items: center; position: relative;
+    box-shadow: inset 0 -1px 0 var(--fm-line);
+  }
+  .yacht-sheet tr.yacht-upper, .yacht-sheet tr.yacht-sub { grid-column: 1; }
+  .yacht-sheet tr.yacht-lower, .yacht-sheet tr.yacht-sub:nth-last-child(2) {
+    grid-column: 2;
+    border-left: 1px solid var(--fm-line);
+  }
+  .yacht-sheet tr.yacht-sub { background: var(--fm-head); min-height: 26px; }
+  .yacht-sheet tr.yacht-total { grid-column: 1/-1; }
+  .yacht .yacht-sheet tbody :is(th,td) {
+    display: flex; align-items: center; justify-content: center;
+    border: 0; padding: 1px 4px; height: auto;
+  }
+  .yacht .yacht-sheet tbody th[scope='row'] { flex: 1; justify-content: start; width: auto; font-size: 12px; word-break: keep-all; }
+  .yacht-sheet tbody td { flex: 0 0 54px; }
+  .yacht-solo .yacht-sheet tr.yacht-sub > * { height: auto; }
+  .yacht-sheet .yacht-total > * { min-height: 32px; font-weight: 800; }
+  .yacht-solo .yacht-sheet .yacht-sub td, .yacht-solo .yacht-sheet .yacht-total td { flex-basis: auto; }
+  .yacht-solo .yacht-sheet tr.yacht-total > * { height: 32px; font-size: 16px; padding: 0 10px; }
+  /* 솔로에서는 항목명까지 같은 터치 영역으로 사용한다. */
+  .yacht-solo .yacht-cell::after { content: ''; position: absolute; inset: 0; }
+  .yacht-solo .yacht-sheet thead { position: absolute; clip: rect(0 0 0 0); width: 1px; height: 1px; overflow: hidden; }
+
+  /* 대전은 양쪽 표에서 같은 순서로 두 사람의 기록을 보여 준다. */
+  .yacht-match .yacht-sheet { --seat: clamp(44px, 12vw, 56px); }
+  .yacht-match .yacht-sheet thead { display: block; }
+  .yacht-match .yacht-sheet thead tr { display: flex; }
+  .yacht-match .yacht-sheet thead th { flex: 1; padding: 4px 0; min-width: 0; }
+  .yacht-match .yacht-sheet thead th:first-child[scope] { display: none; }
+  .yacht-seat { display: inline; margin-right: 5px; font-size: 11px; }
+  .yacht-keys { background: var(--fm-head); color: var(--muted); font-size: 11px; }
+  .yacht-keys th { display: flex; }
+  .yacht-keys span { flex: 1; display: grid; grid-template-columns: 1fr repeat(2, var(--seat)); }
+  .yacht-match .yacht-sheet tbody td { flex-basis: var(--seat); padding-inline: 0; }
+  .yacht-match .yacht-sheet tbody th { padding-inline: 4px; }
+  .yacht-match .yacht-sheet .yacht-total td { flex-basis: 25%; }
+  .yacht-match .yacht-total td::before { font-size: 11px; color: var(--muted); margin-right: 5px; }
+  .yacht-match .yacht-total td:nth-child(2)::before { content: '1P'; }
+  .yacht-match .yacht-total td:nth-child(3)::before { content: '2P'; }
+}
+
+/* 정사각형 3D 판의 옆에 조작부를 둬서 눈과 터치 위치가 어긋나지 않게 한다. */
+@media (max-width: 649px), (max-width: 899px) and (max-height: 500px) {
+  .yacht-3d {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(98px, 27vw, 144px);
+    grid-template-areas: 'head head' 'tray tools' 'tray hint' 'tray roll';
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 9px;
+    align-items: center;
+    width: min(100%, 492px, max(365px, 100dvh - 343px));
+    margin-inline: auto;
+  }
+  .yacht-solo .yacht-3d {
+    grid-template-areas: 'tray head' 'tray tools' 'tray roll' 'hint hint';
+    grid-template-rows: 1fr auto auto auto;
+  }
+  .yacht-3d .yacht-head { grid-area: head; align-self: stretch; }
+  .yacht-3d .yacht-felt { grid-area: tray; padding: 8px; margin: 0 0 3px; }
+  .yacht-felt .yacht-die { width: clamp(18.5%, 44px, 20%); }
+  .yacht-3d .yacht-tools { grid-area: tools; flex-direction: column; gap: 5px; }
+  .yacht-3d .yacht-mode { width: 100%; }
+  .yacht-3d .yacht-mode > span, .yacht-3d .yacht-roll svg { display: none; }
+  .yacht-3d .yacht-mode label { flex: 1; }
+  .yacht-3d .yacht-mode label span { height: 38px; }
+  .yacht-3d .yacht-roll { grid-area: roll; padding: 0 2px; font-size: 14px; min-height: 46px; }
+  .yacht-3d .yacht-hint { grid-area: hint; }
+  .yacht-3d .form-error { grid-column: 1 / -1; }
+  .yacht-3d .yacht-stats { flex: 1; grid-template-columns: 1fr; grid-template-rows: repeat(3, 1fr); padding: 2px 6px; }
+  .yacht-3d .yacht-stats > div + div { border: 0; border-top: 1px solid var(--fm-line); }
+  .yacht-3d .yacht-stats > div { padding-block: 1px; }
+}
+@media (max-width: 366px), (max-width: 899px) and (max-height: 500px) {
+  .yacht-3d { grid-template-columns: minmax(0, 1fr) 98px; }
+  .yacht-3d .yacht-stats > div { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px; }
+  .yacht-3d .yacht-stats { padding-inline: 2px; }
+  .yacht-stats strong { font-size: 14px; }
+  .yacht-stats span, .yacht-stats small { font-size: 11px; }
+  .yacht .yacht-sheet tbody th[scope='row'] { padding-inline: 3px; }
+}
+@media (max-width: 899px) and (max-height: 610px) {
+  .yacht-solo .yacht-sheet tbody { grid-template-rows: repeat(7, minmax(36px, auto)) auto auto; }
+  .yacht-solo .yacht-sheet .yacht-cell { min-height: 34px; }
+  .yacht-solo .yacht-side, .yacht-solo .yacht { gap: 4px 9px; }
+  .yacht-solo .yacht-sheet tr.yacht-sub { min-height: 24px; }
+}
+/* 짧은 화면은 주사위 옆의 실시간 총점으로 충분하다. 점수표 합계는 스크린리더에 남긴다. */
+@media (max-width: 899px) and (max-height: 730px) {
+  .yacht-solo .yacht-sheet tr.yacht-total { position: absolute; clip: rect(0 0 0 0); width: 1px; height: 1px; overflow: hidden; }
+}
+@media (min-width: 650px) and (max-width: 899px) {
+  .yacht {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 1.2fr);
+    gap: 10px;
+    align-items: start;
+  }
+  .yacht-foot { grid-column: 1; }
+}
+@media (min-width: 650px) and (max-width: 899px) and (min-height: 501px) {
+  .yacht-side { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+  .yacht-side > * { grid-column: 1 / -1; }
+  .yacht-side .yacht-tools { grid-column: 1; grid-row: 3; }
+  .yacht-side .yacht-roll { grid-column: 2; grid-row: 3; padding: 0 7px; min-height: 40px; font-size: 13px; }
+  .yacht-roll svg, .yacht-mode > span { display: none; }
+  .yacht-side .yacht-felt { width: min(100%, max(213px, 100dvh - 234px)); }
 }

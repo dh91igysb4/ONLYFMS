@@ -35,7 +35,7 @@ function Face({ value }: { value: number | null }) {
   )
 }
 
-export function Game({ view, mySeat, toMove, finished, busy, error, onAction, names, header, footer, solo }: DuelGameProps & { solo?: { onReplay(): void } }) {
+export function Game({ view, mySeat, toMove, finished, busy, error, onAction, names, header, footer, solo }: DuelGameProps & { solo?: boolean }) {
   const v = view as YState
   const turnKey = v.sheets.reduce((n, s) => n + Object.keys(s).length, 0)
   const seats = solo ? [0] : [0, 1]
@@ -72,9 +72,9 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
 
   const slots = [0, 1, 2, 3, 4]
   return (
-    <div className="yacht">
+    <div className={solo ? 'yacht' : 'yacht yacht-match'}>
       {/* 넓은 화면: 왼쪽 조작 열(플랫폼 머리·주사위·굴리기), 오른쪽 점수표 */}
-      <div className="yacht-side">
+      <div className={tray.ready ? 'yacht-side yacht-3d' : 'yacht-side'}>
         {header && <div className="stack yacht-head">{header}</div>}
         <div className="yacht-tools">
           <span className="yacht-status" aria-live="polite">{rollStatus()}</span>
@@ -122,9 +122,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
             })}
           </div>
         </div>
-        {solo && finished ? (
-          <button type="button" className="btn btn-primary yacht-roll" onClick={solo.onReplay}>다시 하기</button>
-        ) : (
+        {(!solo || !finished) && (
           <button
             type="button"
             className="btn btn-primary yacht-roll"
@@ -139,11 +137,11 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
           </button>
         )}
         {myTurn && <p className="muted yacht-hint">
-          {!rolled ? '주사위를 굴리면 점수표에 예상 점수가 표시됩니다.' :
+          {!rolled ? '굴리면 점수표에 예상 점수가 표시됩니다.' :
             v.rolls === 3 ? '점수표에서 칸을 선택하면 해당 점수가 기록됩니다.' :
-            kept.length === 5 ? '모두 고정된 상태입니다. 고정을 풀면 다시 굴릴 수 있습니다.' :
-            tray.ready ? '주사위를 누르면 위 칸에 고정됩니다. 다시 누르면 판으로 돌아옵니다.' :
-            '주사위를 눌러 고정한 뒤 다시 굴리거나 점수를 기록할 수 있습니다.'}
+            kept.length === 5 ? '고정을 풀면 다시 굴릴 수 있습니다.' :
+            tray.ready ? '누르면 위 칸에 고정되고 다시 누르면 풀립니다.' :
+            '주사위를 고정한 뒤 다시 굴리거나 채점할 수 있습니다.'}
         </p>}
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>
@@ -153,9 +151,20 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
           <tr>
             <th scope="col">{solo ? '점수표' : <span className="yacht-vh">칸</span>}</th>
             {seats.map((s) => (
-              <th key={s} scope="col" className={!finished && v.seat === s ? 'yacht-active' : ''} aria-current={!finished && v.seat === s ? 'true' : undefined}>{names[s]}</th>
+              <th key={s} scope="col" className={!finished && v.seat === s ? 'yacht-active' : ''} aria-current={!finished && v.seat === s ? 'true' : undefined}>
+                {!solo && <span className="yacht-seat" aria-hidden="true">{s + 1}P</span>}{names[s]}
+              </th>
             ))}
           </tr>
+          {!solo && (
+            <tr className="yacht-keys" aria-hidden="true">
+              <th colSpan={3}>
+                {['위 칸', '아래 칸'].map(group => (
+                  <span key={group}>{group}<b>1P</b><b>2P</b></span>
+                ))}
+              </th>
+            </tr>
+          )}
         </thead>
         <tbody>
           {CATEGORIES.map((c, ci) => (

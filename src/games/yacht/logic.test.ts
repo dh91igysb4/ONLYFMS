@@ -41,11 +41,17 @@ function playAll(seed: number): YState {
 }
 
 describe('registry', () => {
-  test('yacht is a hidden duel, not a solo game', () => {
+  test('요트 대전과 자유 플레이의 점수 및 보상을 별도 ID로 관리한다', () => {
     expect(manifest.id).toBe('yacht')
     expect(getDuel('yacht')?.logic).toBe(logic)
     expect(duels.map((d) => d.manifest.id)).toContain('yacht')
     expect(getGame('yacht')).toBeUndefined()
+    expect(getDuel('yacht-solo')).toBeUndefined()
+    expect(manifest.gold).toBeUndefined()
+    expect(getGame('yacht-solo')?.manifest).toMatchObject({
+      modes: { daily: false, contest: false, free: true },
+      freeStats: 'score', freeBestOnly: true, scoreDecimals: 0,
+    })
     expect(logic.version).toBe(1)
   })
 })

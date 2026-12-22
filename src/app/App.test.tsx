@@ -31,7 +31,7 @@ test('/games shows the game list', async () => {
   expect(await screen.findByRole('heading', { name: '게임 목록' })).toBeInTheDocument()
 })
 
-test('duel solo requires login and preserves the requested path', async () => {
+test('the legacy yacht solo link requires login and preserves the requested path', async () => {
   setAuth(null, false)
   window.history.pushState({}, '', '/duel/solo/yacht')
   render(<App />)
@@ -39,11 +39,23 @@ test('duel solo requires login and preserves the requested path', async () => {
   expect(new URLSearchParams(window.location.search).get('redirect')).toBe('/duel/solo/yacht')
 })
 
-test('approved users can open yacht solo directly', async () => {
+test('the old duel solo link opens yacht free play', async () => {
   setAuth({ id: 'u1', handle: 'kane', status: 'approved', is_admin: false })
   window.history.pushState({}, '', '/duel/solo/yacht')
   render(<App />)
-  expect(await screen.findByRole('region', { name: '요트 다이스 솔로' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: /굴리기/ })).toBeEnabled()
+  expect(window.location.pathname).toBe('/play/yacht-solo/free')
+})
+
+test('the games tab starts yacht solo as a regular free game', async () => {
+  setAuth({ id: 'u1', handle: 'kane', status: 'approved', is_admin: false })
+  window.history.pushState({}, '', '/games')
+  render(<App />)
+  const solo = await screen.findByRole('link', { name: /요트 다이스/ })
+  expect(solo).toHaveAttribute('href', '/play/yacht-solo/free')
+  fireEvent.click(solo)
+  expect(await screen.findByRole('heading', { name: /요트 다이스.*자유 플레이/ })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /굴리기/ })).toBeEnabled()
 })
 
 test('account brand_mode drives the header on every device', async () => {

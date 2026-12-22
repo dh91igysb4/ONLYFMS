@@ -21,7 +21,6 @@ import { JoinPage } from '../platform/contests/JoinPage.tsx'
 import { DuelHomePage } from '../platform/duel/DuelHomePage.tsx'
 import { DuelMatchPage } from '../platform/duel/DuelMatchPage.tsx'
 import { DuelLocalPage } from '../platform/duel/DuelLocalPage.tsx'
-import { DuelSoloPage } from '../platform/duel/DuelSoloPage.tsx'
 import { MultiHomePage } from '../platform/multi/MultiHomePage.tsx'
 import { MultiRoomPage } from '../platform/multi/MultiRoomPage.tsx'
 import { MultiJoinPage } from '../platform/multi/MultiJoinPage.tsx'
@@ -69,7 +68,7 @@ export function AppRoutes() {
         <Route path="/duel" element={<DuelHomePage />} />
         <Route path="/duel/join/:code" element={<DuelJoinPage />} />
         <Route path="/duel/local/:game" element={<DuelLocalPage />} />
-        <Route path="/duel/solo/:game" element={<DuelSoloPage />} />
+        <Route path="/duel/solo/yacht" element={<Navigate to="/play/yacht-solo/free" replace />} />
         <Route path="/duel/practice/:game" element={<PracticeMoved />} />
         <Route path="/duel/:id" element={<DuelMatchPage />} />
         <Route path="/multi" element={<MultiHomePage />} />
