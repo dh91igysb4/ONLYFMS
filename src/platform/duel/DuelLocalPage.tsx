@@ -179,7 +179,7 @@ function LocalGame({ game, rng }: { game: string; rng?: () => number }) {
         footer={!over && (
           <p className="card-status" data-testid="turn" aria-live="polite">
             {NAMES[seat]} 차례
-            {passed && <span className="muted"> · 기기를 넘겨주세요</span>}
+            {passed && <span className="muted"> · 다음 플레이어에게 기기를 넘겨주십시오.</span>}
           </p>
         )}
       />

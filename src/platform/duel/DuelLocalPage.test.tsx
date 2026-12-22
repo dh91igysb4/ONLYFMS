@@ -154,14 +154,14 @@ test('hidden_game_admin_only', () => {
 test('turn_label_and_pass_hint', () => {
   renderLocal('yacht', () => 0.1)
   expect(screen.getByTestId('turn').textContent).toContain('플레이어 1 차례')
-  expect(screen.queryByText(/기기를 넘겨주세요/)).toBeNull()
+  expect(screen.queryByText(/기기를 넘겨주십시오/)).toBeNull()
   click(/^굴리기/)
   const cell = screen.getAllByRole('button').find((b) => /기록/.test(b.getAttribute('aria-label') ?? ''))!
   fireEvent.click(cell)
   expect(screen.getByTestId('turn').textContent).toContain('플레이어 2 차례')
-  expect(screen.getByText(/기기를 넘겨주세요/)).toBeTruthy()
+  expect(screen.getByText(/기기를 넘겨주십시오/)).toBeTruthy()
   click(/^굴리기/)
-  expect(screen.queryByText(/기기를 넘겨주세요/)).toBeNull()
+  expect(screen.queryByText(/기기를 넘겨주십시오/)).toBeNull()
 })
 
 test('local_full_game', () => {

@@ -3,6 +3,7 @@ import { Switch } from '../layout/Switch.tsx'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, duel, duelErrorMessage, rpc, type DuelCreated } from '../../lib/api.ts'
 import { duels, getDuel } from '../../games/index.ts'
+import { getDuelSoloComponent } from '../../games/ui.ts'
 import type { Manifest } from '../../games/types.ts'
 import { useAuth } from '../auth/AuthProvider.tsx'
 import { POLL_MS, type DuelList, type DuelListItem } from './data.ts'
@@ -167,7 +168,9 @@ export function DuelHomePage() {
   const visible = duels.map((d) => d.manifest).filter((m) => !m.hidden || !!profile?.is_admin)
   // 실시간 대전도 대국을 만들 수 있고(결과는 duel 함수 report), 혼자 연습 패널도 따로 연다
   const creatable = visible
+  const solo = visible.filter((m) => getDuelSoloComponent(m.id))
   const practice = visible.filter((m) => m.duel?.realtime)
+  const local = visible.filter((m) => m.duel?.sameScreen)
   const [list, setList] = useState<DuelList | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [joining, setJoining] = useState<string | null>(null)
@@ -244,11 +247,25 @@ export function DuelHomePage() {
         <div className="fm-stat"><span className="fm-stat-label">대기실</span><span className="fm-stat-value">{list ? list.lobby.length : '–'}</span></div>
         <div className="fm-stat"><span className="fm-stat-label">내 대국</span><span className="fm-stat-value">{list ? list.mine.length : '–'}</span></div>
       </div>
-      {/* 넓은 화면: 왼쪽 대국 만들기·같은 화면, 오른쪽 대기실·내 대국·최근 결과 */}
+      {/* 넓은 화면: 왼쪽 솔로·대국 만들기·같은 화면, 오른쪽 대기실·내 대국·최근 결과 */}
       <div className="split">
         <div className="stack">
+          {solo.length > 0 && (
+            <section className="fm-panel" aria-label="솔로 모드">
+              {solo.map((m) => (
+                <Link key={m.id} className="fm-row" to={`/duel/solo/${m.id}`}>
+                  <span className="fm-row-main">
+                    <span className="fm-row-title">{m.name} 솔로</span>
+                    <span className="fm-row-sub">혼자서 최고 점수에 도전하는 모드입니다.</span>
+                  </span>
+                  <span className="fm-row-go">시작 ›</span>
+                </Link>
+              ))}
+            </section>
+          )}
+
           {/* 관리자 프로필이 늦게 오면 보이는 게임이 바뀌므로 기본값을 다시 잡는다 */}
-          <CreateForm key={creatable.map((m) => m.id).join()} visible={creatable} />
+          <CreateForm key={`create:${creatable.map((m) => m.id).join()}`} visible={creatable} />
 
           {practice.length > 0 && (
             <section className="fm-panel" aria-label="혼자 연습">
@@ -264,8 +281,7 @@ export function DuelHomePage() {
           )}
 
           {/* 관리자 프로필이 늦게 오면 보이는 게임이 바뀌므로 기본값을 다시 잡는다 */}
-          <LocalStart key={visible.filter((m) => m.duel?.sameScreen).map((m) => m.id).join()}
-            games={visible.filter((m) => m.duel?.sameScreen)} />
+          <LocalStart key={`local:${local.map((m) => m.id).join()}`} games={local} />
         </div>
         <div className="stack">
           {error && <p className="form-error" role="alert">{error}</p>}

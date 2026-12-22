@@ -81,7 +81,7 @@ describe('yacht Game', () => {
 
   test('hint_shown_after_third_roll', () => {
     render(<Game {...props({ ...base, dice: [1, 1, 2, 3, 4], rolls: 3 })} />)
-    expect(screen.getByText(/칸을 골라 기록하세요/)).toBeTruthy()
+    expect(screen.getByText('점수표에서 칸을 선택하면 해당 점수가 기록됩니다.')).toBeTruthy()
   })
 
   test('no_rolls_left_disables_roll', () => {
