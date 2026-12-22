@@ -1,7 +1,7 @@
 """Front of the main building, garden pavilion and approach road in campus coordinates.
 
-Measurements use the grid of scene.json.  The main hall and the gateposts retain
-their existing surfaces and colliders; the pavilion replaces its voxel shell.
+Measurements use the grid of scene.json.  The main hall retains its original
+collision model. The pavilion replaces its voxel shell.
 """
 from math import ceil, cos, hypot, pi, sin, sqrt
 
@@ -123,7 +123,7 @@ def _apron(g):
         _strip(g,'cab253' if j%2 else '393a38',(678.7,y),(685.5,y),4.61,.113)
     # The sloped verge is just beyond the bays. Everything is rooted in the
     # measured ground rather than the level of the paved lot.
-    for x,y,r,h in [(583,717,17,47),(632,724,20,53),(659,722,19,49),(701,722,18,45),(784,727,20,44)]:
+    for x,y,r,h in [(642,723,11,24),(675,721,9,26),(784,727,12,35)]:
         g.tree(x,y,g.height(x,y)-.22,r,h)
     for x in range(583,681,8):
         g.shrub(x,706,g.height(x,706)-.35,4.2,3.87+(x%5)*.2)
@@ -161,16 +161,6 @@ def _arcade(g):
         for i in range(11):
             a=i*pi*2/11
             g.shrub(x+3.36*cos(a),y+3.36*sin(a),z+1.47,.84,1.08)
-        if x in (859.7,896.5):
-            g.tree(x,y,z+1.39,8.45,43.5)
-    # Gentle curb around the circular island on the split approach road.
-    for x,y,r in [(878.5,727,25.8),(878.5,727,14.22)]:
-        _kerb(g,[(x+r*cos(i*pi/32),y+r*sin(i*pi/32)) for i in range(65)],.9,.98,'stone')
-    for j in range(10):
-        a=j*pi/5
-        x,y=878.5+19.1*cos(a),727+19.1*sin(a)
-        g.shrub(x,y,g.height(x,y),3.22,3.9)
-    g.tree(878.5,727,g.height(878.5,727),18,46)
 
 
 def _pavilion(g):
@@ -254,7 +244,7 @@ def _drive(g):
     _strip(g,'e8e4d9',(848,929),(878,929),1.42,.19,2)
     for x,y in [(848,853),(846,866),(848,881),(853,898),(856.5,915),(883,995)]:
         _cone(g,x,y)
-    for x,y in [(892,943),(895,982),(896,1023),(898,1062),(891,898),(828,832)]:
+    for x,y in [(892,943),(895,982),(896,1023),(898,1062),(891,898)]:
         g.tree(x,y,g.height(x,y)-.2,17.2,51.5)
     for x,y in [(852,938),(852,998),(852,1062)]:
         z=g.height(x,y)

@@ -278,7 +278,7 @@ def _web_details(g, rail, cone):
             rail((x,y+v),(X,y+v),z,Z,max(1,round((X-x)/7)))
     for x in (526.6,549.4):
         rail((x,550),(x,574),-18,-28.25,4)
-    for x,y in ((726,523),(711,484),(992,493)):
+    for x,y in ((734,518),(711,484),(992,493)):
         z=g.height(x,y)-.24
         drum('metal:747770',x,y,z,z+1.84,.53,9)
         drum(steel,x,y,z+1.8,z+24,.225,9)
@@ -322,10 +322,24 @@ def _web_details(g, rail, cone):
             face(c,ring(a,r,z),ring(b,r,z),ring(b,r,Z),ring(a,r,Z))
 
     g.group('Cherry terrace')
-    for x,y,r,h in ((741,515,12,27),(762,515,14,27),(783,517,13,23)):
-        g.tree(x,y,g.height(x,y)-.42,r,h)
-    for x in range(723,800,6):
-        g.shrub(x,528,g.height(x,528)-.29,2.75,4.8)
+    from site_season import bare
+    from site_vehicles import car
+    for x,y,r,h in ((737,515,13,31),(759,515,14,28),(783,517,13,23)):
+        bare(g,x,y,h,r)
+    # Keep the access lane beside the blue gable clear.
+    car(g,754,542.9,1.571,'e0e5e4',False)
+    car(g,779,543,1.571,'aaafb0',False)
+    for x in range(741,800,6):
+        g.shrub(x,523,g.height(x,523)-.29,2.75,3.5)
+    from site_landing import juniper
+    from random import Random
+    rng,sprays=Random(24),Random(42)
+    for x,y,h in ((716,519,6.4),(717,522,4.6),(719,525,4.8),(721,530,5.53),(720,533,7.39),(722,534,7.28)):
+        juniper(g,x,y,g.height(x,y)-.23,h,('202f1d','264021','325327','3d5c28','617030'),rng,sprays)
+    rail((720,520),(720,535),g.height(720,520),g.height(720,535),4)
+    for y in range(511,518):
+        z=g.height(723,y)
+        box('stone',722,730,y,y+1,z-.81,z+.24)
     rail((738,508),(810,508),g.height(738,508),g.height(810,508),10,6.5)
     for i in range(24):
         x=738+i*3
@@ -377,6 +391,9 @@ def _roads(g, web=False):
                     face(mat,point(a,lo,h),point(b,lo,h),point(b,hi,h),point(a,hi,h))
                 for sign in (-1,1):
                     strip('asphalt' if motor else 'walk',0,sign*half,.11)
+                    # The west kerb ends at the flare into Changjo's car park.
+                    if web and motor and sign<0 and point(a,0,0)[1]<=365:
+                        continue
                     if motor:
                         strip('ebe8da',sign*(half-1.73),sign*(half-1.18),.159)
                         strip('797975',sign*(half-1),sign*half,.154)

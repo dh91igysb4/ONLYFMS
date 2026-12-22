@@ -6,7 +6,7 @@ from mathutils import Vector
 import bpy, random
 import numpy as np
 
-PERIOD={'rose':14.65,'brick':12.8,'sandbrick':12.8,'stone':16,'concrete':20,'walk':24,
+PERIOD={'rearbrick':12.8,'rose':14.65,'brick':12.8,'sandbrick':12.8,'stone':16,'concrete':20,'walk':24,
         'court':14.65,'asphalt':24,'grass':23,'turf':21,'turf2':21,'track':14,'roof':33,'net':1,'sand':19}
 
 @lru_cache(None)
@@ -37,6 +37,7 @@ class Geometry:
         self.section='Site'
         self.mats={}
         self.instances=[]
+        self.obstacles=[]
     def point(self,x,y,z):return (x*self.m,-y*self.m,z*self.m)
     def height(self,x,y):
         i,j=max(0,min(x*.5,self.H.shape[1]-1.001)),max(0,min(y*.5,self.H.shape[0]-1.001))
@@ -54,7 +55,9 @@ class Geometry:
         if key in PERIOD or key.endswith('.png') or key=='ground':
             tex=tree.nodes.new('ShaderNodeTexImage')
             path=self.tmp/'materials'/(key+('.png' if key=='net' else '.jpg'))
-            if key.endswith('.png'):path=self.assets/key
+            if key.endswith('.png'):
+                path=self.tmp/'materials'/key
+                if not path.is_file():path=self.assets/key
             if key=='ground':path=self.tmp/'materials'/'campus-ground.jpg'
             tex.image=bpy.data.images.load(str(path),check_existing=True)
             tree.links.new(tex.outputs[0],bs.inputs[0])
@@ -135,7 +138,7 @@ class Geometry:
             ob=mesh_obj(section+' • '+key,v,f,self.mat(key),uv if uv else None,cs if cs else None)
         self.parts.clear()
 
-def terrain(g, with_pitch=False):
+def terrain(g, with_pitch=False, pitch_left=794):
     # Flat blocks use a single quad. Slopes use the same diagonal as the runtime.
     h,w=g.H.shape
     F=[]
@@ -143,12 +146,12 @@ def terrain(g, with_pitch=False):
     for y in range(0,h-1,block):
         for x in range(0,w-1,block):
             X=min(x+block,w-1);Y=min(y+block,h-1)
-            # Pitch and sand form a continuous surface with a one-cell apron.
+            # Pitch and track form a continuous surface with a one-cell apron.
             # Match the runtime cutout. Preserve the height grid for walking.
             def covered(a,b,A,B):
-                return with_pitch and 804<=2*a and 2*A<=996 and 182<=2*b and 2*B<=496
+                return with_pitch and pitch_left<=2*a and 2*A<=996 and 182<=2*b and 2*B<=496
             if covered(x,y,X,Y):continue
-            boundary=with_pitch and 2*x<996 and 2*X>804 and 2*y<496 and 2*Y>182
+            boundary=with_pitch and 2*x<996 and 2*X>pitch_left and 2*y<496 and 2*Y>182
             if not boundary and np.ptp(g.H[y:Y+1,x:X+1])==0:
                 F.append((y*w+x,Y*w+x,Y*w+X,y*w+X))
             else:

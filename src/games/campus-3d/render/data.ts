@@ -226,12 +226,67 @@ export function placeTrees(scene:Scene,t:Terrain) {
   for (const tree of scene.trees) tree[2] = heightAt(t,tree[0],tree[1])
 }
 
+// 사진 021의 식당 2층 바닥은 학습관 마당과 같은 높이(-5)다.
+// 남문 바닥(-18)은 그대로 두고 1층 높이만 21칸에서 13칸으로 줄인다.
+function diningZ(z: number) {
+  return z <= 0 ? z : z < 21 ? z * 13 / 21 : z - 8
+}
+
+/** 렌더링과 보행 판정에서 같은 보정본을 읽도록 사각형의 두 높이만 바꾼다. */
+export function lowerDiningShell(buf: ArrayBuffer): ArrayBuffer {
+  const out = buf.slice(0)
+  const dv = new DataView(out)
+  const n = dv.getUint32(0, true)
+  for (let q = 0; q < n; q++) {
+    const start = 4 + q * 16
+    for (const offset of [start + 4, start + 10]) {
+      dv.setInt16(offset, Math.round(diningZ(dv.getInt16(offset, true))), true)
+    }
+  }
+  return out
+}
+
+function diningDetails(items: DetItem[]): DetItem[] {
+  // 남쪽 평지붕 난간은 새 기둥 간격으로 만든 상세 모델에 포함된다.
+  return items.filter(it => !(it.t === 'bar' && it.m === 4 &&
+    Math.min(it.p[1], it.p[4]) >= 126 && Math.min(it.p[2], it.p[5]) >= 40))
+    .map((it): DetItem => {
+      if (it.t === 'box') {
+        const p: typeof it.p = [...it.p]
+        const bottom = p[2] - p[5] / 2, top = p[2] + p[5] / 2
+        if (top <= .5) return it // 계단 옆벽과 기초
+        p[2] = (diningZ(bottom) + diningZ(top)) / 2
+        p[5] = diningZ(top) - diningZ(bottom)
+        return { ...it, p }
+      }
+      if (it.t === 'bar') {
+        const [x,y,z,X,Y,Z,r] = it.p
+        if (Math.min(y,Y) >= 162) return it // 남문 계단 손잡이
+        return { ...it, p: [x,y,diningZ(z),X,Y,diningZ(Z),r] }
+      }
+      if (it.t === 'cyl') {
+        const p: typeof it.p = [...it.p]
+        p[2] = diningZ(p[2])
+        p[3] = diningZ(p[3])
+        return { ...it, p }
+      }
+      if (it.t === 'roof') {
+        const p: typeof it.p = [...it.p]
+        p[4] = diningZ(p[4])
+        p[5] = diningZ(p[5])
+        return { ...it, p }
+      }
+      return it
+    })
+}
+
 // 기존 학습관 모델의 계단 옆 상자 한 개는 새 옹벽으로 대체한다.
 // 기존 자료 그대로 로딩할 때도 골목을 가로막지 않도록 렌더링과 충돌 양쪽에서 제외.
 export function siteDetails(art:string, items:DetItem[], t:Terrain, hasFacade = false, hasSite = false) {
   if (!t.refined) return items
   if (art==='main') return items.concat(rearCourt(hasFacade, hasSite), lobbyDetails(hasFacade))
   items=items.concat(exterior(art))
+  if (art==='dining' && hasSite) return diningDetails(items)
   // 실제 통행 공간에 서 있는 기둥만 판정한다. 화분, 장식용 원통은 제외.
   if (art==='study'||art==='research') items=items.map(it=>{
     if(it.t!=='cyl')return it
@@ -242,6 +297,17 @@ export function siteDetails(art:string, items:DetItem[], t:Terrain, hasFacade = 
   if (art!=='study') return items
   const entry: DetItem[]=[]
   for(const it of items) {
+    // 사진 021. 새 옹벽은 차도 쪽으로 꺾인다. 구름다리 아래 동쪽 구간(x 640~692)은 남긴다.
+    if (hasSite && it.t==='box') {
+      const [x,y,z,w,d,h,rz,tilt] = it.p
+      // 식당 창 앞을 막던 추정 차양 두 장은 학습관 처마와 연결되는 지붕으로 교체.
+      if (x===-5.5 && (y===244.5 || y===252.5)) continue
+      if ((x===-11.2 && y===283.7) || (x===-6.9 && y===268.5)) continue
+      if (x===38.8 && y===283.7 && w===92) {
+        entry.push({...it,p:[58.8,y,z,52,d,h,rz,tilt]})
+        continue
+      }
+    }
     if(it.t==='box' && it.p[0]===113.1 && it.p[1]===281 && it.p[4]===42) continue
     if(it.t==='box' && it.p[1]===98 && it.p[4]===28 && it.p[3]===1.4) continue
     entry.push(it)

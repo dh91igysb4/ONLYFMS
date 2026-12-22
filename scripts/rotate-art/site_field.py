@@ -4,11 +4,12 @@ The four touchline corners in the 30 s aerial frame define the projective map
 for the markings. Equipment follows the existing field and podium colliders.
 """
 from math import asin, cos, pi, sin, sqrt
+from random import Random
 
 
 def build(g):
     _pitch(g)
-    _historic_track(g)
+    _sidelines(g)
     _backstop(g)
     for y, outward in ((198.4, -1), (473.6, 1)):
         _goal(g, y, outward)
@@ -19,7 +20,7 @@ def build(g):
 
 
 # After rectification the field's bands are ~19.4 units apart, the centre
-# circle is a 22.4-unit radius, and the paint ends well inside the rounded edge.
+# circle is a 22.4-unit radius, and the paint ends well inside the border strip.
 CX, CY = 896, 336
 WHITE = 'f2f2e5'
 INOX = 'metal:aeb4b5'
@@ -28,69 +29,96 @@ DARK = 'metal:4d5253'
 
 def _pitch(g):
     g.group('Pitch')
-    # Keep the shallow rise towards Woojung 1. Lay the actual surface over
-    # the course terrain and mask the old low-resolution painted field.
-    def surface(x, y, offset):
-        return (x, y, g.height(x, y) + offset)
+    # The existing dorm1 GLB includes a planter lip through x794.26 and
+    # four transverse drain covers ending at x812.4, elevation 2.14. Leave
+    # the lip exposed, drain beside it and run the track level over the covers.
+    lane = 4.5
+    outer,inner = 795.35,795.35+4*lane
+    toe = 821.6
 
-    def strip(mat, a, b, c, d, offset):
-        g.face(mat, surface(a, c, offset), surface(a, d, offset),
-               surface(b, d, offset), surface(b, c, offset))
+    def grade(x,y):
+        base = g.height(x,y)
+        if x>=toe or y<=186 or y>=486:
+            return base
+        # Both sprint lines (210, 440) are entirely on the level portion.
+        # Drop towards the pitch outside lane one, then tie back into the
+        # walking grade beyond the dormitory's northern and southern ends.
+        rise = min(1,(y-186)/14,(486-y)/34)
+        crown = 2.055*min(1,(toe-x)/(toe-inner))
+        return g.height(x,486)*(1-rise)+crown*rise if y>452 else crown*rise
 
-    # Tile the perimeter and turf edge-to-edge. A full sand sheet used to
-    # sit only 13.8 mm under the grass, competing for depth across the field.
-    border = [(802,.092),(808,.092),(816,.155),(822,.155),(970,.155),(982,.155),(994,.092),(998,.092)]
-    for y, Y in ((180, 186), (486, 498)):
-        for (x,h), (X,H) in zip(border, border[1:]):
-            g.face('sand',surface(x,y,h),surface(x,Y,h),surface(X,Y,H),surface(X,y,H))
-    # Stop the sand short of the planters behind the end line.
-    strip('sand', 816, 982, 498, 500, .155)
-    for x in (802, 997):
-        for y, Y in ((180, 198), (198, 200), (200, 498)):
-            strip(DARK, x, x+.83, y, Y, .13)
-            for t in (.03, .31, .52, .74):
-                strip(INOX, x+t, x+t+.062, y, Y, .15)
-        for y in range(202, 496, 3):
-            strip('metal:858987', x, x+.83, y, y+.12, .152)
+    def surface(x,y,lift):
+        return x,y,grade(x,y)+lift
 
-    ys = {186, 198, 200, 474, 486, 198-sqrt(108), 474+sqrt(108)}
-    ys.update(t for i in range(-8, 9) if 186 < (t := CY+19.4*(i+.5)) < 486)
-    for j in range(1, 10):
-        ys.update((198-12*cos(j*pi/20), 474+12*cos(j*pi/20)))
+    def pts(x,X,y,Y,lift):
+        return [surface(a,b,lift) for a,b in ((x,Y),(X,Y),(X,y),(x,y))]
 
-    def edge(y):
-        return 12-sqrt(max(0, 144-max(0, abs(y-CY)-138)**2))
+    def strip(mat,x,X,y,Y,lift):
+        g.face(mat,*pts(x,X,y,Y,lift))
 
-    def column(y):
-        d = edge(y)
-        return (810+d, max(810+d, 816), 982-d)
+    # Share vertices across the turf, rubber and their sloping shoulders.
+    lines = [outer+lane*i for i in range(5)]
+    bands = [792,*lines,814,818,toe,982,996,998]
+    ends = [180,186,190,194,198,198.4,200,336,338,452,460,468,476,486,498]
+    edges = [186]+[CY+19.4*(i+.5) for i in range(-8,8)]+[486]
+    rows = sorted(set(ends+edges))
+    for y,Y in zip(rows,rows[1:]):
+        for x,X in zip(bands,bands[1:]):
+            mat = 'track'
+            if x>=inner and X<=982 and y>=198.4 and Y<=486:
+                mat = 'turf' if round(((y+Y)/2-CY)/19.4)%2 else 'turf2'
+            strip(mat,x,X,y,Y,.155)
+        # Exposed west edge where the old pavement falls away.
+        g.face('track',(792,y,g.height(792,y)-.12),(792,Y,g.height(792,Y)-.12),
+               surface(792,Y,.155),surface(792,y,.155))
 
-    def row(y, c):
-        return [surface(x, y, z) for x,z in (
-            (802,.092), (808,.092), (min(c[0],816),.155), (c[0],.155),
-            (c[2],.155), (982,.155), (994,.092), (998,.092))]
+    # Matching shallow collision slabs. The walking body overlaps the high
+    # side of each step by 1.37 grid units, so set the boxes back at slopes.
+    for y,Y in ((186,200),(200,452),(452,486)):
+        xs = [792,798,803,808,inner] if y==452 else [792,inner]
+        xs += [inner+(toe-inner)*i/5 for i in range(1,6)]
+        n = 1 if y==200 else 6
+        for x,X in zip(xs,xs[1:]):
+            for i in range(n):
+                a,b = y+(Y-y)*i/n,y+(Y-y)*(i+1)/n
+                h = grade((x+X)/2,(a+b)/2)+.155
+                dx = 1.37 if x>=inner or y==452 else 0
+                dy = 1.37 if y==186 else -1.37 if y==452 else 0
+                g.obstacles.append([max(792,x-dx),X-dx,a+dy,b+dy,-.15,h])
 
-    rows = sorted(ys)
-    for a, b in zip(rows, rows[1:]):
-        mat = 'turf2' if round(((a+b)/2-CY)/19.4) % 2 == 0 else 'turf'
-        u, v = column(a), column(b)
-        # The west bank changes slope at x=808 and x=816. Use identical
-        # vertices and elevations on either side of every material seam.
-        start, end = row(a,u), row(b,v)
-        for i in (0,1,2,4,5,6):
-            g.face('sand',start[i],end[i],end[i+1],start[i+1])
-        for i in range(2):
-            poly = [surface(u[i], a, .155), surface(v[i], b, .155),
-                    surface(v[i+1], b, .155), surface(u[i+1], a, .155)]
-            poly = list(dict.fromkeys(poly))
-            if len(poly) > 2:
-                g.face(mat, *poly)
-        for i, side in ((0, -1), (2, 1)):
-            g.face('79796c', surface(u[i],a,.171), surface(v[i],b,.171),
-                   surface(v[i]+side*.33,b,.171), surface(u[i]+side*.33,a,.171))
-    for y in (186, 486):
-        strip('79796c', 822, 970, y-.15, y+.15, .171)
+    for x in (794.3,997):
+        for y,Y in zip(ends,ends[1:]):
+            strip(DARK,x,x+.83,y,Y,.19)
+            for t in (.03,.31,.52,.74):
+                strip(INOX,x+t,x+t+.062,y,Y,.211)
+        for y in range(202,496,3):
+            strip('metal:858987',x,x+.83,y,y+.12,.214)
 
+    g.group('Sprint lanes')
+    for x in lines+[982]:
+        for y,Y in zip(rows,rows[1:]):
+            if y<(198.4 if x==982 else 200) or Y>486:
+                continue
+            strip(WHITE,x-.122,x+.122,y,Y,.205)
+    # In 017 the unnumbered end line is ten units north of the start.
+    # End the grass at the goal line as seen past the backstop in 013.
+    for h,right in ((200,inner),(486,982),(210,inner),(440,inner)):
+        for x,X in zip(bands,bands[1:]):
+            if x>=outer and X<=right:
+                strip(WHITE,x,X,h-.125,h+.125,.211)
+    for x,X in ((inner,814),(814,818),(818,toe),(toe,822),(970,982)):
+        strip(WHITE,x,X,198.22,198.58,.226)
+    # Short crossmark extending into the grass just before the start.
+    for x,X in ((inner,814),(814,818),(818,toe),(toe,822)):
+        strip(WHITE,x,X,205.61,206.04,.21)
+    # Lane one borders the grass. Read the numerals looking south.
+    for i in range(4):
+        x=inner-lane*i
+        lo,hi=i/4,(i+1)/4
+        g.face('lanes.png',*pts(x-lane+.36,x-.36,210.5,217.8,.227)[::-1],
+               uv=[(hi,0),(lo,0),(lo,1),(hi,1)])
+    corners=pts(985.1,992.7,310,368,.205)
+    g.sign('field.png',*corners[1:],corners[0])
     g.group('Field markings')
     z = .194
     half = .225
@@ -125,37 +153,92 @@ def _pitch(g):
         arc(970, y, 3.65, pi, pi-sign*pi/2, 13)
 
 
-def _historic_track(g):
-    """Temporary historical overlay for the two spring photographs."""
-    g.group('Historic track')
-    def point(x,y,z):
-        return x,y,z+g.height(x,y)
-    def loop(d,z):
-        out=[]
-        for x,y,begin in ((970,198,-pi/2),(970,474,0),(822,474,pi/2),(822,198,pi)):
-            for j in range(13):
-                a=begin+j*pi/24
-                out.append(point(x+(12+d)*cos(a),y+(12+d)*sin(a),z))
-            if begin==pi/2:
-                out.append(point(x-12-d,200,z))
-        return out
-    for mat,a,b,z in [('track',-.36,14,.287)]+[(WHITE,x-.097,x+.097,.346) for x in (0,4.5,9,13.5)]:
-        inner,outer=loop(a,z),loop(b,z)
-        for i in range(len(inner)):
-            g.face(mat,inner[i-1],inner[i],outer[i],outer[i-1])
+def _sidelines(g):
+    g.group('Field approach')
+    # Carry the textured asphalt to the end of the ramp by the track.
+    # Its edges meet the same terrain samples used by the eastern drive.
+    for x in range(998,1024,2):
+        for y in range(184,230,2):
+            mat='asphalt' if y<228 else 'grass'
+            def p(u,v):return u,v,g.height(u,v)+.153-.003*(u-998)
+            a,b,c,d=p(x,y),p(x+2,y),p(x+2,y+2),p(x,y+2)
+            g.face(mat,d,b,a)
+            g.face(mat,d,c,b)
+    for y in (185,227):
+        for x in range(998,1024,2):
+            def edge(u,d):
+                v=y+(u-998)*(.16 if y==185 else -.174)+d
+                return u,v,g.height(u,v)+.245-.003*(u-998)
+            g.face('e6e3d9',edge(x,0),edge(x,.44),edge(x+2,.44),edge(x+2,0))
+    # A low granite kerb and trimmed hedge border the return.
+    for y in range(234,490,4):
+        h=g.height(998.5,y)
+        g.box('stone',997.94,999.02,y-2,y+2,h-.43,h+.7)
+        g.shrub(999.5,y,h+.27,2.21,3.9+.21*sin(y))
+    # Double-headed lamp behind the bend in 013 and 014.
+    x,y=1002,232.2
+    z=g.height(x,y)
+    g.drum(INOX,x,y,z,20.8,.18,8)
+    g.drum(DARK,x,y,z,z+.59,.56,8)
+    g.obstacles.append([x-.22,x+.22,y-.22,y+.22,z,20.8])
+    for side in (-1,1):
+        def arm(i):
+            t=i*pi/10
+            return x,y+side*1.8*(1-cos(t)),19.8+1.8*sin(t)
+        for i in range(10):
+            g.rod(INOX,arm(i),arm(i+1),.094,5)
+        g.drum(DARK,x,y+side*3.6,19.61,19.93,1.44,12)
+        g.drum('d7d9ce',x,y+side*3.6,19.52,19.61,1.17,12)
+    # Low continuous hedge under the dorm windows, including the gap
+    # beneath the shrubs already supplied by the dormitory model.
+    g.group('Dormitory hedge')
+    for i in range(48):
+        y=191.5+i*3.07
+        z=max(2,g.height(792,y))
+        g.shrub(792.3,y,z-.16,1.84,2.98+.17*cos(i*4))
+    for i,y in enumerate((198,212,228,244,257,278,292,308,325)):
+        topiary(g,790.2,y,2.04,4.1 if not i else 3.92,11.55 if not i else 9.26)
+
+
+def topiary(g,x,y,z,r,h):
+    # Clipped conifers beside the start and the east entrance. The solid
+    # inner crown remains visible through the gaps between the sprays.
+    rng=Random(int(3*x+71*y))
+    def ring(j):
+        pts=[]
+        for i in range(13):
+            t=(j+rng.uniform(-.31,.31))/8 if 0<j<8 else j/8
+            a=(i+.41*j)*2*pi/13
+            d=r*(.86+.24*sin(pi*t))*sqrt(1-t**2.1)*rng.uniform(.9,1.07)
+            pts.append((x+d*cos(a),y+d*sin(a),z+h*t))
+        return pts
+    low=ring(0)
+    for j in range(8):
+        high=ring(j+1)
+        for i,(u,v,w) in enumerate(low):
+            g.face(rng.choice(('25361a','39421b','3a4724','303f19')),low[i-1],high[i-1],high[i],low[i])
+            a=(i+.41*j)*2*pi/13
+            tilt=rng.uniform(-.21,.21)
+            size=rng.uniform(.21,.34)
+            def tip(side,t):
+                d=.07-.17*t
+                s=size*side+t*tilt
+                return (u+r*(d*cos(a)+s*sin(a)),v+r*(d*sin(a)-s*cos(a)),w+h*t*size)
+            g.sign('juniper.png',tip(-1,0),tip(1,0),tip(1,1),tip(-1,1))
+        low=high
 
 
 def _backstop(g):
     g.group('North ball stop')
     emerald = 'metal:6eaa65'
     seam = 'metal:548a5d'
-    # Three ground views (p05, p09, p31) place the top between z27 and z28.
-    posts = [899.8+i*136/15 for i in range(-7,8)]
+    # The taller posts in 011–013 stand above the top of the goal.
+    posts = [899.8+i*138/15 for i in range(-7,8)]
     g.box('676e65', posts[0]-.56, posts[-1]+.56, 189, 190, -.12, .77)
     for x in posts:
         # Exposed upper tube sits on a square splice flange with four studs.
         g.box(emerald, x-.54, x+.54, 189.99, 191.06, .2, 16.41)
-        g.box(emerald, x-.29, x+.29, 190.23, 190.82, 16.41, 27.51)
+        g.box(emerald, x-.29, x+.29, 190.23, 190.82, 16.41, 29.87)
         g.box(seam, x-.74, x+.74, 189.8, 191.27, .16, .59)
         for z in (16.34, 22.63):
             r = .78 if z < 20 else .53
@@ -163,7 +246,7 @@ def _backstop(g):
             for dx in (-1,1):
                 for dy in (-1,1):
                     g.drum(DARK, x+dx*(r-.1), 190.53+dy*(r-.1), z+.23, z+.35, .069, 5)
-    for z in (.92, 6.2, 27.34):
+    for z in (.92, 6.2, 29.71):
         g.box(emerald, posts[0], posts[-1], 190.31, 190.76, z-.19,z+.19)
     for x, X in zip(posts,posts[1:]):
         # The protective fabric has two separate belts, not a full-height wall.
@@ -173,7 +256,7 @@ def _backstop(g):
         for j in range(4):
             a, b = x+(X-x)*j/4, x+(X-x)*(j+1)/4
             def panel(u):
-                return 27.29-.42*sin(pi*(u-x)/(X-x))
+                return 29.66-.42*sin(pi*(u-x)/(X-x))
             g.face('net', (a,189.9,.65), (b,189.9,.65),
                    (b,189.9,panel(b)), (a,189.9,panel(a)),
                    uv=[(2*a,0),(2*b,0),(2*b,2*(panel(b)-.65)),(2*a,2*(panel(a)-.65))])
@@ -224,22 +307,39 @@ def _goal(g, y, outward):
 
 
 def _training_goals(g):
-    # Two small portable goals placed by back-projecting the p31 footprints.
+    # The small training screens rest against the backstop in 011/013
+    # and stand beside the east hedge in 014. Leave the pitch clear.
     g.group('Practice goals')
-    for x,y,side in ((968.4,267.6,1),(795.5,397,-1)):
-        z=g.height(x,y)+.18
-        steel='metal:dcdbcf'
-        a,b=y-5.1,y+5.1
-        base=x+side*3.88
-        for Y in (a,b):
-            g.rod(steel,(x,Y,z),(x,Y,z+6.4),.121,6)
-            g.rod(steel,(x,Y,z+6.4),(base,Y,z+.16),.085,6)
-            g.rod('a35343',(x,Y,z+.16),(base,Y,z+.16),.156,6)
-            g.face('net',(x,Y,z),(x,Y,z+6.4),(base,Y,z),uv=[(0,0),(0,9),(6,0)])
-        g.rod(steel,(x,a,z+6.4),(x,b,z+6.4),.121,6)
-        g.rod('a35343',(base,a,z+.16),(base,b,z+.16),.149,6)
-        g.face('net',(x,a,z+6.4),(x,b,z+6.4),(base,b,z),(base,a,z),
-               uv=[(0,9),(14,9),(14,0),(0,0)])
+    red='metal:94362d'
+    for x,y,dx,dy in ((959.5,192.8,4.9,-.46),(995.4,241,-.18,6.1)):
+        def point(k,h,d=0):
+            return x+k*dx-d*dy/6,y+k*dy+d*dx/6,h+.19
+        for k in (-1,1):
+            g.rod(red,point(k,0),point(k,9.55),.112,6)
+            g.rod(DARK,point(k,.06,-1.5),point(k,.06,1.65),.096,5)
+        for i in range(10):
+            a,b=i/5-1,(i+1)/5-1
+            def top(u):return 8.48+.95*u*u
+            g.rod(red,point(a,top(a)),point(b,top(b)),.098,5)
+            g.face('net',point(a,.18),point(b,.18),point(b,top(b)),point(a,top(a)),
+                   uv=[(2*i,0),(2*i+2,0),(2*i+2,2*top(b)),(2*i,2*top(a))])
+        for k in (-.94,0,.94):
+            g.rod(red,point(k,.18),point(k,8.48+.95*k*k),.07,5)
+    # Keep the smaller goal by the far touchline.
+    x,y=795.5,397
+    z=2.23
+    steel='metal:dcdbcf'
+    a,b=y-5.1,y+5.1
+    base=x-3.88
+    for Y in (a,b):
+        g.rod(steel,(x,Y,z),(x,Y,z+6.4),.121,6)
+        g.rod(steel,(x,Y,z+6.4),(base,Y,z+.16),.085,6)
+        g.rod('a35343',(x,Y,z+.16),(base,Y,z+.16),.156,6)
+        g.face('net',(x,Y,z),(x,Y,z+6.4),(base,Y,z),uv=[(0,0),(0,9),(6,0)])
+    g.rod(steel,(x,a,z+6.4),(x,b,z+6.4),.121,6)
+    g.rod('a35343',(base,a,z+.16),(base,b,z+.16),.149,6)
+    g.face('net',(x,a,z+6.4),(x,b,z+6.4),(base,b,z),(base,a,z),
+           uv=[(0,9),(14,9),(14,0),(0,0)])
 
 
 def _rostrum(g):
@@ -351,13 +451,25 @@ def _perimeter(g):
             for delta in (.23,9,18):
                 g.rod(INOX,(x,502,z+delta),(X,502,h+delta),.121,6)
             g.face('net',(x,502,z),(X,502,h),(X,502,h+18),(x,502,z+18))
+    # South goal, lower windscreen and notice behind the net (014, 015).
+    g.group('South ball stop')
+    for j in range(16):
+        x=817+j*10
+        g.drum('metal:384244',x,490.1,-.2,23,.19,8)
+        if j==15:continue
+        g.box('203952',x,x+10,490,490.2,1.13,5.92)
+        g.face('net',(x,490,.36),(x+10,490,.36),(x+10,490,22.96),(x,490,22.96))
+        for z in (6.04,22.96):
+            g.rod('metal:414c4e',(x,490,z),(x+10,490,z),.098,5)
+    g.box('edce63',833,886,489.56,489.69,6.39,11.36)
+    g.sign('fence.png',(886,489.52,6.4),(833,489.52,6.4),(833,489.52,11.34),(886,489.52,11.34))
     for x in (822,846,913,940):
         z=g.height(x,500)
         g.box('stone',x-7,x+7,496.5,503,z-.25,z+.54)
         g.box('59483e',x-6.7,x+6.7,496.83,502.75,z+.53,z+.59)
         g.tree(x,500,z+.58,11.4,27 if x in (846,913) else 22)
 
-    for x,y in [(1001,248),(1001,336),(1001,434),(817,493),(960,493)]:
+    for x,y in [(1001,292),(1001,346),(1001,434),(817,493),(960,493)]:
         z=g.height(x,y)
         g.drum('concrete',x,y,z-.22,z+.62,.82,10)
         g.drum(INOX,x,y,z+.62,z+23,.208,8)
@@ -382,7 +494,7 @@ def _perimeter(g):
     # East embankment as seen from the upper dormitory. Leave the activity
     # pads and the stair approach clear, and fill gaps in the existing row.
     g.group('East pitch planting')
-    for x,y,r,h in ((1016,237,12,32),(1019,256,15,31),(1014,492,10,25)):
+    for x,y,r,h in ((1017,251,11,31),(1019,272,15,31),(1014,492,10,25)):
         g.tree(x,y,g.height(x,y)-.32,r,h)
     for i,y in enumerate(range(234,488,9)):
         x=1010+2*sin(i*2.3)

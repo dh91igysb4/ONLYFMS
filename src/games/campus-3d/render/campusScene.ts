@@ -7,13 +7,13 @@ import { rearMesh } from './rearMesh.ts'
 // 캠퍼스 3D 장면 만들기(자료 받기·렌더러·하늘·땅·건물·나무·걷기 몸 판정). 캠퍼스 보기(viewer.ts)와
 // 캠퍼스를 배경으로 쓰는 게임(골키퍼)이 함께 쓴다. 자료는 public/campus3d(생성 파일)를 읽기만 한다.
 import * as THREE from 'three'
-import { placeTrees, siteDetails, gunzipIfNeeded, heightAt, parseMesh, parseTerrain } from './data.ts'
+import { placeTrees, siteDetails, gunzipIfNeeded, heightAt, lowerDiningShell, parseMesh, parseTerrain } from './data.ts'
 import type { DetItem, MeshArrays, Scene, Terrain } from './data.ts'
 import { buildingMaterials, detailGeometries, imageMeshes } from './materials.ts'
 import { leafCards, trees } from './foliage.ts'
 import { SUN_DIR, groundMaterial, setupSky } from './look.ts'
 import { brickUVs, mainHallDetail } from './mainHall.ts'
-import { alignSite, loadSite, refinedBuildings } from './siteDetail.ts'
+import { addSiteBoxes, alignSite, loadSite, refinedBuildings } from './siteDetail.ts'
 import { loadWoojung } from './woojung.ts'
 import { World, addDetBoxes, addMeshFaces } from './collide.ts'
 
@@ -71,7 +71,7 @@ export function terrainGeometry(t: Terrain, size: [number, number], m: number, h
     // 상세 운동장 안쪽만 비운다. 경계의 한 칸과 보행용 높이 배열은 남긴다.
     const fieldRow = hasSite && j * step >= 182 && (j + 1) * step <= 496
     for (let i = 0; i < w - 1; i++) {
-      if (fieldRow && i * step >= 804 && (i + 1) * step <= 996) continue
+      if (fieldRow && i * step >= 794 && (i + 1) * step <= 996) continue
       if (t.refined) {
         const x = (i + .5) * step, z = (j + .5) * step
         if (detailedHeight(x,z) !== undefined || wallAt(x,z)) continue
@@ -139,7 +139,10 @@ export async function buildCampus(
   const shell=artBuf.get('main')
   if(terrain.refined && shell) artBuf.set('main',openLobby(shell))
   placeTrees(sceneData, terrain)
-  const hasSite = !!site && alignSite(site, terrain, sceneData)
+  const boxes = site ? alignSite(site, terrain, sceneData) : undefined
+  const hasSite = !!boxes
+  const dining = artBuf.get('dining')
+  if (hasSite && dining) artBuf.set('dining', lowerDiningShell(dining))
   for (const [art,items] of detOf) detOf.set(art, siteDetails(art, items, terrain, !!hall, hasSite))
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
@@ -207,11 +210,14 @@ export async function buildCampus(
     }
     const localMats = b === main && hall ? mats.slice() : mats
     if (b === main && hall) localMats[1] = hall.masonry
-    const mesh = new THREE.Mesh(meshGeometry(parseMesh(buf, b, m)), localMats)
-    mesh.name = b.id
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    scene.add(mesh)
+    // 학습관은 새 벽체에 기존 지붕과 부속물을 함께 사용한다.
+    if (!hasSite || b.id !== 'study') {
+      const mesh = new THREE.Mesh(meshGeometry(parseMesh(buf, b, m)), localMats)
+      mesh.name = b.id
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      scene.add(mesh)
+    }
     const det = detOf.get(b.art)
     if (!det) continue
     for (const [mt, g] of detailGeometries(det, b, m)) {
@@ -236,11 +242,14 @@ export async function buildCampus(
   // 걷기 몸 판정: 건물 면 + 축에 나란한 진짜 도형 상자 + 나무 줄기(네모 기둥)
   const world = new World(W, H, (x, z) => heightAt(terrain, x / m, z / m) * m)
   for (const b of sceneData.buildings) {
+    // 정문을 옮겼을 때 예전 기둥의 충돌면도 함께 교체한다.
+    if (hasSite && b.id === 'gate') continue
     const buf = artBuf.get(b.art)
-    if (buf) addMeshFaces(world, buf, b, m)
+    if (buf && (!hasSite || b.id !== 'study')) addMeshFaces(world, buf, b, m)
     const det = detOf.get(b.art)
     if (det) addDetBoxes(world, det, b, m)
   }
+  if (boxes) addSiteBoxes(world, boxes, m)
   for (const [x, y, z, k] of sceneData.trees) {
     const X = x * m, Z = y * m, Y = z * m
     world.addBox(X - 0.2, X + 0.2, Y - 0.5, Y + (k === 'shrub' ? 1 : k === 'pine' ? 2.6 : 3.4), Z - 0.2, Z + 0.2)
