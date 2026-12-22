@@ -47,10 +47,10 @@ it('운동장 상세 모델이 있어야 내부 격자를 숨기고 둘레와 �
   const base = terrainGeometry(t, size, 1, false).getIndex()!
   const site = terrainGeometry(t, size, 1, true).getIndex()!
   expect(base.count).toBe((w - 1) * (h - 1) * 6)
-  expect(base.count - site.count).toBe((996 - 804) * (496 - 182) / (step * step) * 6)
+  expect(base.count - site.count).toBe((996 - 794) * (496 - 182) / (step * step) * 6)
   const vertex = (x: number, y: number) => (y * w + x) / step
   expect(site.array.includes(vertex(900, 300))).toBe(false)
-  for (const [x, y] of [[804, 300], [996, 300], [900, 182], [900, 496]]) {
+  for (const [x, y] of [[794, 300], [996, 300], [900, 182], [900, 496]]) {
     expect(site.array.includes(vertex(x, y))).toBe(true)
   }
   expect(t.heights.every(height => height === 0)).toBe(true)
