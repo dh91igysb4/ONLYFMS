@@ -27,15 +27,8 @@ vi.mock('../../games/index.ts', async (orig) => {
   const f = await import('../../test-fixtures/duel.ts')
   return f.withRealtimeDuel(f.withHiddenDuel(await orig<typeof import('../../games/index.ts')>()))
 })
-vi.mock('../../games/ui.ts', () => {
-  const Solo = ({ playerId, onExit }: import('../../games/ui.ts').DuelSoloProps) => (
-    <button type="button" onClick={onExit}>{playerId} 나가기</button>
-  )
-  return { getDuelSoloComponent: (id: string) => id === 'yacht' || id === 'hidden-duel' ? Solo : undefined }
-})
 
 import { DuelHomePage } from './DuelHomePage.tsx'
-import { DuelSoloPage } from './DuelSoloPage.tsx'
 import { resetWallet, setWallet } from '../../lib/walletStore.ts'
 
 function Where() {
@@ -43,12 +36,11 @@ function Where() {
   return <p data-testid="where">{l.pathname}</p>
 }
 
-function renderHome(path = '/duel') {
+function renderHome() {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter initialEntries={['/duel']}>
       <Routes>
         <Route path="/duel" element={<DuelHomePage />} />
-        <Route path="/duel/solo/:game" element={<DuelSoloPage />} />
         <Route path="*" element={<p>다른 화면</p>} />
       </Routes>
       <Where />
@@ -121,38 +113,16 @@ test('home_create_form: hidden duel games are admin only', async () => {
 const createSelect = () => within(screen.getByRole('form', { name: '대국 만들기' })).getByLabelText('게임')
 const localSelect = () => within(screen.getByRole('form', { name: '같은 화면' })).getByLabelText('게임')
 
-test('yacht solo opens without creating a match or touching the wallet', async () => {
+test('duel home keeps both yacht matches but has no solo entry', async () => {
   admin = false
-  walletOn = true
   renderHome()
   await flush()
-  expect(screen.queryByRole('link', { name: /숨김 대전 솔로/ })).toBeNull()
-  rpcMock.mockClear()
-  fireEvent.click(screen.getByRole('link', { name: /요트 다이스 솔로/ }))
-  expect(screen.getByTestId('where')).toHaveTextContent('/duel/solo/yacht')
-  expect(document.documentElement).toHaveClass('game-screen')
-  await advance(6000)
-  expect(rpcMock).not.toHaveBeenCalled()
-  expect(duelMock).not.toHaveBeenCalled()
-  expect(refreshMock).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'u1 나가기' }))
-  await flush()
-  expect(document.documentElement).not.toHaveClass('game-screen')
-  expect(screen.getByTestId('where')).toHaveTextContent(/^\/duel$/)
-})
-
-test.each(['hidden-duel', 'tiki-taka-toe', 'missing'])('solo URL rejects hidden or unsupported games: %s', (game) => {
-  admin = false
-  renderHome(`/duel/solo/${game}`)
-  expect(screen.getByText('없는 게임입니다')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: '대전으로' })).toHaveAttribute('href', '/duel')
-})
-
-test('admins can launch hidden solo games', async () => {
-  renderHome()
-  await flush()
-  fireEvent.click(screen.getByRole('link', { name: /숨김 대전 솔로/ }))
-  expect(screen.getByRole('button', { name: 'u1 나가기' })).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: '솔로 모드' })).toBeNull()
+  expect(screen.queryByRole('link', { name: /요트 다이스/ })).toBeNull()
+  for (const select of [createSelect(), localSelect()]) {
+    expect(within(select).getByRole('option', { name: '요트 다이스' })).toHaveValue('yacht')
+    expect(select.querySelector('option[value="yacht-solo"]')).toBeNull()
+  }
 })
 
 test('home_local_start: sameScreen games in a select, start goes to /duel/local/:id', async () => {

@@ -5,6 +5,8 @@ import { manifest as toothbrushManifest } from './toothbrush/manifest.ts'
 import { logic as toothbrushLogic } from './toothbrush/logic.ts'
 import { manifest as yachtManifest } from './yacht/manifest.ts'
 import { logic as yachtLogic } from './yacht/logic.ts'
+import { soloManifest as yachtSoloManifest } from './yacht/soloManifest.ts'
+import { soloLogic as yachtSoloLogic } from './yacht/solo.ts'
 import { manifest as stickmanManifest } from './stickman-battle/manifest.ts'
 import { logic as stickmanLogic } from './stickman-battle/logic.ts'
 import { manifest as tttManifest } from './tiki-taka-toe/manifest.ts'
@@ -47,6 +49,7 @@ export const games: GameModule[] = [
   { manifest: missing11Manifest, logic: missing11Logic },
   { manifest: aimRangeManifest, logic: aimRangeLogic },
   { manifest: treeChopManifest, logic: treeChopLogic },
+  { manifest: yachtSoloManifest, logic: yachtSoloLogic },
   { manifest: campus3dManifest, logic: campus3dLogic },
   { manifest: goalkeeperManifest, logic: goalkeeperLogic },
 ]

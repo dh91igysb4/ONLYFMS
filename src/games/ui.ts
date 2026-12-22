@@ -1,9 +1,10 @@
 // 브라우저 전용 게임 화면 등록부.
 // games/index.ts는 Edge Function(Deno)도 가져오므로 React 컴포넌트를 거기에 넣지 않고 여기서 따로 잇는다 (§4.7).
-import { lazy, type ComponentType, type ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { Game as WhoAreYaGame } from './who-are-ya/Game.tsx'
 import { Game as ToothbrushGame } from './toothbrush/Game.tsx'
 import { Game as YachtGame } from './yacht/Game.tsx'
+import { YachtSolo } from './yacht/YachtSolo.tsx'
 import { Game as StickmanGame } from './stickman-battle/Game.tsx'
 import { RacerGame } from './duel-racer/RacerGame.tsx'
 import { FemTrapGame } from './fem-trap/Game.tsx'
@@ -50,6 +51,7 @@ const components: Record<string, ComponentType<GameProps>> = {
   'missing-11': Missing11Game,
   'aim-range': AimRangeGame,
   'tree-chop': TreeChopGame,
+  'yacht-solo': YachtSolo,
   'campus-3d': Campus3dGame,
   goalkeeper: GoalkeeperGame,
 }
@@ -98,17 +100,6 @@ const duelComponents: Record<string, ComponentType<DuelGameProps>> = {
 
 export function getDuelComponent(id: string): ComponentType<DuelGameProps> | undefined {
   return duelComponents[id]
-}
-
-/** 솔로 화면은 대전 홈에서 목록만 확인하고 게임을 열 때 불러온다. */
-export type DuelSoloProps = { playerId: string; onExit(): void }
-
-const duelSoloComponents: Record<string, ComponentType<DuelSoloProps>> = {
-  yacht: lazy(() => import('./yacht/YachtSolo.tsx').then(({ YachtSolo }) => ({ default: YachtSolo }))),
-}
-
-export function getDuelSoloComponent(id: string): ComponentType<DuelSoloProps> | undefined {
-  return duelSoloComponents[id]
 }
 
 /**
