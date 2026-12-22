@@ -89,7 +89,7 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
             ))}
           </div>
         </div>
-        {tray.failed && <p className="muted yacht-hint" role="status">3D 화면을 열 수 없어 2D로 전환했어요.</p>}
+        {tray.failed && <p className="muted yacht-hint" role="status">3D 화면을 표시할 수 없어 2D로 전환했습니다.</p>}
         <div className={tray.ready ? 'yacht-felt' : ''}>
           <div className="yacht-dice" role="group" aria-label="주사위" aria-busy={tray.rolling}>
             {tray.ready && (
@@ -139,11 +139,11 @@ export function Game({ view, mySeat, toMove, finished, busy, error, onAction, na
           </button>
         )}
         {myTurn && <p className="muted yacht-hint">
-          {!rolled ? '주사위를 굴리고 점수표에서 기록할 칸을 고르세요.' :
-            v.rolls === 3 ? '점수표에서 칸을 골라 기록하세요.' :
-            kept.length === 5 ? '모두 고정했어요. 점수를 기록하거나 고정을 풀어주세요.' :
-            tray.ready ? '주사위를 누르면 위 칸에 보관하고, 다시 누르면 꺼내요.' :
-            '주사위를 눌러 고정하고 다시 굴리거나 점수를 기록하세요.'}
+          {!rolled ? '주사위를 굴리면 점수표에 예상 점수가 표시됩니다.' :
+            v.rolls === 3 ? '점수표에서 칸을 선택하면 해당 점수가 기록됩니다.' :
+            kept.length === 5 ? '모두 고정된 상태입니다. 고정을 풀면 다시 굴릴 수 있습니다.' :
+            tray.ready ? '주사위를 누르면 위 칸에 고정됩니다. 다시 누르면 판으로 돌아옵니다.' :
+            '주사위를 눌러 고정한 뒤 다시 굴리거나 점수를 기록할 수 있습니다.'}
         </p>}
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>

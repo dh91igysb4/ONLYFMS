@@ -43,7 +43,7 @@ export function YachtSolo({ playerId, onExit }: DuelSoloProps) {
   }
 
   function restart() {
-    if (playing && !window.confirm('지금까지의 점수를 지우고 처음부터 다시 할까요?')) return
+    if (playing && !window.confirm('이번 판의 점수를 지우고 처음부터 다시 시작하시겠습니까?')) return
     setView(freshSolo())
     setRecord(false)
   }
@@ -52,7 +52,7 @@ export function YachtSolo({ playerId, onExit }: DuelSoloProps) {
     <section className="yacht-solo" aria-label="요트 다이스 솔로">
       <div className="yacht-nav">
         <button type="button" onClick={() => {
-          if (!playing || window.confirm('진행 중인 점수는 저장되지 않아요. 대전으로 나갈까요?')) onExit()
+          if (!playing || window.confirm('이번 판의 점수는 저장되지 않습니다. 대전 화면으로 돌아가시겠습니까?')) onExit()
         }}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7" /></svg>대전
         </button>
@@ -75,7 +75,7 @@ export function YachtSolo({ playerId, onExit }: DuelSoloProps) {
               <div><span>{finished ? '최종 점수' : '현재 점수'}</span><strong>{score}<small>점</small></strong></div>
               <div><span>이 기기 최고</span><strong className="yacht-record">{best ?? '–'}{best !== null && <small>점</small>}</strong></div>
             </div>
-            {unsaved && <p className="muted yacht-hint">브라우저 저장이 차단되어 이 화면에서만 기록이 유지돼요.</p>}
+            {unsaved && <p className="muted yacht-hint">브라우저 저장이 차단되어 이 화면에서만 기록이 유지됩니다.</p>}
           </>
         }
       />

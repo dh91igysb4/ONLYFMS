@@ -256,7 +256,7 @@ export function DuelHomePage() {
                 <Link key={m.id} className="fm-row" to={`/duel/solo/${m.id}`}>
                   <span className="fm-row-main">
                     <span className="fm-row-title">{m.name} 솔로</span>
-                    <span className="fm-row-sub">혼자서 최고 점수에 도전하세요</span>
+                    <span className="fm-row-sub">혼자서 최고 점수에 도전하는 모드입니다.</span>
                   </span>
                   <span className="fm-row-go">시작 ›</span>
                 </Link>
