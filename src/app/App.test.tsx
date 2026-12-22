@@ -31,6 +31,21 @@ test('/games shows the game list', async () => {
   expect(await screen.findByRole('heading', { name: '게임 목록' })).toBeInTheDocument()
 })
 
+test('duel solo requires login and preserves the requested path', async () => {
+  setAuth(null, false)
+  window.history.pushState({}, '', '/duel/solo/yacht')
+  render(<App />)
+  expect(await screen.findByRole('button', { name: '구글로 로그인' })).toBeInTheDocument()
+  expect(new URLSearchParams(window.location.search).get('redirect')).toBe('/duel/solo/yacht')
+})
+
+test('approved users can open yacht solo directly', async () => {
+  setAuth({ id: 'u1', handle: 'kane', status: 'approved', is_admin: false })
+  window.history.pushState({}, '', '/duel/solo/yacht')
+  render(<App />)
+  expect(await screen.findByRole('region', { name: '요트 다이스 솔로' })).toBeInTheDocument()
+})
+
 test('account brand_mode drives the header on every device', async () => {
   const { getBrandMode, setBrandMode } = await import('../platform/layout/brandMode.ts')
   setBrandMode('all')
