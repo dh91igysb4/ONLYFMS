@@ -7,7 +7,6 @@ import { GoalsPanel } from './GoalsPanel.tsx'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
 import { newDaily } from './daily.ts'
 import { newStats } from './stats.ts'
-import { SEASON_DEX } from './seasonDex.ts'
 
 vi.mock('./sprites.ts', () => ({ spriteDataUrl: vi.fn((name: string) => `data:${name}`), drawSprite: vi.fn(), SPRITES: {} }))
 vi.mock('./scene.ts', () => ({ drawWorld: vi.fn(), releaseSceneCache: vi.fn(), galleryScene: vi.fn(), SCENE_W: 160, SCENE_H: 240 }))
@@ -52,32 +51,14 @@ describe('과제 창', () => {
     render(<GoalsPanel view={makeView({ daily: { ...daily, day: '2026-11-27' } })} busy={false} now={NOW} onReroll={() => {}} onTitle={() => {}} />)
     expect(screen.getByText('오늘의 과제를 불러오는 중입니다')).toBeInTheDocument()
   })
-  test('계절 도감(v54): 이번 계절·진행·남은 시간·보상, 낚은 어종 ✓, 완성한 계절 칭호를 고를 수 있다', () => {
-    const list = SEASON_DEX.spring
+  test('탭은 오늘·지역 과제·업적이고, 완성한 계절 칭호를 업적 탭에서 고른다(계절 도감은 도감 창에 있다)', () => {
     const onTitle = vi.fn()
-    const view = makeView({ seasonDex: { week: 0, caught: [list[1]], clears: { winter: 2 } }, achv: { tiers: {}, title: null } })
-    render(<GoalsPanel view={view} busy={false} now={NOW} onReroll={() => {}} onTitle={onTitle} />)
-    fireEvent.click(screen.getByRole('tab', { name: '계절 도감' }))
-    expect(screen.getByText(`이번 계절 봄 · 1/${list.length}종 · 남은 시간 1일 12시간`)).toBeInTheDocument()
-    expect(screen.getByText(/칭호 "봄의 낚시꾼"·섬 꾸미기 「벚나무」\(작업대\)를 얻습니다/)).toBeInTheDocument()
-    const items = within(screen.getByRole('list', { name: '계절 도감' })).getAllByRole('listitem')
-    expect(items).toHaveLength(list.length)
-    expect(items[1]).toHaveTextContent(/^✓ /)
-    expect(items[0]).not.toHaveTextContent(/^✓ /)
+    render(<GoalsPanel view={makeView({ seasonDex: { week: 0, caught: [], clears: { winter: 2 } }, achv: { tiers: {}, title: null } })} busy={false} now={NOW} onReroll={() => {}} onTitle={onTitle} />)
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['오늘', '지역 과제', '업적'])
     fireEvent.click(screen.getByRole('tab', { name: '업적' }))
     expect(within(screen.getByRole('combobox', { name: '칭호' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['보이지 않기', '겨울의 낚시꾼'])
     fireEvent.change(screen.getByRole('combobox', { name: '칭호' }), { target: { value: 'season-winter' } })
     expect(onTitle).toHaveBeenCalledWith('season-winter')
-  })
-  test('계절 도감: 지난 주 진행은 비어 보이고, 이번 주에 다 채웠으면 완성 문구', () => {
-    const list = SEASON_DEX.spring
-    const { unmount } = render(<GoalsPanel view={makeView({ seasonDex: { week: -1, caught: ['x'], clears: {} } })} busy={false} now={NOW} onReroll={() => {}} onTitle={() => {}} />)
-    fireEvent.click(screen.getByRole('tab', { name: '계절 도감' }))
-    expect(screen.getByText(new RegExp(`· 0/${list.length}종 ·`))).toBeInTheDocument()
-    unmount()
-    render(<GoalsPanel view={makeView({ seasonDex: { week: 0, caught: [...list], clears: { spring: 1 } } })} busy={false} now={NOW} onReroll={() => {}} onTitle={() => {}} />)
-    fireEvent.click(screen.getByRole('tab', { name: '계절 도감' }))
-    expect(screen.getByText('이번 봄 도감을 완성했습니다(지금까지 1번). 4주 뒤 봄에 다시 시작합니다')).toBeInTheDocument()
   })
   test('업적: 점수·분야 탭·진행·숨은 업적은 ???, 칭호는 가진 것만 고른다', () => {
     const onTitle = vi.fn()

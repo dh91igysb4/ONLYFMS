@@ -1,17 +1,16 @@
-// 과제 창(데일리 과제·업적 설계 2026-11-28 §9): 오늘(데일리 3개·리롤·주간) · 계절 도감(v54) · 업적(분야별·단계·칭호) · 지역 과제(기존 도전과제 10개).
+// 과제 창(데일리 과제·업적 설계 2026-11-28 §9): 오늘(데일리 3개·리롤·주간) · 지역 과제 · 업적(분야별·단계·칭호). 계절 도감은 도감 창에만 둔다.
 import { useState } from 'react'
 import { ChallengePanel } from './Menus.tsx'
 import { rewardText, taskText, WEEK_NEED, type DailyTask } from './daily.ts'
 import { ACHIEVEMENTS, CAT_NAMES, achvScore, achvValue, hasTitle, newAchv, type AchvCat } from './achievements.ts'
 import { kstDayOf, newStats } from './stats.ts'
 import { PATRON_TITLES, patronTitleOk } from './patron.ts'
-import { SeasonTab } from './SeasonTab.tsx'
 import { SEASON_TITLES, seasonTitleOk } from './seasonDex.ts'
 import type { State, View } from './logic.ts'
 
-type Tab = 'daily' | 'season' | 'achv' | 'region'
+type Tab = 'daily' | 'region' | 'achv'
 /** donated: 마을 금고 직접 기부 누계(금고 view.me.gift). 문턱을 넘은 후원 칭호를 칭호 목록에 더한다. 모르면 0 */
-type Props = { models?: boolean; view: View; busy: boolean; now: number; donated?: number; onReroll(index: number): void; onTitle(id: string | null): void }
+type Props = { view: View; busy: boolean; now: number; donated?: number; onReroll(index: number): void; onTitle(id: string | null): void }
 const TIER_NAMES = { easy: '쉬움', normal: '보통', hard: '어려움' } as const
 const MEDAL = ['동', '은', '금'] as const
 const CATS: readonly AchvCat[] = ['collect', 'skill', 'record', 'explore', 'economy', 'isle', 'gallery', 'daily', 'hidden']
@@ -31,7 +30,7 @@ function TaskRow({ t, canReroll, busy, onReroll }: { t: DailyTask; canReroll: bo
   )
 }
 
-export function GoalsPanel({ models, view, busy, now, donated = 0, onReroll, onTitle }: Props) {
+export function GoalsPanel({ view, busy, now, donated = 0, onReroll, onTitle }: Props) {
   const [tab, setTab] = useState<Tab>('daily')
   const [cat, setCat] = useState<AchvCat>('collect')
   const daily = view.daily
@@ -48,7 +47,7 @@ export function GoalsPanel({ models, view, busy, now, donated = 0, onReroll, onT
   return (
     <section className="fish-panel-body" aria-label="과제">
       <div className="fish-dex-tabs" role="tablist" aria-label="과제 종류">
-        {([['daily', '오늘'], ['season', '계절 도감'], ['achv', '업적'], ['region', '지역 과제']] as const).map(([id, name]) => (
+        {([['daily', '오늘'], ['region', '지역 과제'], ['achv', '업적']] as const).map(([id, name]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={`fish-dex-tab${tab === id ? ' fish-dex-tab-on' : ''}`} onClick={() => setTab(id)}>{name}</button>
         ))}
       </div>
@@ -65,7 +64,6 @@ export function GoalsPanel({ models, view, busy, now, donated = 0, onReroll, onT
           </>
         )
       )}
-      {tab === 'season' && <SeasonTab models={models} view={view} now={now} />}
       {tab === 'achv' && (
         <>
           <p className="muted">{`업적 점수 ${num(score.score)} · ${score.count}단계`}</p>

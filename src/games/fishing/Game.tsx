@@ -48,7 +48,7 @@ import type { SceneVault } from './scene.ts'
 import { refreshWallet } from '../../platform/wallet/useWallet.ts'
 import { EconSection, econOf, type CastBait } from './EconPanel.tsx'
 import { fishDisplayName } from './fishName.ts'
-import { GalleryPanel, galleryOf } from './GalleryPanel.tsx'
+import { GalleryPanel, PotionSection, galleryOf } from './GalleryPanel.tsx'
 import { VisitedGallery } from './GalleryVisit.tsx'
 import { PotionTags, potionTagsTop } from './PotionTags.tsx'
 import { CALM_BAR, potionOn, stageB, type PublicGallery } from './gallery.ts'
@@ -77,6 +77,7 @@ import { loadPosition, savePosition, startPosition } from './position.ts'
 import { Controls, type ActionLabel, type ActionState } from './Controls.tsx'
 import { ForecastPanel } from './ForecastPanel.tsx'
 import { BagPanel, type BagTab, DexPanel, LOW_TIDE_FISHING, SPOT_NAMES, ShopPanel, TeleportPanel, UnlockPanel } from './Menus.tsx'
+import { GearPanel, type GearTab } from './GearPanel.tsx'
 import { GoalsPanel } from './GoalsPanel.tsx'
 import { rewardText, type Reward } from './daily.ts'
 import { ACHIEVEMENTS, titleText } from './achievements.ts'
@@ -177,7 +178,7 @@ export function availableHeight(innerH: number, stageTop: number, belowH: number
 }
 
 /** unlock: 잠긴 문·선착장 앞에서 연 지역 해금 창, teleport: 순간이동기 앞에서 연 창, challenges: 도전과제 목록, map: 큰 지도 */
-type Menu = 'gallery' | 'bag' | 'valley' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault' | 'chop' | 'forecast'
+type Menu = 'gallery' | 'bag' | 'gear' | 'valley' | 'shop' | 'dex' | 'unlock' | 'teleport' | 'challenges' | 'map' | 'wardrobe' | 'fame' | 'elevator' | 'fridge' | 'trash' | 'boat' | 'isle' | 'workbench' | 'furn' | 'deco' | 'farmBed' | 'farmStorage' | 'farmSite' | 'farmPen' | 'farmMachine' | 'mineRepair' | 'mineFloor' | 'vault' | 'chop' | 'forecast'
 /** 열린 뒤 잠깐 누르기·클릭을 막는 창(서 있는 자리에서 행동으로 여는 창) */
 const outfitMemo = new WeakMap<object, Outfit>()
 /** 서버 view의 옷차림(모르는 id는 기본값). view 객체마다 한 번만 정리해 매 프레임 새 객체를 만들지 않는다 */
@@ -203,17 +204,17 @@ const toolOpen = (view: View | null, t: HeldTool): boolean => toolTiers(view)[t]
 /** 낚시 중 단계: 도구를 바꾸지 않는다 */
 const FISHING_PHASES: ReadonlySet<Phase> = new Set<Phase>(['charging', 'waiting', 'bite', 'fighting'])
 const GUARDED: ReadonlySet<Menu> = new Set<Menu>(['shop', 'unlock', 'teleport', 'wardrobe', 'fame', 'elevator', 'fridge', 'trash', 'boat', 'isle', 'workbench', 'furn', 'deco', 'farmBed', 'farmStorage', 'farmSite', 'farmPen', 'farmMachine', 'mineRepair', 'mineFloor', 'vault'])
-const MENU_LABELS = { bag: '가방', valley: '밸리', dex: '도감', challenges: '과제', map: '지도' } as const
+const MENU_LABELS = { bag: '가방', gear: '채비', valley: '밸리', dex: '도감', challenges: '과제', map: '지도' } as const
 /** 폐광 폭탄 키(e.code) */
 const BOMB_KEY = 'KeyB'
 /** 돌려 보는 시점 방향(0..7)은 이 브라우저에 둔다 */
 /** 컴퓨터 단축키(e.code → 할 일) */
-const HOTKEYS: Record<string, 'map' | 'bag' | 'valley' | 'dex' | 'challenges' | 'chat' | 'emote'> = {
-  KeyM: 'map', KeyE: 'bag', KeyV: 'valley', KeyQ: 'dex', KeyG: 'challenges', KeyT: 'chat', KeyY: 'emote',
+const HOTKEYS: Record<string, 'map' | 'bag' | 'gear' | 'valley' | 'dex' | 'challenges' | 'chat' | 'emote'> = {
+  KeyM: 'map', KeyE: 'bag', KeyC: 'gear', KeyV: 'valley', KeyQ: 'dex', KeyG: 'challenges', KeyT: 'chat', KeyY: 'emote',
 }
-const HOTKEY_LABEL = { map: 'M', bag: 'E', valley: 'V', dex: 'Q', challenges: 'G', chat: 'T', emote: 'Y' } as const
-/** 아래 주 메뉴 순서: 자주 여는 것부터(가방·밸리·지도), 과제, 도감 */
-const MAIN_MENUS = ['bag', 'valley', 'map', 'challenges', 'dex'] as const
+const HOTKEY_LABEL = { map: 'M', bag: 'E', gear: 'C', valley: 'V', dex: 'Q', challenges: 'G', chat: 'T', emote: 'Y' } as const
+/** 주 메뉴 순서: 가진 것(가방)·낚시 준비(채비) → 밸리·지도 → 과제·도감 */
+const MAIN_MENUS = ['bag', 'gear', 'valley', 'map', 'challenges', 'dex'] as const
 /** 할 일이 없을 때 행동 단추 이름: 든 도구의 일 */
 const IDLE_ACTION: Record<HeldTool, '낚시' | '베기' | '캐기' | '파기'> = { rod: '낚시', axe: '베기', pick: '캐기', shovel: '파기' }
 /** 창 안에서 Tab으로 갈 수 있는 것 */
@@ -797,6 +798,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const [held, setHeldState] = useState<HeldTool>('rod')
   /** 가방에서 마지막으로 연 탭(세션 안에서만 기억) */
   const [bagTab, setBagTab] = useState<BagTab>('fish')
+  /** 채비에서 마지막으로 연 탭(세션 안에서만 기억) */
+  const [gearTab, setGearTab] = useState<GearTab>('tackle')
   const setHeld = (t: HeldTool) => {
     if (t !== rt.tool) rt.swingAt = null
     rt.tool = t
@@ -2679,8 +2682,8 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     else return false
     return true
   }
-  /** 단축키: 가방·도감·과제는 열고 닫기, 말은 열고 입력칸에 초점, 이모트는 열고 닫기 */
-  const hotkey = (k: 'bag' | 'valley' | 'dex' | 'challenges' | 'chat' | 'emote') => {
+  /** 단축키: 가방·채비·도감·과제는 열고 닫기, 말은 열고 입력칸에 초점, 이모트는 열고 닫기 */
+  const hotkey = (k: 'bag' | 'gear' | 'valley' | 'dex' | 'challenges' | 'chat' | 'emote') => {
     if (sea && (k === 'chat' || k === 'emote')) {
       setTray(null)
       if (k === 'chat') setEmoteOpen(false)
@@ -3022,7 +3025,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     window.addEventListener('keydown', down)
     return () => window.removeEventListener('keydown', down)
   }, [rt, sea, !!view, look.fps, chatOpen, emoteOpen, tray])
-  // 단축키(e.code라 한글 입력 상태에서도): M 지도, E 가방, V 내 밸리, Q 도감, G 과제(다시 누르면 닫기), T 말 입력칸, Y 이모트, 1~4 도구 칸, B 폐광 폭탄.
+  // 단축키(e.code라 한글 입력 상태에서도): M 지도, E 가방, C 채비, V 내 밸리, Q 도감, G 과제(다시 누르면 닫기), T 말 입력칸, Y 이모트, 1~4 도구 칸, B 폐광 폭탄.
   // 입력칸에서 칠 때·낚시 중·다른 창이 열려 있을 때는 무시한다(말·이모트·도구는 창이 열려 있어도 된다)
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -3477,9 +3480,20 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const hint = menu || (sea && (tray || chatOpen || emoteOpen)) || ((fullscreen || sea) && notices) ? null : phase === 'idle' ? idleHint : HINTS[phase]
   const unlockName = unlockTarget ? AREAS.find((a) => a.id === unlockTarget)?.name ?? unlockTarget : ''
   const PANEL_TITLES: Record<Menu, string> = {
-    gallery: '전시관', bag: '가방', valley: '내 밸리', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
+    gallery: '전시관', bag: '가방', gear: '채비', valley: '내 밸리', shop: '상점', wardrobe: '옷장', fame: '명예의 전당', elevator: '엘리베이터', fridge: '냉장고', trash: '쓰레기통', boat: '배', isle: '섬 고르기', workbench: '작업대', furn: '가구 놓기', deco: '꾸미기 놓기', farmBed: `이랑 ${farmBed + 1}`, farmStorage: '창고', farmSite: `${FACILITY_LABEL[farmSite]} 공사 예정지`, farmPen: FACILITY_LABEL[farmSite], farmMachine: FACILITY_LABEL[farmSite], unlock: unlockName, dex: '도감', challenges: '과제', map: '지도', teleport: `${areaNameOf(tpArea)} 순간이동기`,
     mineRepair: '갱도 입구', mineFloor: rt.map.id === 'mine' ? '엘리베이터' : '갱도 입구', vault: '마을 금고', chop: '오늘의 나무', forecast: '일기예보',
   }
+  // 옷장: 옷 가게 행거 앞의 창과 가방 「옷장」 탭이 함께 쓴다
+  const wardrobe = (
+    <WardrobePanel
+      view={view} canBuy={atWardrobe} busy={busy} onWear={(sl, id) => void wear(sl, id)}
+      onBuy={(sl, id) => void buyWear(sl, id)}
+      onFace={use3D ? async (code) => {
+        const res = await act({ type: 'setFace', code })
+        return res.view.faceCode === code
+      } : undefined}
+    />
+  )
   const visit = rt.galleryVisit
   const panelTitle = menu === 'gallery' && visit ? `${visit.owner.handle}의 전시관` : menu ? PANEL_TITLES[menu] : ''
   // 벌목 창 캐릭터: 내 옷을 입고 도끼를 든 옆모습(서기·들기·내려치기). 창이 열렸을 때만 만든다
@@ -3610,27 +3624,40 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
           ))}
         </div>}
         {(!docked || !compact || tray === 'sub') && <div className="fish-menu-sub" role="group" aria-label="소통·화면">
-          <button
-            type="button"
-            className={`btn btn-sm ${chatOpen ? 'btn-primary' : 'btn-ghost'}`}
-            data-social="talk"
-            aria-pressed={chatOpen}
-            aria-expanded={chatOpen}
-            title="단축키 T"
-            aria-keyshortcuts="T"
-            onClick={() => {
-              if (sea) setEmoteOpen(false)
-              setChatOpen((o) => !o)
-              setChatHint(null)
-            }}
-          >
-            {sea && <HudIcon name="talk" />}말
-          </button>
+          <div className="fish-menu-set" role="group" aria-label="소통">
+            <span className="fish-menu-set-name" aria-hidden="true">소통</span>
+            <button
+              type="button"
+              className={`btn btn-sm ${chatOpen ? 'btn-primary' : 'btn-ghost'}`}
+              data-social="talk"
+              aria-pressed={chatOpen}
+              aria-expanded={chatOpen}
+              title="단축키 T"
+              aria-keyshortcuts="T"
+              onClick={() => {
+                if (sea) setEmoteOpen(false)
+                setChatOpen((o) => !o)
+                setChatHint(null)
+              }}
+            >
+              {sea && <HudIcon name="talk" />}말
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${emoteOpen ? 'btn-primary' : 'btn-ghost'}`}
+              data-social="emote"
+              aria-pressed={emoteOpen}
+              aria-expanded={emoteOpen}
+              title="단축키 Y"
+              aria-keyshortcuts="Y"
+              onClick={() => { if (sea) setChatOpen(false); setEmoteOpen((o) => !o) }}
+            >
+              {sea && <HudIcon name="smile" />}이모트
+            </button>
+          </div>
           {!docked && rotShown && (
-            <>
-              {typeof WebGL2RenderingContext !== 'undefined' && (
-                <button type="button" className="btn btn-sm btn-ghost" aria-pressed={use3D} onClick={() => { setUse3D(!use3D); focusGame() }}>3D</button>
-              )}
+            <div className="fish-menu-set" role="group" aria-label="시점">
+              <span className="fish-menu-set-name" aria-hidden="true">시점</span>
               {use3D && <button type="button" className="btn btn-sm btn-ghost" aria-pressed={look.fps}
                 aria-keyshortcuts="F" title="시점 전환 · F" onClick={e => {
                   look.toggle(!touch || (e.nativeEvent as PointerEvent).pointerType === 'mouse')
@@ -3642,44 +3669,38 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               <button type="button" className="btn btn-sm btn-ghost" title="시점 오른쪽으로 돌리기 · 단축키 X" aria-label="시점 오른쪽으로 돌리기" aria-keyshortcuts="X" onClick={() => { turnView(1); focusGame() }}>
                 {sea ? <HudIcon name="right" /> : '↻'}
               </button>
-            </>
+            </div>
           )}
-          {!docked && onOwnIsle && (
+          <div className="fish-menu-set" role="group" aria-label="화면">
+            <span className="fish-menu-set-name" aria-hidden="true">화면</span>
+            {!docked && rotShown && typeof WebGL2RenderingContext !== 'undefined' && (
+              <button type="button" className="btn btn-sm btn-ghost" aria-pressed={use3D} onClick={() => { setUse3D(!use3D); focusGame() }}>3D</button>
+            )}
+            {!docked && onOwnIsle && (
+              <button
+                type="button"
+                className={`btn btn-sm ${editUi ? 'btn-primary' : 'btn-ghost'}`}
+                aria-pressed={!!editUi}
+                onClick={() => {
+                  if (editRef.current) endEdit()
+                  else startEdit()
+                  focusGame()
+                }}
+              >
+                꾸미기
+              </button>
+            )}
             <button
               type="button"
-              className={`btn btn-sm ${editUi ? 'btn-primary' : 'btn-ghost'}`}
-              aria-pressed={!!editUi}
-              onClick={() => {
-                if (editRef.current) endEdit()
-                else startEdit()
-                focusGame()
-              }}
+              className={`btn btn-sm ${fullscreen ? 'btn-primary' : 'btn-ghost'}`}
+              data-screen=""
+              aria-pressed={fullscreen}
+              disabled={phase === 'fighting'}
+              onClick={toggleFullscreen}
             >
-              꾸미기
+              {sea && <HudIcon name={fullscreen ? 'collapse' : 'expand'} />}{fullscreen ? '나가기' : '전체화면'}
             </button>
-          )}
-          <button
-            type="button"
-            className={`btn btn-sm ${emoteOpen ? 'btn-primary' : 'btn-ghost'}`}
-            data-social="emote"
-            aria-pressed={emoteOpen}
-            aria-expanded={emoteOpen}
-            title="단축키 Y"
-            aria-keyshortcuts="Y"
-            onClick={() => { if (sea) setChatOpen(false); setEmoteOpen((o) => !o) }}
-          >
-            {sea && <HudIcon name="smile" />}이모트
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${fullscreen ? 'btn-primary' : 'btn-ghost'}`}
-            data-screen=""
-            aria-pressed={fullscreen}
-            disabled={phase === 'fighting'}
-            onClick={toggleFullscreen}
-          >
-            {sea && <HudIcon name={fullscreen ? 'collapse' : 'expand'} />}{fullscreen ? '나가기' : '전체화면'}
-          </button>
+          </div>
         </div>}
       </div>
     </div>
@@ -3855,18 +3876,10 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                     view={view}
                     atShop={atShop}
                     busy={busy}
-                    onEquip={(ids) => void equip(ids)}
                     onLock={(i, l) => void lockFish(i, l)}
                     tab={bagTab}
                     onTab={setBagTab}
-                    held={held}
-                    tiers={toolTiers(view)}
-                    toolsLocked={menuLocked}
-                    onPickTool={sea ? undefined : (t) => {
-                      pickTool(t)
-                      focusGame()
-                    }}
-                    onWardrobe={() => setMenu('wardrobe')}
+                    wardrobe={wardrobe}
                     onBrag={brag}
                     onDiscard={(is, fee, at) => void discard(is, fee, at)}
                     {...(featureOn('bait')
@@ -3874,28 +3887,37 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                           onGrind: (is: number[]) => void grind(is),
                           ...(featureOn('exhibit') ? { onDonate: (i: number) => void donate(i) } : {}),
                           ...(featureOn('alchemy') && stageB(galleryOf(view)) ? { onExtract: (is: number[]) => void extract(is) } : {}),
-                          econ: (
-                            <EconSection
-                              view={view}
-                              busy={busy}
-                              research={featureOn('research')}
-                              selected={castBait}
-                              onSelect={setCastBait}
-                              onMake={makeBait}
-                              onLicense={buyLicense}
-                              onAutoMeal={setAutoMeal}
-                              {...(featureOn('exhibit') ? { onOpenGallery: () => setMenu('gallery') } : {})}
-                            />
-                          ),
                         }
                       : {})}
+                  />
+                )}
+                {menu === 'gear' && (
+                  <GearPanel
+                    view={view}
+                    busy={busy}
+                    tab={gearTab}
+                    onTab={setGearTab}
+                    onEquip={(ids) => void equip(ids)}
+                    bait={featureOn('bait') && (
+                      <EconSection
+                        view={view}
+                        busy={busy}
+                        research={featureOn('research')}
+                        selected={castBait}
+                        onSelect={setCastBait}
+                        onMake={makeBait}
+                        onLicense={buyLicense}
+                        onAutoMeal={setAutoMeal}
+                      />
+                    )}
+                    potion={featureOn('alchemy') && <PotionSection view={view} busy={busy} onAct={(a, done) => void econAct(a, done)} />}
                   />
                 )}
                 {menu === 'gallery' && featureOn('exhibit') && (visit
                   ? <VisitedGallery handle={visit.owner.handle} gallery={visit.gallery} onReturn={returnToGallery} />
                   : <GalleryPanel view={view} busy={busy} onAct={(a, done) => void econAct(a, done)} />)}
                 {menu === 'trash' && (
-                  <BagPanel models={sea} view={view} atShop={false} busy={busy} discardAt="trash" onEquip={(ids) => void equip(ids)} onLock={(i, l) => void lockFish(i, l)} onDiscard={(is, fee, at) => void discard(is, fee, at)} />
+                  <BagPanel models={sea} view={view} atShop={false} busy={busy} discardAt="trash" onLock={(i, l) => void lockFish(i, l)} onDiscard={(is, fee, at) => void discard(is, fee, at)} />
                 )}
                 {menu === 'fridge' && (
                   <FridgePanel models={sea} view={view} busy={busy} onStore={(i) => void moveFish('store', i)} onTakeOut={(i) => void moveFish('takeOut', i)} onBuyFridge={(t) => void buyFridge(t)} />
@@ -3916,16 +3938,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                     onSellProduce={sellFarm}
                   />
                 )}
-                {menu === 'wardrobe' && (
-                  <WardrobePanel
-                    view={view} canBuy={atWardrobe} busy={busy} onWear={(sl, id) => void wear(sl, id)}
-                    onBuy={(sl, id) => void buyWear(sl, id)}
-                    onFace={use3D ? async (code) => {
-                      const res = await act({ type: 'setFace', code })
-                      return res.view.faceCode === code
-                    } : undefined}
-                  />
-                )}
+                {menu === 'wardrobe' && wardrobe}
                 {menu === 'fame' && (
                   <FamePanel
                     key={`${fameSlot ? JSON.stringify(fameSlot) : ''}-${hof ? 1 : 0}`}
@@ -4017,9 +4030,9 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
                   <UnlockPanel view={view} area={unlockTarget} busy={busy} onUnlock={() => void unlock(unlockTarget)} />
                 )}
                 {menu === 'valley' && <ValleyPanel view={view} now={serverNow()} farmOn={farmOn()} />}
-                {menu === 'dex' && <DexPanel now={serverNow()} view={view} currentArea={rt.map.id} models={use3D} />}
+                {menu === 'dex' && <DexPanel now={serverNow()} view={view} currentArea={rt.map.id} models={use3D} {...(featureOn('exhibit') ? { onOpenGallery: () => setMenu('gallery') } : {})} />}
                 {menu === 'forecast' && <ForecastPanel now={serverNow} />}
-                {menu === 'challenges' && <GoalsPanel models={use3D} view={view} busy={busy} now={Date.now() + rt.offset} donated={vault?.me.gift ?? 0} onReroll={(i) => void goalAct({ type: 'dailyReroll', index: i }, '과제를 바꿨습니다')} onTitle={(id) => void goalAct({ type: 'setTitle', id }, id ? '칭호를 바꿨습니다' : '칭호를 숨겼습니다')} />}
+                {menu === 'challenges' && <GoalsPanel view={view} busy={busy} now={Date.now() + rt.offset} donated={vault?.me.gift ?? 0} onReroll={(i) => void goalAct({ type: 'dailyReroll', index: i }, '과제를 바꿨습니다')} onTitle={(id) => void goalAct({ type: 'setTitle', id }, id ? '칭호를 바꿨습니다' : '칭호를 숨겼습니다')} />}
                 {menu === 'map' && (
                   <MapPanel
                     view={view}

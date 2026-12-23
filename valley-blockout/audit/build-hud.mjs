@@ -13,7 +13,7 @@ const bundle = await build({
   loader:{'.webp':'dataurl','.jpg':'dataurl','.woff2':'dataurl'},
   plugins:[{name:'offline-world', setup(b) {
     b.onResolve({filter:/^(\.\.\/\.\.\/(lib\/api|platform\/(auth\/AuthProvider|world\/(presence|room|hallOfFame)|vault\/api|wallet\/useWallet))|\.\.\/index|\.\/position)\.tsx?$/}, a =>
-      a.importer.endsWith('/fishing/Game.tsx') ? {path:resolve(cwd, 'hud-offline.ts')} : null)
+      /\/fishing\/(Game|GalleryVisit)\.tsx$/.test(a.importer) ? {path:resolve(cwd, 'hud-offline.ts')} : null)
   }}],
   define:{'process.env.NODE_ENV':'"production"'}, legalComments:'inline',
 })

@@ -114,7 +114,7 @@ describe('BagPanel 어분 모드', () => {
   test('onGrind가 있으면 어분 모드: 일반 물고기만 고를 수 있고 확인하면 onGrind(칸)', () => {
     const onGrind = vi.fn()
     const view = makeView({ bag: [fish(1, 'anchovy'), fish(2, 'grouper', { origin: 'first', locked: true }), fish(3, 'goby')] })
-    render(<BagPanel view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} onGrind={onGrind} />)
+    render(<BagPanel view={view} atShop={false} busy={false} onLock={() => {}} onGrind={onGrind} />)
     fireEvent.click(screen.getByRole('button', { name: '어분' }))
     expect((screen.getByRole('button', { name: /전설 다금바리 .*어분/ }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: '잠기지 않은 것 모두 선택' }))
@@ -125,7 +125,7 @@ describe('BagPanel 어분 모드', () => {
   test('개수로 고르기: 「10마리」는 판매가가 낮은 순으로 고르고, 보유보다 크면 있는 만큼만', () => {
     const onGrind = vi.fn()
     const view = makeView({ bag: [fish(1, 'anchovy', { sizeCm: 30 }), fish(2, 'anchovy', { sizeCm: 10 }), fish(3, 'grouper', { origin: 'first' }), fish(4, 'anchovy', { sizeCm: 20 })] })
-    render(<BagPanel view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} onGrind={onGrind} />)
+    render(<BagPanel view={view} atShop={false} busy={false} onLock={() => {}} onGrind={onGrind} />)
     fireEvent.click(screen.getByRole('button', { name: '어분' }))
     fireEvent.click(screen.getByRole('button', { name: '10마리 고르기' }))
     expect(screen.getByText('3마리 → 어분 3개')).toBeTruthy()
@@ -135,7 +135,7 @@ describe('BagPanel 어분 모드', () => {
   test('개수로 고르기: 입력한 수만큼 가장 싼 물고기를 고른다', () => {
     const onGrind = vi.fn()
     const view = makeView({ bag: [fish(1, 'anchovy', { sizeCm: 14 }), fish(2, 'anchovy', { sizeCm: 8 }), fish(3, 'anchovy', { sizeCm: 11 })] })
-    render(<BagPanel view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} onGrind={onGrind} />)
+    render(<BagPanel view={view} atShop={false} busy={false} onLock={() => {}} onGrind={onGrind} />)
     fireEvent.click(screen.getByRole('button', { name: '어분' }))
     expect(screen.getByRole('button', { name: '100마리 고르기' })).toBeTruthy()
     fireEvent.change(screen.getByRole('spinbutton', { name: '어분으로 만들 마릿수' }), { target: { value: '2' } })
@@ -145,12 +145,12 @@ describe('BagPanel 어분 모드', () => {
     expect(onGrind).toHaveBeenCalledWith([1, 2])
   })
   test('onGrind가 없으면(플래그 꺼짐) 어분 모드가 없다', () => {
-    render(<BagPanel view={makeView({ bag: [fish(1, 'anchovy')] })} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} onBrag={() => {}} />)
+    render(<BagPanel view={makeView({ bag: [fish(1, 'anchovy')] })} atShop={false} busy={false} onLock={() => {}} onBrag={() => {}} />)
     expect(screen.queryByRole('button', { name: '어분' })).toBeNull()
   })
   test('재포획 개체는 50% 가격으로 보이고 이름에 재포획이 붙는다', () => {
     const view = makeView({ bag: [fish(1, 'grouper', { origin: 'first', sizeCm: 100 }), fish(2, 'grouper', { origin: 'recatch', sizeCm: 100 })] })
-    render(<BagPanel view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} />)
+    render(<BagPanel view={view} atShop={false} busy={false} onLock={() => {}} />)
     const cells = screen.getAllByRole('button', { name: /다금바리/ })
     const price = (el: HTMLElement) => Number((el.querySelector('.fish-cell-price')?.textContent ?? '').replace(/[^0-9]/g, ''))
     expect(price(cells[1])).toBe(Math.round(price(cells[0]) / 2))

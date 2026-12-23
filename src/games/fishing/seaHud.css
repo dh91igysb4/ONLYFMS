@@ -182,7 +182,10 @@
   flex-direction: row; justify-content: center; z-index: 5; gap: 4px;
 }
 .fish[data-compact] .fish-menu-main .btn { min-width: 0; flex: 1 1 0; width: auto; }
-.fish[data-compact] .fish-menu-sub { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.fish[data-compact] .fish-menu-sub { display: grid; grid-template-columns: minmax(0,1fr); justify-items: stretch; }
+.fish[data-compact] .fish-menu-set { display: flex; align-items: center; gap: 4px; }
+.fish[data-compact] .fish-menu-set-name { display: block; flex: none; width: 38px; text-align: center; color: var(--fv-amber); font: 750 13px/1.2 var(--fv-type); }
+.fish[data-compact] .fish-menu-set .btn { flex: 1 1 0; min-width: 0; }
 .fish[data-compact] .fish-menu-sub .btn { background: #ffffff15; padding: 4px; flex-direction: column; font-size: 13px; min-height: 50px; }
 .fish[data-compact] .fv-coast { width: 42px; height: 42px; }
 .fish[data-compact] .fv-location { padding: 5px 12px 5px 4px; gap: 6px; }
@@ -348,9 +351,9 @@
 }
 .fish[data-sea] :is(.fish-chat,.fish-emotes) .fv-dismiss { width: 44px; padding: 0; justify-content: center; }
 .fish[data-sea] .fish-emotes .btn { padding-inline: 0; width: 44px; }
-.fish[data-compact] .fish-dialog .fish-menu-sub { grid-template-columns: repeat(3,1fr); }
 .fish[data-compact] .fish-dialog .fish-hands { --fv-slot: clamp(44px, calc((100cqw - 124px) / 4), 55px); }
-.fish[data-sea]:not([data-compact]) .fish-dialog .fish-menu-main { flex-direction: row; }
+.fish[data-sea]:not([data-compact]) .fish-dialog .fish-menu-main { flex-direction: row; gap: 4px; }
+.fish[data-sea]:not([data-compact]) .fish-dialog .fish-menu-main .btn { width: 52px; }
 .fish[data-sea]:not([data-compact]) .fish-dialog .fish-menu-sub .btn {
   flex-direction: column; min-width: 58px; min-height: 58px; padding-inline: 6px;
 }
@@ -391,7 +394,8 @@
 .fish[data-sea] .fish-panel .fish-bag { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
 .fish[data-sea] .fish-panel .fish-cell { min-height: 106px; gap: 3px; }
 .fish[data-sea] .fish-panel .fish-cell-lock { z-index: 1; }
-.fish[data-sea]:is([data-menu=bag],[data-menu=fame]) .fish-panel { flex-grow: 0; }
+/* 옷장 탭의 3D 미리보기는 창 높이를 기준으로 크기를 정하므로 창을 내용에 맞춰 줄이지 않는다(줄이면 0이 된다) */
+.fish[data-sea]:is([data-menu=bag],[data-menu=fame]) .fish-panel:not(:has(.fish-fit-canvas)) { flex-grow: 0; }
 /* Keep the paging controls in view above all three scores on short screens. */
 @container fish-dialog (max-height: 420px) and (min-width: 530px) {
   .fish[data-sea][data-menu=fame] .fish-panel { padding-bottom: 6px; gap: 4px; }

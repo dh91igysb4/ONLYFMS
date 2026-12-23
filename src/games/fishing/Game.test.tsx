@@ -1,3 +1,4 @@
+import { GearPanel } from './GearPanel.tsx'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { availableHeight, canvasScale, fitFullscreen, fitScene, Game, hudTopFor, TOUCH_HINT_BAND } from './Game.tsx'
@@ -335,11 +336,12 @@ const tapTile = (tx: number, ty: number, id = 7) => {
 /** 마을회관 자판기(상점) 앞 */
 const VENDING: At = { area: 'hall', pos: tileCenter(2, 2), facing: 'left' }
 /** 자판기 앞에서 스페이스로 상점을 열고, 유령 클릭 방지 시간(300ms)을 넘긴다 */
-async function mountAtShop(view = makeView()) {
+async function mountAtShop(view = makeView(), tab?: '낚싯대' | '가방·신발' | '찌') {
   const r = await mount(view, VENDING)
   press()
   release()
   await advance(300)
+  if (tab) fireEvent.click(screen.getByRole('tab', { name: tab }))
   return r
 }
 /** 마지막으로 그린 장면의 미니게임 바 */
@@ -610,7 +612,7 @@ describe('fishing Game', () => {
   })
 
   test('shop: buy button disabled when gold is short; enabled and calls buyRod when enough', async () => {
-    const { unmount } = await mountAtShop(makeView({ gold: 1000 }))
+    const { unmount } = await mountAtShop(makeView({ gold: 1000 }), '낚싯대')
     const rods = screen.getByRole('list', { name: '낚싯대 목록' })
     expect(within(rods).getByRole('button', { name: '구매' })).toBeDisabled()
     expect(within(rods).getByText('JWD가 부족합니다')).toBeInTheDocument()
@@ -621,7 +623,7 @@ describe('fishing Game', () => {
     unmount()
 
     const rich = makeView({ gold: 2000 })
-    await mountAtShop(rich)
+    await mountAtShop(rich, '낚싯대')
     route({ buyRod: () => ok({ ...rich, gold: 500, rodTier: 2 }) })
     const buy = screen.getByRole('button', { name: '구매' })
     expect(buy).toBeEnabled()
@@ -633,7 +635,7 @@ describe('fishing Game', () => {
 
   test('shop: a not_enough_gold failure on buy shows the Korean message', async () => {
     const rich = makeView({ gold: 2000 })
-    await mountAtShop(rich)
+    await mountAtShop(rich, '낚싯대')
     route({ buyRod: () => Promise.reject(new ApiError('not_enough_gold', 400)), load: () => ok(rich) })
     fireEvent.click(screen.getByRole('button', { name: '구매' }))
     await flush()
@@ -641,7 +643,7 @@ describe('fishing Game', () => {
   })
 
   test('shop shows the top-tier message when the best rod is owned', async () => {
-    await mountAtShop(makeView({ rodTier: 6 }))
+    await mountAtShop(makeView({ rodTier: 6 }), '낚싯대')
     expect(screen.getByText('최고 단계입니다')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '구매' })).not.toBeInTheDocument()
   })
@@ -1465,20 +1467,21 @@ describe('fishing Game: walking and interaction', () => {
 
   test('a click landing on a shop button within 300ms of opening does nothing (no ghost click)', async () => {
     stubTouch()
-    const rich = makeView({ gold: 2000 })
+    const rich = makeView({ bag: [{ id: 917, origin: 'normal' as const, species: 'anchovy', sizeCm: 10, perfect: false }] })
     await mount(rich, VENDING)
-    route({ buyRod: () => ok({ ...rich, gold: 500, rodTier: 2 }) })
+    route({ sell: () => ok({ ...rich, gold: 5, bag: [] }) })
     pointer('down', actionButton(), 2)
     pointer('up', actionButton(), 2)
-    fireEvent.click(screen.getByRole('button', { name: '구매' }))
+    const sell = () => fireEvent.click(screen.getByRole('button', { name: '전부 팔기' }))
+    sell()
     await advance(250)
-    fireEvent.click(screen.getByRole('button', { name: '구매' }))
+    sell()
     await flush()
-    expect(calls('buyRod')).toHaveLength(0)
+    expect(calls('sell')).toHaveLength(0)
     await advance(60)
-    fireEvent.click(screen.getByRole('button', { name: '구매' }))
+    sell()
     await flush()
-    expect(calls('buyRod')).toHaveLength(1)
+    expect(calls('sell')).toHaveLength(1)
   })
 
   test('releasing the shop action after walking away from the door does not open the shop', async () => {
@@ -1600,18 +1603,27 @@ describe('fishing Game: walking and interaction', () => {
     expect(actionButton()).not.toHaveAttribute('disabled')
   })
 
-  test('the bottom row has bag, dex, challenges, map, talk, emote and fullscreen but no shop; the bag says where to sell', async () => {
+  test('the bottom row has bag, gear, dex, challenges, map, talk, emote and fullscreen but no shop; the bag says where to sell', async () => {
     const { container } = await mount()
     const menu = container.querySelector('.fish-bottom .fish-menu') as HTMLElement
-    // 주 메뉴(가방·지도·과제·도감, 단축키 글자는 이름에서 빠진다) + 보조(말·이모트·전체화면)
-    expect(within(within(menu).getByRole('group', { name: '메뉴' })).getAllByRole('button').map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['E', 'V', 'M', 'G', 'Q'])
-    expect(within(menu).getAllByRole('button').map((b) => b.textContent?.replace(/^[A-Z]/, ''))).toEqual(['가방', '밸리', '지도', '과제', '도감', '말', '이모트', '전체화면'])
-    for (const name of ['가방', '밸리', '지도', '과제', '도감']) expect(within(menu).getByRole('button', { name })).toBeInTheDocument()
+    // 주 메뉴(가방·채비·밸리·지도·과제·도감, 단축키 글자는 이름에서 빠진다) + 보조(말·이모트·전체화면)
+    expect(within(within(menu).getByRole('group', { name: '메뉴' })).getAllByRole('button').map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['E', 'C', 'V', 'M', 'G', 'Q'])
+    expect(within(menu).getAllByRole('button').map((b) => b.textContent?.replace(/^[A-Z]/, ''))).toEqual(['가방', '채비', '밸리', '지도', '과제', '도감', '말', '이모트', '전체화면'])
+    for (const name of ['가방', '채비', '밸리', '지도', '과제', '도감']) expect(within(menu).getByRole('button', { name })).toBeInTheDocument()
     // 밸리 단추·V 키 = 내 밸리 창
     fireEvent.keyDown(window, { code: 'KeyV', key: 'v' })
     expect(screen.getByRole('region', { name: '내 밸리' })).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByRole('region', { name: '내 밸리' })).not.toBeInTheDocument()
+    // 채비 단추·C 키 = 찌·미끼·포션 창(한글 입력에서도 같은 자리의 키)
+    fireEvent.keyDown(window, { code: 'KeyC', key: 'ㅊ' })
+    const gear = screen.getByRole('region', { name: '채비' })
+    expect(within(gear).getAllByRole('tab').map((t) => t.textContent)).toEqual(['찌', '미끼', '포션'])
+    fireEvent.keyDown(window, { code: 'KeyC', key: 'c' })
+    expect(screen.queryByRole('region', { name: '채비' })).not.toBeInTheDocument()
+    // 보조 단추는 묶음으로 나뉜다
+    expect(within(within(menu).getByRole('group', { name: '소통' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['말', '이모트'])
+    expect(within(within(menu).getByRole('group', { name: '화면' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['전체화면'])
     // 아래 줄 앞쪽은 도구 칸 넷. 물고기 칸 수는 가방 창의 물고기 탭에 있다
     const tools = within(container.querySelector('.fish-bottom') as HTMLElement).getByRole('group', { name: '도구' })
     expect(within(tools).getAllByRole('button')).toHaveLength(4)
@@ -2083,7 +2095,7 @@ describe('fishing Game: walking and interaction', () => {
 
   test('shop: a bag upgrade is buyable with exactly enough gold and sends buyBag', async () => {
     const view = makeView({ gold: 800 })
-    await mountAtShop(view)
+    await mountAtShop(view, '가방·신발')
     route({ buyBag: () => ok({ ...view, gold: 0, bagTier: 2 }) })
     const bags = screen.getByRole('list', { name: '가방 목록' })
     const buy = within(bags).getByRole('button', { name: '30칸 가방 구매' })
@@ -2097,7 +2109,7 @@ describe('fishing Game: walking and interaction', () => {
 
   test('shop: 신발 4종(이름·가격·속도), shoesTier 없는 응답은 기본 장화 사용 중, 딱 맞는 골드로 운동화를 사면 buyShoes', async () => {
     const view = makeView({ gold: 1000 })
-    await mountAtShop(view)
+    await mountAtShop(view, '가방·신발')
     route({ buyShoes: () => ok({ ...view, gold: 0, shoesTier: 2 }) })
     const shoes = screen.getByRole('list', { name: '신발 목록' })
     for (const t of ['기본 장화', '운동화', '러닝화', '재원이의 군화']) expect(within(shoes).getByText(t)).toBeInTheDocument()
@@ -2113,21 +2125,21 @@ describe('fishing Game: walking and interaction', () => {
   })
 
   test('shop: 신발은 1 JWD 모자라면 꺼지고, 최고 단계면 그렇게 알린다', async () => {
-    const { unmount } = await mountAtShop(makeView({ gold: 999 }))
+    const { unmount } = await mountAtShop(makeView({ gold: 999 }), '가방·신발')
     expect(within(screen.getByRole('list', { name: '신발 목록' })).getByRole('button', { name: '운동화 구매' })).toBeDisabled()
     unmount()
-    await mountAtShop(makeView({ gold: 0, shoesTier: 4 }))
+    await mountAtShop(makeView({ gold: 0, shoesTier: 4 }), '가방·신발')
     expect(screen.getByText('신발은 최고 단계입니다')).toBeInTheDocument()
   })
 
   test('shop: a bag upgrade is disabled one gold short, and the top bag says so', async () => {
-    const { unmount } = await mountAtShop(makeView({ gold: 799 }))
+    const { unmount } = await mountAtShop(makeView({ gold: 799 }), '가방·신발')
     const bags = screen.getByRole('list', { name: '가방 목록' })
     expect(within(bags).getByRole('button', { name: '30칸 가방 구매' })).toBeDisabled()
     expect(within(bags).getByText('JWD가 부족합니다')).toBeInTheDocument()
     unmount()
 
-    await mountAtShop(makeView({ gold: 99999, bagTier: 5, rodTier: 1 }))
+    await mountAtShop(makeView({ gold: 99999, bagTier: 5, rodTier: 1 }), '가방·신발')
     const top = screen.getByRole('list', { name: '가방 목록' })
     expect(within(top).queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByText('최고 단계입니다')).toBeInTheDocument()
@@ -2871,12 +2883,12 @@ describe('fishing Game: 지역 해금·배 타기', () => {
 describe('찌 상점·장비', () => {
   test('상점: 찌 5종 표시, 사기는 buyTackle, 보유 중 표시, 골드 부족 비활성', async () => {
     const view = makeView({ gold: 1200, rodTier: 3, tackles: ['trap'] })
-    await mountAtShop(view)
+    await mountAtShop(view, '찌')
     route({ buyTackle: () => ok({ ...view, gold: 200, tackles: ['trap', 'cork'] }) })
     const list = screen.getByRole('list', { name: '찌 목록' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(5)
     expect(within(list).getByText('희귀·전설·신화 물고기가 더 잘 나옵니다')).toBeInTheDocument()
-    expect(within(list).getByText('보유 중 · 가방에서 낄 수 있습니다')).toBeInTheDocument()
+    expect(within(list).getByText('보유 중 · 채비에서 낄 수 있습니다')).toBeInTheDocument()
     expect(within(list).getByRole('button', { name: '가시 바늘 사기' })).toBeDisabled()
     expect(screen.queryByText('카본 낚싯대부터 낄 수 있습니다')).not.toBeInTheDocument()
     fireEvent.click(within(list).getByRole('button', { name: '코르크 찌 사기' }))
@@ -2886,25 +2898,25 @@ describe('찌 상점·장비', () => {
   })
 
   test('상점: 낚싯대 단계 2면 카본 낚싯대부터 낄 수 있다는 안내', async () => {
-    await mountAtShop(makeView({ rodTier: 2 }))
+    await mountAtShop(makeView({ rodTier: 2 }), '찌')
     expect(screen.getByText('사 둘 수 있고, 카본 낚싯대부터 낄 수 있습니다')).toBeInTheDocument()
   })
 
-  test('상점: 낀 찌는 "장착 중", 안 낀 보유 찌는 가방 안내', async () => {
-    await mountAtShop(makeView({ rodTier: 3, tackles: ['trap', 'cork'], equipped: ['trap'] }))
+  test('상점: 낀 찌는 "장착 중", 안 낀 보유 찌는 채비 안내', async () => {
+    await mountAtShop(makeView({ rodTier: 3, tackles: ['trap', 'cork'], equipped: ['trap'] }), '찌')
     const list = screen.getByRole('list', { name: '찌 목록' })
     expect(within(list).getByText('장착 중')).toBeInTheDocument()
-    expect(within(list).getAllByText('보유 중 · 가방에서 낄 수 있습니다')).toHaveLength(1)
+    expect(within(list).getAllByText('보유 중 · 채비에서 낄 수 있습니다')).toHaveLength(1)
   })
 
   test('찌 필드 없는 옛 응답에도 상점과 가방이 그려진다', async () => {
     const old = makeView({ rodTier: 3 }) as Partial<View>
     delete old.tackles
     delete old.equipped
-    await mountAtShop(old as View)
+    await mountAtShop(old as View, '찌')
     expect(within(screen.getByRole('list', { name: '찌 목록' })).getAllByRole('listitem')).toHaveLength(5)
     cleanup()
-    render(<BagPanel view={old as View} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} tab="tools" />)
+    render(<GearPanel view={old as View} busy={false} onEquip={() => {}} />)
     expect(within(screen.getByRole('group', { name: '장비' })).getAllByTestId('fish-slot')).toHaveLength(1)
   })
 
@@ -2912,7 +2924,7 @@ describe('찌 상점·장비', () => {
     const unknown = { id: 915, origin: 'normal' as const, species: 'future-fish', sizeCm: 50, perfect: false }
     const anchovy = { id: 916, origin: 'normal' as const, species: 'anchovy', sizeCm: 10, perfect: false }
     const view = makeView({ bag: [unknown, anchovy], dex: { 'future-fish': { count: 1, maxCm: 50 }, anchovy: { count: 1, maxCm: 10 } } })
-    render(<BagPanel view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} />)
+    render(<BagPanel view={view} atShop={false} busy={false} onLock={() => {}} />)
     const bag = screen.getByRole('region', { name: '가방' })
     const cell = within(bag).getByRole('button', { name: /future-fish 50cm/ })
     expect(cell.querySelector('img')).toBeNull() // 모르는 어종은 그림 없이
@@ -2944,40 +2956,40 @@ describe('찌 상점·장비', () => {
     expect(names).toEqual(dexOrder(SPECIES.filter((s) => s.area === 'village')).map((s) => s.name))
   })
 
-  test('가방: 장비는 도구·장비 탭에(물고기 탭에는 물고기만), 찌를 사기 전에도 칸과 안내가 보인다', () => {
+  test('채비: 찌·신화의 힘은 채비 창에(가방에는 없다), 찌를 사기 전에도 칸과 안내가 보인다', () => {
     const view = makeView({ rodTier: 2, tackles: ['cork'] })
-    const { container } = render(<BagPanel view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} />)
+    const { container } = render(<BagPanel view={view} atShop={false} busy={false} onLock={() => {}} />)
     expect(container.querySelector('.fish-bag')).not.toBeNull()
     expect(screen.queryByRole('group', { name: '장비' })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: '신화의 힘' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: '도구·장비' }))
+    cleanup()
+    render(<GearPanel view={view} busy={false} onEquip={() => {}} />)
     expect(screen.getByRole('group', { name: '장비' })).toBeInTheDocument()
-    expect(container.querySelector('.fish-bag')).toBeNull()
+    expect(screen.getByRole('group', { name: '신화의 힘' })).toBeInTheDocument()
     expect(screen.getByText('카본 낚싯대부터 낄 수 있습니다')).toBeInTheDocument()
     cleanup()
-    render(<BagPanel view={makeView({ rodTier: 3 })} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} tab="tools" />)
+    render(<GearPanel view={makeView({ rodTier: 3 })} busy={false} onEquip={() => {}} />)
     expect(screen.getByRole('group', { name: '장비' })).toBeInTheDocument()
     expect(screen.getAllByTestId('fish-slot')).toHaveLength(1)
     cleanup()
-    render(<BagPanel view={makeView({ rodTier: 2 })} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} tab="tools" />)
+    render(<BagPanel view={makeView({ rodTier: 2 })} atShop={false} busy={false} onLock={() => {}} />)
     expect(screen.queryByRole('group', { name: '장비' })).not.toBeInTheDocument()
   })
 
   test('상점: 찌 구매 실패는 상점 오류 표시로', async () => {
     const view = makeView({ gold: 5000, rodTier: 3 })
-    await mountAtShop(view)
+    await mountAtShop(view, '찌')
     route({ buyTackle: () => Promise.reject(new ApiError('already_owned', 400)), load: () => ok(view) })
     fireEvent.click(screen.getByRole('button', { name: '코르크 찌 사기' }))
     await flush()
     expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 
-  test('가방 장비: 칸 1개, 눌러 끼우고 빼며 칸이 차면 나머지는 비활성', async () => {
+  test('채비 찌: 칸 1개, 눌러 끼우고 빼며 칸이 차면 나머지는 비활성', async () => {
     const view = makeView({ rodTier: 3, tackles: ['cork', 'trap'], equipped: [] })
     await mount(view)
     route({ equip: (b) => ok({ ...view, equipped: (b as Extract<Body, { action: 'act' }>).payload.ids as never[] }) })
-    fireEvent.click(screen.getByRole('button', { name: '가방' }))
-    fireEvent.click(screen.getByRole('tab', { name: '도구·장비' }))
+    fireEvent.click(screen.getByRole('button', { name: '채비' }))
     const gear = screen.getByRole('group', { name: '장비' })
     expect(within(gear).getAllByTestId('fish-slot')).toHaveLength(1)
     fireEvent.click(within(gear).getByRole('button', { name: '코르크 찌' }))
@@ -2991,7 +3003,7 @@ describe('찌 상점·장비', () => {
 
   test('낚시 중이면 장비 구역이 비활성이고 문구가 보인다', () => {
     const view = makeView({ rodTier: 3, tackles: ['cork'], pending: pending() })
-    render(<BagPanel view={view} atShop={false} busy={false} onEquip={() => {}} onLock={() => {}} tab="tools" />)
+    render(<GearPanel view={view} busy={false} onEquip={() => {}} />)
     expect(screen.getByText('낚시 중에는 바꿀 수 없습니다')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '코르크 찌' })).toBeDisabled()
   })
@@ -3353,13 +3365,12 @@ describe('옷장', () => {
     expect(vi.mocked(drawWorld).mock.calls.at(-1)?.[1].outfit).toEqual({ ...DEFAULT_OUTFIT, hat: 'none' })
   })
 
-  test('가방의 옷장 버튼으로 열면 사기는 꺼져 있고 옷 가게 위치를 알려 준다(자판기 상점 앞에서도)', async () => {
+  test('가방의 옷장 탭으로 열면 사기는 꺼져 있고 옷 가게 위치를 알려 준다(자판기 상점 앞에서도)', async () => {
     await mount(makeView({ gold: 1_000_000 }), VENDING)
     fireEvent.click(screen.getByRole('button', { name: '가방' }))
-    fireEvent.click(screen.getByRole('tab', { name: '도구·장비' }))
-    fireEvent.click(screen.getByRole('button', { name: '옷장' }))
+    fireEvent.click(screen.getByRole('tab', { name: '옷장' }))
     await flush()
-    expect(screen.getByRole('heading', { name: '옷장' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '옷장' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '남색 야구모자 사기' })).toBeDisabled()
     expect(screen.getByText(/옷은 마을회관 9번 방 옷 가게에서 살 수 있습니다/)).toBeInTheDocument()
   })
@@ -3413,8 +3424,7 @@ describe('fishing Game: 온라인(같은 지역 친구)', () => {
       route({ setFace: () => ok({ ...view, faceCode: mine }) })
       const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
       click('가방')
-      fireEvent.click(screen.getByRole('tab', { name: '도구·장비' }))
-      click('옷장')
+      fireEvent.click(screen.getByRole('tab', { name: '옷장' }))
       await advance(300) // 옷장이 열릴 때의 연속 터치 방지
       click('얼굴 편집')
       click('D형')
@@ -3927,7 +3937,7 @@ describe('fishing Game: 말풍선 (설계 2026-11-25-fishing-chat)', () => {
       click('가방')
       const bag = screen.getByRole('dialog', { name: '가방' })
       expect(bag).toHaveFocus()
-      fireEvent.click(within(bag).getByRole('tab', { name: '도구·장비' }))
+      fireEvent.click(within(bag).getByRole('tab', { name: '재료' }))
       expect(within(bag).getAllByRole('group', { name: '도구' })).toHaveLength(1)
       click('닫기')
       expect(screen.getByRole('button', { name: /도끼/ })).toHaveAttribute('aria-pressed', 'true')
@@ -4222,7 +4232,7 @@ describe('엘리베이터에서 친구 전시관 구경', () => {
       await interact()
       expect(screen.getByText('색이 다른 황금 쏘가리')).toBeInTheDocument()
       expect(screen.queryByRole('group', { name: /전시 색상/ })).not.toBeInTheDocument()
-      expect(screen.queryByText('영구 전시')).not.toBeInTheDocument()
+      expect(screen.queryByRole('list', { name: '전시' })).not.toBeInTheDocument()
       expect(screen.queryByText(/다른 전시관 구경|친구 전시관/)).not.toBeInTheDocument()
       expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
       click('닫기')
@@ -4233,7 +4243,7 @@ describe('엘리베이터에서 친구 전시관 구경', () => {
       expect(roomGate.joins.at(-1)?.area).toBe('hall2-u1')
       expect(screen.queryByRole('button', { name: '내 전시관으로' })).not.toBeInTheDocument()
       await interact()
-      expect(screen.getByText('영구 전시')).toBeInTheDocument()
+      expect(screen.getByRole('list', { name: '전시' })).toBeInTheDocument()
       expect(screen.queryByText(/친구 전시관/)).not.toBeInTheDocument()
       expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
       expect(worldMock).not.toHaveBeenCalled()
@@ -5790,7 +5800,7 @@ describe('fishing Game: 이어 걷기', () => {
 
 describe('신규 지역 낚싯대 조건', () => {
   test('상점은 카본과 명장 낚싯대로 열 수 있는 지역을 구분한다', async () => {
-    await mountAtShop(makeView())
+    await mountAtShop(makeView(), '낚싯대')
     const rods = within(screen.getByRole('list', { name: '낚싯대 목록' }))
     expect(rods.getByText('안개 계곡(계곡 길 정비)를 열 수 있습니다')).toBeInTheDocument()
     expect(rods.getByText('등대 갯바위(갯바위 장화)를 열 수 있습니다')).toBeInTheDocument()

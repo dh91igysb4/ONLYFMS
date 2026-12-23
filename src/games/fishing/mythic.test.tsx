@@ -1,4 +1,5 @@
 // 낚시 5부 M1: 신화 표시(도감·가방·지도 목록)와 신화의 힘(버프) 화면. 합성 신화(testFixtures)로 검사한다.
+import { GearPanel } from './GearPanel.tsx'
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { BagPanel, DexPanel, ShopPanel } from './Menus.tsx'
@@ -50,7 +51,7 @@ describe('신화 표시', () => {
 
   it('가방: 신화 칸은 fish-cell-mythic, aria-label "신화 …"; 전설은 그대로', () => {
     const bag: Fish[] = [{ id: 901, origin: 'normal' as const, species: 'tmp-mythic', sizeCm: 400, perfect: false, locked: true }, { id: 902, origin: 'normal' as const, species: 'tmp-legend', sizeCm: 20, perfect: false, locked: true }]
-    render(<BagPanel view={makeView({ bag })} atShop={false} busy={false} onEquip={noop} onLock={noop} />)
+    render(<BagPanel view={makeView({ bag })} atShop={false} busy={false} onLock={noop} />)
     const m = screen.getByRole('button', { name: /^신화 시험 신화 400cm/ })
     expect(m.className).toContain('fish-cell-mythic')
     expect(m.className).not.toContain('fish-cell-legend')
@@ -82,7 +83,7 @@ describe('신화 표시', () => {
 
 describe('신화의 힘(버프) 화면', () => {
   it('버프 없음: "신화의 힘 0/3"과 자물쇠 + "???" 셋, 이름·설명은 어디에도(alt·aria-label 포함) 없다', () => {
-    const { container } = render(<BagPanel view={makeView()} atShop={false} busy={false} onEquip={noop} onLock={noop} tab="tools" />)
+    const { container } = render(<GearPanel view={makeView()} busy={false} onEquip={noop} />)
     const group = screen.getByRole('group', { name: '신화의 힘' })
     expect(within(group).getByText('신화의 힘 0/3')).toBeInTheDocument()
     expect(within(group).getAllByText('???')).toHaveLength(3)
@@ -91,11 +92,11 @@ describe('신화의 힘(버프) 화면', () => {
   it('옛 서버 응답(buffs 없음)도 0/3', () => {
     const v = makeView()
     delete (v as Partial<View>).buffs
-    render(<BagPanel view={v} atShop={false} busy={false} onEquip={noop} onLock={noop} tab="tools" />)
+    render(<GearPanel view={v} busy={false} onEquip={noop} />)
     expect(screen.getByText('신화의 힘 0/3')).toBeInTheDocument()
   })
   it('용왕의 여의주가 있으면 그림·이름·설명, 나머지는 ???', () => {
-    render(<BagPanel view={makeView({ buffs: ['dragon-pearl'] })} atShop={false} busy={false} onEquip={noop} onLock={noop} tab="tools" />)
+    render(<GearPanel view={makeView({ buffs: ['dragon-pearl'] })} busy={false} onEquip={noop} />)
     const group = screen.getByRole('group', { name: '신화의 힘' })
     expect(within(group).getByText('신화의 힘 1/3')).toBeInTheDocument()
     expect(within(group).getByText('용왕의 여의주')).toBeInTheDocument()

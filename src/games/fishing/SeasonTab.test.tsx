@@ -1,7 +1,6 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { DexPanel } from './Menus.tsx'
-import { GoalsPanel } from './GoalsPanel.tsx'
 import { SEASON_ANCHOR_MS } from './clock.ts'
 import { logic } from './logic.ts'
 import { SEASON_DEX } from './seasonDex.ts'
@@ -36,12 +35,12 @@ test('일반 도감의 새 모델과 이번 주에 잡은 기록은 구분한다
   expect(panel.container.querySelector('[data-item="deco-cherryTree"]')).toBeTruthy()
 })
 
-test('과제 창도 같은 주를 반영하고 주가 바뀌면 이전 주 체크를 해제한다', () => {
-  const props = {models:true, view, busy:false, onReroll:vi.fn(), onTitle:vi.fn()}
-  const panel=render(<GoalsPanel {...props} now={now}/>)
-  fireEvent.click(screen.getByRole('tab',{name:'계절 도감'}))
+test('도감 창은 주가 바뀌면 이전 주 체크를 해제한다', () => {
+  const props = {models:true, view}
+  const panel=render(<DexPanel {...props} now={now}/>)
+  fireEvent.click(screen.getByRole('button',{name:'계절 도감'}))
   expect(screen.getByRole('progressbar')).toHaveAttribute('value','1')
-  panel.rerender(<GoalsPanel {...props} now={now+604800000}/>)
+  panel.rerender(<DexPanel {...props} now={now+604800000}/>)
   expect(screen.getByRole('progressbar')).toHaveAttribute('value','0')
   expect(screen.getByRole('progressbar')).toHaveAttribute('max','22')
   expect(panel.container.querySelector('[data-item="deco-parasol"]')).toBeTruthy()
@@ -51,4 +50,33 @@ test('눈 지역과 일반 지역에서 같은 폭우를 다르게 표시한다'
   const sky={tidal:false,cond:{gameMinute:720,gameDay:0,season:'autumn' as const,weather:'downpour' as const}}
   expect(skyLabel({...sky,snowy:true}).weather).toBe('blizzard')
   expect(skyLabel({...sky,snowy:false}).weather).toBe('downpour')
+})
+
+test('2D 화면에서도 계절 도감이 열린다: 이번 계절·진행·남은 시간·보상·낚은 어종 ✓', () => {
+  const list = SEASON_DEX.spring, at = SEASON_ANCHOR_MS + 5.5 * 86_400_000
+  const { unmount } = render(<DexPanel view={{ ...view, seasonDex: { week: 0, caught: [list[1]], clears: {} } }} now={at} />)
+  fireEvent.click(screen.getByRole('button', { name: '계절 도감' }))
+  expect(screen.getByText(`이번 계절 봄 · 1/${list.length}종 · 남은 시간 1일 12시간`)).toBeInTheDocument()
+  expect(screen.getByText(/칭호 "봄의 낚시꾼"·섬 꾸미기 「벚나무」\(작업대\)를 얻습니다/)).toBeInTheDocument()
+  const items = within(screen.getByRole('list', { name: '계절 도감' })).getAllByRole('listitem')
+  expect(items).toHaveLength(list.length)
+  expect(items[1]).toHaveTextContent(/^✓ /)
+  expect(items[0]).not.toHaveTextContent(/^✓ /)
+  unmount()
+  const old = render(<DexPanel view={{ ...view, seasonDex: { week: -1, caught: ['x'], clears: {} } }} now={at} />)
+  fireEvent.click(screen.getByRole('button', { name: '계절 도감' }))
+  expect(screen.getByText(new RegExp(`· 0/${list.length}종 ·`))).toBeInTheDocument()
+  old.unmount()
+  render(<DexPanel view={{ ...view, seasonDex: { week: 0, caught: [...list], clears: { spring: 1 } } }} now={at} />)
+  fireEvent.click(screen.getByRole('button', { name: '계절 도감' }))
+  expect(screen.getByText('이번 봄 도감을 완성했습니다(지금까지 1번). 4주 뒤 봄에 다시 시작합니다')).toBeInTheDocument()
+})
+
+test('도감에서 전시관을 연다(여는 길이 있을 때만 단추가 보인다)', () => {
+  const open = vi.fn()
+  const { rerender } = render(<DexPanel view={view} onOpenGallery={open} />)
+  fireEvent.click(screen.getByRole('button', { name: '전시관' }))
+  expect(open).toHaveBeenCalledTimes(1)
+  rerender(<DexPanel view={view} />)
+  expect(screen.queryByRole('button', { name: '전시관' })).toBeNull()
 })
