@@ -3,7 +3,7 @@ import type { Manifest } from '../types.ts'
 export const manifest: Manifest = {
   id: 'aim-range',
   name: '에임 훈련장',
-  description: '1인칭 에임 연습. 플릭·무빙·리드·추적·머리 높이·반동 제어',
+  description: '1인칭 에임 연습. 플릭·무빙·리드·추적·머리 높이·반동 제어·레벨 도전',
   hidden: false,
   modes: { daily: false, contest: false, free: true },
   puzzleSource: 'generate',
@@ -19,6 +19,7 @@ export const manifest: Manifest = {
         { value: 'track', label: '추적' },
         { value: 'head', label: '머리 높이' },
         { value: 'spray', label: '반동 제어' },
+        { value: 'ladder', label: '레벨 도전' },
       ],
       default: 'flick',
     },
@@ -32,6 +33,16 @@ export const manifest: Manifest = {
         { value: 'custom', label: '직접 조절(기록 없음)' },
       ],
       default: 'mid',
+    },
+    {
+      key: 'weapon',
+      label: '무기(레벨 도전 모드)',
+      choices: [
+        { value: 'revolver', label: '리볼버(즉시 명중)' },
+        { value: 'rifle', label: '소총(빠른 투사체)' },
+        { value: 'knife', label: '투척 칼(느린 투사체)' },
+      ],
+      default: 'revolver',
     },
   ],
   freeStats: 'score',

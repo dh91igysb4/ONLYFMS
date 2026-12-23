@@ -3,8 +3,9 @@
 import type { Ctx } from '../types.ts'
 import { addKick } from './aim.ts'
 import type { Vec } from './aim.ts'
-import { AIM_UNIT, BODY, DURATION_MS, LEAD, TICKS } from './constants.ts'
-import type { Mode, Recoil } from './constants.ts'
+import { AIM_UNIT, BODY, DURATION_MS, EYE_Y, LADDER, LEAD, TICKS, WEAPONS } from './constants.ts'
+import type { Mode, Recoil, Weapon } from './constants.ts'
+import { EV, botX, botZ, canShoot } from './ladder.ts'
 import { headAdvance, logic, tickMs } from './logic.ts'
 import type { Action, State } from './logic.ts'
 import { bodyAt, motionFor } from './targets.ts'
@@ -36,14 +37,14 @@ function aimAt(p: Vec, eYaw: number, ePitch: number): [number, number] {
 }
 
 const act = (s: State, a: Action): State => {
-  const r = logic.apply({ seed: s.seed, mode: s.mode, recoil: s.recoil }, s, a, ctx)
+  const r = logic.apply({ seed: s.seed, mode: s.mode, recoil: s.recoil, weapon: s.weapon }, s, a, ctx)
   if ('error' in r) throw new Error(`${r.error} ${JSON.stringify(a).slice(0, 80)}`)
   return r.state
 }
 
-export function playBot(mode: Mode, seed: string, botSeed: number, recoil: Recoil = 'mid', k: Skill = REF): State {
+export function playBot(mode: Mode, seed: string, botSeed: number, recoil: Recoil = 'mid', k: Skill = REF, weapon: Weapon = 'revolver'): State {
   const r = mulberry(botSeed)
-  let s = logic.initState({ seed, mode, recoil }, ctx)
+  let s = logic.initState({ seed, mode, recoil, weapon }, ctx)
   const err = (): number => gauss(r) * k.errDeg
   const react = (scale = 1): number => Math.max(150, Math.round((k.reactMs + gauss(r) * k.reactSd) * scale))
   if (mode === 'flick') {
@@ -93,6 +94,36 @@ export function playBot(mode: Mode, seed: string, botSeed: number, recoil: Recoi
       d.push(...aimAt([seen[0], seen[1] + BODY.h * 0.6, seen[2]], ex, err() * 0.3), 1, 1)
     }
     s = act(s, { type: 'a', d })
+  } else if (mode === 'ladder') {
+    // 한 봇을 잡을 때까지 겨눈다. 서 있는 채로 목 높이를 노린다(머리와 윗몸 사이)
+    let t = 0
+    let id = -1
+    while (!s.done) {
+      s = act(s, { type: 'l', d: [t, EV.tick, 0, 0] })
+      const L = s.lad!
+      if (s.done) break
+      const live = L.bots.filter((b) => b.alive)
+      const same = live.find((b) => b.id === id)
+      if (live.length === 0 || !canShoot(L, t)) {
+        t += 16
+        continue
+      }
+      const b = same ?? live[Math.floor(r() * live.length)]
+      if (b.id !== id) {
+        id = b.id
+        t += react() // 새 과녁으로 옮겨 가는 시간
+        continue
+      }
+      const W = WEAPONS[weapon]
+      // lagMs 전 자리를 보고 그때 속도로 지금(투사체는 닿을 때)까지 앞을 겨눈다. 그 사이 방향을 바꾸면 빗나간다
+      const z = botZ(b, t)
+      const seenAt = Math.max(b.t0, t - k.lagMs)
+      const turned = t - k.lagMs < b.t0
+      const ahead = (turned ? 0 : t - seenAt) + (W.speed > 0 ? (z / W.speed) * 1000 : 0)
+      const x = botX(b, seenAt) + (turned ? 0 : (b.vx * ahead) / 1000)
+      s = act(s, { type: 'l', d: [t, EV.shot, ...aimAt([x, -EYE_Y + LADDER.h * 0.8, z], err() * 1.2, err())] })
+      t += Math.max(W.gapMs, Math.round((k.reactMs + gauss(r) * k.reactSd) * 1.1))
+    }
   } else {
     let ex = 0
     let ey = 0
@@ -109,11 +140,11 @@ export function playBot(mode: Mode, seed: string, botSeed: number, recoil: Recoi
   return s
 }
 
-export function botAverage(mode: Mode, runs: number, recoil: Recoil = 'mid', k: Skill = REF): number {
+export function botAverage(mode: Mode, runs: number, recoil: Recoil = 'mid', k: Skill = REF, weapon: Weapon = 'revolver'): number {
   let sum = 0
   for (let i = 0; i < runs; i++) {
     const seed = (0x1000000 + i * 7919).toString(16).padStart(8, '0').repeat(4)
-    sum += logic.score(playBot(mode, seed, i + 1, recoil, k), ctx)
+    sum += logic.score(playBot(mode, seed, i + 1, recoil, k, weapon), ctx)
   }
   return sum / runs
 }

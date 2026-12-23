@@ -5,17 +5,22 @@ import { addKick, inCapsule, planeHit, raySphere, validAim } from './aim.ts'
 import type { Vec } from './aim.ts'
 import {
   BODY, DURATION_MS, FLICK, HEAD, LEAD, MAX_SHOTS_PER_ACTION, MODES, PAR, RECOILS, SCORE_MAX, SPRAY, SPRAY_PAR, STRAFE, TICKS, TICK_HZ,
+  LADDER_PAR, WEAPON_IDS,
 } from './constants.ts'
-import type { Mode, Recoil } from './constants.ts'
+import type { Mode, Recoil, Weapon } from './constants.ts'
+import { initLadder, ladderRaw, runEvents } from './ladder.ts'
+import type { Ladder } from './ladder.ts'
 import { kickDelta, shotIntervalUs, validCustom } from './recoil.ts'
 import type { Custom } from './recoil.ts'
 import { bodyAt, flickSpot, headSpot, motionFor, spraySpot } from './targets.ts'
 
-export type Puzzle = { seed: string; mode: Mode; recoil: Recoil }
+/** weapon은 2판부터. 옛 문제에는 없다 */
+export type Puzzle = { seed: string; mode: Mode; recoil: Recoil; weapon?: Weapon }
 export type State = {
   seed: string
   mode: Mode
   recoil: Recoil
+  weapon: Weapon
   custom: Custom | null
   done: boolean
   /** 마지막으로 처리한 시각(ms) */
@@ -42,10 +47,13 @@ export type State = {
   nextUs: number
   reloadUntil: number
   hp: number
+  /** 레벨 도전 */
+  lad: Ladder | null
 }
 export type Action =
   | { type: 's'; d: number[] }
   | { type: 'a'; d: number[] }
+  | { type: 'l'; d: number[] }
   | { type: 'c'; v: Custom }
   | { type: 'end' }
 export type PublicState = State
@@ -161,25 +169,27 @@ export function stepTick(s: State, a: number, b: number, p: boolean): State {
 
 /** 점수의 바탕 값(× 1000). 한 발씩·반동: 명중 × (0.5 + 0.5 × 정확도), 추적: 과녁 위 걸음 수 */
 export function rawOf(s: State): number {
+  if (s.lad) return ladderRaw(s.lad)
   if (s.mode === 'track') return s.on * 1000
   return s.shots > 0 ? Math.floor((s.hits * (s.shots + s.hits) * 500) / s.shots) : 0
 }
 
 export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
-  version: 1,
+  version: 2,
 
   pickPuzzle(rng, options) {
     let seed = ''
     for (let k = 0; k < 4; k++) seed += hex8(Math.floor(rng() * 4294967296))
-    return { seed, mode: pick(MODES, options?.mode, 'flick'), recoil: pick(RECOILS, options?.recoil, 'mid') }
+    return { seed, mode: pick(MODES, options?.mode, 'flick'), recoil: pick(RECOILS, options?.recoil, 'mid'), weapon: pick(WEAPON_IDS, options?.weapon, 'revolver') }
   },
 
   puzzleKey(puzzle) {
-    return `${puzzle.seed}:${puzzle.mode}:${puzzle.recoil}`
+    return `${puzzle.seed}:${puzzle.mode}:${puzzle.recoil}:${puzzle.weapon ?? 'revolver'}`
   },
 
   initState(puzzle, _ctx: Ctx) {
     const { seed, mode, recoil } = puzzle
+    const weapon = puzzle.weapon ?? 'revolver'
     const spots: Vec[] =
       mode === 'flick'
         ? Array.from({ length: FLICK.count }, (_, i) => flickSpot(seed, i))
@@ -189,9 +199,10 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
             ? [spraySpot(seed, 0)]
             : []
     return {
-      seed, mode, recoil, custom: null, done: false, t: 0, shots: 0, hits: 0, lastShot: -100_000,
+      seed, mode, recoil, weapon, custom: null, done: false, t: 0, shots: 0, hits: 0, lastShot: -100_000,
       n: mode === 'flick' ? FLICK.count - 1 : 0, spots, born: 0, rtSum: 0, tick: 0, on: 0,
       kr: 0, ku: 0, burst: 0, mag: SPRAY.mag, nextUs: 0, reloadUntil: 0, hp: SPRAY.hp,
+      lad: mode === 'ladder' ? initLadder(seed, weapon) : null,
     }
   },
 
@@ -221,8 +232,14 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
         }
         return { state: s }
       }
+      case 'l': {
+        if (!state.lad) return { error: ERR_INPUT }
+        const lad = runEvents(state.lad, state.seed, state.weapon, (action as { d: unknown }).d)
+        if (!lad) return { error: ERR_INPUT }
+        return { state: { ...state, lad, t: lad.t, shots: lad.shots, hits: lad.hits, done: lad.over } }
+      }
       case 'a': {
-        if (isShotMode(state.mode)) return { error: ERR_INPUT }
+        if (isShotMode(state.mode) || state.lad) return { error: ERR_INPUT }
         const d = (action as { d: unknown }).d
         if (!Array.isArray(d) || d.length === 0 || d.length % 4 !== 0) return { error: ERR_INPUT }
         let total = 0
@@ -250,7 +267,8 @@ export const logic: GameLogic<Puzzle, Action, State, PublicState> = {
   score(state) {
     // 직접 조절 반동은 연습 판이다: 기록·JWD 없음(설계 §4.1)
     if (state.mode === 'spray' && state.recoil === 'custom') return 0
-    const par = state.mode === 'spray' ? SPRAY_PAR[state.recoil as 'low' | 'mid' | 'high'] : PAR[state.mode]
+    const par =
+      state.mode === 'spray' ? SPRAY_PAR[state.recoil as 'low' | 'mid' | 'high'] : state.mode === 'ladder' ? LADDER_PAR[state.weapon] : PAR[state.mode]
     return Math.min(SCORE_MAX, Math.floor(rawOf(state) / par))
   },
 
