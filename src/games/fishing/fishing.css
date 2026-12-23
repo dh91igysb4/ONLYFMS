@@ -789,6 +789,9 @@
 .fish-menu { align-items: center; }
 .fish-menu-main,
 .fish-menu-sub { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+/* 소통·시점·화면 묶음: 넓은 화면에서는 한 줄로 이어지고, 폰 판(seaHud.css)에서만 이름 붙은 세 줄이 된다 */
+.fish-menu-set { display: contents; }
+.fish-menu-set-name { display: none; }
 .fish-menu-sub { padding-left: 6px; border-left: 2px solid var(--px-wood); box-shadow: -1px 0 0 var(--px-paper-hi); }
 .fish-menu-main .btn { position: relative; min-width: 60px; padding: 0 10px 0 18px; }
 .fish-menu-key { position: absolute; top: 3px; left: 5px; font-size: 9px; line-height: 1; color: var(--px-muted); text-shadow: none; }
@@ -814,7 +817,8 @@
 @media (max-width: 600px) {
   .fish-bottom { padding: 4px; }
   .fish-menu-main, .fish-menu-sub { display: contents; }
-  .fish-menu-main .btn { min-width: 0; }
+  /* 메뉴가 여섯 개여도 폰에서 두 줄에 들어가게 좌우 여백을 줄인다 */
+  .fish-menu-main .btn, .fish-menu-sub .btn { min-width: 0; padding: 0 3px; }
 }
 /* 가방 물고기 탭 첫 줄: 칸 수 · 어디서 파는지 */
 .fish-bag-count { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; font-size: 14px; }

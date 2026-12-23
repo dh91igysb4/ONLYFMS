@@ -11,14 +11,13 @@ import { SeasonTab } from './SeasonTab.tsx'
 import { fishDisplayName } from './fishName.ts'
 import { FishIcon } from './FishIcon.tsx'
 import { FishColors, ShinyBadge } from './FishColors.tsx'
-import { extractYield, isMatArea, SHINY_CHANCE, SPECIAL_IDS } from './gallery.ts'
+import { extractYield, isMatArea, SHINY_CHANCE, SPECIAL_IDS, stageB } from './gallery.ts'
 import { FishViewer } from './FishViewer.tsx'
 import { GemSellSection } from './MinePanels.tsx'
 import type { GemId } from './mine/data.ts'
 import { GEMS, GEM_IDS } from './mine/data.ts'
 import type { MineState } from './mine/state.ts'
-import { ToolBar, type ToolTiers } from './ToolBar.tsx'
-import type { HeldTool } from './tools.ts'
+import { AreaMats, galleryOf } from './GalleryPanel.tsx'
 import { MAT_KEYS, MAT_LABEL, type Mats } from './isleEcon.ts'
 import { itemLabel, itemSale, type ItemId } from './farm/data.ts'
 import type { FarmState } from './farm/state.ts'
@@ -73,46 +72,14 @@ export function buffLine(s: Species): string | null {
   return b ? `신화의 힘: ${b.name} — ${b.desc}` : null
 }
 
-/** 가방 창 "신화의 힘": 얻은 버프는 그림·이름·설명, 못 얻은 칸은 자물쇠 + "???"(이름·효과 숨김) */
-function BuffList({ buffs }: { buffs: readonly BuffId[] }) {
-  const owned = BUFFS.filter((b) => buffs.includes(b.id)).length
-  return (
-    <div className="fish-buffs" role="group" aria-label="신화의 힘">
-      <h3 className="fish-panel-sub">{`신화의 힘 ${owned}/${BUFFS.length}`}</h3>
-      <ul className="fish-rods">
-        {BUFFS.map((b, i) =>
-          buffs.includes(b.id) ? (
-            <li key={b.id} className="fish-rod fish-rod-owned">
-              <ItemIcon className="fish-buff-icon" id={`buff-${b.id}`} sprite={`buff-${b.id}`} />
-              <div className="fish-rod-info">
-                <strong>{b.name}</strong>
-                <span className="muted">{b.desc}</span>
-              </div>
-            </li>
-          ) : (
-            <li key={`locked-${i}`} className="fish-rod fish-buff-locked">
-              <span className="fish-buff-lock" aria-hidden="true" />
-              <div className="fish-rod-info">
-                <strong className="muted">???</strong>
-                <span className="muted">신화를 잡으면 얻습니다</span>
-              </div>
-            </li>
-          ),
-        )}
-      </ul>
-    </div>
-  )
-}
-
 type BagProps = {
   models?: boolean
   view: View
   atShop: boolean
   busy: boolean
-  onEquip(ids: TackleId[]): void
   onLock(index: number, locked: boolean): void
-  /** 옷장 창 열기 */
-  onWardrobe?(): void
+  /** 옷장 탭 내용. 없으면 탭을 보이지 않는다 */
+  wardrobe?: ReactNode
   /** 자랑하기: 이 칸의 물고기를 든다(설계 2026-11-25-fishing-brag-discard). 없으면 모드를 보이지 않는다 */
   onBrag?(index: number): void
   /** 버리기(v21 여러 마리): 고른 칸(오름차순), 화면이 본 환경부담금 합계, 버리는 곳 */
@@ -125,36 +92,29 @@ type BagProps = {
   onDonate?(index: number): void
   /** 지역 재료 추출(경제 P2, 플래그 alchemy·첫 신화 전시 뒤): 고른 일반 물고기 칸 */
   onExtract?(indices: number[]): void
-  /** 미끼·연구 영역(경제 P1). Game이 플래그가 켜졌을 때만 넘긴다 */
-  econ?: ReactNode
-  /** 가방 탭(밸리 개편 §4.3). 쓰레기통(`discardAt='trash'`)은 탭 없이 물고기 버리기만 */
+  /** 가방 탭(가진 것만: 물고기·재료·옷장, UI 정리 2026-12-23). 쓰레기통(`discardAt='trash'`)은 탭 없이 물고기 버리기만 */
   tab?: BagTab
   onTab?(t: BagTab): void
-  /** 도구 탭 위의 도구 칸. 셋 다 있을 때만 그린다 */
-  held?: HeldTool
-  tiers?: ToolTiers
-  onPickTool?(t: HeldTool): void
-  /** 도구 칸 잠금(아래 줄과 같은 규칙: 낚시 던지기~당기기 동안) */
-  toolsLocked?: boolean
 }
 
-export type BagTab = 'tools' | 'fish' | 'mats' | 'produce' | 'gems'
+export type BagTab = 'fish' | 'mats' | 'wear'
 
 type BagMode = 'lock' | 'brag' | 'discard' | 'grind' | 'donate' | 'extract'
+/** 순서: 지키기·자랑 → 다른 것으로 바꾸기 → 버리기 */
 const BAG_MODES: readonly { mode: BagMode; label: string }[] = [
   { mode: 'lock', label: '잠금' },
   { mode: 'brag', label: '자랑하기' },
-  { mode: 'discard', label: '버리기' },
   { mode: 'grind', label: '어분' },
   { mode: 'extract', label: '추출' },
   { mode: 'donate', label: '기증' },
+  { mode: 'discard', label: '버리기' },
 ]
 /** 여러 마리 골라 한 번에 하는 모드 */
 const MULTI: readonly BagMode[] = ['discard', 'grind', 'extract']
 const noMaterialAreas = FISHING_AREAS.filter((a) => !isMatArea(a.id)).map((a) => a.name).join('·')
 
 /** atShop: 상점(마을회관 자판기) 앞에 서 있는가. 아니면 어디서 팔 수 있는지 알려 준다. 칸을 누르면 모드에 따라 잠금·자랑·버리기. */
-export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardrobe, onBrag, onDiscard, discardAt = 'bag', onGrind, onDonate, onExtract, econ, tab: tabProp, onTab, held, tiers, onPickTool, toolsLocked }: BagProps) {
+export function BagPanel({ view, models, atShop, busy, onLock, wardrobe, onBrag, onDiscard, discardAt = 'bag', onGrind, onDonate, onExtract, tab: tabProp, onTab }: BagProps) {
   const [tabState, setTabState] = useState<BagTab>('fish')
   const trash = discardAt === 'trash'
   const tab: BagTab = trash ? 'fish' : (tabProp ?? tabState)
@@ -189,70 +149,10 @@ export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardro
     )
   const grindN = Math.floor(Number(grindCount))
   const cells = Array.from({ length: bagSize(view.bagTier) }, (_, i) => view.bag[i] ?? null)
-  const slots = tackleSlots(view.rodTier)
-  const fishing = view.pending !== null
-  const locked = busy || fishing
-  // 옛 서버 응답(찌 필드 없음)에도 죽지 않게 빈 목록으로 읽는다
-  const owned = view.tackles ?? []
-  const equipped = view.equipped ?? []
-  const full = equipped.length >= slots
-  const toggle = (id: TackleId) => onEquip(equipped.includes(id) ? equipped.filter((x) => x !== id) : [...equipped, id])
-  // 도구·장비 탭: 옷장·찌·신화의 힘(물고기 탭에는 물고기만 둔다, 밸리 UI 2026-12-08)
-  const gearBody = (
-    <>
-      {onWardrobe && (
-        <button type="button" className="btn btn-ghost btn-sm fish-wear-open" disabled={busy} onClick={onWardrobe}>
-          옷장
-        </button>
-      )}
-      {(owned.length > 0 || slots > 0) && (
-        <div className="fish-gear" role="group" aria-label="장비">
-          <h3 className="fish-panel-sub">장비</h3>
-          {fishing && <p className="fish-shop-note">낚시 중에는 바꿀 수 없습니다</p>}
-          {slots === 0 && <p className="muted">카본 낚싯대부터 낄 수 있습니다</p>}
-          <ul className="fish-slots" aria-label="낀 찌">
-            {Array.from({ length: slots }, (_, i) => {
-              const id = equipped[i]
-              return (
-                <li key={i} data-testid="fish-slot" className={`fish-slot${id ? '' : ' fish-slot-empty'}`}>
-                  {id && <ItemIcon id={`tackle-${id}`} sprite={`tackle-${id}`} />}
-                </li>
-              )
-            })}
-          </ul>
-          <ul className="fish-rods" aria-label="보유 찌">
-            {TACKLES.filter((t) => owned.includes(t.id)).map((t) => {
-              const on = equipped.includes(t.id)
-              return (
-                <li key={t.id} className={`fish-rod${on ? ' fish-rod-owned' : ''}`}>
-                  <ItemIcon id={`tackle-${t.id}`} sprite={`tackle-${t.id}`} />
-                  <div className="fish-rod-info">
-                    <strong>{t.name}</strong>
-                    <span className="muted">{t.desc}</span>
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    aria-label={t.name}
-                    aria-pressed={on}
-                    disabled={locked || slots === 0 || (!on && full)}
-                    onClick={() => toggle(t.id)}
-                  >
-                    {on ? '빼기' : '끼우기'}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      )}
-      <BuffList buffs={buffsOf(view)} />
-    </>
-  )
   const fishBody = (
     <>
       <p className="fish-bag-count">
-        <span className="muted">{view.bag.length}/{bagSize(view.bagTier)}칸</span>
+        {trash && <span className="muted">{view.bag.length}/{bagSize(view.bagTier)}칸</span>}
         {!atShop && <span className="fish-shop-note">마을회관 상점에서 팔 수 있습니다</span>}
       </p>
       {(onBrag || onDiscard || onGrind || onDonate || onExtract) && view.bag.length > 0 && (
@@ -404,34 +304,34 @@ export function BagPanel({ view, models, atShop, busy, onEquip, onLock, onWardro
   return (
     <section className="fish-panel-body" aria-label="가방">
       <div className="fish-dex-tabs" role="tablist" aria-label="가방 종류">
-        {BAG_TABS.map(([id, label]) => (
+        {BAG_TABS.filter(([id]) => id !== 'wear' || wardrobe).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={`fish-dex-tab${tab === id ? ' fish-dex-tab-on' : ''}`} onClick={() => setTab(id)}>
             {id === 'fish' ? `${label} ${view.bag.length}/${bagSize(view.bagTier)}` : label}
           </button>
         ))}
       </div>
-      {tab === 'tools' && (
+      {tab === 'fish' && fishBody}
+      {tab === 'mats' && (
         <>
-          {held && tiers && onPickTool && <ToolBar illustrated={models} held={held} tiers={tiers} locked={toolsLocked ?? false} onPick={onPickTool} />}
-          {gearBody}
-          {econ}
+          <BagMats mats={view.isle?.mats} meal={view.econ?.meal ?? 0} />
+          {stageB(galleryOf(view)) && <AreaMats view={view} />}
+          <BagProduce farm={view.farm} />
+          <BagGems gems={view.mine?.gems} />
         </>
       )}
-      {tab === 'fish' && fishBody}
-      {tab === 'mats' && <BagMats mats={view.isle?.mats} meal={view.econ?.meal ?? 0} />}
-      {tab === 'produce' && <BagProduce farm={view.farm} />}
-      {tab === 'gems' && <BagGems gems={view.mine?.gems} />}
+      {tab === 'wear' && wardrobe}
     </section>
   )
 }
 
-const BAG_TABS: readonly (readonly [BagTab, string])[] = [['fish', '물고기'], ['tools', '도구·장비'], ['mats', '재료'], ['produce', '농산물'], ['gems', '보석']]
+const BAG_TABS: readonly (readonly [BagTab, string])[] = [['fish', '물고기'], ['mats', '재료'], ['wear', '옷장']]
 const jwdText = (n: number) => `${n.toLocaleString('ko-KR')} JWD`
 
-/** 재료 탭: 어분과 섬 재료 다섯 가지(0개도 보인다). 섬이 없으면 안내 */
+/** 재료 탭 첫 묶음: 어분과 섬 재료 다섯 가지(0개도 보인다). 섬이 없으면 안내 */
 function BagMats({ mats, meal }: { mats: Mats | undefined; meal: number }) {
   return (
     <>
+      <h3 className="fish-panel-sub">어분·섬 재료</h3>
       <ul className="fish-workbench-list" aria-label="재료">
         <li><ItemIcon id="meal" />{`어분 ${meal}`}</li>
         {mats && MAT_KEYS.map((k) => <li key={k}><ItemIcon id={`mat-${k}`} />{`${MAT_LABEL[k]} ${mats[k]}`}</li>)}
@@ -441,12 +341,13 @@ function BagMats({ mats, meal }: { mats: Mats | undefined; meal: number }) {
   )
 }
 
-/** 농산물 탭: 농장 창고 품목과 개당 판매가 */
+/** 재료 탭 농산물 묶음: 농장 창고 품목과 개당 판매가 */
 function BagProduce({ farm }: { farm: FarmState | null | undefined }) {
-  if (!farm) return <p className="muted">농장을 시작하면 생깁니다</p>
-  const items = stockList(farm)
+  const items = farm ? stockList(farm) : []
+  if (!farm) return <><h3 className="fish-panel-sub">농산물</h3><p className="muted">농장을 시작하면 생깁니다</p></>
   return (
     <>
+      <h3 className="fish-panel-sub">농산물</h3>
       {items.length === 0 ? <p className="muted">창고가 비었습니다</p> : (
         <ul className="fish-workbench-list" aria-label="농산물">
           {items.map(([id, n]) => <li key={id}><ItemIcon id={`farm-${id}`} />{`${itemLabel(id)} ${n}개 · 개당 ${jwdText(itemSale(id))}`}</li>)}
@@ -457,20 +358,27 @@ function BagProduce({ farm }: { farm: FarmState | null | undefined }) {
   )
 }
 
-/** 보석 탭: 폐광 보석 개수와 개당 값 */
+/** 재료 탭 보석 묶음: 폐광 보석 개수와 개당 값 */
 function BagGems({ gems }: { gems: MineState['gems'] | undefined }) {
   const rows = GEM_IDS.map((id) => ({ id, n: gems?.[id] ?? 0 })).filter((r) => r.n > 0)
-  if (rows.length === 0) return <p className="muted">폐광에서 캐면 생깁니다</p>
   return (
-    <ul className="fish-workbench-list" aria-label="보석">
-      {rows.map((r) => <li key={r.id}><ItemIcon id={`gem-${r.id}`} />{`${GEMS[r.id].name} ${r.n}개 · 개당 ${jwdText(GEMS[r.id].price)}`}</li>)}
-    </ul>
+    <>
+      <h3 className="fish-panel-sub">보석</h3>
+      {rows.length === 0 ? <p className="muted">폐광에서 캐면 생깁니다</p> : (
+        <ul className="fish-workbench-list" aria-label="보석">
+          {rows.map((r) => <li key={r.id}><ItemIcon id={`gem-${r.id}`} />{`${GEMS[r.id].name} ${r.n}개 · 개당 ${jwdText(GEMS[r.id].price)}`}</li>)}
+        </ul>
+      )}
+    </>
   )
 }
 
+type ShopTab = 'sell' | 'rod' | 'wearable' | 'tackle'
+const SHOP_TABS: readonly (readonly [ShopTab, string])[] = [['sell', '팔기'], ['rod', '낚싯대'], ['wearable', '가방·신발'], ['tackle', '찌']]
 type ShopProps = { view: View; busy: boolean; onSell(): void; onBuy(tier: number): void; onBuyBag(tier: number): void; onBuyShoes?(tier: number): void; onBuyTackle(id: TackleId): void; onSellGems?(items: Partial<Record<GemId, number>>, seen: number): void; farm?: FarmState | null; farmRate?: number; now?: () => number; onSellProduce?(items: Partial<Record<ItemId, number>>, seen: number): void }
 
 export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onBuyTackle, onSellGems, farm, farmRate, now, onSellProduce }: ShopProps) {
+  const [tab, setTab] = useState<ShopTab>('sell')
   // 잠긴 물고기는 팔리지 않는다 (서버 sell과 같은 규칙)
   const selling = view.bag.filter((f) => !f.locked)
   const shinySales = selling.filter((f) => f.shiny).length
@@ -488,6 +396,14 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
   const equippedTackles = view.equipped ?? []
   return (
     <section className="fish-panel-body" aria-label="상점">
+      <div className="fish-dex-tabs" role="tablist" aria-label="상점 종류">
+        {SHOP_TABS.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`fish-dex-tab${tab === id ? ' fish-dex-tab-on' : ''}`} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'sell' && <>
       <div className="fish-shop-sell">
         <p className="muted">
           {`팔 물고기 ${selling.length}마리${lockedCount > 0 ? ` · 잠금 ${lockedCount}마리` : ''} · 예상 ${gold(bagValue)}`}
@@ -502,7 +418,8 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
       {view.mine && onSellGems && <GemSellSection gems={view.mine.gems} busy={busy} onSell={onSellGems} />}
       {/* 농장 농산물: 창고에 팔 품목이 있을 때만 */}
       {farm && now && onSellProduce && <ProduceSell farm={farm} now={now} econRate={farmRate ?? econRate(0)} busy={busy} onSell={onSellProduce} />}
-      <h3 className="fish-panel-sub">낚싯대</h3>
+      </>}
+      {tab === 'rod' && <>
       {view.rodTier >= top && <p className="fish-shop-note">최고 단계입니다</p>}
       <ul className="fish-rods" aria-label="낚싯대 목록">
         {RODS.map((rod) => {
@@ -536,6 +453,8 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
           )
         })}
       </ul>
+      </>}
+      {tab === 'wearable' && <>
       <h3 className="fish-panel-sub">가방</h3>
       {view.bagTier >= topBag && <p className="fish-shop-note">최고 단계입니다</p>}
       <ul className="fish-rods" aria-label="가방 목록">
@@ -602,7 +521,9 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
           )
         })}
       </ul>
-      <h3 className="fish-panel-sub">찌</h3>
+      <p className="muted">옷은 마을회관 9번 방 옷 가게에서 삽니다</p>
+      </>}
+      {tab === 'tackle' && <>
       {slots === 0 && <p className="fish-shop-note">사 둘 수 있고, 카본 낚싯대부터 낄 수 있습니다</p>}
       <ul className="fish-rods" aria-label="찌 목록">
         {TACKLES.map((t) => {
@@ -617,7 +538,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
                 <span className="muted">{gold(t.price)}</span>
               </div>
               {owned ? (
-                <span className="fish-rod-state">{on ? '장착 중' : '보유 중 · 가방에서 낄 수 있습니다'}</span>
+                <span className="fish-rod-state">{on ? '장착 중' : '보유 중 · 채비에서 낄 수 있습니다'}</span>
               ) : (
                 <button
                   type="button"
@@ -633,7 +554,7 @@ export function ShopPanel({ view, busy, onSell, onBuy, onBuyBag, onBuyShoes, onB
           )
         })}
       </ul>
-      <p className="muted">옷은 마을회관 9번 방 옷 가게에서 삽니다</p>
+      </>}
     </section>
   )
 }
@@ -789,7 +710,7 @@ export function dexOrder(list: readonly Species[]): Species[] {
   return list.map((s, i) => ({ s, i })).sort((a, b) => RARITY_RANK[a.s.rarity] - RARITY_RANK[b.s.rarity] || a.s.basePrice - b.s.basePrice || a.i - b.i).map((x) => x.s)
 }
 
-export function DexPanel({ view, currentArea, models = false, now = Date.now() }: { view: View; now?: number; currentArea?: AreaId; models?: boolean }) {
+export function DexPanel({ view, currentArea, models = false, now = Date.now(), onOpenGallery }: { onOpenGallery?(): void; view: View; now?: number; currentArea?: AreaId; models?: boolean }) {
   const [page, setPage] = useState<'all' | 'season' | 'shiny'>('all')
   const [colors, setColors] = useState<Record<string, boolean>>({})
   const [inspected, inspect] = useState<string | null>(null)
@@ -799,19 +720,20 @@ export function DexPanel({ view, currentArea, models = false, now = Date.now() }
   const found = SPECIES.filter((s) => view.dex[s.id]).length
   const shinyFound = SPECIAL_IDS.filter((id) => view.dex[id]?.shinyCount).length
   const shinyPage = page === 'shiny'
-  const seasonal = models && page === 'season'
+  const seasonal = page === 'season'
   const inArea = (id: AreaId) => dexOrder(SPECIES.filter((s) => s.area === id))
   const list = shinyPage ? dexOrder(SPECIES.filter((s) => s.legend)) : inArea(active.id)
   return (
     <section className="fish-panel-body" aria-label="도감">
       <div className="fv-dex-switch" role="group" aria-label="도감 종류">
         <button type="button" className="btn btn-sm" aria-pressed={!seasonal && !shinyPage} onClick={() => setPage('all')}>전체 도감</button>
-        {models && <button type="button" className="btn btn-sm" aria-pressed={seasonal} onClick={() => setPage('season')}>계절 도감</button>}
+        <button type="button" className="btn btn-sm" aria-pressed={seasonal} onClick={() => setPage('season')}>계절 도감</button>
         <button type="button" className="btn btn-sm" aria-pressed={shinyPage} onClick={() => setPage('shiny')}>
           색이 다른 물고기 {shinyFound}/{SPECIAL_IDS.length}종
         </button>
+        {onOpenGallery && <button type="button" className="btn btn-sm" onClick={onOpenGallery}>전시관</button>}
       </div>
-      {seasonal ? <SeasonTab models view={view} now={now} /> : <>
+      {seasonal ? <SeasonTab models={models} view={view} now={now} /> : <>
       {shinyPage ? <p className="muted">전설·신화를 낚으면 {SHINY_CHANCE * 100}% 확률로 색이 다른 물고기가 나와요. 연구 낚시도 확률은 같아요.</p> : <>
       <p className="muted">{found}/{SPECIES.length}종</p>
       <div className="fish-dex-tabs" role="tablist" aria-label="지역">

@@ -1,6 +1,6 @@
-// 낚시 경제 P2~P4 화면(경제 설계 r4 §2.2·2.4·2.5): 영구 전시, 지역 재료, 포션, 전시관 확장, 완료 후 목표·테마.
+// 낚시 경제 P2~P4 화면(경제 설계 r4 §2.2·2.4·2.5): 전시관 창(전시 / 확장·목표·테마)과 채비 창의 포션 탭, 지역 재료.
 // 값과 규칙은 서버 view(gallery)와 gallery.ts를 그대로 보여 주고, 행동은 onAct로만 올린다. 기능 플래그가 꺼져 있으면 Game이 그리지 않는다.
-import { useContext } from 'react'
+import { useContext, useState } from 'react'
 import { SPECIES } from './data.ts'
 import { HALL2_PEDESTALS } from './maps/hall2.ts'
 import { ItemArt, ItemIcon } from './ItemIcon.tsx'
@@ -29,6 +29,7 @@ type Props = { view: View; busy: boolean; onAct(a: Action, done: string): void }
 
 export function GalleryPanel({ view, busy, onAct }: Props) {
   const models = useContext(ItemArt)
+  const [tab, setTab] = useState<'show' | 'grow'>('show')
   const g = galleryOf(view)
   const B = stageB(g)
   const C = stageC(g)
@@ -41,7 +42,15 @@ export function GalleryPanel({ view, busy, onAct }: Props) {
     <section className="fish-panel-body" aria-label="전시관">
       <p className="muted">{`전시 ${g.exhibits.length}/${SPECIAL_IDS.length} · ${progress}`}</p>
 
-      <h3 className="fish-panel-sub">영구 전시</h3>
+      <div className="fish-dex-tabs" role="tablist" aria-label="전시관 종류">
+        {([['show', '전시'], ['grow', '확장·목표']] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={`fish-dex-tab${tab === id ? ' fish-dex-tab-on' : ''}`} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'show' && <>
       <ul className="fish-rods fish-gallery-list" aria-label="전시">
         {Object.keys(HALL2_PEDESTALS).map((id) => {
           const s = SPECIES.find((x) => x.id === id)!
@@ -75,50 +84,13 @@ export function GalleryPanel({ view, busy, onAct }: Props) {
       </ul>
       {B && !C && <p className="muted">기본 {CORE_EXHIBIT_IDS.length}종을 모두 전시하면 포션 3병 만들기와 테마가 열립니다.</p>}
       <p className="muted">연구로 다시 잡은 물고기를 가방 "기증" 모드에서 2마리 기증하면 전시할 수 있습니다</p>
+      {B && <p className="muted">포션은 「채비」 창에서 만들고 마십니다</p>}
+      </>}
 
-      {B && (
+      {tab === 'grow' && !B && <p className="muted">첫 신화를 전시하면 전시관을 넓힐 수 있습니다</p>}
+      {tab === 'grow' && B && (
         <>
-          <h3 className="fish-panel-sub">지역 재료</h3>
-          {models ? (
-            <ul className="fv-extracts" aria-label="지역 재료">
-              {MAT_AREAS.map(a => <li key={a}><ItemIcon id={`extract-${a}`} />{AREA_NAMES[a]} {g.mats[a] ?? 0}</li>)}
-            </ul>
-          ) : <p className="muted">{MAT_AREAS.map((a) => `${AREA_NAMES[a]} ${g.mats[a] ?? 0}`).join(' · ')}</p>}
-          <p className="muted">가방 "추출" 모드에서 일반 물고기를 그 지역 재료로 바꿉니다(흔함 1·드묾 2·희귀 3)</p>
-
-          <h3 className="fish-panel-sub">포션</h3>
-          <ul className="fish-rods" aria-label="포션">
-            {POTION_IDS.map((id) => {
-              const left = g.potions[id] ?? 0
-              const recipes: { r: Recipe; label: string; a: Action }[] = [
-                { r: POTIONS[id], label: '만들어 마시기', a: { type: 'brew', potion: id, price: POTIONS[id].gold } },
-                ...(id === 'calm' ? [{ r: CALM_ALT, label: '산정 재료로', a: { type: 'brew', potion: id, price: CALM_ALT.gold, alt: true } as Action }] : []),
-                ...(C ? [{ r: ADV_POTIONS[id], label: '3병 만들기', a: { type: 'brew', potion: id, price: ADV_POTIONS[id].gold, adv: true } as Action }] : []),
-                ...(C && id === 'calm' ? [{ r: ADV_CALM_ALT, label: '3병(산정)', a: { type: 'brew', potion: id, price: ADV_CALM_ALT.gold, adv: true, alt: true } as Action }] : []),
-              ]
-              return (
-                <li key={id} className="fish-rod">
-                  <ItemIcon id={`potion-${id}`} />
-                  <div className="fish-rod-info">
-                    <strong>{`${POTION_NAMES[id]}${left > 0 ? ` · 남은 ${minutes(left)}` : ''}${(g.stock[id] ?? 0) > 0 ? ` · 보관 ${g.stock[id]}병` : ''}`}</strong>
-                    <span className="muted">{`${POTION_DESC[id]} · ${recipes.map((x) => `${x.label} ${gold(x.r.gold)}(${matsLabel(x.r.mats)})`).join(' / ')}`}</span>
-                  </div>
-                  {recipes.map((x) => (
-                    <button key={x.label} type="button" className="btn btn-primary btn-sm" aria-label={`${POTION_NAMES[id]} ${x.label}`} disabled={busy || !can(x.r)} onClick={() => onAct(x.a, `${POTION_NAMES[id]}: ${x.label}`)}>
-                      {x.label}
-                    </button>
-                  ))}
-                  {(g.stock[id] ?? 0) > 0 && (
-                    <button type="button" className="btn btn-ghost btn-sm" aria-label={`${POTION_NAMES[id]} 마시기`} disabled={busy} onClick={() => onAct({ type: 'drink', potion: id }, `${POTION_NAMES[id]}을(를) 마셨습니다`)}>
-                      마시기
-                    </button>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-          <p className="muted">포션 시간은 낚시하는 동안(던져서 거둘 때까지)만 줄어듭니다</p>
-
+          <AreaMats view={view} />
           <h3 className="fish-panel-sub">{`전시관 확장 ${g.expansions}/${EXPANSIONS.length}`}</h3>
           {g.expansions < EXPANSIONS.length ? (() => {
             const stage = g.expansions + 1
@@ -136,7 +108,7 @@ export function GalleryPanel({ view, busy, onAct }: Props) {
         </>
       )}
 
-      {C && (
+      {tab === 'grow' && C && (
         <>
           <h3 className="fish-panel-sub">{`완료 후 목표 ${g.projects.length}/${PROJECTS.length}`}</h3>
           <ul className="fish-rods" aria-label="완료 후 목표">
@@ -170,5 +142,67 @@ export function GalleryPanel({ view, busy, onAct }: Props) {
         </>
       )}
     </section>
+  )
+}
+
+/** 지역 재료 개수: 가방 재료 탭·포션 탭·전시관 확장 탭이 함께 쓴다 */
+export function AreaMats({ view }: { view: Pick<View, 'gallery'> }) {
+  const models = useContext(ItemArt)
+  const g = galleryOf(view)
+  return (
+    <>
+      <h3 className="fish-panel-sub">지역 재료</h3>
+      {models ? (
+        <ul className="fv-extracts" aria-label="지역 재료">
+          {MAT_AREAS.map(a => <li key={a}><ItemIcon id={`extract-${a}`} />{AREA_NAMES[a]} {g.mats[a] ?? 0}</li>)}
+        </ul>
+      ) : <p className="muted">{MAT_AREAS.map((a) => `${AREA_NAMES[a]} ${g.mats[a] ?? 0}`).join(' · ')}</p>}
+      <p className="muted">가방 "추출" 모드에서 일반 물고기를 그 지역 재료로 바꿉니다(흔함 1·드묾 2·희귀 3)</p>
+    </>
+  )
+}
+
+/** 채비 창 포션 탭(UI 정리 2026-12-23, 전에는 전시관 창 안에 있었다). 첫 신화를 전시하기 전에는 여는 길만 알린다 */
+export function PotionSection({ view, busy, onAct }: Props) {
+  const g = galleryOf(view)
+  const C = stageC(g)
+  const can = (r: Recipe) => hasMats(g.mats, r.mats) && view.gold >= r.gold
+  if (!stageB(g)) return <p className="muted">전시관에 첫 신화를 전시하면 포션을 만들 수 있습니다</p>
+  return (
+    <>
+      <h3 className="fish-panel-sub">포션</h3>
+      <ul className="fish-rods" aria-label="포션">
+        {POTION_IDS.map((id) => {
+          const left = g.potions[id] ?? 0
+          const recipes: { r: Recipe; label: string; a: Action }[] = [
+            { r: POTIONS[id], label: '만들어 마시기', a: { type: 'brew', potion: id, price: POTIONS[id].gold } },
+            ...(id === 'calm' ? [{ r: CALM_ALT, label: '산정 재료로', a: { type: 'brew', potion: id, price: CALM_ALT.gold, alt: true } as Action }] : []),
+            ...(C ? [{ r: ADV_POTIONS[id], label: '3병 만들기', a: { type: 'brew', potion: id, price: ADV_POTIONS[id].gold, adv: true } as Action }] : []),
+            ...(C && id === 'calm' ? [{ r: ADV_CALM_ALT, label: '3병(산정)', a: { type: 'brew', potion: id, price: ADV_CALM_ALT.gold, adv: true, alt: true } as Action }] : []),
+          ]
+          return (
+            <li key={id} className="fish-rod">
+              <ItemIcon id={`potion-${id}`} />
+              <div className="fish-rod-info">
+                <strong>{`${POTION_NAMES[id]}${left > 0 ? ` · 남은 ${minutes(left)}` : ''}${(g.stock[id] ?? 0) > 0 ? ` · 보관 ${g.stock[id]}병` : ''}`}</strong>
+                <span className="muted">{`${POTION_DESC[id]} · ${recipes.map((x) => `${x.label} ${gold(x.r.gold)}(${matsLabel(x.r.mats)})`).join(' / ')}`}</span>
+              </div>
+              {recipes.map((x) => (
+                <button key={x.label} type="button" className="btn btn-primary btn-sm" aria-label={`${POTION_NAMES[id]} ${x.label}`} disabled={busy || !can(x.r)} onClick={() => onAct(x.a, `${POTION_NAMES[id]}: ${x.label}`)}>
+                  {x.label}
+                </button>
+              ))}
+              {(g.stock[id] ?? 0) > 0 && (
+                <button type="button" className="btn btn-ghost btn-sm" aria-label={`${POTION_NAMES[id]} 마시기`} disabled={busy} onClick={() => onAct({ type: 'drink', potion: id }, `${POTION_NAMES[id]}을(를) 마셨습니다`)}>
+                  마시기
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <p className="muted">포션 시간은 낚시하는 동안(던져서 거둘 때까지)만 줄어듭니다</p>
+      <AreaMats view={view} />
+    </>
   )
 }

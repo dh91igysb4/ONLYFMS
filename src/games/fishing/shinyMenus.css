@@ -14,6 +14,7 @@
 }
 .fish .fv-dex-switch { flex-wrap: wrap; }
 .fish .fv-dex-switch .btn { white-space: nowrap; }
+.fish:not([data-sea]) .fv-dex-switch .btn { color: var(--px-ink); background: var(--px-wood-mid); }
 .fish:not([data-sea]) .fv-dex-switch .btn[aria-pressed=true] {
   background: var(--px-gold); color: var(--px-wood);
 }
@@ -36,6 +37,7 @@
 .fish-colors button:disabled { cursor: wait; opacity: .7; }
 .fish[data-compact] .fish-colors button { min-height: 40px; }
 @container fish-dialog (max-width: 390px) {
+  .fish .fish-panel .fv-dex-switch { display: grid; grid-template-columns: 1fr 1fr; }
   .fish[data-sea] .fish-panel .fv-dex-switch .btn { flex: auto; padding-inline: 5px; font-size: 13px; }
   .fish .fish-color-row > .fish-colors { margin-inline-start: auto; }
 }

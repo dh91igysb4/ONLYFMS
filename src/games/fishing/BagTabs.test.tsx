@@ -9,7 +9,6 @@ import { newIsle, type View } from './logic.ts'
 import { BagPanel, type BagTab } from './Menus.tsx'
 import { mineView } from './mine/actions.ts'
 import { newMine } from './mine/state.ts'
-import type { ToolTiers } from './ToolBar.tsx'
 import { DEFAULT_OUTFIT } from './wardrobe.ts'
 
 vi.mock('./sprites.ts', () => ({ spriteDataUrl: vi.fn((name: string) => `data:${name}`) }))
@@ -18,8 +17,7 @@ function makeView(over: Partial<View> = {}): View {
   return { gold: 0, totalEarned: 0, rodTier: 1, bagTier: 1, areas: [...DEFAULT_AREAS], bag: [], dex: {}, legends: [], tackles: [], equipped: [], challenges: {}, wardrobe: [], outfit: { ...DEFAULT_OUTFIT }, pending: null, ...over }
 }
 const noop = () => {}
-const base = { atShop: false, busy: false, onEquip: noop, onLock: noop }
-const TIERS: ToolTiers = { rod: '대나무', axe: 1, pick: 1, shovel: 1 }
+const base = { atShop: false, busy: false, onLock: noop }
 
 describe('BagPanel 탭', () => {
   test('새 세 지역 일반어 37종은 전체 선택과 개별 추출에서 빠지고 어분으로는 만들 수 있다', () => {
@@ -54,10 +52,10 @@ describe('BagPanel 탭', () => {
     expect(onGrind).toHaveBeenCalledWith(Array.from({ length: 38 }, (_, i) => i))
   })
 
-  test('탭 다섯이 보이고 처음은 물고기 탭이다', () => {
-    render(<BagPanel view={makeView()} {...base} />)
+  test('탭 셋이 보이고 처음은 물고기 탭이다', () => {
+    render(<BagPanel view={makeView()} {...base} wardrobe={<div />} />)
     const tabs = within(screen.getByRole('tablist')).getAllByRole('tab')
-    expect(tabs.map((t) => t.textContent)).toEqual(['물고기 0/20', '도구·장비', '재료', '농산물', '보석'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['물고기 0/20', '재료', '옷장'])
     expect(screen.getByRole('tab', { name: '물고기 0/20' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByText('마을회관 상점에서 팔 수 있습니다')).toBeInTheDocument()
   })
@@ -69,22 +67,19 @@ describe('BagPanel 탭', () => {
     expect(screen.getByRole('tab', { name: '재료' })).toHaveAttribute('aria-selected', 'true')
   })
 
-  test('도구 탭: 도구 칸과 econ 영역', () => {
-    const onPick = vi.fn()
-    render(<BagPanel view={makeView()} {...base} tab="tools" held="rod" tiers={TIERS} onPickTool={onPick} econ={<div>미끼 영역</div>} />)
-    const tools = screen.getByRole('group', { name: '도구' })
-    expect(within(tools).getAllByRole('button')).toHaveLength(4)
-    fireEvent.click(within(tools).getByRole('button', { name: /도끼/ }))
-    expect(onPick).toHaveBeenCalledWith('axe')
-    expect(screen.getByText('미끼 영역')).toBeInTheDocument()
+  test('옷장 탭: 넘긴 내용을 그리고, 넘기지 않으면 탭이 없다', () => {
+    const { unmount } = render(<BagPanel view={makeView()} {...base} wardrobe={<div>옷장 영역</div>} />)
+    expect(screen.queryByText('옷장 영역')).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: '옷장' }))
+    expect(screen.getByText('옷장 영역')).toBeInTheDocument()
+    unmount()
+    render(<BagPanel view={makeView()} {...base} />)
+    expect(screen.queryByRole('tab', { name: '옷장' })).toBeNull()
   })
 
-  test('재료 탭: 어분 개수도 섬이 없어도 보이고, 도구 탭은 toolsLocked면 잠긴다', () => {
-    const { unmount } = render(<BagPanel view={makeView({ econ: { meal: 4 } as never })} {...base} tab="mats" />)
+  test('재료 탭: 어분 개수는 섬이 없어도 보인다', () => {
+    render(<BagPanel view={makeView({ econ: { meal: 4 } as never })} {...base} tab="mats" />)
     expect(within(screen.getByRole('list', { name: '재료' })).getByText('어분 4')).toBeInTheDocument()
-    unmount()
-    render(<BagPanel view={makeView()} {...base} tab="tools" held="rod" tiers={TIERS} onPickTool={() => {}} toolsLocked />)
-    for (const b of within(screen.getByRole('group', { name: '도구' })).getAllByRole('button')) expect(b).toHaveAttribute('aria-disabled', 'true')
   })
 
   test('재료 탭: 개수를 0도 보인다. 섬이 없으면 안내', () => {
@@ -100,24 +95,24 @@ describe('BagPanel 탭', () => {
     expect(screen.getByText('내 섬을 고르면 섬 재료가 생깁니다')).toBeInTheDocument()
   })
 
-  test('농산물 탭: 창고 품목·개수·개당 판매가. 농장이 없으면 안내', () => {
+  test('재료 탭 농산물: 창고 품목·개수·개당 판매가. 농장이 없으면 안내', () => {
     const farm = newFarm()
     farm.stock = { ...farm.stock, pumpkin: 7 } as typeof farm.stock
-    const { unmount } = render(<BagPanel view={makeView({ farm })} {...base} tab="produce" />)
+    const { unmount } = render(<BagPanel view={makeView({ farm })} {...base} tab="mats" />)
     const list = screen.getByRole('list', { name: '농산물' })
     expect(list.textContent).toBe('호박 7개 · 개당 2,400 JWD')
     expect(screen.getByText('마을회관 상점에서 팔 수 있습니다 (오늘 농장 이익 한도를 넘으면 씨앗값)')).toBeInTheDocument()
     unmount()
-    render(<BagPanel view={makeView()} {...base} tab="produce" />)
+    render(<BagPanel view={makeView()} {...base} tab="mats" />)
     expect(screen.getByText('농장을 시작하면 생깁니다')).toBeInTheDocument()
   })
 
-  test('보석 탭: 개수·개당 값. 없으면 안내', () => {
+  test('재료 탭 보석: 개수·개당 값. 없으면 안내', () => {
     const mine = { ...mineView(newMine(0), 0), gems: { ruby: 2 } }
-    const { unmount } = render(<BagPanel view={makeView({ mine })} {...base} tab="gems" />)
+    const { unmount } = render(<BagPanel view={makeView({ mine })} {...base} tab="mats" />)
     expect(screen.getByRole('list', { name: '보석' }).textContent).toMatch(/2개 · 개당 [\d,]+ JWD/)
     unmount()
-    render(<BagPanel view={makeView()} {...base} tab="gems" />)
+    render(<BagPanel view={makeView()} {...base} tab="mats" />)
     expect(screen.getByText('폐광에서 캐면 생깁니다')).toBeInTheDocument()
   })
 
@@ -138,9 +133,9 @@ describe('BagPanel 탭', () => {
       )
     }
     render(<Host />)
-    fireEvent.click(screen.getByRole('tab', { name: '보석' }))
+    fireEvent.click(screen.getByRole('tab', { name: '재료' }))
     fireEvent.click(screen.getByRole('button', { name: '토글' }))
     fireEvent.click(screen.getByRole('button', { name: '토글' }))
-    expect(screen.getByRole('tab', { name: '보석' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: '재료' })).toHaveAttribute('aria-selected', 'true')
   })
 })
