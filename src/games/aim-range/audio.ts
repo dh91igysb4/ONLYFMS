@@ -21,3 +21,5 @@ function beep(freq: number, ms: number, gain: number, type: OscillatorType): voi
 
 export const playHit = (): void => beep(1320, 70, 0.12, 'sine')
 export const playShot = (): void => beep(180, 35, 0.05, 'square')
+export const playHead = (): void => beep(1980, 80, 0.14, 'triangle')
+export const playKill = (): void => beep(660, 160, 0.16, 'sine')

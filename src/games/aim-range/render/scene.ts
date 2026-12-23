@@ -6,6 +6,7 @@ import {
   CapsuleGeometry,
   Color,
   GridHelper,
+  Group,
   Mesh,
   MeshBasicMaterial,
   PerspectiveCamera,
@@ -15,7 +16,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import type { Vec } from '../aim.ts'
-import { BODY, EYE_Y, FLICK, HEAD, SPRAY } from '../constants.ts'
+import { BODY, EYE_Y, FLICK, HEAD, LADDER, SPRAY } from '../constants.ts'
 
 const C = {
   sky: 0x14161c,
@@ -26,6 +27,8 @@ const C = {
   targetHit: 0xfff2a8,
   body: 0x3fc7ff,
   shot: 0xfff2a8,
+  barBack: 0x0b0d12,
+  barFill: 0xf4f7fb,
 }
 
 export type Frame = {
@@ -41,6 +44,9 @@ export type Frame = {
   shots: Vec[]
   /** 방금 맞힌 뒤 번쩍이는 정도 0~1 */
   flash: number
+  /** 레벨 도전: 눈 자리(x, z)와 봇(발 중심 x·z, 남은 체력 0~1, 방금 맞은 정도 0~1) */
+  eye?: [number, number]
+  bots?: { x: number; z: number; hp: number; flash: number }[]
 }
 
 export type SceneHandle = { render(f: Frame): void; resize(): void; dispose(): void }
@@ -91,9 +97,36 @@ export function createScene(canvas: HTMLCanvasElement): SceneHandle {
   const bodyMesh = new Mesh(new CapsuleGeometry(BODY.r * M, (BODY.h - 2 * BODY.r) * M, 6, 16), bodyMat)
   bodyMesh.visible = false
   scene.add(bodyMesh)
+  // 레벨 도전 봇: 머리(구) + 몸(캡슐) + 체력 막대. 크기는 판정과 같다
+  const botHead = new SphereGeometry(LADDER.headR * M, 20, 14)
+  const botH = LADDER.h - 2 * LADDER.headR
+  const botBody = new CapsuleGeometry(LADDER.bodyR * M, (botH - 2 * LADDER.bodyR) * M, 6, 16)
+  const barGeo = new PlaneGeometry(1, 1)
+  const barBack = new MeshBasicMaterial({ color: C.barBack })
+  const barFill = new MeshBasicMaterial({ color: C.barFill })
+  const bots = Array.from({ length: LADDER.count }, () => {
+    const g = new Group()
+    const headMat = new MeshBasicMaterial({ color: C.target })
+    const mat = new MeshBasicMaterial({ color: C.body })
+    const head = new Mesh(botHead, headMat)
+    head.position.y = (LADDER.h - LADDER.headR) * M
+    const body = new Mesh(botBody, mat)
+    body.position.y = (botH / 2) * M
+    const bar = new Group()
+    bar.position.y = LADDER.h * M + 0.25
+    const back = new Mesh(barGeo, barBack)
+    back.scale.set(0.84, 0.12, 1)
+    const fill = new Mesh(barGeo, barFill)
+    fill.position.z = 0.01
+    bar.add(back, fill)
+    g.add(head, body, bar)
+    g.visible = false
+    scene.add(g)
+    return { g, headMat, mat, bar, fill }
+  })
   const shotMat = new MeshBasicMaterial({ color: C.shot })
   const shots: Mesh[] = []
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 8; i++) {
     const m = new Mesh(unit, shotMat)
     m.scale.setScalar(0.06)
     m.visible = false
@@ -123,6 +156,19 @@ export function createScene(canvas: HTMLCanvasElement): SceneHandle {
       }
       camera.rotation.y = -f.yaw
       camera.rotation.x = f.pitch
+      camera.position.set((f.eye?.[0] ?? 0) * M, 0, -(f.eye?.[1] ?? 0) * M)
+      bots.forEach((b, i) => {
+        const s = f.bots?.[i]
+        b.g.visible = !!s
+        if (!s) return
+        b.g.position.set(s.x * M, floorY, -s.z * M)
+        b.headMat.color.copy(base).lerp(hot, s.flash)
+        b.mat.color.copy(baseBody).lerp(hot, s.flash)
+        b.bar.quaternion.copy(camera.quaternion)
+        b.bar.visible = s.hp < 1
+        b.fill.scale.set(0.8 * s.hp, 0.08, 1)
+        b.fill.position.x = -0.4 * (1 - s.hp)
+      })
       for (let i = 0; i < spheres.length; i++) {
         const s = f.spheres[i]
         spheres[i].visible = !!s
@@ -146,6 +192,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneHandle {
     dispose() {
       renderer.dispose()
       unit.dispose()
+      botHead.dispose()
+      botBody.dispose()
+      barGeo.dispose()
     },
   }
 }

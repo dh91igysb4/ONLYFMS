@@ -1,4 +1,3 @@
-import { AimFields } from './AimFields.tsx'
 // 에임 훈련장 화면 (설계 §8). 플랫폼 상태로 판을 시작하고, 같은 로직을 로컬에서 먼저 돌려 바로 반응한 뒤
 // 쏜 기록·걸음 기록을 묶어 onAction으로 보낸다. 3D 장면은 동적 import로만 불러 메인 번들에 넣지 않는다.
 // 지연: Pointer Lock unadjustedMovement(OS 가속 끔) + pointerrawupdate(프레임을 기다리지 않고 폴링마다 시점 갱신),
@@ -7,9 +6,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { GameProps } from '../ui.ts'
 import type { Vec } from './aim.ts'
 import { addKick } from './aim.ts'
-import { playHit, playShot } from './audio.ts'
-import { AIM_LIMIT, AIM_UNIT, BODY, DURATION_MS, FLICK, HEAD, LEAD, SPRAY, STRAFE, TICKS } from './constants.ts'
+import { playHead, playHit, playKill, playShot } from './audio.ts'
+import { AIM_LIMIT, AIM_UNIT, BODY, DURATION_MS, FLICK, HEAD, LADDER, LEAD, SPRAY, STRAFE, TICKS, WEAPONS } from './constants.ts'
 import type { Mode } from './constants.ts'
+import { EV, KEY, advance, botX, botZ, canShoot, eyeAt, needOf } from './ladder.ts'
 import { headAdvance, isShotMode, logic, stepTick, tickMs } from './logic.ts'
 import type { Action, State } from './logic.ts'
 import {
@@ -17,6 +17,8 @@ import {
 } from './sens.ts'
 import type { Settings } from './sens.ts'
 import { bodyAt, motionFor } from './targets.ts'
+import { AimFields } from './AimFields.tsx'
+import { Reticle } from './Reticle.tsx'
 import './aim-range.css'
 
 type SceneMod = typeof import('./render/scene.ts')
@@ -36,6 +38,7 @@ const MODE_NAME: Record<Mode, string> = {
   track: '추적',
   head: '머리 높이',
   spray: '반동 제어',
+  ladder: '레벨 도전',
 }
 const MODE_HELP: Record<Mode, string> = {
   flick: '떠 있는 과녁 3개 중 아무거나 맞히면 다른 자리에 새로 생깁니다.',
@@ -44,11 +47,14 @@ const MODE_HELP: Record<Mode, string> = {
   track: '마우스를 누른 채 움직이는 과녁에 조준을 붙여 두세요. 누른 채 빗나간 시간은 점수가 없습니다.',
   head: '머리 크기 과녁이 잠깐 떴다 사라집니다. 사라지기 전에 맞히세요.',
   spray: '누르고 있으면 연사합니다. 위로 튀는 반동을 마우스를 당겨 잡아 과녁에 붙여 두세요.',
+  ladder: '제한 시간 안에 봇을 정해진 수만큼 잡으면 다음 레벨로 갑니다. 레벨이 오를수록 봇이 방향을 자주 바꿉니다. 시간이 다 되면 한 레벨 내려가고, 두 번째에는 끝납니다.',
 }
 const RECOIL_NAME: Record<string, string> = { low: '약', mid: '중', high: '강', custom: '직접 조절' }
 
 type Phase = 'menu' | 'loading' | 'running' | 'paused' | 'over' | 'no-webgl' | 'load-failed'
-type Live = { left: number; hits: number; shots: number; score: number }
+type Live = { left: number; hits: number; shots: number; score: number; level: number; kills: number; ammo: number }
+const WEAPON_NAME: Record<string, string> = { revolver: '리볼버', rifle: '소총', knife: '투척 칼' }
+const MOVE_KEYS: Record<string, number> = { KeyW: KEY.fwd, KeyS: KEY.back, KeyA: KEY.left, KeyD: KEY.right }
 
 const PITCH_MAX = (79 * Math.PI) / 180
 const toAim = (rad: number): number => Math.max(-AIM_LIMIT, Math.min(AIM_LIMIT, Math.round(Math.tan(rad) * AIM_UNIT)))
@@ -77,10 +83,18 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
   const settingsRef = useRef(settings)
   settingsRef.current = settings
   const [phase, setPhase] = useState<Phase>(() => (ps.done ? 'over' : 'menu'))
-  const [live, setLive] = useState<Live>({ left: DURATION_MS, hits: ps.hits, shots: ps.shots, score: 0 })
+  const [live, setLive] = useState<Live>({ left: DURATION_MS, hits: ps.hits, shots: ps.shots, score: 0, level: 1, kills: 0, ammo: 0 })
   const [accelWarn, setAccelWarn] = useState(false)
   const [result, setResult] = useState<{ state: State; best: boolean; prevBest: number } | null>(null)
   const startedRef = useRef(false)
+  const [stageH, setStageH] = useState(1080)
+  useEffect(() => {
+    const el = stageRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => setStageH(el.clientHeight * (window.devicePixelRatio || 1)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => { saveSettings(settings) }, [settings])
 
@@ -91,7 +105,8 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
     let scene: import('./render/scene.ts').SceneHandle | null = null
     const canvas = canvasRef.current
     if (!canvas) return
-    const puzzle = { seed: ps.seed, mode: ps.mode, recoil: ps.recoil }
+    const puzzle = { seed: ps.seed, mode: ps.mode, recoil: ps.recoil, weapon: ps.weapon }
+    const ladder = mode === 'ladder'
     let cur: State = ps
     let yaw = 0
     let pitch = 0
@@ -107,6 +122,13 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
     let pendingTicks: number[] = [] // [a, b, p, n, …] 런-길이
     let flushedTick = cur.tick
     const flying: { t: number; a: number; b: number }[] = []
+    // 레벨 도전: 아직 안 보낸 사건, 눌린 이동 키, 마지막으로 보낸 이동 방향
+    let pendingEvents: number[] = []
+    let keys = 0
+    let sentDone = false
+    let sentA = 0
+    let sentMoveT = -1e9
+    const botFlash = new Map<number, number>()
     const scoped = mode === 'spray'
     const segs = mode === 'strafe' || mode === 'lead' || mode === 'track' ? motionFor(ps.seed, mode) : null
 
@@ -122,6 +144,53 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
       send({ type: 's', d: pendingShots })
       pendingShots = []
     }
+    function flushEvents(t: number): void {
+      event(t, EV.tick, 0, 0)
+      send({ type: 'l', d: pendingEvents })
+      pendingEvents = []
+      sentDone = cur.done
+    }
+    /** 레벨 도전 사건 하나를 내 상태에 바로 적용하고 보낼 묶음에 더한다 */
+    function event(tMs: number, kind: number, a: number, b: number): boolean {
+      if (!cur.lad || cur.done) return false
+      const t = Math.max(Math.round(tMs), pendingEvents.length > 0 ? pendingEvents[pendingEvents.length - 4] : 0, Math.ceil(cur.lad.t))
+      const r = logic.apply(puzzle, cur, { type: 'l', d: [t, kind, a, b] }, ctxNow())
+      if ('error' in r) return false
+      feedback(cur, r.state)
+      cur = r.state
+      pendingEvents.push(t, kind, a, b)
+      return true
+    }
+    /** 맞힘·처치 소리와 번쩍임 */
+    function feedback(from: State, to: State): void {
+      const a = from.lad
+      const b = to.lad
+      if (!a || !b || b.hits === a.hits) return
+      for (const o of a.bots) {
+        const n = b.bots.find((x) => x.id === o.id)
+        if (n && n.hp < o.hp) botFlash.set(o.id, 1)
+      }
+      if (settingsRef.current.sound) (b.totalKills > a.totalKills ? playKill : b.heads > a.heads ? playHead : playHit)()
+    }
+    function runLadder(tMs: number): void {
+      if (!cur.lad || cur.done) return
+      const lad = advance(cur.lad, ps.seed, ps.weapon, tMs)
+      const next = { ...cur, lad, shots: lad.shots, hits: lad.hits, done: lad.over }
+      feedback(cur, next)
+      cur = next
+      if (down && lad.ammo > 0 && canShoot(lad, Math.round(tMs))) {
+        if (event(tMs, EV.shot, toAim(yaw), toAim(pitch)) && settingsRef.current.sound) playShot()
+      }
+    }
+    /** 이동 키가 바뀌었거나, 걷는 중에 보는 쪽이 2°쯤 돌았으면 새 방향을 적는다 */
+    function sendMove(tMs: number, force: boolean): void {
+      const a = toAim(yaw)
+      if (!force && (keys === 0 || Math.abs(a - sentA) < 350 || tMs - sentMoveT < 100)) return
+      if (event(tMs, EV.move, a, keys)) {
+        sentA = a
+        sentMoveT = tMs
+      }
+    }
     function flushTicks(): void {
       if (pendingTicks.length === 0) return
       send({ type: 'a', d: pendingTicks })
@@ -136,7 +205,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
 
     /** 시각 tMs(판 시각) 전의 걸음을 지금 조준·누름으로 처리한다(추적·반동 제어) */
     function runTicks(tMs: number): void {
-      if (isShotMode(mode)) return
+      if (isShotMode(mode) || ladder) return
       while (cur.tick < TICKS && tickMs(cur.tick) <= tMs) {
         const a = toAim(yaw)
         const b = toAim(pitch)
@@ -161,6 +230,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
       runTicks(gameT(e.timeStamp))
       const k = (degPerCount() * Math.PI) / 180
       yaw += e.movementX * k
+      if (ladder) yaw = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, yaw))
       pitch = Math.max(-PITCH_MAX, Math.min(PITCH_MAX, pitch - e.movementY * k))
     }
 
@@ -168,6 +238,11 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
       if (e.button !== 0) return
       if (!running) return
       const t = Math.round(gameT(e.timeStamp))
+      if (ladder) {
+        down = true
+        runLadder(t)
+        return
+      }
       if (isShotMode(mode)) {
         if (t < 0 || t >= DURATION_MS || t < lastShotT + minGapOf(mode)) return
         const a = toAim(yaw)
@@ -197,7 +272,14 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
       if (ended) return
       ended = true
       running = false
-      if (isShotMode(mode)) {
+      if (ladder) {
+        // 끝났다는 것도 사건에서 나온다: 마지막 시각까지 보내면 플랫폼 상태도 함께 끝난다
+        if (!sentDone) {
+          const last = pendingEvents.length > 0 ? pendingEvents[pendingEvents.length - 4] : 0
+          send({ type: 'l', d: [...pendingEvents, Math.max(last, Math.ceil(cur.lad!.t)), EV.tick, 0, 0] })
+        }
+        pendingEvents = []
+      } else if (isShotMode(mode)) {
         flushShots()
         send({ type: 'end' })
         cur = { ...cur, done: true }
@@ -214,7 +296,7 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
       }
       if (document.pointerLockElement) document.exitPointerLock()
       const score = logic.score(cur, ctxNow())
-      const key = mode === 'spray' ? `spray:${cur.recoil}` : mode
+      const key = mode === 'spray' ? `spray:${cur.recoil}` : ladder ? `ladder:${cur.weapon}` : mode
       const prevBest = loadBest()[key] ?? 0
       const best = !(mode === 'spray' && cur.recoil === 'custom') && saveBest(key, score)
       setResult({ state: cur, best, prevBest })
@@ -223,9 +305,20 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
 
     function pause(): void {
       if (!running) return
-      running = false
       down = false
       pausedAt = performance.now()
+      if (ladder) {
+        const t = gameT(pausedAt)
+        runLadder(t)
+        if (cur.done) {
+          finish()
+          return
+        }
+        keys = 0
+        sendMove(t, true)
+        flushEvents(t)
+      }
+      running = false
       flushShots()
       setPhase('paused')
     }
@@ -278,7 +371,15 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
       raf = requestAnimationFrame(frame)
       const now = performance.now()
       const t = ended ? DURATION_MS : running ? gameT(now) : pausedAt ? pausedAt - t0 : 0
-      if (running) {
+      if (running && ladder) {
+        sendMove(t, false)
+        runLadder(t)
+        if (cur.done) finish()
+        else if (t - lastFlush >= FLUSH_SHOTS_MS) {
+          flushEvents(t)
+          lastFlush = t
+        }
+      } else if (running) {
         if (t >= DURATION_MS) {
           runTicks(DURATION_MS)
           finish()
@@ -324,13 +425,30 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
           shots.push([x * z, y * z - 120, z])
         }
       }
-      scene.render({ yaw: vy, pitch: vp, fov: fov(), spheres, body, shots, flash })
+      let eye: [number, number] | undefined
+      let bots: { x: number; z: number; hp: number; flash: number }[] | undefined
+      const lad = cur.lad
+      if (lad) {
+        const lt = ended ? lad.t : Math.max(t, lad.t)
+        eye = eyeAt(lad, lt)
+        bots = lad.bots.filter((b) => b.alive).map((b) => {
+          const f = botFlash.get(b.id) ?? 0
+          if (f > 0) botFlash.set(b.id, Math.max(0, f - 0.08))
+          return { x: botX(b, lt), z: botZ(b, lt), hp: b.hp / LADDER.hp, flash: f }
+        })
+        for (const o of lad.bolts) {
+          const m = (WEAPONS[ps.weapon].speed * (lt - o.t0)) / 1000
+          shots.push([o.x + o.d[0] * m, o.y + o.d[1] * m - 60, o.z + o.d[2] * m])
+        }
+      }
+      scene.render({ yaw: vy, pitch: vp, fov: fov(), spheres, body, shots, flash, eye, bots })
       setLive((l) => {
-        const left = Math.max(0, Math.ceil((DURATION_MS - t) / 1000))
-        const score = logic.score(cur, ctxNow())
-        return l.left === left && l.hits === cur.hits && l.shots === cur.shots && l.score === score
-          ? l
-          : { left, hits: cur.hits, shots: cur.shots, score }
+        const left = Math.max(0, Math.ceil(((lad ? lad.levelEnd : DURATION_MS) - t) / 1000))
+        const next: Live = {
+          left, hits: cur.hits, shots: cur.shots, score: logic.score(cur, ctxNow()),
+          level: lad?.level ?? 0, kills: lad?.kills ?? 0, ammo: lad ? (lad.reloadUntil > 0 ? -1 : lad.ammo) : 0,
+        }
+        return (Object.keys(next) as (keyof Live)[]).every((k) => l[k] === next[k]) ? l : next
       })
     }
 
@@ -349,6 +467,20 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
         () => undefined,
       )
     }
+    function onLadderKey(e: KeyboardEvent): void {
+      if (!ladder || !running || e.repeat) return
+      const bit = MOVE_KEYS[e.code]
+      const t = gameT(e.timeStamp)
+      if (bit) {
+        const next = e.type === 'keydown' ? keys | bit : keys & ~bit
+        if (next !== keys) {
+          keys = next
+          sendMove(t, true)
+        }
+      } else if (e.code === 'KeyR' && e.type === 'keydown') event(t, EV.reload, 0, 0)
+      else return
+      e.preventDefault()
+    }
     function onKey(e: KeyboardEvent): void {
       if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
       const t = e.target as HTMLElement | null
@@ -365,6 +497,8 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
     document.addEventListener('pointerlockchange', onLockChange)
     document.addEventListener('visibilitychange', onVisibility)
     document.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onLadderKey)
+    document.addEventListener('keyup', onLadderKey)
 
     engine.current = {
       start() {
@@ -403,6 +537,8 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
       document.removeEventListener('pointerlockchange', onLockChange)
       document.removeEventListener('visibilitychange', onVisibility)
       document.removeEventListener('keydown', onKey)
+      document.removeEventListener('keydown', onLadderKey)
+      document.removeEventListener('keyup', onLadderKey)
       if (document.pointerLockElement === canvas) document.exitPointerLock()
       // 판 중간에 화면을 떠나면 보낸 데까지로 끝낸다(남은 기록은 버린다)
       scene?.dispose()
@@ -444,10 +580,13 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
           onClick={() => (phase === 'running' || phase === 'menu' || phase === 'over' ? undefined : engine.current?.start())}
         />
         {mode === 'spray' && <div className="ar-scope" aria-hidden="true" />}
-        <div className={`ar-cross ar-cross-${s.crosshair}`} style={{ color: s.color }} aria-hidden="true" />
+        <Reticle s={s} screenH={stageH} dpr={window.devicePixelRatio || 1} />
         <div className="ar-hud" aria-live="off">
           <span>{live.left}초</span>
-          <span>{MODE_NAME[mode]}{mode === 'spray' ? ` · ${RECOIL_NAME[ps.recoil]}` : ''}</span>
+          <span>
+            {MODE_NAME[mode]}{mode === 'spray' ? ` · ${RECOIL_NAME[ps.recoil]}` : ''}
+            {mode === 'ladder' ? ` · 레벨 ${live.level} · 처치 ${live.kills}/${needOf(live.level, ps.weapon)}` : ''}
+          </span>
           <span>
             {mode === 'track' ? `${Math.round((live.hits / Math.max(1, live.shots)) * 100)}%` : `${live.hits}/${live.shots} (${acc}%)`}
             {' · '}
@@ -455,18 +594,27 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
           </span>
         </div>
 
+        {mode === 'ladder' && phase === 'running' && (
+          <>
+            {/* 레벨이 바뀔 때마다 key가 바뀌어 다시 나타났다 사라진다 */}
+            <p key={live.level} className="ar-level ar-fade" aria-hidden="true">레벨 {live.level}</p>
+            <div className="ar-ammo">{live.ammo < 0 ? '재장전' : `${live.ammo} / ${WEAPONS[ps.weapon].ammo}`}</div>
+          </>
+        )}
+
         {phase === 'menu' && !finished && (
           <div className="ar-menu">
-            <h2>{MODE_NAME[mode]}{mode === 'spray' ? ` · 반동 ${RECOIL_NAME[ps.recoil]}` : ''}</h2>
-            <p className="ar-help">{MODE_HELP[mode]} 한 판은 60초입니다.</p>
+            <h2>{MODE_NAME[mode]}{mode === 'spray' ? ` · 반동 ${RECOIL_NAME[ps.recoil]}` : mode === 'ladder' ? ` · ${WEAPON_NAME[ps.weapon]}` : ''}</h2>
+            <p className="ar-help">{MODE_HELP[mode]}{mode === 'ladder' ? '' : ' 한 판은 60초입니다.'}</p>
+            {mode === 'ladder' && <p className="ar-note">WASD로 움직이고, 누르고 있으면 계속 쏘고, R로 재장전합니다.</p>}
             {mode === 'spray' && ps.recoil === 'custom' && (
               <p className="ar-note">직접 조절 판은 연습용이라 기록과 JWD가 없습니다.</p>
             )}
-            <AimFields s={s} set={set} spray={mode === 'spray'} custom={mode === 'spray' && ps.recoil === 'custom'} />
             <button type="button" className="btn btn-primary ar-start" onClick={() => engine.current?.start()}>
               시작
             </button>
             <p className="ar-note">시작하면 마우스가 화면에 잠깁니다. Esc를 누르면 멈추고, F를 누르면 전체화면이 켜지고 꺼집니다.</p>
+            <AimFields s={s} set={set} spray={mode === 'spray'} custom={mode === 'spray' && ps.recoil === 'custom'} />
           </div>
         )}
         {phase === 'paused' && (
@@ -489,6 +637,20 @@ export function Game({ publicState, finished, score: finalScore, error, onAction
                 </>
               ) : (
                 <>
+                  {result.state.lad && (
+                    <>
+                      <dt>깬 레벨</dt>
+                      <dd>{result.state.lad.cleared}</dd>
+                      <dt>처치</dt>
+                      <dd>{result.state.lad.totalKills}</dd>
+                      {WEAPONS[result.state.weapon].head > 1 && (
+                        <>
+                          <dt>머리 명중</dt>
+                          <dd>{result.state.lad.heads}</dd>
+                        </>
+                      )}
+                    </>
+                  )}
                   <dt>명중</dt>
                   <dd>{result.state.hits} / {result.state.shots}</dd>
                   <dt>정확도</dt>

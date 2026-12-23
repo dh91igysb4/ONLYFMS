@@ -4,6 +4,8 @@
 // 조준(ADS) 감도: 유비소프트 안내(Y5S3)가 50을 "비조준과 일관된 값"이라고 한다. 배율별 정확한 식은 확인하지 못해
 //   화면 위 이동 거리가 같아지는 초점 거리 맞춤(비조준 ÷ 배율)에 조준 감도/50을 곱하는 근사를 쓴다.
 import { SCOPE_ZOOM } from './constants.ts'
+import { DOT_TYPES, RETICLE_TYPES, X_RANGE } from './reticle.ts'
+import type { DotType, ReticleType } from './reticle.ts'
 
 export type SensGame = 'ow' | 'r6' | 'cm'
 export type Settings = {
@@ -19,8 +21,22 @@ export type Settings = {
   fov: number
   /** 시즈 조준 감도(0~200, 50이 중립) */
   ads: number
-  crosshair: 'dot' | 'cross'
+  /** 조준선(오버워치 조준선 항목, reticle.ts). 숫자는 1080p 화면의 픽셀 */
+  crosshair: ReticleType
   color: string
+  xThick: number
+  xLen: number
+  xGap: number
+  xRot: number
+  xOp: number
+  xOutColor: string
+  xOutOp: number
+  xOutThick: number
+  xOutShift: number
+  xDotType: DotType
+  xDotSize: number
+  xDotOp: number
+  xScale: boolean
   sound: boolean
   /** 직접 조절 반동 */
   customUp: number
@@ -30,7 +46,9 @@ export type Settings = {
 
 export const DEFAULTS: Settings = {
   game: 'r6', dpi: 800, sens: 10, r6Mult: 0.02, cm360: 30, fov: 84, ads: 50,
-  crosshair: 'dot', color: '#3dff7a', sound: true, customUp: 100, customSide: 100, customRpm: 856,
+  crosshair: 'dot', color: '#3dff7a', xThick: 1, xLen: 5, xGap: 3, xRot: 0, xOp: 100,
+  xOutColor: '#000000', xOutOp: 100, xOutThick: 1, xOutShift: 1, xDotType: 'circle', xDotSize: 4, xDotOp: 100, xScale: true,
+  sound: true, customUp: 100, customSide: 100, customRpm: 856,
 }
 export const CROSS_COLORS = ['#3dff7a', '#ff4d4d', '#39d0ff', '#ffe14d', '#ffffff'] as const
 
@@ -41,6 +59,23 @@ const DEG = Math.PI / 180
 
 const num = (v: unknown, lo: number, hi: number, d: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d
+
+const hex = (v: unknown, d: string): string => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d)
+
+function reticleOf(r: Record<string, unknown>) {
+  const d = DEFAULTS
+  const x = (k: keyof typeof X_RANGE, v: number = d[k]): number => num(r[k], X_RANGE[k][0], X_RANGE[k][1], v)
+  // 옛 설정의 '십자'(14×2픽셀)는 같은 크기의 십자선으로 옮긴다
+  const old = r.crosshair === 'cross'
+  return {
+    crosshair: old ? ('crosshairs' as const) : (RETICLE_TYPES as readonly unknown[]).includes(r.crosshair) ? (r.crosshair as ReticleType) : d.crosshair,
+    color: hex(r.color, d.color),
+    xThick: x('xThick', old ? 2 : d.xThick), xLen: x('xLen', old ? 7 : d.xLen), xGap: x('xGap', old ? 0 : d.xGap), xRot: x('xRot'), xOp: x('xOp'),
+    xOutColor: hex(r.xOutColor, d.xOutColor), xOutOp: x('xOutOp'), xOutThick: x('xOutThick'), xOutShift: x('xOutShift'),
+    xDotType: (DOT_TYPES as readonly unknown[]).includes(r.xDotType) ? (r.xDotType as DotType) : d.xDotType,
+    xDotSize: x('xDotSize', old ? 0 : d.xDotSize), xDotOp: x('xDotOp'), xScale: r.xScale !== false,
+  }
+}
 
 export function sanitize(raw: unknown): Settings {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
@@ -53,8 +88,7 @@ export function sanitize(raw: unknown): Settings {
     cm360: num(r.cm360, 1, 300, d.cm360),
     fov: num(r.fov, 60, 90, d.fov),
     ads: num(r.ads, 1, 200, d.ads),
-    crosshair: r.crosshair === 'cross' ? 'cross' : 'dot',
-    color: (CROSS_COLORS as readonly string[]).includes(r.color as string) ? (r.color as string) : d.color,
+    ...reticleOf(r),
     sound: r.sound !== false,
     customUp: Math.round(num(r.customUp, 0, 300, d.customUp)),
     customSide: Math.round(num(r.customSide, 0, 300, d.customSide)),
