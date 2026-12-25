@@ -3,7 +3,7 @@ import { sideAt, tangentAt } from '../course/road.ts'
 import type { Course, Vec3 } from '../course/types.ts'
 import { THEMES } from './themes.ts'
 
-export type Lamp = { pos: Vec3; arm: Vec3; yaw: number }
+export type Lamp = { i: number; pos: Vec3; arm: Vec3; yaw: number }
 
 /** 도로 가장자리 바로 밖(offset m)에 every m마다 번갈아 선 가로등. arm은 등이 기우는 방향(도로 안쪽, 단위) */
 export function lampSpots(c: Course, every: number, offset: number): Lamp[] {
@@ -20,6 +20,7 @@ export function lampSpots(c: Course, every: number, offset: number): Lamp[] {
     const t = tangentAt(c, i)
     const d = c.width[i] / 2 + offset
     out.push({
+      i,
       pos: { x: b.x + s.x * d * side, y: b.y, z: b.z + s.z * d * side },
       arm: { x: -s.x * side, y: 0, z: -s.z * side },
       yaw: Math.atan2(t.x, t.z),

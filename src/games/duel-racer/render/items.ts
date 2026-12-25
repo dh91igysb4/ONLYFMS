@@ -3,7 +3,7 @@
 // 물체마다 부품(모양·재질·자기 좌표 변환)을 두고, 부품마다 InstancedMesh 하나로 한 번에 그린다.
 // 테스트하지 않는 얇은 그리기 계층. 캔버스 안 색이라 theme 토큰 예외.
 import {
-  AdditiveBlending, BoxGeometry, CircleGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, IcosahedronGeometry, InstancedMesh,
+  AdditiveBlending, BoxGeometry, CircleGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, FrontSide, IcosahedronGeometry, InstancedMesh,
   Material, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PlaneGeometry, Quaternion, RingGeometry, Scene, SphereGeometry,
   TorusGeometry, Vector3,
 } from 'three'
@@ -194,7 +194,7 @@ export function createItemsLayer(
 
   // 폭발: 흰 심 + 불덩이 + 땅에 퍼지는 고리. 더하기 섞기라 인스턴스 색을 검게 하면 그 폭발만 사라진다
   const blastMat = (geo: BufferGeometry, side = false) => inst(geo, m(new MeshBasicMaterial({
-    color: '#ffffff', transparent: true, depthWrite: false, blending: AdditiveBlending, side: side ? DoubleSide : undefined,
+    color: '#ffffff', transparent: true, depthWrite: false, blending: AdditiveBlending, side: side ? DoubleSide : FrontSide,
   })), BLAST_MAX)
   const fireGeo = g(new IcosahedronGeometry(1, 2))
   const core = blastMat(fireGeo)

@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest'
+import { PerspectiveCamera, Vector3 } from 'three'
+import { CARS } from '../constants.ts'
 import { quatYPR } from '../physics/world.ts'
 import {
-  CAM_BACK, CAM_UP, FOV_FAST, FOV_SLOW, SHAKE_DECAY, SHAKE_HARD_DV, SHAKE_HARD_TRAUMA, SHAKE_MAX, bumpTrauma, chaseCamera, decayTrauma, shakeOffset, type CamPose,
+  CAM_BACK, CAM_UP, FOV_FAST, FOV_SLOW, SHAKE_DECAY, SHAKE_HARD_DV, SHAKE_HARD_TRAUMA, SHAKE_MAX, bumpTrauma, chaseCamera, decayTrauma, frameCar, shakeOffset, type CamPose,
 } from './camera.ts'
 
 const car = (yaw: number, roll = 0, speed = 0) => ({
@@ -76,4 +78,27 @@ test('bump shake: trauma scales with hit strength, decays to exactly 0 within 1/
   const o = shakeOffset(SHAKE_HARD_TRAUMA, 0.37)
   expect(Math.abs(o.x)).toBeLessThanOrEqual(SHAKE_MAX.x * 0.25 + 1e-9)
   expect(Math.abs(o.roll)).toBeLessThanOrEqual(SHAKE_MAX.roll * 0.25 + 1e-9)
+})
+
+test.each([16 / 9, 1, 390 / 844])('keeps the car in frame at rest, in a bend and during a spin (aspect %f)', (aspect) => {
+  for (const { exhaust } of Object.values(CARS)) {
+    const rear = -exhaust[0][2]
+    for (const [speed, slip, spin] of [[0, 0, 0], [34, 0.35, 0], [50, -0.55, 0], [0, 0, Math.PI / 2]]) {
+      const c = car(slip, 0, speed)
+      c.vel = { x: 0, y: 0, z: speed }
+      const pose = chaseCamera(null, c, 1 / 60)
+      // 직전 굽이에서 카메라가 아직 차 옆에 있는 경우
+      pose.pos.x += slip * 1.8
+      const frame = frameCar(pose, { position: c.pos, quaternion: c.quat }, rear, aspect, spin !== 0)
+      const camera = new PerspectiveCamera(frame.fov, aspect, 0.1, 100)
+      camera.position.copy(frame.pos)
+      camera.lookAt(frame.look.x, frame.look.y, frame.look.z)
+      camera.updateMatrixWorld()
+      for (const x of [-1, 1]) for (const z of [-rear, rear]) {
+        const point = new Vector3(x, -0.99, z).applyAxisAngle(new Vector3(0, 1, 0), slip + spin)
+        const clip = point.add(c.pos).project(camera)
+        expect(Math.max(Math.abs(clip.x), Math.abs(clip.y))).toBeLessThan(1)
+      }
+    }
+  }
 })

@@ -1,7 +1,7 @@
 // 맵 분위기 겹(2026-12-08 그림 개선): 해·달 원반, 낮 맵 구름, 맵마다 땅 무늬(셰이더).
 // 텍스처는 시작 때 캔버스에 한 번만 그리고, 후처리는 쓰지 않는다(폰 성능). 장면 안 색이라 theme 토큰 예외.
 import {
-  AdditiveBlending, CustomBlending, OneMinusSrcAlphaFactor, SrcAlphaFactor, CanvasTexture, Color, Group, Material, MeshLambertMaterial, Sprite, SpriteMaterial, Vector3,
+  AdditiveBlending, CustomBlending, OneMinusSrcAlphaFactor, SrcAlphaFactor, CanvasTexture, SRGBColorSpace, Color, Group, Material, MeshLambertMaterial, Sprite, SpriteMaterial, Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three'
 import type { CourseTheme } from '../course/types.ts'
@@ -21,7 +21,7 @@ function canvasTex(size: number, draw: (g: CanvasRenderingContext2D, s: number) 
 }
 
 /** 가운데가 밝고 밖으로 사라지는 둥근 빛 */
-function glowTex(): CanvasTexture | null {
+export function glowTex(): CanvasTexture | null {
   return canvasTex(128, (g, s) => {
     const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2)
     r.addColorStop(0, 'rgba(255,255,255,1)')
@@ -103,14 +103,14 @@ export function createSkyDecor(scene: { add(o: Group): void }, theme: Theme, id:
     const kinds = [cloudTex(11), cloudTex(29), cloudTex(47)].filter((x): x is CanvasTexture => x !== null)
     textures.push(...kinds)
     const tint = id === 'coast' ? '#ffc7a6' : id === 'canyon' ? '#fff3e2' : '#ffffff'
-    const mats = kinds.map((tex) => m(new SpriteMaterial({ map: tex, color: tint, fog: false, depthWrite: false, depthTest: false, transparent: false, opacity: 0.9,
+    const mats = kinds.map((tex) => m(new SpriteMaterial({ map: tex, color: tint, fog: false, depthWrite: false, depthTest: false, transparent: false, opacity: 0.33,
       blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor })))
     let s = 7
     const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
     const n = mats.length ? (id === 'plain' ? 10 : 16) : 0
     for (let i = 0; i < n; i++) {
       const az = (i / n) * Math.PI * 2 + rnd() * 0.3
-      const el = 0.05 + rnd() * 0.16
+      const el = 0.24 + rnd() * 0.19
       const cr = r * (0.8 + rnd() * 0.12)
       const c = new Sprite(mats[i % mats.length])
       const w = r * (0.28 + rnd() * 0.3)
@@ -192,4 +192,51 @@ export function floorShader(mat: MeshLambertMaterial, id: CourseTheme, glowColor
     sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>${body[id]}`)
   }
   return uT
+}
+
+/** 그림자와 노면의 미등 번짐을 판 하나에 합친다. 아래쪽이 차 뒤다. */
+export function contactMap(night: boolean): CanvasTexture {
+  const map = canvasTex(128, (g) => {
+    // 안쪽에 짙은 접지부를 남기고, 바깥쪽은 여러 겹으로 얇아지게 한다.
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = 'rgba(4, 5, 15, 0.094)'
+      g.beginPath()
+      g.roundRect(16 + i * 1.1, 20 + i, 96 - i * 2.2, 88 - i * 2, 22 - i * 0.8)
+      g.fill()
+    }
+    if (night) for (const x of [41, 87]) {
+      const light = g.createRadialGradient(x, 101, 0, x, 101, 26)
+      light.addColorStop(0, '#ff2e3785')
+      light.addColorStop(0.45, '#f2254038')
+      light.addColorStop(1, '#d80d2d00')
+      g.fillStyle = light
+      g.fillRect(x - 26, 75, 52, 52)
+    }
+  })!
+  // 바닥 판을 -π/2 돌렸으므로 이미지 아래가 차 뒤(-Z)에 오게 한다.
+  map.flipY = false
+  map.colorSpace = SRGBColorSpace
+  return map
+}
+
+/** 배기구의 흰 심에서 파랗게 식는 빛. 길이만 바꿔 입자와 함께 쓴다. */
+export function exhaustMap(): CanvasTexture {
+  const map = canvasTex(128, (g) => {
+    for (let i = 0; i < 3; i++) {
+      g.save()
+      g.translate(64, 15)
+      g.scale([58, 30, 17][i], [110, 93, 55][i])
+      const glow = g.createRadialGradient(0, 0, 0, 0, 0, 1)
+      glow.addColorStop(0, ['#4959ff', '#34bfff', '#ffffff'][i])
+      glow.addColorStop(0.42, ['#4322ff44', '#158aff90', '#c8fcffff'][i])
+      glow.addColorStop(1, '#289fff00')
+      g.fillStyle = glow
+      g.fillRect(-1, 0, 2, 1)
+      g.restore()
+    }
+  })!
+  // 바닥 판을 -π/2 돌렸으므로 이미지 아래가 차 뒤(-Z)에 오게 한다.
+  map.flipY = false
+  map.colorSpace = SRGBColorSpace
+  return map
 }

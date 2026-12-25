@@ -39,7 +39,7 @@ export function chaseCamera(prev: CamPose | null, car: { pos: Vec3; quat: Quat; 
     }
   }
   const target = { x: car.pos.x - h.x * CAM_BACK, y: car.pos.y + CAM_UP, z: car.pos.z - h.z * CAM_BACK }
-  const look = { x: car.pos.x + h.x * CAM_LOOK_AHEAD, y: car.pos.y + 1, z: car.pos.z + h.z * CAM_LOOK_AHEAD }
+  const look = { x: car.pos.x + h.x * CAM_LOOK_AHEAD, y: car.pos.y, z: car.pos.z + h.z * CAM_LOOK_AHEAD }
   const sp = Math.hypot(car.vel.x, car.vel.z)
   const fov = FOV_SLOW + (FOV_FAST - FOV_SLOW) * Math.min(1, sp / FOV_SPEED)
   if (!prev) return { pos: target, look, fov }
@@ -81,4 +81,40 @@ export function shakeOffset(trauma: number, time: number): { x: number; y: numbe
   const k = trauma * trauma
   const u = time * 30
   return { x: SHAKE_MAX.x * k * Math.sin(u * 1.7), y: SHAKE_MAX.y * k * Math.sin(u * 2.3 + 1), roll: SHAKE_MAX.roll * k * Math.sin(u * 1.1 + 2) }
+}
+
+/**
+ * 추격 위치를 기준으로 실제 차의 뒤 범퍼부터 거리를 잰다.
+ * 정지·복귀 때도 차가 잘리지 않고, 가속 중 평활 때문에 차가 너무 멀어지지 않게 한다.
+ * 세로 화면에서는 좁아진 가로 시야를 보상한다. 다음 프레임의 평활에는 원래 위치를 쓴다.
+ */
+export function frameCar(
+  cam: CamPose, car: { position: Vec3; quaternion: Quat }, rear: number, aspect: number, spinning: boolean,
+): CamPose {
+  const p = car.position
+  const ahead = normXZ(cam.look.x - p.x, cam.look.z - p.z)
+  const dx = p.x - cam.pos.x, dz = p.z - cam.pos.z
+  // 후진이나 급회전 중 평활 위치가 차를 앞지르면 시선을 뒤집지 않는다.
+  const dir = dx * ahead.x + dz * ahead.z < 1 ? ahead : normXZ(dx, dz)
+  const forward = headingOf(car.quaternion) ?? ahead
+  const sin = Math.abs(dir.x * forward.z - dir.z * forward.x)
+  const cos = Math.abs(dir.x * forward.x + dir.z * forward.z)
+  const half = 1.06
+  const view = 0.91 * Math.tan(cam.fov * Math.PI / 360) * Math.max(aspect, 0.35)
+  // 좁은 화면에서도 차체를 감싼 사각형이 보인다. 기절 회전 중에는 최대치로 고정한다.
+  const fit = spinning
+    ? Math.hypot(rear, half) * Math.hypot(1, 1 / view)
+    : (rear * cos + half * sin) + (half * cos + rear * sin) / view
+  const lag = Math.min(1, Math.max(0, (Math.hypot(dx, dz) - CAM_BACK) * 0.2))
+  const d = Math.max(rear + 3.55 + lag, fit)
+  const center = Math.max(0, Math.min(1, (1.25 - aspect) / 0.45))
+  return {
+    pos: { x: p.x - dir.x * d, y: cam.pos.y, z: p.z - dir.z * d },
+    look: {
+      x: cam.look.x + (dir.x - ahead.x) * CAM_LOOK_AHEAD * center,
+      y: cam.look.y,
+      z: cam.look.z + (dir.z - ahead.z) * CAM_LOOK_AHEAD * center,
+    },
+    fov: cam.fov,
+  }
 }
