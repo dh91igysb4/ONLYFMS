@@ -102,3 +102,23 @@ test.each([16 / 9, 1, 390 / 844])('keeps the car in frame at rest, in a bend and
     }
   }
 })
+
+test('the chase view keeps the width of the 911 without stretching its roof over the road', () => {
+  // 실측한 911의 뒤 펜더와 지붕 꼭대기, 범퍼 아래쪽을 16:9 화면에 투영한다.
+  for (const speed of [0, 34, 50]) {
+    const c = car(0, 0, speed)
+    const pose = chaseCamera(null, c, 1 / 60)
+    pose.pos.z -= speed * 0.12
+    const frame = frameCar(pose, { position: c.pos, quaternion: c.quat }, -CARS.p993.exhaust[0][2], 16 / 9, false)
+    const camera = new PerspectiveCamera(frame.fov, 16 / 9, 0.1, 100)
+    camera.position.copy(frame.pos)
+    camera.lookAt(frame.look.x, frame.look.y, frame.look.z)
+    camera.updateMatrixWorld()
+    const pixel = (x: number, y: number, z: number) =>
+      new Vector3(x, y - 0.99, z).add(c.pos).project(camera).multiply(new Vector3(750, 422, 1))
+    const width = Math.abs(pixel(0.81, 0.53, -1.56).x) * 2
+    const height = pixel(0, 1.28, -0.1).y - pixel(0, 0.2, -2.08).y
+    expect(width).toBeGreaterThan(210)
+    expect(height / width).toBeLessThan(0.9)
+  }
+})

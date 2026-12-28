@@ -1,9 +1,9 @@
 // 레이스 3D 장면 (레이싱 설계 §5.4·§5.5): 네온 밤 도시 위 고가 도로, 내 차, 추격 카메라.
 // 테스트하지 않는 얇은 그리기 계층이다. 계산(카메라·건물 배치)은 camera.ts·city.ts에 있다.
 import {
-  AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry,
+  AdditiveBlending, BackSide, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry,
   DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial,
-  DataTexture, IcosahedronGeometry, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Object3D, PerspectiveCamera,
+  DataTexture, IcosahedronGeometry, MeshLambertMaterial, MeshStandardMaterial, LinearFilter, NearestFilter, Object3D, PerspectiveCamera,
   CanvasTexture, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Texture, Vector3,
   WebGLRenderer, type WebGLProgramParametersWithUniforms,
 } from 'three'
@@ -24,7 +24,9 @@ import { bridgeDeck, markerTexture, turnMarkers, guardRail } from './trackside.t
 import { firGeometry, mesaGeometry } from './nature.ts'
 import { citySigns, windowShader } from './nightCity.ts'
 import { createHorizon } from './horizon.ts'
-import { dressCar } from './carFinish.ts'
+import { dressCar, restoreLenses } from './carFinish.ts'
+import { wheelGeometry } from './carWheel.ts'
+import { plateTexture, rearTrim } from './carTrim.ts'
 import { dressRoad } from './asphalt.ts'
 import { createSkyDecor, floorShader, glowTex, contactMap, exhaustMap } from './env.ts'
 
@@ -66,8 +68,6 @@ const GROUND_Y = -0.99
 /** 드리프트 시작 점프(그림만): 높이(m)와 시간(s) */
 const HOP_HEIGHT = 0.16
 const HOP_SEC = 0.25
-/** 모델 바퀴 반지름(m, 굴리는 속도) */
-const WHEEL_RADIUS_VIS = 0.325
 
 export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D {
   let renderer: WebGLRenderer
@@ -658,9 +658,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     id: CarId | null
     paint: PaintId
     /** 반투명용(상대 차): 이 차의 재질 전부 */
-    mats: MeshLambertMaterial[]
+    mats: Material[]
     wheels: { fl: Object3D | null; fr: Object3D | null; rl: Object3D | null; rr: Object3D | null }
-    spin: number
     /** 배기구(차 로컬, 차 몸체 원점 기준)와 지난 프레임 월드 자리(불꽃을 프레임 사이에 고르게 뿌린다) */
     pipes: Vector3[]
     lastPipes: Vector3[] | null
@@ -690,7 +689,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     contact.renderOrder = 1
     root.add(placeholder, contact)
     scene.add(root)
-    return { root, placeholder, contact, rear: CAR_HALF.z, model: null, id: null, paint: 'stock', mats: [], wheels: { fl: null, fr: null, rl: null, rr: null }, spin: 0, pipes: [], lastPipes: null, cores: [] }
+    return { root, placeholder, contact, rear: CAR_HALF.z, model: null, id: null, paint: 'stock', mats: [], wheels: { fl: null, fr: null, rl: null, rr: null }, pipes: [], lastPipes: null, cores: [] }
   }
   /** 배기구 자리와 푸른 심을 차에 맞춘다 */
   const placePipes = (r: Rig, id: CarId) => {
@@ -712,7 +711,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const mine = makeRig()
   const car = mine.root
 
-  /** 모델 재질을 장면과 같은 램버트로(가볍고 조명이 통일된다). PS1풍 텍스처는 픽셀이 보이게 */
+  /** 모델 재질을 장면과 같은 램버트로(가볍고 조명이 통일된다). 차에 가까이 붙는 카메라에서도 픽셀 경계를 부드럽게 */
   const lambertOf = (src: Material): MeshLambertMaterial => {
     const std = src as MeshStandardMaterial
     const mat = new MeshLambertMaterial({
@@ -722,13 +721,15 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       side: DoubleSide,
     })
     if (mat.map) {
-      mat.map.magFilter = NearestFilter
+      mat.map.magFilter = LinearFilter
       mat.map.needsUpdate = true
     }
     mat.name = src.name
     return mat
   }
   // 차마다 한 번만 받는다(내 차·상대 차가 같은 원본을 복제해 쓴다)
+  const trimMap = tex(plateTexture())
+  const parts = new Map<CarId, { rear: BufferGeometry; wheel: BufferGeometry }>()
   const templates = new Map<CarId, Promise<Object3D>>()
   const modelGeos: BufferGeometry[] = []
   const modelTex: Texture[] = []
@@ -745,6 +746,20 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
             if (map) modelTex.push(map)
           }
         })
+        // 한 메시로 된 휠과 타이어·림이 분리된 그룹이 섞여 있다. 원래 축과 치수를
+        // 가벼운 빈 노드에 남기고, 차체 재도색이 끝난 뒤 공용 휠을 붙인다.
+        for (const name of ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR']) {
+          const source = gltf.scene.getObjectByName(name)
+          if (!source?.parent) continue
+          const size = new Box3().setFromObject(source).getSize(new Vector3())
+          const axle = new Group()
+          axle.name = name
+          axle.position.copy(source.position)
+          const radius = size.y / 2
+          axle.scale.set(Math.sign(source.position.x) * size.x / 2, radius, radius)
+          source.parent.add(axle)
+          source.removeFromParent()
+        }
         return gltf.scene
       })
       templates.set(id, t)
@@ -755,7 +770,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   // 칠한 텍스처: (원본 텍스처, 색)마다 한 번. 캔버스가 없으면(시험) 원본 그대로
   const painted = new Map<string, Texture>()
   const hueOf = new Map<Texture, Body | null>()
-  const paintTex = (map: Texture, paint: PaintId): Texture => {
+  const paintTex = (map: Texture, paint: PaintId, id: CarId): Texture => {
     if (paint === 'stock') return map
     const key = `${map.uuid}:${paint}`
     const hit = painted.get(key)
@@ -770,15 +785,17 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       if (!ctx) return map
       ctx.drawImage(img, 0, 0)
       const data = ctx.getImageData(0, 0, cv.width, cv.height)
-      if (!hueOf.has(map)) hueOf.set(map, bodyHue(data.data))
+      if (!hueOf.has(map)) hueOf.set(map, bodyHue(data.data, id))
+      const original = data.data.slice()
       repaint(data.data, paint, hueOf.get(map) ?? null)
+      restoreLenses(id, data.data, original)
       ctx.putImageData(data, 0, 0)
       const t = new CanvasTexture(cv)
       t.flipY = map.flipY
       t.colorSpace = map.colorSpace
       t.wrapS = map.wrapS
       t.wrapT = map.wrapT
-      t.magFilter = NearestFilter
+      t.magFilter = LinearFilter
       t.minFilter = map.minFilter
       painted.set(key, t)
       modelTex.push(t)
@@ -797,28 +814,42 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       .then((template) => {
         if (disposedEarly || r.id !== id || r.paint !== paint) return
         const model = template.clone(true)
-        const mats: MeshLambertMaterial[] = []
+        const mats: Material[] = []
         model.traverse((o) => {
           const mesh = o as Mesh
           if (!mesh.isMesh) return
           const conv = Array.isArray(mesh.material) ? mesh.material.map(lambertOf) : lambertOf(mesh.material)
           for (const mt of Array.isArray(conv) ? conv : [conv]) {
-            if (mt.map) mt.map = paintTex(mt.map, paint)
-            dressCar(mt, theme, course.theme)
-            materials.push(mt)
+            if (mt.map) {
+              mt.map = paintTex(mt.map, paint, id)
+              dressCar(mt, theme, course.theme, id)
+            }
             mats.push(mt)
           }
           mesh.material = conv
         })
+        let kit = parts.get(id)
+        if (!kit) {
+          kit = { rear: g(rearTrim(id)), wheel: g(wheelGeometry(id)) }
+          parts.set(id, kit)
+        }
+        const tyre = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+        const trim = new MeshBasicMaterial({ map: trimMap, vertexColors: true, side: DoubleSide })
+        model.add(new Mesh(kit.rear, trim))
+        mats.push(trim, tyre)
         model.position.y = GROUND_Y
         if (r.model) r.root.remove(r.model)
+        for (const mat of r.mats) mat.dispose()
         r.root.remove(r.placeholder)
         r.root.add(model)
         r.model = model
         r.mats = mats
         const w = (n: string) => {
           const x = model.getObjectByName(n) ?? null
-          if (x) x.rotation.order = 'YXZ'
+          if (x) {
+            x.rotation.order = 'YXZ'
+            x.add(new Mesh(kit.wheel, tyre))
+          }
           return x
         }
         r.wheels = { fl: w('wheel_FL'), fr: w('wheel_FR'), rl: w('wheel_RL'), rr: w('wheel_RR') }
@@ -830,9 +861,9 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   /** 바퀴: 속도로 굴리고 앞바퀴는 조향각만큼 꺾는다 */
   const turnWheels = (r: Rig, speed: number, steer: number, dt: number) => {
     const { fl, fr, rl, rr } = r.wheels
-    if (!fl) return
-    r.spin = (r.spin + (speed * dt) / WHEEL_RADIUS_VIS) % (Math.PI * 2)
-    for (const x of [fl, fr, rl, rr]) if (x) x.rotation.x = r.spin
+    for (const x of [fl, fr, rl, rr]) {
+      if (x) x.rotation.x = (x.rotation.x + speed * dt / x.scale.y) % (Math.PI * 2)
+    }
     if (fl) fl.rotation.y = steer
     if (fr) fr.rotation.y = steer
   }
@@ -962,9 +993,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     const applyFade = () => {
       rig.contact.visible = fresh
       for (const mat of rig.mats) {
-        mat.transparent = !fresh || mat.opacity < 0.99
-        if (!fresh) mat.opacity = Math.min(mat.opacity, 0.35)
-        else mat.opacity = 1
+        mat.transparent = !fresh
+        mat.opacity = fresh ? 1 : 0.35
         mat.needsUpdate = true
       }
     }
@@ -1151,6 +1181,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     if (disposed) return
     disposed = true
     disposedEarly = true
+    for (const mat of mine.mats) mat.dispose()
+    for (const slot of slots) for (const mat of slot.rig.mats) mat.dispose()
     for (const x of modelGeos) x.dispose()
     for (const x of modelTex) x.dispose()
     for (const x of instanced) x.dispose()

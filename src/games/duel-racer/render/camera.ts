@@ -8,11 +8,11 @@ export type CamPose = { pos: Vec3; look: Vec3; fov: number }
 type Quat = { x: number; y: number; z: number; w: number }
 
 export const CAM_BACK = 4.3
-export const CAM_UP = 1.6
+export const CAM_UP = 0.96
 export const CAM_LOOK_AHEAD = 6
 export const CAM_TAU = 0.12
-export const FOV_SLOW = 62
-export const FOV_FAST = 66
+export const FOV_SLOW = 50
+export const FOV_FAST = 54
 const FOV_SPEED = 50
 
 /** 차 앞 방향(로컬 +z)의 수평 성분 단위 벡터. 차가 거의 수직이면 null */
@@ -106,13 +106,14 @@ export function frameCar(
     ? Math.hypot(rear, half) * Math.hypot(1, 1 / view)
     : (rear * cos + half * sin) + (half * cos + rear * sin) / view
   const lag = Math.min(1, Math.max(0, (Math.hypot(dx, dz) - CAM_BACK) * 0.2))
-  const d = Math.max(rear + 3.55 + lag, fit)
+  // 차 폭은 그대로 보이게 하면서 넓은 화각 탓에 지붕만 길게 보이던 원근 왜곡을 줄인다.
+  const d = Math.max(rear + 4.95 + lag * 0.55, fit)
   const center = Math.max(0, Math.min(1, (1.25 - aspect) / 0.45))
   return {
     pos: { x: p.x - dir.x * d, y: cam.pos.y, z: p.z - dir.z * d },
     look: {
       x: cam.look.x + (dir.x - ahead.x) * CAM_LOOK_AHEAD * center,
-      y: cam.look.y,
+      y: cam.look.y + 0.62,
       z: cam.look.z + (dir.z - ahead.z) * CAM_LOOK_AHEAD * center,
     },
     fov: cam.fov,
