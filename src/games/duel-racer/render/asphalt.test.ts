@@ -84,7 +84,7 @@ test('mirror composes with the Lambert road shader after its surface and lightin
     const mat = new MeshLambertMaterial()
     const ice = theme === 'alpine'
     dressRoad(geo, mat, { ...flatCourse(160), theme }, THEMES[theme])
-    const mirror = createRoadMirror(mat, ice)
+    const mirror = createRoadMirror(mat, ice ? 'ice' : 'wet')
     mirror.resize(16 / 9)
     const shader = { ...ShaderLib.lambert, uniforms: {} } as WebGLProgramParametersWithUniforms
     mat.onBeforeCompile(shader, {} as WebGLRenderer)

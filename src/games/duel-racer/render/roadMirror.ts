@@ -3,29 +3,34 @@ import {
   type Mesh, type MeshLambertMaterial, type Object3D, type Scene, type WebGLRenderer,
 } from 'three'
 
-/** 평면 코스 두 곳에만 사용한다. 거울 카메라에 노면과 지면을 그리지 않아 자기 자신을 샘플링하지 않는다. */
-export function createRoadMirror(mat: MeshLambertMaterial, ice: boolean) {
+/** 평평한 빙판·웅덩이와 해안 수면을 위한 반사. 반사하는 면은 카메라에서 숨긴다. */
+export function createRoadMirror(mat: MeshLambertMaterial, surface: 'ice' | 'wet' | 'sea') {
+  const sea = surface === 'sea'
   const target = new WebGLRenderTarget(480, 270, { colorSpace: SRGBColorSpace })
   const mirror = new PerspectiveCamera()
   const projection = new Matrix4()
   const forward = new Vector3()
   const dress = mat.onBeforeCompile
   const key = mat.customProgramCacheKey()
-  mat.customProgramCacheKey = () => key + '-mirror'
+  mat.customProgramCacheKey = () => key + '-mirror-' + surface
   mat.onBeforeCompile = function (shader, renderer) {
     dress.call(this, shader, renderer)
     shader.uniforms.mirrorView = { value: projection }
     shader.uniforms.reflectedScene = { value: target.texture }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nuniform mat4 mirrorView; varying vec4 vMirror;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvMirror = mirrorView * vec4(transformed, 1.0);')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvMirror = mirrorView * modelMatrix * vec4(transformed, 1.0);')
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform sampler2D reflectedScene; varying vec4 vMirror;')
       .replace('#include <opaque_fragment>', `
         vec2 suv = 0.5 * (vMirror.xy / max(vMirror.w, 0.001) + 1.0);
         float inside = smoothstep(0., 0.06, min(min(suv.x, suv.y), min(1.-suv.x, 1.-suv.y)));
         // 거울상이 얼음과 웅덩이의 표면에서 미세하게 깨진다. 차선과 램프의 광량은 보존한다.
-        ${ice ? `
+        ${sea ? `
+          vec3 reflected = texture2D(reflectedScene, suv + distortion).rgb;
+          outgoingLight = mix(outgoingLight, reflected, inside * (0.42 + 0.29 * fresnel));
+          outgoingLight += glitter;
+        ` : surface === 'ice' ? `
           suv += vec2(furrows * 0.005, (clumps + crystals) * 0.014);
           vec3 iceReflection = texture2D(reflectedScene, suv).rgb;
           outgoingLight = mix(outgoingLight, iceReflection, inside * glaze * 0.68);
@@ -50,7 +55,7 @@ export function createRoadMirror(mat: MeshLambertMaterial, ice: boolean) {
       if (frame++ % 2 && last.distanceToSquared(camera.position) < 4 && Math.abs(mirror.fov - camera.fov) < 1.5) return
       last.copy(camera.position)
       mirror.copy(camera, false)
-      mirror.position.y *= -1
+      mirror.position.y = (sea ? 2 * floor.position.y : 0) - camera.position.y
       camera.getWorldDirection(forward)
       forward.y *= -1
       mirror.up.set(0, 1, 0).applyQuaternion(camera.quaternion)
@@ -60,13 +65,16 @@ export function createRoadMirror(mat: MeshLambertMaterial, ice: boolean) {
       mirror.updateMatrixWorld()
       projection.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
       sky.position.copy(mirror.position)
-      floor.visible = road.visible = false
+      const wasFloor = floor.visible, wasRoad = road.visible
+      floor.visible = false
+      if (!sea) road.visible = false
       renderer.setRenderTarget(target)
       try {
         renderer.render(scene, mirror)
       } finally {
         renderer.setRenderTarget(null)
-        floor.visible = road.visible = true
+        floor.visible = wasFloor
+        road.visible = wasRoad
         sky.position.copy(camera.position)
       }
     },

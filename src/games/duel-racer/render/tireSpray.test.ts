@@ -1,6 +1,6 @@
 import { Group } from 'three'
 import { expect, test } from 'vitest'
-import { createWinterSpray } from './winterSpray.ts'
+import { createTireSpray } from './tireSpray.ts'
 
 const dt = 1 / 60
 
@@ -8,7 +8,7 @@ test('a moving snapshot has powder and ice behind both rear wheels, aligned with
   const car = new Group()
   car.position.set(45, 0.995, 30)
   car.rotation.y = Math.PI / 2
-  const spray = createWinterSpray()
+  const spray = createTireSpray('alpine')
   spray.emit(car, 34, 0, dt, 0)
   spray.update(dt, 600)
   const geometry = spray.root.geometry
@@ -32,7 +32,7 @@ test('a moving snapshot has powder and ice behind both rear wheels, aligned with
 
 test('idle cars emit nothing, six cars share the same buffers, and resets leave no connecting trail', () => {
   const car = new Group()
-  const spray = createWinterSpray()
+  const spray = createTireSpray('alpine')
   const geometry = spray.root.geometry
   const pos = geometry.getAttribute('position')
   spray.emit(car, 0, 0, dt, 0)
@@ -57,3 +57,26 @@ test('idle cars emit nothing, six cars share the same buffers, and resets leave 
   expect(moved).toBeGreaterThan(0)
   spray.dispose()
 })
+
+test.each(['coast', 'plain', 'canyon', 'neon-sky', 'neon-street'] as const)(
+  '%s keeps dry air clear until the tires slide and throws spray on wet or loose roads',
+  theme => {
+    const spray = createTireSpray(theme)
+    const car = new Group()
+    car.position.y = 0.995
+    const geo = spray.root.geometry
+    spray.emit(car, 34, 0, dt, 0)
+    spray.update(dt, 540)
+    const dry = theme === 'coast' || theme === 'plain'
+    expect(geo.drawRange.count === 0).toBe(dry)
+    spray.emit(car, 34, -26, dt, 0)
+    spray.update(dt, 540)
+    expect(geo.drawRange.count).toBeGreaterThan(0)
+    if (dry) {
+      for (let i = 0; i < geo.drawRange.count; i++) expect(geo.getAttribute('flake').getZ(i)).toBe(1)
+    }
+    spray.update(1, 540)
+    expect(geo.drawRange.count).toBe(0)
+    spray.dispose()
+  },
+)

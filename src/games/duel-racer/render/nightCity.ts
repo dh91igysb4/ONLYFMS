@@ -4,6 +4,8 @@ import {
 import type { Course } from '../course/types.ts'
 import { signSpots } from './props.ts'
 
+export { createNightDistrict } from './nightDistrict.ts'
+
 type Brush = CanvasRenderingContext2D
 
 // 512×320 패널 세 장. 가장자리 여백을 같은 색으로 채워 밉맵에서 이웃 그림이 비치지 않게 한다.
@@ -140,7 +142,7 @@ export function windowShader(mat: MeshLambertMaterial, lit: number): void {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.litFraction = { value: lit }
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vFacade;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vFacade; varying vec3 vWall;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         float style = fract(float(gl_InstanceID) * 0.61803);
         float depth = length(instanceMatrix[0].xyz);
@@ -149,11 +151,12 @@ export function windowShader(mat: MeshLambertMaterial, lit: number): void {
         float width = abs(normal.x) > 0.5 ? length(instanceMatrix[2].xyz) : depth;
         float height = length(instanceMatrix[1].xyz);
         vec2 count = max(vec2(1.), floor(vec2(width / (1.45 + style * 0.58), height / 3.25) + 0.5));
+        vWall = vec3(uv.x * width, width, abs(normal.x));
         vFacade = vec4(uv * count, style, abs(normal.y) > 0.5 ? -1.0 : uv.y);`)
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform float litFraction;
-        varying vec4 vFacade;
+        varying vec4 vFacade; varying vec3 vWall;
         float cityHash(vec2 p) {
           vec3 v = fract(p.xyx * vec3(0.1031, 0.11369, 0.13787));
           v += dot(v, v.yzx + 19.19);
@@ -171,22 +174,36 @@ const WINDOWS = /* glsl */ `
     float style = floor(vFacade.z * 256.0 + 0.5) / 256.0;
     vec2 cell = floor(grid) + floor(style * 487.0);
     vec2 pane = abs(fract(grid) - 0.5);
-    vec2 extent = mix(vec2(0.31, 0.21), vec2(0.41, 0.29), style);
+    float office = step(0.49, style);
+    vec2 extent = mix(vec2(0.36, 0.28), vec2(0.472, 0.37), office);
     vec2 mask = 1.0 - smoothstep(extent - pixel * 0.5, extent + pixel * 0.5, pane);
     float detail = 1.0 - smoothstep(0.18, 0.81, max(pixel.x, pixel.y));
     float mullion = 1.0 - smoothstep(0.0, 0.024 + pixel.x, pane.x);
     float glass = mask.x * mask.y * (1.0 - 0.55 * mullion * max(0.0, 1.0 - pixel.x * 10.0));
     float row = cityHash(vec2(cell.y, style * 139.0));
     float unitLight = cityHash(cell);
-    float lightOn = step(1.0 - litFraction + 0.33 * (row - 0.5), unitLight);
-    vec3 tint = mix(vec3(0.21, 0.55, 1.0), vec3(0.58, 0.44, 1.0), style);
+    // 사무실은 여러 칸이 함께 켜진다. 꺼진 유리에도 맞은편 빛이 비친다.
+    float lightOn = step(1.0 - litFraction - 0.06 + (0.41 + 0.52 * office) * (row - 0.5), unitLight);
+    vec3 tint = mix(vec3(0.17, 0.57, 1.0), vec3(0.53, 0.46, 1.0), fract(style * 6.3));
     tint = mix(tint, vec3(1.0, 0.62, 0.34), step(0.75, cityHash(cell.yx + 5.3)));
-    float bright = 0.13 + 0.33 * row * row + 0.12 * fract(unitLight * 23.0);
-    float shutter = mix(0.62, 1.0, fract(grid.y));
-    vec3 windows = tint * lightOn * glass * bright * shutter;
-    vec3 distant = vec3(0.044, 0.053, 0.083) * litFraction;
-    vec3 skyLight = mix(vec3(0.006, 0.009, 0.028), vec3(0.031, 0.025, 0.091), vFacade.w);
-    diffuseColor.rgb *= 0.66 + 0.34 * vFacade.w;
-    totalEmissiveRadiance += skyLight * (0.54 + 0.5 * style) + mix(distant, windows, detail);
+    float bright = 0.13 + 0.31 * (1.0 - row) + 0.28 * fract(unitLight * 23.0);
+    float shutter = mix(0.24, 1.0, fract(grid.y));
+    float ceiling = smoothstep(extent.y + 0.38, extent.y + 0.47, fract(grid.y));
+    shutter += ceiling * 0.48;
+    shutter *= 1.0 - 0.3 * step(0.8, fract(unitLight * 19.0)) * step(fract(grid.x), 0.5);
+    vec3 windows = tint * glass * (lightOn * bright * shutter + 0.016);
+    float edge = min(vWall.x, vWall.y - vWall.x);
+    float rim = 1.0 - smoothstep(0.07, 0.36, edge);
+    float sill = smoothstep(0.44, 0.49, pane.y);
+    vec3 reflected = mix(vec3(0.13, 0.64, 1.0), vec3(1.0, 0.12, 0.54), fract(style * 12.0));
+    float facing = 0.48 + 0.52 * vWall.z;
+    float falloff = (1.0 - vFacade.w) * (1.0 - vFacade.w);
+    float glow = 0.075 * falloff * (0.3 + glass * 0.7) + 0.035 * rim;
+    windows += reflected * glow;
+    vec3 distant = vec3(0.06, 0.084, 0.122) * litFraction;
+    vec3 skyLight = mix(vec3(0.001, 0.002, 0.009), vec3(0.031, 0.029, 0.091), vFacade.w);
+    float frame = 1.0 - detail * (sill * 0.55 + rim * 0.35);
+    diffuseColor.rgb *= (0.48 + 0.32 * vFacade.w) * facing * frame;
+    totalEmissiveRadiance += skyLight * (0.54 + 0.5 * style) * facing * frame + mix(distant, windows, detail);
   }
 `

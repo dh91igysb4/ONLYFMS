@@ -1,5 +1,6 @@
-// 바퀴가 튕긴 얼음 알갱이와 공기에 남는 잔눈을 한 번에 그린다. 차를 따라가지 않는 월드 좌표.
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Points, ShaderMaterial, Vector3, type Object3D } from 'three'
+// 바퀴가 튕긴 물방울과 공중에 남는 먼지는 차를 따라가지 않도록 월드 좌표로 저장한다.
+import type { CourseTheme } from '../course/types.ts'
+import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Points, ShaderMaterial, Vector3, type Object3D } from 'three'
 
 const CAPACITY = 1024
 const vertexShader = /* glsl */ `
@@ -17,6 +18,7 @@ const vertexShader = /* glsl */ `
   }`
 
 const fragmentShader = /* glsl */ `
+  uniform vec3 specks, haze;
   varying vec2 vSnow;
   void main() {
     vec2 p = gl_PointCoord * 2.0 - 1.0;
@@ -25,12 +27,16 @@ const fragmentShader = /* glsl */ `
     float opacity = mix(1.0 - smoothstep(0.14, 0.98, rr), exp(-4.6 * rr), powder);
     float alpha = vSnow.x * opacity;
     if (alpha < 0.004) discard;
-    vec3 tint = mix(vec3(1.0, 0.98, 0.93), vec3(0.73, 0.80, 0.96), powder);
+    vec3 tint = mix(specks, haze, powder);
     gl_FragColor = vec4(tint, alpha);
     #include <colorspace_fragment>
   }`
 
-export function createWinterSpray() {
+export function createTireSpray(theme: CourseTheme) {
+  const snow = theme === 'alpine', dust = theme === 'canyon', wet = theme.startsWith('neon')
+  const specks = snow ? new Color(1, 0.98, 0.93) : new Color(dust ? '#fcc182' : '#9edcff')
+  const haze = snow ? new Color(0.73, 0.80, 0.96)
+    : new Color(dust ? '#dfa16e' : wet ? '#9aabf6' : '#bac0cc')
   const geometry = new BufferGeometry()
   const position = new BufferAttribute(new Float32Array(CAPACITY * 3), 3).setUsage(DynamicDrawUsage)
   const flake = new BufferAttribute(new Float32Array(CAPACITY * 3), 3).setUsage(DynamicDrawUsage)
@@ -39,7 +45,7 @@ export function createWinterSpray() {
   geometry.setDrawRange(0, 0)
   const pixels = { value: 400 }
   const material = new ShaderMaterial({
-    uniforms: { pixels }, vertexShader, fragmentShader, transparent: true, depthWrite: false,
+    uniforms: { pixels, specks: { value: specks }, haze: { value: haze } }, vertexShader, fragmentShader, transparent: true, depthWrite: false,
   })
   const root = new Points(geometry, material)
   root.frustumCulled = false
@@ -61,6 +67,9 @@ export function createWinterSpray() {
     const state = slots[slot]
     if (v <= 2 || !state || dt <= 0) return
     const slip = Math.min(1, Math.abs(slipDeg || 0) / 32)
+    // 건조한 노면은 미끄러질 때만 연기가 난다.
+    const density = snow ? 1 : dust ? 0.51 : wet ? 0.56 : Math.max(0, slip - 0.25)
+    if (density <= 0) return
     const force = Math.min(1, (v - 2) / 42)
     const warm = state.frame !== frame - 1 || state.last.distanceToSquared(car.position) > 144
     const span = warm ? 0.135 : dt
@@ -68,7 +77,7 @@ export function createWinterSpray() {
     else offset.subVectors(state.last, car.position)
     state.frame = frame
     state.last.copy(car.position)
-    state.remainder += span * force * (slot === 0 ? 725 : 220) * (1 + 0.65 * slip)
+    state.remainder += span * force * density * (slot === 0 ? 725 : 220) * (1 + 0.65 * slip)
     const count = Math.floor(state.remainder)
     state.remainder -= count
     for (let i = 0; i < count; i++) {
@@ -79,14 +88,19 @@ export function createWinterSpray() {
       const sign = wheel % 2 ? -1 : 1
       const rear = wheel < 4
       const t = (i + random()) / count
-      p.powder = random() < 0.28
+      p.powder = random() < (snow ? 0.28 : wet ? 0.41 : dust ? 0.76 : 1)
       p.age = span * t - dt
       p.life = p.powder ? 0.42 + 0.22 * random() : 0.22 + 0.19 * random()
       p.size = p.powder ? 0.57 + random() * 0.46 : 0.009 + random() ** 2 * 0.038
       p.opacity = (p.powder ? 0.30 : 0.96) * (0.55 + 0.45 * random()) * (rear ? 1 : 0.65)
+      if (!snow) {
+        p.opacity *= dust ? 0.57 : wet ? 0.41 : 0.44
+        if (!p.powder) p.size *= 0.58
+        if (wet) { p.size *= 0.82; p.life *= 0.81 }
+      }
       p.origin.set(sign * (0.71 + random() * 0.23), -0.94, rear ? -1.47 : 1.2)
         .applyQuaternion(car.quaternion).add(car.position).addScaledVector(offset, t)
-      const kick = 0.35 + force * 0.65 + slip * 0.46
+      const kick = (0.35 + force * 0.65 + slip * 0.46) * (wet ? 0.77 : 1)
       p.velocity.set(
         sign * kick * ((rear ? 0.1 : 1.2) + random() * 3.5),
         kick * (0.6 + random() * (p.powder ? 2.6 : 5.4)),

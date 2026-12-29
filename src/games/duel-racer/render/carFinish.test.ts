@@ -65,14 +65,14 @@ test('night and sunset change reflected colors without recompiling the shader or
   expect(night.fragmentShader).toMatch(/outgoingLight \+=[\s\S]+#include <opaque_fragment>[\s\S]+#include <fog_fragment>/)
 })
 
-test('only the winter car samples the shared sky and masks the lights out of its snow cover', () => {
+test('the winter car samples the shared sky and masks the lights out of its snow cover', () => {
   const sky = new Texture()
   const winter = compile('p993', 'alpine', sky)
   const dry = compile('p993', 'canyon')
   expect(winter.key).not.toBe(dry.key)
-  expect(winter.uniforms.winterSky.value).toBe(sky)
-  expect(winter.uniforms.winterUV.value).toBe(sky.matrix)
+  expect(winter.uniforms.carEnvironment.value).toBe(sky)
+  expect(winter.uniforms.environmentUV.value).toBe(sky.matrix)
   expect(winter.fragmentShader).toContain('lens + front + band < 0.5')
-  expect(dry.fragmentShader).not.toContain('winterSky')
+  expect(dry.fragmentShader).not.toContain('carEnvironment')
   sky.dispose()
 })

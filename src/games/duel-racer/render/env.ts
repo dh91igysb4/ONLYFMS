@@ -1,11 +1,11 @@
 // 맵 분위기 겹(2026-12-08 그림 개선): 해·달 원반, 낮 맵 구름, 맵마다 땅 무늬(셰이더).
 // 텍스처는 시작 때 캔버스에 한 번만 그리고, 후처리는 쓰지 않는다(폰 성능). 장면 안 색이라 theme 토큰 예외.
 import {
-  AdditiveBlending, CustomBlending, OneMinusSrcAlphaFactor, SrcAlphaFactor, CanvasTexture, SRGBColorSpace, Color, Group, Material, MeshLambertMaterial, Sprite, SpriteMaterial, Vector3,
+  AdditiveBlending, CanvasTexture, SRGBColorSpace, Color, Group, Material, MeshLambertMaterial, Sprite, SpriteMaterial, Vector3,
   type WebGLProgramParametersWithUniforms,
 } from 'three'
 import type { CourseTheme } from '../course/types.ts'
-import type { Theme } from './themes.ts'
+import { THEMES, type Theme } from './themes.ts'
 
 type Track = <T extends Material>(x: T) => T
 
@@ -34,27 +34,6 @@ export function glowTex(): CanvasTexture | null {
   })
 }
 
-/** 뭉게구름 한 장: 겹친 둥근 덩어리, 아래가 살짝 어둡다 */
-function cloudTex(seed: number): CanvasTexture | null {
-  let a = seed
-  const rnd = () => ((a = (a * 16807) % 2147483647) / 2147483647)
-  return canvasTex(256, (g, s) => {
-    for (let k = 0; k < 14; k++) {
-      const x = s * (0.18 + rnd() * 0.64)
-      const y = s * (0.42 + rnd() * 0.2) - Math.sin(((x / s) - 0.18) / 0.64 * Math.PI) * s * 0.12
-      const r = s * (0.08 + rnd() * 0.12)
-      const gr = g.createRadialGradient(x, y, 0, x, y, r)
-      gr.addColorStop(0, 'rgba(255,255,255,0.85)')
-      gr.addColorStop(0.6, 'rgba(255,255,255,0.5)')
-      gr.addColorStop(1, 'rgba(255,255,255,0)')
-      g.fillStyle = gr
-      g.beginPath()
-      g.arc(x, y, r, 0, Math.PI * 2)
-      g.fill()
-    }
-  })
-}
-
 export type EnvLayer = {
   /** 카메라를 따라 하늘 장식을 옮기고 시간 값을 넘긴다 */
   update(camPos: Vector3, t: number): void
@@ -62,7 +41,7 @@ export type EnvLayer = {
 }
 
 /**
- * 하늘 장식(불투명 목록에서 하늘 구 바로 다음, 깊이 검사 없이 그려 산·건물이 그 위를 덮는다): 해(낮)·달(밤) 원반과 낮 맵 구름. 모두 안개 밖이라 fog: false, 카메라를 따라간다.
+ * 하늘 장식(불투명 목록에서 하늘 구 바로 다음, 깊이 검사 없이 그려 산·건물이 그 위를 덮는다): 해(낮)·달(밤) 원반. 모두 안개 밖이라 fog: false, 카메라를 따라간다.
  * 해 방향은 테마의 빛 방향에서 수평만 쓰고 높이는 낮게 눌러 화면 안에 보이게 한다.
  */
 export function createSkyDecor(scene: { add(o: Group): void }, theme: Theme, id: CourseTheme, far: number, m: Track): EnvLayer {
@@ -98,28 +77,6 @@ export function createSkyDecor(scene: { add(o: Group): void }, theme: Theme, id:
   halo.renderOrder = -1
   root.add(halo)
 
-  // 구름: 낮 맵만. 지평선 위 얇은 고리
-  if (!night) {
-    const kinds = [cloudTex(11), cloudTex(29), cloudTex(47)].filter((x): x is CanvasTexture => x !== null)
-    textures.push(...kinds)
-    const tint = id === 'coast' ? '#ffc7a6' : id === 'canyon' ? '#fff3e2' : '#ffffff'
-    const mats = kinds.map((tex) => m(new SpriteMaterial({ map: tex, color: tint, fog: false, depthWrite: false, depthTest: false, transparent: false, opacity: 0.33,
-      blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor })))
-    let s = 7
-    const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647)
-    const n = mats.length ? (id === 'plain' ? 10 : 16) : 0
-    for (let i = 0; i < n; i++) {
-      const az = (i / n) * Math.PI * 2 + rnd() * 0.3
-      const el = 0.24 + rnd() * 0.19
-      const cr = r * (0.8 + rnd() * 0.12)
-      const c = new Sprite(mats[i % mats.length])
-      const w = r * (0.28 + rnd() * 0.3)
-      c.scale.set(w, w * 0.5, 1)
-      c.position.set(Math.cos(az) * Math.cos(el) * cr, Math.sin(el) * cr, Math.sin(az) * Math.cos(el) * cr)
-      c.renderOrder = -1
-      root.add(c)
-    }
-  }
   return {
     update(camPos) { root.position.copy(camPos) },
     dispose() { for (const t of textures) t.dispose() },
@@ -150,6 +107,7 @@ float vn(vec2 p) {
  */
 export function floorShader(mat: MeshLambertMaterial, id: CourseTheme, glowColor: string): { value: number } {
   const uT = { value: 0 }
+  const [sunX, , sunZ] = THEMES.coast.sun.dir
   const gc = new Color(glowColor)
   const glsl = `vec3(${gc.r.toFixed(3)}, ${gc.g.toFixed(3)}, ${gc.b.toFixed(3)})`
   const body: Record<CourseTheme, string> = {
@@ -167,16 +125,25 @@ export function floorShader(mat: MeshLambertMaterial, id: CourseTheme, glowColor
   float seam = (1.0 - min(min(tl.x, tl.y), 1.0)) * (1.0 - smoothstep(0.2, 0.5, max(tw.x, tw.y)));
   diffuseColor.rgb *= (1.0 - seam * 0.35) * (0.92 + 0.12 * fh(floor(tp)));`,
     coast: `
-  float w = sin(vFw.x * 0.09 + uT * 0.7) * sin(vFw.z * 0.07 - uT * 0.55) + 0.6 * sin((vFw.x - vFw.z) * 0.21 + uT * 1.3);
-  float big = vn(vFw.xz * 0.012 + uT * 0.02);
-  diffuseColor.rgb *= 0.82 + 0.1 * w + 0.22 * big;
-  vec2 sp = floor(vFw.xz * 0.6);
-  float glint = step(0.985, fh(sp + floor(uT * 3.0 + fh(sp) * 7.0)));
-  totalEmissiveRadiance += vec3(1.0, 0.82, 0.6) * glint * 0.7;`,
+  // 시선이 수평에 가까워질수록 먼 풍경이 더 또렷하게 비친다.
+  vec3 eye = normalize(cameraPosition - vFw);
+  float fresnel = pow(1.0 - saturate(eye.y), 4.0);
+  float distanceMetres = length(cameraPosition - vFw);
+  float calm = 1.0-smoothstep(26.,310.,distanceMetres);
+  vec2 swell = vFw.xz * vec2(0.37,0.56);
+  float wave = vn(swell + vec2(0.0, uT*0.53)) - 0.5;
+  float curl = vn(swell.yx * vec2(2.5,1.21) + vec2(uT*0.74,wave)) - 0.5;
+  float chop = vn(swell * vec2(3.,7.) - vec2(0.65,0.51)*uT) - 0.5;
+  vec2 distortion = vec2(curl * 0.025 + wave * 0.012, wave * 0.072 + chop * 0.026) * (0.18 + calm);
+  float spark = smoothstep(0.27,0.56,wave*0.5 + curl + chop*0.8);
+  float toSun = saturate(dot(normalize(-eye.xz + distortion), normalize(vec2(${sunX.toFixed(4)}, ${sunZ.toFixed(4)}))));
+  vec3 glitter = vec3(1.0,0.53,0.18) * (pow(toSun, 90.0) * (0.13 + 2.8*spark) + 0.045*spark) * (0.18+calm);
+  diffuseColor.rgb *= 1.14 + wave*.49 + curl*.18;
+  totalEmissiveRadiance += vec3(0.126, 0.091, 0.19) * (0.36+fresnel);`,
     canyon: `
-  float rip = sin(vFw.x * 0.7 + vn(vFw.xz * 0.05) * 9.0);
+  float rip = sin(vFw.x * 1.9 + vn(vFw.xz * 0.11) * 7.0 + vFw.z * 3.4);
   float blot = vn(vFw.xz * 0.03);
-  diffuseColor.rgb *= 0.86 + 0.05 * rip + 0.16 * blot + 0.05 * fh(floor(vFw.xz * 2.0));`,
+  diffuseColor.rgb *= 0.83 + 0.052 * rip + 0.23 * blot + 0.14 * vn(vFw.xz * 5.0);`,
     alpine: `
   float drift = vn(vFw.xz * 0.24) * 0.6 + vn(vFw.xz * 1.8) * 0.4;
   float detail = 1.0 - smoothstep(0.07, 0.3, length(fwidth(vFw.xz)));

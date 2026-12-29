@@ -6,6 +6,7 @@ import {
 import { sideAt } from '../course/road.ts'
 import type { Course } from '../course/types.ts'
 import { lampSpots } from './props.ts'
+import { COAST, HIGHWAY, RUNWAY, SAND } from './roadDetails.ts'
 import { PACKED_SNOW, SNOW_LIGHT } from './snowRoad.ts'
 import type { Theme } from './themes.ts'
 
@@ -30,6 +31,7 @@ function grainTexture(): DataTexture {
 export function dressRoad(geo: BufferGeometry, mat: MeshLambertMaterial, course: Course, theme: Theme): void {
   const night = theme.stars
   const snow = course.theme === 'alpine'
+  const detail = { coast: COAST, plain: RUNWAY, 'neon-sky': HIGHWAY, canyon: SAND, alpine: '', 'neon-street': '' }[course.theme]
   const n = course.centerline.length
   const coord = new BufferAttribute(new Float32Array(2 * n * 4), 4)
   const side = night ? new BufferAttribute(new Float32Array(2 * n * 3), 3) : null
@@ -60,7 +62,7 @@ export function dressRoad(geo: BufferGeometry, mat: MeshLambertMaterial, course:
   const lampTint = new Color(last > 0 && theme.lamps ? theme.lamps.color : 0)
   const texture = grainTexture()
   mat.addEventListener('dispose', () => texture.dispose())
-  mat.customProgramCacheKey = () => snow ? 'packed-snow' : night ? 'asphalt-wet' : 'asphalt-dry'
+  mat.customProgramCacheKey = () => snow ? 'packed-snow' : 'asphalt-' + course.theme + (night ? '-lit' : '-day')
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.laneInk = { value: new Color(theme.lane) }
     sh.uniforms.edgeInk = { value: new Color(theme.edge) }
@@ -89,7 +91,7 @@ export function dressRoad(geo: BufferGeometry, mat: MeshLambertMaterial, course:
         varying vec4 vRoad;
         ${night ? 'uniform vec3 lampTint; uniform float lampPitch; varying vec3 vRoadEye;' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${snow ? PACKED_SNOW : [SURFACE, night ? WET : DRY, MARKINGS].join('\n')}`)
+        ${snow ? PACKED_SNOW : [SURFACE, night ? WET : DRY, course.theme === 'plain' ? '' : MARKINGS, detail].join('\n')}`)
       .replace('#include <opaque_fragment>', `
         ${snow ? SNOW_LIGHT : ASPHALT_LIGHT}
         #include <opaque_fragment>`)
@@ -132,7 +134,7 @@ const SURFACE = /* glsl */ `
   float edgeShade = mix(0.58, 1.0, smoothstep(0.0, 2.5, shoulder));
   float surface = (1.0 + 0.56 * grit + 0.26 * grooves + 0.18 * patchiness - 0.16 * wear) * edgeShade;
   diffuseColor.rgb *= surface;
-  normal = roadNormal(normal, 0.0015 * grit + 0.0025 * grooves);
+  normal = roadNormal(normal, 0.0029 * grit + 0.0033 * grooves);
 `
 
 const DRY = /* glsl */ `
@@ -187,7 +189,8 @@ const MARKINGS = /* glsl */ `
              * (1.0 - smoothstep(0.35 - footprint.y, 0.35 + footprint.y, abs(mod(road.y, 6.0) - 3.0)));
   vec3 edgeTint = mix(outerInk, edgeInk, step(0.0, road.x));
   float ink = min(1.0, line + edge + stud);
+  float paint = clamp(0.85 + 0.51 * grit + 0.28 * patchiness, 0.41, 1.0);
   diffuseColor.rgb *= 1.0 - ink;
   totalEmissiveRadiance = totalEmissiveRadiance * (1.0 - ink)
-    + (laneInk * line + edgeTint * edge + vec3(stud)) * (0.84 + 0.25 * grit);
+    + (laneInk * line + edgeTint * edge + vec3(stud)) * (0.84 + 0.25 * grit) * paint;
 `

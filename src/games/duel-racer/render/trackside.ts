@@ -128,3 +128,51 @@ export function guardRail(geo: BufferGeometry): CanvasTexture {
   map.anisotropy = 4
   return map
 }
+
+/** 점프대 강판. BoxGeometry 윗면에서 +Z(진행 방향)는 그림의 아래쪽이다. */
+export function rampTexture(night: boolean): CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')!
+  const edge = night ? '#ff49c7' : '#f96a19'
+  const ink = night ? '#70fdff' : '#ffc747'
+  ctx.fillStyle = night ? '#171736' : '#352e32'
+  ctx.fillRect(0, 0, 1024, 512)
+  for (let x = 0; x < 1024; x += 64) {
+    ctx.fillStyle = night ? '#393367' : '#594f51'
+    ctx.fillRect(x + 2, 0, 61, 512)
+    ctx.fillStyle = '#ffffff21'
+    for (let y = 0; y < 512; y += 10) ctx.fillRect(x + 2, y, 61, 2)
+  }
+  for (const x of [0, 974]) {
+    ctx.fillStyle = edge
+    ctx.fillRect(x, 0, 50, 512)
+    ctx.fillStyle = '#211b33'
+    for (let y = -32; y < 512; y += 64) {
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + 50, y + 29)
+      ctx.lineTo(x + 50, y + 60)
+      ctx.lineTo(x, y + 31)
+      ctx.fill()
+    }
+  }
+  for (const x of [152, 332, 512, 692, 872]) {
+    for (const y of [42, 184, 326]) {
+      ctx.strokeStyle = y === 184 ? '#fff8dd' : ink
+      ctx.lineWidth = 36
+      ctx.beginPath()
+      ctx.moveTo(x - 62, y)
+      ctx.lineTo(x, y + 85)
+      ctx.lineTo(x + 62, y)
+      ctx.stroke()
+    }
+  }
+  ctx.fillStyle = edge
+  for (const y of [4, 462, 490]) ctx.fillRect(50, y, 924, 17)
+  const map = new CanvasTexture(canvas)
+  map.colorSpace = SRGBColorSpace
+  map.anisotropy = 4
+  return map
+}

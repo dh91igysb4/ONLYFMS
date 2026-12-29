@@ -52,7 +52,8 @@ export function dressCar(mat: MeshLambertMaterial, theme: Theme, id: CourseTheme
     ? new Vector4(r[0] / 256, r[1] / h, r[2] / 256, r[3] / h)
     : new Vector4(-1, -1, -1, -1)
   const night = theme.stars
-  mat.customProgramCacheKey = () => panorama ? 'racer-car-frost' : 'racer-car-finish'
+  const snow = id === 'alpine', dust = id === 'canyon'
+  mat.customProgramCacheKey = () => panorama ? 'racer-car-' + id : 'racer-car-finish'
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.lampMain = { value: bounds(main) }
     sh.uniforms.lampExtra = { value: bounds(extra) }
@@ -61,11 +62,12 @@ export function dressCar(mat: MeshLambertMaterial, theme: Theme, id: CourseTheme
     sh.uniforms.carLeft = { value: new Color(night ? '#34eaff' : id === 'coast' ? '#a6bfff' : theme.sky[1]) }
     sh.uniforms.carRight = { value: new Color(night ? '#ff459d' : theme.sun.color) }
     sh.uniforms.carSky = { value: new Color(night ? '#879eff' : theme.sky[0]) }
-    sh.uniforms.carFill = { value: night ? 0.54 : panorama ? 0.145 : 0.26 }
+    sh.uniforms.carFill = { value: night ? 0.47 : snow ? 0.145 : 0.18 }
     if (panorama) {
       panorama.updateMatrix()
-      sh.uniforms.winterSky = { value: panorama }
-      sh.uniforms.winterUV = { value: panorama.matrix }
+      sh.uniforms.dust = { value: dust ? 1 : 0 }
+      sh.uniforms.carEnvironment = { value: panorama }
+      sh.uniforms.environmentUV = { value: panorama.matrix }
     }
 
     sh.vertexShader = sh.vertexShader
@@ -75,7 +77,7 @@ export function dressCar(mat: MeshLambertMaterial, theme: Theme, id: CourseTheme
       .replace('#include <common>', `#include <common>
         varying vec2 vCarYZ;
         varying float vCarX;
-        ${panorama ? WINTER_VARYINGS : ''}
+        ${panorama ? REFLECTION_VARYINGS : ''}
         uniform vec3 carLeft, carRight, carSky;
         uniform vec4 lampMain, lampExtra, reflector, headlight;
         uniform float carFill;
@@ -127,15 +129,18 @@ export function dressCar(mat: MeshLambertMaterial, theme: Theme, id: CourseTheme
           float grip = 1.0 - smoothstep(0.009, 0.018, length(max(handle, 0.0)));
           outgoingLight = mix(outgoingLight, vec3(0.017, 0.021, 0.027), grip);
         }
-        ${panorama ? FROST : ''}
+        ${panorama ? REFLECTION : ''}
+        ${panorama && (snow || dust) ? SPLASH : ''}
+        ${panorama && night ? CITY_LIGHTS : ''}
         #include <opaque_fragment>`)
   }
 }
 
 // 차체 공간의 세 가지 크기의 얼룩을 겹친다. 주행 중 무늬가 미끄러지지 않는다.
-const WINTER_VARYINGS = /* glsl */ `
-  uniform sampler2D winterSky;
-  uniform mat3 winterUV;
+const REFLECTION_VARYINGS = /* glsl */ `
+  uniform float dust;
+  uniform sampler2D carEnvironment;
+  uniform mat3 environmentUV;
   float flakes(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
@@ -146,16 +151,19 @@ const WINTER_VARYINGS = /* glsl */ `
     return mix(a.x, a.y, f.y);
   }`
 
-const FROST = /* glsl */ `
+const REFLECTION = /* glsl */ `
   vec3 worldRay = normalize((vec4(ray, 0.0) * viewMatrix).xyz);
   vec2 skyUV = vec2(atan(worldRay.z, -worldRay.x) * RECIPROCAL_PI2,
                     0.5 + asin(clamp(worldRay.y, 0.0, 1.0)) * RECIPROCAL_PI);
-  vec3 mountains = texture2D(winterSky, (winterUV * vec3(skyUV,1.)).xy, 1.15).rgb;
-  // 유리에서만 설산이 뚜렷하다. 앞·뒤 램프, 스포일러와 번호판은 그대로 둔다.
+  vec3 horizon = texture2D(carEnvironment, (environmentUV * vec3(skyUV,1.)).xy, 1.15).rgb;
+  // 유리에서만 원경이 뚜렷하다. 앞·뒤 램프, 스포일러와 번호판은 그대로 둔다.
   float glass = smoothstep(0.78, 0.97, vCarYZ.x) *
                 (1.0 - smoothstep(0.05, 0.18, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));
   outgoingLight = mix(outgoingLight, 0.26 * outgoingLight + vec3(0.009,0.02,0.045), glass);
-  outgoingLight += mountains * coat * (0.026 + 0.14 * rim + 0.096 * glass) * (1.0 - lens);
+  outgoingLight += horizon * coat * (0.026 + 0.14 * rim + 0.18 * glass) * (1.0 - lens);
+  `
+
+const SPLASH = /* glsl */ `
   if (vCarYZ.x < 0.94 && lens + front + band < 0.5) {
     float aft = 1.0 - smoothstep(-1.85, -0.83, vCarYZ.y);
     float wheel = 1.0 - smoothstep(0.06, 0.66, abs(abs(vCarYZ.y) - 1.32));
@@ -165,5 +173,14 @@ const FROST = /* glsl */ `
     float caked = smoothstep(-0.085, 0.10, line - p.y);
     vec3 snow = mix(vec3(0.20,0.24,0.34),vec3(0.62,0.73,0.9),salt);
     snow *= 0.78 + 0.45 * smoothstep(-0.4, 0.6, dot(normal,viewMatrix[1].xyz));
-    outgoingLight = mix(outgoingLight, snow, 0.84 * caked);
+    vec3 dry = vec3(0.45, 0.20, 0.073) * (0.5 + salt);
+    float sand = 1.0 - smoothstep(0.04,0.58,p.y - 0.48 * (salt - 0.5));
+    outgoingLight = mix(outgoingLight, mix(snow, dry, dust), mix(0.84 * caked, 0.41 * sand, dust));
   }`
+
+// 창과 어깨선에 양옆 네온이 길게 비친다. 시점에 따라 강조되는 부분이 움직인다.
+const CITY_LIGHTS = /* glsl */ `
+  float outline = (1.0 - smoothstep(0.015,0.096,abs(skyY-0.13))) +
+                  0.53 * (1.0-smoothstep(0.015,0.12,abs(skyY-0.54)));
+  outgoingLight += flank * (0.11 + 0.38 * rim) * outline * (side + glass * 0.42) * (1.-lens);
+`
