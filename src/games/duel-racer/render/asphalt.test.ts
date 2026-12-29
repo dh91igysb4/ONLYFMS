@@ -4,6 +4,7 @@ import { buildRoad } from '../course/road.ts'
 import { flatCourse } from '../course/testCourses.ts'
 import { dressRoad } from './asphalt.ts'
 import { lampSpots } from './props.ts'
+import { createRoadMirror } from './roadMirror.ts'
 import { THEMES } from './themes.ts'
 
 test('road coordinates follow the banked left and right vertices, changing width and 3D distance', () => {
@@ -58,4 +59,44 @@ test('day and night use different Lambert programs and release mipmapped road gr
     expect(dispose).toHaveBeenCalledOnce()
   }
   expect(keys.size).toBe(2)
+})
+
+test('snow ruts use road distance, keep the Lambert shadow stage and expose glaze before compositing', () => {
+  const course = { ...flatCourse(160), theme: 'alpine' as const }
+  const geo = new BufferGeometry()
+  const mat = new MeshLambertMaterial()
+  dressRoad(geo, mat, course, THEMES.alpine)
+  const shader = { ...ShaderLib.lambert, uniforms: {} } as WebGLProgramParametersWithUniforms
+  mat.onBeforeCompile(shader, {} as WebGLRenderer)
+  const road = geo.getAttribute('roadCoord')
+  expect([road.getY(20), road.getY(21)]).toEqual([40, 40])
+  expect(mat.customProgramCacheKey()).toBe('packed-snow')
+  expect(shader.fragmentShader).toMatch(/normal = roadNormal[\s\S]+#include <lights_fragment_begin>[\s\S]+float glaze[\s\S]+#include <opaque_fragment>/)
+  expect(shader.fragmentShader).not.toContain('float dash')
+  expect(shader.uniforms.lampPitch).toBeUndefined()
+  mat.dispose()
+  geo.dispose()
+})
+
+test('mirror composes with the Lambert road shader after its surface and lighting terms', () => {
+  for (const theme of ['alpine', 'neon-street'] as const) {
+    const geo = new BufferGeometry()
+    const mat = new MeshLambertMaterial()
+    const ice = theme === 'alpine'
+    dressRoad(geo, mat, { ...flatCourse(160), theme }, THEMES[theme])
+    const mirror = createRoadMirror(mat, ice)
+    mirror.resize(16 / 9)
+    const shader = { ...ShaderLib.lambert, uniforms: {} } as WebGLProgramParametersWithUniforms
+    mat.onBeforeCompile(shader, {} as WebGLRenderer)
+    const source = shader.fragmentShader
+    expect(source).toMatch(/#include <lights_lambert_pars_fragment>[\s\S]+vec3 roadNormal/)
+    expect(source.indexOf(ice ? 'float glaze' : 'float ink')).toBeGreaterThan(0)
+    expect(source.indexOf(ice ? 'float glaze' : 'float ink')).toBeLessThan(source.indexOf('texture2D(reflectedScene'))
+    expect(source).toMatch(/texture2D\(reflectedScene[\s\S]+#include <opaque_fragment>/)
+    expect(shader.vertexShader).toContain('vMirror = mirrorView')
+    expect(shader.uniforms.reflectedScene.value.image.width).toBe(584)
+    mirror.dispose()
+    mat.dispose()
+    geo.dispose()
+  }
 })

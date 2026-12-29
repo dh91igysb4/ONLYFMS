@@ -5,7 +5,7 @@ import {
   DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial,
   DataTexture, IcosahedronGeometry, MeshLambertMaterial, MeshStandardMaterial, LinearFilter, NearestFilter, Object3D, PerspectiveCamera,
   CanvasTexture, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Texture, Vector3,
-  WebGLRenderer, type WebGLProgramParametersWithUniforms,
+  PCFShadowMap, SpotLight, WebGLRenderer, type WebGLProgramParametersWithUniforms,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { CAR_HALF, CARS, type CarId } from '../constants.ts'
@@ -23,7 +23,14 @@ import { createItemsLayer, type CarMark, type ItemsDraw } from './items.ts'
 import { bridgeDeck, markerTexture, turnMarkers, guardRail } from './trackside.ts'
 import { firGeometry, mesaGeometry } from './nature.ts'
 import { citySigns, windowShader } from './nightCity.ts'
+import { createWinterForest } from './winterForest.ts'
+import { createWinterSky } from './winterSky.ts'
+import { createWinterSpray } from './winterSpray.ts'
+import { winterBanks } from './winterBanks.ts'
+import { createRaceLens } from './raceLens.ts'
+import { createRoadMirror } from './roadMirror.ts'
 import { createHorizon } from './horizon.ts'
+import { headlightMist } from './headlightMist.ts'
 import { dressCar, restoreLenses } from './carFinish.ts'
 import { wheelGeometry } from './carWheel.ts'
 import { plateTexture, rearTrim } from './carTrim.ts'
@@ -72,13 +79,16 @@ const HOP_SEC = 0.25
 export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D {
   let renderer: WebGLRenderer
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: true })
+    // 장면의 가장자리 보정은 렌즈의 다중 샘플 렌더 타깃에서 한 번만 한다.
+    renderer = new WebGLRenderer({ canvas, antialias: false })
   } catch {
     throw new Error('webgl')
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR))
   const theme = THEMES[course.theme] ?? THEMES['neon-sky']
+  const winter = course.theme === 'alpine'
   const far = theme.fog[1]
+  const lens = createRaceLens(course.theme)
   renderer.setClearColor(theme.bg)
   const scene = new Scene()
   scene.background = new Color(theme.bg)
@@ -89,6 +99,21 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const sun = new DirectionalLight(theme.sun.color, theme.sun.intensity)
   sun.position.set(...theme.sun.dir)
   scene.add(sun)
+  const sunOffset = sun.position.clone().normalize().multiplyScalar(124)
+  if (winter) {
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.autoUpdate = false
+    renderer.shadowMap.type = PCFShadowMap
+    sun.castShadow = true
+    const shadow = sun.shadow
+    shadow.mapSize.set(1536, 1536)
+    Object.assign(shadow.camera, { left: -62, right: 62, top: 48, bottom: -48, near: 3, far: 240 })
+    shadow.camera.updateProjectionMatrix()
+    shadow.bias = -0.00032
+    shadow.normalBias = 0.035
+    shadow.radius = 2
+    scene.add(sun.target)
+  }
 
   const geometries: BufferGeometry[] = []
   const materials: Material[] = []
@@ -108,15 +133,15 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const rnd = mulberry32(17)
 
   // ---- 카메라를 따라가는 하늘과 원경
-  const skyMap = tex(createHorizon(theme, course.theme))
-  const sky = new Mesh(g(new SphereGeometry(far * 0.92, 64, 32)), m(new MeshBasicMaterial({
-    map: skyMap, side: BackSide, fog: false, depthWrite: false, toneMapped: false,
+  const mountains = winter ? createWinterSky(far) : null
+  const sky = mountains?.root ?? new Mesh(g(new SphereGeometry(far * 0.92, 64, 32)), m(new MeshBasicMaterial({
+    map: tex(createHorizon(theme, course.theme)), side: BackSide, fog: false, depthWrite: false, toneMapped: false,
   })))
   sky.renderOrder = -2
   scene.add(sky)
   let stars: Points | null = null
   // 해·달 원반과 낮 맵 구름(2026-12-08)
-  const skyDecor = createSkyDecor(scene, theme, course.theme, far, m)
+  const skyDecor = winter ? null : createSkyDecor(scene, theme, course.theme, far, m)
   if (theme.stars) {
     const n = 700
     const sp = new Float32Array(n * 3)
@@ -146,6 +171,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const floor = new Mesh(g(new PlaneGeometry(4000, 4000)), floorMat)
   floor.rotation.x = -Math.PI / 2
   floor.position.set(cx, minY - theme.floor.drop, cz)
+  floor.receiveShadow = winter
   scene.add(floor)
 
   // ---- 도로·벽·차선
@@ -156,8 +182,17 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   roadGeo.computeVertexNormals()
   const roadMat = m(new MeshLambertMaterial({ color: theme.road }))
   dressRoad(roadGeo, roadMat, course, theme)
-  scene.add(new Mesh(roadGeo, roadMat))
-  if (road.walls.indices.length > 0) {
+  const mirror = winter || course.theme === 'neon-street' ? createRoadMirror(roadMat, winter) : null
+  const pavement = new Mesh(roadGeo, roadMat)
+  pavement.receiveShadow = winter
+  scene.add(pavement)
+  if (winter) {
+    const snow = m(new MeshLambertMaterial({ color: theme.floor.color, vertexColors: true }))
+    floorShader(snow, course.theme, theme.edge)
+    const banks = new Mesh(g(winterBanks(course)), snow)
+    banks.castShadow = banks.receiveShadow = true
+    scene.add(banks)
+  } else if (road.walls.indices.length > 0) {
     const wallGeo = g(new BufferGeometry())
     wallGeo.setAttribute('position', new BufferAttribute(road.walls.positions, 3))
     wallGeo.setIndex(new BufferAttribute(road.walls.indices, 1))
@@ -213,7 +248,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   }
 
   // ---- 굽은 곳 연석(빨강·흰 번갈아, 가장자리에 살짝 솟은 띠)
-  {
+  if (!winter) {
     const curbs = curbSpots(course, 2)
     if (curbs.length > 0) {
       const cm = inst(g(new BoxGeometry(0.9, 0.12, 2.3)), m(new MeshLambertMaterial({ color: '#ffffff' })), curbs.length)
@@ -510,12 +545,14 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   }
 
   // ---- 길가 소품: 해안 소나무(모래 둔덕 위), 협곡 선인장·바위
-  {
+  const forest = winter ? createWinterForest(course) : null
+  if (forest) scene.add(forest.root)
+  else {
     const so = sceneryOpts(course)
     if (so) {
       const spots = scenerySpots(course, so)
-      if (course.theme === 'coast' || course.theme === 'alpine') {
-        const trees = inst(g(firGeometry(course.theme === 'coast')), m(new MeshLambertMaterial({ vertexColors: true })), spots.length)
+      if (course.theme === 'coast') {
+        const trees = inst(g(firGeometry(true)), m(new MeshLambertMaterial({ vertexColors: true })), spots.length)
         spots.forEach((sp, i) => {
           tmp.position.set(sp.pos.x, sp.pos.y, sp.pos.z)
           tmp.rotation.set(0, sp.yaw, 0)
@@ -652,6 +689,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     root: Group
     placeholder: Group
     contact: Mesh
+    mist: Mesh | null
     rear: number
     model: Object3D | null
     /** 지금 보이는(또는 받는 중인) 차와 색 */
@@ -679,7 +717,10 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const shadowMat = m(new MeshBasicMaterial({ map: tex(contactMap(theme.stars)), transparent: true, depthWrite: false }))
   const coreGeo = g(new PlaneGeometry(0.85, 1.35).translate(0, 0.53, 0))
   const coreMat = m(new MeshBasicMaterial({ map: tex(exhaustMap()), transparent: true, blending: AdditiveBlending, depthWrite: false }))
+  const lights = winter || theme.stars ? headlightMist(winter) : null
+  if (lights) { g(lights.geo); m(lights.mat) }
   const makeRig = (): Rig => {
+    const mist = lights && new Mesh(lights.geo, lights.mat)
     const root = new Group()
     const placeholder = placeholderBody()
     const contact = new Mesh(shadowGeo, shadowMat)
@@ -689,7 +730,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     contact.renderOrder = 1
     root.add(placeholder, contact)
     scene.add(root)
-    return { root, placeholder, contact, rear: CAR_HALF.z, model: null, id: null, paint: 'stock', mats: [], wheels: { fl: null, fr: null, rl: null, rr: null }, pipes: [], lastPipes: null, cores: [] }
+    return { root, placeholder, contact, mist, rear: CAR_HALF.z, model: null, id: null, paint: 'stock', mats: [], wheels: { fl: null, fr: null, rl: null, rr: null }, pipes: [], lastPipes: null, cores: [] }
   }
   /** 배기구 자리와 푸른 심을 차에 맞춘다 */
   const placePipes = (r: Rig, id: CarId) => {
@@ -710,6 +751,13 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   }
   const mine = makeRig()
   const car = mine.root
+  // 실제 노면 조명은 내 차 하나만 사용한다. 상대 차량 수가 바뀌어도 조명 프로그램이 유지된다.
+  if (mine.mist) {
+    const lamp = new SpotLight(winter ? '#ffedce' : '#deedff', winter ? 16 : 52, 32, 0.42, 0.72, 1.2)
+    lamp.position.set(0, 0.62, -0.32)
+    lamp.target.position.set(0, -0.19, 13)
+    mine.mist.add(lamp, lamp.target)
+  }
 
   /** 모델 재질을 장면과 같은 램버트로(가볍고 조명이 통일된다). 차에 가까이 붙는 카메라에서도 픽셀 경계를 부드럽게 */
   const lambertOf = (src: Material): MeshLambertMaterial => {
@@ -822,7 +870,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
           for (const mt of Array.isArray(conv) ? conv : [conv]) {
             if (mt.map) {
               mt.map = paintTex(mt.map, paint, id)
-              dressCar(mt, theme, course.theme, id)
+              dressCar(mt, theme, course.theme, id, mountains?.map)
             }
             mats.push(mt)
           }
@@ -853,6 +901,11 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
           return x
         }
         r.wheels = { fl: w('wheel_FL'), fr: w('wheel_FR'), rl: w('wheel_RL'), rr: w('wheel_RR') }
+        if (winter) model.traverse((part) => { part.castShadow = part.receiveShadow = true })
+        if (r.mist) {
+          r.mist.position.z = r.rear - 0.12
+          model.add(r.mist)
+        }
         slots.find((x) => x.rig === r)?.applyFade()
       })
       .catch((e) => console.warn('racer: car model failed, using the box car', id, e))
@@ -905,6 +958,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   }
   const flames = makeLayer(700)
   const sparks = makeLayer(500)
+  const spray = winter ? createWinterSpray() : null
+  if (spray) scene.add(spray.root)
   /** 스파크 색: 단계 0 희미한 노랑, 1 파랑, 2 주황, 3 보라 */
   const SPARK_RGB: [number, number, number][] = [[1, 0.92, 0.65], [0.35, 0.72, 1], [1, 0.58, 0.12], [0.78, 0.42, 1]]
   const drawLayer = (L: Layer, dt: number, color: (t: number, tag: number) => [number, number, number, number], sizeOf: (t: number) => number) => {
@@ -992,6 +1047,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     const track = { last: null as [Vector3, Vector3] | null, prevSpeed: 0 }
     const applyFade = () => {
       rig.contact.visible = fresh
+      if (rig.mist) rig.mist.visible = fresh
+      if (winter) rig.model?.traverse((part) => { part.castShadow = fresh && part !== rig.mist })
       for (const mat of rig.mats) {
         mat.transparent = !fresh
         mat.opacity = fresh ? 1 : 0.35
@@ -1045,7 +1102,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   skidGeo.setAttribute('position', new BufferAttribute(skidPos, 3))
   skidGeo.setIndex(new BufferAttribute(skidIdx, 1))
   skidGeo.setDrawRange(0, 0)
-  const skidMesh = new Mesh(skidGeo, m(new MeshBasicMaterial({ color: '#0b0b0e', transparent: true, opacity: 0.55, depthWrite: false, side: DoubleSide })))
+  const skidMesh = new Mesh(skidGeo, m(new MeshBasicMaterial({ color: winter ? '#425072' : '#0b0b0e', transparent: true, opacity: winter ? 0.30 : 0.55, depthWrite: false, side: DoubleSide })))
   skidMesh.frustumCulled = false
   skidMesh.renderOrder = 1
   scene.add(skidMesh)
@@ -1060,7 +1117,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const skid = (t: SkidTrack, root: Object3D, st: { grounded: boolean; slipDeg: number; speed: number }, dt: number) => {
     const decel = dt > 0 ? (t.prevSpeed - Math.abs(st.speed)) / dt : 0
     t.prevSpeed = Math.abs(st.speed)
-    if (!shouldSkid({ ...st, decel })) {
+    if (winter ? !st.grounded || Math.abs(st.speed) < 1.5 : !shouldSkid({ ...st, decel })) {
       t.last = null
       return
     }
@@ -1118,11 +1175,14 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     else mine.placeholder.position.y = hop
     car.updateMatrixWorld()
     skid(myTrack, car, s, dt)
+    if (s.grounded) spray?.emit(car, s.speed, s.slipDeg ?? 0, dt, 0)
     flameRig(mine, snap.nitro.burning || s.boost === true, s.vel)
     sparkRig(s.drift ?? null, s.vel)
     slots.forEach(({ rig }, i) => {
       rig.contact.rotation.z = spins[i + 1]
       if (rig.model) rig.model.rotation.y = spins[i + 1]
+      const st = slots[i].skidState
+      if (rig.root.visible && st.grounded) spray?.emit(rig.root, st.speed, st.slipDeg, dt, i + 1)
     })
     for (const x of slots) {
       if (x.opp.visible) {
@@ -1155,25 +1215,36 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     }
     const fov = cam.fov
     sky.position.copy(camera.position)
-    skyDecor.update(camera.position, now / 1000)
+    if (winter) {
+      // 고정된 빛의 방향을 유지하면서 그림자 범위만 앞쪽으로 옮긴다.
+      camera.getWorldDirection(sun.target.position).multiplyScalar(24).add(car.position)
+      sun.target.position.y = 0
+      sun.position.copy(sun.target.position).add(sunOffset)
+    }
+    skyDecor?.update(camera.position, now / 1000)
     floorTime.value = (now / 1000) % 1000
     if (stars) stars.position.copy(camera.position)
     if (Math.abs(camera.fov - fov) > 0.05) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
-    renderer.render(scene, camera)
+    // 고해상도 기기에서 축소된 렌더 타깃과 속도에 따라 달라지는 시야각을 함께 반영한다.
+    const px = lens.height * 0.5 / Math.tan(camera.fov * Math.PI / 360)
+    flames.mat.uniforms.scale.value = px
+    sparks.mat.uniforms.scale.value = px
+    spray?.update(dt, px)
+    if (winter) renderer.shadowMap.needsUpdate = true
+    mirror?.render(renderer, scene, camera, sky, floor, pavement)
+    lens.render(renderer, scene, camera, car.position, s.speed)
   }
 
   function resize(w: number, h: number, dpr: number): void {
     renderer.setPixelRatio(Math.min(dpr || 1, MAX_DPR))
     renderer.setSize(w, h, false)
     camera.aspect = w / Math.max(1, h)
+    lens.resize(canvas.width, canvas.height)
+    mirror?.resize(camera.aspect)
     camera.updateProjectionMatrix()
-    // 입자 크기(m) → 픽셀: 화면 높이 절반 / tan(시야각/2)
-    const px = (h * Math.min(dpr || 1, MAX_DPR) * 0.5) / Math.tan((camera.fov * Math.PI) / 360)
-    flames.mat.uniforms.scale.value = px
-    sparks.mat.uniforms.scale.value = px
   }
 
   let disposed = false
@@ -1190,7 +1261,13 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     for (const x of materials) x.dispose()
     for (const x of textures) x.dispose()
     checker.tex.dispose()
-    skyDecor.dispose()
+    skyDecor?.dispose()
+    mountains?.dispose()
+    forest?.dispose()
+    spray?.dispose()
+    sun.shadow.dispose()
+    mirror?.dispose()
+    lens.dispose()
     renderer.dispose()
   }
 

@@ -146,7 +146,7 @@ float vn(vec2 p) {
 
 /**
  * 땅 무늬(맵마다): 고가 도시 = 빛나는 격자, 시가지 = 보도 블록, 해안 = 일렁이는 바다와 반짝임,
- * 협곡 = 모래 물결, 산길 = 풀밭 얼룩, 평지 = 옅은 얼룩. 돌려주는 값의 value에 시간(s)을 넣는다.
+ * 협곡 = 모래 물결, 산길 = 눈더미, 평지 = 옅은 얼룩. 돌려주는 값의 value에 시간(s)을 넣는다.
  */
 export function floorShader(mat: MeshLambertMaterial, id: CourseTheme, glowColor: string): { value: number } {
   const uT = { value: 0 }
@@ -178,10 +178,10 @@ export function floorShader(mat: MeshLambertMaterial, id: CourseTheme, glowColor
   float blot = vn(vFw.xz * 0.03);
   diffuseColor.rgb *= 0.86 + 0.05 * rip + 0.16 * blot + 0.05 * fh(floor(vFw.xz * 2.0));`,
     alpine: `
-  float blot = vn(vFw.xz * 0.025) * 0.6 + vn(vFw.xz * 0.11) * 0.4;
-  diffuseColor.rgb *= 0.78 + 0.34 * blot;
-  diffuseColor.rgb += vec3(0.06, 0.05, -0.02) * smoothstep(0.62, 0.8, vn(vFw.xz * 0.04 + 3.0));
-  diffuseColor.rgb *= 0.94 + 0.08 * fh(floor(vFw.xz * 2.5));`,
+  float drift = vn(vFw.xz * 0.24) * 0.6 + vn(vFw.xz * 1.8) * 0.4;
+  float detail = 1.0 - smoothstep(0.07, 0.3, length(fwidth(vFw.xz)));
+  diffuseColor.rgb *= 0.86 + 0.26 * drift + 0.1 * detail * (vn(vFw.xz * 9.0) - 0.5);
+  totalEmissiveRadiance += vec3(0.045, 0.048, 0.055) * (1.0 + drift);`,
     plain: `
   diffuseColor.rgb *= 0.92 + 0.12 * vn(vFw.xz * 0.04);`,
   }

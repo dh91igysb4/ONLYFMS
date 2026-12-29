@@ -6,6 +6,7 @@ import {
 import { sideAt } from '../course/road.ts'
 import type { Course } from '../course/types.ts'
 import { lampSpots } from './props.ts'
+import { PACKED_SNOW, SNOW_LIGHT } from './snowRoad.ts'
 import type { Theme } from './themes.ts'
 
 // 한 채널의 작은 난수 지도를 서로 다른 비율로 반복한다. 먼 곳의 결은 밉맵에서 평균이 된다.
@@ -28,6 +29,7 @@ function grainTexture(): DataTexture {
 /** buildRoad 순서대로 왼쪽(+옆)·오른쪽(-옆) 각 점에 횡거리, 누적 거리, 반폭, 가로등 순번을 붙인다. */
 export function dressRoad(geo: BufferGeometry, mat: MeshLambertMaterial, course: Course, theme: Theme): void {
   const night = theme.stars
+  const snow = course.theme === 'alpine'
   const n = course.centerline.length
   const coord = new BufferAttribute(new Float32Array(2 * n * 4), 4)
   const side = night ? new BufferAttribute(new Float32Array(2 * n * 3), 3) : null
@@ -58,7 +60,7 @@ export function dressRoad(geo: BufferGeometry, mat: MeshLambertMaterial, course:
   const lampTint = new Color(last > 0 && theme.lamps ? theme.lamps.color : 0)
   const texture = grainTexture()
   mat.addEventListener('dispose', () => texture.dispose())
-  mat.customProgramCacheKey = () => night ? 'asphalt-wet' : 'asphalt-dry'
+  mat.customProgramCacheKey = () => snow ? 'packed-snow' : night ? 'asphalt-wet' : 'asphalt-dry'
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.laneInk = { value: new Color(theme.lane) }
     sh.uniforms.edgeInk = { value: new Color(theme.edge) }
@@ -80,17 +82,39 @@ export function dressRoad(geo: BufferGeometry, mat: MeshLambertMaterial, course:
           vRoadEye = vec3(roadCoord.x + dot(eyeOffset, roadSide),
                           dot(-eyeOffset, cross(roadSide, normal)), dot(eyeOffset, normal));` : ''}`)
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>
+      .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>
         uniform sampler2D roadGrain;
+        ${ROAD_NORMAL}
         uniform vec3 laneInk, edgeInk, outerInk;
         varying vec4 vRoad;
         ${night ? 'uniform vec3 lampTint; uniform float lampPitch; varying vec3 vRoadEye;' : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${SURFACE}
-        ${night ? WET : DRY}
-        ${MARKINGS}`)
+        ${snow ? PACKED_SNOW : [SURFACE, night ? WET : DRY, MARKINGS].join('\n')}`)
+      .replace('#include <opaque_fragment>', `
+        ${snow ? SNOW_LIGHT : ASPHALT_LIGHT}
+        #include <opaque_fragment>`)
   }
 }
+
+// 화면에서 실제 길이당 높이 변화량을 구한다. 비탈에서도 법선이 노면을 따라 기운다.
+const ROAD_NORMAL = /* glsl */ `
+  vec3 roadNormal(vec3 n, float h) {
+    vec3 dx = dFdx(-vViewPosition);
+    vec3 dy = dFdy(-vViewPosition);
+    vec3 u = cross(dy, n);
+    vec3 v = cross(n, dx);
+    float det = dot(dx, u);
+    vec3 slope = sign(det) * (dFdx(h) * u + dFdy(h) * v) / max(0.0000001, abs(det));
+    return normalize(n - slope * min(1.0, 0.65 / max(0.0001, length(slope))));
+  }
+`
+
+const ASPHALT_LIGHT = /* glsl */ `
+  #if NUM_DIR_LIGHTS > 0
+    float gloss = saturate(dot(reflect(-geometryViewDir, normal), directionalLights[0].direction));
+    outgoingLight += reflectedLight.directDiffuse * (0.5 + grit) * 1.6 * pow(gloss, 24.0);
+  #endif
+`
 
 const SURFACE = /* glsl */ `
   vec2 road = vRoad.xy;
@@ -108,6 +132,7 @@ const SURFACE = /* glsl */ `
   float edgeShade = mix(0.58, 1.0, smoothstep(0.0, 2.5, shoulder));
   float surface = (1.0 + 0.56 * grit + 0.26 * grooves + 0.18 * patchiness - 0.16 * wear) * edgeShade;
   diffuseColor.rgb *= surface;
+  normal = roadNormal(normal, 0.0015 * grit + 0.0025 * grooves);
 `
 
 const DRY = /* glsl */ `

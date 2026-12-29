@@ -1,0 +1,75 @@
+import {
+  Matrix4, PerspectiveCamera, SRGBColorSpace, Vector3, WebGLRenderTarget,
+  type Mesh, type MeshLambertMaterial, type Object3D, type Scene, type WebGLRenderer,
+} from 'three'
+
+/** 평면 코스 두 곳에만 사용한다. 거울 카메라에 노면과 지면을 그리지 않아 자기 자신을 샘플링하지 않는다. */
+export function createRoadMirror(mat: MeshLambertMaterial, ice: boolean) {
+  const target = new WebGLRenderTarget(480, 270, { colorSpace: SRGBColorSpace })
+  const mirror = new PerspectiveCamera()
+  const projection = new Matrix4()
+  const forward = new Vector3()
+  const dress = mat.onBeforeCompile
+  const key = mat.customProgramCacheKey()
+  mat.customProgramCacheKey = () => key + '-mirror'
+  mat.onBeforeCompile = function (shader, renderer) {
+    dress.call(this, shader, renderer)
+    shader.uniforms.mirrorView = { value: projection }
+    shader.uniforms.reflectedScene = { value: target.texture }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform mat4 mirrorView; varying vec4 vMirror;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvMirror = mirrorView * vec4(transformed, 1.0);')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D reflectedScene; varying vec4 vMirror;')
+      .replace('#include <opaque_fragment>', `
+        vec2 suv = 0.5 * (vMirror.xy / max(vMirror.w, 0.001) + 1.0);
+        float inside = smoothstep(0., 0.06, min(min(suv.x, suv.y), min(1.-suv.x, 1.-suv.y)));
+        // 거울상이 얼음과 웅덩이의 표면에서 미세하게 깨진다. 차선과 램프의 광량은 보존한다.
+        ${ice ? `
+          suv += vec2(furrows * 0.005, (clumps + crystals) * 0.014);
+          vec3 iceReflection = texture2D(reflectedScene, suv).rgb;
+          outgoingLight = mix(outgoingLight, iceReflection, inside * glaze * 0.68);
+        ` : `
+          suv += vec2(grooves * 0.014, (ripple + grit) * 0.065);
+          vec3 buildings = texture2D(reflectedScene, suv).rgb;
+          float wet = smoothstep(-0.29, 0.42, patchiness + 0.36 * ripple);
+          outgoingLight += buildings * inside * (0.08 + wet * 0.41) * (1.0 - ink);
+        `}
+        #include <opaque_fragment>`)
+  }
+  let frame = 0
+  const last = new Vector3(Infinity, 0, 0)
+  return {
+    resize(aspect: number) {
+      const size = Math.min(384, 584 / Math.max(0.1, aspect))
+      target.setSize(Math.max(1, Math.round(size * aspect)), Math.max(1, Math.round(size)))
+      frame = 0
+    },
+    render(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, sky: Object3D, floor: Mesh, road: Mesh) {
+      // 이전 프레임의 투영 행렬도 함께 유지하므로 한 프레임 쉬어도 지면에 반사가 고정된다.
+      if (frame++ % 2 && last.distanceToSquared(camera.position) < 4 && Math.abs(mirror.fov - camera.fov) < 1.5) return
+      last.copy(camera.position)
+      mirror.copy(camera, false)
+      mirror.position.y *= -1
+      camera.getWorldDirection(forward)
+      forward.y *= -1
+      mirror.up.set(0, 1, 0).applyQuaternion(camera.quaternion)
+      mirror.up.x *= -1
+      mirror.up.z *= -1
+      mirror.lookAt(forward.add(mirror.position))
+      mirror.updateMatrixWorld()
+      projection.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
+      sky.position.copy(mirror.position)
+      floor.visible = road.visible = false
+      renderer.setRenderTarget(target)
+      try {
+        renderer.render(scene, mirror)
+      } finally {
+        renderer.setRenderTarget(null)
+        floor.visible = road.visible = true
+        sky.position.copy(camera.position)
+      }
+    },
+    dispose() { target.dispose() },
+  }
+}

@@ -6,10 +6,10 @@ import type { CourseTheme } from '../course/types.ts'
 import { dressCar, restoreLenses } from './carFinish.ts'
 import { THEMES } from './themes.ts'
 
-function compile(car: CarId, id: CourseTheme) {
+function compile(car: CarId, id: CourseTheme, sky?: Texture) {
   const map = new Texture()
   const mat = new MeshLambertMaterial({ map, transparent: true, opacity: 0.4 })
-  dressCar(mat, THEMES[id], id, car)
+  dressCar(mat, THEMES[id], id, car, sky)
   const shader = { ...ShaderLib.lambert, uniforms: { ...ShaderLib.lambert.uniforms } } as WebGLProgramParametersWithUniforms
   mat.onBeforeCompile(shader, {} as WebGLRenderer)
   expect(mat.map).toBe(map)
@@ -63,4 +63,16 @@ test('night and sunset change reflected colors without recompiling the shader or
   expect(night.uniforms.carLeft.value).not.toEqual(sunset.uniforms.carLeft.value)
   expect(night.vertexShader).toContain('vCarYZ = position.yz')
   expect(night.fragmentShader).toMatch(/outgoingLight \+=[\s\S]+#include <opaque_fragment>[\s\S]+#include <fog_fragment>/)
+})
+
+test('only the winter car samples the shared sky and masks the lights out of its snow cover', () => {
+  const sky = new Texture()
+  const winter = compile('p993', 'alpine', sky)
+  const dry = compile('p993', 'canyon')
+  expect(winter.key).not.toBe(dry.key)
+  expect(winter.uniforms.winterSky.value).toBe(sky)
+  expect(winter.uniforms.winterUV.value).toBe(sky.matrix)
+  expect(winter.fragmentShader).toContain('lens + front + band < 0.5')
+  expect(dry.fragmentShader).not.toContain('winterSky')
+  sky.dispose()
 })
