@@ -33,7 +33,8 @@ export function plateTexture(): CanvasTexture {
   metal.addColorStop(1, '#a3abbd')
   g.fillStyle = metal
   g.beginPath()
-  g.roundRect(9, 9, 430, 110, 10)
+  if (g.roundRect) g.roundRect(9, 9, 430, 110, 10)
+  else g.rect(9, 9, 430, 110)
   g.fill()
   g.save()
   g.transform(1, 0, -0.21, 1, 13, 0)

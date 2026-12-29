@@ -3,8 +3,19 @@ import { MeshLambertMaterial, ShaderLib, Texture, type WebGLProgramParametersWit
 import { expect, test } from 'vitest'
 import { CAR_IDS, type CarId } from '../constants.ts'
 import type { CourseTheme } from '../course/types.ts'
-import { dressCar, restoreLenses } from './carFinish.ts'
+import { dressCar, fadeOpponent, restoreLenses } from './carFinish.ts'
 import { THEMES } from './themes.ts'
+
+test('ghost opacity preserves the textured body cutout and restores it when the signal recovers', () => {
+  const body = new MeshLambertMaterial({ alphaTest: 0.5 })
+  for (const fresh of [false, false, true, false, true]) {
+    fadeOpponent(body, fresh)
+    expect(body.transparent).toBe(!fresh)
+    expect(body.opacity).toBe(fresh ? 1 : 0.35)
+    expect(body.alphaTest).toBeCloseTo(0.5 * body.opacity)
+  }
+  body.dispose()
+})
 
 function compile(car: CarId, id: CourseTheme, sky?: Texture) {
   const map = new Texture()

@@ -1,4 +1,4 @@
-import { Color, type MeshLambertMaterial, type Texture, Vector4 } from 'three'
+import { Color, type Material, type MeshLambertMaterial, type Texture, Vector4 } from 'three'
 import type { CarId } from '../constants.ts'
 import type { CourseTheme } from '../course/types.ts'
 import type { Theme } from './themes.ts'
@@ -42,6 +42,16 @@ export function restoreLenses(car: CarId, pixels: Uint8ClampedArray, original: U
     restore([223, 124, 236, 135]) // 방향 지시등
     restore(reflector) // 반사판
   }
+}
+
+/** 알파 검사 전에 불투명도가 곱해진다. 고스트도 원래 차체와 같은 픽셀만 잘라낸다. */
+export function fadeOpponent(mat: Material, fresh: boolean) {
+  const opacity = fresh ? 1 : 0.35
+  if (mat.opacity === opacity && mat.transparent === !fresh) return
+  if (mat.opacity > 0) mat.alphaTest = mat.alphaTest / mat.opacity * opacity
+  mat.opacity = opacity
+  mat.transparent = !fresh
+  mat.needsUpdate = true
 }
 
 /** 유광 도장과 렌즈. 차종과 조명이 달라도 한 프로그램을 공유한다. */

@@ -29,6 +29,7 @@
 .dr .btn-primary:hover { background: color-mix(in srgb, var(--accent-strong) 88%, var(--ink)); }
 .dr .btn:focus-visible, .dr-row:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 1px; }
 .dr-stage {
+  container-type: size;
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -426,14 +427,20 @@
 .dr-bind-clear { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0 4px; font-size: 14px; }
 .dr-bind-fixed { color: var(--muted); }
 
-/* ---- 소리(2026-12-08): 레이스 중 오른쪽 위 도구 줄(소리·전체화면), 소리 설정 판 */
+/* ---- 그래픽 품질, 주행 중 설정과 전체화면 */
 .dr-tools { position: absolute; top: var(--dr-pad); right: var(--dr-pad); display: flex; gap: 6px; z-index: 3; }
 .dr .dr-tools .btn { padding: 4px 10px; font-size: 12px; background: var(--dr-glass); }
-.dr-snd { position: relative; }
+.dr-quality { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+.dr-quality > span { margin-right: auto; }
+.dr .dr-quality .btn { min-width: 56px; min-height: 34px; padding: 5px 10px; font-size: 13px; }
+.dr .dr-quality .btn[aria-pressed="true"] { color: var(--on-accent); background: var(--accent-strong); border-color: var(--accent-strong); }
+.dr-snd-panel .dr-quality { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--dr-hair); }
 .dr-snd-panel {
-  position: absolute; top: calc(100% + 6px); right: 0; width: min(240px, 72vw); padding: 10px; z-index: 4;
+  position: absolute; top: calc(100% + 6px); right: 0; width: min(250px, calc(100vw - 2 * var(--dr-pad))); padding: 10px; z-index: 4;
+  max-height: calc(100dvh - 70px); overflow-y: auto; touch-action: pan-y;
   background: var(--dr-glass-strong); border: 1px solid var(--dr-hair); border-radius: var(--dr-r); box-shadow: var(--dr-shadow);
 }
+.dr-tools .dr-snd-panel { max-height: calc(100cqh - 64px); }
 .dr-sound { display: flex; flex-direction: column; gap: 8px; }
 .dr-menu .dr-sound { display: grid; grid-template-columns: auto 1fr 1fr; align-items: center; gap: 8px 12px; }
 .dr-menu .dr-sound-row { grid-template-columns: auto 1fr; }

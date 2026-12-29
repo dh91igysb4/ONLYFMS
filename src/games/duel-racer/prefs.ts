@@ -154,3 +154,28 @@ export function saveSound(v: SoundPrefs): boolean {
     return false
   }
 }
+
+export type GraphicsQuality = 'high' | 'low'
+const GRAPHICS_KEY = 'racer.graphicsQuality'
+// 저장이 차단된 브라우저에서도 방에서 고른 값을 다음 레이스에 전달한다.
+let unsavedQuality: GraphicsQuality | undefined
+
+export function loadGraphicsQuality(): GraphicsQuality {
+  if (unsavedQuality) return unsavedQuality
+  try {
+    return localStorage.getItem(GRAPHICS_KEY) === 'low' ? 'low' : 'high'
+  } catch {
+    return 'high'
+  }
+}
+
+export function saveGraphicsQuality(quality: GraphicsQuality): boolean {
+  try {
+    localStorage.setItem(GRAPHICS_KEY, quality)
+    unsavedQuality = undefined
+    return true
+  } catch {
+    unsavedQuality = quality
+    return false
+  }
+}

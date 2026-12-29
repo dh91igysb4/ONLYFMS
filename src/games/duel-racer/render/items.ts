@@ -33,7 +33,10 @@ const MARK_MAX = 6
 const STARS = 3
 
 /** camQ: 카메라 방향(빛무리 판을 카메라 쪽으로 돌린다) */
-export type ItemsLayer = { update(d: ItemsDraw | null, marks: CarMark[], t: number, camQ?: Quaternion): void }
+export type ItemsLayer = {
+  update(d: ItemsDraw | null, marks: CarMark[], t: number, camQ?: Quaternion): void
+  dispose(): void
+}
 
 type Part = { mesh: InstancedMesh; local: Matrix4; spin?: number }
 
@@ -115,8 +118,10 @@ export function createItemsLayer(
   const up = new Vector3(0, 1, 0)
   const v = new Vector3()
   const one = new Vector3(1, 1, 1)
+  const batches: InstancedMesh[] = []
   const inst = (geo: BufferGeometry, mat: Material, n: number) => {
     const x = new InstancedMesh(geo, mat, n)
+    batches.push(x)
     x.count = 0
     x.frustumCulled = false
     scene.add(x)
@@ -238,6 +243,10 @@ export function createItemsLayer(
   const qi = new Quaternion()
 
   return {
+    dispose() {
+      for (const batch of batches) batch.dispose()
+      for (const map of [tex, soft, beamTex]) map?.dispose()
+    },
     update(d, cars, t, camQ) {
       const face = camQ ?? qi
       // 상자: 돌며 떠 있고 색이 바뀐다

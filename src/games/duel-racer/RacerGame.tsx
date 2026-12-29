@@ -1,3 +1,4 @@
+import { GraphicsPicker, useGraphics } from './GraphicsPicker.tsx'
 import { SoundSettings } from './SoundSettings.tsx'
 // 레이싱 화면: 혼자 연습(설계 §5.5)과 온라인 대국(설계 §6). 물리(Rapier)·3D(Three)·레이스 코드는 여기서만 동적으로 불러온다.
 // HUD는 스냅숏을 몇 Hz로만 React 상태에 올린다(매 프레임 setState 금지). 차 그리기는 rAF 루프가 직접 한다.
@@ -206,6 +207,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
   const [touch] = useState(isTouchDevice)
   const raceRef = useRef<{ mod: RaceMod; race: Race } | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
+  const graphics = useGraphics(sceneRef)
   const [mapCourse, setMapCourse] = useState<Course | null>(null)
   const chooseCourse = useCallback((id: PracticeCourseId) => {
     savePracticeCourse(id)
@@ -284,7 +286,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
         const canvas = canvasRef.current
         if (!canvas) throw new Error('canvas')
         try {
-          scene = sc.createScene(canvas, race.course)
+          scene = sc.createScene(canvas, race.course, graphics.qualityRef.current)
         } catch (e) {
           m.disposeRace(race)
           throw e
@@ -435,6 +437,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
             ) : (
             <div className="dr-menu-panel">
               <h2 className="dr-menu-title">{submitTime ? '스피드 개인전' : '레이싱 연습'}<span className="dr-menu-sub">{COURSE_NAMES[course]} · {CARS[car].name}</span></h2>
+              <GraphicsPicker {...graphics} />
               <section className="dr-menu-sec">
                 <h3>맵</h3>
                 <CoursePicker value={course} onChange={chooseCourse} />
@@ -485,7 +488,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
         )}
         {racing && !touch && (
           <div className="dr-tools">
-            <SoundButton sound={sound} onChange={setSound} />
+            <RaceSettings graphics={graphics} sound={sound} onChange={setSound} />
             <FullscreenButton target={rootRef} inline />
           </div>
         )}
@@ -495,7 +498,7 @@ function PracticeGame({ onExit, submitTime, board, loadGhost }: Extract<MultiGam
         <>
           <div className="dr-corner">
             <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
-            <SoundButton sound={sound} onChange={setSound} />
+            <RaceSettings graphics={graphics} sound={sound} onChange={setSound} />
             <FullscreenButton target={rootRef} inline />
           </div>
           <TouchPad press={press} release={release} onReset={reset} />
@@ -555,16 +558,25 @@ function FullscreenButton({ target, inline = false }: { target: MutableRefObject
   )
 }
 
-/** 레이스 중 소리 버튼: 누르면 소리 설정 판이 열린다 */
-function SoundButton({ sound, onChange }: { sound: SoundPrefs; onChange(p: SoundPrefs): void }) {
+/** 주행 중에도 그래픽과 소리를 조절할 수 있다. */
+function RaceSettings({ graphics, sound, onChange }: {
+  graphics: ReturnType<typeof useGraphics>
+  sound: SoundPrefs
+  onChange(p: SoundPrefs): void
+}) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="dr-snd">
-      <button type="button" className="btn btn-ghost" aria-expanded={open} aria-label="소리 설정" onClick={() => setOpen((o) => !o)}>
-        {sound.on ? '소리' : '소리 끔'}
+    <>
+      <button type="button" className="btn btn-ghost" aria-expanded={open} aria-label="그래픽·소리 설정" onClick={() => setOpen((o) => !o)}>
+        설정
       </button>
-      {open && <div className="dr-snd-panel"><SoundSettings sound={sound} onChange={onChange} /></div>}
-    </div>
+      {open && (
+        <div className="dr-snd-panel">
+          <GraphicsPicker {...graphics} />
+          <SoundSettings sound={sound} onChange={onChange} />
+        </div>
+      )}
+    </>
   )
 }
 
@@ -953,6 +965,7 @@ function MatchGame(props: MatchProps) {
   const sessionRef = useRef<{ mod: MatchMod; race: RaceMod; s: MatchSession } | null>(null)
   const [mapCourse, setMapCourse] = useState<Course | null>(null)
   const sceneRef = useRef<Scene3D | null>(null)
+  const graphics = useGraphics(sceneRef)
   // 이름표(2026-11-30): 프레임마다 장면이 알려 준 자리로 직접 옮긴다(React 갱신 없이)
   const tagRefs = useRef<(HTMLSpanElement | null)[]>([])
   // 방 설정이 고정이면 모두 그 차(사용자 요청 2026-11-29). 고르기 단계(2026-12-08)부터는 좌석마다 방에서 고른 차로 정해져 온다
@@ -1017,7 +1030,7 @@ function MatchGame(props: MatchProps) {
         const canvas = canvasRef.current
         if (!canvas) throw new Error('canvas')
         try {
-          scene = sc.createScene(canvas, s.race.course)
+          scene = sc.createScene(canvas, s.race.course, graphics.qualityRef.current)
         } catch (e) {
           mm.disposeMatch(s)
           throw e
@@ -1174,7 +1187,7 @@ function MatchGame(props: MatchProps) {
         )}
         {phase === 'ready' && !full && (
           <div className="dr-tools">
-            <SoundButton sound={sound} onChange={setSound} />
+            <RaceSettings graphics={graphics} sound={sound} onChange={setSound} />
             <FullscreenButton target={rootRef} inline />
           </div>
         )}
@@ -1184,7 +1197,7 @@ function MatchGame(props: MatchProps) {
         <>
           <div className="dr-corner">
             <button type="button" className="btn btn-ghost" onClick={onExit}>나가기</button>
-            <SoundButton sound={sound} onChange={setSound} />
+            <RaceSettings graphics={graphics} sound={sound} onChange={setSound} />
             <FullscreenButton target={rootRef} inline />
           </div>
           <TouchPad press={press} release={release} onReset={reset} item={mode === 'item'} />

@@ -11,6 +11,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { CAR_HALF, CARS, type CarId } from '../constants.ts'
 import { buildRoad } from '../course/road.ts'
 import type { Course } from '../course/types.ts'
+import type { GraphicsQuality } from '../prefs.ts'
 import { quatYPR } from '../physics/world.ts'
 import type { Pose, RaceSnapshot } from '../race.ts'
 import { bumpTrauma, chaseCamera, frameCar, decayTrauma, shakeOffset, type CamPose } from './camera.ts'
@@ -27,13 +28,11 @@ import { createCoastScenery } from './coastScenery.ts'
 import { citySigns, createNightDistrict, windowShader } from './nightCity.ts'
 import { createWinterForest } from './winterForest.ts'
 import { createWinterSky } from './winterSky.ts'
-import { createTireSpray } from './tireSpray.ts'
+import { createRaceGraphics } from './raceGraphics.ts'
 import { winterBanks } from './winterBanks.ts'
-import { createRaceLens } from './raceLens.ts'
-import { createRoadMirror } from './roadMirror.ts'
 import { createHorizon } from './horizon.ts'
 import { headlightMist } from './headlightMist.ts'
-import { dressCar, restoreLenses } from './carFinish.ts'
+import { dressCar, fadeOpponent, restoreLenses } from './carFinish.ts'
 import { wheelGeometry } from './carWheel.ts'
 import { plateTexture, rearTrim } from './carTrim.ts'
 import { dressRoad } from './asphalt.ts'
@@ -67,18 +66,18 @@ export type Scene3D = {
   setItems(d: ItemsDraw | null, marks: CarMark[]): void
   /** 기절 회전 그림: 차 모델만 돌린다(0 = 나, 1.. = 상대 칸). 물리 차체는 그대로 */
   setSpin(i: number, angle: number): void
+  setGraphicsQuality(quality: GraphicsQuality): void
   resize(w: number, h: number, dpr: number): void
   dispose(): void
 }
 
-const MAX_DPR = 2
 /** 평지 주행 시 물리 차체 원점은 지면에서 0.995m 위. 모델의 바퀴 바닥은 로컬 y=0이다. */
 const GROUND_Y = -0.99
 /** 드리프트 시작 점프(그림만): 높이(m)와 시간(s) */
 const HOP_HEIGHT = 0.16
 const HOP_SEC = 0.25
 
-export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D {
+export function createScene(canvas: HTMLCanvasElement, course: Course, quality: GraphicsQuality = 'high'): Scene3D {
   let renderer: WebGLRenderer
   try {
     // 장면의 가장자리 보정은 렌즈의 다중 샘플 렌더 타깃에서 한 번만 한다.
@@ -86,12 +85,10 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   } catch {
     throw new Error('webgl')
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR))
   const theme = THEMES[course.theme] ?? THEMES['neon-sky']
   const winter = course.theme === 'alpine'
   const shadows = !theme.stars
   const far = theme.fog[1]
-  const lens = createRaceLens(course.theme)
   renderer.setClearColor(theme.bg)
   const scene = new Scene()
   scene.background = new Color(theme.bg)
@@ -104,10 +101,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   scene.add(sun)
   const sunOffset = sun.position.clone().normalize().multiplyScalar(124)
   if (shadows) {
-    renderer.shadowMap.enabled = true
     renderer.shadowMap.autoUpdate = false
     renderer.shadowMap.type = PCFShadowMap
-    sun.castShadow = true
     const shadow = sun.shadow
     shadow.mapSize.set(1536, 1536)
     Object.assign(shadow.camera, { left: -62, right: 62, top: 48, bottom: -48, near: 3, far: 240 })
@@ -186,9 +181,6 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   roadGeo.computeVertexNormals()
   const roadMat = m(new MeshLambertMaterial({ color: theme.road }))
   dressRoad(roadGeo, roadMat, course, theme)
-  const mirror = course.theme === 'coast' ? createRoadMirror(floorMat, 'sea')
-    : winter ? createRoadMirror(roadMat, 'ice')
-    : course.theme === 'neon-street' ? createRoadMirror(roadMat, 'wet') : null
   const pavement = new Mesh(roadGeo, roadMat)
   pavement.receiveShadow = shadows
   scene.add(pavement)
@@ -870,8 +862,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   }
   const flames = makeLayer(700)
   const sparks = makeLayer(500)
-  const spray = createTireSpray(course.theme)
-  scene.add(spray.root)
+  const graphics = createRaceGraphics(course.theme, quality, { renderer, scene, camera, sun, sky, floor, pavement, headlightMist: lights?.mat })
   /** 스파크 색: 단계 0 희미한 노랑, 1 파랑, 2 주황, 3 보라 */
   const SPARK_RGB: [number, number, number][] = [[1, 0.92, 0.65], [0.35, 0.72, 1], [1, 0.58, 0.12], [0.78, 0.42, 1]]
   const drawLayer = (L: Layer, dt: number, color: (t: number, tag: number) => [number, number, number, number], sizeOf: (t: number) => number) => {
@@ -961,11 +952,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       rig.contact.visible = fresh
       if (rig.mist) rig.mist.visible = fresh
       if (shadows) rig.model?.traverse((part) => { part.castShadow = fresh && part !== rig.mist })
-      for (const mat of rig.mats) {
-        mat.transparent = !fresh
-        mat.opacity = fresh ? 1 : 0.35
-        mat.needsUpdate = true
-      }
+      for (const mat of rig.mats) fadeOpponent(mat, fresh)
     }
     const set = (o: OpponentDraw | null, alpha: number) => {
       if (!o) {
@@ -1087,14 +1074,15 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     else mine.placeholder.position.y = hop
     car.updateMatrixWorld()
     skid(myTrack, car, s, dt)
-    if (s.grounded) spray.emit(car, s.speed, s.slipDeg ?? 0, dt, 0)
+    const spray = graphics.spray
+    if (s.grounded) spray?.emit(car, s.speed, s.slipDeg ?? 0, dt, 0)
     flameRig(mine, snap.nitro.burning || s.boost === true, s.vel)
     sparkRig(s.drift ?? null, s.vel)
     slots.forEach(({ rig }, i) => {
       rig.contact.rotation.z = spins[i + 1]
       if (rig.model) rig.model.rotation.y = spins[i + 1]
       const st = slots[i].skidState
-      if (rig.root.visible && st.grounded) spray.emit(rig.root, st.speed, st.slipDeg, dt, i + 1)
+      if (rig.root.visible && st.grounded) spray?.emit(rig.root, st.speed, st.slipDeg, dt, i + 1)
     })
     for (const x of slots) {
       if (x.opp.visible) {
@@ -1127,7 +1115,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     }
     const fov = cam.fov
     sky.position.copy(camera.position)
-    if (shadows) {
+    if (sun.castShadow) {
       // 고정된 빛의 방향을 유지하면서 그림자 범위만 앞쪽으로 옮긴다.
       camera.getWorldDirection(sun.target.position).multiplyScalar(24).add(car.position)
       sun.target.position.y = car.position.y - 1
@@ -1142,22 +1130,11 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       camera.updateProjectionMatrix()
     }
     // 고해상도 기기에서 축소된 렌더 타깃과 속도에 따라 달라지는 시야각을 함께 반영한다.
-    const px = lens.height * 0.5 / Math.tan(camera.fov * Math.PI / 360)
+    const px = graphics.height * 0.5 / Math.tan(camera.fov * Math.PI / 360)
     flames.mat.uniforms.scale.value = px
     sparks.mat.uniforms.scale.value = px
-    spray.update(dt, px)
-    if (shadows) renderer.shadowMap.needsUpdate = true
-    mirror?.render(renderer, scene, camera, sky, floor, pavement)
-    lens.render(renderer, scene, camera, car.position, s.speed)
-  }
-
-  function resize(w: number, h: number, dpr: number): void {
-    renderer.setPixelRatio(Math.min(dpr || 1, MAX_DPR))
-    renderer.setSize(w, h, false)
-    camera.aspect = w / Math.max(1, h)
-    lens.resize(canvas.width, canvas.height)
-    mirror?.resize(camera.aspect)
-    camera.updateProjectionMatrix()
+    spray?.update(dt, px)
+    graphics.render(car.position, s.speed)
   }
 
   let disposed = false
@@ -1177,10 +1154,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     skyDecor?.dispose()
     mountains?.dispose()
     scenery.dispose()
-    spray.dispose()
-    sun.shadow.dispose()
-    mirror?.dispose()
-    lens.dispose()
+    itemsLayer.dispose()
+    graphics.dispose()
     renderer.dispose()
   }
 
@@ -1201,7 +1176,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     setSpin: (i, angle) => { if (i >= 0 && i < spins.length) spins[i] = angle },
     setCarModel: (id, paint) => setModel(mine, id, paint),
     setOpponentModel: (i, id, paint) => { const x = slots[i]; if (x) setModel(x.rig, id, paint) },
-    resize,
+    resize: graphics.resize,
+    setGraphicsQuality: graphics.setGraphicsQuality,
     dispose,
   }
 }

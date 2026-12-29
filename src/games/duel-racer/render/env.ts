@@ -168,7 +168,9 @@ export function contactMap(night: boolean): CanvasTexture {
     for (let i = 0; i < 16; i++) {
       g.fillStyle = 'rgba(4, 5, 15, 0.094)'
       g.beginPath()
-      g.roundRect(16 + i * 1.1, 20 + i, 96 - i * 2.2, 88 - i * 2, 22 - i * 0.8)
+      const bounds = [16 + i * 1.1, 20 + i, 96 - i * 2.2, 88 - i * 2] as const
+      if (g.roundRect) g.roundRect(...bounds, 22 - i * 0.8)
+      else g.rect(...bounds)
       g.fill()
     }
     if (night) for (const x of [41, 87]) {
