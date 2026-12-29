@@ -9,6 +9,8 @@ const h = vi.hoisted(() => ({
   resets: 0,
   races: 0,
   sceneFail: false,
+  scenes: [] as string[],
+  qualityChanges: [] as string[],
   rapierFail: false,
   view: null as unknown as Record<string, unknown>,
   stepped: [] as number[],
@@ -44,9 +46,11 @@ vi.mock('./race.ts', () => ({
   disposeRace: () => {},
 }))
 vi.mock('./render/scene.ts', () => ({
-  createScene: () => {
+  createScene: (_canvas: unknown, _course: unknown, quality: string) => {
+    h.scenes.push(quality)
     if (h.sceneFail) throw new Error('webgl')
     return {
+      setGraphicsQuality: (q: string) => { h.qualityChanges.push(q) },
       draw: () => {}, bump: (dv: number) => { h.bumps.push(dv) }, setOpponent: (i: number, o: never) => { h.opps.push({ i, o }) }, resize: () => {}, dispose: () => {}, setItems: () => {}, setSpin: () => {},
       labelAt: (i: number) => (i === 0 ? { x: 0.25, y: 0.4, dist: 30 } : null),
       setCarModel: (c: string, paint?: string) => { h.carModels.push(c); h.paints.push(paint ?? 'stock') },
@@ -63,6 +67,7 @@ vi.mock('./match.ts', () => ({
   disposeMatch: () => {},
 }))
 
+import { RacerCarPick } from './RacerCarPick.tsx'
 import { RacerGame } from './RacerGame.tsx'
 import { CARS, RANKED_CAR } from './constants.ts'
 import type { MultiLink, MultiResult } from '../ui.ts'
@@ -94,6 +99,8 @@ beforeEach(() => {
   h.advanced = []
   h.resets = 0
   h.races = 0
+  h.scenes = []
+  h.qualityChanges = []
   h.sceneFail = false
   h.rapierFail = false
   h.view = matchViewOf()
@@ -376,6 +383,32 @@ describe('match mode', () => {
     expect(screen.getByTestId('racer-slip').textContent).toBe('슬립스트림!')
     expect(screen.getByText(/Z·X 아이템/)).toBeTruthy()
     r.unmount()
+  })
+
+  test('local quality works in a locked car room, survives blocked storage and changes without restarting the match', async () => {
+    const onPick = vi.fn()
+    const picker = render(<RacerCarPick options={{ car: 'm5' }} value="m5" onPick={onPick} locked />)
+    const save = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new Error('denied') })
+    try {
+      fireEvent.click(screen.getByRole('button', { name: '낮음' }))
+    } finally {
+      save.mockRestore()
+    }
+    expect(onPick).not.toHaveBeenCalled()
+    expect(localStorage.getItem('racer.graphicsQuality')).toBeNull()
+    picker.unmount()
+    mountMatch(null, 'm5')
+    await loaded()
+    const opts = h.matchOpts
+    expect(h.scenes).toEqual(['low'])
+    fireEvent.click(screen.getByRole('button', { name: '그래픽·소리 설정' }))
+    expect(screen.getByRole('button', { name: '낮음', pressed: true })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '높음' }))
+    await loaded()
+    expect(h.qualityChanges).toEqual(['high'])
+    expect(h.matchOpts).toBe(opts)
+    expect(h.scenes).toEqual(['low'])
+    expect(localStorage.getItem('racer.graphicsQuality')).toBe('high')
   })
 
   test('shows waiting, countdown, opponent name and rank', async () => {
@@ -1023,7 +1056,49 @@ describe('key settings', () => {
   })
 })
 
-// ---------------------------------------------------------------- 소리(2026-12-08)
+// ---------------------------------------------------------------- 그래픽과 소리
+describe('graphics quality', () => {
+  test('the menu defaults to high, applies choices immediately and remembers them in a new race', async () => {
+    mount()
+    await loaded()
+    expect(h.scenes).toEqual(['high'])
+    const menu = within(screen.getByRole('group', { name: '그래픽 품질' }))
+    expect(menu.getByRole('button', { name: '높음', pressed: true })).toBeTruthy()
+    const low = menu.getByRole('button', { name: '낮음' })
+    low.focus()
+    fireEvent.keyDown(low, { code: 'Enter' })
+    fireEvent.click(low)
+    expect(document.activeElement).toBe(low)
+    fireEvent.click(low, { detail: 1 })
+    expect(document.activeElement).not.toBe(low)
+    expect(h.qualityChanges).toEqual(['low'])
+    expect(localStorage.getItem('racer.graphicsQuality')).toBe('low')
+    expect(screen.getByRole('button', { name: '레이스 시작' })).toBeTruthy()
+    cleanup()
+    mount()
+    await loaded()
+    expect(h.scenes).toEqual(['high', 'low'])
+    expect(screen.getByRole('button', { name: '낮음', pressed: true })).toBeTruthy()
+    await start()
+    fireEvent.click(screen.getByRole('button', { name: '그래픽·소리 설정' }))
+    fireEvent.click(screen.getByRole('button', { name: '높음' }))
+    await loaded()
+    expect(h.qualityChanges).toEqual(['low', 'high'])
+    expect(h.races).toBe(2)
+    expect(h.scenes).toHaveLength(2)
+    expect(screen.getByTestId('racer-countdown')).toBeTruthy()
+  })
+
+  test('time attack ignores invalid settings and uses the same picker', async () => {
+    localStorage.setItem('racer.graphicsQuality', 'unknown')
+    render(<RacerGame gameId="duel-racer" mode="practice" onExit={onExit} submitTime={vi.fn()} />)
+    await loaded()
+    expect(h.scenes).toEqual(['high'])
+    fireEvent.click(screen.getByRole('button', { name: '낮음' }))
+    expect(h.qualityChanges).toEqual(['low'])
+  })
+})
+
 describe('sound', () => {
   test('practice menu turns sound off and sets volume, and remembers it', async () => {
     mount()
@@ -1040,19 +1115,19 @@ describe('sound', () => {
     expect((screen.getByRole('slider', { name: '전체 음량' }) as HTMLInputElement).value).toBe('30')
   })
 
-  test('during a race the 소리 설정 button opens the sound panel (no AudioContext in jsdom: the race still runs)', async () => {
+  test('during a race the 그래픽·소리 설정 button opens the sound panel (no AudioContext in jsdom: the race still runs)', async () => {
     mount()
     await loaded()
     fireEvent.click(screen.getByRole('button', { name: '레이스 시작' }))
     await frame()
     await frame()
     expect(screen.queryByRole('slider', { name: '엔진 소리' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: '소리 설정' }))
+    fireEvent.click(screen.getByRole('button', { name: '그래픽·소리 설정' }))
     fireEvent.change(screen.getByRole('slider', { name: '엔진 소리' }), { target: { value: '0' } })
     expect(JSON.parse(localStorage.getItem('racer.sound')!).engine).toBe(0)
   })
 
-  test('match mode also has the 소리 설정 button', async () => {
+  test('match mode also has the 그래픽·소리 설정 button', async () => {
     h.view = matchViewOf({ phase: 'countdown', heard: true, snap: { ...baseSnap(), countdown: 2 } })
     render(
       <RacerGame
@@ -1062,6 +1137,6 @@ describe('sound', () => {
       />,
     )
     await loaded()
-    expect(screen.getByRole('button', { name: '소리 설정' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '그래픽·소리 설정' })).toBeTruthy()
   })
 })

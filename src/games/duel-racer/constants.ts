@@ -129,13 +129,13 @@ export type CarSpec = {
 const ANATHLYST = 'anathlyst (Sketchfab, free to use)'
 const GT2PSX = 'GT2/PSX Style (Sketchfab, free to use)'
 export const CARS: Record<CarId, CarSpec> = {
-  bx300: { id: 'bx300', name: '호라이 BX300', blurb: '균형형', top: 51.5, accel: 3.0, turn: 1.2, nitro: 12, exhaust: [[0.45, 0.32, -2.26], [-0.45, 0.32, -2.26]], credit: ANATHLYST },
-  aventus: { id: 'aventus', name: '에메리 아벤투스', blurb: '최고 속도', top: 190 / 3.6, accel: 3.1, turn: 1.16, nitro: 12, exhaust: [[0.5, 0.34, -2.39], [-0.5, 0.34, -2.39]], credit: ANATHLYST },
-  charger: { id: 'charger', name: '닷지 차저', blurb: '가속·속도', top: 52.25, accel: 2.9, turn: 1.14, nitro: 12, exhaust: [[0.55, 0.3, -2.8], [-0.55, 0.3, -2.8]], credit: GT2PSX },
-  m5: { id: 'm5', name: 'BMW M5', blurb: '빠른 세단', top: 52, accel: 2.95, turn: 1.17, nitro: 12, exhaust: [[0.5, 0.28, -2.5], [-0.5, 0.28, -2.5]], credit: GT2PSX },
-  p993: { id: 'p993', name: '포르쉐 911', blurb: '가속·핸들링', top: 51, accel: 2.95, turn: 1.23, nitro: 12, exhaust: [[0.38, 0.3, -2.1], [-0.38, 0.3, -2.1]], credit: GT2PSX },
-  rmx: { id: 'rmx', name: '키네토 RM-X', blurb: '핸들링', top: 50.5, accel: 3.05, turn: 1.26, nitro: 12, exhaust: [[0.42, 0.32, -2.28], [-0.42, 0.32, -2.28]], credit: ANATHLYST },
-  aristocrat: { id: 'aristocrat', name: '데일 아리스토크랫', blurb: '강한 니트로', top: 50.75, accel: 3.1, turn: 1.18, nitro: 14, exhaust: [[0.5, 0.32, -2.78], [-0.5, 0.32, -2.78]], credit: ANATHLYST },
+  bx300: { id: 'bx300', name: '호라이 BX300', blurb: '균형형', top: 51.5, accel: 3.0, turn: 1.2, nitro: 12, exhaust: [[0.5, 0.33, -2.215], [-0.5, 0.33, -2.215]], credit: ANATHLYST },
+  aventus: { id: 'aventus', name: '에메리 아벤투스', blurb: '최고 속도', top: 190 / 3.6, accel: 3.1, turn: 1.16, nitro: 12, exhaust: [[0.49, 0.325, -2.32], [-0.49, 0.325, -2.32]], credit: ANATHLYST },
+  charger: { id: 'charger', name: '닷지 차저', blurb: '가속·속도', top: 52.25, accel: 2.9, turn: 1.14, nitro: 12, exhaust: [[0.455, 0.37, -2.755], [-0.455, 0.37, -2.755]], credit: GT2PSX },
+  m5: { id: 'm5', name: 'BMW M5', blurb: '빠른 세단', top: 52, accel: 2.95, turn: 1.17, nitro: 12, exhaust: [[0.44, 0.293, -2.506], [-0.44, 0.293, -2.506]], credit: GT2PSX },
+  p993: { id: 'p993', name: '포르쉐 911', blurb: '가속·핸들링', top: 51, accel: 2.95, turn: 1.23, nitro: 12, exhaust: [[0.47, 0.248, -2.106], [-0.47, 0.248, -2.106]], credit: GT2PSX },
+  rmx: { id: 'rmx', name: '키네토 RM-X', blurb: '핸들링', top: 50.5, accel: 3.05, turn: 1.26, nitro: 12, exhaust: [[0.548, 0.258, -2.189], [-0.548, 0.258, -2.189]], credit: ANATHLYST },
+  aristocrat: { id: 'aristocrat', name: '데일 아리스토크랫', blurb: '강한 니트로', top: 50.75, accel: 3.1, turn: 1.18, nitro: 14, exhaust: [[0.56, 0.313, -2.721], [-0.56, 0.313, -2.721]], credit: ANATHLYST },
 }
 /** 랭크 대국에서 두 사람이 모두 타는 차(성능이 기준값인 균형형) */
 export const RANKED_CAR: CarId = 'bx300'

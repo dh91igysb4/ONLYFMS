@@ -1,26 +1,42 @@
 // 레이스 3D 장면 (레이싱 설계 §5.4·§5.5): 네온 밤 도시 위 고가 도로, 내 차, 추격 카메라.
 // 테스트하지 않는 얇은 그리기 계층이다. 계산(카메라·건물 배치)은 camera.ts·city.ts에 있다.
 import {
-  AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
+  AdditiveBlending, BackSide, Box3, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry,
   DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial,
-  DataTexture, IcosahedronGeometry, MeshLambertMaterial, MeshStandardMaterial, NearestFilter, Object3D, PerspectiveCamera,
+  DataTexture, IcosahedronGeometry, MeshLambertMaterial, MeshStandardMaterial, LinearFilter, NearestFilter, Object3D, PerspectiveCamera,
   CanvasTexture, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, Scene, ShaderMaterial, SphereGeometry, Texture, Vector3,
-  WebGLRenderer, type WebGLProgramParametersWithUniforms,
+  PCFShadowMap, SpotLight, WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { CAR_HALF, CARS, type CarId } from '../constants.ts'
-import { buildRoad, sideAt } from '../course/road.ts'
+import { buildRoad } from '../course/road.ts'
 import type { Course } from '../course/types.ts'
+import type { GraphicsQuality } from '../prefs.ts'
 import { quatYPR } from '../physics/world.ts'
 import type { Pose, RaceSnapshot } from '../race.ts'
-import { bumpTrauma, chaseCamera, decayTrauma, shakeOffset, type CamPose } from './camera.ts'
+import { bumpTrauma, chaseCamera, frameCar, decayTrauma, shakeOffset, type CamPose } from './camera.ts'
 import { cityBlocks } from './city.ts'
-import { curbSpots, finishGate, lampSpots, pillarSpots, sceneryOpts, scenerySpots, shouldSkid, signSpots } from './props.ts'
+import { curbSpots, finishGate, lampSpots, pillarSpots, shouldSkid } from './props.ts'
 import { THEMES } from './themes.ts'
 import { createFlames, emitFlames, flameColor, flameSize, stepFlames } from './flames.ts'
 import { bodyHue, repaint, type Body, type PaintId } from './paint.ts'
 import { createItemsLayer, type CarMark, type ItemsDraw } from './items.ts'
-import { createSkyDecor, floorShader } from './env.ts'
+import { bridgeDeck, markerTexture, rampTexture, turnMarkers, guardRail } from './trackside.ts'
+import { createAirfield } from './airfield.ts'
+import { createCanyonScenery } from './canyonScenery.ts'
+import { createCoastScenery } from './coastScenery.ts'
+import { citySigns, createNightDistrict, windowShader } from './nightCity.ts'
+import { createWinterForest } from './winterForest.ts'
+import { createWinterSky } from './winterSky.ts'
+import { createRaceGraphics } from './raceGraphics.ts'
+import { winterBanks } from './winterBanks.ts'
+import { createHorizon } from './horizon.ts'
+import { headlightMist } from './headlightMist.ts'
+import { dressCar, fadeOpponent, restoreLenses } from './carFinish.ts'
+import { wheelGeometry } from './carWheel.ts'
+import { plateTexture, rearTrim } from './carTrim.ts'
+import { dressRoad } from './asphalt.ts'
+import { createSkyDecor, floorShader, glowTex, contactMap, exhaustMap } from './env.ts'
 
 /**
  * 상대 차(온라인 대국). prev → pose를 alpha로 보간한다. fresh가 아니면(소식 끊김) 반투명.
@@ -50,28 +66,28 @@ export type Scene3D = {
   setItems(d: ItemsDraw | null, marks: CarMark[]): void
   /** 기절 회전 그림: 차 모델만 돌린다(0 = 나, 1.. = 상대 칸). 물리 차체는 그대로 */
   setSpin(i: number, angle: number): void
+  setGraphicsQuality(quality: GraphicsQuality): void
   resize(w: number, h: number, dpr: number): void
   dispose(): void
 }
 
-const MAX_DPR = 2
-/** 차 몸체 원점에서 본 땅 높이(m): 바퀴 고정점 -0.3, 늘어진 서스펜션·바퀴 반지름을 뺀 어림값 */
-const GROUND_Y = -0.9
+/** 평지 주행 시 물리 차체 원점은 지면에서 0.995m 위. 모델의 바퀴 바닥은 로컬 y=0이다. */
+const GROUND_Y = -0.99
 /** 드리프트 시작 점프(그림만): 높이(m)와 시간(s) */
 const HOP_HEIGHT = 0.16
 const HOP_SEC = 0.25
-/** 모델 바퀴 반지름(m, 굴리는 속도) */
-const WHEEL_RADIUS_VIS = 0.325
 
-export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D {
+export function createScene(canvas: HTMLCanvasElement, course: Course, quality: GraphicsQuality = 'high'): Scene3D {
   let renderer: WebGLRenderer
   try {
-    renderer = new WebGLRenderer({ canvas, antialias: true })
+    // 장면의 가장자리 보정은 렌즈의 다중 샘플 렌더 타깃에서 한 번만 한다.
+    renderer = new WebGLRenderer({ canvas, antialias: false })
   } catch {
     throw new Error('webgl')
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR))
   const theme = THEMES[course.theme] ?? THEMES['neon-sky']
+  const winter = course.theme === 'alpine'
+  const shadows = !theme.stars
   const far = theme.fog[1]
   renderer.setClearColor(theme.bg)
   const scene = new Scene()
@@ -83,13 +99,28 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const sun = new DirectionalLight(theme.sun.color, theme.sun.intensity)
   sun.position.set(...theme.sun.dir)
   scene.add(sun)
+  const sunOffset = sun.position.clone().normalize().multiplyScalar(124)
+  if (shadows) {
+    renderer.shadowMap.autoUpdate = false
+    renderer.shadowMap.type = PCFShadowMap
+    const shadow = sun.shadow
+    shadow.mapSize.set(1536, 1536)
+    Object.assign(shadow.camera, { left: -62, right: 62, top: 48, bottom: -48, near: 3, far: 240 })
+    shadow.camera.updateProjectionMatrix()
+    shadow.bias = -0.00032
+    shadow.normalBias = 0.035
+    shadow.radius = 2
+    scene.add(sun.target)
+  }
 
   const geometries: BufferGeometry[] = []
   const materials: Material[] = []
   const instanced: InstancedMesh[] = []
+  const textures: Texture[] = []
+  const tex = (x: Texture) => (textures.push(x), x)
   const g = <T extends BufferGeometry>(x: T) => (geometries.push(x), x)
   const m = <T extends Material>(x: T) => (materials.push(x), x)
-  const inst = (geo: BufferGeometry, mat: Material, n: number) => {
+  const inst = <T extends Material>(geo: BufferGeometry, mat: T, n: number) => {
     const x = new InstancedMesh(geo, mat, Math.max(1, n))
     instanced.push(x)
     x.count = n
@@ -99,39 +130,29 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const mat4 = new Matrix4()
   const rnd = mulberry32(17)
 
-  // ---- 하늘: 위→지평선 그라데이션 구(카메라를 따라간다), 밤 맵은 별
-  const skyGeo = g(new SphereGeometry(far * 0.92, 24, 12))
-  {
-    const top = new Color(theme.sky[0])
-    const hor = new Color(theme.sky[1])
-    const pos = skyGeo.getAttribute('position')
-    const col = new Float32Array(pos.count * 3)
-    const c = new Color()
-    for (let i = 0; i < pos.count; i++) {
-      const k = Math.max(0, Math.min(1, pos.getY(i) / (far * 0.92) * 1.6))
-      c.copy(hor).lerp(top, k)
-      col.set([c.r, c.g, c.b], i * 3)
-    }
-    skyGeo.setAttribute('color', new BufferAttribute(col, 3))
-  }
-  const sky = new Mesh(skyGeo, m(new MeshBasicMaterial({ vertexColors: true, side: BackSide, fog: false, depthWrite: false })))
+  // ---- 카메라를 따라가는 하늘과 원경
+  const mountains = winter ? createWinterSky(far) : null
+  const panorama = mountains?.map ?? tex(createHorizon(theme, course.theme))
+  const sky = mountains?.root ?? new Mesh(g(new SphereGeometry(far * 0.92, 64, 32)), m(new MeshBasicMaterial({
+    map: panorama, side: BackSide, fog: false, depthWrite: false, toneMapped: false,
+  })))
   sky.renderOrder = -2
   scene.add(sky)
   let stars: Points | null = null
-  // 해·달 원반과 낮 맵 구름(2026-12-08)
-  const skyDecor = createSkyDecor(scene, theme, course.theme, far, m)
+  // 해와 달은 하늘 구 위에 따로 그린다.
+  const skyDecor = winter ? null : createSkyDecor(scene, theme, course.theme, far, m)
   if (theme.stars) {
     const n = 700
     const sp = new Float32Array(n * 3)
     for (let i = 0; i < n; i++) {
       const az = rnd() * Math.PI * 2
-      const el = 0.12 + rnd() * 1.3
+      const el = 0.33 + rnd() * 1.18
       const r = far * 0.85
       sp.set([Math.cos(az) * Math.cos(el) * r, Math.sin(el) * r, Math.sin(az) * Math.cos(el) * r], i * 3)
     }
     const sg = g(new BufferGeometry())
     sg.setAttribute('position', new BufferAttribute(sp, 3))
-    stars = new Points(sg, m(new PointsMaterial({ color: '#ffffff', size: 2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85 })))
+    stars = new Points(sg, m(new PointsMaterial({ color: '#ffffff', size: 1.45, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.68 })))
     scene.add(stars)
   }
 
@@ -146,9 +167,10 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const floorMat = m(new MeshLambertMaterial({ color: theme.floor.color }))
   // 땅 무늬(2026-12-08): 맵마다 격자·보도·바다·모래·풀밭
   const floorTime = floorShader(floorMat, course.theme, course.theme === 'neon-sky' ? '#a23bff' : theme.edge)
-  const floor = new Mesh(g(new PlaneGeometry(4000, 4000)), floorMat)
+  const floor = new Mesh(g(new PlaneGeometry(x1 - x0 + 2 * far, z1 - z0 + 2 * far)), floorMat)
   floor.rotation.x = -Math.PI / 2
   floor.position.set(cx, minY - theme.floor.drop, cz)
+  floor.receiveShadow = shadows
   scene.add(floor)
 
   // ---- 도로·벽·차선
@@ -158,66 +180,45 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   roadGeo.setIndex(new BufferAttribute(road.indices, 1))
   roadGeo.computeVertexNormals()
   const roadMat = m(new MeshLambertMaterial({ color: theme.road }))
-  grainShader(roadMat)
-  scene.add(new Mesh(roadGeo, roadMat))
-  if (road.walls.indices.length > 0) {
+  dressRoad(roadGeo, roadMat, course, theme)
+  const pavement = new Mesh(roadGeo, roadMat)
+  pavement.receiveShadow = shadows
+  scene.add(pavement)
+  if (winter) {
+    const snow = m(new MeshLambertMaterial({ color: theme.floor.color, vertexColors: true }))
+    floorShader(snow, course.theme, theme.edge)
+    const banks = new Mesh(g(winterBanks(course)), snow)
+    banks.castShadow = banks.receiveShadow = true
+    scene.add(banks)
+  } else if (road.walls.indices.length > 0) {
     const wallGeo = g(new BufferGeometry())
     wallGeo.setAttribute('position', new BufferAttribute(road.walls.positions, 3))
     wallGeo.setIndex(new BufferAttribute(road.walls.indices, 1))
     wallGeo.computeVertexNormals()
-    const wallMat = theme.wall.glow
-      ? new MeshBasicMaterial({ color: theme.wall.color, side: DoubleSide })
-      : new MeshLambertMaterial({ color: theme.wall.color, side: DoubleSide })
-    scene.add(new Mesh(wallGeo, m(wallMat)))
+    const rail = tex(guardRail(wallGeo))
+    const wallMat = m(new MeshBasicMaterial({ map: rail, side: DoubleSide }))
+    scene.add(new Mesh(wallGeo, wallMat))
   }
-  // 가장자리 실선: 도로 양쪽 안쪽 0.5m에 얇은 띠
-  scene.add(new Mesh(edgeStrips(course, g), m(new MeshBasicMaterial({ color: theme.edge, side: DoubleSide }))))
-  // 중심선 점선
-  const dash = g(new PlaneGeometry(0.25, 3))
-  const dashes = inst(dash, m(new MeshBasicMaterial({ color: theme.lane })), Math.ceil(course.centerline.length / 3))
-  let dn = 0
-  for (let i = 0; i + 1 < course.centerline.length; i += 3) {
-    const p = course.centerline[i]
-    const q = course.centerline[i + 1]
-    tmp.position.set(p.x, p.y + 0.03, p.z)
-    tmp.rotation.set(0, Math.atan2(q.x - p.x, q.z - p.z), 0)
-    tmp.rotateX(-Math.PI / 2)
-    tmp.updateMatrix()
-    dashes.setMatrixAt(dn++, tmp.matrix)
+  if (course.theme === 'neon-sky' || course.theme === 'coast') {
+    scene.add(new Mesh(g(bridgeDeck(course)), m(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }))))
   }
-  dashes.count = dn
-  scene.add(dashes)
-
-  // ---- 평지(연습): 속도·미끄러짐이 보이게 바닥에 20m 격자(옅은 선)
-  if (course.theme === 'plain') {
-    const GRID = 20
-    const len = course.centerline[course.centerline.length - 1].z
-    const half = course.width[0] / 2
-    const nx = Math.floor((half * 2) / GRID) + 1
-    const nz = Math.floor(len / GRID) + 1
-    const line = g(new PlaneGeometry(1, 1))
-    const gm = inst(line, m(new MeshBasicMaterial({ color: '#7b808a', polygonOffset: true, polygonOffsetFactor: -1 })), nx + nz)
-    let gi = 0
-    for (let k = 0; k < nx; k++) {
-      tmp.position.set(-half + k * GRID, 0.02, len / 2)
-      tmp.rotation.set(-Math.PI / 2, 0, 0)
-      tmp.scale.set(0.12, len, 1)
+  const markers = turnMarkers(course)
+  if (markers.length) {
+    const map = tex(markerTexture(theme.stars))
+    const mat = m(new MeshBasicMaterial({ map, side: DoubleSide, alphaTest: 0.45 }))
+    const boards = inst(g(new PlaneGeometry(2.9, 2.9)), mat, markers.length)
+    markers.forEach((k, i) => {
+      tmp.position.set(k.x, k.y + 1.44, k.z)
+      // 뒷면에서 보면 오른쪽 화살표가 왼쪽을 가리킨다.
+      tmp.rotation.set(0, k.yaw + (k.turn > 0 ? Math.PI : 0), 0)
       tmp.updateMatrix()
-      gm.setMatrixAt(gi++, tmp.matrix)
-    }
-    for (let k = 0; k < nz; k++) {
-      tmp.position.set(0, 0.02, k * GRID)
-      tmp.rotation.set(-Math.PI / 2, 0, 0)
-      tmp.scale.set(half * 2, 0.12, 1)
-      tmp.updateMatrix()
-      gm.setMatrixAt(gi++, tmp.matrix)
-    }
-    gm.count = gi
-    scene.add(gm)
+      boards.setMatrixAt(i, tmp.matrix)
+    })
+    scene.add(boards)
   }
 
   // ---- 굽은 곳 연석(빨강·흰 번갈아, 가장자리에 살짝 솟은 띠)
-  {
+  if (!winter) {
     const curbs = curbSpots(course, 2)
     if (curbs.length > 0) {
       const cm = inst(g(new BoxGeometry(0.9, 0.12, 2.3)), m(new MeshLambertMaterial({ color: '#ffffff' })), curbs.length)
@@ -291,6 +292,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
         tmp.updateMatrix()
         cap.setMatrixAt(i, tmp.matrix)
       })
+      shaft.castShadow = cap.castShadow = shadows
       scene.add(shaft, cap)
       if (course.theme === 'neon-sky') {
         // 기둥 옆 네온 띠
@@ -308,14 +310,20 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   }
 
   // ---- 점프대·착지대
-  const rampMat = m(new MeshLambertMaterial({ color: theme.stars ? '#ff2bd6' : '#e8642c', emissive: theme.stars ? '#5a0a4c' : '#3a1206' }))
+  let rampMat: MeshLambertMaterial | undefined
   const platMat = m(new MeshLambertMaterial({ color: '#3a3d52' }))
   for (const b of course.boxes) {
     if (b.kind === 'building' || b.kind === 'rock' || b.kind === 'ground' || b.kind === 'barrier') continue
-    const mesh = new Mesh(g(new BoxGeometry(b.half.x * 2, b.half.y * 2, b.half.z * 2)), b.kind === 'platform' || (b.kind === 'shortcut' && b.half.z > 10) ? platMat : rampMat)
+    const ramp = b.kind === 'ramp' || (b.kind === 'shortcut' && b.half.z <= 10)
+    if (ramp && !rampMat) {
+      const map = tex(rampTexture(theme.stars))
+      rampMat = m(new MeshLambertMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: theme.stars ? 0.65 : 0.16 }))
+    }
+    const mesh = new Mesh(g(new BoxGeometry(b.half.x * 2, b.half.y * 2, b.half.z * 2)), ramp && rampMat ? rampMat : platMat)
     const q = quatYPR(b.rot.yaw, b.rot.pitch, b.rot.roll)
     mesh.position.set(b.center.x, b.center.y, b.center.z)
     mesh.quaternion.set(q.x, q.y, q.z, q.w)
+    mesh.castShadow = mesh.receiveShadow = shadows
     scene.add(mesh)
   }
 
@@ -427,23 +435,20 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     const q = quatYPR(b.rot.yaw, b.rot.pitch, b.rot.roll)
     o.position.set(b.center.x, b.center.y, b.center.z)
     o.quaternion.set(q.x, q.y, q.z, q.w)
+    if (shadows) o.traverse(child => { child.castShadow = true })
     scene.add(o)
   }
 
-  // ---- 도로 옆 건물·바위(코스 상자, 부딪힌다): 몸통 + 띠(창문 줄·지층)
-  const sideBoxes = course.boxes.filter((b) => b.kind === 'building' || b.kind === 'rock')
+  // ---- 시가지 건물과 조명
+  const sideBoxes = course.boxes.filter((b) => b.kind === 'building')
   const unit = g(new BoxGeometry(1, 1, 1))
   if (sideBoxes.length > 0) {
     const bodyMat = m(new MeshLambertMaterial({ color: '#ffffff' }))
-    if (theme.block.bandsGlow) windowShader(bodyMat, 0.4)
-    else strataShader(bodyMat)
+    windowShader(bodyMat, 0.4)
     const body = inst(unit, bodyMat, sideBoxes.length)
-    const bandMat = theme.block.bandsGlow ? new MeshBasicMaterial({ color: '#ffffff' }) : new MeshLambertMaterial({ color: '#ffffff' })
-    const bandsPer = theme.block.bandsGlow ? 3 : 2
-    const bands = inst(unit, m(bandMat), sideBoxes.length * bandsPer)
+    const bands = inst(unit, m(new MeshBasicMaterial()), sideBoxes.length)
     const base = new Color(theme.block.color)
     const c = new Color()
-    let bi = 0
     sideBoxes.forEach((b, i) => {
       const q = quatYPR(b.rot.yaw, 0, 0)
       tmp.quaternion.set(q.x, q.y, q.z, q.w)
@@ -452,15 +457,12 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       tmp.updateMatrix()
       body.setMatrixAt(i, tmp.matrix)
       body.setColorAt(i, c.copy(base).offsetHSL(0, 0, (rnd() - 0.5) * 0.08))
-      for (let k = 0; k < bandsPer; k++) {
-        const y = b.center.y - b.half.y + 4 + rnd() * Math.max(1, b.half.y * 2 - 6)
-        tmp.position.set(b.center.x, y, b.center.z)
-        tmp.scale.set(b.half.x * 2 + 0.2, theme.block.bandsGlow ? 0.5 : 1.6, b.half.z * 2 + 0.2)
-        tmp.updateMatrix()
-        bands.setMatrixAt(bi, tmp.matrix)
-        bands.setColorAt(bi, c.set(theme.block.bands[Math.floor(rnd() * theme.block.bands.length)]))
-        bi++
-      }
+      const y = b.center.y - b.half.y + 4 + rnd() * Math.max(1, b.half.y * 2 - 6)
+      tmp.position.set(b.center.x, y, b.center.z)
+      tmp.scale.set(b.half.x * 2 + 0.2, 0.18, b.half.z * 2 + 0.2)
+      tmp.updateMatrix()
+      bands.setMatrixAt(i, tmp.matrix)
+      bands.setColorAt(i, c.set(theme.block.bands[Math.floor(rnd() * theme.block.bands.length)]))
     })
     scene.add(body, bands)
     // 옥상(시가지): 실외기·물탱크, 몇몇은 안테나 + 빨간 경고등
@@ -510,109 +512,19 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     }
   }
 
-  // ---- 길가 소품: 해안 소나무(모래 둔덕 위), 협곡 선인장·바위
-  {
-    const so = sceneryOpts(course)
-    if (so) {
-      const spots = scenerySpots(course, so)
-      if (course.theme === 'coast' || course.theme === 'alpine') {
-        const trunks = inst(g(new CylinderGeometry(0.25, 0.4, 1, 6)), m(new MeshLambertMaterial({ color: '#5a3a24' })), spots.length)
-        const leafGeo = g(new ConeGeometry(1, 1, 8))
-        const leafMat = m(new MeshLambertMaterial({ color: '#ffffff' }))
-        const leaves = inst(leafGeo, leafMat, spots.length * 3)
-        const mounds = inst(g(new SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), m(new MeshLambertMaterial({ color: course.theme === 'coast' ? '#d9c08a' : '#5a4632' })), spots.length)
-        const c = new Color()
-        spots.forEach((sp, i) => {
-          const h = 13 * sp.scale
-          tmp.rotation.set(0, sp.yaw, 0)
-          // 해안은 바다 위 모래 둔덕, 산길은 풀밭에 묻힌 작은 흙더미
-          tmp.position.set(sp.pos.x, sp.pos.y + (course.theme === 'coast' ? 0.5 : -0.3), sp.pos.z)
-          tmp.scale.set((course.theme === 'coast' ? 5 : 1.6) * sp.scale, course.theme === 'coast' ? 1.6 : 0.6, (course.theme === 'coast' ? 5 : 1.6) * sp.scale)
-          tmp.updateMatrix()
-          mounds.setMatrixAt(i, tmp.matrix)
-          tmp.position.set(sp.pos.x, sp.pos.y + h * 0.3, sp.pos.z)
-          tmp.scale.set(sp.scale, h * 0.6, sp.scale)
-          tmp.updateMatrix()
-          trunks.setMatrixAt(i, tmp.matrix)
-          for (let k = 0; k < 3; k++) {
-            const r = (2.6 - k * 0.6) * sp.scale
-            tmp.position.set(sp.pos.x, sp.pos.y + h * (0.45 + k * 0.17), sp.pos.z)
-            tmp.scale.set(r, h * 0.32, r)
-            tmp.updateMatrix()
-            leaves.setMatrixAt(i * 3 + k, tmp.matrix)
-            leaves.setColorAt(i * 3 + k, c.set('#2f5a3a').offsetHSL(0, 0, (k * 0.03) + (rnd() - 0.5) * 0.05))
-          }
-        })
-        scene.add(trunks, leaves, mounds)
-      } else {
-        const cactusMat = m(new MeshLambertMaterial({ color: '#4f7a3a' }))
-        const stemGeo = g(new CylinderGeometry(0.45, 0.5, 1, 8))
-        const cacti = spots.filter((sp) => sp.kind !== 0)
-        const rocks = spots.filter((sp) => sp.kind === 0)
-        const stems = inst(stemGeo, cactusMat, cacti.length)
-        const arms = inst(stemGeo, cactusMat, cacti.length * 2)
-        const elbows = inst(stemGeo, cactusMat, cacti.length * 2)
-        let ai = 0
-        cacti.forEach((sp, i) => {
-          const h = 4 + sp.scale * 3
-          tmp.rotation.set(0, sp.yaw, 0)
-          tmp.position.set(sp.pos.x, sp.pos.y + h / 2, sp.pos.z)
-          tmp.scale.set(sp.scale, h, sp.scale)
-          tmp.updateMatrix()
-          stems.setMatrixAt(i, tmp.matrix)
-          for (const k of sp.kind === 2 ? [1, -1] : [1]) {
-            const ax = Math.cos(sp.yaw) * k
-            const az = -Math.sin(sp.yaw) * k
-            const y = h * (0.4 + 0.15 * (k > 0 ? 0 : 1))
-            // 옆으로 나온 팔
-            tmp.rotation.set(0, sp.yaw, Math.PI / 2)
-            tmp.position.set(sp.pos.x + ax * 0.9 * sp.scale, sp.pos.y + y, sp.pos.z + az * 0.9 * sp.scale)
-            tmp.scale.set(sp.scale * 0.7, 1.4 * sp.scale, sp.scale * 0.7)
-            tmp.updateMatrix()
-            arms.setMatrixAt(ai, tmp.matrix)
-            // 위로 꺾인 팔끝
-            tmp.rotation.set(0, sp.yaw, 0)
-            tmp.position.set(sp.pos.x + ax * 1.6 * sp.scale, sp.pos.y + y + 1.1 * sp.scale, sp.pos.z + az * 1.6 * sp.scale)
-            tmp.scale.set(sp.scale * 0.65, 2.2 * sp.scale, sp.scale * 0.65)
-            tmp.updateMatrix()
-            elbows.setMatrixAt(ai, tmp.matrix)
-            ai++
-          }
-        })
-        arms.count = ai
-        elbows.count = ai
-        const boulders = inst(g(new IcosahedronGeometry(1, 0)), m(new MeshLambertMaterial({ color: '#ffffff' })), rocks.length)
-        const c = new Color()
-        rocks.forEach((sp, i) => {
-          const r = 1.5 + sp.scale * 3
-          tmp.rotation.set(rnd(), sp.yaw, rnd())
-          tmp.position.set(sp.pos.x, sp.pos.y + r * 0.35, sp.pos.z)
-          tmp.scale.set(r * 1.3, r * 0.8, r)
-          tmp.updateMatrix()
-          boulders.setMatrixAt(i, tmp.matrix)
-          boulders.setColorAt(i, c.set(theme.block.color).offsetHSL(0, 0, (rnd() - 0.5) * 0.12))
-        })
-        scene.add(stems, arms, elbows, boulders)
-      }
-    }
-  }
+  const airfield = course.theme === 'plain' ? createAirfield(course) : null
+  const scenery = airfield ?? (winter ? createWinterForest(course)
+    : course.theme === 'coast' ? createCoastScenery(course)
+    : course.theme === 'canyon' ? createCanyonScenery(course) : createNightDistrict(course))
+  scene.add(scenery.root)
   // 시가지 네온 간판(건물 앞면)
   if (course.theme === 'neon-street') {
-    const signs = signSpots(course, 4)
-    const sm = inst(g(new PlaneGeometry(1, 1)), m(new MeshBasicMaterial({ color: '#ffffff', side: DoubleSide })), signs.length)
-    const c = new Color()
-    signs.forEach((sg, i) => {
-      tmp.position.set(sg.pos.x, sg.pos.y, sg.pos.z)
-      tmp.rotation.set(0, sg.yaw, 0)
-      tmp.scale.set(sg.size.w, sg.size.h, 1)
-      tmp.updateMatrix()
-      sm.setMatrixAt(i, tmp.matrix)
-      sm.setColorAt(i, c.set(theme.block.bands[sg.color % theme.block.bands.length]))
-    })
-    scene.add(sm)
+    const signs = citySigns(course)
+    instanced.push(signs)
+    scene.add(signs)
   }
 
-  // ---- 먼 배경: 고가 도시는 아래 도시, 해안은 먼 산, 협곡은 먼 메사
+  // ---- 고가도로 아래 도시
   if (course.theme === 'neon-sky') {
     const blocks = cityBlocks(course, 1)
     const towerMat = m(new MeshLambertMaterial({ color: '#141228' }))
@@ -623,53 +535,30 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       mat4.makeScale(b.half.x * 2, b.half.y * 2, b.half.z * 2).setPosition(b.center.x, b.center.y, b.center.z)
       towers.setMatrixAt(i, mat4)
       for (let k = 0; k < 2; k++) {
-        mat4.makeScale(b.half.x * 2 + 0.3, k === 0 ? 1.2 : 0.4, b.half.z * 2 + 0.3).setPosition(b.center.x, b.center.y + b.half.y - 3 - k * (6 + rnd() * 20), b.center.z)
+        mat4.makeScale(b.half.x * 2 + 0.3, k === 0 ? 0.5 : 0.18, b.half.z * 2 + 0.3).setPosition(b.center.x, b.center.y + b.half.y - 3 - k * (6 + rnd() * 20), b.center.z)
         bands.setMatrixAt(i * 2 + k, mat4)
-        bands.setColorAt(i * 2 + k, new Color(b.glow))
+        bands.setColorAt(i * 2 + k, new Color(b.glow).multiplyScalar(0.65))
       }
     })
     scene.add(towers, bands)
-  } else if (course.theme === 'coast' || course.theme === 'canyon' || course.theme === 'alpine') {
-    const n = 46
-    const cones = course.theme !== 'canyon'
-    const hills = inst(cones ? g(new ConeGeometry(1, 1, 7)) : unit, m(new MeshLambertMaterial({ color: '#ffffff' })), n)
-    const span = Math.max(x1 - x0, z1 - z0) / 2 + 350
-    const c = new Color()
-    // 산길: 먼 산 꼭대기 눈(2026-12-08)
-    const snow = course.theme === 'alpine' ? inst(g(new ConeGeometry(1, 1, 7)), m(new MeshLambertMaterial({ color: '#f4f8fc' })), n) : null
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + rnd() * 0.1
-      const r = span + rnd() * 250
-      const h = cones ? 90 + rnd() * 160 : 40 + rnd() * 90
-      const w = cones ? 120 + rnd() * 160 : 80 + rnd() * 140
-      tmp.position.set(cx + Math.cos(a) * r, minY - theme.floor.drop + h / 2, cz + Math.sin(a) * r)
-      tmp.rotation.set(0, rnd() * Math.PI, 0)
-      const d = w * (0.6 + rnd() * 0.6)
-      tmp.scale.set(w, h, d)
-      tmp.updateMatrix()
-      hills.setMatrixAt(i, tmp.matrix)
-      if (snow) {
-        // 같은 꼭짓점을 둔 작은 원뿔(조금 굵게 덮어 산 면에 묻히지 않게)
-        const k = 0.34
-        tmp.position.y += h / 2 - (h * k) / 2 + 0.3
-        tmp.scale.set(w * k * 1.05, h * k, d * k * 1.05)
-        tmp.updateMatrix()
-        snow.setMatrixAt(i, tmp.matrix)
-      }
-      hills.setColorAt(i, c.set(course.theme === 'coast' ? '#3e4a6e' : course.theme === 'alpine' ? '#5f6f78' : '#c0784a').offsetHSL(0, 0, (rnd() - 0.5) * 0.1))
-    }
-    scene.add(hills)
-    if (snow) scene.add(snow)
   }
 
-  // ---- 가로등: 기둥 + 등(스스로 빛남) + 도로에 비친 빛 웅덩이
+  // ---- 가로등. 전구 주변에만 작은 빛무리를 더한다.
   if (theme.lamps) {
     const spots = lampSpots(course, theme.lamps.every, 1.2)
     const poles = inst(g(new CylinderGeometry(0.12, 0.16, 1, 6)), m(new MeshLambertMaterial({ color: '#2a2c36' })), spots.length)
     const heads = inst(g(new BoxGeometry(1.4, 0.25, 0.5)), m(new MeshBasicMaterial({ color: theme.lamps.color })), spots.length)
     const armsL = inst(g(new BoxGeometry(0.1, 0.1, 1.6)), m(new MeshLambertMaterial({ color: '#2a2c36' })), spots.length)
-    const bases = inst(g(new CylinderGeometry(0.3, 0.35, 0.6, 8)), m(new MeshLambertMaterial({ color: '#3a3c46' })), spots.length)
-    const pools = inst(g(new CircleGeometry(4.5, 16)), m(new MeshBasicMaterial({ color: theme.lamps.color, transparent: true, opacity: 0.16, blending: AdditiveBlending, depthWrite: false })), spots.length)
+    const bases = inst(g(new BoxGeometry(0.7, 0.64, 1.95)), m(new MeshLambertMaterial({ color: '#3a3c46' })), spots.length)
+    const glowMap = glowTex()
+    const halos = glowMap && inst(g(new PlaneGeometry(6.4, 4.8)), m(new MeshBasicMaterial({
+      map: tex(glowMap), color: theme.lamps.color, side: DoubleSide, transparent: true, blending: AdditiveBlending,
+      opacity: theme.stars ? 0.54 : 0.24, depthWrite: false,
+    })), spots.length)
+    if (halos) {
+      halos.material.forceSinglePass = true
+      scene.add(halos)
+    }
     const H = 7
     spots.forEach((sp, i) => {
       tmp.rotation.set(0, 0, 0)
@@ -682,34 +571,37 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       tmp.scale.set(1, 1, 1)
       tmp.updateMatrix()
       heads.setMatrixAt(i, tmp.matrix)
+      if (halos) {
+        tmp.rotation.set(0, sp.yaw, 0)
+        tmp.updateMatrix()
+        halos.setMatrixAt(i, tmp.matrix)
+      }
       tmp.position.set(sp.pos.x + sp.arm.x * 0.6, sp.pos.y + H - 0.35, sp.pos.z + sp.arm.z * 0.6)
       tmp.rotation.set(0, Math.atan2(sp.arm.x, sp.arm.z), 0)
       tmp.updateMatrix()
       armsL.setMatrixAt(i, tmp.matrix)
-      tmp.position.set(sp.pos.x, sp.pos.y - 0.2, sp.pos.z)
-      tmp.rotation.set(0, 0, 0)
+      // 등 받침을 다리 옆면까지 잇는다.
+      tmp.position.set(sp.pos.x + sp.arm.x * 0.65, sp.pos.y - 0.33, sp.pos.z + sp.arm.z * 0.65)
       tmp.updateMatrix()
       bases.setMatrixAt(i, tmp.matrix)
-      tmp.position.set(sp.pos.x + sp.arm.x * 3.5, sp.pos.y + 0.05, sp.pos.z + sp.arm.z * 3.5)
-      tmp.rotation.set(-Math.PI / 2, 0, 0)
-      tmp.updateMatrix()
-      pools.setMatrixAt(i, tmp.matrix)
     })
-    scene.add(poles, heads, pools, armsL, bases)
+    scene.add(poles, heads, armsL, bases)
   }
 
   // ---- 차: 고른 차 모델(public/racer/cars/<id>.glb, 2026-11-29). 받기 전에는 상자 차, 못 받으면 상자 차 그대로
   type Rig = {
     root: Group
     placeholder: Group
+    contact: Mesh
+    mist: Mesh | null
+    rear: number
     model: Object3D | null
     /** 지금 보이는(또는 받는 중인) 차와 색 */
     id: CarId | null
     paint: PaintId
     /** 반투명용(상대 차): 이 차의 재질 전부 */
-    mats: MeshLambertMaterial[]
+    mats: Material[]
     wheels: { fl: Object3D | null; fr: Object3D | null; rl: Object3D | null; rr: Object3D | null }
-    spin: number
     /** 배기구(차 로컬, 차 몸체 원점 기준)와 지난 프레임 월드 자리(불꽃을 프레임 사이에 고르게 뿌린다) */
     pipes: Vector3[]
     lastPipes: Vector3[] | null
@@ -725,45 +617,53 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     grp.add(body, cabin)
     return grp
   }
-  const coreGeo = g(new ConeGeometry(0.13, 0.9, 10))
-  const coreMat = m(new MeshBasicMaterial({ color: '#9fd2ff', transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false }))
+  const shadowGeo = g(new PlaneGeometry(3.5, 1))
+  const shadowMat = m(new MeshBasicMaterial({ map: tex(contactMap(theme.stars)), transparent: true, depthWrite: false }))
+  const coreGeo = g(new PlaneGeometry(0.85, 1.35).translate(0, 0.53, 0))
+  const coreMat = m(new MeshBasicMaterial({ map: tex(exhaustMap()), transparent: true, blending: AdditiveBlending, depthWrite: false }))
+  const lights = winter || theme.stars ? headlightMist(winter) : null
+  if (lights) { g(lights.geo); m(lights.mat) }
   const makeRig = (): Rig => {
+    const mist = lights && new Mesh(lights.geo, lights.mat)
     const root = new Group()
     const placeholder = placeholderBody()
-    root.add(placeholder)
+    const contact = new Mesh(shadowGeo, shadowMat)
+    contact.rotation.x = -Math.PI / 2
+    contact.position.y = GROUND_Y + 0.035
+    contact.scale.y = CAR_HALF.z * 3.4
+    contact.renderOrder = 1
+    root.add(placeholder, contact)
     scene.add(root)
-    return { root, placeholder, model: null, id: null, paint: 'stock', mats: [], wheels: { fl: null, fr: null, rl: null, rr: null }, spin: 0, pipes: [], lastPipes: null, cores: [] }
+    return { root, placeholder, contact, mist, rear: CAR_HALF.z, model: null, id: null, paint: 'stock', mats: [], wheels: { fl: null, fr: null, rl: null, rr: null }, pipes: [], lastPipes: null, cores: [] }
   }
   /** 배기구 자리와 푸른 심을 차에 맞춘다 */
   const placePipes = (r: Rig, id: CarId) => {
     for (const c of r.cores) r.root.remove(c)
     r.pipes = CARS[id].exhaust.map(([x, y, z]) => new Vector3(x, y + GROUND_Y, z))
+    r.rear = -r.pipes[0].z
+    r.contact.scale.y = r.rear * 3.4
     r.cores = r.pipes.map((p) => {
       const c = new Mesh(coreGeo, coreMat)
       c.rotation.x = -Math.PI / 2
-      c.position.set(p.x, p.y, p.z - 0.4)
+      c.position.copy(p)
+      c.renderOrder = 2
       c.visible = false
       r.root.add(c)
       return c
     })
     r.lastPipes = null
   }
-  // 차 밑 그림자(바닥에 붙은 어두운 타원)
-  const shadowGeo = g(new CircleGeometry(1, 20))
-  const shadowMat = m(new MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.45, depthWrite: false }))
-  const dressCar = (root: Group) => {
-    const sh = new Mesh(shadowGeo, shadowMat)
-    sh.rotation.x = -Math.PI / 2
-    sh.position.set(0, GROUND_Y + 0.03, 0)
-    sh.scale.set(1.15, 2.5, 1)
-    sh.renderOrder = 1
-    root.add(sh)
-  }
   const mine = makeRig()
   const car = mine.root
-  dressCar(car)
+  // 실제 노면 조명은 내 차 하나만 사용한다. 상대 차량 수가 바뀌어도 조명 프로그램이 유지된다.
+  if (mine.mist) {
+    const lamp = new SpotLight(winter ? '#ffedce' : '#deedff', winter ? 16 : 52, 32, 0.42, 0.72, 1.2)
+    lamp.position.set(0, 0.62, -0.32)
+    lamp.target.position.set(0, -0.19, 13)
+    mine.mist.add(lamp, lamp.target)
+  }
 
-  /** 모델 재질을 장면과 같은 램버트로(가볍고 조명이 통일된다). PS1풍 텍스처는 픽셀이 보이게 */
+  /** 모델 재질을 장면과 같은 램버트로(가볍고 조명이 통일된다). 차에 가까이 붙는 카메라에서도 픽셀 경계를 부드럽게 */
   const lambertOf = (src: Material): MeshLambertMaterial => {
     const std = src as MeshStandardMaterial
     const mat = new MeshLambertMaterial({
@@ -773,13 +673,15 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       side: DoubleSide,
     })
     if (mat.map) {
-      mat.map.magFilter = NearestFilter
+      mat.map.magFilter = LinearFilter
       mat.map.needsUpdate = true
     }
     mat.name = src.name
     return mat
   }
   // 차마다 한 번만 받는다(내 차·상대 차가 같은 원본을 복제해 쓴다)
+  const trimMap = tex(plateTexture())
+  const parts = new Map<CarId, { rear: BufferGeometry; wheel: BufferGeometry }>()
   const templates = new Map<CarId, Promise<Object3D>>()
   const modelGeos: BufferGeometry[] = []
   const modelTex: Texture[] = []
@@ -796,6 +698,20 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
             if (map) modelTex.push(map)
           }
         })
+        // 한 메시로 된 휠과 타이어·림이 분리된 그룹이 섞여 있다. 원래 축과 치수를
+        // 가벼운 빈 노드에 남기고, 차체 재도색이 끝난 뒤 공용 휠을 붙인다.
+        for (const name of ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR']) {
+          const source = gltf.scene.getObjectByName(name)
+          if (!source?.parent) continue
+          const size = new Box3().setFromObject(source).getSize(new Vector3())
+          const axle = new Group()
+          axle.name = name
+          axle.position.copy(source.position)
+          const radius = size.y / 2
+          axle.scale.set(Math.sign(source.position.x) * size.x / 2, radius, radius)
+          source.parent.add(axle)
+          source.removeFromParent()
+        }
         return gltf.scene
       })
       templates.set(id, t)
@@ -806,7 +722,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   // 칠한 텍스처: (원본 텍스처, 색)마다 한 번. 캔버스가 없으면(시험) 원본 그대로
   const painted = new Map<string, Texture>()
   const hueOf = new Map<Texture, Body | null>()
-  const paintTex = (map: Texture, paint: PaintId): Texture => {
+  const paintTex = (map: Texture, paint: PaintId, id: CarId): Texture => {
     if (paint === 'stock') return map
     const key = `${map.uuid}:${paint}`
     const hit = painted.get(key)
@@ -821,15 +737,17 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       if (!ctx) return map
       ctx.drawImage(img, 0, 0)
       const data = ctx.getImageData(0, 0, cv.width, cv.height)
-      if (!hueOf.has(map)) hueOf.set(map, bodyHue(data.data))
+      if (!hueOf.has(map)) hueOf.set(map, bodyHue(data.data, id))
+      const original = data.data.slice()
       repaint(data.data, paint, hueOf.get(map) ?? null)
+      restoreLenses(id, data.data, original)
       ctx.putImageData(data, 0, 0)
       const t = new CanvasTexture(cv)
       t.flipY = map.flipY
       t.colorSpace = map.colorSpace
       t.wrapS = map.wrapS
       t.wrapT = map.wrapT
-      t.magFilter = NearestFilter
+      t.magFilter = LinearFilter
       t.minFilter = map.minFilter
       painted.set(key, t)
       modelTex.push(t)
@@ -848,30 +766,50 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       .then((template) => {
         if (disposedEarly || r.id !== id || r.paint !== paint) return
         const model = template.clone(true)
-        const mats: MeshLambertMaterial[] = []
+        const mats: Material[] = []
         model.traverse((o) => {
           const mesh = o as Mesh
           if (!mesh.isMesh) return
           const conv = Array.isArray(mesh.material) ? mesh.material.map(lambertOf) : lambertOf(mesh.material)
-          for (const mt of Array.isArray(conv) ? conv : [conv]) if (mt.map) mt.map = paintTex(mt.map, paint)
           for (const mt of Array.isArray(conv) ? conv : [conv]) {
-            materials.push(mt)
+            if (mt.map) {
+              mt.map = paintTex(mt.map, paint, id)
+              dressCar(mt, theme, course.theme, id, panorama)
+            }
             mats.push(mt)
           }
           mesh.material = conv
         })
+        let kit = parts.get(id)
+        if (!kit) {
+          kit = { rear: g(rearTrim(id)), wheel: g(wheelGeometry(id)) }
+          parts.set(id, kit)
+        }
+        const tyre = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+        const trim = new MeshBasicMaterial({ map: trimMap, vertexColors: true, side: DoubleSide })
+        model.add(new Mesh(kit.rear, trim))
+        mats.push(trim, tyre)
         model.position.y = GROUND_Y
         if (r.model) r.root.remove(r.model)
+        for (const mat of r.mats) mat.dispose()
         r.root.remove(r.placeholder)
         r.root.add(model)
         r.model = model
         r.mats = mats
         const w = (n: string) => {
           const x = model.getObjectByName(n) ?? null
-          if (x) x.rotation.order = 'YXZ'
+          if (x) {
+            x.rotation.order = 'YXZ'
+            x.add(new Mesh(kit.wheel, tyre))
+          }
           return x
         }
         r.wheels = { fl: w('wheel_FL'), fr: w('wheel_FR'), rl: w('wheel_RL'), rr: w('wheel_RR') }
+        if (shadows) model.traverse((part) => { part.castShadow = part.receiveShadow = true })
+        if (r.mist) {
+          r.mist.position.z = r.rear - 0.12
+          model.add(r.mist)
+        }
         slots.find((x) => x.rig === r)?.applyFade()
       })
       .catch((e) => console.warn('racer: car model failed, using the box car', id, e))
@@ -880,9 +818,9 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   /** 바퀴: 속도로 굴리고 앞바퀴는 조향각만큼 꺾는다 */
   const turnWheels = (r: Rig, speed: number, steer: number, dt: number) => {
     const { fl, fr, rl, rr } = r.wheels
-    if (!fl) return
-    r.spin = (r.spin + (speed * dt) / WHEEL_RADIUS_VIS) % (Math.PI * 2)
-    for (const x of [fl, fr, rl, rr]) if (x) x.rotation.x = r.spin
+    for (const x of [fl, fr, rl, rr]) {
+      if (x) x.rotation.x = (x.rotation.x + speed * dt / x.scale.y) % (Math.PI * 2)
+    }
     if (fl) fl.rotation.y = steer
     if (fr) fr.rotation.y = steer
   }
@@ -911,7 +849,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
       vertexShader: `attribute vec4 color4; attribute float size; uniform float scale; varying vec4 vC;
         void main() { vC = color4; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * scale / max(0.1, -mv.z); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `varying vec4 vC;
-        void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vC.a * 0.85; if (a < 0.01) discard; gl_FragColor = vec4(vC.rgb * a, a); }`,
+        void main() { float d = length(gl_PointCoord - 0.5); float a = (1.0 - smoothstep(0.0, 0.5, d)) * vC.a * 0.85; if (a < 0.01) discard; gl_FragColor = vec4(vC.rgb * a, a); }`,
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
@@ -924,6 +862,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   }
   const flames = makeLayer(700)
   const sparks = makeLayer(500)
+  const graphics = createRaceGraphics(course.theme, quality, { renderer, scene, camera, sun, sky, floor, pavement, headlightMist: lights?.mat })
   /** 스파크 색: 단계 0 희미한 노랑, 1 파랑, 2 주황, 3 보라 */
   const SPARK_RGB: [number, number, number][] = [[1, 0.92, 0.65], [0.35, 0.72, 1], [1, 0.58, 0.12], [0.78, 0.42, 1]]
   const drawLayer = (L: Layer, dt: number, color: (t: number, tag: number) => [number, number, number, number], sizeOf: (t: number) => number) => {
@@ -996,7 +935,6 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const makeOppSlot = () => {
     const rig = makeRig()
     const opp = rig.root
-    dressCar(opp)
     opp.visible = false
     const vel = { x: 0, y: 0, z: 0 }
     let nitro = false
@@ -1011,12 +949,10 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     const skidState = { grounded: true, slipDeg: 0, speed: 0 }
     const track = { last: null as [Vector3, Vector3] | null, prevSpeed: 0 }
     const applyFade = () => {
-      for (const mat of rig.mats) {
-        mat.transparent = !fresh || mat.opacity < 0.99
-        if (!fresh) mat.opacity = Math.min(mat.opacity, 0.35)
-        else mat.opacity = 1
-        mat.needsUpdate = true
-      }
+      rig.contact.visible = fresh
+      if (rig.mist) rig.mist.visible = fresh
+      if (shadows) rig.model?.traverse((part) => { part.castShadow = fresh && part !== rig.mist })
+      for (const mat of rig.mats) fadeOpponent(mat, fresh)
     }
     const set = (o: OpponentDraw | null, alpha: number) => {
       if (!o) {
@@ -1065,7 +1001,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   skidGeo.setAttribute('position', new BufferAttribute(skidPos, 3))
   skidGeo.setIndex(new BufferAttribute(skidIdx, 1))
   skidGeo.setDrawRange(0, 0)
-  const skidMesh = new Mesh(skidGeo, m(new MeshBasicMaterial({ color: '#0b0b0e', transparent: true, opacity: 0.55, depthWrite: false, side: DoubleSide })))
+  const skidMesh = new Mesh(skidGeo, m(new MeshBasicMaterial({ color: winter ? '#425072' : '#0b0b0e', transparent: true, opacity: winter ? 0.30 : 0.55, depthWrite: false, side: DoubleSide })))
   skidMesh.frustumCulled = false
   skidMesh.renderOrder = 1
   scene.add(skidMesh)
@@ -1080,7 +1016,7 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
   const skid = (t: SkidTrack, root: Object3D, st: { grounded: boolean; slipDeg: number; speed: number }, dt: number) => {
     const decel = dt > 0 ? (t.prevSpeed - Math.abs(st.speed)) / dt : 0
     t.prevSpeed = Math.abs(st.speed)
-    if (!shouldSkid({ ...st, decel })) {
+    if (winter ? !st.grounded || Math.abs(st.speed) < 1.5 : !shouldSkid({ ...st, decel })) {
       t.last = null
       return
     }
@@ -1128,17 +1064,26 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     const now = performance.now()
     const dt = lastNow === 0 ? 1 / 60 : Math.min(0.1, (now - lastNow) / 1000)
     lastNow = now
+    mine.contact.visible = s.grounded
     turnWheels(mine, s.speed, s.steer ?? 0, dt)
     // 드리프트 시작 점프는 그림만(물리 차체는 땅에 붙어 있다): 처음 0.25초 동안 모델만 살짝 떴다 내려앉는다. 그림자는 땅에 남는다
     const hopT = s.drift?.t ?? Infinity
     const hop = hopT < HOP_SEC ? HOP_HEIGHT * Math.sin((Math.PI * hopT) / HOP_SEC) : 0
+    mine.contact.rotation.z = spins[0]
     if (mine.model) { mine.model.position.y = GROUND_Y + hop; mine.model.rotation.y = spins[0] }
     else mine.placeholder.position.y = hop
     car.updateMatrixWorld()
     skid(myTrack, car, s, dt)
+    const spray = graphics.spray
+    if (s.grounded) spray?.emit(car, s.speed, s.slipDeg ?? 0, dt, 0)
     flameRig(mine, snap.nitro.burning || s.boost === true, s.vel)
     sparkRig(s.drift ?? null, s.vel)
-    slots.forEach((x, i) => { if (x.rig.model) x.rig.model.rotation.y = spins[i + 1] })
+    slots.forEach(({ rig }, i) => {
+      rig.contact.rotation.z = spins[i + 1]
+      if (rig.model) rig.model.rotation.y = spins[i + 1]
+      const st = slots[i].skidState
+      if (rig.root.visible && st.grounded) spray?.emit(rig.root, st.speed, st.slipDeg, dt, i + 1)
+    })
     for (const x of slots) {
       if (x.opp.visible) {
         x.opp.updateMatrixWorld()
@@ -1157,8 +1102,9 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     if (lastCarPos.distanceTo(car.position) > 25) cam = null
     lastCarPos.copy(car.position)
     cam = chaseCamera(cam, { pos: car.position, quat: car.quaternion, vel: s.vel }, dt)
-    camera.position.set(cam.pos.x, cam.pos.y, cam.pos.z)
-    camera.lookAt(cam.look.x, cam.look.y, cam.look.z)
+    const view = frameCar(cam, car, mine.rear, camera.aspect, spins[0] !== 0)
+    camera.position.set(view.pos.x, view.pos.y, view.pos.z)
+    camera.lookAt(view.look.x, view.look.y, view.look.z)
     // 부딪힘 흔들림: 카메라 기준으로만 옮기고 기울인다(cam 상태·차는 그대로라 다음 프레임에 제자리)
     trauma = decayTrauma(trauma, dt)
     if (trauma > 0) {
@@ -1169,25 +1115,26 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     }
     const fov = cam.fov
     sky.position.copy(camera.position)
-    skyDecor.update(camera.position, now / 1000)
+    if (sun.castShadow) {
+      // 고정된 빛의 방향을 유지하면서 그림자 범위만 앞쪽으로 옮긴다.
+      camera.getWorldDirection(sun.target.position).multiplyScalar(24).add(car.position)
+      sun.target.position.y = car.position.y - 1
+      sun.position.copy(sun.target.position).add(sunOffset)
+    }
+    skyDecor?.update(camera.position, now / 1000)
     floorTime.value = (now / 1000) % 1000
+    airfield?.update(now / 1000)
     if (stars) stars.position.copy(camera.position)
     if (Math.abs(camera.fov - fov) > 0.05) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
-    renderer.render(scene, camera)
-  }
-
-  function resize(w: number, h: number, dpr: number): void {
-    renderer.setPixelRatio(Math.min(dpr || 1, MAX_DPR))
-    renderer.setSize(w, h, false)
-    camera.aspect = w / Math.max(1, h)
-    camera.updateProjectionMatrix()
-    // 입자 크기(m) → 픽셀: 화면 높이 절반 / tan(시야각/2)
-    const px = (h * Math.min(dpr || 1, MAX_DPR) * 0.5) / Math.tan((camera.fov * Math.PI) / 360)
+    // 고해상도 기기에서 축소된 렌더 타깃과 속도에 따라 달라지는 시야각을 함께 반영한다.
+    const px = graphics.height * 0.5 / Math.tan(camera.fov * Math.PI / 360)
     flames.mat.uniforms.scale.value = px
     sparks.mat.uniforms.scale.value = px
+    spray?.update(dt, px)
+    graphics.render(car.position, s.speed)
   }
 
   let disposed = false
@@ -1195,13 +1142,20 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     if (disposed) return
     disposed = true
     disposedEarly = true
+    for (const mat of mine.mats) mat.dispose()
+    for (const slot of slots) for (const mat of slot.rig.mats) mat.dispose()
     for (const x of modelGeos) x.dispose()
     for (const x of modelTex) x.dispose()
     for (const x of instanced) x.dispose()
     for (const x of geometries) x.dispose()
     for (const x of materials) x.dispose()
+    for (const x of textures) x.dispose()
     checker.tex.dispose()
-    skyDecor.dispose()
+    skyDecor?.dispose()
+    mountains?.dispose()
+    scenery.dispose()
+    itemsLayer.dispose()
+    graphics.dispose()
     renderer.dispose()
   }
 
@@ -1222,7 +1176,8 @@ export function createScene(canvas: HTMLCanvasElement, course: Course): Scene3D 
     setSpin: (i, angle) => { if (i >= 0 && i < spins.length) spins[i] = angle },
     setCarModel: (id, paint) => setModel(mine, id, paint),
     setOpponentModel: (i, id, paint) => { const x = slots[i]; if (x) setModel(x.rig, id, paint) },
-    resize,
+    resize: graphics.resize,
+    setGraphicsQuality: graphics.setGraphicsQuality,
     dispose,
   }
 }
@@ -1235,128 +1190,6 @@ function mulberry32(seed: number): () => number {
     t = Math.imul(t ^ (t >>> 15), t | 1)
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-/** 도로 양쪽 가장자리 안쪽 EDGE_IN m에 폭 EDGE_W m의 띠 두 줄 */
-const EDGE_IN = 0.5
-const EDGE_W = 0.22
-function edgeStrips(c: Course, g: <T extends BufferGeometry>(x: T) => T): BufferGeometry {
-  const n = c.centerline.length
-  const pos = new Float32Array(n * 4 * 3)
-  const idx: number[] = []
-  for (let i = 0; i < n; i++) {
-    const p = c.centerline[i]
-    const sd = sideAt(c, i)
-    const h = c.width[i] / 2
-    const ds = [h - EDGE_IN, h - EDGE_IN - EDGE_W, -(h - EDGE_IN - EDGE_W), -(h - EDGE_IN)]
-    ds.forEach((d, k) => pos.set([p.x + sd.x * d, p.y + sd.y * d + 0.035, p.z + sd.z * d], (i * 4 + k) * 3))
-    if (i < n - 1) {
-      for (const k of [0, 2]) {
-        const a = i * 4 + k
-        const b = a + 1
-        const a2 = a + 4
-        const b2 = b + 4
-        idx.push(a, b, a2, b, b2, a2)
-      }
-    }
-  }
-  const geo = g(new BufferGeometry())
-  geo.setAttribute('position', new BufferAttribute(pos, 3))
-  geo.setIndex(idx)
-  return geo
-}
-
-/** 셰이더에 월드 위치·월드 법선을 넘긴다(인스턴스 행렬 포함) */
-function worldVaryings(sh: WebGLProgramParametersWithUniforms): void {
-  sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vWp;\nvarying vec3 vWn;\nvarying float vAoH;')
-    .replace(
-      '#include <project_vertex>',
-      `#include <project_vertex>
-  vec4 wpX = vec4(transformed, 1.0);
-  vec3 wnX = objectNormal;
-  vAoH = 100.0;
-  #ifdef USE_INSTANCING
-    wpX = instanceMatrix * wpX;
-    wnX = mat3(instanceMatrix) * wnX;
-    vAoH = (position.y + 0.5) * length(instanceMatrix[1].xyz);
-  #endif
-  vWp = (modelMatrix * wpX).xyz;
-  vWn = normalize(mat3(modelMatrix) * wnX);`,
-    )
-  sh.fragmentShader = sh.fragmentShader.replace(
-    '#include <common>',
-    `#include <common>
-varying vec3 vWp;
-varying vec3 vWn;
-varying float vAoH;
-float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vn1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash2(vec2(i, 0.5)), hash2(vec2(i + 1.0, 0.5)), f); }`,
-  )
-}
-
-/** 건물 벽 창문 격자(밤): 칸마다 켜짐·색이 다르고, 꺼진 창은 어둡다. 옥상·바닥 면은 그대로 */
-function windowShader(mat: MeshLambertMaterial, lit: number): void {
-  mat.customProgramCacheKey = () => `win-${lit}`
-  mat.onBeforeCompile = (sh) => {
-    worldVaryings(sh)
-    sh.fragmentShader = sh.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
-  if (abs(vWn.y) < 0.5) {
-    float u = abs(vWn.x) > 0.5 ? vWp.z : vWp.x;
-    vec2 g = vec2(u / 1.8, vWp.y / 3.0);
-    vec2 cell = floor(g);
-    vec2 f = fract(g);
-    float win = step(0.22, f.x) * step(f.x, 0.78) * step(0.3, f.y) * step(f.y, 0.8);
-    float r = hash2(cell + vec2(floor(vWp.x * 0.05 + vWp.z * 0.05) * 13.0, 7.0));
-    float on = step(1.0 - ${lit.toFixed(2)}, r) * step(0.8, vWp.y);
-    vec3 warm = mix(vec3(1.0, 0.78, 0.45), vec3(0.55, 0.85, 1.0), step(0.75, hash2(cell.yx + 3.1)));
-    totalEmissiveRadiance += win * on * warm * (0.35 + 0.35 * hash2(cell + 9.7));
-    diffuseColor.rgb *= 1.0 - win * 0.35;
-  }
-  diffuseColor.rgb *= 0.55 + 0.45 * smoothstep(0.0, 7.0, vAoH);`,
-    )
-  }
-}
-
-/** 바위 지층: 높이에 따른 줄무늬 + 면마다 얼룩 */
-function strataShader(mat: MeshLambertMaterial): void {
-  mat.customProgramCacheKey = () => 'strata'
-  mat.onBeforeCompile = (sh) => {
-    worldVaryings(sh)
-    sh.fragmentShader = sh.fragmentShader.replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
-  float band = floor(vWp.y * 0.55);
-  float k = 0.74 + 0.3 * hash2(vec2(band, 1.3)) + 0.06 * sin(vWp.y * 2.3 + (vWp.x + vWp.z) * 0.15);
-  float speck = hash2(floor(vWp.xz * 1.7) + floor(vWp.y * 1.7)) * 0.08;
-  diffuseColor.rgb *= k - speck;
-  if (vWn.y > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb * 1.08, vec3(0.86, 0.66, 0.45), 0.35);
-  else {
-    float u = abs(vWn.x) > 0.5 ? vWp.z : vWp.x;
-    float groove = vn1(u * 0.45 + floor(vWp.y * 0.12) * 3.7);
-    float crack = smoothstep(0.82, 0.95, vn1(u * 1.7 + 11.0));
-    diffuseColor.rgb *= (0.78 + 0.34 * groove) * (1.0 - 0.35 * crack);
-  }
-  diffuseColor.rgb *= 0.6 + 0.4 * smoothstep(0.0, 9.0, vAoH);`,
-    )
-  }
-}
-
-/** 아스팔트 결: 잔 얼룩과 바퀴 자리 길이 조금 어둡다 */
-function grainShader(mat: MeshLambertMaterial): void {
-  mat.customProgramCacheKey = () => 'grain'
-  mat.onBeforeCompile = (sh) => {
-    worldVaryings(sh)
-    sh.fragmentShader = sh.fragmentShader.replace(
-      '#include <color_fragment>',
-      `#include <color_fragment>
-  float n1 = hash2(floor(vWp.xz * 3.0));
-  float n2 = hash2(floor(vWp.xz * 0.35));
-  diffuseColor.rgb *= 0.9 + 0.08 * n1 + 0.08 * n2;`,
-    )
   }
 }
 

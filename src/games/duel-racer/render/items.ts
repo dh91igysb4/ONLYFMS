@@ -3,7 +3,7 @@
 // 물체마다 부품(모양·재질·자기 좌표 변환)을 두고, 부품마다 InstancedMesh 하나로 한 번에 그린다.
 // 테스트하지 않는 얇은 그리기 계층. 캔버스 안 색이라 theme 토큰 예외.
 import {
-  AdditiveBlending, BoxGeometry, CircleGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, IcosahedronGeometry, InstancedMesh,
+  AdditiveBlending, BoxGeometry, CircleGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, FrontSide, IcosahedronGeometry, InstancedMesh,
   Material, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PlaneGeometry, Quaternion, RingGeometry, Scene, SphereGeometry,
   TorusGeometry, Vector3,
 } from 'three'
@@ -33,7 +33,10 @@ const MARK_MAX = 6
 const STARS = 3
 
 /** camQ: 카메라 방향(빛무리 판을 카메라 쪽으로 돌린다) */
-export type ItemsLayer = { update(d: ItemsDraw | null, marks: CarMark[], t: number, camQ?: Quaternion): void }
+export type ItemsLayer = {
+  update(d: ItemsDraw | null, marks: CarMark[], t: number, camQ?: Quaternion): void
+  dispose(): void
+}
 
 type Part = { mesh: InstancedMesh; local: Matrix4; spin?: number }
 
@@ -115,8 +118,10 @@ export function createItemsLayer(
   const up = new Vector3(0, 1, 0)
   const v = new Vector3()
   const one = new Vector3(1, 1, 1)
+  const batches: InstancedMesh[] = []
   const inst = (geo: BufferGeometry, mat: Material, n: number) => {
     const x = new InstancedMesh(geo, mat, n)
+    batches.push(x)
     x.count = 0
     x.frustumCulled = false
     scene.add(x)
@@ -194,7 +199,7 @@ export function createItemsLayer(
 
   // 폭발: 흰 심 + 불덩이 + 땅에 퍼지는 고리. 더하기 섞기라 인스턴스 색을 검게 하면 그 폭발만 사라진다
   const blastMat = (geo: BufferGeometry, side = false) => inst(geo, m(new MeshBasicMaterial({
-    color: '#ffffff', transparent: true, depthWrite: false, blending: AdditiveBlending, side: side ? DoubleSide : undefined,
+    color: '#ffffff', transparent: true, depthWrite: false, blending: AdditiveBlending, side: side ? DoubleSide : FrontSide,
   })), BLAST_MAX)
   const fireGeo = g(new IcosahedronGeometry(1, 2))
   const core = blastMat(fireGeo)
@@ -238,6 +243,10 @@ export function createItemsLayer(
   const qi = new Quaternion()
 
   return {
+    dispose() {
+      for (const batch of batches) batch.dispose()
+      for (const map of [tex, soft, beamTex]) map?.dispose()
+    },
     update(d, cars, t, camQ) {
       const face = camQ ?? qi
       // 상자: 돌며 떠 있고 색이 바뀐다
