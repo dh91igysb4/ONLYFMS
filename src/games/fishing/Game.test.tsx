@@ -252,8 +252,10 @@ function stubLiveRenderer() {
     at: (x: number, y: number) => ({ x, y }), tip: null, foot: { x: 0, y: 0 }, first: false,
   }))
   const dispose = vi.fn()
-  vi.doMock('../../../valley-blockout/live-render.mjs', () => ({ createLiveRenderer: () => ({ render: draw, dispose }) }))
-  return { draw, dispose }
+  const setGraphicsQuality = vi.fn()
+  const createLiveRenderer = vi.fn(() => ({ render: draw, dispose, setGraphicsQuality }))
+  vi.doMock('../../../valley-blockout/live-render.mjs', () => ({ createLiveRenderer }))
+  return { draw, dispose, createLiveRenderer, setGraphicsQuality }
 }
 
 function stubMouseLock(el: HTMLCanvasElement) {
@@ -305,9 +307,9 @@ const lastPlayer = (): Player => {
 }
 
 /** 터치 입력이 있는 기기((any-pointer: coarse))로 만든다: 조이스틱·행동 버튼이 보인다 */
-function stubTouch() {
+function stubTouch(primaryCoarse = false) {
   vi.stubGlobal('matchMedia', (q: string) => ({
-    matches: q === '(any-pointer: coarse)',
+    matches: q === '(any-pointer: coarse)' || (primaryCoarse && q === '(pointer: coarse)'),
     media: q,
     addEventListener: () => {},
     removeEventListener: () => {},
@@ -1118,6 +1120,52 @@ describe('fishing Game', () => {
       delete (HTMLElement.prototype as { requestFullscreen?: unknown }).requestFullscreen
       delete (document as { fullscreenElement?: unknown }).fullscreenElement
       delete (document as { exitFullscreen?: unknown }).exitFullscreen
+    }
+  })
+
+  test.each([
+    { width: 1280, primaryCoarse: false, initial: 'high', next: 'low' },
+    { width: 390, primaryCoarse: true, initial: 'low', next: 'high' },
+  ] as const)('3D 그래픽 품질은 기본 포인터에 따라 시작하고 $initial → $next 전환을 즉시 적용해 다시 입장해도 유지한다', async ({ width, primaryCoarse, initial, next }) => {
+    stubTouch(primaryCoarse)
+    const { createLiveRenderer, setGraphicsQuality, dispose } = stubLiveRenderer()
+    const restore = stubStage({ width, innerH: 960 })
+    const tray = () => screen.getByRole('button', { name: '소통·화면' })
+    const openQuality = () => {
+      if (width === 390) fireEvent.click(tray())
+      const menu = screen.getByRole('group', { name: '소통·화면' })
+      return within(within(menu).getByRole('group', { name: '그래픽 품질' }))
+    }
+    const label = { high: '높음', low: '낮음' }
+    try {
+      const first = await mount()
+      await vi.dynamicImportSettled()
+      await advance(50)
+      expect(createLiveRenderer).toHaveBeenCalledWith(expect.any(HTMLCanvasElement), initial)
+      const quality = openQuality()
+      expect(quality.getByRole('button', { name: label[initial], pressed: true })).toBeInTheDocument()
+      fireEvent.click(quality.getByRole('button', { name: label[next], pressed: false }))
+      await advance(50)
+      expect(setGraphicsQuality).toHaveBeenLastCalledWith(next)
+      expect(createLiveRenderer).toHaveBeenCalledOnce()
+      expect(dispose).not.toHaveBeenCalled()
+      expect(localStorage.getItem('fishing.graphicsQuality')).toBe(next)
+      if (width === 390) expect(tray()).toHaveAttribute('aria-expanded', 'false')
+      const changed = openQuality()
+      expect(changed.getByRole('button', { name: label[initial], pressed: false })).toBeInTheDocument()
+      expect(changed.getByRole('button', { name: label[next], pressed: true })).toBeInTheDocument()
+      first.unmount()
+      expect(dispose).toHaveBeenCalledOnce()
+
+      const second = await mount()
+      await vi.dynamicImportSettled()
+      await advance(50)
+      expect(createLiveRenderer).toHaveBeenLastCalledWith(expect.any(HTMLCanvasElement), next)
+      expect(openQuality().getByRole('button', { name: label[next], pressed: true })).toBeInTheDocument()
+      second.unmount()
+    } finally {
+      restore()
+      vi.doUnmock('../../../valley-blockout/live-render.mjs')
     }
   })
 

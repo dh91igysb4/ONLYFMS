@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {meshBytes,renderDensity,useMobileBudget} from './render-budget.mjs'
+import {meshBytes,renderDensity,useMobileBudget,mobileProfile,withRenderBudget} from './render-budget.mjs'
 import {prepareStands} from './mobile-culling.mjs'
 import {shoreCover} from './shore-cover.mjs'
 import {placeOrbit} from './shore-camera.mjs'
@@ -18,6 +18,20 @@ test('phone budget respects native resolution and can be compared at equal sampl
   assert.equal(renderDensity(390,555,1,true),1)
   const pixels=(phone)=>1536*1024*renderDensity(1536,1024,3,phone)**2
   assert.ok(pixels(true)<1105921&&pixels(false)>2303999)
+})
+
+test('live draws isolate quality overrides and restore the original budget on failure',()=>{
+  const original=mobileProfile
+  const pixels=()=>renderDensity(1600,1000,2)**2*1600*1000
+  withRenderBudget(true,()=>{
+    assert.ok(pixels()<1105921)
+    assert.throws(()=>withRenderBudget(false,()=>{
+      assert.ok(pixels()>2303999)
+      throw Error('draw failed')
+    }),/draw failed/)
+    assert.equal(mobileProfile,true)
+  })
+  assert.equal(mobileProfile,original)
 })
 
 function setup(){

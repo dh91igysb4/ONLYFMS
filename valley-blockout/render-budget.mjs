@@ -1,3 +1,5 @@
+import {graphicsQuality} from '../src/games/fishing/graphics.ts'
+
 // Optional on-device display: shore.html?stats=1#walk. No telemetry leaves
 // the tab. Count distinct attribute/index buffers including retained LODs.
 export function meshBytes(scene){
@@ -30,8 +32,14 @@ export function frameMeter(renderer){
   renderer.domElement.parentNode.append(label)
   const intervals=[]
   let start=null,last=0,triangles=0,calls=0,subject
-  document.addEventListener('visibilitychange',()=>{start=null})
-  return (now,scene,residents)=>{
+  const reset=()=>{start=null}
+  document.addEventListener('visibilitychange',reset)
+  measure.dispose=()=>{
+    document.removeEventListener('visibilitychange',reset)
+    label.remove()
+  }
+  return measure
+  function measure(now,scene,residents){
     if(start===null||subject!==scene||now-last>1500){
       subject=scene;start=last=now;intervals.length=0;triangles=calls=0
       label.textContent='측정 중…'
@@ -50,7 +58,7 @@ export function frameMeter(renderer){
     const size=(meshes/1048576).toFixed(1)
     label.textContent=fps+' FPS · p95 '+p95.toFixed(1)+' ms\n'+
       Math.round(triangles/frames/1000)+'k △ · '+Math.round(calls/frames)+' draws\n'+
-      (mobileProfile?'모바일':'기본')+' · 메시 '+size+' MiB'
+      (mobileProfile?'낮음':'높음')+' · 메시 '+size+' MiB'
     intervals.length=0;start=now;triangles=calls=0
   }
 }
@@ -59,11 +67,18 @@ export function frameMeter(renderer){
 // at the same resolution and camera pose. Touch-capable laptops with a mouse
 // as primary input keep the desktop settings.
 export function useMobileBudget(search,coarse){
-  const preference=new URLSearchParams(search).get('quality')
-  return preference==='mobile'||(preference!=='desktop'&&coarse)
+  return graphicsQuality(search,coarse)==='low'
 }
-export const mobileProfile=useMobileBudget(globalThis.location?.search,
+export let mobileProfile=useMobileBudget(globalThis.location?.search,
   globalThis.matchMedia?.('(pointer: coarse)').matches??false)
+
+// All scene builders and passes read this live binding synchronously. Scope
+// it to one draw so adjacent worlds, previews and other renderers stay independent.
+export function withRenderBudget(low,draw){
+  const previous=mobileProfile
+  mobileProfile=low
+  try{return draw()}finally{mobileProfile=previous}
+}
 
 export function renderDensity(width,height,dpr,phone=mobileProfile){
   // Keep 2x sampling for a 390 × 555 viewport. Bound simultaneous HDR,
