@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {markBlade} from './flora-paint.mjs'
 
 const {sin,cos,PI}=Math,tau=PI*2
 const V=(...p)=>new T.Vector3(...p)
@@ -16,12 +17,12 @@ function sculpt(vertices,triangles){
 // Bellied toward the tip on petals, folded over a central vein on leaflets.
 // Both the face and the underside are modelled to read against the sky.
 function blade(petal=false,curled=false){
-  const t=petal?.68:.42,h=curled?.38:.24,end=curled?-.25:petal?.51:.09
+  const t=petal?.68:.42,h=curled?.34:.19,end=curled?-.25:petal?.51:.09
   const contour=[[0,0,0],[-1,.02,t],[-.64,end+.098,.9],[0,end,1],[.66,end+.05,.88],[1,.01,t]]
   if(!petal){contour.splice(4,1);contour.splice(2,1)}
   const n=contour.length,indices=[]
   for(let j=0;j<n;j++)indices.push(n,j,(j+1)%n,n+1,(j+1)%n,j)
-  return sculpt([...contour.flat(),0,h,t,0,-.27,t],indices)
+  return markBlade(sculpt([...contour.flat(),0,h,t,0,-.104,t],indices))
 }
 const petal=blade(true),lance=blade(),frond=blade(false,true)
 export function sprout(k,tint,x,y,z,angle,rise,length,width,tilt=0,curled=false){
@@ -100,11 +101,12 @@ const tufts=[tuft(.6,7,2),tuft(.19,10,3),tuft(4.4,12,4),tuft(2,15,5)]
 // The curled leaves at the end of each shoot lie almost flat against the
 // parent tuft. Offset the paired lobes to break up the outline from above.
 function figLeaf(){
-  const outline=[[0,0,0],[-.72,.13,.18],[-1,.16,.52],[-.77,.07,.854],
-    [-.183,-.074,.98],[.28,-.092,.979],[.78,.022,.83],[.946,.131,.479],[.606,.124,.191]]
+  const outline=[[0,0,0],[-.72,.113,.18],[-1,.132,.43],[-.68,.107,.548],
+    [-.817,.067,.719],[-.354,-.021,.837],[-.019,-.146,1],[.486,.033,.784],
+    [.761,.052,.695],[.673,.089,.548],[.967,.121,.439],[.611,.117,.192]]
   const n=outline.length,index=[]
   for(let j=0;j<n;j++)index.push(n,j,(j+1)%n,n+1,(j+1)%n,j)
-  return sculpt([...outline.flat(),-.023,.428,.527,.012,-.19,.416],index)
+  return markBlade(sculpt([...outline.flat(),-.023,.286,.527,.012,-.067,.416],index))
 }
 const fig=figLeaf()
 export function leaflet(k,c,x,y,z,a,lift,length,width,tilt=0){
@@ -137,7 +139,7 @@ export function cluster(k,p,x,y,z,r,count,detail=1,flowers=false){
   k.piece(far?tufts[0]:tufts[detail+1],p[1],x,y-.056*r,z,r*.92,r*.76,r*.92,turn(y))
   for(let j=0;j<count;j++){
     const a=j*spiral+.74*x,t=(j+.21)/count,level=Math.min(3,1+Math.floor(t*3.2))
-    const reach=.713*r*Math.sqrt(1-t*t)
+    const reach=(.746+.086*cos(a*2.84))*r*Math.sqrt(1-t*t)
     const u=x+sin(a)*reach,v=z+cos(a)*reach,b=y+(t-.32)*r
     const span=r*(.38+rand()*.165)
     k.piece(far?bud:tufts[detail],p[level],u,b,v,span,.839*span,.941*span,turn(a,t*.31-.17,sin(4*a)*.19))
@@ -152,13 +154,20 @@ export function cluster(k,p,x,y,z,r,count,detail=1,flowers=false){
       bloom(k,p[shade],px,py,pz,span*.803,a,1.05-t*.69)
     }else{
       const offset=.47*sin(a*3.813)
-      const rise=.126+.233*t+.1*cos(a+.6)
+      const rise=.083+.32*t+.213*cos(a+.6)
       const yaw=a+offset
       leaflet(k,p[shade],px,py,pz,yaw,rise,span*1.049,.52*span,.33*offset)
       if(j%3||detail>1)leaflet(k,p[level+1],u,b+.583*span,v,yaw+1.257,
         rise-.071,span*.94,span*.446,-.31)
       if(detail===2&&j%2)leaflet(k,p[level+1],u,b+.53*span,v,yaw-1.069,
         rise-.101,span*.82,span*.437,.43)
+      // A short fork spills under the main spray. Use the same phase as
+      // the parent to preserve shoot positions across detail levels.
+      if(j%3===0){
+        const dx=u+.65*span*sin(a),dz=v+.65*span*cos(a)
+        sprout(k,p[level+1],dx,b,dz,a-.38,rise-.54,1.03*span,.242*span,.48,true)
+        sprout(k,p[shade],dx,b,dz,a+.251,rise-.17,.89*span,.209*span,-.27)
+      }
     }
   }
 }
@@ -230,6 +239,12 @@ export function conifer(k,small=false,ice=false,x=0,z=0){
     for(let i=-1;i<=1;i++){
       sprout(k,p[c+1],i*w*.356,y+w*.48,r*.284,i*.461,-.22-f*.46,
         (.979-.19*Math.abs(i))*r,w*.571,-i*.346,true)
+    }
+    // Split the long outer edge into narrow, alternating terminal shoots.
+    for(const sign of [-1,1]){
+      const t=.74+.064*sign
+      sprout(k,p[c+1],sign*w*.34,y-r*t*sin(.255+f*.45)*.63,r*t,
+        sign*(.31+.16*f),-.46-.25*f+.22*sign,r*.547,w*.209,-sign*.33,true)
     }
     if(ice)k.piece(tufts[0],p[j%3===0?5:4],0,y+w*.598,r*.473,w*.914,w*.699,r*.739,q)
     else if(!k.landscape||j%2===0)sprout(k,p[c+1],-.023,y+w*.618,r*.251,.041,-.116,.58*r,w*.59)

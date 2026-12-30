@@ -2,7 +2,7 @@
 // and warped coordinates as the playable scene. No actors, particles,
 // shadow maps or interaction state are instantiated for this tier.
 import * as T from 'three'
-import {nightLevel,isWet} from '../src/games/fishing/clock.ts'
+import {daylightRig} from './day-cycle.mjs'
 import {CAPE_LIGHTHOUSE} from '../src/games/fishing/maps/cape.ts'
 import {liveWorld,sceneKey} from './live-world.mjs'
 import {floorAt,surface} from './layout.mjs'
@@ -65,10 +65,8 @@ export function buildHorizon(frame,time={value:0}){
   if(world.id)packForestFloor(coast.geometry)
   coast.receiveShadow=false
   lightWorld(scene,world)
-  const lights=scene.children.filter(o=>o.isLight).map(o=>{
-    o.castShadow=false
-    return [o,o.intensity]
-  })
+  for(const o of scene.children)if(o.isLight)o.castShadow=false
+  const daylight=daylightRig(scene)
   const trees=[[],[]],kit=workshop()
   const add=(name,g,x=0,y=0,z=0)=>{
     const m=new T.Mesh(g,material)
@@ -140,9 +138,7 @@ export function buildHorizon(frame,time={value:0}){
   prepareStands(scene,true)
   return {id,map,key:sceneKey(frame),scene,coast,distant:true,
     light(cond){
-      const dark=nightLevel(cond.gameMinute),wet=isWet(cond.weather)?.2:0
-      material.color.setScalar(1-.48*dark-wet)
-      for(const [light,base] of lights)light.intensity=base*(1-(light.isHemisphereLight?.19:.54)*dark-wet)
+      material.color.setScalar(daylight(cond))
     },
     dispose(){
       for(const m of scene.children){

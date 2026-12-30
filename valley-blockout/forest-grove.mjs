@@ -2,7 +2,8 @@ import * as T from 'three'
 import {workshop} from './hall.mjs'
 import {landscapePaint} from './coast-paint.mjs'
 import {randomStream} from './scenery.mjs'
-import {limb,leaflet,cluster} from './flora-sculpt.mjs'
+import {limb,leaflet,cluster,sprout} from './flora-sculpt.mjs'
+import {markBlade} from './flora-paint.mjs'
 import {weatheredStone} from './strata.mjs'
 
 const {PI,sin,cos}=Math,turn=PI*2,spiral=PI*(3-Math.sqrt(5))
@@ -37,7 +38,7 @@ function fan(n,sections){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
   g.setIndex(indices);g.computeVertexNormals()
-  return {g,shade:i=>light[i]}
+  return {g:markBlade(g),shade:i=>light[i]}
 }
 const fans=[fan(5,1),fan(5,2),fan(6,3),fan(9,5),fan(4,1)]
 function spray(k,detail,tint,x,y,z,w,l,a,lift,curl){
@@ -96,6 +97,13 @@ function fir(k,v){
         const s=sign===1?.284:.406
         spray(k,master?2:0,p[Math.min(4,c+(sign===1||j%2?1:0))],...rail(s,.116),
           w*.582,reach*(.669-.159*s),b+sign*(.566+.22*f),lift-.063,lean-sign*.43)
+        // Taper to folded needles. Alternate which side has the longest
+        // new growth and leave a few clear gaps between adjacent whorls.
+        if(master||(i+j)%3!==0){
+          const long=(i+j)%2===(sign>0?1:0)
+          sprout(k,p[c+1],...rail(long?.66:.55,-.39),b+sign*(long?.247:.615),
+            lift-(long?.038:.341),reach*(long?.473:.382),w*.19,-.453*sign,true)
+        }
         if(master)for(let m=0;m<3;m++){
           const u=.39+m*.165
           spray(k,1,p[c+1],...rail(u,-.107),w*.297,reach*(.432-.061*m),

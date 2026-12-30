@@ -112,6 +112,7 @@ export function buildRegion(world,time,links,inspectSource,rig){
 // the camera can temporarily share geometry with a separate cover mesh.
 export function disposeRegion(scene,player){
   scene.userData.mineLight?.dispose()
+  scene.userData.pavement?.dispose()
   scene.remove(player)
   player.dispose()
   const resources=new Set()

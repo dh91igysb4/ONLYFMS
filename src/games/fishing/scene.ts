@@ -1692,11 +1692,11 @@ function drawWeather(ctx: CanvasRenderingContext2D, cond: Conditions, tMs: numbe
   if (shown === 'fog' || shown === 'blizzard') drawMist(ctx, shown, tMs, w, h)
 }
 
-/** 밤 색조: 화면 전체를 한 번에 덮는다 */
-function drawNightTint(ctx: CanvasRenderingContext2D, cond: Conditions, w: number, h: number): void {
+/** 3D에서는 하늘과 수면, 창문의 개별 조명을 살리기 위해 옅은 밤 색조만 더한다. */
+function drawNightTint(ctx: CanvasRenderingContext2D, cond: Conditions, w: number, h: number, spatial = false): void {
   const level = nightLevel(cond.gameMinute)
   if (level <= 0) return
-  ctx.fillStyle = `rgba(${C.night}, ${0.5 * level})`
+  ctx.fillStyle = `rgba(${C.night}, ${(spatial ? 0.08 : 0.5) * level})`
   ctx.fillRect(0, 0, w, h)
 }
 
@@ -1925,7 +1925,7 @@ function drawOverlay(ctx: CanvasRenderingContext2D, s: WorldScene, screenX: numb
   // 실내(동굴 등)에는 비·눈이 오지 않고 밤 색조도 없다. 시계는 그대로
   if (!s.map.indoor) {
     drawWeather(ctx, s.cond, s.tMs, w, h, !!s.map.snowy, live?.weather3D)
-    drawNightTint(ctx, s.cond, w, h)
+    drawNightTint(ctx, s.cond, w, h, live?.weather3D)
     if (s.cond.weather === 'thunder') drawLightning(ctx, s.tMs, w, h)
   }
   // 안개는 밤 색조 다음, HUD 앞. 캐릭터 몸 가운데를 맑은 둘레의 중심으로

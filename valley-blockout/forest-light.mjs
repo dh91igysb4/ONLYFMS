@@ -2,7 +2,7 @@
 // forest has still water in the reed beds, fast water below the northern lip
 // and a darker channel wrapping around the south of the map.
 export const understory=`
-  vec3 forestFloor(vec2 p,float tone,float road,float edge,float footprint){
+  vec3 forestFloor(vec2 p,float tone,float road,float edge,float footprint,out float height){
     float fine=1.-smoothstep(.046,.158,footprint);
     float clump=coastNoise(p*1.53+.28*coastNoise(p*3.1));
     float grit=coastNoise(p*9.57)-.5;
@@ -21,14 +21,16 @@ export const understory=`
     soil*=.974+.092*coastNoise(p*2.14)+.044*sin(road*16.)*fine;
     vec3 tint=mix(loam,soil,pass);
     tint*=mix(vec3(1.),vec3(.72,.73,.725),smoothstep(.015,.41,edge));
+    float mound=.053*(clump-.5)+.024*patches+.018*(duff-.5);
+    height=mix(mound,-.045*road+.021*(clump-.5),pass)+.011*grit*fine;
     return tint*(1.+.112*grit+.086*(duff-.5)+.081*(clump-.5));
   }
-  float rise(vec2 p,vec2 origin,float seed){
+  float rise(vec2 p,vec2 origin,float seed,float footprint){
     float t=fract(seed+.258*seasonTime);
     float d=length(p-origin);
     float ripple=.024*sin(11.*p.x+seasonTime*.68)*sin(14.*p.y-seasonTime);
     float dx=abs(d-.07-.76*t+ripple);
-    float w=clamp(fwidth(d),.006,.132);
+    float w=clamp(footprint*.7,.006,.132);
     return (1.-smoothstep(.007,.017+w,dx))*sin(t*3.141593)/(1.+9.*w);
   }
   // A pair of small fish below the rippled surface. The head leads
@@ -65,6 +67,7 @@ export const understory=`
     }
     float sand=coastNoise(bed*vec2(4.32,5.53)+.17*drift);
     color=mix(color,vec3(.621,.615,.291),.36*(1.-smoothstep(.03,.48,depth))*sand);
+    color+=vec3(.117,.184,.083)*caustic(bed,t,footprint)*(1.-depth)*(.42+.57*drift);
     // Broken, cool reflections of the leafy bank with the sky showing
     // through the middle. Keep most of the body colour at steep pitch.
     vec3 bounce=reflect(-eye,n);
@@ -79,7 +82,7 @@ export const understory=`
     color=mix(color,vec3(.057,.197,.132),edgeBand*.61);
     float line=abs(edge-.693+.04*sin(t*1.14+p.x*4.));
     color+=vec3(.12,.216,.157)*(1.-smoothstep(.01,.064+aa,line))*sand;
-    float ring=rise(p,vec2(14.26,25.57),.26)+rise(p,vec2(16.59,26.68),.84);
+    float ring=rise(p,vec2(14.26,25.57),.26,footprint)+rise(p,vec2(16.59,26.68),.84,footprint);
     float sun=smoothstep(.64,.94,drift)*smoothstep(.49,.71,leaf);
     color+=vec3(.47,.536,.353)*(pond*.46*ring*smoothstep(.16,.66,leaf)+.35*sun);
     return color*(.957+.085*drift);

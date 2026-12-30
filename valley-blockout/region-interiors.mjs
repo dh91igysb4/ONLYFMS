@@ -242,6 +242,7 @@ function wallDecor(k,x,z,w,home,gallery){
       return
     }
     const u=x+.29
+    k.windows.push(u)
     windowFrame(k,u,1.576,z+1,1.372)
     for(const s of sides){
       const {patch}=joinery(k)
@@ -487,12 +488,11 @@ function flowerpot(k,x,y,z){
 // The cutaway has shelves on its low walls and an open roof. At eye level,
 // continue those walls behind the shelves and close the span with a pitched
 // ceiling. Build just one extra mesh, only when the player first steps inside.
-function enclosure(w,d,home,doors){
+function enclosure(w,d,home,doors,bays,step){
   const k=workshop(),{box,round,beam,facade}=k
   const {sash,pull,turned}=joinery(k)
   const north=home?2:1,run=(d-north)/2,mid=north+run
   const rise=home?.68:1.98,eaves=2.8,ridge=eaves+rise
-  const bays=Math.round((w-1)/3.9),step=(w-1)/bays
   for(const side of sides){
     const x=side<0?.1:w-.1
     box(cream,x,ridge/2,mid,.24,ridge+.16,2*run+.24)
@@ -620,8 +620,13 @@ export function room(world,{windowFrame,flowers,lamp}){
   const k=workshop(),{box,beam,facade}=k
   const {id,tiles,walls}=world,home=id.startsWith('home'),gallery=id==='hall2'
   Object.assign(k,{flowers,lamp})
-  const rear=Object.assign(workshop(),{windowFrame,flowers}),west=workshop(),east=workshop()
+  const rear=Object.assign(workshop(),{windowFrame,flowers,windows:[]}),west=workshop(),east=workshop()
   const w=tiles[0].length,d=tiles.length
+  const bays=Math.round((w-1)/3.9),step=(w-1)/bays
+  const lights=[]
+  for(let i=0;i<bays;i+=home?1:2){
+    lights.push([.5+(i+.5)*step,(d+(home?2:1))*.5,home?2.81:4.12,2])
+  }
   const progress=gallery&&world.live?.gallery
   const look=THEME_LOOK[progress?.theme?.id]
   const tone=gallery?blue:home?jade:red
@@ -679,6 +684,7 @@ export function room(world,{windowFrame,flowers,lamp}){
       box(wood,u,.623,d-.48,.308,1.236,.494)
       box(ink,u,1.24,d-.48,.367,.138,.503)
       box(light,u,1.458,d-.48,.269,.354,.325)
+      lights.push([u,d-.48,2.07,0])
       box(ink,u,1.67,d-.48,.385,.094,.426)
     }
     box(honey,x,.065,d-.177,span,.052,.311)
@@ -718,6 +724,7 @@ export function room(world,{windowFrame,flowers,lamp}){
         const cx=x+.137
         box(ink,cx,1.86,z+1.065,.253,.482,.174)
         panel.round(light,cx,1.866,z+1.218,.128,.317,.171,8)
+        lights.push([cx,z+.903,1.6,3])
         panel.round(iron,cx,2.077,z+1.218,.208,.133,.076,8)
         panel.round(0xc48336,cx,1.669,z+1.218,.048,.094,.156,8)
         for(const dx of sides)panel.beam(iron,[cx+dx*.097,1.698,z+1.316],
@@ -768,6 +775,8 @@ export function room(world,{windowFrame,flowers,lamp}){
   // Keep the trim and lamps on their wall. Only the wall between the eye
   // and the floor lowers, pivoting at floor height with no change to paths.
   const panels=[rear.finish('북쪽 벽'),west.finish('서쪽 벽'),east.finish('동쪽 벽')]
+  panels[0].userData.windows=rear.windows
+  panels[0].userData.lights=lights
   for(const panel of panels){
     panel.material.defines.SHORE_VIEW=1
     mesh.add(panel)
@@ -775,7 +784,11 @@ export function room(world,{windowFrame,flowers,lamp}){
   let ceiling
   function orientRoom(yaw,pitch,firstPerson=false){
     if(firstPerson&&!ceiling){
-      ceiling=enclosure(w,d,home,doors)
+      ceiling=enclosure(w,d,home,doors,bays,step)
+      // Share the finished room paint and its lighting uniforms, even
+      // when the ceiling is added long after the room was first drawn.
+      ceiling.material.dispose()
+      ceiling.material=mesh.material
       mesh.add(ceiling)
     }
     if(ceiling)ceiling.visible=firstPerson

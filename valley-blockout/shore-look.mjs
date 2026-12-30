@@ -2,6 +2,8 @@ import {mobileProfile} from './render-budget.mjs'
 import {THEME_LOOK} from '../src/games/fishing/gallery.ts'
 import {atmosphere} from './weather.mjs'
 import {weatherLight} from './sky-light.mjs'
+import {waterMirror} from './water-mirror.mjs'
+import {lightScatter} from './light-scatter.mjs'
 import {canopyLight} from './forest-light.mjs'
 import * as T from 'three'
 
@@ -47,6 +49,7 @@ export function lightWorld(scene,world){
   for(const source of [sun,rim,sky,sun.shadow.camera])source.layers.enable(1)
   scene.add(sun,sun.target,sky,rim)
   scene.userData.outdoors=!below&&!interior
+  if(scene.userData.outdoors)scene.userData.sunShadow=sun.shadow
   scene.userData.elevation=id==='summit'?1:id==='lake'?.56:0
   if(interior){
     sky.color.setHex(0xe2edff);sky.groundColor.setHex(0xffbd85)
@@ -90,6 +93,9 @@ export function makePainter(renderer,time){
     foreground:{value:cover.texture},frontDepth:{value:cover.depthTexture},
     pixel:{value:new T.Vector2()},inverseWorld:{value:new T.Matrix4()},
     clip:{value:new T.Vector2()},perspective:{value:false},unit:{value:1},
+    pavement:{value:null},hasPavement:{value:false},
+    shadowField:{value:null},hasShadow:{value:false},toSun:{value:new T.Matrix4()},
+    worldToClip:{value:new T.Matrix4()},arc:{value:new T.Vector3()},air:{value:new T.Vector2()},
     weather:{value:new T.Vector4()},airFx:{value:new T.Vector3()},
     mapOrigin:{value:new T.Vector2()},groundFocus:{value:new T.Vector3()},
     first:{value:false},origin:{value:new T.Vector3()},
@@ -98,14 +104,17 @@ export function makePainter(renderer,time){
   }
   const paint=new T.ShaderMaterial({
     depthTest:false,depthWrite:false,uniforms,
-    defines:{AO_COUNT:mobileProfile?8:12,REFLECTION_STEPS:mobileProfile?5:8},
+    defines:mobileProfile?{AO_COUNT:8,REFLECTION_STEPS:5,SHAFT_STEPS:2}
+      :{AO_COUNT:12,REFLECTION_STEPS:10,SHAFT_STEPS:6,HALATION:1,SUN_DEPTH:1},
     vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader:`
       varying vec2 st;
       uniform sampler2D page,foreground;
       uniform highp sampler2D depth,frontDepth;
       uniform bool covered,perspective,outdoors,forest,first;
-      uniform vec3 origin;
+      uniform vec3 origin,groundFocus;
+      uniform vec4 weather;
+      uniform vec2 mapOrigin;
       uniform vec2 pixel,clip;
       uniform mat4 inverseWorld;
       uniform float time,unit,pitch,poolHeight,focus;
@@ -143,6 +152,8 @@ export function makePainter(renderer,time){
       }
       ${weatherLight}
       ${atmosphere}
+      ${waterMirror}
+      ${lightScatter}
       void main(){
         float d=texture2D(depth,st).r;
         float eye=distanceAt(d);
@@ -153,47 +164,35 @@ export function makePainter(renderer,time){
         vec3 shade=vec3(1.);
         if(d<1.)shade-=contact(eye,scale)*vec3(1.04,1.,.88);
         rgb*=shade;
-        if(abs(world.y-poolHeight)<.055&&rgb.b>rgb.r*1.6){
-          // Short rippled reflections at the waterline of the boat and pier.
-          vec2 wave=vec2(.026*sin(18.*world.z+time*2.1),.012*sin(8.*world.z+world.x*4.+time));
-          for(int i=1;i<=REFLECTION_STEPS;i++){
-            float h=float(i)*(1.64/float(REFLECTION_STEPS));
-            vec2 p=st+pixel*(wave+vec2(0.,2.*h*cos(pitch)))/scale;
-            vec3 q=positionAt(p,texture2D(depth,p).r);
-            float weight=1.-smoothstep(.07,.23,abs(q.y-poolHeight-h));
-            if(weight>0.&&p.y<1.){
-              rgb=mix(rgb,texture2D(page,p).rgb*vec3(.32,.65,.81),weight*(.32-.15*h));
-              break;
-            }
-          }
+        if(outdoors&&perspective&&d<1.&&base.a<.999){
+          float surfaceMask=clamp(2.*(1.-base.a),0.,1.);
+          rgb=mix(rgb,mirrorAt(rgb,world,normalize(world-origin),scale,base.a),surfaceMask);
         }
         // Local and remote players share the world's depth buffer. Only
         // selected occluders have a second pass, never the player. Composite
         // over all visible materials, including the angler and held tools.
         if(covered&&texture2D(frontDepth,st).r<d){
           vec3 surface=texture2D(foreground,st).rgb;
-          rgb=mix(rgb,surface,.52);
+          // Thin the foliage over the avatar more than on the periphery.
+          float guard=1.-smoothstep(.38,1.1,length(world.xz-groundFocus.xz));
+          rgb=mix(rgb,surface,.52-.39*guard);
         }
-        if(outdoors&&d<1.){
-          float haze=perspective?smoothstep(2.,18.,eye-focus):smoothstep(8.,38.,eye-focus);
-          // Cooler skylight in the shadows, a little honey-coloured
-          // bounce on sunlit surfaces and a veil of air in the distance.
-          float lum=dot(rgb,vec3(.2126,.7152,.0722));
-          rgb*=mix(vec3(.915,.97,1.094),vec3(1.033,1.006,.988),smoothstep(.017,.37,lum));
-          rgb=passingLight(rgb,world,lum);
-          if(forest)rgb=forestSun(rgb,world,haze,time);
-          rgb=mix(rgb,vec3(.59,.788,.929),haze*(perspective?.174:.071));
-        }
+        if(outdoors&&d<1.)rgb=landscapeLight(rgb,world,eye);
         if(perspective&&outdoors){
           vec3 ray=world-origin;
           if(d>=1.)rgb=daylight(normalize(ray));
-          else if(first)rgb=mix(rgb,vec3(.26,.463,.53),smoothstep(33.,89.,length(ray)));
+          else if(first)rgb=mix(rgb,horizonTint(),smoothstep(33.,89.,length(ray)));
           else if(eye-focus>32.)rgb=mix(rgb,daylight(normalize(ray)),smoothstep(32.,86.,eye-focus));
         }
         if(weather.x+weather.y+weather.z>0.)rgb=weatherAt(rgb,world,d>=1.,scale);
         if(airFx.y+airFx.z>0.)rgb=mistAt(rgb,world,d>=1.);
         // The procedural sky sits behind transparent flakes and streaks.
         if(first&&d>=1.&&weather.x+weather.y>0.)rgb=base.rgb+rgb*(1.-base.a);
+        #ifdef HALATION
+        if(d<1.)rgb+=glow();
+        #endif
+        vec2 border=st-.5;
+        rgb*=1.057-.49*dot(border,border);
         // Roll off sunlit highlights gradually, keeping dark details coloured.
         rgb=max(rgb,vec3(0.));
         float peak=max(max(rgb.r,rgb.g),rgb.b);
@@ -220,15 +219,21 @@ export function makePainter(renderer,time){
     uniforms.pitch.value=angle
     uniforms.perspective.value=perspective
     uniforms.first.value=first
-    const {weather,airFx,mapOrigin}=scene.userData
+    const {weather,airFx,mapOrigin,arc,air}=scene.userData
+    uniforms.pavement.value=scene.userData.pavement??null
+    uniforms.hasPavement.value=!!scene.userData.pavement
+    if(arc)uniforms.arc.value.copy(arc)
+    else uniforms.arc.value.set(-.81,.91,.61).normalize()
+    if(air)uniforms.air.value.copy(air)
+    else uniforms.air.value.set(0,0)
+    uniforms.worldToClip.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     if(airFx)uniforms.airFx.value.copy(airFx)
     else uniforms.airFx.value.set(0,0,0)
     if(mapOrigin)uniforms.mapOrigin.value.copy(mapOrigin)
     else uniforms.mapOrigin.value.set(0,0)
-    if(weather){
-      uniforms.weather.value.copy(weather)
-      uniforms.groundFocus.value.copy(player.position)
-    }else uniforms.weather.value.set(0,0,0,0)
+    if(weather)uniforms.weather.value.copy(weather)
+    else uniforms.weather.value.set(0,0,0,0)
+    uniforms.groundFocus.value.copy(player?.position??pivot)
     uniforms.origin.value.copy(camera.position)
     uniforms.focus.value=camera.position.distanceTo(pivot)
     uniforms.forest.value=!!scene.userData.forest
@@ -309,6 +314,13 @@ export function makePainter(renderer,time){
       try{layer(cover)}
       finally{camera.layers.mask=mask}
     }
+    // Shadow map creation is lazy. Only bind a comparison-enabled depth
+    // texture after the colour pass has populated this scene's map.
+    const shadow=scene.userData.sunShadow
+    const fieldDepth=shadow?.map?.depthTexture
+    uniforms.hasShadow.value=fieldDepth?.compareFunction!=null
+    uniforms.shadowField.value=uniforms.hasShadow.value?fieldDepth:null
+    if(uniforms.hasShadow.value)uniforms.toSun.value.copy(shadow.matrix)
     renderer.setRenderTarget(output)
     renderer.render(screen,lens)
   }

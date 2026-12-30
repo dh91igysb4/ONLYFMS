@@ -10,10 +10,12 @@ import {buildShore} from './shore-world.mjs'
 import {regionShape} from './region-shape.mjs'
 import {walkingHeight} from './free-walk.mjs'
 import {surface} from './layout.mjs'
+import {installWindowLight} from './hall-paint.mjs'
 import {makeBuilding} from './buildings.mjs'
 import {placeOrbit,placeEye} from './shore-camera.mjs'
 import {eyeHeight} from './shore-walker.mjs'
 import {makePainter} from './shore-look.mjs'
+import {daylightRig} from './day-cycle.mjs'
 import {renderDensity,frameMeter} from './render-budget.mjs'
 import {terrainSampler} from './watershed.mjs'
 import {catchDisplay,fishingFX,castPosition} from './live-fishing.mjs'
@@ -60,6 +62,7 @@ export function buildLiveScene(frame,time={value:0}){
   const land=drawLand(world,scene,time,frame)
   const town=drawTown(world,scene,time,frame)
   const weather=liveWeather(scene,frame.map,time)
+  if(weather)installWindowLight(scene)
   const ice=world.id==='summit'?iceFishing(scene,ground,time,shape,coast.material.userData.bores):null
   // Everything built so far is scenery for the shadow cache. The player and
   // what is added below (friends, tackle, catches, effects) moves.
@@ -79,8 +82,7 @@ export function buildLiveScene(frame,time={value:0}){
     }
     ice(s)
   }
-  const lights=frame.map.indoor?[]:scene.children.filter(o=>o.isLight).map(o=>[o,o.intensity,o.color.clone()])
-  const moon=frame.map.id==='isle'?new T.Color(0x90b8ff):null
+  const daylight=frame.map.indoor?null:daylightRig(scene)
   // Reuse the effects on the current map. A neighbouring map needs no
   // tackle, actors or catch until it becomes the active scene.
   let tackle
@@ -97,11 +99,9 @@ export function buildLiveScene(frame,time={value:0}){
     town?.(t,s)
     if(ice)updateIce(s)
     const dark=nightLevel(s.cond.gameMinute),wet=isWet(s.cond.weather)
-    for(const [light,base,color] of lights){
-      const dim=moon?(light.isHemisphereLight?.42:.72):(light.isHemisphereLight?.19:.54)
-      light.intensity=base*(1-dim*dark-(wet?.2:0))
-      if(moon)light.color.copy(color).lerp(moon,dark*.9)
-    }
+    scene.userData.roomWeather?.(dark,wet)
+    scene.userData.windowLight?.(dark,wet?1:0)
+    daylight?.(s.cond)
   }
   function update(s){
     landscape(s.tMs/1000,s)
