@@ -142,6 +142,16 @@
   position: fixed; bottom: var(--fv-foot); min-height: 50px; padding: 0 14px;
   background: var(--fv-glass); box-shadow: var(--fv-depth); border: var(--fv-edge); border-radius: 18px;
 }
+.fish[data-sea]:not([data-compact]) .fv-quality {
+  display: flex; align-items: center; gap: 2px; position: fixed;
+  bottom: var(--fv-foot); left: calc(var(--fv-left) + 181px);
+  padding: 3px 4px 3px 10px; border: var(--fv-edge); border-radius: 18px;
+  background: var(--fv-glass); box-shadow: var(--fv-depth);
+}
+.fish[data-sea]:not([data-compact]) .fv-quality .fish-menu-set-name {
+  display: block; margin-right: 3px; color: var(--fv-amber); font: 750 13px/1.2 var(--fv-type);
+}
+.fish[data-sea]:not([data-compact]) .fv-quality .btn { padding: 0 6px; }
 .fish[data-sea]:not([data-compact]) .fish-menu-sub [data-social=talk] { left: var(--fv-left); }
 .fish[data-sea]:not([data-compact]) .fish-menu-sub [data-social=emote] { left: calc(var(--fv-left) + 81px); }
 .fish[data-sea] .fish-bottom { contain: layout; }
@@ -184,7 +194,7 @@
 .fish[data-compact] .fish-menu-main .btn { min-width: 0; flex: 1 1 0; width: auto; }
 .fish[data-compact] .fish-menu-sub { display: grid; grid-template-columns: minmax(0,1fr); justify-items: stretch; }
 .fish[data-compact] .fish-menu-set { display: flex; align-items: center; gap: 4px; }
-.fish[data-compact] .fish-menu-set-name { display: block; flex: none; width: 38px; text-align: center; color: var(--fv-amber); font: 750 13px/1.2 var(--fv-type); }
+.fish[data-compact] .fish-menu-set-name { display: block; flex: none; width: 44px; text-align: center; color: var(--fv-amber); font: 750 13px/1.2 var(--fv-type); }
 .fish[data-compact] .fish-menu-set .btn { flex: 1 1 0; min-width: 0; }
 .fish[data-compact] .fish-menu-sub .btn { background: #ffffff15; padding: 4px; flex-direction: column; font-size: 13px; min-height: 50px; }
 .fish[data-compact] .fv-coast { width: 42px; height: 42px; }

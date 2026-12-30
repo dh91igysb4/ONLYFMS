@@ -13,7 +13,7 @@ import {randomStream} from './scenery.mjs'
 import {walkingLink} from './seam-view.mjs'
 import {trailField} from './region-shape.mjs'
 import {ecology,escarpment} from './region-ecology.mjs'
-import {colorDefs,motifs,landscapePaint} from './coast-paint.mjs'
+import {colorDefs,motifs,swell,landscapePaint} from './coast-paint.mjs'
 import {apron,currents} from './hydrology.mjs'
 
 const wood=new Set(['plank','jetty','deck'])
@@ -39,6 +39,7 @@ function terrainPaint(time,id){
   if(['river','lake','swamp'].includes(id))mat.defines.BANKS=1
   if(['river','lake','summit'].includes(id))mat.defines.RANGE=1
   if(mat.defines.RANGE||id==='gorge'||id==='forest'||id==='tideflat')mat.defines.WATERCOURSE=1
+  if(id==='summit'||id==='floe')mat.defines.SNOWFIELD=1
   if(id==='summit'){
     mat.defines.ALPINE=1
     mat.defines.BORE_COUNT=MAX_HOLES
@@ -50,14 +51,14 @@ function terrainPaint(time,id){
     s.uniforms.seasonTime=time
     if(mat.userData.bores)s.uniforms.bores={value:mat.userData.bores}
     const shared=(mat.defines.WATERCOURSE?'varying vec3 current; ':'')+'uniform float seasonTime; varying vec3 land; varying vec4 terrain; varying vec4 tone; varying vec4 weather; varying vec3 flowField;\n'
-    s.vertexShader=shared+(mat.defines.WATERCOURSE?'attribute vec3 streams; ':'')+'attribute vec4 mask; attribute vec4 ink; attribute vec4 cover; attribute vec3 flow;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader=shared+swell+(mat.defines.WATERCOURSE?'attribute vec3 streams; ':'')+'attribute vec4 mask; attribute vec4 ink; attribute vec4 cover; attribute vec3 flow;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       #ifdef WATERCOURSE
         current=streams;
       #endif
       land=position; terrain=mask; tone=ink; weather=cover; flowField=flow;
       float waves=smoothstep(.56,.97,mask.x)*(1.-smoothstep(.55,.87,ink.r));
-      transformed.y+=waves*(.008*sin(position.x*2.1+seasonTime*1.44)+.009*sin(position.z*3.1+seasonTime*2.17));`)
+      transformed.y+=waves*waveHeight(position.xz,seasonTime);`)
     s.fragmentShader=shared+`
       #ifdef ALPINE
         uniform vec2 bores[BORE_COUNT];
@@ -75,25 +76,37 @@ function terrainPaint(time,id){
         #endif
         float footprint=length(fwidth(p));
         float edge=terrain.x,aa=min(.14,.55*fwidth(edge));
-        float runup=.054*sin(.83*p.x+seasonTime*1.72)+.021*sin(2.2*p.x-seasonTime*2.3);
-        float wet=smoothstep(.395-aa,.505+aa,edge+runup);
+        vec2 seaUV=seaPoint(p);
+        float runup=runupAt(seaUV.x,seasonTime);
+        float wet=smoothstep(.384-aa,.496+aa,edge+runup);
         float damp=smoothstep(.008,.251,edge+.5*runup)*(1.-wet)*(1.-terrain.w);
         vec3 wave=vec3(0.,1.,0.);
-        float patchTone=meadow(p);
+        float patchTone=meadow(seaUV);
         float ice=smoothstep(.29,.73,weather.z);
         float mud=smoothstep(.38,.69,weather.w);
         float falls=smoothstep(.19,.63,tone.a);
-        vec3 ground=fieldPaint(p,patchTone,terrain.z,-tone.a,edge,footprint)*(1.-.157*damp);
-        #ifdef DOCK_PATH
-          float packedSand=smoothstep(.38,.62,terrain.z+.1*(coastNoise(p*6.)-.5));
-          ground*=1.-.135*packedSand*max(0.,-tone.a);
-        #endif
-        #ifdef BANKS
-          ground=mix(ground,forestFloor(p,patchTone,terrain.z,edge,footprint),.48*(1.-smoothstep(.02,.81,-tone.a)));
-        #endif
-        #ifdef DEEP_FOREST
-          ground=forestFloor(p,patchTone,terrain.z,edge,footprint);
-        #endif
+        float relief=0.;
+        vec3 ground=vec3(0.);
+        // Skip grass, sand and gravel under open water and solid ice.
+        if(wet<1.&&ice<1.){
+          #ifdef DEEP_FOREST
+            ground=forestFloor(seaUV,patchTone,terrain.z,edge,footprint,relief);
+          #else
+            ground=fieldPaint(seaUV,patchTone,terrain.z,-tone.a,edge,footprint,relief)*(1.-.157*damp);
+          #endif
+          #ifdef DOCK_PATH
+            float packedSand=smoothstep(.38,.62,terrain.z+.1*(coastNoise(p*6.)-.5))*max(0.,-tone.a);
+            ground*=1.-.135*packedSand;
+            relief-=.039*packedSand;
+          #endif
+          #ifdef BANKS
+            float duff;
+            vec3 soil=forestFloor(seaUV,patchTone,terrain.z,edge,footprint,duff);
+            float moss=.48*(1.-smoothstep(.02,.81,-tone.a));
+            ground=mix(ground,soil,moss);
+            relief=mix(relief,duff,moss);
+          #endif
+        }
         vec3 mineral=tone.rgb*(.9+.16*patchTone);
 
         #ifdef UNDERGROUND
@@ -124,9 +137,12 @@ function terrainPaint(time,id){
           totalEmissiveRadiance+=vec3(.061,.128,.163)*rim*(film*(.32+.61*spark)+fringe*.4*spark);
         #endif
 
+        #ifdef SNOWFIELD
+        float iceRelief=0.;
         if(ice>0.){
           // Two nearest points give a continuous fracture between ice sheets.
-          vec2 st=p*vec2(.248,.324)+.057*coastNoise(p*.71);
+          vec2 warp=vec2(coastNoise(p*.71),coastNoise(p*.83+1.94));
+          vec2 st=p*vec2(.248,.324)+.108*warp+.021*coastNoise(p*3.46);
           vec2 grid=floor(st);
           float first=3.,second=3.;
           for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
@@ -137,15 +153,21 @@ function terrainPaint(time,id){
             first=min(first,r);
           }
           float gap=second-first;
-          float vein=(1.-smoothstep(.002,.017+.28*footprint,gap))/(1.+9.*footprint);
-          mineral=mix(mineral,mineral*vec3(.72,.88,1.),ice*(1.-patchTone));
-          mineral=mix(mineral,vec3(.72,.95,1.),vein*ice*.66);
+          float tension=smoothstep(.18,.67,warp.y+.24*(warp.x-.5));
+          float vein=(1.-smoothstep(.002,.016+.42*footprint,gap))/(1.+9.*footprint);
+          float edgeBlue=(1.-smoothstep(.002,.054+.36*footprint,gap))*tension;
+          mineral=mix(mineral,mineral*vec3(.56,.81,.97),ice*(1.-patchTone));
+          mineral*=1.-vec3(.46,.27,.12)*edgeBlue*ice;
+          mineral=mix(mineral,vec3(.81,.974,1.),vein*ice*(.29+.71*tension));
+          iceRelief=.006*vein-.009*edgeBlue;
         }
+        #endif
         ${uplandPaint}
         if(mud>0.){
           float tide=patchTone+.28*coastNoise(p*vec2(.71,1.37));
           float pools=1.-smoothstep(.35,.49,tide);
           mineral=mix(mineral,vec3(.105,.316,.37),mud*pools*.79);
+          relief=mix(relief,.064*(tide-.5)-.034*pools,mud);
         }
         ground=mix(ground,mineral,smoothstep(.33,.65,terrain.w));
         if(wet>0.){
@@ -158,7 +180,7 @@ function terrainPaint(time,id){
           vec3 pool=tone.rgb*vec3(.96,1.1,1.05);
           float foam=.24+.54*smoothstep(.14,.57,pool.g);
           vec3 eye=normalize((isOrthographic?vec3(0.,0.,1.):vViewPosition)*mat3(viewMatrix));
-          wave=waveNormal(p,seasonTime,footprint,eye.y);
+          wave=waveNormal(seaUV,seasonTime,footprint,eye.y);
           #ifdef UNDERGROUND
             wave=normalize(mix(vec3(0.,1.,0.),wave,.57-.39*lava));
             vec3 water;
@@ -174,7 +196,7 @@ function terrainPaint(time,id){
             wave=normalize(mix(vec3(0.,1.,0.),wave,.73));
             vec3 water=forestWater(p,edge,aa,footprint,pool,bank,foam,eye,wave);
           #else
-            vec3 water=seaPaint(p,edge,aa,footprint,pool,bank,foam,eye,wave);
+            vec3 water=seaPaint(seaUV,edge,aa,footprint,pool,bank,foam,eye,wave);
           #endif
           ${inlandWater}
           ground=mix(ground,water,wet);
@@ -190,16 +212,45 @@ function terrainPaint(time,id){
         }
         float contact=smoothstep(.02,.88,weather.x);
         diffuseColor.rgb=ground*mix(vec3(1.),vec3(.54,.62,.71),contact);`)
+      .replace('#include <opaque_fragment>',`
+        #include <opaque_fragment>
+        #ifndef UNDERGROUND
+          // Water carries half alpha and solid ice approaches zero. Use
+          // the actual terrain, since floating ice and sea share a map.
+          gl_FragColor.a=1.-max(.5*wet,.94*ice)*(1.-falls);
+        #endif`)
       .replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
-        roughnessFactor=mix(roughnessFactor,.475,max(max(wet,damp*.84),max(ice,mud*.61)));
         #ifdef UNDERGROUND
+          roughnessFactor=mix(roughnessFactor,.475,max(wet,damp*.84));
           roughnessFactor=mix(roughnessFactor,.49,dampStone);
           roughnessFactor=mix(roughnessFactor,.297,film);
+        #else
+          roughnessFactor=mix(roughnessFactor,.43,max(damp,mud*.78));
+          roughnessFactor=mix(roughnessFactor,.286+.13*smoothstep(.025,.16,footprint),wet);
+          #ifdef SNOWFIELD
+            roughnessFactor=mix(roughnessFactor,.249+.16*frostLine,ice);
+          #endif
         #endif`)
       .replace('#include <normal_fragment_begin>',`
         #include <normal_fragment_begin>
+        #ifndef UNDERGROUND
+          normal=groundNormal(-vViewPosition,normal,relief);
+        #endif
         normal=normalize(mix(normal,mat3(viewMatrix)*wave,wet*.91));`)
+      .replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        #if defined(SNOWFIELD) && NUM_DIR_LIGHTS > 0
+          // Approximate the soft forward scattering of loose crystals.
+          // Reuse incident light so shaded banks keep their cast shadows
+          // and moonlit snow has no independent daytime glow.
+          vec3 sunDir=directionalLights[0].direction;
+          float grazing=1.-smoothstep(.06,.89,dot(normal,sunDir));
+          float forwardGlow=pow(max(0.,dot(-geometryViewDir,sunDir)),3.);
+          vec3 scatter=vec3(.72,.91,1.)*(.15+.56*grazing)+vec3(1.,.74,.41)*forwardGlow;
+          reflectedLight.directDiffuse+=reflectedLight.directDiffuse*scatter*looseSnow;
+          reflectedLight.indirectDiffuse*=1.+looseSnow*vec3(.03,.106,.18)*grazing;
+        #endif`)
   }
   return mat
 }

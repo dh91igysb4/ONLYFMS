@@ -166,15 +166,12 @@ export function liveWeather(scene,map,time){
 // Depth reconstruction in the existing colour pass avoids an additional
 // full-size target. Match the four-to-seven tile falloff of the marsh.
 export const atmosphere=`
-  uniform vec4 weather;
-  uniform vec3 groundFocus;
-  uniform vec2 mapOrigin;
   // A single depth-aware pass across the active map and its neighbours.
   // Sample drifting banks in continuous world space; use the real viewing
   // distance at eye level, or ground distance from the player in orbit.
   vec3 mistAt(vec3 color,vec3 p,bool sky){
     float snow=airFx.z;
-    vec3 mist=mix(vec3(.61,.739,.77),vec3(.722,.811,.937),snow)*(1.-.52*weather.w);
+    vec3 mist=mix(vec3(.61,.739,.77),vec3(.722,.811,.937),snow)*mix(vec3(1.),vec3(.093,.15,.245),weather.w);
     if(sky){
       float up=smoothstep(.03,.66,normalize(p-origin).y);
       return mix(color,mist,.94-.51*up);
@@ -214,7 +211,7 @@ export const atmosphere=`
     vec3 normal=cross(dFdx(p),dFdy(p));
     float levelFace=smoothstep(.84,.99,normal.y/max(1.e-9,length(normal)));
     if(wet>.0){
-      vec3 cloud=mix(vec3(.29,.421,.54),vec3(.64,.773,.86),weather.y)*(1.-.51*night);
+      vec3 cloud=mix(vec3(.29,.421,.54),vec3(.64,.773,.86),weather.y)*mix(vec3(1.),vec3(.12,.17,.26),night);
       if(sky){
         color=mix(color,cloud*(1.-.34*max(0.,ray.y)),.81);
       }else{

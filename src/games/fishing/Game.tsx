@@ -61,6 +61,7 @@ import { barParams, barResult, gaugeAt, initBar, stepBar, type Bar, type BarPara
 import { DRILL_MS } from './iceDrill.ts'
 import { SEASON_NAMES, conditionsAt, KST_OFFSET_MS, nextTideChange, tideAt, type Conditions, type Season } from './clock.ts'
 import { drawWorld, lastClockBox, drawLiveOverlay, releaseSceneCache, SCENE_H, SCENE_W, statuePlateAt, type Phase, type SceneGhost, type ScenePeer, type SceneProjection } from './scene.ts'
+import { loadGraphicsQuality, saveGraphicsQuality, type GraphicsQuality } from './graphics.ts'
 import type { LiveFrame, LiveRenderer } from '../../../valley-blockout/live-render.mjs'
 import { groundTurn } from '../../../valley-blockout/ground-turn.mjs'
 import { ItemIcon, ItemArt } from './ItemIcon.tsx'
@@ -751,6 +752,16 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
   const terrainRef = useRef<HTMLCanvasElement>(null)
   const liveRef = useRef<LiveRenderer | null>(null)
   const projectionRef = useRef<SceneProjection | null>(null)
+  const [quality, setQuality] = useState(loadGraphicsQuality)
+  const qualityRef = useRef(quality)
+  function selectQuality(next: GraphicsQuality) {
+    // The 3D module may still be loading on the first click.
+    qualityRef.current = next
+    liveRef.current?.setGraphicsQuality(next)
+    setQuality(next)
+    saveGraphicsQuality(next)
+    focusGame()
+  }
   const [use3D, setUse3D] = useState(() => typeof WebGL2RenderingContext !== 'undefined')
   const stageRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -2810,7 +2821,7 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
     if (!use3D || !loaded || !canvas) return
     let cancelled = false
     void import('../../../valley-blockout/live-render.mjs').then(({ createLiveRenderer }) => {
-      if (!cancelled) liveRef.current = createLiveRenderer(canvas)
+      if (!cancelled) liveRef.current = createLiveRenderer(canvas, qualityRef.current)
     }).catch((error: unknown) => {
       if (cancelled) return
       console.warn('펨타듀 밸리 3D 불러오기 실패', error)
@@ -3669,6 +3680,17 @@ export function Game({ gameId, onOpenGames }: WorldGameProps) {
               <button type="button" className="btn btn-sm btn-ghost" title="시점 오른쪽으로 돌리기 · 단축키 X" aria-label="시점 오른쪽으로 돌리기" aria-keyshortcuts="X" onClick={() => { turnView(1); focusGame() }}>
                 {sea ? <HudIcon name="right" /> : '↻'}
               </button>
+            </div>
+          )}
+          {sea && !docked && (
+            <div className="fish-menu-set fv-quality" role="group" aria-label="그래픽 품질">
+              <span className="fish-menu-set-name" aria-hidden="true">그래픽</span>
+              {(['high', 'low'] as const).map(q => (
+                <button key={q} type="button" className="btn btn-sm btn-ghost"
+                  aria-pressed={quality === q} onClick={() => selectQuality(q)}>
+                  {q === 'high' ? '높음' : '낮음'}
+                </button>
+              ))}
             </div>
           )}
           <div className="fish-menu-set" role="group" aria-label="화면">

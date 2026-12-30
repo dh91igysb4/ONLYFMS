@@ -104,12 +104,11 @@ export function sharedEdgeMaterial(bundle,limits,origin){
     compile.call(this,shader,renderer)
     shader.uniforms.walkLimits={value:limits}
     shader.uniforms.walkOrigin={value:origin}
-    shader.vertexShader='uniform vec2 walkOrigin;varying vec2 walkPoint;\n'+shader.vertexShader
-      .replace('sin(position.x*2.1','sin((position.x+walkOrigin.x)*2.1')
-      .replace('sin(position.z*3.1','sin((position.z+walkOrigin.y)*3.1')
+    const border='#define SHARED_EDGE\nuniform vec2 walkOrigin;varying vec2 walkPoint;\n'
+    shader.vertexShader=border+shader.vertexShader
       .replace('#include <begin_vertex>',
       '#include <begin_vertex>\nwalkPoint=position.xz;')
-    shader.fragmentShader='uniform vec4 walkLimits;uniform vec2 walkOrigin;varying vec2 walkPoint;\n'+shader.fragmentShader
+    shader.fragmentShader=border+'uniform vec4 walkLimits;\n'+shader.fragmentShader
       .replace('#include <clipping_planes_fragment>',`
         #include <clipping_planes_fragment>
         vec4 borders=vec4(walkPoint-walkLimits.xy,walkLimits.zw-walkPoint);
@@ -146,14 +145,13 @@ export function sharedEdgeMaterial(bundle,limits,origin){
           vec3 bed=mix(vec3(.29,.46,.112),vec3(.694,.436,.218),track);
           bed=mix(bed,vec3(.87,.617,.353),beach)*(.80+.24*grain+.15*speck);
           float soften=1.-smoothstep(.01,1.08+grain*.57,bankDist);
+          relief=mix(relief,.026*grain+.009*speck-.038*track,soften);
           if(wet>0.){
             vec3 eye=normalize((isOrthographic?vec3(0.,0.,1.):vViewPosition)*mat3(viewMatrix));
-            vec3 ripple=waveNormal(sharedPoint,seasonTime,footprint,eye.y);
             float shelf=1.-smoothstep(59.8,65.,sharedPoint.y);
             vec3 sea=mix(tile_ocean,tile_shoal,.81*shelf);
-            vec3 water=seaPaint(sharedPoint,edge,aa,footprint,sea,shelf,.89,eye,ripple);
+            vec3 water=seaPaint(sharedPoint,edge,aa,footprint,sea,shelf,.89,eye,wave);
             bed=mix(bed,water,wet);
-            wave=normalize(mix(wave,ripple,soften));
           }
           diffuseColor.rgb=mix(diffuseColor.rgb,bed,soften);
         }

@@ -10,11 +10,13 @@ import {buildShore} from './shore-world.mjs'
 import {regionShape} from './region-shape.mjs'
 import {walkingHeight} from './free-walk.mjs'
 import {surface} from './layout.mjs'
+import {installWindowLight} from './hall-paint.mjs'
 import {makeBuilding} from './buildings.mjs'
 import {placeOrbit,placeEye} from './shore-camera.mjs'
 import {eyeHeight} from './shore-walker.mjs'
 import {makePainter} from './shore-look.mjs'
-import {renderDensity,frameMeter} from './render-budget.mjs'
+import {daylightRig} from './day-cycle.mjs'
+import {renderDensity,frameMeter,mobileProfile,withRenderBudget} from './render-budget.mjs'
 import {terrainSampler} from './watershed.mjs'
 import {catchDisplay,fishingFX,castPosition} from './live-fishing.mjs'
 import {sandTrail} from './live-sand.mjs'
@@ -60,6 +62,7 @@ export function buildLiveScene(frame,time={value:0}){
   const land=drawLand(world,scene,time,frame)
   const town=drawTown(world,scene,time,frame)
   const weather=liveWeather(scene,frame.map,time)
+  if(weather)installWindowLight(scene)
   const ice=world.id==='summit'?iceFishing(scene,ground,time,shape,coast.material.userData.bores):null
   // Everything built so far is scenery for the shadow cache. The player and
   // what is added below (friends, tackle, catches, effects) moves.
@@ -79,8 +82,7 @@ export function buildLiveScene(frame,time={value:0}){
     }
     ice(s)
   }
-  const lights=frame.map.indoor?[]:scene.children.filter(o=>o.isLight).map(o=>[o,o.intensity,o.color.clone()])
-  const moon=frame.map.id==='isle'?new T.Color(0x90b8ff):null
+  const daylight=frame.map.indoor?null:daylightRig(scene)
   // Reuse the effects on the current map. A neighbouring map needs no
   // tackle, actors or catch until it becomes the active scene.
   let tackle
@@ -97,11 +99,9 @@ export function buildLiveScene(frame,time={value:0}){
     town?.(t,s)
     if(ice)updateIce(s)
     const dark=nightLevel(s.cond.gameMinute),wet=isWet(s.cond.weather)
-    for(const [light,base,color] of lights){
-      const dim=moon?(light.isHemisphereLight?.42:.72):(light.isHemisphereLight?.19:.54)
-      light.intensity=base*(1-dim*dark-(wet?.2:0))
-      if(moon)light.color.copy(color).lerp(moon,dark*.9)
-    }
+    scene.userData.roomWeather?.(dark,wet)
+    scene.userData.windowLight?.(dark,wet?1:0)
+    daylight?.(s.cond)
   }
   function update(s){
     landscape(s.tMs/1000,s)
@@ -158,7 +158,8 @@ function adjacentFrame(s,id,region){
 
 // A single renderer lives for the duration of a mounted game. The game owns
 // requestAnimationFrame, inputs, transitions and the server view throughout.
-export function createLiveRenderer(canvas){
+export function createLiveRenderer(canvas,quality=mobileProfile?'low':'high'){
+  let low=quality==='low'
   const renderer=new T.WebGLRenderer({canvas,powerPreference:'high-performance'})
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
@@ -166,7 +167,9 @@ export function createLiveRenderer(canvas){
   const shadows=shadowCache(renderer)
   // /world/fishing?stats=1 shows FPS, frame time and draw calls on the device.
   const meter=frameMeter(renderer)
-  const time={value:0},paint=makePainter(renderer,time)
+  const time={value:0}
+  const createPainter=()=>withRenderBudget(low,()=>makePainter(renderer,time))
+  let paint=createPainter()
   const orbit=new T.PerspectiveCamera(29,1,.05,180)
   const plan=new T.OrthographicCamera(-1,1,1,-1,.05,88)
   const pivot=new T.Vector3()
@@ -201,7 +204,9 @@ export function createLiveRenderer(canvas){
     const w=canvas.clientWidth||size.w,h=canvas.clientHeight||size.h
     if(width!==w||height!==h){
       width=w;height=h
-      const density=renderDensity(w,h,devicePixelRatio)
+      // Only reduce the 3D surface. The text, controls and hit tests stay at native scale.
+      const dpr=low?Math.min(1.5,devicePixelRatio*.85):devicePixelRatio
+      const density=renderDensity(w,h,dpr)
       renderer.setSize(Math.round(w*density),Math.round(h*density),false)
     }
     active.update(s)
@@ -311,12 +316,32 @@ export function createLiveRenderer(canvas){
     return {at,editAt,nameAt,fishing3D:true,weather3D:true,headY:Math.round(headY),tip:tip&&!eye?project(rig.tool.localToWorld(new T.Vector3(...tip))):null,
       foot:eye?{x:size.w/2,y:size.h*.72}:project(p.clone()),first:eye}
   }
-  const previewIsle=isleSnapshots(renderer)
-  return {render,drop,previewIsle,dispose(){
-    previewIsle.clear()
+  const preview=isleSnapshots(renderer)
+  function setGraphicsQuality(value){
+    const next=value==='low'
+    if(next===low)return
+    // Sample counts, shadow maps and geometry detail are fixed at creation.
+    // Retain the context, cameras and game loop, but rebuild all resident areas.
+    preview.clear()
     drop()
-    shadows.dispose()
     paint.dispose()
-    renderer.dispose()
-  }}
+    low=next
+    paint=createPainter()
+    width=height=0
+    renderer.shadowMap.movers=null
+    renderer.shadowMap.needsUpdate=true
+  }
+  return {
+    render:(s,size,view)=>withRenderBudget(low,()=>render(s,size,view)),
+    previewIsle:options=>withRenderBudget(low,()=>preview(options)),
+    setGraphicsQuality,drop,
+    dispose(){
+      meter?.dispose()
+      preview.clear()
+      drop()
+      shadows.dispose()
+      paint.dispose()
+      renderer.dispose()
+    }
+  }
 }

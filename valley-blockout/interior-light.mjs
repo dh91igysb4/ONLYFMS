@@ -1,5 +1,31 @@
 import * as T from 'three'
+import {shafts} from './light-shafts.mjs'
 import {THEME_LOOK} from '../src/games/fishing/gallery.ts'
+
+// Local pools of light, packed as lamp, stove, pendant and sconce.
+// A room has one lookup regardless of how many lamps the owner places.
+function lampField(lights,items,width,depth){
+  const n=5,w=n*width,h=n*depth
+  const data=new Uint8Array(w*h*4)
+  function stamp(x,z,r,channel){
+    const x0=Math.max(0,Math.floor((x-r)*n)),x1=Math.min(w,(x+r)*n)
+    const z0=Math.max(0,Math.floor((z-r)*n)),z1=Math.min(h,(z+r)*n)
+    for(let j=z0;j<z1;j++)for(let i=x0;i<x1;i++){
+      const d=Math.max(0,1-(((i+.5)/n-x)**2+((j+.5)/n-z)**2)/(r*r))
+      const ix=(j*w+i)*4+channel
+      data[ix]=Math.min(255,data[ix]+Math.round(255*d*d))
+    }
+  }
+  for(const source of lights)stamp(...source)
+  for(const {furnishing,x,z} of items){
+    if(furnishing==='lamp')stamp(x+.5,z+.5,2.23,0)
+    if(furnishing==='stove')stamp(x+.5,z+.89,1.94,1)
+  }
+  const field=new T.DataTexture(data,w,h,T.RGBAFormat)
+  field.magFilter=field.minFilter=T.LinearFilter
+  field.needsUpdate=true
+  return field
+}
 
 // The rear wall, worktops and planks are separate draw calls. Derive their
 // light from the same room coordinates so it continues across joints, rugs
@@ -11,6 +37,24 @@ export function finishRoom(world,scene,time){
   const layout={value:[width,depth,home?2:1,hearth]}
   const theme=gallery&&world.live?.gallery?.theme
   const accent={value:new T.Color(theme?.light?THEME_LOOK[theme.id].fxColor:0xffe6ad)}
+  // Record only bays where the joinery actually fitted a window. Forecasts,
+  // aquariums, the tide chart and trophy walls can replace entire bays.
+  const panel=scene.getObjectByName('북쪽 벽'),windows=panel.userData.windows
+  const mask={value:windows.reduce((bits,x)=>bits|(1<<(x>>2)),0)}
+  const field={value:lampField(panel.userData.lights,world.items,width,depth)}
+  panel.material.addEventListener('dispose',()=>field.value.dispose())
+  const weather={value:new T.Vector2()}
+  scene.userData.roomWeather=(dark,wet)=>weather.value.set(dark,Number(wet))
+  const sun={get value(){
+    const {x:dark,y:wet}=weather.value
+    return (1-dark)*(1-.83*wet)*T.MathUtils.smoothstep(panel.scale.y,.52,.99)
+  }}
+  const wall=layout.value[2]-.27
+  const beams=windows.map(x=>({
+    from:[x,2.226,wall],to:[x-1.35,-.074,wall+5],
+    radius:[.94,.636],color:0xffdf9c,strength:gallery?.128:.221
+  }))
+  shafts(scene,time,beams,sun)
   const seen=new Set()
   scene.traverse(mesh=>{
     const mat=mesh.material
@@ -22,6 +66,10 @@ export function finishRoom(world,scene,time){
     mat.onBeforeCompile=(s,r)=>{
       paint(s,r)
       if(gallery)s.uniforms.exhibitLight=accent
+      s.uniforms.roomSun=sun
+      s.uniforms.roomWeather=weather
+      s.uniforms.roomWindows=mask
+      s.uniforms.roomLamps=field
       s.uniforms.roomClock=time
       s.uniforms.roomLayout=layout
       if(rear)s.vertexShader='uniform float roomClock;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -37,35 +85,78 @@ export function finishRoom(world,scene,time){
           transformed.y+=.083*sin(roomClock*2.11+position.x);
           transformed.x+=.041*sin(roomClock*1.87+position.y);
         }`)
-      s.fragmentShader='uniform vec3 exhibitLight;uniform float roomClock;uniform vec4 roomLayout;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      s.fragmentShader=`
+        uniform vec3 exhibitLight;
+        uniform float roomClock,roomSun;
+        uniform vec2 roomWeather;
+        uniform vec4 roomLayout;
+        uniform int roomWindows;
+        uniform sampler2D roomLamps;
+        // Coordinates on the rear glazing, also used for the reflection in
+        // polished boards. Increase penumbra with distance from the sill.
+        float paneLight(vec2 point,float blur){
+          int bay=int(floor((point.x-.29)*.25));
+          if(bay<0 || bay>10 || ((roomWindows>>bay)&1)==0)return 0.;
+          vec2 q=abs(point-vec2(2.29+float(bay)*4.,1.576));
+          vec2 edge=1.-smoothstep(vec2(.63,.407)-blur,vec2(.63,.407)+blur,q);
+          float bar=min(abs(q.x-.341),min(q.x,q.y));
+          float crossbar=smoothstep(.012,.043+blur*.7,bar);
+          return edge.x*edge.y*(.42+.58*crossbar);
+        }
+      `+s.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 indoorP=cameraPosition-vViewPosition*mat3(viewMatrix);
         float fromWall=indoorP.z-roomLayout.z;
         float y=indoorP.y-.65;
         float reach=min(min(indoorP.x,roomLayout.x-indoorP.x)-.88,min(fromWall,roomLayout.y-indoorP.z-.75));
         float wallShade=.31*(1.-smoothstep(.0,1.54,reach))*(1.-smoothstep(.16,1.51,y));
         outgoingLight*=vec3(.923,.905,.898)-vec3(.88,.94,1.)*wallShade;
-        if(fromWall<5.3){
-          float bay=floor((indoorP.x-.29)/4.)*4.+2.29;
-          bool windowBay=bay>1. && bay<roomLayout.x-1. && abs(bay-roomLayout.w)>1.;
-          ${gallery?'windowBay=windowBay && bay<38. && abs(mod(bay,12.)-6.)>1.;':home?'':'windowBay=windowBay && (bay<14. || (bay>34. && bay<38.));'}
-          if(windowBay){
-            // Diffuse skylight, softened through the gathered curtains.
-            vec2 aperture=vec2(indoorP.x-bay+.27*fromWall,y+.46*fromWall-1.54);
-            float cover=(1.-smoothstep(.48,1.03,abs(aperture.x)))*(1.-smoothstep(.4,.77,abs(aperture.y)));
-            float mullion=smoothstep(.01,.133,min(abs(aperture.x),abs(aperture.y)));
-            outgoingLight+=(.05+.54*base)*vec3(1.,.93,.76)*cover*(.54+.46*mullion)*max(.0,worldN.y);
+        float night=roomWeather.x;
+        vec4 lamps=texture2D(roomLamps,indoorP.xz/roomLayout.xy);
+        if(coating!=4.){
+          outgoingLight*=mix(vec3(.836,.853,.928),vec3(.308,.375,.579),night);
+          float sconce=lamps.a*max(0.,1.-.51*(y-1.87)*(y-1.87));
+          float down=.26+.74*max(0.,worldN.y);
+          float pendant=lamps.b*down*(.118+.29*night);
+          float table=lamps.r*max(0.,1.-.36*(y-.96)*(y-.96));
+          float light=sconce*sconce*(.69+.37*night)+table*(.24+.25*night)+pendant;
+          outgoingLight+=vec3(1.,.551,.183)*(.092+.84*base)*light;
+        }
+        ${home?`
+          float pulse=.93+.11*sin(4.7*roomClock)+.07*sin(8.2*roomClock);
+          float fire=lamps.g*max(0.,1.-.68*(y-.41)*(y-.41));
+          outgoingLight+=vec3(.98,.221,.027)*fire*pulse*(.13+.37*base)*(1.+.53*night);
+        `:''}
+        vec2 glaze=indoorP.xy-vec2(0.,.65);
+        float run=fromWall+.27;
+        if(run>0. && run<5.3){
+          vec2 aperture=glaze+run*vec2(.27,.46);
+          float cover=paneLight(aperture,.016+.031*run);
+          float incidence=max(0.,dot(worldN,vec3(.24,.409,-.89)));
+          vec3 morning=vec3(1.,.817,.487);
+          outgoingLight+=roomSun*morning*cover*(.066+1.31*base)*(.17+incidence);
+          if(coating==3. && worldN.y>.7){
+            // Break the reflection across the actual bevels and fibres.
+            vec3 bounce=reflect(-geometryViewDir,normal)*mat3(viewMatrix);
+            if(bounce.z<-.1){
+              vec2 image=glaze-bounce.xy*(run/bounce.z);
+              float varnish=paneLight(image,.19+.064*run);
+              outgoingLight+=roomSun*vec3(.849,.89,1.)*varnish*(.041+.164*sheen);
+            }
           }
-          float post=mod(indoorP.x+1.863,4.)-2.;
-          vec3 lampOffset=vec3(post,y-1.87,fromWall);
-          float lamp=max(0.,1.-dot(lampOffset,lampOffset)*.63);
-          ${!home?'if(indoorP.x>37.7)lamp=0.;':''}
-          ${!home&&!gallery?'if(indoorP.x>15. && indoorP.x<35.)lamp=0.;':''}
-          outgoingLight+=lamp*lamp*vec3(.63,.32,.073)*(.1+.78*base);
+        }
+        if(fromWall<5.3){
+          ${gallery?`
+            // Moving caustics from the two recessed aquariums.
+            vec2 pool=vec2(min(abs(indoorP.x-6.277),abs(indoorP.x-30.277))*.59,fromWall*.58);
+            float tint=1.-smoothstep(.38,1.33,dot(pool,pool));
+            float crest=sin(indoorP.x*7.31+roomClock*.78)+cos(y*9.+fromWall*6.74-roomClock*1.13);
+            float lace=1.-smoothstep(.05,.43,abs(crest));
+            outgoingLight+=vec3(.023,.42,.51)*tint*(.34+.28*lace)*(.28+.58*base);
+          `:''}
           ${home?`
             vec3 fireOffset=vec3(indoorP.x-roomLayout.w,y-.61,.69*fromWall);
             float warmth=max(0.,1.-.49*dot(fireOffset,fireOffset));
-            float breath=.93+.11*sin(4.7*roomClock)+.07*sin(8.2*roomClock);
-            outgoingLight+=vec3(.84,.214,.021)*warmth*warmth*breath*(.21+.77*base);
+            outgoingLight+=vec3(.93,.244,.029)*warmth*warmth*pulse*(.21+.77*base)*(1.+.58*night);
           `:''}
         }
         ${gallery?`
@@ -91,6 +182,15 @@ export function finishRoom(world,scene,time){
           }
         `:''}
         ${rear?`
+          if(coating==1. && fromWall<.15){
+            float high=smoothstep(1.11,2.04,localP.y);
+            vec2 horizon=vec2(localP.x*3.7+roomClock*.06,localP.y*5.2);
+            float leaves=pigment(horizon)+.34*pigment(horizon*2.3);
+            float shade=smoothstep(.57,.99,leaves)*(1.-high);
+            vec3 sky=mix(vec3(.31,.486,.291),vec3(.669,.863,1.),high)*(1.-.63*shade);
+            vec3 pane=mix(sky,vec3(.068,.139,.30)*(.45+.55*high),night);
+            outgoingLight=.34*outgoingLight+pane*(.73-.19*roomWeather.y)+roomSun*vec3(.46,.34,.164)*(1.-.65*shade);
+          }
           if(coating==9.){
             float yellow=1.-smoothstep(.58,.98,localP.y+.044*sin(roomClock*5.3+localP.x*17.));
             outgoingLight=mix(vec3(1.,.106,.006),vec3(1.91,1.06,.18),yellow);

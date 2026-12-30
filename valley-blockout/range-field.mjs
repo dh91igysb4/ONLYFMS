@@ -41,20 +41,37 @@ export function highland(id,x,z,wet,rock,ice,sand){
   return {wet,y:elevation,flow,across,speed}
 }
 export const uplandPaint=`
-  #ifdef ALPINE
+  #ifdef SNOWFIELD
     float shelfNoise=coastNoise(p*.83)+.29*coastNoise(p*3.7);
     float frostLine=smoothstep(.39,1.12,shelfNoise+.52*weather.x);
     float powder=1.-smoothstep(.17,.92,weather.z);
-    vec2 cut=p*vec2(.58,.89)+coastNoise(p*.356)*.64;
+    // A shallow ice sheet refracts the lower fracture network. Parallax
+    // separates it from the sharp seams on the upper face while orbiting.
+    vec3 glance=normalize((isOrthographic?vec3(0.,0.,1.):vViewPosition)*mat3(viewMatrix));
+    vec2 lower=p-.186*glance.xz;
+    vec2 cut=lower*vec2(.58,.89)+coastNoise(lower*.356)*.64;
     float underIce=coastNoise(cut)+.23*coastNoise(cut*4.6);
     vec3 blue=mix(vec3(.061,.305,.464),vec3(.286,.671,.788),smoothstep(.08,1.14,underIce));
     float fracture=abs(coastNoise(2.68*cut)-.5);
     float glaze=(1.-smoothstep(.002,.023+.23*footprint,fracture))*smoothstep(.47,.79,underIce);
-    mineral=mix(mineral,blue+vec3(.13,.27,.31)*glaze,ice*.57);
-    vec3 snow=mix(vec3(.623,.776,.897),vec3(.953,.979,.992),frostLine);
+    float frostRim=pow(1.-clamp(glance.y,0.,1.),3.);
+    mineral=mix(mineral,blue+vec3(.145,.27,.31)*glaze,ice*.54);
+    mineral=mix(mineral,vec3(.72,.89,1.),.45*ice*frostRim);
+    // Crosswind drifts: a cool hollow, a broad windward face and a
+    // sharper lip. Packed trails are pushed down through the loose snow.
+    float nearSnow=1.-smoothstep(.029,.12,footprint);
+    float grain=coastNoise(p*14.73)-.5;
+    float drift=coastNoise(mat2(.61,-1.07,.28,3.38)*p+.79*shelfNoise);
+    float lip=smoothstep(.39,.88,drift+.1*grain*nearSnow);
+    vec3 snow=mix(vec3(.451,.632,.827),vec3(1.04,1.01,1.),.73*frostLine+.27*lip);
+    snow*=1.+.084*grain*nearSnow;
     mineral=mix(mineral,snow,.69*powder*(1.-.64*terrain.z));
     float tread=smoothstep(.32,.68,terrain.z+.12*(coastNoise(p*4.)-.5));
     mineral=mix(mineral,vec3(.411,.588,.741)*(.87+.2*patchTone),.51*tread*powder);
+    float crest=.082*(shelfNoise-.56)+.034*lip+.007*grain*nearSnow;
+    float snowHeight=crest*(1.-.61*tread)-.083*tread;
+    relief=mix(relief,mix(iceRelief+.011*(shelfNoise-.56),snowHeight,powder),terrain.w);
+    float looseSnow=terrain.w*powder*(1.-wet)*(1.-.68*tread);
   #endif
   #ifdef FEN
     vec2 fen=p*vec2(1.,.76);
@@ -72,8 +89,12 @@ export const inlandWater=`
       float slate=coastNoise(vec2(current.y*3.21,current.x*2.87));
       vec3 bed=mix(vec3(.039,.216,.284),vec3(.164,.492,.489),.29+.68*slate);
       float spate=smoothstep(.68,1.06,thread+.31*milk);
-      float lace=(.035+.39*spate)*rush/(1.+3.*footprint);
-      water=mix(water,bed,.64*rush);
+      float lace=(.031+.52*spate)*rush/(1.+3.*footprint);
+      water=mix(water,bed,.49*rush);
+      // A train of standing waves faces upstream at each narrowing.
+      float riffle=sin(9.8*along.y+5.1*milk+3.6*slate);
+      float ruffle=smoothstep(.27,.94,thread)*smoothstep(.42,.92,rush);
+      water+=vec3(.194,.29,.25)*ruffle*smoothstep(.77,1.,riffle)/(1.+12.*footprint);
       water=mix(water,vec3(.8,.977,1.),lace);
     }
   #endif

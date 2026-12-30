@@ -51,22 +51,28 @@ export const basinPaint=`
     vec3 lava=mix(embers,plates,crust);
     lava=mix(lava,vec3(1.,.175,.009),smoothstep(.52,.81,split)*bend*edge);
     lava+=vec3(.146,.048,.002)*smoothstep(.52,.75,froth)*heat;
-    return mix(lava,vec3(1.18,.245+.469*heart,.019+.17*heart),flux*edge*(1.-bank*.49));
+    // A moving band of heat breaks the cooling crust into bright veins.
+    float pulse=.5+.5*sin(.81*t+6.28*cell.y+4.3*split);
+    vec3 molten=vec3(1.21,.244+.544*heart,.019+.17*heart)*(.94+.31*pulse);
+    return mix(lava,molten,flux*edge*(1.-bank*.49));
   }
   vec3 seepPool(vec2 p,float t,float edge,float bank,float violet,vec3 eye,vec3 ripples,float footprint){
-    vec3 pigment=mix(vec3(.009,.105,.179),vec3(.081,.022,.219),violet);
+    vec3 pigment=mix(vec3(.005,.061,.126),vec3(.054,.014,.154),violet);
     vec3 lip=mix(vec3(.09,.52,.536),vec3(.402,.189,.658),violet);
     float fresnel=.065+.79*pow(1.-clamp(dot(eye,ripples),0.,1.),4.);
-    float shore=clamp(bank*.77+(1.-edge)*.64,0.,1.);
+    float shore=clamp(bank*.663+(1.-edge)*.71,0.,1.);
     vec2 drift=p+vec2(.061,-.037)*t;
     float pocket=coastNoise(drift*.51);
     vec2 uv=p+refract(-eye,ripples,.75).xz*(1.8-1.64*shore)+.19*pocket;
-    float depth=clamp((1.-shore)*1.11+.32*(pocket-.5),0.,1.);
+    float depth=smoothstep(.23,.97,(1.-shore)*1.09+.47*(pocket-.5));
     float caustic=sin(uv.x*4.1+sin(uv.y*2.1+.72*t)+.48*t)+sin(uv.y*4.5+sin(uv.x*2.8-.57*t));
     float lace=1.-smoothstep(.04,.32+2.*footprint,abs(caustic));
     float ridge=coastNoise(uv*vec2(2.7,4.2));
     vec3 pool=mix(lip,pigment,depth)*(.81+.27*pocket+.25*ridge);
-    pool+=lip*lace*(.23-.18*depth);
+    pool+=lip*lace*(.206-.15*depth);
+    float glimmer=coastNoise(mat2(2.92,1.07,-2.46,12.31)*p+vec2(.31,-.56)*t);
+    float ripple=smoothstep(.71,.95,glimmer)*(1.-smoothstep(.045,.117,footprint));
+    pool+=(.14+lip)*ripple*(.36+.34*shore);
     // Small rings from intermittent drops. Offset and phase are unique per
     // cell so the dripping water does not beat in unison.
     vec2 centre=floor(p/3.3);
@@ -79,6 +85,16 @@ export const basinPaint=`
     float broken=coastNoise(uv*5.67);
     float glint=foam*(1.-phase)*smoothstep(.19,.62,broken)*step(.455,dripKey(centre+77.));
     vec3 reflection=mix(lip*.69,vec3(.045,.073,.147),smoothstep(.33,.64,ridge));
+    #ifdef PIT_ATLAS
+      // Trace a reflected ray to the crystal and lamp height in the same
+      // projected illumination atlas as the walls. Ripples break its image.
+      vec3 ray=reflect(-eye,ripples);
+      vec2 reflected=p+ray.xz*(2.57/max(.21,ray.y));
+      vec4 tunnel=texture2D(pitLight,reflected*pitUV.xy+pitUV.zw);
+      vec3 vault=mix(vec3(.012,.014,.03),reflection*.57,tunnel.a);
+      reflection=vault+tunnel.rgb*(.59+.68*broken);
+      fresnel=.128+fresnel*.908;
+    #endif
     float edgeFoam=1.-smoothstep(.02,.14,abs(edge-.68+.083*broken));
     return mix(pool,reflection,fresnel)+(.64*glint+.31*edgeFoam)*(.19+lip);
   }

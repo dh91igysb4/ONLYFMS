@@ -35,11 +35,11 @@ export function workshop(){
     if(g.type==='IcosahedronGeometry'&&g.parameters.radius===1&&g.parameters.detail===1)g=crown
     const {position:a,normal:b}=g.attributes,base=verts.length/3
     m.compose(V(x,y,z),q,V(w,h,d)).premultiply(frame)
-    const finish=type||(metals.has(color)?7:woods.has(color)?3:windows.has(color)?1:color===0xffdc70?4:color===0xffe4be?5:0)
+    const finish=type||(metals.has(color)?7:woods.has(color)?3:windows.has(color)?1:color===0xffdc70?4:color===0xffe4be||color===0xffedca?5:0)
     nm.getNormalMatrix(m)
     tint.setHex(color)
     for(let i=0;i<a.count;i++){
-      paint.push(finish)
+      paint.push(g.userData.bladePaint?.[i]??finish)
       if(g===block){
         const u=(b.getX(i)?d:w)*.5,v=(b.getY(i)?d:h)*.5
         edges.push((2*g.attributes.uv.getX(i)-1)*u,(2*g.attributes.uv.getY(i)-1)*v,u,v)

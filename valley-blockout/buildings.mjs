@@ -132,7 +132,7 @@ function kit(quality){
       const rows=far?1:Math.ceil(slope/.268)
       span(rows,i=>{
         const t=(i+.5)/rows
-        box(i%2?mid:new T.Color(mid).multiplyScalar(.915).getHex(),0,peak-rise*t+.064,half*t*s,len-.018,.057,slope/rows+.017,rot(s*(pitch-(far?0:.074))))
+        box(i%2?mid:new T.Color(mid).multiplyScalar(.915).getHex(),0,peak-rise*t+.064,half*t*s,len-.018,.057,slope/rows+.017,rot(s*(pitch-(far?0:.074))),2)
       })
       span(n+1,i=>{
         const u=(i/n-.5)*(len-.104)
@@ -143,7 +143,7 @@ function kit(quality){
         patch(tint,master?12:5,master?6:2,(t,v)=>{
           const a=(t-.5)*pi,lip=.061-.011*sin(pi*v)
           return [u+.049*sin(a),peak+.089+lip*cos(a)-v*rise,s*half*v]
-        },s===1)
+        },s===1,2)
         round(shadow,u,y+.081,half*s,.057,.052,.055,master?12:7,rot(pi/2))
         round(tint,u,y+.081,(half+.028)*s,.041,.016,.041,master?10:6,rot(pi/2))
         if(i%2===1)box(honey,u,y-.093,s*(half-.085),.078,.137,.252)
@@ -284,7 +284,7 @@ function hanok(k){
             const faces=(side?s<0:s>0)?[0,1,2,0,2,3]:[0,2,1,0,3,2]
             geom.setIndex(pts.length===3?faces.slice(0,3):faces)
             geom.computeVertexNormals()
-            k.piece(geom,(i+j)%4?tile:0x595470,0,0,0)
+            k.piece(geom,(i+j)%4?tile:0x595470,0,0,0,1,1,1,undefined,2)
             beam(dark,L.map((v,i)=>i===1?v-.052:v),R.map((v,i)=>i===1?v-.052:v),(side?.214:.188)*(k.far?1.72:1),.1)
           }
           rod(i===0||i===n?trim:tile,A,B,i===0||i===n?.059:.032)
