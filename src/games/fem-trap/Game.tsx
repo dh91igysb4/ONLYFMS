@@ -12,13 +12,13 @@ import { DEFAULT_GOAL, MAP_CHOICES, logic } from './logic.ts'
 import { CELL_U, MAP_NAMES, getMap } from './maps.ts'
 import { BOMB_RADIUS, ITEMS, checkPlace, isBomb, itemCells, type ItemId, type Placed } from './items.ts'
 import {
-  BOX_DELAY, CRUMBLE_DELAY, InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, RUN_TICKS, addTouch, buildWorld, heightOf, resimulate, spawn, step,
+  BOX_DELAY, CRUMBLE_DELAY, InputRecorder, KEY_D, KEY_J, KEY_L, KEY_R, KEY_S, KEY_X, RUN_TICKS, HZ, START_GUARD_TICKS, addTouch, buildWorld, heightOf, resimulate, spawn, step,
   type Body, type How, type World,
 } from './physics.ts'
 import { CAP_STEPS, RUN_DELAY_MS, finalReport, initMatch, picksPer, ranks, roundTotal, toPlace, type MatchState } from './match.ts'
 import { Session, type Msg, type Net, type Pos } from './session.ts'
 import {
-  POSE_CODE, SEAT_COLORS, beginFrame, camCenter, drawDark, drawItem, drawItemIcon, drawMap, drawPlaced, drawPlayer, drawTags, endFrame, followCam,
+  POSE_CODE, SEAT_COLORS, beginFrame, camCenter, drawDark, drawItem, drawItemIcon, drawMap, drawPlaced, drawPlayer, drawStartLine, drawTags, endFrame, followCam,
   placeCam, placeFits, poseHeight, poseOf,
   type Cam, type Pose, type Tag,
 } from './draw.ts'
@@ -527,6 +527,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
       }
       // 내 몸의 세계 시계(모래시계를 주우면 반 속도, v13)로 함정을 그린다
       drawPlaced(g, s.placed, body ? body.wt + Math.max(0, tick - body.t) : tick, world, body, (cx, cy) => fx.springMs(cx, cy, pnow))
+      if (s.phase === 'place' || (body?.startGuard && !body.end)) drawStartLine(g, m)
       // 다른 사람이 끌고 있는 사물
       if (s.phase === 'place') {
         session.peers.forEach((p, seat) => {
@@ -598,7 +599,9 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
               g.fillRect(bx - 1, by + 13, 2, fl - 2)
             }
           }
-          tags.unshift({ x: body.x / 256, y: body.y / 256 - poseHeight(pose), name: names[me] ?? '?', seat: me, ghost: false })
+          const name = names[me] ?? '?'
+          const guard = body.startGuard ? ` · 보호 ${Math.ceil((START_GUARD_TICKS - body.t) / HZ)}초` : ''
+          tags.unshift({ x: body.x / 256, y: body.y / 256 - poseHeight(pose), name: name + guard, seat: me, ghost: false })
         } else {
           tags.unshift({ x: body.x / 256, y: body.y / 256 - 24, name: names[me] ?? '?', seat: me, ghost: false })
         }
@@ -733,7 +736,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   } else if (st.phase === 'run') {
     const waiting = st.runs.some((r, i) => r === null && i !== me && session.alive(i))
     const how = runRef.current?.body.end?.how
-    if (countdown !== null) hint = '곧 출발합니다'
+    if (countdown !== null) hint = `출발 보호는 최대 ${START_GUARD_TICKS / HZ}초예요. 민트색 점선을 넘으면 바로 끝나요.`
     else if (myRun && how) hint = `${runRef.current?.body.end?.post ? POST_TEXT : HOW_TEXT[how]}${waiting ? ' 다른 사람을 기다리는 중입니다' : ''}`
     else hint = touch ? '' : 'A·D(← →) 이동, Shift 달리기, W·스페이스 점프, S(↓) 웅크리기(웅크리면 멈춥니다), K 기권'
   }

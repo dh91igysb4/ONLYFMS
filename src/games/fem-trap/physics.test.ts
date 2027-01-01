@@ -374,11 +374,11 @@ describe('사물', () => {
     expect(run(buildWorld(m, [P('spikeball', 7, 14, 0, 2)]), () => KEY_R).end).toMatchObject({ kind: 'dead', by: 2, how: 'ball' })
   })
   test('뒤집개 가시: 가시가 위일 때 올라서면 탈락, 아래로 뒤집힌 동안은 발판', () => {
-    const w = buildWorld(m, [P('flipper', 7, 15, 0, 2)])
-    const on = (t0: number) => { const b = spawn(m); b.x = 7 * C + C / 2; b.y = 15 * C; b.t = t0; b.wt = t0; step(w, b, 0); return b }
+    const w = buildWorld(m, [P('flipper', 9, 15, 0, 2)])
+    const on = (t0: number) => { const b = spawn(m); b.x = 9 * C + C / 2; b.y = 15 * C; b.t = t0; b.wt = t0; step(w, b, 0); return b }
     expect(on(0).end).toMatchObject({ kind: 'dead', by: 2, how: 'flip' })
     expect(on(FLIP_PERIOD).end).toBeNull()
-    expect(run(w, () => KEY_R, 120).x).toBe(7 * C - HW)
+    expect(run(w, () => KEY_R, 120).x).toBe(9 * C - HW)
   })
   test('화염 분사기: 켜진 동안 3칸 안에 닿으면 탈락', () => {
     expect([flameOn(0), flameOn(FLAME_ON), flameOn(FLAME_OFF - 1), flameOn(FLAME_OFF)]).toEqual([false, true, true, false])
@@ -456,16 +456,15 @@ describe('사물', () => {
     expect(b.vx).toBe(WIND_H)
   })
   test('아래로 부는 선풍기 밑에서는 한 칸도 뛰어오르지 못한다(v12)', () => {
-    const b0 = spawn(m)
-    const cx = Math.floor(b0.x / C)
-    const cy = Math.floor(b0.y / C)
-    const w = buildWorld(m, [P('fan', cx - 1, cy - 6, 1, 1)])
     const b = spawn(m)
+    b.x = 10 * C + C / 2 // 출발 보호 구역 밖에서 점프
+    const floor = b.y
+    const w = buildWorld(m, [P('fan', 9, 10, 1, 1)])
     let top = b.y
     for (let t = 0; t < 30; t++) step(w, b, 0)
     for (let t = 0; t < 120; t++) { step(w, b, t < 40 ? KEY_J : 0); top = Math.min(top, b.y) }
-    expect(b0.y - top).toBeGreaterThan(0)
-    expect(b0.y - top).toBeLessThan(C / 2)
+    expect(floor - top).toBeGreaterThan(0)
+    expect(floor - top).toBeLessThan(C / 2)
   })
   test('ㄱ자 철골은 3×3(v6)', () => {
     expect(itemCells('beam', 0)).toEqual([[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]])
