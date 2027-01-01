@@ -3,7 +3,7 @@
 // 회전하는 사물은 아래 정수 사인 표만 쓴다(Math.sin은 엔진마다 끝자리가 다를 수 있다).
 // 고정 걸음 1/60초. 움직이는 사물(톱·대포 탄·문·불꽃…)은 출발 뒤 걸음 수 t의 함수로만 움직인다. 좌석끼리 몸 충돌이 없어 좌석마다 독립으로 재생한다.
 import { COLS, ROWS, T_ROCK, T_WATER, type MapDef } from './maps.ts'
-import { HONEY_DIRS, HONEY_STICK, HONEY_TRAPS, ITEMS, placedCells, portalPairs, type Placed } from './items.ts'
+import { GLIDER_MAX, HONEY_DIRS, HONEY_STICK, HONEY_TRAPS, ITEMS, MOVER_LEN, placedCells, portalPairs, type Placed } from './items.ts'
 
 export const SUB = 256
 /** 칸 크기(sub) */
@@ -136,7 +136,7 @@ const STONE_R = 5 * SUB
 export const GLIDER_FIRST = 30
 export const GLIDER_EVERY = 150
 export const GLIDER_V = 360
-export const GLIDER_MAX = 8
+export { GLIDER_MAX }
 export const GLIDER_W = 2 * C
 /** 프로펠러 발판(v13): 판자 밑 가운데 1칸 폭 날개에 닿으면 탈락 */
 export const PROP_H = 7 * SUB
@@ -346,7 +346,7 @@ export type Mover = {
   len?: number; h?: number; surf?: number; host?: Mover
 }
 /** 움직이는 발판: 오가는 거리(칸)·한 번 오가는 걸음 */
-export const MOVER_LEN = 4
+export { MOVER_LEN }
 export const MOVER_PERIOD = 300
 /** 회전 발판: 반지름(sub)·한 바퀴 걸음·발판 폭 */
 export const WHEEL_R = 2 * C + C / 2
@@ -769,7 +769,10 @@ export type Fx =
   | { k: 'crumble' | 'trig'; id: number; x: number; y: number }
   | { k: 'pick'; id: number; x: number; y: number; d: number }
   | { k: 'punch' | 'hive'; id: number; x: number; y: number }
+/** 달리기 시작부터 최대 3초. 첫 이탈 즉시 끝나고 되돌아와도 다시 켜지지 않는다. */
+export const START_GUARD_TICKS = 3 * HZ
 export type Body = {
+  startGuard: boolean
   x: number
   y: number
   vx: number
@@ -833,6 +836,7 @@ export type Body = {
 
 export function spawn(map: MapDef): Body {
   return {
+    startGuard: !!map.startZone,
     x: map.start.x * C + C / 2, y: (map.start.y + 1) * C, vx: 0, vy: 0, ground: true, coyote: 0, buf: 0, prevJ: false,
     touch: 0, slide: false, lock: 0, boost: false, crouch: false, surf: K_ROCK, t: 0, crumble: {}, hitAt: {}, mine: [], on: [], trig: {}, inside: null, armed: true,
     end: null, face: 1, corpse: 0, still: 0, wt: 0, slow: 0, jet: 0, thrust: false, got: [], bees: [], wet: false,
@@ -1105,6 +1109,13 @@ const inLow = (w: World, b: Body) => !!w.low && boxHitsRect(b, w.low[0], w.low[1
 /** 발밑이 미는 속도: 컨베이어·톱니 발판 윗면 */
 const surfPush = (s: number) => (s === K_BELT_R ? BELT_PUSH : s === K_BELT_L ? -BELT_PUSH : s === K_GEAR_CW ? GEAR_PUSH : s === K_GEAR_CCW ? -GEAR_PUSH : 0)
 
+function updateStartGuard(w: World, b: Body) {
+  const z = w.map.startZone
+  if (b.startGuard && (!z || b.t >= START_GUARD_TICKS || b.x >= z.right * C || b.y > z.bottom * C || b.y <= z.top * C)) {
+    b.startGuard = false
+  }
+}
+
 /** 한 걸음. b를 바꾼다 */
 export function step(w: World, b: Body, bits: number): void {
   if (b.end) {
@@ -1113,6 +1124,7 @@ export function step(w: World, b: Body, bits: number): void {
   }
   // 기권
   if ((bits & KEY_X) !== 0) { tickOn(b); die(b, 'quit', null); return }
+  updateStartGuard(w, b)
   // 캐논 안: 잠시 멈췄다가 대각선으로
   if (b.inside) {
     const ins = b.inside
@@ -1188,7 +1200,7 @@ export function step(w: World, b: Body, bits: number): void {
   else b.vx = approach(b.vx, dir * max, Math.abs(b.vx) > max && Math.sign(b.vx) === dir ? dec : acc)
 
   // 점프·벽 점프(물줄기 안에서는 못 한다, v13)
-  b.wet = soaked(w, b)
+  b.wet = !b.startGuard && soaked(w, b)
   if (b.buf > 0 && (b.ground || b.coyote > 0) && !b.wet) {
     if (b.crouch && canStand(w, b)) b.crouch = false
     if (!b.crouch) {
@@ -1217,7 +1229,7 @@ export function step(w: World, b: Body, bits: number): void {
   if (b.jet > 0 && J && !b.ground) { b.vy = Math.max(-JET_MAX, b.vy - JET_ACC); b.jet--; b.thrust = true }
 
   // 바람·소용돌이·물줄기(속도에 더한다)
-  wind(w, b)
+  if (!b.startGuard) wind(w, b)
 
   // 가로 이동
   moveX(w, b, b.vx + (b.ground ? surfPush(s) : 0))
@@ -1804,11 +1816,8 @@ function portal(w: World, b: Body) {
   if (!inAny) b.armed = true
 }
 
-function judge(w: World, b: Body): void {
-  if (b.inside) return
+function judgeTraps(w: World, b: Body): void {
   const t = b.wt
-  // 도는 판자에 끼면 밀려나고, 밀 데가 없으면 탈락(v13)
-  if (w.tires.length > 0 && !unstick(w, b)) return die(b, 'crush', null)
   // 깜짝 꽃·펀치 상자·벌(v13)
   if (strike(w, b) || hiveBees(w, b)) return
   // 함정
@@ -1845,6 +1854,17 @@ function judge(w: World, b: Body): void {
     const [l, top] = moverAt(m, t)
     if (boxHitsRect(b, l + C, top + PLAT_H, l + 2 * C, top + PLAT_H + PROP_H)) return die(b, 'prop', m.by)
   }
+}
+
+function judge(w: World, b: Body): void {
+  if (b.inside) return
+  const t = b.wt
+  // 도는 판자에 끼면 밀려나고, 밀 데가 없으면 탈락(v13)
+  if (w.tires.length > 0 && !unstick(w, b)) return die(b, 'crush', null)
+  // 이동 직후에도 확인해 경계를 넘은 바로 그 걸음부터 함정 판정을 받는다.
+  updateStartGuard(w, b)
+  if (!b.startGuard) judgeTraps(w, b)
+  if (b.end) return
   // 맵 장치: 고드름·광차(v13, 놓은 사람 없음)
   for (const ic of w.icicles) {
     const y = icicleAt(ic, t)

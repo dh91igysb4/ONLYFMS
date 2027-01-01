@@ -21,7 +21,9 @@ export type MapDef = {
   start: { x: number; y: number }
   /** 골 깃발 왼쪽 위 칸(2×2) */
   goal: { x: number; y: number }
-  /** 배치 금지 칸(출발·골 주변 2칸 등) */
+  /** 출발 보호 구역(칸, 오른쪽·아래 경계 제외). 왼쪽 맵 끝에서 시작한다. */
+  startZone?: { right: number; top: number; bottom: number }
+  /** 배치 금지 칸(출발로와 골 주변) */
   noPlace: Uint8Array
   /** 처음부터 놓인 1칸 무너지는 블록 칸(v9, 판이 시작될 때 놓인 사물 'brick'이 된다) */
   bricks: [number, number][]
@@ -50,10 +52,11 @@ function build(id: string, name: string, rows: string[], start: { x: number; y: 
       for (let x = Math.max(0, cx0); x <= Math.min(COLS - 1, cx1); x++) noPlace[y * COLS + x] = 1
     }
   }
-  // 출발 칸 주변 2칸(캐릭터 키 위로 2칸까지), 골 2×2 주변 2칸
-  block(start.x - 2, start.y - 3, start.x + 2, start.y + 2)
+  // 첫 점프의 정점(3.1칸)과 키(1.8칸)까지 비운다. 뒤에서 출발점을 겨냥할 수도 없다.
+  const startZone = { right: start.x + 4, top: start.y - 4, bottom: start.y + 1 }
+  block(0, startZone.top - 1, startZone.right, startZone.bottom + 1)
   block(goal.x - 2, goal.y - 2, goal.x + 3, goal.y + 3)
-  return { id, name, tiles, start, goal, noPlace, bricks, ...gimmick }
+  return { id, name, tiles, start, startZone, goal, noPlace, bricks, ...gimmick }
 }
 
 /** 채석장: 돌기둥 구덩이를 건너 큰 바위의 윗길(지붕) 또는 아랫굴로, 계단 기둥을 올라 높은 골 */

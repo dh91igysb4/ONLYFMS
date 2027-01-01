@@ -252,10 +252,10 @@ describe('줍는 것(v13)', () => {
     const won = runRound([{ id: 50, item: 'coin', x: 10, y: 15, rot: 0, by: 1 }], [goalRun(), [KEY_X, 1], [KEY_X, 1]])
     expect(won.history[0].coin).toEqual([6, 0, 0])
     expect(won.placed).toEqual([])
-    // 걸어가 주운 뒤 기권: 기권한 칸(7, 15)으로
-    const lost = runRound([{ id: 50, item: 'coin', x: 5, y: 15, rot: 0, by: 1 }], [goalRun(), [KEY_R, 20, KEY_X, 1], [KEY_X, 1]])
-    expect(lost.results[1]).toMatchObject({ coins: [50], drop: [7, 15] })
-    expect(lost.placed).toEqual([{ id: 50, item: 'coin', x: 7, y: 15, rot: 0, by: 1 }])
+    // 걸어가 주운 뒤 기권: 기권한 칸(10, 15)으로
+    const lost = runRound([{ id: 50, item: 'coin', x: 9, y: 15, rot: 0, by: 1 }], [[KEY_X, 1], [KEY_R, 40, KEY_X, 1], [KEY_X, 1]])
+    expect(lost.results[1]).toMatchObject({ coins: [50], drop: [10, 15] })
+    expect(lost.placed).toEqual([{ id: 50, item: 'coin', x: 10, y: 15, rot: 0, by: 1 }])
   })
   test('로켓 배낭·모래시계는 누가 주우면 다음 라운드에 없다', () => {
     const st = runRound([{ id: 50, item: 'jetpack', x: 5, y: 15, rot: 0, by: 1 }, { id: 51, item: 'watch', x: 30, y: 2, rot: 0, by: 1 }], [goalRun(), [KEY_R, 20, KEY_X, 1], [KEY_X, 1]])

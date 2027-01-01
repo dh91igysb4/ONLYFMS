@@ -175,6 +175,30 @@ export function spikeBacked(map: MapDef, placed: readonly Placed[], x: number, y
   return !!o && isSolidItem(o.item)
 }
 
+/** 직선 발판과 거기에 붙은 사물의 최대 이동 거리(칸). */
+export const MOVER_LEN = 4
+/** 나뭇잎이 발사기에서 닿는 최대 거리(너비 포함, 칸). */
+export const GLIDER_MAX = 8
+
+// 출발대에 단단한 발판이 들어오면 피해를 막아도 끼이거나 밀려난다.
+// 직선 발판은 이동 방향, 회전 발판은 회전 반경 2.5칸과 발판 너비 2칸을 고려한다.
+function sweepsStart(map: MapDef, item: ItemId, x: number, y: number, rot: number): boolean {
+  const zone = map.startZone
+  if (!zone || (item !== 'wheel' && item !== 'glider' && item !== 'mover' && item !== 'copter' && item !== 'honey')) return false
+  // 중심이 경계를 넘기 전에 어깨가 닿는 옆 칸과 착지할 때 발이 닿는 바닥까지 비운다.
+  const near = (cx: number, cy: number, margin = 0) =>
+    cx <= zone.right + margin && cy >= zone.top - margin && cy <= zone.bottom + margin
+  if (item === 'wheel') return near(x, y, 3)
+  if (item === 'glider') return rot === 1 && near(x - GLIDER_MAX, y)
+  const [dx, dy] = HONEY_DIRS[rot]
+  if (item === 'mover' || item === 'copter') {
+    for (let i = 1; i <= MOVER_LEN; i++) if (near(x + dx * i, y + dy * i)) return true
+    return false
+  }
+  // 꿀은 나중에 다른 쪽에 블록이 붙어도 안전해야 한다. 단단한 블록은 접착 칸에서 최대 두 칸 더 뻗는다.
+  return near(x, y, MOVER_LEN + 2) || near(x + dx, y + dy, MOVER_LEN + 2)
+}
+
 export type PlaceCheck = { ok: true; dir?: number } | { ok: false; reason: 'out' | 'terrain' | 'noplace' | 'overlap' | 'float' }
 
 /** 놓을 수 있는가(설계 §5.3). 폭탄류는 가운데 칸이 맵 안이면 늘 된다 */
@@ -184,7 +208,7 @@ export function checkPlace(map: MapDef, placed: readonly Placed[], item: ItemId,
   if (item === 'honey') {
     // 꿀(v15): 붙는 블록이나 움직이는·프로펠러 발판 칸의 한 테두리에만 칠한다. 한 테두리에 꿀은 하나(옆 칸에서 같은 테두리를 칠해도 같다)
     if (x < 0 || x >= COLS || y < 0 || y >= ROWS) return { ok: false, reason: 'out' }
-    if (map.noPlace[y * COLS + x]) return { ok: false, reason: 'noplace' }
+    if (map.noPlace[y * COLS + x] || sweepsStart(map, item, x, y, rot)) return { ok: false, reason: 'noplace' }
     const here = placed.filter((p) => p.item !== 'honey' && placedCells(p).some(([cx, cy]) => cx === x && cy === y))
     if (!here.some((p) => HONEY_BASE.has(p.item))) return { ok: false, reason: 'float' }
     const r = ((rot % 4) + 4) % 4
@@ -197,7 +221,7 @@ export function checkPlace(map: MapDef, placed: readonly Placed[], item: ItemId,
     if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) return { ok: false, reason: 'out' }
     const i = cy * COLS + cx
     if (map.tiles[i] !== T_EMPTY) return { ok: false, reason: 'terrain' }
-    if (map.noPlace[i]) return { ok: false, reason: 'noplace' }
+    if (map.noPlace[i] || sweepsStart(map, item, cx, cy, rot)) return { ok: false, reason: 'noplace' }
     if (occ.has(i)) return { ok: false, reason: 'overlap' }
   }
   if (item === 'spikes') {

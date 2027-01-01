@@ -189,6 +189,22 @@ export function drawMap(g: CanvasRenderingContext2D, m: MapDef, time: number, sh
   blit(g, ART.goal[Math.floor(time / 380) % 2], m.goal.x * U, m.goal.y * U)
 }
 
+/** 출발 보호가 끝나는 지점. 달리기와 배치 미리보기 양쪽에서 같은 선을 그린다. */
+export function drawStartLine(g: CanvasRenderingContext2D, map: MapDef) {
+  const zone = map.startZone
+  if (!zone) return
+  const x = zone.right * U
+  const y = zone.bottom * U
+  g.fillStyle = '#59efd91e'
+  g.fillRect(0, zone.top * U, x, y - zone.top * U)
+  for (let i = zone.top * U; i < y; i += 10) {
+    g.fillStyle = '#12424c'
+    g.fillRect(x - 2, i, 4, 7)
+    g.fillStyle = '#89fff0'
+    g.fillRect(x - 1, i + 1, 2, 5)
+  }
+}
+
 // ── 사물 ──
 
 /** 사물 그리기 옵션. t: 걸음(달리기면 달리기 걸음, 아니면 미리보기 걸음), body: 내 달리기 몸(무너짐·숨은 가시·캐논처럼 사람마다 다른 것) */
