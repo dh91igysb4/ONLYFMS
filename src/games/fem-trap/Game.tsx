@@ -736,7 +736,7 @@ function Board({ session, names, looks, now, onExit, result, practice }: {
   } else if (st.phase === 'run') {
     const waiting = st.runs.some((r, i) => r === null && i !== me && session.alive(i))
     const how = runRef.current?.body.end?.how
-    if (countdown !== null) hint = `출발 보호는 최대 ${START_GUARD_TICKS / HZ}초예요. 민트색 점선을 넘으면 바로 끝나요.`
+    if (countdown !== null) hint = `출발 보호는 최대 ${START_GUARD_TICKS / HZ}초입니다. 민트색 점선을 넘으면 바로 끝납니다.`
     else if (myRun && how) hint = `${runRef.current?.body.end?.post ? POST_TEXT : HOW_TEXT[how]}${waiting ? ' 다른 사람을 기다리는 중입니다' : ''}`
     else hint = touch ? '' : 'A·D(← →) 이동, Shift 달리기, W·스페이스 점프, S(↓) 웅크리기(웅크리면 멈춥니다), K 기권'
   }
